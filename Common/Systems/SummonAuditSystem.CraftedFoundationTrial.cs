@@ -80,6 +80,7 @@ public partial class SummonAuditSystem
             state.HandleTribulationFailure();
             check(state.CaptureSnapshot() == completed && Warnings() == warnings,
                 "native post-completion ticks and failure callbacks never replay Foundation rewards");
+            AuditCompletedFoundationSave(check, state);
         }
         finally
         {
