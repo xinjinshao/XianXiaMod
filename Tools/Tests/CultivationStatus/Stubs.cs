@@ -11,4 +11,7 @@ namespace Terraria.Localization {
 
 namespace XianXia.Content.Items.Consumables {public class QiDrawingTalisman{public const int SpiritStoneCost=3,SpiritGelCost=2;}}
 
+namespace XianXia.Content.Biomes {public class ShallowSpiritVeinsBiome{public const int RequiredTiles=80;}}
+namespace XianXia.Content.Items.Construction {public class SpiritVeinBiomeBlock{public const int BlocksPerCraft=30;}}
+
 namespace XianXia.Content.Items.Materials {public class QiCondensingPill {public const int GreenwoodRootCost=3,SpiritStoneCost=5;}public class FoundationPill{public const int GreenwoodRootCost=4,FurnaceSlagCost=4,SpiritStoneCost=10;}}

@@ -1,5 +1,7 @@
 using System;
 using Terraria.Localization;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.Construction;
 
 namespace XianXia.Common.Players;
 
@@ -27,7 +29,8 @@ public static class CultivationStatusText
                 ? Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", StageName(CultivationStage.QiAwakening),
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost)
-                : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek"));
+                : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
+                    SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles));
         return summary;
     }
 

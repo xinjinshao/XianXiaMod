@@ -34,7 +34,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(!tribulationSource.Contains(Language.NpcPrefix+"MoonboneImmortal"),"Tribulation source must not require a boss unlocked by that same breakthrough");
  Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
- Check(CultivationStatusText.Summary(beginner).EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek")),"Undiscovered novice sees material acquisition guidance");
+ string discovery = CultivationStatusText.Summary(beginner).Split('\n')[3];
+ Check(discovery == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",30,80)
+  && discovery.Contains(culture == "zh-Hans" ? "至少80块" : "at least 80"),"Undiscovered novice sees independent recipe and biome threshold quantities");
  beginner.discoveredSpiritualEnergy=true;
  Check(CultivationStatusText.Summary(beginner).EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound",CultivationStatusText.StageName(CultivationStage.QiAwakening),3,2)),"Discovered novice sees localized awakening action and realm");
  Check(beginner.cultivationStage==CultivationStage.None&&beginner.spiritualEnergy==0&&beginner.spiritPressure==0&&beginner.discoveredSpiritualEnergy,"Reading discovery guidance grants no progression or resources");

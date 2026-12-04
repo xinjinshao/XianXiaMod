@@ -33,11 +33,13 @@ public abstract class ConstructedBiomeBlock : ModItem
 
 public class SpiritVeinBiomeBlock : ConstructedBiomeBlock
 {
+    public const int BlocksPerCraft = 40;
+
     public override string Texture => "XianXia/Content/Items/Materials/LowGradeSpiritStone";
     protected override int CoreIngredient => ItemID.FallenStar;
     protected override int Tile => ModContent.TileType<SpiritVeinConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
-    protected override int Amount => 40;
+    protected override int Amount => BlocksPerCraft;
 }
 
 public class GreenwoodBiomeBlock : ConstructedBiomeBlock
