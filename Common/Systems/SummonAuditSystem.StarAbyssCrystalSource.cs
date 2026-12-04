@@ -3,11 +3,15 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -44,13 +48,13 @@ public partial class SummonAuditSystem
 
             int summonType = ModContent.ItemType<SummonStarAbyssMembrane>();
             int bossType = ModContent.GetInstance<SummonStarAbyssMembrane>().BossType;
-            actor.inventory[0] = new Item(summonType);
-            actor.selectedItem = 0;
+            int summonSlot = AuditStarAbyssSummonCrafting(check, actor, crystalType, summonType);
+            actor.selectedItem = summonSlot;
             var state = actor.GetModPlayer<XianXiaPlayer>();
             state.BossSummonCooldown = 0;
-            BossSummonTransactions.HandleRequest(actor, 0, summonType);
+            BossSummonTransactions.HandleRequest(actor, summonSlot, summonType);
             NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == bossType).ToArray();
-            check(actor.inventory[0].IsAir && bosses.Length == 1,
+            check(actor.inventory[summonSlot].IsAir && bosses.Length == 1,
                 "native nighttime Star Abyss request consumes one summon and creates its registered boss");
             NPC boss = bosses.Single();
             boss.life = 1;
@@ -62,13 +66,16 @@ public partial class SummonAuditSystem
 
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
+            int beforePickup = actor.inventory.Take(58).Where(item => item.type == crystalType).Sum(item => item.stack);
             foreach (Item drop in crystals)
             {
                 Item overflow = actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
                 check(overflow.IsAir, "native inventory accepts the Star Abyss crystal reward");
                 drop.TurnToAir();
             }
-            return amount;
+            int total = actor.inventory.Take(58).Where(item => item.type == crystalType).Sum(item => item.stack);
+            check(total == beforePickup + amount, "native first Star Abyss boss crystals add to any unspent pre-boss crystals");
+            return total;
         }
         finally
         {
@@ -80,6 +87,76 @@ public partial class SummonAuditSystem
             Main.netMode = netMode;
             Main.dayTime = wasDay;
             if (!furnaceWasDowned) DownedBossSystem.DownedBosses.Remove(furnaceGolem);
+        }
+    }
+
+    private static int AuditStarAbyssSummonCrafting(Action<bool, string> check, Player actor, int crystal, int summon)
+    {
+        int mode = Main.netMode, local = Main.myPlayer;
+        int membrane = ModContent.ItemType<StarAbyssMembrane>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int collected = 0;
+        int Amount(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int CraftToInventory(int type)
+        {
+            Recipe.FindRecipes();
+            var recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                .FirstOrDefault(entry => entry.createItem.type == type);
+            check(recipe != null, "native pre-boss Star Abyss recipe is available with its collected ingredients");
+            Main.CraftItem(recipe!);
+            int slot = Array.FindIndex(actor.inventory, 0, 10, item => item.IsAir);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, slot);
+            check(actor.inventory[slot].type == type && actor.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
+                "native Star Abyss crafting delivers one requested ingredient or summon to the hotbar");
+            return slot;
+        }
+        try
+        {
+            var enemy = ModContent.GetInstance<StarEclipsedCultivator>();
+            check(!DownedBossSystem.DownedBosses.Contains("abyssal_star_womb")
+                && enemy.SpawnChance(new NPCSpawnInfo { Player = actor }) > 0f,
+                "native artificial Star Abyss offers a crystal-dropping enemy before the boss is defeated");
+            for (int attempt = 0; attempt < 32 && collected < 4; attempt++)
+            {
+                var priorItems = Main.item.Where(item => item.active).ToHashSet();
+                int slot = NPC.NewNPC(new EntitySource_Misc("StarAbyssIngredientAudit"),
+                    (int)actor.Center.X, (int)actor.Center.Y, enemy.Type);
+                if (slot >= Main.maxNPCs) throw new InvalidOperationException("No slot available for the Star Abyss ingredient audit");
+                var npc = Main.npc[slot];
+                actor.ApplyDamageToNPC(npc, npc.life + 100, 0f, 1, false, DamageClass.Generic);
+                check(!npc.active, "native starter Star Abyss enemy dies through player damage");
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = actor.whoAmI;
+                foreach (Item drop in Main.item.Where(item => item.active && item.type == crystal && !priorItems.Contains(item)))
+                {
+                    collected += drop.stack;
+                    Item remaining = actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                    check(remaining.IsAir, "native inventory accepts a pre-boss enemy crystal drop");
+                    drop.TurnToAir();
+                }
+                Main.netMode = mode;
+                Main.myPlayer = local;
+            }
+            check(collected >= 4 && Amount(crystal) == collected, "native pre-boss kills supply enough crystals for the membrane");
+
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            actor.inventory[Array.FindIndex(actor.inventory, item => item.IsAir)] = new Item(stone, 25);
+            actor.adjTile[TileID.WorkBenches] = true;
+            CraftToInventory(membrane);
+            check(Amount(crystal) == collected - 4 && Amount(stone) == 22 && Amount(membrane) == 1,
+                "native membrane crafting consumes four pre-boss crystals and three stones");
+            actor.adjTile[TileID.DemonAltar] = true;
+            int summonSlot = CraftToInventory(summon);
+            check(Amount(membrane) == 0 && Amount(stone) == 0,
+                "native altar crafting consumes the actual membrane and twenty-two stones");
+            return summonSlot;
+        }
+        finally
+        {
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 }
