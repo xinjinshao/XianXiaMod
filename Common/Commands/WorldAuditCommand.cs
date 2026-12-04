@@ -33,10 +33,16 @@ public class WorldAuditCommand : ModCommand
         Add<RiftMembraneTile,StarAbyssCrystalTile>(2);
         Add<BrokenHeavenTabletTile,FallenHeavenJadeTile>(4);
         Add<ArchiveLightPillarTile,FallenHeavenJadeTile>(6);
+        var mod = ModLoader.GetMod("XianXia");
+        var tileTypes = mod.GetContent<ModTile>().Select(tile => tile.Type).ToHashSet();
+        var wallTypes = mod.GetContent<ModWall>().Select(wall => wall.Type).ToHashSet();
+        int modTiles = 0, modWalls = 0;
         for (int x = 0; x < Main.maxTilesX; x++)
             for (int y = 0; y < Main.maxTilesY; y++)
             {
                 Tile tile = Main.tile[x, y];
+                if (tile.WallType >= WallID.Count && wallTypes.Contains(tile.WallType)) modWalls++;
+                if (tile.HasTile && tile.TileType >= TileID.Count && tileTypes.Contains(tile.TileType)) modTiles++;
                 if (!tile.HasTile || !objects.TryGetValue(tile.TileType, out ObjectCount count)) continue;
                 count.Cells++;
                 if (tile.TileFrameX != 0 || tile.TileFrameY != 0) continue;
@@ -227,7 +233,8 @@ public class WorldAuditCommand : ModCommand
         }
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
-            GoldChestSupplies = goldChestSupplies });
+            GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
+            WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 
     private sealed class ObjectCount

@@ -15,6 +15,26 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=4200, Height=1200, WorldGenerationEnabled=False, ModTiles=0, ModWalls=0,
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, GoldChestSupplies=[], Objects=[
+                          dict(Name=name, Height=height, Origins=0, Complete=0, Supported=0, Cells=0)
+                          for name, (height, _) in world.EXPECTED.items()
+                      ])
+        self.assertEqual(runner.validate_generated_world(report, 1, generation_disabled=True),
+                         dict.fromkeys(world.STRUCTURES, 0))
+        runner.validate_reload(report, dict(report), 1, generation_disabled=True)
+        for field, value in (("WorldGenerationEnabled", True), ("ModTiles", 1), ("ModWalls", 1),
+                             ("ChestsWithSpiritStones", 1), ("ChestSpiritStoneTotal", 4)):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                runner.validate_reload(report, dict(report, **{field: value}), 1, generation_disabled=True)
+        orphan = dict(report["Objects"][0], Cells=1)
+        with self.assertRaisesRegex(AssertionError, "Orphan tiles"):
+            runner.validate_generated_world(dict(report, Objects=[orphan, *report["Objects"][1:]]),
+                                            1, generation_disabled=True)
+
     def test_gold_chest_budget_counts_stones_across_validated_chests(self):
         for stacks, expected in (([], (0, 0)), ([4], (1, 4)), ([4, 8, 8], (3, 20))):
             with self.subTest(stacks=stacks):

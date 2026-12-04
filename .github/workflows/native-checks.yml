@@ -80,6 +80,10 @@ jobs:
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @requiredStructures
             if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
           }
+          if ($env:WORLD_SIZE -eq '1') {
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --seed 20261020 --timeout 600 --disable-mod-worldgen
+            if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed with XianXia world generation disabled' }
+          }
       - name: Preserve package and diagnostics
         if: always()
         uses: actions/upload-artifact@v4

@@ -139,11 +139,13 @@ def verify_all_structures(report):
     return counts
 
 
-def verify_objects(report):
+def verify_objects(report, *, generation_disabled=False):
     entries = report["Objects"]
     assert len(entries) == len(EXPECTED) and {e["Name"] for e in entries} == set(EXPECTED)
     for entry in entries:
         height, count = EXPECTED[entry["Name"]]
+        if generation_disabled:
+            count = 0
         assert entry["Height"] == height
         assert entry["Origins"] == entry["Complete"] == count, f"Missing/incomplete: {entry}"
         assert entry.get("Supported") == count, f"Missing/invalid support: {entry}"

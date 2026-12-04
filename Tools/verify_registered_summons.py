@@ -91,12 +91,12 @@ def generation_settings(size, seed):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
 
 
-def validate_generated_world(report, size, required=(), *, require_gold_supplies=False):
+def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, generation_disabled=False):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
     if actual != dimensions[size]:
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
-    verify_objects(report)
+    verify_objects(report, generation_disabled=generation_disabled)
     supplies = report["GoldChestSupplies"]
     if require_gold_supplies and not supplies:
         raise ValueError("Required underground gold chest supplies did not generate")
@@ -110,6 +110,14 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
             raise ValueError(f"Invalid gold chest supply: {chest}")
         positions.add(position)
     counts = verify_all_structures(report)
+    if generation_disabled:
+        if report["WorldGenerationEnabled"] is not False:
+            raise ValueError("World generation was not disabled in the running mod")
+        for field in ("ModTiles", "ModWalls", "ChestsWithSpiritStones", "ChestSpiritStoneTotal"):
+            if type(report[field]) is not int or report[field] != 0:
+                raise ValueError(f"Disabled world generation produced unexpected {field}")
+        if supplies or any(counts.values()):
+            raise ValueError("Disabled world generation produced supplies or registered structures")
     for structure in required:
         if counts[structure] == 0:
             raise ValueError(f"Required structure did not generate: {structure}")
@@ -122,8 +130,8 @@ def describe_gold_chest_budget(supplies):
             f"Total lower-grade spirit stones: {sum(quantities)}.")
 
 
-def validate_reload(generated, reloaded, size):
-    validate_generated_world(reloaded, size)
+def validate_reload(generated, reloaded, size, *, generation_disabled=False):
+    validate_generated_world(reloaded, size, generation_disabled=generation_disabled)
     for field in ("Width", "Height", "Objects", "GoldChestSupplies", *verify_all_structures(generated)):
         if generated[field] != reloaded[field]:
             raise ValueError(f"World audit changed after reload: {field}")
@@ -162,6 +170,8 @@ def main():
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",
                         help="Require at least one supplied underground gold chest in the generated world")
+    parser.add_argument("--disable-mod-worldgen", action="store_true",
+                        help="Require a fresh world with XianXia generation disabled")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
@@ -173,6 +183,8 @@ def main():
         parser.error("--require-structure requires --generate-world")
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
+    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies):
+        parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
     package = args.package.resolve(strict=True)
@@ -195,6 +207,11 @@ def main():
     worlds = save / "Worlds"
     mods.mkdir(parents=True)
     worlds.mkdir()
+    if args.disable_mod_worldgen:
+        configs = save / "ModConfigs"
+        configs.mkdir()
+        (configs / "XianXia_XianXiaConfig.json").write_text(
+            json.dumps({"EnableWorldGeneration": False}), encoding="utf-8")
     world = worlds / "SummonProbe.wld"
     if source:
         shutil.copy2(source, world)
@@ -250,7 +267,8 @@ def main():
     if world_report is not None:
         generated = json.loads(world_report.read_text(encoding="utf-8"))
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
-                                          require_gold_supplies=args.require_gold_supplies)
+                                          require_gold_supplies=args.require_gold_supplies,
+                                          generation_disabled=args.disable_mod_worldgen)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         print(describe_gold_chest_budget(generated["GoldChestSupplies"]))
         for path in (world, world.with_suffix(".twld")):
@@ -259,7 +277,8 @@ def main():
         config.write_text("\n".join(line for line in config.read_text(encoding="utf-8").splitlines()
                                      if not line.startswith("autocreate=")), encoding="utf-8")
         reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout)
-        validate_reload(generated, reloaded, args.world_size or 1)
+        validate_reload(generated, reloaded, args.world_size or 1,
+                        generation_disabled=args.disable_mod_worldgen)
         print("Reloaded world matches generated objects and registered structures.")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
     print(result["limitations"])
