@@ -15,6 +15,15 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_gold_chest_budget_counts_stones_across_validated_chests(self):
+        for stacks, expected in (([], (0, 0)), ([4], (1, 4)), ([4, 8, 8], (3, 20))):
+            with self.subTest(stacks=stacks):
+                supplies = [{"Stacks": [stack]} for stack in stacks]
+                count, total = expected
+                self.assertEqual(runner.describe_gold_chest_budget(supplies),
+                                 f"Generated underground gold chests with spirit supplies: {count}. "
+                                 f"Total lower-grade spirit stones: {total}.")
+
     def test_generated_world_checks_dimensions_objects_and_structure_registry(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])

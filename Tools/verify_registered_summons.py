@@ -116,6 +116,12 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     return counts
 
 
+def describe_gold_chest_budget(supplies):
+    quantities = [chest["Stacks"][0] for chest in supplies]
+    return (f"Generated underground gold chests with spirit supplies: {len(quantities)}. "
+            f"Total lower-grade spirit stones: {sum(quantities)}.")
+
+
 def validate_reload(generated, reloaded, size):
     validate_generated_world(reloaded, size)
     for field in ("Width", "Height", "Objects", "GoldChestSupplies", *verify_all_structures(generated)):
@@ -246,7 +252,7 @@ def main():
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
                                           require_gold_supplies=args.require_gold_supplies)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
-        print(f"Generated underground gold chests with spirit supplies: {len(generated['GoldChestSupplies'])}")
+        print(describe_gold_chest_budget(generated["GoldChestSupplies"]))
         for path in (world, world.with_suffix(".twld")):
             if not path.is_file() or path.stat().st_size == 0:
                 raise RuntimeError(f"Generated save is missing: {path}")
