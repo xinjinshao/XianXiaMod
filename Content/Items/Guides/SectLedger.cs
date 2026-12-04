@@ -46,6 +46,7 @@ public class SectLedger : ModItem
         if (!Main.dedServ && Main.myPlayer == player.whoAmI && player.active && !player.dead)
         {
             if (player.altFunctionUse == 2) {
+                Main.NewText(player.GetModPlayer<CultivationFishingPlayer>().GetLocalCrateGuidance(), 120, 245, 220);
                 Main.NewText(CultivationFishingRules.GetGuidance(Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord), 120, 245, 220);
                 return true;
             }

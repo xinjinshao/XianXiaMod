@@ -56,6 +56,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing-guide",culture+".hjson")));
  foreach(var text in guide.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FishingGuide").EnumerateObject())
   Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+text.Name]=text.Value.GetString();
+ hook.Player.active=true;
+ hook.Player.Biomes.Clear();
+ Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate"),
+  "The local guide does not advertise a crate outside cultivation biomes");
+ foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);
+ Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=true;
+ NPC.downedMoonlord=false;
+ int beforeRead=Main.rand.Calls;
+ string local=hook.GetLocalCrateGuidance();
+ Check(local==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(ModContent.ItemType<HeavenFishingCrate>()))
+  && Main.rand.Calls==beforeRead && Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),
+  "The bilingual local guide matches the eligible fallback catch without rolling RNG");
  for(int tier=0;tier<=4;tier++) {
   var before=(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
   string text=CultivationFishingRules.GetGuidance(tier>=1,tier>=2,tier>=3,tier>=4);
@@ -67,6 +79,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   foreach(var entry in entries) {
    int tier=entry.Crate.ProgressionTier;
    string expected=tier>=1&&!Main.hardMode?"RequiresHardmode":tier>=2&&!NPC.downedPlantBoss?"RequiresPlantera":tier>=3&&!NPC.downedGolemBoss?"RequiresGolem":tier>=4&&!NPC.downedMoonlord?"RequiresMoonLord":"Ready";
+   hook.Player.Biomes.Clear();hook.Player.Biomes.Add(entry.Biome);
+   Check(hook.GetLocalCrateGuidance()==(expected=="Ready"
+    ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(entry.Crate.Type))
+    : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")),
+    "The local guide checks the world gate for every biome");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
    Check(lines.Count==2&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");
