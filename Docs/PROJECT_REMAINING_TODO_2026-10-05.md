@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第459轮修正 R25 夹具。第458轮在 `Player.GetItem` 触发的配方刷新中失败。回查第456、457轮，三个入口均在同一个配方扫描路径遇到空槽引用。恢复实际宝箱与背包左键入口，将所有槽位初始化并把同一个宝箱挂入玩家打开的索引，退出时还原。影响范围为验收夹具。本地 19 项审计工具测试及差异检查通过，新夹具仍待 Windows CI 重跑，图形客户端实地开箱另待验收。[第458轮 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47331503032)
+
 第458轮修正 R25 原生验收。第456轮的 `ItemSlot.LeftClick` 与第457轮的 `ItemSlot.PickupItemIntoMouse` 均在 Windows 专服回归中触发空引用。现用底层 `ItemLoader.TransferWithLimit` 从夹具提取整堆，再由 `Player.GetItem` 归入背包，核对数量守恒、原有战利品及入包发现修行。影响范围为验收夹具。本地 19 项审计工具测试和差异检查通过，原生修正待下一次 Windows CI，图形实地开箱待客户端验收。[第456轮 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47330576651) · [第457轮 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47331029649)
 
 第454轮推进 R25。在注册集成审计中为每个固定种子输出地下金箱灵石总量，作为比较探索供给的基线。统计取自校验通过的单堆补给，影响范围为 Python 审计与回归测试。
