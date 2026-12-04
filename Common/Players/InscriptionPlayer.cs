@@ -12,6 +12,7 @@ public class InscriptionPlayer : ModPlayer
     private int activeKinds;
     private int pollutionTimer;
     public int TransactionCooldown { get; private set; }
+    internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
     public override void Initialize() { accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0; }
     public override void ResetEffects() { accessoryKinds = activeKinds = 0; }
     public void RegisterAccessory(InscriptionKind kind)

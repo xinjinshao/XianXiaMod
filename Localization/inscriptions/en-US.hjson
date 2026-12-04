@@ -7,6 +7,7 @@ Mods: {
    Keyboard: Keyboard
    Gamepad: Gamepad
    Unbound: Unbound
+   TransactionCoolingDown: A recent altar or equipment transaction is still on cooldown. Try again shortly.
    TargetChanged: "The equipment or world route changed, so the old preview was cleared. Select the target again; no operation was submitted or materials spent."
    None: Uninscribed
    Greenwood: Greenwood

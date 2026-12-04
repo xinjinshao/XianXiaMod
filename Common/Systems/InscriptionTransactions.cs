@@ -53,6 +53,15 @@ public static class InscriptionTransactions
             if (player.inventory[slot].type == stoneType && player.inventory[slot].stack > 0) count += Math.Min(required, player.inventory[slot].stack);
         return count < required ? "Mods.XianXia.Inscriptions.NeedStones" : "";
     }
+
+    internal static string PreviewRequirementFailure(Player player, InscriptionToolItem material, Item target)
+    {
+        string failure = material?.TransformsArtifact == true ? DaoArtifactTransactions.RequirementFailure(player, target)
+            : RequirementFailure(player, material, target);
+        if (failure.Length == 0 && player.GetModPlayer<InscriptionPlayer>().LocalTransactionCoolingDown)
+            return "Mods.XianXia.Inscriptions.TransactionCoolingDown";
+        return failure;
+    }
     private static int StoneCost(InscriptionToolItem material, byte level) => material.AwakensArtifact ? RefinementRules.AwakeningStoneCost
         : material.RefinesArtifact ? RefinementRules.StoneCost(level) : material.TargetKind == InscriptionKind.None ? 0 : InscriptionRules.SpiritStoneCost;
     public static void Request(Player player, int toolSlot, int toolType, int targetSlot, int targetType, int prefix, byte previous, byte previousLevel = 0, bool previousAwakened = false)

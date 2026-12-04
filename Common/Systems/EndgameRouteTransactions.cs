@@ -45,8 +45,7 @@ public static class EndgameRouteTransactions
     internal static string PreviewRequirementFailure(Player player)
     {
         string failure = RequirementFailure(player);
-        if (failure.Length == 0 && Main.netMode == NetmodeID.SinglePlayer
-            && player.GetModPlayer<InscriptionPlayer>().TransactionCooldown > 0)
+        if (failure.Length == 0 && player.GetModPlayer<InscriptionPlayer>().LocalTransactionCoolingDown)
             return "Mods.XianXia.Routes.TransactionCoolingDown";
         return failure;
     }

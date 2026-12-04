@@ -83,8 +83,7 @@ public class InscriptionUIState : UIState
         if (tool.TransformsArtifact) summary.SetText(Language.GetTextValue("Mods.XianXia.DaoArtifacts.Selection",targetSlot < 0 ? Text("ChooseTarget") : targetName,
             Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute))));
         if (targetSlot >= 0 && TargetStillMatches(player)) {
-            string failure = tool.TransformsArtifact ? DaoArtifactTransactions.RequirementFailure(player, player.inventory[targetSlot])
-                : InscriptionTransactions.RequirementFailure(player, tool, player.inventory[targetSlot]);
+            string failure = InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]);
             summary.SetText(summary.Text + "\n" + (failure.Length == 0 ? Text("ReadyToConfirm") : Language.GetTextValue(failure)));
             if (tool.AwakensArtifact) {
                 string preview = AwakeningArtifactPreview.Describe(player.inventory[targetSlot]);
@@ -173,8 +172,7 @@ public class InscriptionUIState : UIState
         if (targetSlot < 0) return;
         if (!TargetStillMatches(player)) { targetSlot = -1; targetChanged = true; Refresh(); return; }
         var tool = (InscriptionToolItem)player.inventory[toolSlot].ModItem;
-        string failure = tool.TransformsArtifact ? DaoArtifactTransactions.RequirementFailure(player, player.inventory[targetSlot])
-            : InscriptionTransactions.RequirementFailure(player, tool, player.inventory[targetSlot]);
+        string failure = InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]);
         if (failure.Length != 0) { refreshTimer = 20; return; }
         if (tool.TransformsArtifact)
             DaoArtifactTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened,previousDaoRoute,previousWorldRoute);

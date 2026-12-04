@@ -926,6 +926,35 @@ void SetupDao(byte route=1,string name="CloudpiercerFlyingSword") {
 void Dao(byte route=1,byte previous=0,int sender=0,int prefix=300,byte kind=1,byte level=3,bool awakened=true) => Packet(sender,w=>{
  w.Write((byte)12);w.Write((byte)0);w.Write(600);w.Write((byte)1);w.Write(601);w.Write(prefix);w.Write(kind);w.Write(level);w.Write(awakened);w.Write(previous);w.Write(route);
 });
+foreach (bool transforming in new[] { false, true })
+{
+    if (transforming) SetupDao();
+    else SetupInscription();
+    var actor = Game.player[0];
+    var tool = (TestInscriptionTool)actor.inventory[0].ModItem;
+    var target = actor.inventory[1];
+    var cooldown = actor.GetModPlayer<InscriptionPlayer>();
+    string PreviewFailure() => InscriptionTransactions.PreviewRequirementFailure(actor, tool, target);
+    Game.netMode = NetmodeID.SinglePlayer;
+    Check(PreviewFailure().Length == 0 && cooldown.BeginTransaction(), "A ready equipment preview can enter the shared cooldown.");
+    const string coolingDown = "Mods.XianXia.Inscriptions.TransactionCoolingDown";
+    Check(PreviewFailure() == coolingDown, "Single-player inscription and Dao previews report the shared cooldown.");
+    Game.tile[0,0].HasTile = false;
+    Check(PreviewFailure() == (transforming ? "Mods.XianXia.DaoArtifacts.NeedAltar" : "Mods.XianXia.Inscriptions.NeedForge"),
+        "A missing station takes priority over the equipment cooldown.");
+    Game.tile[0,0].HasTile = true;
+    Game.netMode = NetmodeID.MultiplayerClient;
+    Check(PreviewFailure().Length == 0, "The multiplayer equipment preview leaves cooldown authority to the server.");
+    Game.netMode = NetmodeID.SinglePlayer;
+    for (int tick = 0; tick < 59; tick++) cooldown.UpdateDead();
+    Check(PreviewFailure() == coolingDown, "The equipment preview respects the last cooldown tick.");
+    cooldown.UpdateDead();
+    Check(PreviewFailure().Length == 0 && actor.inventory[0].stack == 2
+        && actor.inventory[2].stack == (transforming ? 36 : 3)
+        && XianXia.Common.Items.RefinedArtifact.GetDaoRoute(target) == DownedBossSystem.EndgameRoute.None,
+        "Expiry restores equipment readiness without altering materials or the target.");
+    Game.netMode = NetmodeID.Server;
+}
 foreach(byte route in new byte[]{1,2,3}) foreach(string name in new[]{"CloudpiercerFlyingSword","GreenwoodArrayPlate"}) {
  SetupDao(route,name);var original=Game.player[0].inventory[1];Dao(route);
  Check((byte)XianXia.Common.Items.RefinedArtifact.GetDaoRoute(original)==route && Game.player[0].inventory[0].stack==1 && Game.player[0].inventory[2].IsAir,"Both sample artifacts transform into every world route for exactly one seal and 36 stones.");
