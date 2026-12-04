@@ -57,6 +57,16 @@ class AuditWaitTests(unittest.TestCase):
         self.output = self.root / "server.log"
         self.valid = {"schema": 1, "scope": "full", "passed": True, "checks": ["actual assertion"], "limitations": "fixture only"}
 
+    def test_generated_run_waits_for_both_reports(self):
+        self.report.write_text(json.dumps(self.valid), encoding="utf-8")
+        generated = self.root / "generated-world-audit.json"
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(runner.time, "sleep", side_effect=lambda _: generated.write_text("{}")) as sleep:
+            result = runner.wait_for_report(process, self.report, self.output, 5, world_report=generated)
+        self.assertEqual(result, self.valid)
+        sleep.assert_called_once()
+
     def test_world_selection_is_required_and_exclusive(self):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
         base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]

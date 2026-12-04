@@ -39,7 +39,7 @@ def validate_report(result, report):
     return result
 
 
-def wait_for_report(process, report, output, timeout):
+def wait_for_report(process, report, output, timeout, *, world_report=None):
     deadline = time.monotonic() + timeout
     while True:
         exit_code = process.poll()
@@ -48,7 +48,7 @@ def wait_for_report(process, report, output, timeout):
         if marker:
             raise RuntimeError(f"Server failed before audit acceptance ({marker}); inspect {output}")
         incomplete = False
-        if report.exists():
+        if report.exists() and (world_report is None or world_report.exists()):
             try:
                 result = json.loads(report.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -158,6 +158,7 @@ def main():
     environment["XIANXIA_AUDIT_SCOPE"] = args.scope
     environment["XIANXIA_AUDIT_GENERATED_WORLD"] = "1" if args.generate_world else "0"
     report = save / "XianXia" / "summon-audit.json"
+    world_report = report.parent / "generated-world-audit.json" if args.generate_world else None
     print(f"Isolated summon run: {root}", flush=True)
     with (root / "server.log").open("w", encoding="utf-8") as output, \
             (root / "server.err.log").open("w", encoding="utf-8") as errors:
@@ -167,7 +168,7 @@ def main():
         ], cwd=tml, env=environment, stdin=subprocess.PIPE, stdout=output,
             stderr=errors, text=True)
         try:
-            result = wait_for_report(process, report, root / "server.log", args.timeout)
+            result = wait_for_report(process, report, root / "server.log", args.timeout, world_report=world_report)
             validate_scope(result, args.scope)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
@@ -185,9 +186,8 @@ def main():
         raise RuntimeError(f"Server wrote stderr; inspect {root}")
     if any(hashlib.sha256(path.read_bytes()).hexdigest() != digest for path, digest in original_hashes.items()):
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
-    if args.generate_world:
-        world_report = json.loads((report.parent / "generated-world-audit.json").read_text(encoding="utf-8"))
-        counts = validate_generated_world(world_report, args.world_size or 1)
+    if world_report is not None:
+        counts = validate_generated_world(json.loads(world_report.read_text(encoding="utf-8")), args.world_size or 1)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
     print(result["limitations"])
