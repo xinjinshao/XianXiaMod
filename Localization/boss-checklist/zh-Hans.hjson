@@ -12,7 +12,7 @@
           "SpawnInfo": "使用[i:XianXia/SummonOldFurnaceEmber]。在沉炉矿脉。需启灵境并击败灵脉蠕虫。"
         },
         "TribulationCloudAvatar": {
-          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJade]。在雷泽云层。需凝气境并击败药宗守园人，无困难模式限制。"
+          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJade]。在雷泽云层。需凝气境并击败药园守园人，无困难模式限制。"
         },
         "ThunderMarshJiao": {
           "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJadeThunderMarshJiao]。在雷泽云层。需筑基境、困难模式并击败劫云化身。"
@@ -24,7 +24,7 @@
           "SpawnInfo": "使用[i:XianXia/SummonSectTrialToken]。在万宗遗址。需金丹境、困难模式、世纪之花并击败雷泽蛟。"
         },
         "GreenwoodMedicineKingEcho": {
-          "SpawnInfo": "使用[i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho]。在青木药园。需金丹境、困难模式、世纪之花并击败药宗守园人。"
+          "SpawnInfo": "使用[i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho]。在青木药园。需金丹境、困难模式，并先击败世纪之花和药园守园人。"
         },
         "HeavenTabletGuardian": {
           "SpawnInfo": "使用[i:XianXia/SummonHeavenTabletRubbing]。在坠天宫阙。需元婴境、困难模式、世纪之花、石巨人并击败无相剑魂。"
@@ -36,7 +36,7 @@
           "SpawnInfo": "使用[i:XianXia/SummonMoonboneRitualTalisman]。夜晚在月骸天渊。需渡劫境、困难模式、世纪之花、石巨人、月亮领主并击败残天监察使。"
         },
         "OldHeavenDaoCore": {
-          "SpawnInfo": "使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]。夜晚在月骸天渊。需渡劫境、困难模式、世纪之花、石巨人、月亮领主并击败月骸仙君；击败后再突破斩道。"
+          "SpawnInfo": "夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]。需渡劫境、困难模式，并先击败世纪之花、石巨人、月亮领主和月骸仙人。使用核心掉落的[i:XianXia/DaoSeveringDust]突破斩道。在[i:XianXia/DaoSeveringAltar]附近使用[i:XianXia/RouteMaterial]选择世界路线。"
         }
       }
     }

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Terraria.ModLoader;
 using Terraria.Localization;
 using XianXia.Common.Systems;
@@ -23,6 +24,7 @@ var expected=new (string Boss,string Id,string Summon,float Order,string Extra)[
 foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
+ string trialNames = File.ReadAllText(Path.Combine(repo,"Localization/cultivation-rules",lang+".hjson"));
  foreach(var entry in texts.EnumerateObject())Language.Values["Mods.XianXia.BossChecklistIntegration."+entry.Name+".SpawnInfo"]=entry.Value.GetProperty("SpawnInfo").GetString();
  ModLoader.Checklist=new Mod();system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==12,"All twelve actual registrations accepted");
  for(int i=0;i<12;i++) {
@@ -44,6 +46,16 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     "Checklist collectible matches both the direct boss drop and its expert bag loot");
   }
   string summonSource=File.ReadAllText(Path.Combine(repo,"Content/Items/BossSummons",entry.Summon+".cs"));Check(summonSource.Contains("NPCType<"+entry.Boss+">()")||summonSource.Contains("Bosses."+entry.Boss+">()"),"Registered source item targets correct native NPC");
+  if (entry.Boss != "SpiritVeinWyrm")
+  {
+   var requirement = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?""([a-z_]+)""\)");
+   var canonical = Regex.Match(trialNames, @"(?m)^\s*" + Regex.Escape(requirement.Groups[1].Value) + @":\s*""([^""]+)""");
+   Check(requirement.Success && canonical.Success && text.Value.Contains(canonical.Groups[1].Value),
+    "Bilingual spawn hint names the actual prerequisite using the same name as the summon rejection");
+  }
+  if (entry.Boss == "OldHeavenDaoCore")
+   Check(new[] { "DaoSeveringDust", "RouteMaterial", "DaoSeveringAltar" }.All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
+    "Final boss entry links the actual breakthrough item and route interaction items");
  }
 }
 foreach(bool throws in new[]{false,true}){ModLoader.Checklist=new Mod{RejectFirst=!throws,ThrowFirst=throws};system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==11,"External rejection or exception isolated, subsequent entries still attempted");}

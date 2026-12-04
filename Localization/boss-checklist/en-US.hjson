@@ -36,7 +36,7 @@
           "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated."
         },
         "OldHeavenDaoCore": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Moonbone Immortal defeated. Advance to Dao Severing after defeating the core."
+          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires the Tribulation realm, Hardmode, and defeats of Plantera, Golem, the Moon Lord, and the Moonbone Immortal. Use the core's [i:XianXia/DaoSeveringDust] to advance to Dao Severing. Use its [i:XianXia/RouteMaterial] near a [i:XianXia/DaoSeveringAltar] to choose the world route."
         }
       }
     }
