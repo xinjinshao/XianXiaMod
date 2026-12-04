@@ -171,10 +171,19 @@ public partial class SummonAuditSystem
             && InscriptionTransactions.PreviewRequirementFailure(actor, tool, weapon) == "Mods.XianXia.Inscriptions.TransactionCoolingDown",
             "native registered equipment is ready before the shared cooldown and blocked during it");
         int cooldown = transactions.TransactionCooldown;
-        panelType.GetMethod("ConfirmSelection", fields)!.Invoke(preview, null);
-        check((int)targetSlot.GetValue(preview)! == 1 && (int)panelType.GetField("refreshTimer", fields)!.GetValue(preview)! == 20
+        var confirm = panelType.GetMethod("ConfirmSelection", fields)!;
+        var reveal = panelType.GetField("revealConfirmationFailure", fields)!;
+        confirm.Invoke(preview, null);
+        check((int)targetSlot.GetValue(preview)! == 1 && (bool)reveal.GetValue(preview)!
             && transactions.TransactionCooldown == cooldown && needle.stack == 1 && stones.stack == InscriptionRules.SpiritStoneCost
             && ReferenceEquals(weapon, actor.inventory[1]) && InscribedEquipment.GetKind(weapon) == InscriptionKind.None,
             "native equipment confirmation retains the target and schedules feedback without spending while cooling down");
+        reveal.SetValue(preview, false);
+        weapon.prefix++;
+        confirm.Invoke(preview, null);
+        check((int)targetSlot.GetValue(preview)! == -1 && (bool)reveal.GetValue(preview)!
+            && (bool)panelType.GetField("targetChanged", fields)!.GetValue(preview)!
+            && needle.stack == 1 && stones.stack == InscriptionRules.SpiritStoneCost,
+            "native confirmation of a changed target schedules the warning, clears the stale target and preserves the materials");
     }
 }

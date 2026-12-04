@@ -30,6 +30,7 @@ public class InscriptionUIState : UIState
     private byte previousDaoRoute, previousWorldRoute;
     private int refreshTimer;
     private bool targetChanged;
+    private bool revealConfirmationFailure;
     private string targetName;
     private readonly List<int> eligibleSlots = new();
     private readonly Dictionary<int,Action> selectTargetActions = new();
@@ -64,7 +65,7 @@ public class InscriptionUIState : UIState
     public void SelectTool(int slot)
     {
         toolSlot = slot; toolType = Main.LocalPlayer.inventory[slot].type;
-        targetSlot = -1; targetChanged = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
+        targetSlot = -1; targetChanged = false; revealConfirmationFailure = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
     }
     private void Refresh()
     {
@@ -170,10 +171,16 @@ public class InscriptionUIState : UIState
         Player player = Main.LocalPlayer;
         if (!ToolStillMatches(player)) { Close(); return; }
         if (targetSlot < 0) return;
-        if (!TargetStillMatches(player)) { targetSlot = -1; targetChanged = true; Refresh(); return; }
+        if (!TargetStillMatches(player))
+        {
+            targetSlot = -1;
+            targetChanged = true;
+            revealConfirmationFailure = true;
+            return;
+        }
         var tool = (InscriptionToolItem)player.inventory[toolSlot].ModItem;
         string failure = InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]);
-        if (failure.Length != 0) { refreshTimer = 20; return; }
+        if (failure.Length != 0) { revealConfirmationFailure = true; return; }
         if (tool.TransformsArtifact)
             DaoArtifactTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened,previousDaoRoute,previousWorldRoute);
         else InscriptionTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened);
@@ -210,7 +217,16 @@ public class InscriptionUIState : UIState
             panel.Width.Set(width,0); panel.Height.Set(height,0); panel.Recalculate(); LayoutContent();
         }
         if (panel.ContainsPoint(Main.MouseScreen / Math.Max(0.01f, Main.UIScale))) player.mouseInterface = true;
-        if (targetSlot >= 0 && !TargetStillMatches(player)) { targetSlot = -1; targetChanged = true; Refresh(); }
+        bool staleTarget = targetSlot >= 0 && !TargetStillMatches(player);
+        if (staleTarget) { targetSlot = -1; targetChanged = true; }
+        if (revealConfirmationFailure)
+        {
+            revealConfirmationFailure = false;
+            refreshTimer = 0;
+            Refresh();
+            scrollbar.ViewPosition = 0;
+        }
+        else if (staleTarget) Refresh();
         var action = CultivationPanelFocus.ResolveNavigation(
             ArtifactKeybindSystem.ForgeNextKey?.JustPressed == true,
             ArtifactKeybindSystem.ForgePreviousKey?.JustPressed == true,
