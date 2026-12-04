@@ -293,14 +293,22 @@ boss.UseItem(Game.player[0]);
 Check(Terraria.NPC.SpawnCalls == calls && ModPacket.Sent.Last().Data[0] == 6 && !boss.ConsumeItem(Game.player[0]),
     "Client requests summoning and never independently generates or consumes.");
 Game.netMode = NetmodeID.SinglePlayer;
+Game.myPlayer = 0;
+int beforeLocalSummonChat = Game.Chat.Count;
 Check(boss.UseItem(Game.player[0]) == true && boss.ConsumeItem(Game.player[0]) && !boss.ConsumeItem(Game.player[0]),
     "Single-player success generates once and permits exactly one engine consumption.");
 Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0]),
     "Single-player existing boss failure does not permit consumption.");
+Check(Game.Chat.Count == beforeLocalSummonChat, "The single-player capacity hint does not appear on success or on duplicate rejection.");
 foreach (var npc in Game.npc) npc.active = true;
 Game.npc[0].type = 0;
+int beforeLocalCapacityPackets = ModPacket.Sent.Count;
 Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0]),
     "Single-player capacity failure does not permit consumption.");
+Check(Game.Chat.Count == beforeLocalSummonChat + 1
+    && Game.Chat.Last() == "Mods.XianXia.Progression.BossSummonCapacity"
+    && ModPacket.Sent.Count == beforeLocalCapacityPackets,
+    "Single-player full capacity produces one local hint without sending a packet.");
 
 // Actual shared world/site/night rules, using the engine boundary's biome flags.
 Game.netMode = NetmodeID.Server;

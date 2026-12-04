@@ -10,7 +10,15 @@ namespace XianXia.Common.Systems;
 
 public static class BossSummonTransactions
 {
-    public static bool TrySummon(Player player, CultivationBossSummonItem summon) => TrySummon(player, summon, out _);
+    private const string CapacityFailure = "BossSummonCapacity";
+
+    public static bool TrySummon(Player player, CultivationBossSummonItem summon)
+    {
+        bool spawned = TrySummon(player, summon, out string failure);
+        if (!spawned && Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer && failure == CapacityFailure)
+            Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossSummonCapacity"), 255, 210, 120);
+        return spawned;
+    }
 
     private static bool TrySummon(Player player, CultivationBossSummonItem summon, out string failure)
     {
@@ -25,7 +33,7 @@ public static class BossSummonTransactions
         if (!CombinedHooks.CanUseItem(player, summon.Item)) return false;
         if (Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active) < 0)
         {
-            failure = "BossSummonCapacity";
+            failure = CapacityFailure;
             return false;
         }
         NPC.SpawnOnPlayer(player.whoAmI, summon.BossType);
