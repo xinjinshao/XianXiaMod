@@ -1,10 +1,12 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.Utilities;
 using XianXia.Common.Players;
@@ -143,10 +145,22 @@ public partial class SummonAuditSystem
 
             actor.inventory[incenseSlot] = new Item(incenseType);
             cultivation.BossSummonCooldown = 0;
+            using var probe = incense.Mod.GetPacket();
+            int messageOffset = (int)probe.BaseStream.Position;
+            int beforeDuplicate = socket.Sent.Count;
             BossSummonTransactions.HandleRequest(actor, incenseSlot, incenseType);
             check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
                 && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native server rejects a duplicate wyrm and preserves the second incense");
+            var rejection = socket.Sent.Skip(beforeDuplicate)
+                .Where(packet => packet.Length > messageOffset && packet[messageOffset] == 7).ToArray();
+            check(rejection.Length == 1, "native duplicate summon returns exactly one rejection to the requester");
+            if (rejection.Length == 1)
+            {
+                using var reader = new BinaryReader(new MemoryStream(rejection[0][(messageOffset + 1)..]));
+                check(NetworkText.Deserialize(reader).ToString() == Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent"),
+                    "native duplicate rejection carries the same active-trial reason as the local check");
+            }
             AuditSummonedStarterWyrm(check, actor, Main.npc.Single(npc => npc.active && npc.type == bossType));
         }
         finally

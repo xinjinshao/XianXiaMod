@@ -30,7 +30,8 @@ public static class BossSummonTransactions
         if (item.type != type || item.stack <= 0
             || item.ModItem is not CultivationBossSummonItem summon) return;
         state.BossSummonCooldown = Math.Max(20, item.useTime);
-        bool spawned = TrySummon(player, summon);
+        bool bossPresent = NPC.AnyNPCs(summon.BossType);
+        bool spawned = !bossPresent && TrySummon(player, summon);
         if (spawned && item.consumable)
         {
             item.stack--;
@@ -41,7 +42,8 @@ public static class BossSummonTransactions
         {
             var reply = summon.Mod.GetPacket();
             reply.Write((byte)7);
-            NetworkText.FromKey("Mods.XianXia.Progression.BossSummonFailed").Serialize(reply);
+            NetworkText.FromKey(bossPresent ? "Mods.XianXia.Progression.BossAlreadyPresent"
+                : "Mods.XianXia.Progression.BossSummonFailed").Serialize(reply);
             reply.Send(player.whoAmI);
         }
     }
