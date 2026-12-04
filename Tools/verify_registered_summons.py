@@ -39,7 +39,7 @@ def validate_report(result, report):
     return result
 
 
-def wait_for_report(process, report, output, timeout, *, world_report=None):
+def wait_for_report(process, report, output, timeout, *, world_report=None, require_startup=False):
     deadline = time.monotonic() + timeout
     while True:
         exit_code = process.poll()
@@ -48,7 +48,8 @@ def wait_for_report(process, report, output, timeout, *, world_report=None):
         if marker:
             raise RuntimeError(f"Server failed before audit acceptance ({marker}); inspect {output}")
         incomplete = False
-        if report.exists() and (world_report is None or world_report.exists()):
+        if (report.exists() and (world_report is None or world_report.exists())
+                and (not require_startup or "Server started" in tail)):
             try:
                 result = json.loads(report.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -96,6 +97,33 @@ def validate_generated_world(report, size):
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
     verify_objects(report)
     return verify_all_structures(report)
+
+
+def validate_reload(generated, reloaded, size):
+    validate_generated_world(reloaded, size)
+    for field in ("Width", "Height", "Objects", *verify_all_structures(generated)):
+        if generated[field] != reloaded[field]:
+            raise ValueError(f"World audit changed after reload: {field}")
+
+
+def verify_reload(command, tml, environment, root, report, timeout):
+    env = dict(environment, XIANXIA_AUDIT_SUMMONS="0",
+               XIANXIA_AUDIT_GENERATED_WORLD="0", XIANXIA_AUDIT_RELOADED_WORLD="1")
+    output_path = root / "reload-server.log"
+    with output_path.open("w", encoding="utf-8") as output:
+        process = subprocess.Popen(command, cwd=tml, env=env, stdin=subprocess.PIPE,
+                                   stdout=output, stderr=subprocess.STDOUT)
+        try:
+            deadline = time.monotonic() + timeout
+            while not report.exists():
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    raise RuntimeError(f"Reload did not produce a world report; inspect {output_path}")
+                time.sleep(0.25)
+        finally:
+            if process.poll() is None:
+                process.kill()
+            process.communicate(timeout=30)
+    return json.loads(report.read_text(encoding="utf-8"))
 
 
 def main():
@@ -157,18 +185,19 @@ def main():
     environment["XIANXIA_AUDIT_SUMMONS"] = "1"
     environment["XIANXIA_AUDIT_SCOPE"] = args.scope
     environment["XIANXIA_AUDIT_GENERATED_WORLD"] = "1" if args.generate_world else "0"
+    environment["XIANXIA_AUDIT_RELOADED_WORLD"] = "0"
     report = save / "XianXia" / "summon-audit.json"
     world_report = report.parent / "generated-world-audit.json" if args.generate_world else None
     print(f"Isolated summon run: {root}", flush=True)
+    command = [args.dotnet, "tModLoader.dll", "-server", "-nosteam", "-noupnp",
+               "-config", str(config), "-tmlsavedirectory", str(save), "-modpath", str(mods)]
     with (root / "server.log").open("w", encoding="utf-8") as output, \
             (root / "server.err.log").open("w", encoding="utf-8") as errors:
-        process = subprocess.Popen([
-            args.dotnet, "tModLoader.dll", "-server", "-nosteam", "-noupnp",
-            "-config", str(config), "-tmlsavedirectory", str(save), "-modpath", str(mods),
-        ], cwd=tml, env=environment, stdin=subprocess.PIPE, stdout=output,
+        process = subprocess.Popen(command, cwd=tml, env=environment, stdin=subprocess.PIPE, stdout=output,
             stderr=errors, text=True)
         try:
-            result = wait_for_report(process, report, root / "server.log", args.timeout, world_report=world_report)
+            result = wait_for_report(process, report, root / "server.log", args.timeout,
+                                     world_report=world_report, require_startup=args.generate_world)
             validate_scope(result, args.scope)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
@@ -187,8 +216,17 @@ def main():
     if any(hashlib.sha256(path.read_bytes()).hexdigest() != digest for path, digest in original_hashes.items()):
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
     if world_report is not None:
-        counts = validate_generated_world(json.loads(world_report.read_text(encoding="utf-8")), args.world_size or 1)
+        generated = json.loads(world_report.read_text(encoding="utf-8"))
+        counts = validate_generated_world(generated, args.world_size or 1)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
+        for path in (world, world.with_suffix(".twld")):
+            if not path.is_file() or path.stat().st_size == 0:
+                raise RuntimeError(f"Generated save is missing: {path}")
+        config.write_text("\n".join(line for line in config.read_text(encoding="utf-8").splitlines()
+                                     if not line.startswith("autocreate=")), encoding="utf-8")
+        reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout)
+        validate_reload(generated, reloaded, args.world_size or 1)
+        print("Reloaded world matches generated objects and registered structures.")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
     print(result["limitations"])
 

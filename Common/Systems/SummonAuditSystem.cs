@@ -37,18 +37,32 @@ public partial class SummonAuditSystem : ModSystem
         public Terraria.Net.RemoteAddress GetRemoteAddress() => new Terraria.Net.TcpAddress(System.Net.IPAddress.Loopback, 0);
     }
     private bool attempted;
+    private bool reloadAuditPending;
     public override void OnWorldLoad()
     {
         attempted = false;
+        reloadAuditPending = Main.dedServ && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD") == "1";
         RunOnce();
+    }
+
+    public override void PostUpdateWorld()
+    {
+        if (!reloadAuditPending) return;
+        reloadAuditPending = false;
+        WriteWorldAudit("reloaded-world-audit.json");
     }
 
     public override void PostWorldGen()
     {
         if (!Main.dedServ || Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GENERATED_WORLD") != "1") return;
+        WriteWorldAudit("generated-world-audit.json");
+    }
+
+    private static void WriteWorldAudit(string fileName)
+    {
         string directory = Path.Combine(Main.SavePath, "XianXia");
         Directory.CreateDirectory(directory);
-        string report = Path.Combine(directory, "generated-world-audit.json");
+        string report = Path.Combine(directory, fileName);
         File.WriteAllText(report + ".tmp",
             global::XianXia.Common.Commands.WorldAuditCommand.BuildReport());
         File.Move(report + ".tmp", report, true);

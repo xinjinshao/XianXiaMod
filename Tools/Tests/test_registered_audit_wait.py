@@ -23,6 +23,11 @@ class AuditWaitTests(unittest.TestCase):
             for name, (height, count) in world.EXPECTED.items()
         ])
         self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
+        runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        reordered = dict(report, Objects=list(reversed(report["Objects"])))
+        # A report from the same scanner should preserve its stable object ordering.
+        with self.assertRaisesRegex(ValueError, "changed after reload: Objects"):
+            runner.validate_reload(report, reordered, 2)
         with self.assertRaisesRegex(ValueError, "unexpected dimensions"):
             runner.validate_generated_world(report, 1)
         report["Objects"][0]["Cells"] -= 1
@@ -65,6 +70,14 @@ class AuditWaitTests(unittest.TestCase):
         with patch.object(runner.time, "sleep", side_effect=lambda _: generated.write_text("{}")) as sleep:
             result = runner.wait_for_report(process, self.report, self.output, 5, world_report=generated)
         self.assertEqual(result, self.valid)
+        sleep.assert_called_once()
+
+    def test_generated_run_can_wait_for_server_startup(self):
+        self.report.write_text(json.dumps(self.valid), encoding="utf-8")
+        process = Mock()
+        process.poll.return_value = None
+        with patch.object(runner.time, "sleep", side_effect=lambda _: self.output.write_text("Server started")) as sleep:
+            self.assertEqual(runner.wait_for_report(process, self.report, self.output, 5, require_startup=True), self.valid)
         sleep.assert_called_once()
 
     def test_world_selection_is_required_and_exclusive(self):
