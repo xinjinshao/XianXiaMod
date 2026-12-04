@@ -1,38 +1,39 @@
 {
   "Mods": {
     "XianXia": {
+      "ConstructionGuide": { "Activation": "Place at least {0} nearby to form this biome from scratch. Craft {1} batches of {2}." },
       "Items": {
         "SpiritVeinBiomeBlock": {
           "DisplayName": "Spirit Vein Moss Brick",
-          "Tooltip": "Place 40 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "GreenwoodBiomeBlock": {
           "DisplayName": "Greenwood Soil Brick",
-          "Tooltip": "Place 120 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "FurnaceBiomeBlock": {
           "DisplayName": "Furnace Slag Brick",
-          "Tooltip": "Place 120 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "ThunderBiomeBlock": {
           "DisplayName": "Tribulation Cloud Brick",
-          "Tooltip": "Craft at a Work Bench before Hardmode; place 100 nearby to form Thunder Marsh Clouds for the Tribulation Cloud Avatar\nThe Thunder Marsh Jiao and ordinary thunder enemies still require Hardmode\nMining returns this block, not natural materials"
+          "Tooltip": "Craft at a Work Bench before Hardmode to prepare a Thunder Marsh arena for the Tribulation Cloud Avatar\nThe Thunder Marsh Jiao and ordinary thunder enemies still require Hardmode\nMining returns this block, not natural materials"
         },
         "StarAbyssBiomeBlock": {
           "DisplayName": "Star Abyss Crystal Brick",
-          "Tooltip": "Place 140 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "SectRuinBiomeBlock": {
           "DisplayName": "Sect Ruin Brick",
-          "Tooltip": "Place 180 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "FallenHeavenBiomeBlock": {
           "DisplayName": "Fallen Heaven Jade Brick",
-          "Tooltip": "Place 160 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         },
         "MoonboneBiomeBlock": {
           "DisplayName": "Moonbone Brick",
-          "Tooltip": "Place 200 nearby blocks to form the corresponding biome\nMining returns this block, not natural materials"
+          "Tooltip": "Mining returns this block, not natural materials"
         }
       },
       "Tiles": {

@@ -52,10 +52,13 @@ namespace Terraria.ModLoader {
   public virtual bool IsBiomeActive(Terraria.Player player)=>false;
  }
  public class ModItem {
+  public object Mod;
   public Terraria.Item Item=new(); public virtual string Texture=>"";
   public virtual void SetStaticDefaults(){} public virtual void SetDefaults(){} public virtual void AddRecipes(){}
+  public virtual void ModifyTooltips(List<TooltipLine> tooltips){}
   public Terraria.Recipe CreateRecipe(int amount=1)=>new(){Result=ModContent.Id(GetType()),Amount=amount};
  }
+ public record TooltipLine(object Mod,string Name,string Text);
  public class ModTile {
   public int Type=>ModContent.Id(GetType()); public int DustType,RegisteredDrop; public float MineResist; public int MinPick;
   public virtual string Texture=>""; public virtual void SetStaticDefaults(){}
@@ -70,6 +73,13 @@ namespace Terraria.ModLoader {
   public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=ids.Count+20;return ids[t];}
   public static int TileType<T>()=>Id(typeof(T)); public static int ItemType<T>()=>Id(typeof(T));
   public static T GetInstance<T>() where T:new(){if(!instances.ContainsKey(typeof(T)))instances[typeof(T)]=new T();return (T)instances[typeof(T)];}
+ }
+}
+namespace Terraria.Localization {
+ public static class Language {
+  public static string Activation;
+  public static string GetTextValue(string key, params object[] args) =>
+   key=="Mods.XianXia.ConstructionGuide.Activation" ? string.Format(Activation,args) : throw new KeyNotFoundException(key);
  }
 }
 namespace XianXia.Content.Items.Materials { public class LowGradeSpiritStone {} }

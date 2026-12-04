@@ -18,6 +18,10 @@ var domains=new (ConstructedBiomeBlock Block,ConstructedBiomeTile Tile,ModBiome 
  (new FallenHeavenBiomeBlock(),new FallenHeavenConstructedTile(),new FallenHeavenPalaceBiome(),160,3),
  (new MoonboneBiomeBlock(),new MoonboneConstructedTile(),new MoonboneAbyssBiome(),200,4)
 };
+var activationFormats = new[] { "en-US", "zh-Hans" }.Select(culture => {
+ using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","construction",culture+".hjson")));
+ return json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide").GetProperty("Activation").GetString();
+}).ToArray();
 void SetCounts(int tile,int amount){var counts=new int[512];counts[tile]=amount;ModContent.GetInstance<SpiritVeinTileCountSystem>().TileCountsAvailable(counts);ModContent.GetInstance<GeneratedBiomeTileCountSystem>().TileCountsAvailable(counts);}
 string[] naturalNames={"SpiritMossTile","GreenwoodSoilTile","FurnaceSlagTile","ThunderCloudTile","StarAbyssCrystalTile","SectRuinBrickTile","FallenHeavenJadeTile","MoonboneTile"};
 int domainIndex=0;
@@ -27,6 +31,15 @@ foreach(var domain in domains){
  Check(domain.Tile.RegisteredDrop==ModContent.Id(domain.Block.GetType()),"Mining returns construction item, never material");
  Check(domain.Block.Item.value==0,"Construction blocks cannot be sold for crafting profit");
  var recipe=Recipe.All.Last();
+ foreach (string format in activationFormats) {
+  Terraria.Localization.Language.Activation = format;
+  var tooltips = new List<TooltipLine>();
+  domain.Block.ModifyTooltips(tooltips);
+  int batches = (domain.Threshold + recipe.Amount - 1) / recipe.Amount;
+  Check(tooltips.Count == 1 && tooltips[0].Name == "BiomeActivation"
+   && tooltips[0].Text == string.Format(format, domain.Threshold, batches, recipe.Amount)
+   && !tooltips[0].Text.Contains("{"), "Bilingual block tooltip reflects the activation threshold and registered recipe yield");
+ }
  Check(recipe.Ingredients.Count==2&&recipe.Ingredients[1]==(domain.Block is SpiritVeinBiomeBlock?Terraria.ID.ItemID.FallenStar:ModContent.ItemType<XianXia.Content.Items.Materials.LowGradeSpiritStone>(),1),"Recipe uses accessible catalyst and vanilla blocks");
  Check(recipe.Amount==recipe.Ingredients[0].Item2&&recipe.Tiles.Single()==Terraria.ID.TileID.WorkBenches,"Recipe cannot multiply vanilla building resources");
  for(int flags=0;flags<16;flags++){

@@ -1,6 +1,9 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Content.Biomes;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Tiles.Construction;
 
@@ -11,6 +14,7 @@ public abstract class ConstructedBiomeBlock : ModItem
     protected abstract int Tile { get; }
     protected abstract int Ingredient { get; }
     protected abstract int Amount { get; }
+    protected abstract int RequiredTiles { get; }
     protected virtual Condition Gate => null;
     protected virtual int CoreIngredient => ModContent.ItemType<LowGradeSpiritStone>();
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 100;
@@ -29,10 +33,18 @@ public abstract class ConstructedBiomeBlock : ModItem
         if (Gate != null) recipe.AddCondition(Gate);
         recipe.Register();
     }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        int batches = (RequiredTiles + Amount - 1) / Amount;
+        string text = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", RequiredTiles, batches, Amount);
+        tooltips.Add(new TooltipLine(Mod, "BiomeActivation", text));
+    }
 }
 
 public class SpiritVeinBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => ShallowSpiritVeinsBiome.RequiredTiles;
     public const int BlocksPerCraft = 40;
 
     public override string Texture => "XianXia/Content/Items/Materials/LowGradeSpiritStone";
@@ -44,6 +56,7 @@ public class SpiritVeinBiomeBlock : ConstructedBiomeBlock
 
 public class GreenwoodBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => GreenwoodHerbGardenBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/GreenwoodRoot";
     protected override int Tile => ModContent.TileType<GreenwoodConstructedTile>();
     protected override int Ingredient => ItemID.DirtBlock;
@@ -52,6 +65,7 @@ public class GreenwoodBiomeBlock : ConstructedBiomeBlock
 
 public class FurnaceBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => SunkenFurnaceVeinBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/FurnaceSlagIron";
     protected override int Tile => ModContent.TileType<FurnaceConstructedTile>();
     protected override int Ingredient => ItemID.AshBlock;
@@ -60,6 +74,7 @@ public class FurnaceBiomeBlock : ConstructedBiomeBlock
 
 public class ThunderBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => ThunderMarshCloudsBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/TribulationCloudDew";
     protected override int Tile => ModContent.TileType<ThunderConstructedTile>();
     protected override int Ingredient => ItemID.Cloud;
@@ -68,6 +83,7 @@ public class ThunderBiomeBlock : ConstructedBiomeBlock
 
 public class StarAbyssBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => StarAbyssRiftBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/StarEclipseCrystal";
     protected override int Tile => ModContent.TileType<StarAbyssConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -77,6 +93,7 @@ public class StarAbyssBiomeBlock : ConstructedBiomeBlock
 
 public class SectRuinBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => TenThousandSectsRuinsBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int Tile => ModContent.TileType<SectRuinConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -86,6 +103,7 @@ public class SectRuinBiomeBlock : ConstructedBiomeBlock
 
 public class FallenHeavenBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => FallenHeavenPalaceBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/HeavenDaoFragment";
     protected override int Tile => ModContent.TileType<FallenHeavenConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -95,6 +113,7 @@ public class FallenHeavenBiomeBlock : ConstructedBiomeBlock
 
 public class MoonboneBiomeBlock : ConstructedBiomeBlock
 {
+    protected override int RequiredTiles => MoonboneAbyssBiome.RequiredTiles;
     public override string Texture => "XianXia/Content/Items/Materials/Moonbone";
     protected override int Tile => ModContent.TileType<MoonboneConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;

@@ -1,38 +1,39 @@
 {
   "Mods": {
     "XianXia": {
+      "ConstructionGuide": { "Activation": "从零建造此生态时，在附近放置至少{0}块。制作{1}批，每批{2}块。" },
       "Items": {
         "SpiritVeinBiomeBlock": {
           "DisplayName": "灵脉苔砖",
-          "Tooltip": "放置在附近形成对应生态（需要40块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "GreenwoodBiomeBlock": {
           "DisplayName": "青木土砖",
-          "Tooltip": "放置在附近形成对应生态（需要120块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "FurnaceBiomeBlock": {
           "DisplayName": "玄炉渣砖",
-          "Tooltip": "放置在附近形成对应生态（需要120块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "ThunderBiomeBlock": {
           "DisplayName": "劫云凝砖",
-          "Tooltip": "困难模式前即可在工作台制作；附近放置100块形成雷泽生态，可用于挑战劫云化身\n雷泽蛟与普通雷泽敌怪仍需困难模式\n拆除返还地块，不产出天然材料"
+          "Tooltip": "困难模式前即可在工作台制作，用于为劫云化身建造人工雷泽\n雷泽蛟与普通雷泽敌怪仍需困难模式\n拆除返还地块，不产出天然材料"
         },
         "StarAbyssBiomeBlock": {
           "DisplayName": "星渊晶砖",
-          "Tooltip": "放置在附近形成对应生态（需要140块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "SectRuinBiomeBlock": {
           "DisplayName": "宗门遗砖",
-          "Tooltip": "放置在附近形成对应生态（需要180块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "FallenHeavenBiomeBlock": {
           "DisplayName": "残天玉砖",
-          "Tooltip": "放置在附近形成对应生态（需要160块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         },
         "MoonboneBiomeBlock": {
           "DisplayName": "月骸骨砖",
-          "Tooltip": "放置在附近形成对应生态（需要200块）\n拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除返还地块，不产出天然材料"
         }
       },
       "Tiles": {
