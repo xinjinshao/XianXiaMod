@@ -1,9 +1,12 @@
 using System;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Consumables;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
@@ -52,6 +55,7 @@ public partial class SummonAuditSystem
             ItemLoader.UpdateInventory(carried, player);
             check(state.CaptureSnapshot() == (before with { Discovered = true, Revision = before.Revision + 1u })
                 && carried.stack == amount, "native chest to inventory transfer discovers cultivation once without spending stones");
+            AuditChestSupplyCrafting(check, player, carried, amount);
         }
         finally
         {
@@ -67,5 +71,34 @@ public partial class SummonAuditSystem
             Main.numAvailableRecipes = previousRecipeCount;
             Main.focusRecipe = previousFocus;
         }
+    }
+
+    private static void AuditChestSupplyCrafting(Action<bool, string> check, Player player, Item stones, int amount)
+    {
+        int talisman = ModContent.ItemType<QiDrawingTalisman>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => !entry.Disabled && entry.createItem.type == talisman);
+        bool IsAvailable()
+        {
+            Recipe.FindRecipes();
+            return Array.IndexOf(Main.availableRecipe, recipe.RecipeIndex, 0, Main.numAvailableRecipes) >= 0;
+        }
+
+        player.chest = -1;
+        player.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
+        check(!IsAvailable(), "native Qi talisman crafting is unavailable away from its workbench");
+        player.adjTile[TileID.WorkBenches] = true;
+        stones.stack = QiDrawingTalisman.SpiritStoneCost - 1;
+        check(!IsAvailable(), "native Qi talisman crafting rejects one fewer spirit stone than required");
+        stones.stack = amount;
+        player.inventory[1].stack--;
+        check(!IsAvailable(), "native Qi talisman crafting rejects one fewer spirit gel than required");
+        player.inventory[1].stack++;
+        bool available = IsAvailable();
+        check(available, "native Qi talisman crafting accepts chest stones and exact gel at a workbench");
+        if (!available) return;
+
+        recipe.Create();
+        check(stones.stack == amount - QiDrawingTalisman.SpiritStoneCost && player.inventory[1].IsAir,
+            "native recipe creation consumes exactly the registered Qi talisman materials and keeps surplus chest stones");
     }
 }
