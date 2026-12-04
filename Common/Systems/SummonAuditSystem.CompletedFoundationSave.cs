@@ -6,6 +6,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Weapons;
 
 namespace XianXia.Common.Systems;
 
@@ -18,15 +19,8 @@ public partial class SummonAuditSystem
         Player original = Main.player[owner];
         bool originalHardmode = Main.hardMode, originallyDowned = DownedBossSystem.DownedBosses.Contains(abyssalWomb);
         var expected = originalState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
-        var payload = new TagCompound();
-        originalState.SaveData(payload);
-        using var file = new MemoryStream();
-        TagIO.ToStream(payload, file, true);
-        file.Position = 0;
-        var reloaded = new Player { whoAmI = owner, active = true, selectedItem = 0, statLife = 100 };
-        reloaded.Center = original.Center;
+        Player reloaded = ReloadCultivationAuditPlayer(originalState);
         var state = reloaded.GetModPlayer<XianXiaPlayer>();
-        state.LoadData(TagIO.FromStream(file, true));
         check(state.CaptureSnapshot() == expected && state.TribulationSession == 0 && !state.CanRetryTribulation()
             && state.maxSpiritualEnergy == originalState.maxSpiritualEnergy,
             "native earned Foundation completion and comprehension survive compressed character data");
@@ -71,6 +65,7 @@ public partial class SummonAuditSystem
             check(reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalCount - 1
                 && state.GetBreakthroughFailure(CultivationStage.NascentSoul) != "TribulationUnfinished",
                 "native Golden Core survival clears its trial gate without spending another crystal");
+            AuditGoldenCoreReconnect(check, state);
         }
         finally
         {
@@ -78,6 +73,67 @@ public partial class SummonAuditSystem
             Main.hardMode = originalHardmode;
             if (originallyDowned) DownedBossSystem.DownedBosses.Add(abyssalWomb);
             else DownedBossSystem.DownedBosses.Remove(abyssalWomb);
+        }
+    }
+
+    private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source)
+    {
+        var payload = new TagCompound();
+        source.SaveData(payload);
+        using var file = new MemoryStream();
+        TagIO.ToStream(payload, file, true);
+        file.Position = 0;
+        var player = new Player { whoAmI = source.Player.whoAmI, active = true, selectedItem = 0, statLife = 100 };
+        player.Center = source.Player.Center;
+        player.GetModPlayer<XianXiaPlayer>().LoadData(TagIO.FromStream(file, true));
+        return player;
+    }
+
+    private static void AuditGoldenCoreReconnect(Action<bool, string> check, XianXiaPlayer completed)
+    {
+        const string swordSoul = "formless_sword_soul";
+        bool planteraDowned = NPC.downedPlantBoss;
+        bool swordDowned = DownedBossSystem.DownedBosses.Contains(swordSoul);
+        Player player = ReloadCultivationAuditPlayer(completed);
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+        check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
+            && state.TribulationSession == 0 && !state.CanRetryTribulation(),
+            "native Golden Core reload preserves both earned completions and their spirit capacity");
+        try
+        {
+            Main.player[player.whoAmI] = player;
+            check(state.TryInitializeNetwork(expected), "native completed Golden Core reconnect initializes authority");
+            int scroll = ModContent.ItemType<OldHeavenDaoScroll>();
+            player.inventory[0] = new Item(scroll);
+            NPC.downedPlantBoss = false;
+            DownedBossSystem.DownedBosses.Remove(swordSoul);
+            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "BreakthroughRequiresPlantera"
+                && state.CaptureSnapshot() == expected && player.inventory[0].stack == 1,
+                "native reloaded Golden Core character retains the scroll before Plantera");
+
+            NPC.downedPlantBoss = true;
+            state.ProgressionItemCooldown = 0;
+            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "BreakthroughRequiresTrial"
+                && state.CaptureSnapshot() == expected && player.inventory[0].stack == 1,
+                "native Plantera alone leaves the Formless Sword Soul gate and the scroll intact");
+
+            DownedBossSystem.DownedBosses.Add(swordSoul);
+            state.ProgressionItemCooldown = 0;
+            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            var advanced = state.CaptureSnapshot();
+            check(player.inventory[0].IsAir && state.cultivationStage == CultivationStage.NascentSoul
+                && state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon && state.TribulationSession > 0
+                && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
+                "native eligible reconnect consumes the scroll and starts the Nascent Soul Heart Demon trial");
+        }
+        finally
+        {
+            Main.player[player.whoAmI] = completed.Player;
+            NPC.downedPlantBoss = planteraDowned;
+            if (!swordDowned) DownedBossSystem.DownedBosses.Remove(swordSoul);
         }
     }
 }
