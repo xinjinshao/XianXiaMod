@@ -264,11 +264,17 @@ foreach (var npc in Game.npc) npc.active = true;
 Game.npc[0].type = 0;
 Game.player[0].State.BossSummonCooldown = 0;
 Summon();
-Check(summonItem.stack == 2 && !Terraria.NPC.AnyNPCs(100), "NPC capacity exhaustion does not consume material.");
+Check(summonItem.stack == 2 && !Terraria.NPC.AnyNPCs(100) && Terraria.NPC.SpawnCalls == calls,
+    "NPC capacity exhaustion does not consume material or invoke spawning.");
+using (var reader = new BinaryReader(new MemoryStream(ModPacket.Sent.Last().Data)))
+{
+    Check(reader.ReadByte() == 7 && Terraria.Localization.NetworkText.Deserialize(reader).ToString()
+        == "Mods.XianXia.Progression.BossSummonCapacity", "NPC capacity exhaustion returns the specific reason.");
+}
 foreach (var npc in Game.npc) npc.active = false;
 Game.player[0].State.BossSummonCooldown = 0;
 summonItem.stack = 0; Summon();
-Check(Terraria.NPC.SpawnCalls == calls + 1, "Empty summon stack is rejected.");
+Check(Terraria.NPC.SpawnCalls == calls, "Empty summon stack is rejected without invoking spawning.");
 summonItem.stack = 1;
 // Standard cursor inventory slot is supported when it is the actual selected slot.
 Game.player[0].selectedItem = 58; Game.player[0].inventory[58] = summonItem;
