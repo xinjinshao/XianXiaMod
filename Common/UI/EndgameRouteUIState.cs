@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent.UI.Elements;
+using Terraria.GameInput;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
@@ -85,9 +86,21 @@ public class EndgameRouteUIState : UIState
         string detail = selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
         string status = Language.GetTextValue(EndgameRouteTransactions.PreviewStatusKey(selected,failure));
         summary.SetText(Text("Warning") + detail + "\n\n" + status
-            + "\n\n" + Text("NavigationHint"));
+            + "\n\n" + Text("NavigationHint")
+            + "\n" + NavigationBindings(InputMode.Keyboard, "Keyboard")
+            + "\n" + NavigationBindings(InputMode.XBoxGamepad, "Gamepad"));
         LayoutContent();
     }
+    private static string NavigationBindings(InputMode mode, string device)
+    {
+        string unbound = Text("Unbound");
+        string Key(ModKeybind binding) => EndgameRouteTransactions.BindingLabel(binding?.GetAssignedKeys(mode), unbound);
+        return Text("NavigationBindings", Text(device),
+            Key(ArtifactKeybindSystem.RoutePreviousKey), Key(ArtifactKeybindSystem.RouteNextKey),
+            Key(ArtifactKeybindSystem.RouteScrollUpKey), Key(ArtifactKeybindSystem.RouteScrollDownKey),
+            Key(ArtifactKeybindSystem.RouteConfirmKey), Key(ArtifactKeybindSystem.RouteCancelKey));
+    }
+
     private void LayoutContent()
     {
         title.Recalculate(); summary.Top.Set(Math.Max(36,title.GetOuterDimensions().Height + 8),0); summary.Recalculate();

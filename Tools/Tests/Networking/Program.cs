@@ -1780,6 +1780,12 @@ foreach(var route in new[]{DownedBossSystem.EndgameRoute.RebuildHeaven,DownedBos
  Check(DownedBossSystem.ChosenRoute==chosen&&ModPacket.Sent.Count==sent,"Route browsing never commits world state or sends packets");
 }
 foreach(byte invalid in new byte[]{0,4,255})foreach(bool previous in new[]{false,true})Check((int)EndgameRouteTransactions.AdjacentPreview((DownedBossSystem.EndgameRoute)invalid,previous)==(previous?3:1),"Route browsing starts at first or last valid preview");
+Check(EndgameRouteTransactions.BindingLabel(null, "unbound") == "unbound"
+    && EndgameRouteTransactions.BindingLabel(Array.Empty<string>(), "未绑定") == "未绑定",
+    "Route binding hints display the localized unbound fallback for missing and empty assignments.");
+Check(EndgameRouteTransactions.BindingLabel(new[] { "A" }, "unbound") == "A"
+    && EndgameRouteTransactions.BindingLabel(new[] { "DPadLeft", "LeftShoulder" }, "unbound") == "DPadLeft, LeftShoulder",
+    "Route binding hints preserve single and multiple assignments in order.");
 foreach (var (next, previous, up, down, confirm, expected) in new[] {
     (true, true, false, false, true, EndgameRouteTransactions.NavigationAction.Ignore),
     (false, false, true, true, true, EndgameRouteTransactions.NavigationAction.Ignore),

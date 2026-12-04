@@ -4,7 +4,11 @@ Mods: {
    NeedCore: 当前世界须先击败旧天道核心；未消耗路线材料
    NeedRealm: 选择终局路线需要本人达到渡劫境或斩道境；未消耗路线材料
    ReadyToConfirm: 当前条件已满足；确认消耗1路线材料，所选世界路线永久生效
-   NavigationHint: 可在模组控制绑定路线前后项、说明上下滚、确认和取消；路线不可逆，确认前请阅读完整说明
+   NavigationHint: 可在模组控制中绑定路线按键。也可按 Esc 关闭面板。确认前请阅读完整说明。
+   NavigationBindings: "{0}｜上一项：{1}｜下一项：{2}｜上滚：{3}｜下滚：{4}｜确认：{5}｜取消：{6}"
+   Keyboard: 键盘
+   Gamepad: 手柄
+   Unbound: 未绑定
    Title: 终局路线
    None: 尚未选择
    RebuildHeaven: 重铸天道

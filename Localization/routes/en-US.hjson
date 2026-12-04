@@ -4,7 +4,11 @@ Mods: {
    NeedCore: Defeat the Old Heaven Dao Core in this world first. No Route Material spent.
    NeedRealm: Reach Tribulation or Dao Severing to choose an ending route. No Route Material spent.
    ReadyToConfirm: Requirements met. Confirming spends 1 Route Material and permanently chooses the world route.
-   NavigationHint: Bind route previous/next, description up/down, confirm and cancel in Mod Controls; read all details before confirming this irreversible choice
+   NavigationHint: Bind route controls in Mod Controls. Esc also closes this panel. Read all details before confirming.
+   NavigationBindings: "{0} | Previous: {1} | Next: {2} | Scroll up: {3} | Scroll down: {4} | Confirm: {5} | Cancel: {6}"
+   Keyboard: Keyboard
+   Gamepad: Gamepad
+   Unbound: Unbound
    Title: Endgame Route
    None: Undecided
    RebuildHeaven: Rebuild Heaven

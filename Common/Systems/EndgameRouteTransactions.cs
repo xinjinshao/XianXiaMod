@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -12,6 +13,9 @@ namespace XianXia.Common.Systems;
 public static class EndgameRouteTransactions
 {
     internal enum NavigationAction { None, Ignore, Next, Previous, ScrollUp, ScrollDown, Confirm }
+
+    internal static string BindingLabel(IReadOnlyList<string> keys, string unbound) =>
+        keys == null || keys.Count == 0 ? unbound : string.Join(", ", keys);
 
     internal static NavigationAction ResolveNavigation(bool next, bool previous, bool up, bool down, bool confirm)
     {
