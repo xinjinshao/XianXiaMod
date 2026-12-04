@@ -3,7 +3,6 @@ using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
-using Terraria.UI;
 using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
@@ -14,7 +13,6 @@ public partial class SummonAuditSystem
     {
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         Player previousPlayer = Main.player[0];
-        Item previousMouse = Main.mouseItem;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         int previousRecipeCount = Main.numAvailableRecipes, previousFocus = Main.focusRecipe;
         try
@@ -30,17 +28,15 @@ public partial class SummonAuditSystem
             int amount = slots[supplySlot].stack;
             var state = player.GetModPlayer<XianXiaPlayer>();
             var before = state.CaptureSnapshot();
-            Main.mouseItem = new Item();
-            for (int i = 0; i < amount; i++)
-                ItemSlot.PickupItemIntoMouse(slots, ItemSlot.Context.ChestItem, supplySlot, player);
-            check(slots[supplySlot].IsAir && Main.mouseItem.type == stoneType && Main.mouseItem.stack == amount
+            Item extracted = ItemLoader.TransferWithLimit(slots[supplySlot], amount);
+            check(slots[supplySlot].IsAir && extracted.type == stoneType && extracted.stack == amount
                 && slots[0].type == source.item[0].type && slots[0].stack == source.item[0].stack,
-                "native chest slot pickup transfers the whole supply to the cursor and preserves ordinary loot");
-            check(state.CaptureSnapshot() == before, "native cursor transfer alone does not discover cultivation");
+                "native stack transfer extracts the whole chest supply and preserves ordinary loot");
+            check(state.CaptureSnapshot() == before, "native stack extraction alone does not discover cultivation");
 
-            Main.mouseItem = player.GetItem(player.whoAmI, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            Item remainder = player.GetItem(player.whoAmI, extracted, GetItemSettings.InventoryEntityToPlayerInventorySettings);
             Item carried = player.inventory.FirstOrDefault(item => item.type == stoneType) ?? new Item();
-            check(Main.mouseItem.IsAir && carried.stack == amount && slots[supplySlot].IsAir
+            check(remainder.IsAir && carried.stack == amount && slots[supplySlot].IsAir
                 && player.inventory.Where(item => item.type == stoneType).Sum(item => item.stack) == amount,
                 "native player inventory acquisition deposits the entire supply without duplicating it");
             ItemLoader.UpdateInventory(carried, player);
@@ -52,7 +48,6 @@ public partial class SummonAuditSystem
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
             Main.player[0] = previousPlayer;
-            Main.mouseItem = previousMouse;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
             Main.numAvailableRecipes = previousRecipeCount;
             Main.focusRecipe = previousFocus;

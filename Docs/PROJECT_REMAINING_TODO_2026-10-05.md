@@ -1,6 +1,6 @@
 # 当前项目剩余待办清单
 
-第457轮修正 R25 原生验收。第456轮编译、打包、专服加载通过，注册回归在 `ItemSlot.LeftClick` 触发空引用。改用引擎宝箱槽位逐件取到鼠标、再由 `Player.GetItem` 归入背包，继续核对完整堆数量、原有战利品保留及入包发现修行。影响范围为验收夹具。修正后由下一次 Windows CI 确认原生回归。本机常用 Steam 路径未找到图形客户端，尚未实地开箱。[第456轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47330576651)
+第458轮修正 R25 原生验收。第456轮的 `ItemSlot.LeftClick` 与第457轮的 `ItemSlot.PickupItemIntoMouse` 均在 Windows 专服回归中触发空引用。现用底层 `ItemLoader.TransferWithLimit` 从夹具提取整堆，再由 `Player.GetItem` 归入背包，核对数量守恒、原有战利品及入包发现修行。影响范围为验收夹具。本地 19 项审计工具测试和差异检查通过，原生修正待下一次 Windows CI，图形实地开箱待客户端验收。[第456轮 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47330576651) · [第457轮 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47331029649)
 
 第454轮推进 R25。在注册集成审计中为每个固定种子输出地下金箱灵石总量，作为比较探索供给的基线。统计取自校验通过的单堆补给，影响范围为 Python 审计与回归测试。
 
