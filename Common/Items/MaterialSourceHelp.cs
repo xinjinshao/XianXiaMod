@@ -18,12 +18,16 @@ public class MaterialSourceHelp : GlobalItem
             tooltips.Add(new TooltipLine(Mod,"EnemySourceScope",Language.GetTextValue("Mods.XianXia.MaterialSources.Scope")));
         foreach (var source in sources) tooltips.Add(new TooltipLine(Mod,"EnemySource" + source.NpcType,catalog.Description(source)));
         var fishing = catalog.FishingForItem(item.type);
-        if (item.type == ModContent.ItemType<LowGradeSpiritStone>() && fishing.Count > 0)
+        if (item.type == ModContent.ItemType<LowGradeSpiritStone>())
         {
-            tooltips.Add(new TooltipLine(Mod, "FishingStoneSource",
-                Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource",
-                    CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax,
-                    fishing.Count(crate => crate.CanRightClick()), fishing.Count)));
+            if (fishing.Count > 0)
+                tooltips.Add(new TooltipLine(Mod, "FishingStoneSource",
+                    Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource",
+                        CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax,
+                        fishing.Count(crate => crate.CanRightClick()), fishing.Count)));
+            tooltips.Add(new TooltipLine(Mod, "UndergroundChestStoneSource",
+                Language.GetTextValue("Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
+                    SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax)));
             return;
         }
         foreach (var crate in fishing)

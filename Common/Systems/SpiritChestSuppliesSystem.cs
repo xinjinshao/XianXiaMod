@@ -10,6 +10,7 @@ namespace XianXia.Common.Systems;
 // Supplement existing exploration loot without replacing vanilla or other-mod items.
 public class SpiritChestSuppliesSystem : ModSystem
 {
+    internal const int StoneMin = 4, StoneMax = 8;
     private bool completed;
     public override void ClearWorld() => completed = false;
     public override void PostWorldGen() => GenerateSupplies(WorldGen.genRand);
@@ -54,7 +55,7 @@ public class SpiritChestSuppliesSystem : ModSystem
             }
         }
         foreach (var destination in selected) {
-            var supply = new Item(); supply.SetDefaults(stone); supply.stack = random.Next(4, 9);
+            var supply = new Item(); supply.SetDefaults(stone); supply.stack = random.Next(StoneMin, StoneMax + 1);
             destination.Chest.item[destination.Slot] = supply;
         }
     }

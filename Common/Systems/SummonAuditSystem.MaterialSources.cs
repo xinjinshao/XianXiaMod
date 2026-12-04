@@ -48,7 +48,7 @@ public partial class SummonAuditSystem
                 help.ModifyTooltips(item,lines);
                 var fishing = catalog.FishingForItem(item.type);
                 bool stoneTooltip = item.type == stone;
-                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 1 : fishing.Count)
+                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 2 : fishing.Count)
                     && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 foreach (var source in sources) {
@@ -64,6 +64,10 @@ public partial class SummonAuditSystem
                     string expected = Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource", 4, 8, expectedCrates, 8);
                     check(lines.Single(l => l.Name == "FishingStoneSource").Text == expected,
                         "native stone tooltip reports the expected unlock count across combinations of world flags");
+                    string chest = lines.Single(l => l.Name == "UndergroundChestStoneSource").Text;
+                    check(chest == Language.GetTextValue("Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
+                        SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax) && chest.Contains("4–8"),
+                        "native stone tooltip reports the world-generation chest range at every world stage");
                     continue;
                 }
                 foreach (var crate in fishing)
