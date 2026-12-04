@@ -16,6 +16,7 @@ public class CalamityRecipeSystem : ModSystem
     private static readonly List<int> essenceTypes = new();
     public static string GetSourceHint() => essenceTypes.Count == 0 ? "" : Language.GetTextValue(
         "Mods.XianXia.SoftCompatibility.SpiritStoneRecipe", string.Join(" / ", essenceTypes.Select(type => Lang.GetItemNameValue(type))), StonesPerEssence);
+    internal static bool IsRegisteredEssence(int type) => essenceTypes.Contains(type);
 
     public override void AddRecipes()
     {
@@ -37,4 +38,17 @@ public class CalamityRecipeSystem : ModSystem
         Mod.Logger.Info("Registered " + RegisteredRecipeCount + " optional Calamity essence-to-spirit-stone recipes.");
     }
     public override void Unload() { RegisteredRecipeCount = 0; essenceTypes.Clear(); }
+}
+
+public class CalamityEssenceTooltips : GlobalItem
+{
+    public override void ModifyTooltips(Item item, List<TooltipLine> tooltips)
+    {
+        if (!CalamityRecipeSystem.IsRegisteredEssence(item.type)) return;
+        const string prefix = "Mods.XianXia.SoftCompatibility.";
+        tooltips.Add(new TooltipLine(Mod, "CalamityEssenceConversion", Language.GetTextValue(prefix + "EssenceConversion",
+            CalamityRecipeSystem.StonesPerEssence, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()))));
+        if (!Condition.Hardmode.IsMet())
+            tooltips.Add(new TooltipLine(Mod, "CalamityEssenceWorldGate", Language.GetTextValue(prefix + "EssenceRequiresHardmode")));
+    }
 }

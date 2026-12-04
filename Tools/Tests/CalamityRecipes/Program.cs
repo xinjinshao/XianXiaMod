@@ -3,6 +3,13 @@ using Terraria.ModLoader;
 using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string text){count++;if(!ok)throw new Exception(text);}
 var system=new CalamityRecipeSystem();
+var tooltip = new CalamityEssenceTooltips();
+List<TooltipLine> Lines(int type)
+{
+ var lines = new List<TooltipLine>();
+ tooltip.ModifyTooltips(new Item { type = type }, lines);
+ return lines;
+}
 void Reset(bool enabled=true,bool loaded=true){Recipe.Registered.Clear();ModContent.Config.EnableSoftCompatibilityHooks=enabled;ModLoader.Calls=0;system.Mod.Logger.Warnings.Clear();ModLoader.Calamity=loaded?new Mod():null;}
 void Populate(){int id=2001;foreach(string name in new[]{"EssenceofEleum","EssenceofHavoc","EssenceofSunlight"})ModLoader.Calamity.Items[name]=new ModItem{Type=id++};}
 Reset(false);Populate();system.AddRecipes();Check(Recipe.Registered.Count==0&&CalamityRecipeSystem.RegisteredRecipeCount==0&&ModLoader.Calls==0,"Disabled compatibility neither looks up dependency nor registers recipes");
@@ -27,9 +34,25 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Reset();Populate();system.AddRecipes();int calls=ModLoader.Calls;string hint=CalamityRecipeSystem.GetSourceHint();
  Check(new[]{2001,2002,2003}.All(type=>hint.Contains(Lang.GetItemNameValue(type)))&&hint.Contains("8")&&!hint.Contains("{0}")&&!hint.Contains("Mods.XianXia."),"Real bilingual source hint lists exactly the current localized registered ingredient names and shared output");
  Check(ModLoader.Calls==calls&&Recipe.Registered.Count==3,"Reading source hint neither re-resolves the dependency nor registers recipes");
+ foreach (bool hardmode in new[] { false, true })
+ {
+  Main.hardMode = hardmode;
+  foreach (Recipe recipe in Recipe.Registered)
+  {
+   var lines = Lines(recipe.Ingredients.Single());
+   Check(lines.Count == (hardmode ? 1 : 2) && lines[0].Text == Terraria.Localization.Language.GetTextValue(
+    "Mods.XianXia.SoftCompatibility.EssenceConversion", recipe.Stack, Lang.GetItemNameValue(recipe.Output)),
+    "Registered essence advertises its exact localized output; world status tracks the live recipe gate");
+   if (!hardmode) Check(lines[1].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.SoftCompatibility.EssenceRequiresHardmode"),
+    "Locked essence tooltip resolves its localized Hardmode requirement");
+  }
+  Check(Lines(42).Count == 0, "Unrelated item gets no compatibility tooltip");
+ }
  Reset();Populate();ModLoader.Calamity.Items.Remove("EssenceofHavoc");system.AddRecipes();hint=CalamityRecipeSystem.GetSourceHint();
  Check(hint.Contains(Lang.GetItemNameValue(2001))&&!hint.Contains(Lang.GetItemNameValue(2002))&&hint.Contains(Lang.GetItemNameValue(2003)),"Missing material is excluded from displayed sources");
+ Check(Lines(2002).Count == 0 && Lines(2001).Count == 1, "Only successfully registered essences get a conversion tooltip");
  Reset(false);Populate();system.AddRecipes();Check(CalamityRecipeSystem.GetSourceHint()=="","Disabled integration clears cached source hint");
+ Check(Lines(2001).Count == 0, "Disabling the bridge also removes reciprocal ingredient hints");
  Reset(loaded:false);system.AddRecipes();Check(CalamityRecipeSystem.GetSourceHint()=="","Absent dependency has no source hint");
  Reset();Populate();system.AddRecipes();system.Unload();Check(CalamityRecipeSystem.GetSourceHint()=="","Unload clears localized source cache");
 }

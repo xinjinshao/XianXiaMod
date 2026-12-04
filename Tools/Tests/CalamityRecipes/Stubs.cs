@@ -1,4 +1,5 @@
 namespace Terraria {
+ public class Item {public int type;}
  public static class Main {public static bool hardMode;}
  public class Condition {public static readonly Condition Hardmode=new();public bool IsMet()=>Main.hardMode;}
  public class Recipe {
@@ -9,6 +10,8 @@ namespace Terraria {
  }
 }
 namespace Terraria.ModLoader {
+ public record TooltipLine(Mod Mod,string Name,string Text);
+ public class GlobalItem {public Mod Mod=new();public virtual void ModifyTooltips(Terraria.Item item,List<TooltipLine> tooltips){}}
  public class Logger {public List<string> Warnings=new(),Messages=new();public void Warn(string text)=>Warnings.Add(text);public void Info(string text)=>Messages.Add(text);}
  public class Mod {public Logger Logger=new();public Dictionary<string,ModItem> Items=new();public bool TryFind<T>(string name,out T item) where T:ModItem {bool found=Items.TryGetValue(name,out var value);item=found?(T)value:null;return found;}}
  public class ModItem {public int Type;}
