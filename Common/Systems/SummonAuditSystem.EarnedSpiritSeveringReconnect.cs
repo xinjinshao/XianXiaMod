@@ -103,12 +103,12 @@ public partial class SummonAuditSystem
             Main.mouseItem = new Item();
             player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 37);
             player.adjTile[TileID.WorkBenches] = true;
-            CraftFallenHeavenItem(check, player, rubbing);
+            CraftProgressionAuditItem(check, player, rubbing);
             check(Count(fragment) == before - 4 && Count(stone) == 34 && Count(rubbing) == 1,
                 "native Inspector rubbing uses four fragments left after the Guardian and three stones");
 
             player.adjTile[TileID.DemonAltar] = true;
-            int slot = CraftFallenHeavenItem(check, player, summon);
+            int slot = CraftProgressionAuditItem(check, player, summon);
             check(Count(rubbing) == 0 && Count(stone) == 0,
                 "native distinct Inspector summon consumes the real rubbing and thirty-four stones");
             Item loaded = ItemIO.Load(ItemIO.Save(player.inventory[slot]));
@@ -162,7 +162,8 @@ public partial class SummonAuditSystem
             check(!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector") && enemy.SpawnChance(spawn) > 0f,
                 "native Moon Lord unlocks moonbone-dropping cultivators before the Inspector defeat");
 
-            for (int attempt = 0; attempt < 32 && collected < 2; attempt++)
+            const int required = 9; // One for the breakthrough and eight for the altar.
+            for (int attempt = 0; attempt < 64 && collected < required; attempt++)
             {
                 var existing = Main.item.Where(item => item.active).ToHashSet();
                 int slot = NPC.NewNPC(new EntitySource_Misc("MoonboneBreakthroughAudit"),
@@ -182,9 +183,9 @@ public partial class SummonAuditSystem
                 Main.netMode = mode;
                 Main.myPlayer = local;
             }
-            int hotbar = Array.FindIndex(player.inventory, 0, 10, item => item.type == moonbone && item.stack >= 2);
-            check(collected >= 2 && hotbar >= 0 && player.inventory[hotbar].stack == collected,
-                "native Moonbone Abyss loot supplies the actual breakthrough stack");
+            int hotbar = Array.FindIndex(player.inventory, 0, 10, item => item.type == moonbone && item.stack >= required);
+            check(collected >= required && hotbar >= 0 && player.inventory[hotbar].stack == collected,
+                "native Moonbone Abyss loot supplies both the breakthrough and the later altar");
             return hotbar;
         }
         finally

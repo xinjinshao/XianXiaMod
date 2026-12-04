@@ -3,6 +3,7 @@ using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.UI;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
@@ -10,6 +11,7 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Tiles.Stations;
 
@@ -39,6 +41,11 @@ public partial class SummonAuditSystem
         {
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native earned Tribulation reconnect initializes authority");
+            int moonbone = ModContent.ItemType<Moonbone>();
+            Item carried = completed.Player.inventory.Single(item => item.type == moonbone && !item.IsAir);
+            player.inventory[2] = ItemIO.Load(ItemIO.Save(carried));
+            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 8,
+                "native unspent enemy moonbone survives inventory item serialization");
             Main.dayTime = false;
             DownedBossSystem.DownedBosses.Remove(immortal);
             DownedBossSystem.DownedBosses.Remove(core);
@@ -93,7 +100,7 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
-            AuditEarnedRouteChoice(check, player, routeMaterial);
+            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone);
         }
         finally
         {
@@ -122,19 +129,52 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material)
+    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone)
     {
         var center = player.Center.ToTileCoordinates();
-        Tile tile = Main.tile[center.X + 3, center.Y];
-        var original = AuditTileSnapshot.Capture(tile);
+        int x = center.X + 3, y = center.Y;
+        var original = new AuditTileSnapshot[7, 5];
+        for (int dx = 0; dx < 7; dx++)
+            for (int dy = 0; dy < 5; dy++)
+                original[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 1, y + dy - 3]);
         int slot = Array.FindIndex(player.inventory, 0, 58, item => item.type == material && !item.IsAir);
         check(slot >= 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
             "native completed Dao Severing character has the earned route material in an uncommitted world");
+        int mode = Main.netMode, local = Main.myPlayer;
+        int furnace = ModContent.TileType<HeavenFireFurnaceTile>();
+        bool nearFurnace = player.adjTile[furnace], left = Main.mouseLeft, release = Main.mouseLeftRelease;
+        Item mouse = Main.mouseItem;
+        int Amount(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int dustBefore = Amount(dust), moonboneBefore = Amount(moonbone);
         try
         {
-            tile.ClearEverything();
-            tile.HasTile = true;
-            tile.TileType = (ushort)ModContent.TileType<DaoSeveringAltarTile>();
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            Main.mouseItem = new Item();
+            player.adjTile[furnace] = true;
+            int altarSlot = CraftProgressionAuditItem(check, player, ModContent.ItemType<DaoSeveringAltar>());
+            check(Amount(dust) == dustBefore - 12 && Amount(moonbone) == moonboneBefore - 8,
+                "native Dao Severing Altar spends twelve Core dust and eight earned moonbone");
+            int tileType = player.inventory[altarSlot].createTile;
+            for (int dx = 0; dx < 7; dx++)
+                for (int dy = 0; dy < 5; dy++)
+                    Main.tile[x + dx - 1, y + dy - 3].ClearEverything();
+            for (int dx = 0; dx < 5; dx++)
+            {
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x, y, tileType);
+            check(Enumerable.Range(0, 5).All(dx => Enumerable.Range(0, 3).All(dy =>
+            {
+                Tile cell = Main.tile[x + dx, y - 2 + dy];
+                return cell.HasTile && cell.TileType == tileType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
+            })) && EndgameRouteTransactions.NearAltar(player), "native placement of the crafted altar provides the route site");
+            player.inventory[altarSlot].TurnToAir();
+
+            Main.netMode = mode;
+            Main.myPlayer = local;
             player.selectedItem = slot;
             const DownedBossSystem.EndgameRoute route = DownedBossSystem.EndgameRoute.RebuildHeaven;
             EndgameRouteTransactions.Handle(player, slot, material, (byte)route);
@@ -143,7 +183,15 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            original.Restore(tile);
+            for (int dx = 0; dx < 7; dx++)
+                for (int dy = 0; dy < 5; dy++)
+                    original[dx, dy].Restore(Main.tile[x + dx - 1, y + dy - 3]);
+            player.adjTile[furnace] = nearFurnace;
+            Main.mouseItem = mouse;
+            Main.mouseLeft = left;
+            Main.mouseLeftRelease = release;
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 }

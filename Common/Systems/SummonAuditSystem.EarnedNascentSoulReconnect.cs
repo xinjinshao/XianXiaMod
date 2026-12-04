@@ -158,11 +158,11 @@ public partial class SummonAuditSystem
             Main.mouseItem = new Item();
             player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 34);
             player.adjTile[TileID.WorkBenches] = true;
-            CraftFallenHeavenItem(check, player, rubbing);
+            CraftProgressionAuditItem(check, player, rubbing);
             check(Count(fragment) == collected - 4 && Count(stone) == 31 && Count(rubbing) == 1,
                 "native rubbing crafting spends four pre-boss fragments and three stones");
             player.adjTile[TileID.DemonAltar] = true;
-            int summonSlot = CraftFallenHeavenItem(check, player, summon);
+            int summonSlot = CraftProgressionAuditItem(check, player, summon);
             check(Count(rubbing) == 0 && Count(stone) == 0, "native Guardian summon crafting spends its actual rubbing and thirty-one stones");
             return summonSlot;
         }
@@ -178,18 +178,18 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int CraftFallenHeavenItem(Action<bool, string> check, Player player, int type)
+    private static int CraftProgressionAuditItem(Action<bool, string> check, Player player, int type)
     {
         Recipe.FindRecipes();
         Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
             .FirstOrDefault(candidate => candidate.createItem.type == type);
-        check(recipe != null, "native Fallen Heaven recipe is available with its earned materials and station");
+        check(recipe != null, $"native progression recipe {type} is available with its earned materials and station");
         Main.CraftItem(recipe!);
         int slot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
         Main.mouseLeft = Main.mouseLeftRelease = true;
         ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
         check(player.inventory[slot].type == type && player.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
-            "native Fallen Heaven recipe delivers one crafted item to the hotbar");
+            $"native progression recipe {type} delivers one crafted item to the hotbar");
         return slot;
     }
 }
