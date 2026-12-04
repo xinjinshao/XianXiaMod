@@ -11,12 +11,16 @@ namespace XianXia.Common.Systems;
 public static class BossSummonTransactions
 {
     private const string CapacityFailure = "BossSummonCapacity";
+    private const string DuplicateFailure = "BossAlreadyPresent";
+    private const string SpawnFailure = "BossSummonSpawnFailed";
+    private const string ProgressionPrefix = "Mods.XianXia.Progression.";
 
     public static bool TrySummon(Player player, CultivationBossSummonItem summon)
     {
         bool spawned = TrySummon(player, summon, out string failure);
-        if (!spawned && Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer && failure == CapacityFailure)
-            Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossSummonCapacity"), 255, 210, 120);
+        if (!spawned && Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer
+            && failure is CapacityFailure or DuplicateFailure or SpawnFailure)
+            Main.NewText(Language.GetTextValue(ProgressionPrefix + failure), 255, 210, 120);
         return spawned;
     }
 
@@ -27,7 +31,7 @@ public static class BossSummonTransactions
             return false;
         if (NPC.AnyNPCs(summon.BossType))
         {
-            failure = "BossAlreadyPresent";
+            failure = DuplicateFailure;
             return false;
         }
         if (!CombinedHooks.CanUseItem(player, summon.Item)) return false;
@@ -37,9 +41,10 @@ public static class BossSummonTransactions
             return false;
         }
         NPC.SpawnOnPlayer(player.whoAmI, summon.BossType);
-        // SpawnOnPlayer can fail when all NPC slots are occupied. A failed
-        // spawn must not consume the item even if its eligibility check passed.
-        return NPC.AnyNPCs(summon.BossType);
+        // The engine may still reject placement even when an NPC slot is free.
+        if (NPC.AnyNPCs(summon.BossType)) return true;
+        failure = SpawnFailure;
+        return false;
     }
 
     public static void HandleRequest(Player player, int slot, int type)
@@ -63,7 +68,7 @@ public static class BossSummonTransactions
         {
             var reply = summon.Mod.GetPacket();
             reply.Write((byte)7);
-            NetworkText.FromKey("Mods.XianXia.Progression." + failure).Serialize(reply);
+            NetworkText.FromKey(ProgressionPrefix + failure).Serialize(reply);
             reply.Send(player.whoAmI);
         }
     }

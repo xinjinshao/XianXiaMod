@@ -297,18 +297,37 @@ Game.myPlayer = 0;
 int beforeLocalSummonChat = Game.Chat.Count;
 Check(boss.UseItem(Game.player[0]) == true && boss.ConsumeItem(Game.player[0]) && !boss.ConsumeItem(Game.player[0]),
     "Single-player success generates once and permits exactly one engine consumption.");
+Check(Game.Chat.Count == beforeLocalSummonChat, "Successful single-player summoning does not show a refusal.");
 Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0]),
     "Single-player existing boss failure does not permit consumption.");
-Check(Game.Chat.Count == beforeLocalSummonChat, "The single-player capacity hint does not appear on success or on duplicate rejection.");
+Check(Game.Chat.Count == beforeLocalSummonChat + 1 && Game.Chat.Last() == "Mods.XianXia.Progression.BossAlreadyPresent",
+    "Single-player duplicate rejection explains that the boss is already present.");
 foreach (var npc in Game.npc) npc.active = true;
 Game.npc[0].type = 0;
 int beforeLocalCapacityPackets = ModPacket.Sent.Count;
 Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0]),
     "Single-player capacity failure does not permit consumption.");
-Check(Game.Chat.Count == beforeLocalSummonChat + 1
+Check(Game.Chat.Count == beforeLocalSummonChat + 2
     && Game.Chat.Last() == "Mods.XianXia.Progression.BossSummonCapacity"
     && ModPacket.Sent.Count == beforeLocalCapacityPackets,
     "Single-player full capacity produces one local hint without sending a packet.");
+foreach (var npc in Game.npc) npc.active = false;
+Terraria.NPC.AllowSpawn = false;
+Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0])
+    && Game.Chat.Count == beforeLocalSummonChat + 3
+    && Game.Chat.Last() == "Mods.XianXia.Progression.BossSummonSpawnFailed"
+    && ModPacket.Sent.Count == beforeLocalCapacityPackets,
+    "An engine spawn failure with free slots preserves the item and gives a distinct local hint.");
+Game.netMode = NetmodeID.Server;
+Game.player[0].State.BossSummonCooldown = 0;
+Summon();
+using (var reader = new BinaryReader(new MemoryStream(ModPacket.Sent.Last().Data)))
+{
+    Check(summonItem.stack == 1 && reader.ReadByte() == 7
+        && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Progression.BossSummonSpawnFailed",
+        "Server engine spawn failure preserves the item and returns the same distinct reason.");
+}
+Terraria.NPC.AllowSpawn = true;
 
 // Actual shared world/site/night rules, using the engine boundary's biome flags.
 Game.netMode = NetmodeID.Server;
