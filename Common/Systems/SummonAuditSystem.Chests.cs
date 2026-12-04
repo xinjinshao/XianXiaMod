@@ -77,6 +77,7 @@ public partial class SummonAuditSystem
             check(chest.item.Count(item => item != null && item.type == stone) == 1,
                 "native duplicate chest references cannot allocate duplicate supply stacks");
             Item carriedStone = chest.item.First(item => item != null && item.type == stone);
+            AuditChestSlotTransfer(check, chest, stone);
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient, NetmodeID.Server }) {
                 Main.netMode = mode;
                 var actor = new Player { whoAmI = 0, active = true, dead = false };
