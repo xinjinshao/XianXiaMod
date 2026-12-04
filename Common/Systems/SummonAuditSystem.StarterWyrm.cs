@@ -55,6 +55,7 @@ public partial class SummonAuditSystem
             check(segments.All(segment => !segment.active) && RewardAmount(coreType) == 1
                 && RewardAmount(scaleType) == scale && RewardAmount(stoneType) == stones && DownedBossSystem.SectReputation == 5,
                 "native remaining segments clean up without duplicating the first wyrm rewards or reputation");
+            AuditWyrmRewardCrafting(check, actor, Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray());
         }
         finally
         {
