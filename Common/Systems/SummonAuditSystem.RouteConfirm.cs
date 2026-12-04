@@ -4,9 +4,12 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Common.UI;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Weapons;
 using XianXia.Content.Tiles.Stations;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -131,9 +134,47 @@ public partial class SummonAuditSystem
                     && (DownedBossSystem.EndgameRoute)typeof(EndgameRouteUIState).GetField("selected",flags)!.GetValue(ui)! == (DownedBossSystem.EndgameRoute)route,
                     "native blocked route UI confirm retains preview selection and schedules requirement feedback");
             }
+            AuditEquipmentConfirmDuringCooldown(check, tile, x, y);
         } finally {
             original.Restore(tile); Main.player[0] = previous; Netplay.Connection = connection; Main.netMode = mode; Main.myPlayer = local;
             Main.gameMenu = menu; Main.blockInput = blocked; Main.drawingPlayerChat = chat; Main.playerInventory = inventory; Main.mouseItem = mouse; world.LoadWorldData(saved);
         }
+    }
+
+    private static void AuditEquipmentConfirmDuringCooldown(Action<bool,string> check, Tile tile, int x, int y)
+    {
+        Main.netMode = NetmodeID.SinglePlayer;
+        tile.HasTile = true;
+        tile.TileType = (ushort)ModContent.TileType<ArtifactForgeTile>();
+        var actor = new Player { active = true, whoAmI = 0, selectedItem = 0 };
+        Main.player[0] = actor;
+        actor.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8, y * 16 + 8);
+        var needle = new Item(ModContent.ItemType<GreenwoodInscriptionNeedle>());
+        var weapon = new Item(ModContent.ItemType<CloudpiercerFlyingSword>());
+        var stones = new Item(ModContent.ItemType<LowGradeSpiritStone>()) { stack = InscriptionRules.SpiritStoneCost };
+        actor.inventory[0] = needle;
+        actor.inventory[1] = weapon;
+        actor.inventory[2] = stones;
+        var preview = new InscriptionUIState();
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var panelType = typeof(InscriptionUIState);
+        panelType.GetField("toolType", fields)!.SetValue(preview, needle.type);
+        var targetSlot = panelType.GetField("targetSlot", fields)!;
+        targetSlot.SetValue(preview, 1);
+        panelType.GetField("targetType", fields)!.SetValue(preview, weapon.type);
+        panelType.GetField("previousWorldRoute", fields)!.SetValue(preview, (byte)DownedBossSystem.ChosenRoute);
+        var tool = (InscriptionToolItem)needle.ModItem;
+        var transactions = actor.GetModPlayer<InscriptionPlayer>();
+        string beforeCooldown = InscriptionTransactions.PreviewRequirementFailure(actor, tool, weapon);
+        bool started = transactions.BeginTransaction();
+        check(beforeCooldown.Length == 0 && started
+            && InscriptionTransactions.PreviewRequirementFailure(actor, tool, weapon) == "Mods.XianXia.Inscriptions.TransactionCoolingDown",
+            "native registered equipment is ready before the shared cooldown and blocked during it");
+        int cooldown = transactions.TransactionCooldown;
+        panelType.GetMethod("ConfirmSelection", fields)!.Invoke(preview, null);
+        check((int)targetSlot.GetValue(preview)! == 1 && (int)panelType.GetField("refreshTimer", fields)!.GetValue(preview)! == 20
+            && transactions.TransactionCooldown == cooldown && needle.stack == 1 && stones.stack == InscriptionRules.SpiritStoneCost
+            && ReferenceEquals(weapon, actor.inventory[1]) && InscribedEquipment.GetKind(weapon) == InscriptionKind.None,
+            "native equipment confirmation retains the target and schedules feedback without spending while cooling down");
     }
 }
