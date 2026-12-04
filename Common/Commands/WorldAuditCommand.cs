@@ -17,6 +17,13 @@ public class WorldAuditCommand : ModCommand
     public override string Description => Language.GetTextValue("Mods.XianXia.WorldAudit.Description");
     public override void Action(CommandCaller caller, string input, string[] args)
     {
+        string report = BuildReport();
+        Mod.Logger.Info("SavedWorldAudit: " + report);
+        caller.Reply(report);
+    }
+
+    internal static string BuildReport()
+    {
         var objects = new Dictionary<int, ObjectCount>();
         void Add<T>(int height) where T : ModTile => objects.Add(ModContent.TileType<T>(), new ObjectCount { Name = typeof(T).Name, Height = height });
         Add<SwordTabletTile>(3);
@@ -203,10 +210,8 @@ public class WorldAuditCommand : ModCommand
             chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area) });
         }
-        string report = JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Objects = objects.Values,
+        return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones });
-        Mod.Logger.Info("SavedWorldAudit: " + report);
-        caller.Reply(report);
     }
 
     private sealed class ObjectCount

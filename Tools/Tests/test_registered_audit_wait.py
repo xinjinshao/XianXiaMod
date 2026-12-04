@@ -10,10 +10,29 @@ from unittest.mock import Mock, patch
 
 spec = importlib.util.spec_from_file_location("audit_runner", Path(__file__).parents[1] / "verify_registered_summons.py")
 runner = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runner)
+with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
+    spec.loader.exec_module(runner)
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_generated_world_checks_dimensions_objects_and_structure_registry(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=6400, Height=1800, Objects=[
+            dict(Name=name, Height=height, Origins=count, Complete=count, Cells=count * height * 2)
+            for name, (height, count) in world.EXPECTED.items()
+        ])
+        self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
+        with self.assertRaisesRegex(ValueError, "unexpected dimensions"):
+            runner.validate_generated_world(report, 1)
+        report["Objects"][0]["Cells"] -= 1
+        with self.assertRaisesRegex(AssertionError, "Orphan tiles"):
+            runner.validate_generated_world(report, 2)
+        report["Objects"][0]["Cells"] += 1
+        del report[next(iter(world.STRUCTURES))]
+        with self.assertRaisesRegex(AssertionError, "registry"):
+            runner.validate_generated_world(report, 2)
+
     def test_generated_sizes_reach_server_config(self):
         for size in (1, 2, 3):
             with self.subTest(size=size):

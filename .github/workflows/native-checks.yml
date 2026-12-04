@@ -87,6 +87,7 @@ jobs:
             .tml-test/**/tmodloader-server.log
             .tml-test/**/runtime.log
             .tml-test/**/summon-audit.json
+            .tml-test/**/generated-world-audit.json
             .tml-test/**/serverconfig.txt
             .tml-test/**/economy-audit.json
             .tml-test/economy-report.md

@@ -10,6 +10,7 @@ import socket
 import subprocess
 import time
 import uuid
+from verify_saved_world_audit import verify_all_structures, verify_objects
 
 
 FATAL_MARKERS = ("Load failed!  No backup found.", "Main engine crash")
@@ -88,6 +89,15 @@ def generation_settings(size, seed):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
 
 
+def validate_generated_world(report, size):
+    dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
+    actual = (report["Width"], report["Height"])
+    if actual != dimensions[size]:
+        raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
+    verify_objects(report)
+    return verify_all_structures(report)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dotnet", required=True)
@@ -146,6 +156,7 @@ def main():
     environment = os.environ.copy()
     environment["XIANXIA_AUDIT_SUMMONS"] = "1"
     environment["XIANXIA_AUDIT_SCOPE"] = args.scope
+    environment["XIANXIA_AUDIT_GENERATED_WORLD"] = "1" if args.generate_world else "0"
     report = save / "XianXia" / "summon-audit.json"
     print(f"Isolated summon run: {root}", flush=True)
     with (root / "server.log").open("w", encoding="utf-8") as output, \
@@ -174,6 +185,10 @@ def main():
         raise RuntimeError(f"Server wrote stderr; inspect {root}")
     if any(hashlib.sha256(path.read_bytes()).hexdigest() != digest for path, digest in original_hashes.items()):
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
+    if args.generate_world:
+        world_report = json.loads((report.parent / "generated-world-audit.json").read_text(encoding="utf-8"))
+        counts = validate_generated_world(world_report, args.world_size or 1)
+        print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
     print(result["limitations"])
 

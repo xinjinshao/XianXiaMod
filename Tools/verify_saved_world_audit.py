@@ -139,6 +139,16 @@ def verify_all_structures(report):
     return counts
 
 
+def verify_objects(report):
+    entries = report["Objects"]
+    assert len(entries) == len(EXPECTED) and {e["Name"] for e in entries} == set(EXPECTED)
+    for entry in entries:
+        height, count = EXPECTED[entry["Name"]]
+        assert entry["Height"] == height
+        assert entry["Origins"] == entry["Complete"] == count, f"Missing/incomplete: {entry}"
+        assert entry["Cells"] == count * height * 2, f"Orphan tiles: {entry}"
+
+
 def verify(run, *, required=(), all_structures=False):
     root = Path(run)
     log = (root / "runtime.log").read_text(encoding="utf-8-sig")
@@ -147,13 +157,7 @@ def verify(run, *, required=(), all_structures=False):
     assert reports, "No actual console tile audit recorded"
     report = reports[-1]
     assert "Server started" in log and "[ERROR]" not in log, "Server startup/error check failed"
-    entries = report["Objects"]
-    assert len(entries) == len(EXPECTED) and {e["Name"] for e in entries} == set(EXPECTED)
-    for entry in entries:
-        height, count = EXPECTED[entry["Name"]]
-        assert entry["Height"] == height
-        assert entry["Origins"] == entry["Complete"] == count, f"Missing/incomplete: {entry}"
-        assert entry["Cells"] == count * height * 2, f"Orphan tiles: {entry}"
+    verify_objects(report)
     for name in required:
         STRUCTURES[name][-1](report)
     if all_structures:
