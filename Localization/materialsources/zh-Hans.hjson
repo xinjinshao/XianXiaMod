@@ -4,6 +4,7 @@
       MaterialSources: {
         Scope: "普通敌怪来源（不包含全部获得途径）："
         Source: "{0} · {1} · {2}（{3}）"
+        FishingSource: "钓鱼来源：{0}（内含{1}–{2}份）。{3}"
         Tier0: "无世界进度要求"
         Tier1: "困难模式"
         Tier2: "困难模式且世纪之花后"

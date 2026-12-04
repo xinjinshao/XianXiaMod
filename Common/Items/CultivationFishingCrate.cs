@@ -12,6 +12,7 @@ public abstract class CultivationFishingCrate : ModItem
     public const int StoneMin = 4, StoneMax = 8, MaterialMin = 2, MaterialMax = 4;
     public abstract int ProgressionTier { get; }
     protected abstract int MaterialType { get; }
+    internal int BiomeMaterialType => MaterialType;
     public override void SetStaticDefaults()
     {
         Item.ResearchUnlockCount = 10;

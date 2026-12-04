@@ -32,14 +32,21 @@ public partial class SummonAuditSystem
                 "native material source catalog preserves multiple early enemy sources");
             check(catalog.ForItem(ModContent.ItemType<ArchiveRemnantLight>()).Single().Tier == 4 && catalog.ForItem(ItemID.DirtBlock).Count == 0,
                 "native material source catalog identifies late archive material without inventing unrelated drops");
-            var materials = mod.GetContent<ModItem>().Select(i => new Item(i.Type)).Where(i => catalog.ForItem(i.type).Count > 0).ToArray();
+            var crates = mod.GetContent<CultivationFishingCrate>().ToArray();
+            check(crates.Length == 8 && crates.All(crate => catalog.FishingForItem(crate.BiomeMaterialType).Contains(crate))
+                && catalog.FishingForItem(ItemID.DirtBlock).Count == 0,
+                "native fishing source catalog indexes all eight registered biome crates and skips unrelated items");
+            var materials = mod.GetContent<ModItem>().Select(i => new Item(i.Type))
+                .Where(i => catalog.ForItem(i.type).Count > 0 || catalog.FishingForItem(i.type).Count > 0).ToArray();
             foreach (var item in materials) for (int flags = 0; flags < 16; flags++) {
                 Main.hardMode = (flags & 1) != 0; NPC.downedPlantBoss = (flags & 2) != 0;
                 NPC.downedGolemBoss = (flags & 4) != 0; NPC.downedMoonlord = (flags & 8) != 0;
                 var sources = catalog.ForItem(item.type); var lines = new List<TooltipLine>();
                 check(item.TryGetGlobalItem<MaterialSourceHelp>(out var help),"native source tooltip is attached to actual material instances");
                 help.ModifyTooltips(item,lines);
-                check(lines.Count == sources.Count + 1 && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
+                var fishing = catalog.FishingForItem(item.type);
+                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + fishing.Count
+                    && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 foreach (var source in sources) {
                     string line = lines.Single(l => l.Name == "EnemySource" + source.NpcType).Text;
@@ -47,6 +54,14 @@ public partial class SummonAuditSystem
                     check(line.Contains(Lang.GetNPCNameValue(source.NpcType)) && line.Contains(mod.Find<ModBiome>(source.Biome).DisplayName.Value)
                         && line.Contains(Language.GetTextValue("Mods.XianXia.MaterialSources." + (unlocked ? "Unlocked" : "Locked"))),
                         "native source tooltip tracks actual world gates while retaining enemy and biome names");
+                }
+                foreach (var crate in fishing)
+                {
+                    string line = lines.Single(l => l.Name == "FishingSource" + crate.Type).Text;
+                    check(line.Contains(Lang.GetItemNameValue(crate.Type))
+                        && line.Contains($"{CultivationFishingCrate.MaterialMin}–{CultivationFishingCrate.MaterialMax}")
+                        && line.Contains(crate.OpeningStatusText()),
+                        "native material tooltip displays its registered fishing crate, yield and current world opening gate");
                 }
             }
             int stone = ModContent.ItemType<LowGradeSpiritStone>(); var before = catalog.ForItem(stone).ToArray();

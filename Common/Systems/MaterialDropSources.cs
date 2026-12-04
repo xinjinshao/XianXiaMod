@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 
 namespace XianXia.Common.Systems;
 
@@ -13,10 +14,18 @@ public readonly record struct MaterialDropSource(int NpcType,string Enemy,string
 public class MaterialDropSources : ModSystem
 {
     private readonly Dictionary<int,List<MaterialDropSource>> sources = new();
+    private Dictionary<int,CultivationFishingCrate[]> fishingSources;
     private bool built;
     public override void OnWorldLoad() { sources.Clear(); built = false; }
     public override void OnWorldUnload() { sources.Clear(); built = false; }
-    public override void Unload() { sources.Clear(); built = false; }
+    public override void Unload() { sources.Clear(); built = false; fishingSources = null; }
+    internal IReadOnlyList<CultivationFishingCrate> FishingForItem(int type)
+    {
+        fishingSources ??= Mod.GetContent<CultivationFishingCrate>()
+            .GroupBy(crate => crate.BiomeMaterialType)
+            .ToDictionary(group => group.Key, group => group.ToArray());
+        return fishingSources.TryGetValue(type, out var result) ? result : Array.Empty<CultivationFishingCrate>();
+    }
     public IReadOnlyList<MaterialDropSource> ForItem(int type)
     {
         if (!built && Main.ItemDropsDB != null) {
