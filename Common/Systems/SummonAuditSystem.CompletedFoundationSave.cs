@@ -145,6 +145,7 @@ public partial class SummonAuditSystem
                 "native eligible reconnect consumes the scroll and starts the Nascent Soul Heart Demon trial");
             check(state.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.NascentSoul) + expected.Comprehension * 5,
                 "native Nascent Soul breakthrough immediately retains both earned comprehension bonuses");
+            AuditEarnedNascentSoulTrial(check, state);
         }
         finally
         {
