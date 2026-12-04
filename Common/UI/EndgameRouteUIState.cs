@@ -112,12 +112,11 @@ public class EndgameRouteUIState : UIState
     }
     private static string NavigationBindings(InputMode mode, string device)
     {
-        string unbound = Text("Unbound");
-        string Key(ModKeybind binding) => EndgameRouteTransactions.BindingLabel(binding?.GetAssignedKeys(mode), unbound);
-        return Text("NavigationBindings", Text(device),
+        System.Collections.Generic.IReadOnlyList<string> Key(ModKeybind binding) => binding?.GetAssignedKeys(mode);
+        return Text("NavigationBindings", CultivationPanelFocus.BindingArguments(Text(device), Text("Unbound"),
             Key(ArtifactKeybindSystem.RoutePreviousKey), Key(ArtifactKeybindSystem.RouteNextKey),
             Key(ArtifactKeybindSystem.RouteScrollUpKey), Key(ArtifactKeybindSystem.RouteScrollDownKey),
-            Key(ArtifactKeybindSystem.RouteConfirmKey), Key(ArtifactKeybindSystem.RouteCancelKey));
+            Key(ArtifactKeybindSystem.RouteConfirmKey), Key(ArtifactKeybindSystem.RouteCancelKey)));
     }
 
     private void LayoutContent()

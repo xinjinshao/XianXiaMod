@@ -1830,9 +1830,9 @@ foreach(var route in new[]{DownedBossSystem.EndgameRoute.RebuildHeaven,DownedBos
  Check(DownedBossSystem.ChosenRoute==chosen&&ModPacket.Sent.Count==sent,"Route browsing never commits world state or sends packets");
 }
 foreach(byte invalid in new byte[]{0,4,255})foreach(bool previous in new[]{false,true})Check((int)EndgameRouteTransactions.AdjacentPreview((DownedBossSystem.EndgameRoute)invalid,previous)==(previous?3:1),"Route browsing starts at first or last valid preview");
-Check(EndgameRouteTransactions.BindingLabel(null, "unbound") == "unbound"
-    && EndgameRouteTransactions.BindingLabel(Array.Empty<string>(), "未绑定") == "未绑定",
-    "Route binding hints display the localized unbound fallback for missing and empty assignments.");
+Check(CultivationPanelFocus.BindingArguments("键盘", "未绑定", null, Array.Empty<string>())
+    .SequenceEqual(new object[] { "键盘", "未绑定", "未绑定" }),
+    "Panel binding hints display the localized device and fallback for missing and empty assignments.");
 foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>().Append((DownedBossSystem.EndgameRoute)255))
 {
     bool validRoute = route is DownedBossSystem.EndgameRoute.RebuildHeaven
@@ -1841,9 +1841,10 @@ foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>().Append((Do
         && !EndgameRouteTransactions.CanConfirmPreview(route, "Mods.XianXia.Routes.NeedAltar"),
         "Route confirmation requires a valid selected route and no current blocker.");
 }
-Check(EndgameRouteTransactions.BindingLabel(new[] { "A" }, "unbound") == "A"
-    && EndgameRouteTransactions.BindingLabel(new[] { "DPadLeft", "LeftShoulder" }, "unbound") == "DPadLeft, LeftShoulder",
-    "Route binding hints preserve single and multiple assignments in order.");
+Check(CultivationPanelFocus.BindingArguments("Gamepad", "Unbound", new[] { "DPadLeft", "LeftShoulder" },
+    new[] { "DPadRight" }, null, new[] { "DPadDown" }, new[] { "A" }, new[] { "B" })
+    .SequenceEqual(new object[] { "Gamepad", "DPadLeft, LeftShoulder", "DPadRight", "Unbound", "DPadDown", "A", "B" }),
+    "Panel hints preserve six control positions and multiple assignments in configuration order.");
 foreach (var (next, previous, up, down, confirm, expected) in new[] {
     (true, true, false, false, true, CultivationPanelFocus.NavigationAction.Ignore),
     (true, true, true, false, true, CultivationPanelFocus.NavigationAction.Ignore),

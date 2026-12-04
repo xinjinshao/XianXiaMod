@@ -2,7 +2,11 @@ Mods: {
  XianXia: {
   Inscriptions: {
    ReadyToConfirm: 当前条件已满足；确认时重新检查并扣除材料
-   NavigationHint: 可在模组控制绑定目标前后项、说明上下滚、确认和取消（键盘/手柄）
+   NavigationHint: 可在模组控制中修改装备面板按键。也可按 Esc 关闭面板。
+   NavigationBindings: "{0}｜上一目标：{1}｜下一目标：{2}｜上滚：{3}｜下滚：{4}｜确认：{5}｜取消：{6}"
+   Keyboard: 键盘
+   Gamepad: 手柄
+   Unbound: 未绑定
    TargetChanged: "装备或世界路线已变化，旧预览已清除。请重新选择目标；尚未提交操作或消耗材料。"
    None: 无铭刻
    Greenwood: 青木

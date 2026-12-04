@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent.UI.Elements;
+using Terraria.GameInput;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
@@ -95,6 +96,9 @@ public class InscriptionUIState : UIState
             }
         }
         if (targetChanged) summary.SetText(Text("TargetChanged"));
+        navigationHint.SetText(Text("NavigationHint")
+            + "\n" + NavigationBindings(InputMode.Keyboard, "Keyboard")
+            + "\n" + NavigationBindings(InputMode.XBoxGamepad, "Gamepad"));
         eligibleSlots.Clear(); selectTargetActions.Clear();
         for (int slot = 0; slot < Math.Min(58, player.inventory.Length); slot++)
             if (slot != toolSlot && (tool.RefinesArtifact ? RefinedArtifact.SupportsRefinement(player.inventory[slot])
@@ -135,6 +139,15 @@ public class InscriptionUIState : UIState
         }
         LayoutContent();
     }
+    private string NavigationBindings(InputMode mode, string device)
+    {
+        IReadOnlyList<string> Key(ModKeybind binding) => binding?.GetAssignedKeys(mode);
+        return Text("NavigationBindings", CultivationPanelFocus.BindingArguments(Text(device), Text("Unbound"),
+            Key(ArtifactKeybindSystem.ForgePreviousKey), Key(ArtifactKeybindSystem.ForgeNextKey),
+            Key(ArtifactKeybindSystem.ForgeScrollUpKey), Key(ArtifactKeybindSystem.ForgeScrollDownKey),
+            Key(ArtifactKeybindSystem.ForgeConfirmKey), Key(ArtifactKeybindSystem.ForgeCancelKey)));
+    }
+
     private void LayoutContent()
     {
         title.Recalculate();

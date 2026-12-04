@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -12,9 +11,6 @@ namespace XianXia.Common.Systems;
 
 public static class EndgameRouteTransactions
 {
-    internal static string BindingLabel(IReadOnlyList<string> keys, string unbound) =>
-        keys == null || keys.Count == 0 ? unbound : string.Join(", ", keys);
-
     public static DownedBossSystem.EndgameRoute AdjacentPreview(DownedBossSystem.EndgameRoute current, bool previous) =>
         (DownedBossSystem.EndgameRoute)(previous ? current <= DownedBossSystem.EndgameRoute.RebuildHeaven || current > DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 3 : (int)current - 1
             : current < DownedBossSystem.EndgameRoute.RebuildHeaven || current >= DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 1 : (int)current + 1);

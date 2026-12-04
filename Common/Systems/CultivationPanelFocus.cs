@@ -1,8 +1,21 @@
+using System.Collections.Generic;
 using Terraria.ModLoader;
 namespace XianXia.Common.Systems;
 
 public static class CultivationPanelFocus
 {
+    internal static object[] BindingArguments(string device, string unbound, params IReadOnlyList<string>[] bindings)
+    {
+        var arguments = new object[bindings.Length + 1];
+        arguments[0] = device;
+        for (int i = 0; i < bindings.Length; i++)
+        {
+            var keys = bindings[i];
+            arguments[i + 1] = keys == null || keys.Count == 0 ? unbound : string.Join(", ", keys);
+        }
+        return arguments;
+    }
+
     internal enum NavigationAction { None, Ignore, Next, Previous, ScrollUp, ScrollDown, Confirm }
 
     internal static NavigationAction ResolveNavigation(bool next, bool previous, bool up, bool down, bool confirm)

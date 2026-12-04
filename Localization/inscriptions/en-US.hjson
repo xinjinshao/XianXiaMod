@@ -2,7 +2,11 @@ Mods: {
  XianXia: {
   Inscriptions: {
    ReadyToConfirm: Requirements met. Materials and progress are checked again when you confirm.
-   NavigationHint: Bind target previous/next, text up/down, confirm and cancel in Mod Controls (keyboard/gamepad).
+   NavigationHint: Change equipment panel bindings in Mod Controls. Esc also closes the panel.
+   NavigationBindings: "{0} | Previous target: {1} | Next target: {2} | Scroll up: {3} | Scroll down: {4} | Confirm: {5} | Cancel: {6}"
+   Keyboard: Keyboard
+   Gamepad: Gamepad
+   Unbound: Unbound
    TargetChanged: "The equipment or world route changed, so the old preview was cleared. Select the target again; no operation was submitted or materials spent."
    None: Uninscribed
    Greenwood: Greenwood
