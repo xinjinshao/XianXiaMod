@@ -57,6 +57,49 @@ public partial class SummonAuditSystem
                 var committed=new TagCompound();world.SaveWorldData(committed);world.LoadWorldData(committed);
                 check(DownedBossSystem.ChosenRoute==chosen&&EndgameRouteTransactions.RequirementFailure(Main.player[loser])=="Mods.XianXia.Routes.AlreadyChosen","native chosen route remains locked after actual world-data save and reload hooks");
             }
+            Main.netMode = NetmodeID.Server;
+            byte packetKind = ((MemoryStream)probe.BaseStream).ToArray()[2];
+            foreach (var (requestId, changedSlot) in new[] { (41u, false), (42u, true) })
+            {
+                world.LoadWorldData(new TagCompound());
+                DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+                var requester = new Player { whoAmI = 0, active = true, statLife = 100, selectedItem = changedSlot ? 1 : 0 };
+                requester.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8, y * 16 + 8);
+                Main.player[0] = requester;
+                requester.inventory[0] = new Item(changedSlot ? material : ItemID.StoneBlock);
+                requester.inventory[1] = new Item(material);
+                var state = requester.GetModPlayer<XianXiaPlayer>();
+                state.cultivationStage = CultivationStage.Tribulation;
+                state.discoveredSpiritualEnergy = true;
+                check(state.TryInitializeNetwork(state.CaptureSnapshot()), "native stale route fixture initializes its requester");
+                byte[] before = Inventory(requester);
+                foreach (var output in outputs) output.Sent.Clear();
+
+                using var payload = new MemoryStream();
+                using var writer = new BinaryWriter(payload);
+                writer.Write((byte)16);
+                writer.Write((byte)0);
+                writer.Write(material);
+                writer.Write((byte)DownedBossSystem.EndgameRoute.RebuildHeaven);
+                writer.Write(requestId);
+                payload.Position = 0;
+                using var packet = new BinaryReader(payload);
+                mod.HandlePacket(packet, 0);
+
+                bool IsRejection(byte[] bytes) => bytes.Length > offset && bytes[2] == packetKind && bytes[offset] == 15;
+                var refusals = outputs[0].Sent.Where(IsRejection).ToArray();
+                check(refusals.Length == 1 && !outputs[1].Sent.Any(IsRejection),
+                    "native changed material rejects only the requester, whether the item or selected slot changed");
+                if (refusals.Length == 1)
+                {
+                    using var reply = new BinaryReader(new MemoryStream(refusals[0][(offset + 1)..]));
+                    check(reply.ReadUInt32() == requestId
+                        && NetworkText.Deserialize(reply).ToString() == Language.GetTextValue("Mods.XianXia.Routes.MaterialChanged"),
+                        "native route refusal carries the original request ID and material-change reason");
+                }
+                check(Inventory(requester).SequenceEqual(before) && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                    "native stale route request does not consume inventory or change the world");
+            }
         } finally {
             tile.HasTile=has;tile.TileType=oldType;world.LoadWorldData(savedWorld);for(int i=0;i<2;i++){Main.player[i]=originals[i];NetMessage.buffer[i].broadcast=broadcasts[i];}Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
         }
