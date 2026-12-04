@@ -1780,6 +1780,18 @@ foreach(var route in new[]{DownedBossSystem.EndgameRoute.RebuildHeaven,DownedBos
  Check(DownedBossSystem.ChosenRoute==chosen&&ModPacket.Sent.Count==sent,"Route browsing never commits world state or sends packets");
 }
 foreach(byte invalid in new byte[]{0,4,255})foreach(bool previous in new[]{false,true})Check((int)EndgameRouteTransactions.AdjacentPreview((DownedBossSystem.EndgameRoute)invalid,previous)==(previous?3:1),"Route browsing starts at first or last valid preview");
+foreach (var (next, previous, up, down, confirm, expected) in new[] {
+    (true, true, false, false, true, EndgameRouteTransactions.NavigationAction.Ignore),
+    (false, false, true, true, true, EndgameRouteTransactions.NavigationAction.Ignore),
+    (true, false, false, false, true, EndgameRouteTransactions.NavigationAction.Next),
+    (false, true, false, false, false, EndgameRouteTransactions.NavigationAction.Previous),
+    (false, false, true, false, true, EndgameRouteTransactions.NavigationAction.ScrollUp),
+    (false, false, false, true, false, EndgameRouteTransactions.NavigationAction.ScrollDown),
+    (false, false, false, false, true, EndgameRouteTransactions.NavigationAction.Confirm),
+    (false, false, false, false, false, EndgameRouteTransactions.NavigationAction.None)
+})
+    Check(EndgameRouteTransactions.ResolveNavigation(next, previous, up, down, confirm) == expected,
+        "Route controls ignore conflicting directions and prioritize navigation over confirmation.");
 // Responsive forge shell stays within the scaled viewport while preserving its design maximum.
 foreach(int pixels in new[]{320,480,600,720,800,1080,1280,1920,3840})foreach(float scale in new[]{.75f,1f,1.25f,1.5f,2f,3f})foreach(int maximum in new[]{500,540}){
  float extent=InscriptionRules.PanelExtent(pixels,scale,maximum),available=pixels/scale;

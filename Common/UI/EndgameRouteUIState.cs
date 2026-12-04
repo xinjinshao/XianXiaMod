@@ -131,12 +131,29 @@ public class EndgameRouteUIState : UIState
             base.Update(gameTime); return;
         }
         if (++requirementRefreshTimer >= 30) { requirementRefreshTimer = 0; RefreshSummary(); }
-        bool next = ArtifactKeybindSystem.RouteNextKey?.JustPressed == true, previous = ArtifactKeybindSystem.RoutePreviousKey?.JustPressed == true;
-        if (next && previous) { ModContent.GetInstance<EndgameRouteUISystem>().Close(); return; }
-        if (next || previous) { SelectRoute(EndgameRouteTransactions.AdjacentPreview(selected,previous)); return; }
-        bool up = ArtifactKeybindSystem.RouteScrollUpKey?.JustPressed == true, down = ArtifactKeybindSystem.RouteScrollDownKey?.JustPressed == true;
-        if (up || down) { scrollbar.ViewPosition = Math.Max(0,scrollbar.ViewPosition + (down && !up ? 60 : up && !down ? -60 : 0)); return; }
-        if (ArtifactKeybindSystem.RouteConfirmKey?.JustPressed == true) { ConfirmSelection(); return; }
+        var action = EndgameRouteTransactions.ResolveNavigation(
+            ArtifactKeybindSystem.RouteNextKey?.JustPressed == true,
+            ArtifactKeybindSystem.RoutePreviousKey?.JustPressed == true,
+            ArtifactKeybindSystem.RouteScrollUpKey?.JustPressed == true,
+            ArtifactKeybindSystem.RouteScrollDownKey?.JustPressed == true,
+            ArtifactKeybindSystem.RouteConfirmKey?.JustPressed == true);
+        switch (action)
+        {
+            case EndgameRouteTransactions.NavigationAction.Ignore:
+                return;
+            case EndgameRouteTransactions.NavigationAction.Next:
+            case EndgameRouteTransactions.NavigationAction.Previous:
+                SelectRoute(EndgameRouteTransactions.AdjacentPreview(selected, action == EndgameRouteTransactions.NavigationAction.Previous));
+                return;
+            case EndgameRouteTransactions.NavigationAction.ScrollUp:
+            case EndgameRouteTransactions.NavigationAction.ScrollDown:
+                scrollbar.ViewPosition = Math.Max(0, scrollbar.ViewPosition +
+                    (action == EndgameRouteTransactions.NavigationAction.ScrollDown ? 60 : -60));
+                return;
+            case EndgameRouteTransactions.NavigationAction.Confirm:
+                ConfirmSelection();
+                return;
+        }
         base.Update(gameTime);
     }
 }
