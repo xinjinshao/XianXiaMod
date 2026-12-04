@@ -70,9 +70,13 @@ jobs:
           $packages = @(Get-ChildItem -Path '.tml-test/run-*/save/Mods/XianXia.tmod')
           if ($packages.Count -ne 1) { throw 'Expected exactly one native package' }
           $dotnetExe = (Get-Command dotnet).Source
-          $seed = 20261019 + [int]$env:WORLD_SIZE
-          python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600
-          if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed' }
+          $seeds = @(20261019 + [int]$env:WORLD_SIZE)
+          if ($env:WORLD_SIZE -eq '2') { $seeds += 20261006 }
+          foreach ($seed in $seeds) {
+            Write-Host "Checking world size $env:WORLD_SIZE, seed $seed"
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600
+            if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
+          }
       - name: Preserve package and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
