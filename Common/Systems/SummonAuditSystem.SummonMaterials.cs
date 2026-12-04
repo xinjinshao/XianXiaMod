@@ -24,6 +24,7 @@ public partial class SummonAuditSystem
             && vein.requiredItem.Any(item => item.type == ItemID.StoneBlock && item.stack == 40)
             && vein.requiredItem.Any(item => item.type == ItemID.FallenStar && item.stack == 1),
             "native old-world vein brick recipe matches beginner discovery guidance without spirit-stone dependency");
+        AuditStarterVeinConstruction(check, vein);
         (int result, int ingredient, int count)[] recipes = {
             (ModContent.ItemType<GardenBrokenKey>(), ModContent.ItemType<GreenwoodRoot>(), 4),
             (ModContent.ItemType<OldFurnaceEmber>(), ModContent.ItemType<FurnaceSlagIron>(), 4),

@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using Terraria.UI;
+using XianXia.Common.Players;
+using XianXia.Content.Biomes;
+using XianXia.Content.Tiles.Construction;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditStarterVeinConstruction(Action<bool, string> check, Recipe recipe)
+    {
+        const int brickCount = 40, y = 40;
+        int x = Main.maxTilesX / 2 - brickCount / 2;
+        int tileType = ModContent.TileType<SpiritVeinConstructedTile>();
+        var cells = new List<(int X, int Y, AuditTileSnapshot Original)>();
+        for (int column = x - 2; column <= x + brickCount + 1; column++)
+            for (int row = y - 2; row <= y + 3; row++)
+                cells.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+        int oldMode = Main.netMode, oldLocal = Main.myPlayer, oldCount = Main.numAvailableRecipes, oldFocus = Main.focusRecipe;
+        bool oldText = Main.showItemText, oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
+        int oldSplit = Main.stackSplit;
+        var oldPlayer = Main.player[0];
+        var oldMouse = Main.mouseItem;
+        var oldRecipes = (int[])Main.availableRecipe.Clone();
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.showItemText = false;
+            Main.mouseItem = new Item();
+            var actor = new Player { whoAmI = 0, active = true, chest = -1 };
+            actor.Center = new Vector2((x + brickCount / 2) * 16, y * 16);
+            Main.player[0] = actor;
+            actor.adjTile[TileID.WorkBenches] = true;
+            actor.inventory[0] = new Item(ItemID.StoneBlock, brickCount);
+            actor.inventory[1] = new Item(ItemID.FallenStar);
+            Recipe.FindRecipes();
+            bool available = Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+            check(available, "native fresh character can craft artificial vein bricks with only vanilla materials");
+            if (!available) return;
+            Main.CraftItem(recipe);
+            check(Main.mouseItem.createTile == tileType && Main.mouseItem.stack == brickCount
+                && actor.inventory[0].IsAir && actor.inventory[1].IsAir,
+                "native starter crafting consumes stone and star and yields exactly one biome threshold of bricks");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+            check(Main.mouseItem.IsAir && actor.inventory[0].createTile == tileType && actor.inventory[0].stack == brickCount,
+                "native artificial vein bricks enter the backpack as placeable tiles");
+
+            foreach (var cell in cells) Main.tile[cell.X, cell.Y].ClearEverything();
+            for (int column = x - 1; column <= x + brickCount; column++)
+            {
+                Tile support = Main.tile[column, y + 1];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            Main.netMode = NetmodeID.Server;
+            var biome = ModContent.GetInstance<ShallowSpiritVeinsBiome>();
+            var scan = actor.GetModPlayer<ServerBiomePlayer>();
+            check(!biome.IsBiomeActive(actor), "native starter fixture is outside natural spirit veins");
+            for (int i = 0; i < brickCount - 1; i++)
+                if (!WorldGen.PlaceTile(x + i, y, tileType, mute: true))
+                    throw new InvalidOperationException("Native placement rejected a supported artificial vein brick");
+            scan.ResetScan();
+            check(scan.Count(tileType) == brickCount - 1 && !biome.IsBiomeActive(actor),
+                "native placement of thirty-nine artificial bricks is below the server biome threshold");
+            bool lastPlaced = WorldGen.PlaceTile(x + brickCount - 1, y, tileType, mute: true);
+            scan.ResetScan();
+            check(lastPlaced && scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
+                "native placement of the final crafted brick activates shallow spirit veins on the server");
+        }
+        finally
+        {
+            foreach (var cell in cells) cell.Original.Restore(Main.tile[cell.X, cell.Y]);
+            Main.netMode = oldMode;
+            Main.myPlayer = oldLocal;
+            Main.player[0] = oldPlayer;
+            Main.mouseItem = oldMouse;
+            Main.showItemText = oldText;
+            Main.mouseLeft = oldLeft;
+            Main.mouseLeftRelease = oldRelease;
+            Main.stackSplit = oldSplit;
+            oldRecipes.CopyTo(Main.availableRecipe, 0);
+            Main.numAvailableRecipes = oldCount;
+            Main.focusRecipe = oldFocus;
+        }
+    }
+}
