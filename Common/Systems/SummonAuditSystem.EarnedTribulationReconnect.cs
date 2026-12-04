@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -188,11 +189,7 @@ public partial class SummonAuditSystem
 
             Main.netMode = mode;
             Main.myPlayer = local;
-            player.selectedItem = slot;
-            const DownedBossSystem.EndgameRoute route = DownedBossSystem.EndgameRoute.RebuildHeaven;
-            EndgameRouteTransactions.Handle(player, slot, material, (byte)route);
-            check(player.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
-                "native altar consumes the earned Core material and commits the chosen route");
+            AuditEarnedRouteBranches(check, player, slot, material);
         }
         finally
         {
@@ -204,6 +201,57 @@ public partial class SummonAuditSystem
             Main.mouseLeftRelease = release;
             Main.netMode = mode;
             Main.myPlayer = local;
+        }
+    }
+
+    private static void AuditEarnedRouteBranches(Action<bool, string> check, Player player, int slot, int material)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var baseline = new TagCompound();
+        world.SaveWorldData(baseline);
+        TagCompound earned = ItemIO.Save(player.inventory[slot]);
+        var source = player.GetModPlayer<XianXiaPlayer>();
+        var state = source.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+        var routes = new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven,
+            DownedBossSystem.EndgameRoute.AcceptStarAbyss };
+        try
+        {
+            for (int i = 0; i < routes.Length; i++)
+            {
+                world.LoadWorldData(baseline);
+                var route = routes[i];
+                Player actor = ReloadCultivationAuditPlayer(source);
+                Main.player[player.whoAmI] = actor;
+                check(actor.GetModPlayer<XianXiaPlayer>().TryInitializeNetwork(state),
+                    $"native independent {route} branch restores the completed Dao Severing character");
+                actor.inventory[slot] = ItemIO.Load(earned);
+                actor.selectedItem = slot;
+                EndgameRouteTransactions.Handle(actor, slot, material, (byte)route);
+                check(actor.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
+                    $"native crafted altar commits {route} and consumes the earned Core material");
+
+                var saved = new TagCompound();
+                world.SaveWorldData(saved);
+                using var stream = new MemoryStream();
+                TagIO.ToStream(saved, stream, true);
+                stream.Position = 0;
+                world.LoadWorldData(baseline);
+                world.LoadWorldData(TagIO.FromStream(stream, true));
+                check(DownedBossSystem.ChosenRoute == route && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"),
+                    $"native {route} choice and Core defeat survive compressed world progress reload");
+
+                var inscription = actor.GetModPlayer<InscriptionPlayer>();
+                while (inscription.TransactionCooldown > 0) inscription.PostUpdate();
+                actor.inventory[slot] = ItemIO.Load(earned);
+                EndgameRouteTransactions.Handle(actor, slot, material, (byte)routes[(i + 1) % routes.Length]);
+                check(DownedBossSystem.ChosenRoute == route && actor.inventory[slot].type == material && actor.inventory[slot].stack == 1,
+                    $"native persisted {route} rejects a different choice without consuming another material");
+            }
+        }
+        finally
+        {
+            world.LoadWorldData(baseline);
+            Main.player[player.whoAmI] = player;
         }
     }
 }
