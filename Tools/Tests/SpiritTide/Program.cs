@@ -3,6 +3,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.DataStructures;
+using Terraria.Chat;
 using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string message){count++;if(!ok)throw new Exception(message);}
 var system=ModContent.GetInstance<SpiritTideSystem>();
@@ -46,7 +47,9 @@ for(int i=0;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Req
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==0,"Saved wave progress restored");
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
 Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==0,"Clients cannot progress event");Main.netMode=2;
-Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");Kill();Check(Item.Drops.Count==4,"Post-completion deaths cannot reward twice");
+Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Completed", "Immediate rewards use the original completion announcement");
+Kill();Check(Item.Drops.Count==4,"Post-completion deaths cannot reward twice");
 Start();var oldNpc=new NPC();var oldHook=new SpiritTideEnemies();oldHook.OnSpawn(oldNpc,new EntitySource_SpawnNPC());Main.dayTime=true;system.PostUpdateWorld();Check(!SpiritTideSystem.Active,"Dawn terminates unfinished event");Main.dayTime=false;system.PostUpdateWorld();oldHook.OnKill(oldNpc);Check(SpiritTideSystem.Kills==0,"Old-run enemy cannot credit next night");
 foreach(var invalid in new[]{new TagCompound{{"spiritTideActive",true},{"spiritTideWave",99},{"spiritTideKills",5}},new TagCompound{{"spiritTideActive",false},{"spiritTideWave",3},{"spiritTideKills",24}}}){system.LoadWorldData(invalid);Check(!SpiritTideSystem.Active&&SpiritTideSystem.Kills==0,"Invalid save resets safely");}
 foreach(Action blocker in new Action[]{()=>Main.bloodMoon=true,()=>Main.pumpkinMoon=true,()=>Main.snowMoon=true,()=>Main.invasionType=1,()=>Main.hardMode=false,()=>Main.player[0].dead=true,()=>Main.npc=new[]{new NPC{boss=true}}}){
@@ -101,6 +104,8 @@ var pending = new TagCompound();
 system.SaveWorldData(pending);
 Check(!SpiritTideSystem.Active && Item.Drops.Count == 0 && pending.GetBool("spiritTideRewardPending"),
     "Final kill saves a pending payout rather than spawning a partial reward with three slots");
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardPending", "Deferred completion announces saved rewards instead of a completed drop");
+int pendingMessages = ChatHelper.Messages;
 system.OnWorldUnload();
 Main.dayTime = true;
 system.OnWorldLoad();
@@ -113,6 +118,7 @@ Main.timeItemSlotCannotBeReusedFor[3] = 0;
 Main.player[0].active = false;
 system.PostUpdateWorld();
 Check(Item.Drops.Count == 0, "An empty world keeps the deferred payout until a player returns");
+Check(ChatHelper.Messages == pendingMessages, "Waiting for capacity and a player does not repeat the announcement");
 Main.player[0].active = true;
 system.PostUpdateWorld();
 system.PostUpdateWorld();
@@ -120,4 +126,6 @@ var paid = new TagCompound();
 system.SaveWorldData(paid);
 Check(Item.Drops.SequenceEqual(new[] { (4, 1), (5, 20), (6, 5), (7, 2) }) && !paid.GetBool("spiritTideRewardPending"),
     "Four reusable slots deliver all four stacks once and clear the persisted payout");
+Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardDelivered",
+    "Successful deferred delivery announces exactly once after reload");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");

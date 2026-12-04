@@ -74,7 +74,7 @@ public class SpiritTideSystem : ModSystem
         if (pendingReward.HasValue)
             foreach (Player player in Main.ActivePlayers)
             {
-                DeliverRewards(new EntitySource_Misc("SpiritTideCompletion"));
+                if (DeliverRewards(new EntitySource_Misc("SpiritTideCompletion"))) Announce("RewardDelivered");
                 break;
             }
         if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&Main.hardMode&&!Main.bloodMoon&&!Main.pumpkinMoon&&!Main.snowMoon&&Main.invasionType==0)
@@ -98,23 +98,24 @@ public class SpiritTideSystem : ModSystem
             if(Wave<3) { Wave++;Announce("WaveAdvanced"); }
             else
             {
-                Active=false;Wave=0;Announce("Completed");
+                Active=false;Wave=0;
                 system.pendingReward = new Rectangle(Math.Clamp(npc.Hitbox.X, 0, Main.maxTilesX * 16 - 1),
                     Math.Clamp(npc.Hitbox.Y, 0, Main.maxTilesY * 16 - 1), 16, 16);
-                system.DeliverRewards(npc.GetSource_Loot());
+                Announce(system.DeliverRewards(npc.GetSource_Loot()) ? "Completed" : "RewardPending");
             }
             system.Sync();
         }
         else system.dirty=true;
     }
 
-    private void DeliverRewards(IEntitySource source)
+    private bool DeliverRewards(IEntitySource source)
     {
-        if (pendingReward is not Rectangle reward || !CommissionRewards.HasCapacity(4)) return;
+        if (pendingReward is not Rectangle reward || !CommissionRewards.HasCapacity(4)) return false;
         Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Accessories.SpiritTidePearl>());
         Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(), 20);
         Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>(), 5);
         Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.QiRecoveryPill>(), 2);
         pendingReward = null;
+        return true;
     }
 }
