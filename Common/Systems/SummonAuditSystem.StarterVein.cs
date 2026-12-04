@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -64,6 +67,9 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             var biome = ModContent.GetInstance<ShallowSpiritVeinsBiome>();
             var scan = actor.GetModPlayer<ServerBiomePlayer>();
+            var biomeLoader = LoaderManager.Get<BiomeLoader>();
+            var slime = ModContent.GetInstance<WanderingSpiritSlime>();
+            var spawn = new NPCSpawnInfo { Player = actor };
             check(!biome.IsBiomeActive(actor), "native starter fixture is outside natural spirit veins");
             void PlaceBrick(int offset)
             {
@@ -79,10 +85,28 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             check(scan.Count(tileType) == brickCount - 1 && !biome.IsBiomeActive(actor),
                 "native placement of thirty-nine artificial bricks is below the server biome threshold");
+            biomeLoader.UpdateBiomes(actor);
+            check(slime.SpawnChance(spawn) == 0f, "native starter slime is excluded below the artificial vein threshold");
             PlaceBrick(brickCount - 1);
             scan.ResetScan();
             check(scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
                 "native placement of the final crafted brick activates shallow spirit veins on the server");
+            biomeLoader.UpdateBiomes(actor);
+            check(actor.InModBiome<ShallowSpiritVeinsBiome>() && slime.SpawnChance(spawn) == 0.28f,
+                "native artificial vein activates the registered starter slime spawn candidate");
+
+            var drops = new List<DropRateInfo>();
+            foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(slime.Type, false))
+                rule.ReportDroprates(drops, new DropRateInfoChainFeed(1f));
+            check(drops.Any(drop => drop.itemId == ModContent.ItemType<SpiritGel>() && drop.dropRate == 1f)
+                && drops.Any(drop => drop.itemId == ModContent.ItemType<LowGradeSpiritStone>() && drop.dropRate == 0.25f),
+                "native starter slime supplies guaranteed gel and a one-in-four spirit stone drop");
+
+            WorldGen.KillTile(x + brickCount - 1, y, noItem: true);
+            scan.ResetScan();
+            biomeLoader.UpdateBiomes(actor);
+            check(scan.Count(tileType) == brickCount - 1 && !actor.InModBiome<ShallowSpiritVeinsBiome>()
+                && slime.SpawnChance(spawn) == 0f, "native removal below the artificial threshold clears starter slime eligibility");
         }
         finally
         {
