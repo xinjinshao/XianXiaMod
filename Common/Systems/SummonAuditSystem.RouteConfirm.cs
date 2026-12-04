@@ -32,8 +32,9 @@ public partial class SummonAuditSystem
         int payloadOffset = (int)packetProbe.BaseStream.Position;
         try {
             Main.gameMenu = Main.blockInput = Main.drawingPlayerChat = false; Main.playerInventory = true; Main.mouseItem = new Item(); Main.myPlayer = 0;
-            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int route in new[] { 1,2,3 }) foreach (int failure in new[] { 0,1,2,3 }) {
+            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int route in new[] { 1,2,3 }) foreach (int failure in new[] { 0,1,2,3,4 }) {
                 if (failure == 3 && netMode != NetmodeID.MultiplayerClient) continue;
+                if (failure == 4 && netMode != NetmodeID.SinglePlayer) continue;
                 Main.netMode = netMode; world.LoadWorldData(new TagCompound()); DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 tile.HasTile = true; tile.TileType = (ushort)ModContent.TileType<DaoSeveringAltarTile>();
                 var actor = new Player { active = true,whoAmI = 0,selectedItem = 0 }; Main.player[0] = actor; actor.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8,y * 16 + 8);
@@ -52,6 +53,14 @@ public partial class SummonAuditSystem
                 if (failure == 0) state.cultivationStage = CultivationStage.NascentSoul;
                 if (failure == 1) DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
                 if (failure == 2) tile.HasTile = false;
+                if (failure == 4)
+                {
+                    var transactions = actor.GetModPlayer<InscriptionPlayer>();
+                    check(EndgameRouteTransactions.PreviewRequirementFailure(actor).Length == 0
+                        && transactions.BeginTransaction()
+                        && EndgameRouteTransactions.PreviewRequirementFailure(actor) == "Mods.XianXia.Routes.TransactionCoolingDown",
+                        "native single-player route preview reports a shared transaction cooldown only while active");
+                }
                 var output = new AuditOutputSocket(true); Netplay.Connection = new RemoteServer { Socket = output };
                 var ui = new EndgameRouteUIState();
                 typeof(EndgameRouteUIState).GetField("slot",flags)!.SetValue(ui,0);
@@ -93,7 +102,7 @@ public partial class SummonAuditSystem
                     continue;
                 }
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
-                    && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,"native route UI confirm rejects missing realm core or altar without packet material or world changes");
+                    && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,"native route UI confirm rejects missing realm core or altar or shared cooldown without packet material or world changes");
                 check((bool)typeof(EndgameRouteUIState).GetField("revealRequirement",flags)!.GetValue(ui)!
                     && (DownedBossSystem.EndgameRoute)typeof(EndgameRouteUIState).GetField("selected",flags)!.GetValue(ui)! == (DownedBossSystem.EndgameRoute)route,
                     "native blocked route UI confirm retains preview selection and schedules requirement feedback");

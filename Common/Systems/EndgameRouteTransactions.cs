@@ -59,6 +59,14 @@ public static class EndgameRouteTransactions
         if (stage < CultivationStage.Tribulation || stage > CultivationStage.DaoSevering) return prefix + "NeedRealm";
         return NearAltar(player) ? "" : prefix + "NeedAltar";
     }
+    internal static string PreviewRequirementFailure(Player player)
+    {
+        string failure = RequirementFailure(player);
+        if (failure.Length == 0 && Main.netMode == NetmodeID.SinglePlayer
+            && player.GetModPlayer<InscriptionPlayer>().TransactionCooldown > 0)
+            return "Mods.XianXia.Routes.TransactionCoolingDown";
+        return failure;
+    }
     public static void Request(Player player, int slot, DownedBossSystem.EndgameRoute route, uint requestId = 0)
     {
         if (slot < 0 || slot >= 58 || player.whoAmI != Main.myPlayer) return;

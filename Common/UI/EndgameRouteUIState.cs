@@ -91,7 +91,7 @@ public class EndgameRouteUIState : UIState
     }
     private void RefreshSummary(bool force = false)
     {
-        string failure = EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer);
+        string failure = EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer);
         if (!force && failure == lastRequirement) return;
         lastRequirement = failure;
         bool waiting = confirmationWait > 0;
@@ -131,7 +131,7 @@ public class EndgameRouteUIState : UIState
     {
         if (confirmationWait > 0 || DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
         serverRejection = null;
-        if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer)))
+        if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer)))
         {
             revealRequirement = true;
             return;

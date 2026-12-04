@@ -833,6 +833,23 @@ void ChooseRoute(byte route=1,int sender=0,byte slot=0,int type=200) => Packet(s
  w.Write((byte)11);w.Write(slot);w.Write(type);w.Write(route);
 });
 SetupRoute();
+var routeActor = Game.player[0];
+var routeTransactions = routeActor.GetModPlayer<InscriptionPlayer>();
+Check(routeTransactions.BeginTransaction(), "The route cooldown fixture starts a shared transaction.");
+Game.netMode = NetmodeID.SinglePlayer;
+Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor) == "Mods.XianXia.Routes.TransactionCoolingDown",
+    "A single-player route preview reports the shared transaction cooldown.");
+Game.netMode = NetmodeID.MultiplayerClient;
+Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor).Length == 0,
+    "A multiplayer route preview does not infer the server cooldown from local state.");
+Game.netMode = NetmodeID.SinglePlayer;
+for (int tick = 0; tick < 59; tick++) routeTransactions.UpdateDead();
+Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor) == "Mods.XianXia.Routes.TransactionCoolingDown",
+    "The route remains blocked through the last cooldown tick.");
+routeTransactions.UpdateDead();
+Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor).Length == 0,
+    "The route becomes available again when the shared cooldown expires.");
+SetupRoute();
 DownedBossSystem.DownedBosses.Clear();
 Packet(0, writer => { writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(42u); });
 var routeRejection = ModPacket.Sent.Last();
