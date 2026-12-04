@@ -20,6 +20,7 @@ public partial class SummonAuditSystem
         Item previousMouse = Main.mouseItem;
         bool previousLeft = Main.mouseLeft, previousRelease = Main.mouseLeftRelease;
         int previousStackSplit = Main.stackSplit;
+        bool previousItemText = Main.showItemText;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         int previousRecipeCount = Main.numAvailableRecipes, previousFocus = Main.focusRecipe;
         try
@@ -67,6 +68,7 @@ public partial class SummonAuditSystem
             Main.mouseLeft = previousLeft;
             Main.mouseLeftRelease = previousRelease;
             Main.stackSplit = previousStackSplit;
+            Main.showItemText = previousItemText;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
             Main.numAvailableRecipes = previousRecipeCount;
             Main.focusRecipe = previousFocus;
@@ -97,8 +99,27 @@ public partial class SummonAuditSystem
         check(available, "native Qi talisman crafting accepts chest stones and exact gel at a workbench");
         if (!available) return;
 
-        recipe.Create();
+        Main.showItemText = false;
+        Main.CraftItem(recipe);
         check(stones.stack == amount - QiDrawingTalisman.SpiritStoneCost && player.inventory[1].IsAir,
             "native recipe creation consumes exactly the registered Qi talisman materials and keeps surplus chest stones");
+        check(Main.mouseItem.type == talisman && Main.mouseItem.stack == 1,
+            "native crafting delivers one Qi talisman to the cursor");
+
+        Main.mouseLeft = Main.mouseLeftRelease = true;
+        ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, 1);
+        Item crafted = player.inventory[1];
+        bool received = Main.mouseItem.IsAir && crafted.type == talisman && crafted.stack == 1;
+        check(received, "native inventory click stores the crafted talisman without a cursor copy");
+        if (!received) return;
+
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        int energyBefore = state.spiritualEnergy;
+        // Match the headless awakening audit's suppression of local chat.
+        Main.myPlayer = Main.maxPlayers;
+        check(CombinedHooks.CanUseItem(player, crafted) && crafted.ModItem.UseItem(player) is true
+            && state.cultivationStage == CultivationStage.QiAwakening && state.discoveredSpiritualEnergy
+            && state.spiritualEnergy == Math.Min(40, energyBefore + 30),
+            "native talisman made with chest supplies unlocks the first cultivation realm");
     }
 }
