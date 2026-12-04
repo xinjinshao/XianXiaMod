@@ -3,7 +3,7 @@
     "XianXia": {
       "BossChecklistIntegration": {
         "SpiritVeinWyrm": {
-          "SpawnInfo": "Use [i:XianXia/SpiritVeinIncense]. No realm, location or time requirement."
+          "SpawnInfo": "Use [i:XianXia/SpiritVeinIncense] at any time or location. No realm requirement. Gather incense materials from enemies or [i:XianXia/SpiritVeinFishingCrate] in the Shallow Spirit Veins. In a world without natural veins, craft and place [i:XianXia/SpiritVeinBiomeBlock] to create one. The wyrm drops [i:XianXia/LowGradeSpiritCore] in Classic, or awards it in [i:XianXia/SpiritVeinWyrmBag] in Expert and Master. The core is an optional Foundation Pill ingredient."
         },
         "GardenWarden": {
           "SpawnInfo": "Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden. Requires Qi Awakening and Spirit Vein Wyrm defeated."

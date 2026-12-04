@@ -3,7 +3,7 @@
     "XianXia": {
       "BossChecklistIntegration": {
         "SpiritVeinWyrm": {
-          "SpawnInfo": "使用[i:XianXia/SpiritVeinIncense]。无境界、地点或时间限制。"
+          "SpawnInfo": "可在任意地点及时间使用[i:XianXia/SpiritVeinIncense]，无境界限制。在浅层灵脉击败敌怪或钓取[i:XianXia/SpiritVeinFishingCrate]可获得制香材料。没有天然灵脉时，可以制作并放置[i:XianXia/SpiritVeinBiomeBlock]建造人工灵脉。经典模式下首领直接掉落[i:XianXia/LowGradeSpiritCore]，专家和大师模式从[i:XianXia/SpiritVeinWyrmBag]获得。灵核可用于筑基丹替代配方。"
         },
         "GardenWarden": {
           "SpawnInfo": "使用[i:XianXia/SummonGardenBrokenKey]。在青木药园。需启灵境并击败灵脉蠕虫。"

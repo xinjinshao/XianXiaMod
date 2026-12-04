@@ -53,6 +53,16 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
    Check(requirement.Success && canonical.Success && text.Value.Contains(canonical.Groups[1].Value),
     "Bilingual spawn hint names the actual prerequisite using the same name as the summon rejection");
   }
+  if (entry.Boss == "SpiritVeinWyrm")
+  {
+   Check(new[] { "SpiritVeinFishingCrate", "SpiritVeinBiomeBlock", "LowGradeSpiritCore", "SpiritVeinWyrmBag" }
+    .All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
+    "First boss entry links renewable incense sources and the optional breakthrough reward");
+   string[] requiredTerms = lang == "zh-Hans"
+    ? new[] { "任意地点及时间", "无境界限制", "经典模式", "专家和大师模式", "筑基丹替代配方" }
+    : new[] { "any time or location", "No realm requirement", "Classic", "Expert and Master", "optional Foundation Pill" };
+   Check(requiredTerms.All(term => text.Value.Contains(term)), "First boss entry distinguishes material sites, summon freedom and difficulty rewards");
+  }
   if (entry.Boss == "OldHeavenDaoCore")
   {
    Check(new[] { "DaoSeveringDust", "RouteMaterial", "DaoSeveringAltar", "OldHeavenDaoCoreBag" }.All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
