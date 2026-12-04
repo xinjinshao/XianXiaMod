@@ -1016,6 +1016,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditBossBagEligibility(Check);
             AuditBossBagReceipt(Check);
             AuditMasterMonuments(Check);
+            AuditGeneratedStationPlacement(Check);
             AuditRareEquipment(Check);
             AuditArmorInstances(Check);
             AuditSpiritTidePackets(Check);
