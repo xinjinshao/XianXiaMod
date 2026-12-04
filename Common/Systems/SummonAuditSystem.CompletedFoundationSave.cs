@@ -146,6 +146,7 @@ public partial class SummonAuditSystem
             check(state.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.NascentSoul) + expected.Comprehension * 5,
                 "native Nascent Soul breakthrough immediately retains both earned comprehension bonuses");
             AuditEarnedNascentSoulTrial(check, state);
+            AuditEarnedNascentSoulReconnect(check, state);
         }
         finally
         {
