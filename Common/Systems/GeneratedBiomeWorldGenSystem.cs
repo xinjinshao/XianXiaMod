@@ -141,7 +141,7 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
         if (!PlacementAllowed(tileType,groundType,height,x,groundY,structures)) return false;
         for (int column = 0; column < 2; column++) {
             Tile support = Main.tile[x + column,groundY];
-            if (!support.HasTile || support.TileType != groundType || support.IsHalfBlock || support.Slope != 0) return false;
+            if (!SupportsObject(support,groundType)) return false;
             for (int row = 1; row <= height; row++) {
                 Tile space = Main.tile[x + column,groundY - row];
                 if (space.HasTile) return false;
@@ -159,6 +159,10 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
             return complete;
         } finally { if (!complete) RestorePlacement(original); }
     }
+
+    internal static bool SupportsObject(Tile support,int groundType) =>
+        support.HasTile && support.TileType == groundType && !support.IsHalfBlock && support.Slope == 0
+        && !support.IsActuated && support.LiquidAmount == 0;
 
     private static bool PlacementAllowed(int tileType,int groundType,int height,int x,int groundY,StructureMap structures)
     {

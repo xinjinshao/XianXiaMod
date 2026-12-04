@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Systems;
 using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Commands;
@@ -25,12 +26,13 @@ public class WorldAuditCommand : ModCommand
     internal static string BuildReport()
     {
         var objects = new Dictionary<int, ObjectCount>();
-        void Add<T>(int height) where T : ModTile => objects.Add(ModContent.TileType<T>(), new ObjectCount { Name = typeof(T).Name, Height = height });
-        Add<SwordTabletTile>(3);
-        Add<SingingThunderStoneTile>(2);
-        Add<RiftMembraneTile>(2);
-        Add<BrokenHeavenTabletTile>(4);
-        Add<ArchiveLightPillarTile>(6);
+        void Add<T,TGround>(int height) where T : ModTile where TGround : ModTile =>
+            objects.Add(ModContent.TileType<T>(), new ObjectCount { Name = typeof(T).Name, Height = height, GroundType = ModContent.TileType<TGround>() });
+        Add<SwordTabletTile,SectRuinBrickTile>(3);
+        Add<SingingThunderStoneTile,ThunderCloudTile>(2);
+        Add<RiftMembraneTile,StarAbyssCrystalTile>(2);
+        Add<BrokenHeavenTabletTile,FallenHeavenJadeTile>(4);
+        Add<ArchiveLightPillarTile,FallenHeavenJadeTile>(6);
         for (int x = 0; x < Main.maxTilesX; x++)
             for (int y = 0; y < Main.maxTilesY; y++)
             {
@@ -48,7 +50,13 @@ public class WorldAuditCommand : ModCommand
                             if (!part.HasTile || part.TileType != tile.TileType
                                 || part.TileFrameX != column * 16 || part.TileFrameY != row * 16) complete = false;
                         }
-                if (complete) count.Complete++;
+                if (complete) {
+                    count.Complete++;
+                    int groundY = y + count.Height;
+                    if (groundY < Main.maxTilesY && GeneratedBiomeWorldGenSystem.SupportsObject(Main.tile[x,groundY],count.GroundType)
+                        && GeneratedBiomeWorldGenSystem.SupportsObject(Main.tile[x + 1,groundY],count.GroundType))
+                        count.Supported++;
+                }
             }
         int supplyChests = 0, spiritStones = 0;
         int stone = ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>();
@@ -224,5 +232,7 @@ public class WorldAuditCommand : ModCommand
         public int Cells { get; set; }
         public int Origins { get; set; }
         public int Complete { get; set; }
+        public int Supported { get; set; }
+        internal int GroundType { get; set; }
     }
 }

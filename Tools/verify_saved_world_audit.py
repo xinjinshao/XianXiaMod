@@ -146,6 +146,7 @@ def verify_objects(report):
         height, count = EXPECTED[entry["Name"]]
         assert entry["Height"] == height
         assert entry["Origins"] == entry["Complete"] == count, f"Missing/incomplete: {entry}"
+        assert entry.get("Supported") == count, f"Missing/invalid support: {entry}"
         assert entry["Cells"] == count * height * 2, f"Orphan tiles: {entry}"
 
 

@@ -19,7 +19,7 @@ class AuditWaitTests(unittest.TestCase):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
         report.update(Width=6400, Height=1800, Objects=[
-            dict(Name=name, Height=height, Origins=count, Complete=count, Cells=count * height * 2)
+            dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count, Cells=count * height * 2)
             for name, (height, count) in world.EXPECTED.items()
         ])
         self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
@@ -55,6 +55,10 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "Orphan tiles"):
             runner.validate_generated_world(report, 2)
         report["Objects"][0]["Cells"] += 1
+        report["Objects"][0]["Supported"] -= 1
+        with self.assertRaisesRegex(AssertionError, "Missing/invalid support"):
+            runner.validate_generated_world(report, 2)
+        report["Objects"][0]["Supported"] += 1
         del report[next(iter(world.STRUCTURES))]
         with self.assertRaisesRegex(AssertionError, "registry"):
             runner.validate_generated_world(report, 2)

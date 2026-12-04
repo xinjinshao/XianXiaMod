@@ -60,6 +60,12 @@ public partial class SummonAuditSystem
                     "native owned structure placement rejects an actuated support without altering it");
             } finally { inactiveSupport.IsActuated = false; }
             check(GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,ownMap) && Complete(),"native owned hall interior accepts its complete planned sword tablet");
+            Tile placedSupport = Main.tile[x + 1,ground];
+            check(GeneratedBiomeWorldGenSystem.SupportsObject(placedSupport,brick),"native complete object has a dry flat matching support");
+            placedSupport.HasTile = false;
+            try { check(Complete() && !GeneratedBiomeWorldGenSystem.SupportsObject(placedSupport,brick),
+                "native missing support is detected independently of complete object frames"); }
+            finally { placedSupport.HasTile = true; }
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,hall.Left,ground,ownMap) && !Main.tile[hall.Left,ground - 1].HasTile,"native owned hall exemption keeps entrance columns empty");
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,hall.Right - 1,ground,ownMap),"native hall exemption cannot spill outside its bounds");
             obstacle = Main.tile[hall.X + 20,ground - 2]; obstacle.RedWire = true;
