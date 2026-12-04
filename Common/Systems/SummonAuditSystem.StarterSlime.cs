@@ -27,6 +27,9 @@ public partial class SummonAuditSystem
         var originalNpcs = (NPC[])Main.npc.Clone();
         var originalKillCounts = (int[])NPC.killCount.Clone();
         var originalClient = Netplay.Clients[actor.whoAmI];
+        int otherSlot = actor.whoAmI == 0 ? 1 : 0;
+        var originalOtherClient = Netplay.Clients[otherSlot];
+        var originalOtherPlayer = Main.player[otherSlot];
         var originalRandom = Main.rand;
         int originalMode = Main.netMode, originalLocal = Main.myPlayer;
         Vector2 originalCenter = actor.Center;
@@ -139,20 +142,41 @@ public partial class SummonAuditSystem
             int bossType = incense.BossType, incenseType = incense.Type;
             check(cultivation.TryInitializeNetwork(cultivation.CaptureSnapshot()) && !NPC.AnyNPCs(bossType),
                 "native first boss summon starts from a joined character and a world without a live wyrm");
-            BossSummonTransactions.HandleRequest(actor, incenseSlot, incenseType);
+            void DeliverSummon(Player sender, int slot)
+            {
+                using var payload = new MemoryStream();
+                using var writer = new BinaryWriter(payload);
+                writer.Write((byte)6);
+                writer.Write((byte)slot);
+                writer.Write(incenseType);
+                payload.Position = 0;
+                using var reader = new BinaryReader(payload);
+                incense.Mod.HandlePacket(reader, sender.whoAmI);
+            }
+
+            DeliverSummon(actor, incenseSlot);
             check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native crafted incense summons one first wyrm and is consumed by the server");
 
-            actor.inventory[incenseSlot] = new Item(incenseType);
-            cultivation.BossSummonCooldown = 0;
+            var other = new Player { whoAmI = otherSlot, active = true, statLife = 100, selectedItem = 0 };
+            other.Center = actor.Center;
+            other.inventory[0] = new Item(incenseType);
+            Main.player[otherSlot] = other;
+            var otherSocket = new AuditOutputSocket(true);
+            Netplay.Clients[otherSlot] = new RemoteClient { Id = otherSlot, Socket = otherSocket, State = 10, IsActive = true };
+            var otherCultivation = other.GetModPlayer<XianXiaPlayer>();
+            check(otherCultivation.TryInitializeNetwork(otherCultivation.CaptureSnapshot()),
+                "native competing requester has its own initialized server player");
             using var probe = incense.Mod.GetPacket();
             int messageOffset = (int)probe.BaseStream.Position;
-            int beforeDuplicate = socket.Sent.Count;
-            BossSummonTransactions.HandleRequest(actor, incenseSlot, incenseType);
-            check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
+            int firstPacketsBefore = socket.Sent.Count;
+            DeliverSummon(other, 0);
+            check(other.inventory[0].type == incenseType && other.inventory[0].stack == 1 && actor.inventory[incenseSlot].IsAir
                 && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
-                "native server rejects a duplicate wyrm and preserves the second incense");
-            var rejection = socket.Sent.Skip(beforeDuplicate)
+                "native competing summon preserves only the second requester's unspent incense");
+            check(!socket.Sent.Skip(firstPacketsBefore).Any(packet => packet.Length > messageOffset && packet[messageOffset] == 7),
+                "native first summoner receives no rejection meant for the second requester");
+            var rejection = otherSocket.Sent
                 .Where(packet => packet.Length > messageOffset && packet[messageOffset] == 7).ToArray();
             check(rejection.Length == 1, "native duplicate summon returns exactly one rejection to the requester");
             if (rejection.Length == 1)
@@ -161,6 +185,8 @@ public partial class SummonAuditSystem
                 check(NetworkText.Deserialize(reader).ToString() == Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent"),
                     "native duplicate rejection carries the same active-trial reason as the local check");
             }
+            Main.player[otherSlot] = originalOtherPlayer;
+            Netplay.Clients[otherSlot] = originalOtherClient;
             AuditSummonedStarterWyrm(check, actor, Main.npc.Single(npc => npc.active && npc.type == bossType));
         }
         finally
@@ -169,6 +195,8 @@ public partial class SummonAuditSystem
             originalNpcs.CopyTo(Main.npc, 0);
             originalKillCounts.CopyTo(NPC.killCount, 0);
             Netplay.Clients[actor.whoAmI] = originalClient;
+            Main.player[otherSlot] = originalOtherPlayer;
+            Netplay.Clients[otherSlot] = originalOtherClient;
             Main.rand = originalRandom;
             Main.netMode = originalMode;
             Main.myPlayer = originalLocal;
