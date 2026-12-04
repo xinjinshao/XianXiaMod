@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
@@ -175,6 +176,7 @@ public partial class SummonAuditSystem
                 Main.dayTime = true;
                 Expect("BossSummonNightRequired");
                 Main.dayTime = day;
+                ExpectHover(null);
             }
         }
         finally
@@ -196,6 +198,31 @@ public partial class SummonAuditSystem
         {
             scan.ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+        }
+
+        void ExpectHover(string expected)
+        {
+            int mode = Main.netMode, local = Main.myPlayer;
+            int sent = socket.Sent.Count;
+            var before = state.CaptureSnapshot();
+            try
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = player.whoAmI;
+                var lines = new List<TooltipLine>();
+                player.inventory[0].ModItem.ModifyTooltips(lines);
+                var previews = lines.Where(line => line.Name == "BossSummonEligibility").ToArray();
+                check(expected == null ? previews.Length == 0 : previews.Length == 1 && previews[0].Text == expected,
+                    "native core item hover matches the summon refusal or hides it when eligible");
+                check(state.CaptureSnapshot() == before && player.inventory[0].type == summon.Type && player.inventory[0].stack == 1
+                    && !NPC.AnyNPCs(summon.BossType) && socket.Sent.Count == sent && state.SummonFailureSink == null,
+                    "native core item hover leaves the character, inventory, NPCs and server reply state untouched");
+            }
+            finally
+            {
+                Main.netMode = mode;
+                Main.myPlayer = local;
+            }
         }
 
         void Expect(string reason, string argumentKey = null)
@@ -221,6 +248,7 @@ public partial class SummonAuditSystem
                 : Language.GetTextValue(prefix + reason, Language.GetTextValue(argumentKey));
             check(message.ToString() == Expected(),
                 "native core reply formats the expected reason and localized arguments: " + reason);
+            ExpectHover(Expected());
             var sentCulture = Language.ActiveCulture;
             var otherCulture = sentCulture == GameCulture.FromCultureName(GameCulture.CultureName.English)
                 ? GameCulture.CultureName.Chinese : GameCulture.CultureName.English;
