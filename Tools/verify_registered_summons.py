@@ -10,7 +10,7 @@ import socket
 import subprocess
 import time
 import uuid
-from verify_saved_world_audit import verify_all_structures, verify_objects
+from verify_saved_world_audit import STRUCTURES, verify_all_structures, verify_objects
 
 
 FATAL_MARKERS = ("Load failed!  No backup found.", "Main engine crash")
@@ -91,13 +91,17 @@ def generation_settings(size, seed):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
 
 
-def validate_generated_world(report, size):
+def validate_generated_world(report, size, required=()):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
     if actual != dimensions[size]:
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
     verify_objects(report)
-    return verify_all_structures(report)
+    counts = verify_all_structures(report)
+    for structure in required:
+        if counts[structure] == 0:
+            raise ValueError(f"Required structure did not generate: {structure}")
+    return counts
 
 
 def validate_reload(generated, reloaded, size):
@@ -136,6 +140,8 @@ def main():
     world_choice.add_argument("--world", type=Path)
     world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated world instead of copying an existing save")
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
+    parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
+                        help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
@@ -143,6 +149,8 @@ def main():
     args = parser.parse_args()
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
+    if args.require_structure and not args.generate_world:
+        parser.error("--require-structure requires --generate-world")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
     package = args.package.resolve(strict=True)
@@ -219,7 +227,7 @@ def main():
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
     if world_report is not None:
         generated = json.loads(world_report.read_text(encoding="utf-8"))
-        counts = validate_generated_world(generated, args.world_size or 1)
+        counts = validate_generated_world(generated, args.world_size or 1, args.require_structure)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         for path in (world, world.with_suffix(".twld")):
             if not path.is_file() or path.stat().st_size == 0:

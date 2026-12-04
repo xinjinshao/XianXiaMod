@@ -24,6 +24,17 @@ class AuditWaitTests(unittest.TestCase):
         ])
         self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        with self.assertRaisesRegex(ValueError, "Required structure did not generate: SectRuinPaths"):
+            runner.validate_generated_world(report, 2, ("SectRuinPaths",))
+        path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
+                    Dry=True, AttachedHall=True, OpenCavityExit=True)
+        positive = dict(report, SectRuinPaths=[path])
+        self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):
+            runner.validate_reload(positive, report, 2)
+        path["OpenCavityExit"] = False
+        with self.assertRaises(AssertionError):
+            runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
         reordered = dict(report, Objects=list(reversed(report["Objects"])))
         # A report from the same scanner should preserve its stable object ordering.
         with self.assertRaisesRegex(ValueError, "changed after reload: Objects"):
@@ -47,12 +58,14 @@ class AuditWaitTests(unittest.TestCase):
     def test_world_size_requires_generation_and_rejects_unknown_size(self):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
         base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
-        for options in (["--world", "unused.wld", "--world-size", "3"],
-                        ["--generate-world", "--world-size", "4"]):
+        for options, option_name in (
+                (["--world", "unused.wld", "--world-size", "3"], "--world-size"),
+                (["--generate-world", "--world-size", "4"], "--world-size"),
+                (["--world", "unused.wld", "--require-structure", "SectRuinPaths"], "--require-structure")):
             with self.subTest(options=options):
                 result = subprocess.run(base + options, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 2)
-                self.assertIn("--world-size", result.stderr)
+                self.assertIn(option_name, result.stderr)
 
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
