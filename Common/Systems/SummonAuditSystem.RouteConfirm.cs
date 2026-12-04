@@ -85,9 +85,22 @@ public partial class SummonAuditSystem
                     typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                     check((int)waiting.GetValue(ui)! > 0 && output.Sent.Count == 1,
                         "native client does not submit another route confirmation while waiting");
-                    waiting.SetValue(ui,0);
+                    var feedback = typeof(EndgameRouteUIState).GetField("confirmationFeedback",flags)!;
+                    var reveal = typeof(EndgameRouteUIState).GetField("revealRequirement",flags)!;
+                    reveal.SetValue(ui,false);
+                    waiting.SetValue(ui,2);
+                    ui.AdvanceConfirmationWait();
+                    check((int)waiting.GetValue(ui)! == 1 && feedback.GetValue(ui) == null && !(bool)reveal.GetValue(ui)!,
+                        "native route confirmation keeps waiting through the penultimate frame");
+                    ui.AdvanceConfirmationWait();
+                    check((int)waiting.GetValue(ui)! == 0 && object.Equals(feedback.GetValue(ui),
+                        Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.ConfirmTimedOut"))
+                        && (bool)reveal.GetValue(ui)!
+                        && output.Sent.Count == 1 && item.stack == 1,
+                        "native route timeout schedules feedback without resending or spending the material");
                     typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
-                    check(output.Sent.Count == 2 && item.stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                    check(output.Sent.Count == 2 && item.stack == 1 && feedback.GetValue(ui) == null
+                        && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                         "native client can retry after the wait ends without locally spending the route material");
                     if (output.Sent.Count == 2 && payload.Length == 11 && output.Sent[1].Length >= payloadOffset + 11)
                     {
@@ -96,7 +109,7 @@ public partial class SummonAuditSystem
                         check(retryId != originalId && !ui.ReceiveRejection(originalId, "stale")
                             && (int)waiting.GetValue(ui)! > 0, "native delayed route rejection cannot cancel a newer confirmation");
                         check(ui.ReceiveRejection(retryId, "current") && (int)waiting.GetValue(ui)! == 0
-                            && (string)typeof(EndgameRouteUIState).GetField("serverRejection",flags)!.GetValue(ui)! == "current",
+                            && (string)feedback.GetValue(ui)! == "current",
                             "native matching route rejection clears waiting and keeps the server reason");
                     }
                     continue;

@@ -28,7 +28,7 @@ public class EndgameRouteUIState : UIState
     private int confirmationWait;
     private static uint nextConfirmationId;
     private uint confirmationId;
-    private string serverRejection;
+    private string confirmationFeedback;
     private UIList description;
     private UIScrollbar scrollbar;
     private readonly System.Collections.Generic.Dictionary<DownedBossSystem.EndgameRoute,ResponsiveTextButton> routeButtons = new();
@@ -53,7 +53,7 @@ public class EndgameRouteUIState : UIState
         revealRequirement = false;
         confirmationWait = 0;
         confirmationId = 0;
-        serverRejection = null;
+        confirmationFeedback = null;
         foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
         return true;
@@ -85,7 +85,7 @@ public class EndgameRouteUIState : UIState
     {
         if (confirmationWait > 0 || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None || DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None) return;
         selected = route;
-        serverRejection = null;
+        confirmationFeedback = null;
         foreach (var entry in routeButtons) entry.Value.BorderColor = entry.Key == route ? Color.Gold : Color.Black;
         worldLocked = false; RefreshSummary(true); scrollbar.ViewPosition = 0;
     }
@@ -101,7 +101,7 @@ public class EndgameRouteUIState : UIState
         confirm.SetFullText(label);
         confirm.BackgroundColor = canConfirm ? new Color(45, 75, 105) : new Color(45, 45, 50);
         string detail = selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
-        string status = waiting ? Text("ConfirmPending") : serverRejection
+        string status = waiting ? Text("ConfirmPending") : confirmationFeedback
             ?? Language.GetTextValue(EndgameRouteTransactions.PreviewStatusKey(selected,failure));
         summary.SetText(Text("Warning") + detail + "\n\n" + status
             + "\n\n" + Text("NavigationHint")
@@ -130,7 +130,7 @@ public class EndgameRouteUIState : UIState
     private void ConfirmSelection()
     {
         if (confirmationWait > 0 || DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
-        serverRejection = null;
+        confirmationFeedback = null;
         if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer)))
         {
             revealRequirement = true;
@@ -155,9 +155,15 @@ public class EndgameRouteUIState : UIState
     {
         if (requestId == 0 || confirmationWait <= 0 || requestId != confirmationId) return false;
         confirmationWait = 0;
-        serverRejection = reason;
+        confirmationFeedback = reason;
         revealRequirement = true;
         return true;
+    }
+    internal void AdvanceConfirmationWait()
+    {
+        if (confirmationWait <= 0 || --confirmationWait != 0) return;
+        confirmationFeedback = Text("ConfirmTimedOut");
+        revealRequirement = true;
     }
     private bool ValidSelection()
     {
@@ -188,8 +194,7 @@ public class EndgameRouteUIState : UIState
             }
             base.Update(gameTime); return;
         }
-        if (confirmationWait > 0 && --confirmationWait == 0)
-            RefreshSummary(true);
+        AdvanceConfirmationWait();
         if (revealRequirement)
         {
             revealRequirement = false;
