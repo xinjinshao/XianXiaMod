@@ -129,5 +129,6 @@ public partial class SummonAuditSystem
         CultivationItemTransactions.HandleRequest(actor, slot, type);
         check(actor.inventory[slot].IsAir && state.CaptureSnapshot() == after,
             "native replay against the emptied slot cannot repeat the crafted breakthrough");
+        AuditCraftedFoundationTrial(check, state);
     }
 }
