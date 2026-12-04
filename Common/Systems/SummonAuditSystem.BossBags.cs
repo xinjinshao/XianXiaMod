@@ -101,6 +101,30 @@ public partial class SummonAuditSystem
                     int monument = mod.Find<ModItem>(name + "Monument").Type;
                     int monuments = Main.item.Where(i => i.active && !items.Contains(i) && i.type == monument).Sum(i => i.stack);
                     check(monuments == (gameMode == 2 ? 1 : 0),"native boss master monument drops once only in master mode: " + name + "/" + gameMode);
+                    if (name == "OldHeavenDaoCore")
+                    {
+                        int tablet = mod.Find<ModItem>("SilentTabletDecoration").Type, route = mod.Find<ModItem>("RouteMaterial").Type;
+                        int Count(int itemType) => Main.item.Where(item => item.active && !items.Contains(item) && item.type == itemType).Sum(item => item.stack);
+                        check(Count(tablet) == (gameMode == 0 ? 1 : 0) && Count(route) == (gameMode == 0 ? 1 : 0),
+                            "native core tablet and route material drop directly only in Classic");
+                        if (gameMode == 0)
+                        {
+                            foreach (Item item in Main.item.Where(i => i.active && !items.Contains(i))) item.active = false;
+                            const string core = "old_heaven_dao_core";
+                            bool alreadyDowned = !DownedBossSystem.DownedBosses.Add(core);
+                            try
+                            {
+                                Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo
+                                    { npc = npc, player = Main.player[0], rng = Main.rand, IsExpertMode = false, IsMasterMode = false });
+                                check(Count(tablet) == 1 && Count(route) == 1,
+                                    "native repeat Classic core defeat still guarantees one tablet and one route material");
+                            }
+                            finally
+                            {
+                                if (!alreadyDowned) DownedBossSystem.DownedBosses.Remove(core);
+                            }
+                        }
+                    }
                     foreach (Item item in Main.item.Where(i => i.active && !items.Contains(i))) item.active = false;
                     npc.active = false;
                 }

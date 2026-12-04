@@ -12,7 +12,7 @@ Mods: {
 			SmallTabletPet: { DisplayName: "Small Tablet Pet" Tooltip: "" }
 			InspectorMask: { DisplayName: "Broken Heaven Inspector Mask" Tooltip: "Equip in the head vanity slot" }
 			MoonboneImmortalWingAccessory: { DisplayName: "Moonbone Immortal Wing" Tooltip: "Allows flight and slow fall\nFlight time: 3 seconds\nA post-Moon Lord upgrade to Thunder Marsh Jiao wings\nDropped by Moonbone Immortal, or crafted after defeating it" RecipeCondition: "Defeat Moon Lord and Moonbone Immortal in Hardmode" }
-			SilentTabletDecoration: { DisplayName: "Silent Heavenly Tablet" Tooltip: "100% drop on first Old Heaven Dao Core kill." }
+			SilentTabletDecoration: { DisplayName: "Silent Heavenly Tablet" Tooltip: "Guaranteed on every Old Heaven Dao Core defeat in Classic, or from its Treasure Bag in Expert and Master." }
 		}
 		Tiles: {
 			SwordTabletTile.MapEntry: "Sword Tablet"

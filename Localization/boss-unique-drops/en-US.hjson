@@ -23,7 +23,7 @@ Mods: {
 			}
 			RouteMaterial: {
 			 DisplayName: "Route Material"
-			 Tooltip: "Guaranteed Old Heaven Dao Core drop. Use near a Dao Severing Altar to choose the world ending. Confirmation consumes one and permanently affects all players in this world. Also used for exclusive rewards."
+			 Tooltip: "Guaranteed from the Old Heaven Dao Core in Classic, or from its Treasure Bag in Expert and Master. Use near a Dao Severing Altar to choose the world ending. Confirmation consumes one and permanently affects all players in this world. Also used for exclusive rewards."
 			}
 		}
 	}
