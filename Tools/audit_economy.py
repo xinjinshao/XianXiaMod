@@ -10,6 +10,20 @@ import json
 from pathlib import Path
 
 
+def recipe_unit_cost(recipe: dict, costs: dict[int, Fraction]) -> Fraction | None:
+    total = Fraction(0)
+    for ingredient in recipe["ingredients"]:
+        alternatives = {ingredient["id"]}
+        for group in recipe["groups"]:
+            if ingredient["id"] in group["items"]:
+                alternatives.update(group["items"])
+        known = [costs[key] for key in alternatives if key in costs]
+        if not known:
+            return None
+        total += min(known) * ingredient["quantity"]
+    return total / recipe["quantity"]
+
+
 def analyze(snapshot: dict) -> dict:
     if snapshot.get("schema") != 1:
         raise ValueError("Unsupported economy snapshot schema")
@@ -62,23 +76,12 @@ def analyze(snapshot: dict) -> dict:
         for _ in range(len(items) + 1):
             changed = False
             for recipe in recipes:
-                total = Fraction(0)
-                for ingredient in recipe["ingredients"]:
-                    alternatives = {ingredient["id"]}
-                    for group in recipe["groups"]:
-                        if ingredient["id"] in group["items"]:
-                            alternatives.update(group["items"])
-                    known = [costs[key] for key in alternatives if key in costs]
-                    if not known:
-                        break
-                    total += min(known) * ingredient["quantity"]
-                else:
-                    unit = total / recipe["quantity"]
-                    output = recipe["output"]
-                    if output not in costs or unit < costs[output]:
-                        costs[output] = unit
-                        routes[output] = f"recipe {recipe['id']}"
-                        changed = True
+                unit = recipe_unit_cost(recipe, costs)
+                output = recipe["output"]
+                if unit is not None and (output not in costs or unit < costs[output]):
+                    costs[output] = unit
+                    routes[output] = f"recipe {recipe['id']}"
+                    changed = True
             if not changed:
                 stable = True
                 break
@@ -119,10 +122,11 @@ def report(snapshot: dict, result: dict) -> str:
     for key, item in result["mod_items"].items():
         if item["name"] not in ("XianXia/SectLedger", "XianXia/TribulationGauge"):
             continue
-        recipe = result["usage"][key]["recipes"][0]
         for scenario in result["scenarios"]:
-            cost = sum(scenario["costs"][i["id"]] * i["quantity"] for i in recipe["ingredients"])
-            lines.append(f"| {item['name']} | {scenario['name']} | {float(cost):.2f} | {scenario['prices'][key]['selling']} |")
+            known = [cost for recipe in result["usage"][key]["recipes"]
+                     if (cost := recipe_unit_cost(recipe, scenario["costs"])) is not None]
+            cost_text = f"{float(min(known)):.2f}" if known else "无已知金币路径"
+            lines.append(f"| {item['name']} | {scenario['name']} | {cost_text} | {scenario['prices'][key]['selling']} |")
     lines += ["", "## 原生标为材料的用途", "", "下表仅记录配方用途；突破/事务消耗另有运行逻辑。", "", "| 材料 | 产物用途 | 注册商店 |", "| --- | --- | --- |"]
     for key, item in sorted(result["mod_items"].items(), key=lambda pair: pair[1]["name"]):
         if item["material"]:

@@ -21,6 +21,20 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_guide_report_handles_unpriced_wood_and_group_substitution(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test")
+        data["items"][1]["name"] = "XianXia/SectLedger"
+        data["shops"][0]["entries"] = []
+        recipe = data["recipes"][0]
+        recipe["quantity"] = 2
+        recipe["groups"] = [{"id": 1, "items": [1, 3]}]
+        self.assertIn("| XianXia/SectLedger | neutral | 无已知金币路径 |",
+                      audit.report(data, audit.analyze(data)))
+        data["shops"][0]["entries"].append({"id": 3, "price": 10, "currency": -1})
+        self.assertIn("| XianXia/SectLedger | neutral | 5.00 |",
+                      audit.report(data, audit.analyze(data)))
+
     def test_detects_purchase_craft_sell_profit(self):
         result = audit.analyze(fixture())
         for scenario in result["scenarios"]:
