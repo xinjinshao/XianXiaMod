@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Terraria;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader.IO;
 using Terraria.ModLoader;
@@ -102,6 +103,32 @@ public partial class SummonAuditSystem
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
                 var ledger = ModContent.GetInstance<SectLedger>();
+                var beginner = new Player();
+                var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
+                foreach (var (stage, station) in new[] {
+                    (CultivationStage.None, 0),
+                    (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>()),
+                    (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>()),
+                    (CultivationStage.Foundation, 0)
+                }) {
+                    beginnerState.cultivationStage = stage;
+                    var before = beginnerState.CaptureSnapshot();
+                    string[] lines = SectLedger.GetPreparation(beginner).Split('\n');
+                    if (station == 0) {
+                        check(lines.Length == 3, "native preparation omits unrelated crafting station recipes");
+                        continue;
+                    }
+                    var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
+                        && !entry.Disabled && entry.HasTile(TileID.WorkBenches));
+                    check(lines.Length == 4 && lines[3].Contains(Lang.GetItemNameValue(station))
+                        && lines[3].Contains(ledger.GetLocalization("Guidance.WorkBench").Value)
+                        && recipe.requiredItem.All(ingredient => {
+                            string name = recipe.ProcessGroupsForText(ingredient.type, out string group)
+                                ? group : Lang.GetItemNameValue(ingredient.type);
+                            return lines[3].Contains($"{name} ×{ingredient.stack}");
+                        }) && beginnerState.CaptureSnapshot() == before,
+                        "native preparation shows the upstream station recipe with actual ingredients and group names");
+                }
                 foreach (var (summon, block, tiles) in arenas)
                 {
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == block && !entry.Disabled);

@@ -97,9 +97,15 @@ public class SectLedger : ModItem
             ? Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Ready")
             : Language.GetTextValue("Mods.XianXia.Progression." + failure,
                 failure == "BreakthroughRequiresTrial" ? Language.GetTextValue("Mods.XianXia.Progression.TrialNames." + boss) : "");
-        return Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+        string source = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(target), Lang.GetItemNameValue(item))
             + "\n" + availability + "\n" + CultivationStatusText.BreakthroughSource(target);
+        return source + (target switch
+        {
+            CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _),
+            CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _),
+            _ => ""
+        });
     }
 
     internal static string GetNextGuidance(Player player)

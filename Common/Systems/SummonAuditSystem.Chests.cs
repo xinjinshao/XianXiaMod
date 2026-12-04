@@ -150,7 +150,7 @@ public partial class SummonAuditSystem
                 var reader = new Player(); var state = reader.GetModPlayer<XianXiaPlayer>(); state.cultivationStage = entry.Item1 - 1; state.discoveredSpiritualEnergy = true;
                 var beforeGuide = state.CaptureSnapshot(); string source = CultivationStatusText.BreakthroughSource(entry.Item1);
                 string preparation = global::XianXia.Content.Items.Guides.SectLedger.GetPreparation(reader);
-                check(preparation.EndsWith(source) && !source.Contains("{0}") && !source.Contains("{1}") && !source.Contains("{2}") && state.CaptureSnapshot() == beforeGuide,
+                check(preparation.Split('\n')[2] == source && !source.Contains("{0}") && !source.Contains("{1}") && !source.Contains("{2}") && state.CaptureSnapshot() == beforeGuide,
                     "native ledger preparation uses formatted recipe sources without mutating player state");
             }
             foreach (var entry in new[] {
