@@ -51,11 +51,11 @@ public static class CultivationStatusText
                 global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost,
                 Language.GetTextValue("Mods.XianXia.Items.LowGradeSpiritCore.DisplayName"),
                 NpcName("SpiritVeinWyrm")),
-            CultivationStage.GoldenCore => Language.GetTextValue(key, NpcName("AbyssalStarWomb")),
+            CultivationStage.GoldenCore => Language.GetTextValue(key, NpcName("AbyssalStarWomb"), NpcName("StarEclipsedCultivator")),
             CultivationStage.NascentSoul => Language.GetTextValue(key, NpcName("ArchiveScrollSpirit")),
-            CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector")),
+            CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet")),
             CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator")),
-            CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore")),
+            CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul")),
             _ => Language.GetTextValue(key)
         };
     }

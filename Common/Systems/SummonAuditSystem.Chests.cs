@@ -154,9 +154,9 @@ public partial class SummonAuditSystem
                     "native ledger preparation uses formatted recipe sources without mutating player state");
             }
             foreach (var entry in new[] {
-                (CultivationStage.GoldenCore, new[] { "AbyssalStarWomb" }), (CultivationStage.NascentSoul, new[] { "ArchiveScrollSpirit" }),
-                (CultivationStage.SpiritSevering, new[] { "HeavenTabletGuardian", "BrokenHeavenInspector" }),
-                (CultivationStage.Tribulation, new[] { "MoonboneCultivator" }), (CultivationStage.DaoSevering, new[] { "MoonboneImmortal", "OldHeavenDaoCore" }) }) {
+                (CultivationStage.GoldenCore, new[] { "AbyssalStarWomb", "StarEclipsedCultivator" }), (CultivationStage.NascentSoul, new[] { "ArchiveScrollSpirit" }),
+                (CultivationStage.SpiritSevering, new[] { "HeavenTabletGuardian", "BrokenHeavenInspector", "CelestialPuppet" }),
+                (CultivationStage.Tribulation, new[] { "MoonboneCultivator" }), (CultivationStage.DaoSevering, new[] { "MoonboneImmortal", "OldHeavenDaoCore", "ArchivedImmortalSoul" }) }) {
                 string source = CultivationStatusText.BreakthroughSource(entry.Item1);
                 foreach (string npc in entry.Item2) {
                     string displayName = ModLoader.GetMod("XianXia").Find<ModNPC>(npc).DisplayName.Value;

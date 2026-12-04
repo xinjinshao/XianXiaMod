@@ -26,9 +26,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
  Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
   Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm"),"Foundation source formats both shared recipe quantities and registered source names");
- foreach(var entry in new[]{(CultivationStage.GoldenCore,new[]{"AbyssalStarWomb"}),(CultivationStage.NascentSoul,new[]{"ArchiveScrollSpirit"}),
-  (CultivationStage.SpiritSevering,new[]{"HeavenTabletGuardian","BrokenHeavenInspector"}),
-  (CultivationStage.Tribulation,new[]{"MoonboneCultivator"}),(CultivationStage.DaoSevering,new[]{"MoonboneImmortal","OldHeavenDaoCore"})}) {
+ foreach(var entry in new[]{(CultivationStage.GoldenCore,new[]{"AbyssalStarWomb","StarEclipsedCultivator"}),(CultivationStage.NascentSoul,new[]{"ArchiveScrollSpirit"}),
+  (CultivationStage.SpiritSevering,new[]{"HeavenTabletGuardian","BrokenHeavenInspector","CelestialPuppet"}),
+  (CultivationStage.Tribulation,new[]{"MoonboneCultivator"}),(CultivationStage.DaoSevering,new[]{"MoonboneImmortal","OldHeavenDaoCore","ArchivedImmortalSoul"})}) {
   string source=CultivationStatusText.BreakthroughSource(entry.Item1);
   foreach(string npc in entry.Item2)Check(source.Contains(Language.NpcPrefix+npc),"Source reads the current NPC display name instead of an independently maintained literal");
  }
