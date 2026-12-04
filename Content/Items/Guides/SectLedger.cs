@@ -12,6 +12,8 @@ using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Stations;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Content.Items.Guides;
 
@@ -222,11 +224,17 @@ public class SectLedger : ModItem
         return WithCommission(player, $"{reputation} {objective}{RouteGuidance(DownedBossSystem.ChosenRoute)}");
     }
 
-    internal static string RouteGuidance(DownedBossSystem.EndgameRoute route) =>
-        route == DownedBossSystem.EndgameRoute.None
-            ? "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()),
-                Lang.GetItemNameValue(ModContent.ItemType<global::XianXia.Content.Items.Stations.DaoSeveringAltar>()))
-            : "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+    internal static string RouteGuidance(DownedBossSystem.EndgameRoute route)
+    {
+        if (route != DownedBossSystem.EndgameRoute.None)
+            return "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+
+        int altar = ModContent.ItemType<DaoSeveringAltar>();
+        int furnace = ModContent.ItemType<HeavenFireFurnace>();
+        return "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()), Lang.GetItemNameValue(altar))
+            + FormatRecipe(altar, out _, stationOverride: (ModContent.TileType<HeavenFireFurnaceTile>(), Lang.GetItemNameValue(furnace)))
+            + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
+    }
 
     internal static string RecipeGuidance(int itemType)
     {
@@ -270,20 +278,29 @@ public class SectLedger : ModItem
         return "\n" + Guidance("ArtificialArena").Format(Lang.GetItemNameValue(block), tiles, batches, found.createItem.stack) + recipe;
     }
 
-    private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false)
+    private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false,
+        (int Tile, string Name)? stationOverride = null)
     {
         found = null;
         for (int i = 0; i < Recipe.numRecipes; i++) {
             Recipe recipe = Main.recipe[i];
             if (recipe.Disabled || recipe.createItem.type != itemType
                 || (recipe.Conditions.Count != 0 && (!allowMetConditions || !recipe.Conditions.All(condition => condition.IsMet())))) continue;
-            bool workbench = recipe.requiredTile.Contains(TileID.WorkBenches);
-            if (!workbench && !recipe.requiredTile.Contains(TileID.DemonAltar)) continue;
+            string station;
+            if (stationOverride is { } requested) {
+                if (!recipe.HasTile(requested.Tile)) continue;
+                station = requested.Name;
+            }
+            else if (recipe.HasTile(TileID.WorkBenches)) station = GuidanceValue("WorkBench");
+            else if (recipe.HasTile(TileID.DemonAltar)) station = GuidanceValue("DemonAltar");
+            else continue;
             found = recipe;
             var ingredients = new System.Collections.Generic.List<string>();
-            foreach (Item item in recipe.requiredItem)
-                ingredients.Add($"{Lang.GetItemNameValue(item.type)} ×{item.stack}");
-            string station = GuidanceValue(workbench ? "WorkBench" : "DemonAltar");
+            foreach (Item item in recipe.requiredItem) {
+                string name = recipe.ProcessGroupsForText(item.type, out string groupName)
+                    ? groupName : Lang.GetItemNameValue(item.type);
+                ingredients.Add($"{name} ×{item.stack}");
+            }
             return "\n" + Guidance("Recipe").Format(Lang.GetItemNameValue(itemType), string.Join(", ", ingredients), station);
         }
         return "";

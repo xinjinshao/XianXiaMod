@@ -10,6 +10,8 @@ using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -124,11 +126,26 @@ public partial class SummonAuditSystem
                     && routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.DaoSeveringAltar>()))
                     && !routeHint.Contains("{0}") && !routeHint.Contains("{1}"),
                     "native ledger explains unselected routes with localized material and station names");
+                string furnaceName = Lang.GetItemNameValue(ModContent.ItemType<HeavenFireFurnace>());
+                string altarName = Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>());
+                string[] routeLines = routeHint.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                check(routeLines.Length == 3
+                    && routeLines[1].Contains(altarName) && routeLines[1].Contains(furnaceName)
+                    && routeLines[1].Contains($"{Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringDust>())} ×12")
+                    && routeLines[1].Contains($"{Lang.GetItemNameValue(ModContent.ItemType<Moonbone>())} ×8"),
+                    "native ledger displays the altar recipe and its required furnace");
+                string forgeGroup = Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeForge");
+                string anvilGroup = Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil");
+                check(routeLines.Length == 3 && routeLines[2].Contains(furnaceName)
+                    && routeLines[2].Contains($"{Lang.GetItemNameValue(ModContent.ItemType<HeavenDaoFragment>())} ×12")
+                    && routeLines[2].Contains($"{forgeGroup} ×1") && routeLines[2].Contains(anvilGroup)
+                    && !routeLines[2].Contains("Mods.XianXia."),
+                    "native ledger displays the furnace recipe with both forge and anvil alternatives");
                 foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss }) {
                     string chosen = SectLedger.RouteGuidance(route);
                     string name = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
                     check(chosen.Contains(name) && !chosen.Contains("Mods.XianXia.") && !chosen.Contains("{0}")
-                        && !chosen.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>())),
+                        && !chosen.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>())) && !chosen.Contains(furnaceName),
                         "native ledger shows each selected world route by its localized name");
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
