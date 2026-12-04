@@ -23,7 +23,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  }
  Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiAwakening",3,2),"Awakening source formats shared recipe quantities");
  Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensation",3,5),"Condensation source formats shared recipe quantities");
- Check(CultivationStatusText.BreakthroughSource(CultivationStage.Foundation)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10),"Foundation source formats shared recipe quantities");
+ string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
+ Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
+  Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm"),"Foundation source formats both shared recipe quantities and registered source names");
  foreach(var entry in new[]{(CultivationStage.GoldenCore,new[]{"AbyssalStarWomb"}),(CultivationStage.NascentSoul,new[]{"ArchiveScrollSpirit"}),
   (CultivationStage.SpiritSevering,new[]{"HeavenTabletGuardian","BrokenHeavenInspector"}),
   (CultivationStage.Tribulation,new[]{"MoonboneCultivator"}),(CultivationStage.DaoSevering,new[]{"MoonboneImmortal","OldHeavenDaoCore"})}) {

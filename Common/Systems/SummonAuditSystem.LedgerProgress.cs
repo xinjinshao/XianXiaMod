@@ -103,6 +103,11 @@ public partial class SummonAuditSystem
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
                 var ledger = ModContent.GetInstance<SectLedger>();
+                string foundationSource = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
+                check(foundationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritCore>()))
+                    && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))
+                    && foundationSource.Contains("10") && foundationSource.Contains("6") && !foundationSource.Contains("{"),
+                    "native bilingual foundation source identifies both recipe costs and the boss supplying the core");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {
