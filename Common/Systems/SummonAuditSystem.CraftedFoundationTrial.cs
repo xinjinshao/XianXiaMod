@@ -21,15 +21,41 @@ public partial class SummonAuditSystem
         long session = state.TribulationSession;
         int Warnings() => freeSlots.Count(i => Main.projectile[i].active
             && Main.projectile[i].ModProjectile is TribulationWarningLineProjectile);
+        Projectile[] Strikes() => freeSlots.Select(i => Main.projectile[i]).Where(shot => shot.active
+            && shot.ModProjectile is TribulationLightningProjectile).ToArray();
         try
         {
             check(session > 0 && duration == 60 * (18 + intensity * 4),
                 "native crafted Foundation pill starts one full-length authority trial");
+            Projectile finalWarning = null;
             for (int tick = 1; tick < duration; tick++)
+            {
+                var existing = state.tribulationTimer == interval + 1
+                    ? freeSlots.Where(i => Main.projectile[i].active).ToHashSet() : null;
                 update.Invoke(state, null);
+                if (existing != null)
+                {
+                    int slot = freeSlots.Single(i => !existing.Contains(i) && Main.projectile[i].active
+                        && Main.projectile[i].ModProjectile is TribulationWarningLineProjectile);
+                    finalWarning = Main.projectile[slot];
+                    check(finalWarning.ModProjectile.CanDamage() == false
+                        && finalWarning.timeLeft == TribulationWarningLineProjectile.Lifetime,
+                        "native final personal warning is harmless when scheduled");
+                }
+                if (finalWarning?.active == true)
+                {
+                    finalWarning.ModProjectile.AI();
+                    if (finalWarning.timeLeft == 1)
+                        check(Strikes().Length == 0, "native final personal warning waits its full lifetime before striking");
+                    if (--finalWarning.timeLeft == 0) finalWarning.Kill();
+                }
+            }
             int warnings = Warnings();
+            Projectile[] strikes = Strikes();
+            check(strikes.Length == 1 && strikes[0].ModProjectile.CanDamage() == true,
+                "native expired personal warning releases exactly one damaging strike while the trial remains active");
             check(state.tribulationTimer == 1 && state.TribulationSession == session
-                && state.tribulationComprehension == before.Comprehension && warnings == (duration - 1) / interval,
+                && state.tribulationComprehension == before.Comprehension && warnings + strikes.Length == (duration - 1) / interval,
                 "native full Foundation countdown schedules warnings at the registered cadence and defers success");
 
             update.Invoke(state, null);
@@ -43,6 +69,13 @@ public partial class SummonAuditSystem
                 && completed.Pressure == Math.Max(0, before.Pressure - 20 - intensity * 2)
                 && completed.Revision == before.Revision + 1u,
                 "native Foundation survival grants exactly one comprehension and the correct resource recovery");
+            Projectile finalStrike = strikes.Single();
+            check(finalStrike.ModProjectile.CanDamage() == false,
+                "native completed Foundation trial immediately removes damage from its remaining strike");
+            finalStrike.ModProjectile.AI();
+            check(finalStrike.timeLeft <= TribulationLightningProjectile.CancellationFade
+                && finalStrike.ModProjectile.CanDamage() == false,
+                "native completed Foundation strike enters the bounded harmless fade");
             update.Invoke(state, null);
             state.HandleTribulationFailure();
             check(state.CaptureSnapshot() == completed && Warnings() == warnings,
