@@ -29,6 +29,15 @@ public partial class SummonAuditSystem {
             check(FurnaceWorkshopPathSystem.TryConnect(room,map,out Rectangle path)&&path.Width>=5&&path.Width<=40&&path.Height==6,"native workshop path connects within bounded excavation");
             bool shape=true;for(int x=path.Left;x<path.Right;x++)for(int y=path.Top;y<path.Bottom;y++){Tile t=Main.tile[x,y];bool shell=y==path.Top||y==path.Bottom-1;shape&=t.HasTile==shell&&(!shell||(t.TileType==ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()&&t.Slope==SlopeType.Solid&&!t.IsHalfBlock));}
             check(shape&&FurnaceWorkshopPathSystem.HasOpenExit(path,room),"native path has four-cell walk space and real cave remains connected outside tunnel");
+            check(FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room),"native workshop path retains an open dry inner doorway");
+            Tile doorway = Main.tile[room.Right - 2,floor - 4];
+            doorway.HasTile = true;
+            try { check(!FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room) && FurnaceWorkshopPathSystem.HasOpenExit(path,room),
+                "native workshop doorway blockage fails the inner check despite a clear outer cave"); }
+            finally { doorway.HasTile = false; }
+            doorway.LiquidAmount = 1;
+            try { check(!FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room),"native workshop doorway rejects liquid"); }
+            finally { doorway.LiquidAmount = 0; }
             check(FurnaceWorkshopSystem.StationsIntact(room)&&!map.CanPlace(path,2),"native path preserves workstations and reserves itself");
             paths.Paths.Clear();paths.Paths.Add(path);var tag=new TagCompound();paths.SaveWorldData(tag);paths.ClearWorld();paths.LoadWorldData(tag);check(paths.Paths.Count==1&&paths.Paths[0]==path,"native workshop path saves and loads its bounds");
             Tile removed=Main.tile[path.X,path.Bottom-1];removed.HasTile=false;paths.LoadWorldData(tag);check(!removed.HasTile,"native path load never repairs removed floor");

@@ -59,6 +59,20 @@ public class FurnaceWorkshopPathSystem : ModSystem
         structures.AddProtectedStructure(best,2); path = best;
         return true;
     }
+    internal static bool HasOpenWorkshopEntrance(Rectangle path, Rectangle room)
+    {
+        if (path.Width < 5 || path.Width > Limit || path.Height != Height
+            || room.Width != FurnaceWorkshopSystem.Width || room.Height != FurnaceWorkshopSystem.Height) return false;
+        int floor = room.Bottom - 4;
+        int edge = path.Right == room.Left ? room.Left : path.Left == room.Right ? room.Right - 2 : -1;
+        if (edge < 0 || path.Y != floor - 5 || !WorldGen.InWorld(edge, floor - 4, 12)
+            || !WorldGen.InWorld(edge + 1, floor, 12)) return false;
+        for (int x = edge; x < edge + 2; x++)
+            for (int y = floor - 4; y < floor; y++)
+                if (Main.tile[x,y].HasTile || Main.tile[x,y].LiquidAmount > 0) return false;
+        return true;
+    }
+
     internal static bool HasOpenExit(Rectangle path,Rectangle hall) {
         int x = path.Right == hall.Left ? path.Left - 1 : path.Left == hall.Right ? path.Right : -1;
         int floor = hall.Bottom - 4;

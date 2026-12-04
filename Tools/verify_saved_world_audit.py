@@ -28,7 +28,7 @@ def verify_workshop_paths(report):
     assert isinstance(paths, list) and 0 < len(paths) <= 3, "No saved workshop access paths"
     for path in paths:
         assert path["Height"] == 6 and 5 <= path["Width"] <= 40
-        assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "OpenCavityExit")), path
+        assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "OpenWorkshopEntrance", "OpenCavityExit")), path
 
 
 def verify_sect_paths(report):

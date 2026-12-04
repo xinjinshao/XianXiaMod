@@ -132,8 +132,10 @@ public class WorldAuditCommand : ModCommand
                 if (y == path.Top || y == path.Bottom - 1) shell &= tile.HasTile && tile.TileType == ModContent.TileType<FurnaceSlagTile>() && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile;
             }
-            bool exit = ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops.Any(room => global::XianXia.Common.Systems.FurnaceWorkshopPathSystem.HasOpenExit(path,room));
-            workshopPaths.Add(new { path.X,path.Y,path.Width,path.Height,InteriorClear = clear,ShellIntact = shell,Dry = dry,OpenCavityExit = exit });
+            var rooms = ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops;
+            bool exit = rooms.Any(room => global::XianXia.Common.Systems.FurnaceWorkshopPathSystem.HasOpenExit(path,room));
+            bool entrance = rooms.Any(room => global::XianXia.Common.Systems.FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room));
+            workshopPaths.Add(new { path.X,path.Y,path.Width,path.Height,InteriorClear = clear,ShellIntact = shell,Dry = dry,OpenWorkshopEntrance = entrance,OpenCavityExit = exit });
         }
         var shrineReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ThunderCloudShrineSystem>().Shrines) {

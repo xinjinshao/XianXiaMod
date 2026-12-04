@@ -35,6 +35,12 @@ class AuditWaitTests(unittest.TestCase):
         path["OpenCavityExit"] = False
         with self.assertRaises(AssertionError):
             runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
+        workshop = dict(path, Height=6, OpenWorkshopEntrance=True, OpenCavityExit=True)
+        with_workshop = dict(report, FurnaceWorkshopPaths=[workshop])
+        self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        workshop["OpenWorkshopEntrance"] = False
+        with self.assertRaises(AssertionError):
+            runner.validate_generated_world(with_workshop, 2)
         path["OpenCavityExit"] = True
         path["OpenHallEntrance"] = False
         with self.assertRaises(AssertionError):
