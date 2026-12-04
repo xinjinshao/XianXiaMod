@@ -21,6 +21,7 @@ Mods: {
    ChooseFirst: Select a route first
    Confirm: "Confirm world route: {0}"
    ConfirmUnavailable: Requirements not met
+   ConfirmPending: Waiting for the server
    Cancel: Cancel
    AlreadyChosen: This world's route is already chosen and cannot be changed. No material consumed.
    Requirements: Requires the Tribulation realm and defeating the Old Heaven Dao Core. No material consumed.

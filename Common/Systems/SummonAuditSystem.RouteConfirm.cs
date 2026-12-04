@@ -72,6 +72,14 @@ public partial class SummonAuditSystem
                     check(ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
                         && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                         "native client confirmation leaves consumption and route selection to the server");
+                    var waiting = typeof(EndgameRouteUIState).GetField("confirmationWait",flags)!;
+                    typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                    check((int)waiting.GetValue(ui)! > 0 && output.Sent.Count == 1,
+                        "native client does not submit another route confirmation while waiting");
+                    waiting.SetValue(ui,0);
+                    typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                    check(output.Sent.Count == 2 && item.stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                        "native client can retry after the wait ends without locally spending the route material");
                     continue;
                 }
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
