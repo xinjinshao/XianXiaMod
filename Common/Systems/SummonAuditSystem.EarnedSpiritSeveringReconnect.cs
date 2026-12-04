@@ -76,6 +76,7 @@ public partial class SummonAuditSystem
                 && state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native Inspector defeat permits exactly one moonbone to start the Tribulation realm trial");
+            AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
         }
         finally
         {

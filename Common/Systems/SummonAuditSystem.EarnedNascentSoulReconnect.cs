@@ -98,7 +98,7 @@ public partial class SummonAuditSystem
                 && state.tribulationKind == XianXiaPlayer.TribulationKind.HeavenTablet
                 && advanced.ClearedStages == expected.ClearedStages && advanced.Comprehension == expected.Comprehension,
                 "native Guardian fragment starts the Heaven Tablet trial and preserves all earlier completion rewards");
-            AuditEarnedHeavenTabletTrial(check, state);
+            AuditEarnedFieldTrial(check, state, CultivationStage.SpiritSevering);
             AuditEarnedSpiritSeveringReconnect(check, state);
         }
         finally

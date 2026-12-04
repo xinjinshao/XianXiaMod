@@ -2,28 +2,36 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Terraria;
+using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Buffs;
 using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedHeavenTabletTrial(Action<bool, string> check, XianXiaPlayer state)
+    private static void AuditEarnedFieldTrial(Action<bool, string> check, XianXiaPlayer state, CultivationStage stage)
     {
         var update = typeof(XianXiaPlayer).GetMethod("UpdateTribulation", BindingFlags.Instance | BindingFlags.NonPublic)!;
         int[] slots = Enumerable.Range(0, Main.maxProjectiles).Where(i => !Main.projectile[i].active).ToArray();
         Projectile[] original = slots.Select(i => Main.projectile[i]).ToArray();
         var before = state.CaptureSnapshot();
         int duration = state.tribulationTimer, intensity = state.tribulationIntensity, cap = state.maxSpiritualEnergy;
-        int interval = Math.Max(60, 200 - intensity * 15);
+        bool tablet = stage == CultivationStage.SpiritSevering;
+        var nextStage = tablet ? CultivationStage.Tribulation : CultivationStage.DaoSevering;
+        var kind = tablet ? XianXiaPlayer.TribulationKind.HeavenTablet : XianXiaPlayer.TribulationKind.DaoSevering;
+        int interval = tablet ? Math.Max(60, 200 - intensity * 15) : Math.Max(70, 280 - intensity * 20);
+        int expectedDuration = 60 * (tablet ? 40 + intensity * 3 : 50 + intensity * 4);
+        int fieldsPerWave = tablet ? 4 : 3;
+        int warningsPerWave = tablet ? 1 : 0;
         long session = state.TribulationSession;
         Projectile[] ActiveShots() => slots.Select(i => Main.projectile[i]).Where(shot => shot.active).ToArray();
         try
         {
-            check(duration == 60 * (40 + intensity * 3) && intensity >= 5 && session > 0
-                && state.GetBreakthroughFailure(CultivationStage.Tribulation) == "TribulationUnfinished",
-                "native earned fragment starts a full Heaven Tablet trial and blocks the next realm");
+            check(duration == expectedDuration && intensity >= 5 && session > 0 && state.tribulationKind == kind
+                && state.GetBreakthroughFailure(nextStage) == "TribulationUnfinished",
+                $"native earned {stage} item starts a full {kind} trial and blocks the next realm");
             for (int tick = duration - 1; tick > 0; tick--)
             {
                 update.Invoke(state, null);
@@ -31,40 +39,43 @@ public partial class SummonAuditSystem
                 {
                     int waves = (duration - 1) / interval - (tick - 1) / interval;
                     Projectile[] shots = ActiveShots();
-                    check(state.tribulationTimer == tick && shots.Count(shot => shot.ModProjectile is BossArrayFieldProjectile) == waves * 4
-                        && shots.Count(shot => shot.ModProjectile is TribulationWarningLineProjectile) == waves,
-                        "native earned Heaven Tablet trial schedules four fields and one lightning warning per interval");
+                    check(state.tribulationTimer == tick && shots.Count(shot => shot.ModProjectile is BossArrayFieldProjectile) == waves * fieldsPerWave
+                        && shots.Count(shot => shot.ModProjectile is TribulationWarningLineProjectile) == waves * warningsPerWave,
+                        $"native earned {kind} trial schedules its registered fields and warnings at each interval");
                 }
             }
 
             Projectile[] pending = ActiveShots();
             Projectile[] fields = pending.Where(shot => shot.ModProjectile is BossArrayFieldProjectile).ToArray();
+            if (!tablet)
+                check(state.Player.HasBuff(ModContent.BuffType<ArchiveLockBuff>()),
+                    "native earned Tribulation realm trial applies the archive lock while active");
             check(state.TribulationSession == session && state.tribulationComprehension == before.Comprehension
-                && pending.Length == 5 * ((duration - 1) / interval)
+                && pending.Length == (fieldsPerWave + warningsPerWave) * ((duration - 1) / interval)
                 && pending.All(shot => shot.ModProjectile.CanDamage() == false),
-                "native earned Heaven Tablet trial defers rewards and each scheduled hazard begins harmless");
+                $"native earned {kind} trial defers rewards and each scheduled hazard begins harmless");
             foreach (Projectile field in fields) field.timeLeft = BossArrayFieldProjectile.Lifetime - BossArrayFieldProjectile.WarningTicks;
             check(fields.All(field => field.ModProjectile.CanDamage() == true),
-                "native Heaven Tablet fields retained for the terminal check can damage at their active phase");
+                $"native {kind} fields retained for the terminal check can damage at their active phase");
 
             update.Invoke(state, null);
             var completed = state.CaptureSnapshot();
             check(state.tribulationTimer == 0 && state.TribulationSession == 0 && !state.CanRetryTribulation()
-                && completed.ClearedStages == (before.ClearedStages | (1 << (int)CultivationStage.SpiritSevering))
-                && state.GetBreakthroughFailure(CultivationStage.Tribulation) != "TribulationUnfinished",
-                "native earned Heaven Tablet survival credits Spirit Severing and clears its trial gate");
+                && completed.ClearedStages == (before.ClearedStages | (1 << (int)stage))
+                && state.GetBreakthroughFailure(nextStage) != "TribulationUnfinished",
+                $"native earned {kind} survival credits {stage} and clears its trial gate");
             check(completed.Comprehension == before.Comprehension + 1 && state.maxSpiritualEnergy == cap + 5
                 && completed.Energy == Math.Min(cap, before.Energy + 20 + intensity * 8)
                 && completed.Pressure == Math.Max(0, before.Pressure - 20 - intensity * 2),
-                "native earned Heaven Tablet survival grants one comprehension and the expected recovery");
+                $"native earned {kind} survival grants one comprehension and the expected recovery");
             check(ActiveShots().SequenceEqual(pending) && pending.All(shot => shot.ModProjectile.CanDamage() == false),
-                "native terminal Heaven Tablet tick spawns nothing and immediately disables prior fields");
+                $"native terminal {kind} tick spawns nothing and immediately disables prior fields");
             foreach (Projectile field in fields) field.ModProjectile.AI();
             update.Invoke(state, null);
             state.HandleTribulationFailure();
             check(fields.All(field => field.timeLeft <= BossArrayFieldProjectile.FadeTicks && field.ModProjectile.CanDamage() == false)
                 && state.CaptureSnapshot() == completed,
-                "native retired Heaven Tablet fields fade harmlessly and later callbacks cannot replay rewards");
+                $"native retired {kind} fields fade harmlessly and later callbacks cannot replay rewards");
         }
         finally
         {
