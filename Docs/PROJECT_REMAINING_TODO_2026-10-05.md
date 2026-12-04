@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第656轮核验 R01/R26。第655轮源码检查及 Windows 专服三个矩阵任务全部通过。原生用例确认，更换选中槽位或替换材料后，旧确认均收到原请求编号及对应拒绝原因，回执仅发给请求者，库存与世界路线保持原状。相邻的竞争确认回归通过。本轮仅记录验收，真实客户端延迟与界面提示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47430369592) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47430369466)
+
 第655轮推进 R01/R26。扩展原生专服路线选择验收，在条目替换和选中槽位改变时分别经模组消息入口提交原有确认。检查两个连接确认只有请求者收到带原编号和本地化原因的拒绝，并以真实 ItemIO 核对库存未变、世界路线未锁定。影响范围仅为专服回归。56 项本地工具测试、内容契约与差异检查通过，新增 C# 验收及相邻竞争确认待 Windows CI，真实客户端延迟与换槽提示待实测。
 
 第654轮核验 R01/R26。第653轮源码及 Windows 专服矩阵全部通过。源码网络回归确认确认途中更换选中槽或路线材料时，专服向请求者返回匹配编号的拒绝，原库存、材料数量和世界路线不变。既有竞争确认和等待状态原生回归亦通过。本轮仅记录验收，真实联机换槽和界面显示待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47429606735) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47429606851)
