@@ -1845,17 +1845,19 @@ Check(EndgameRouteTransactions.BindingLabel(new[] { "A" }, "unbound") == "A"
     && EndgameRouteTransactions.BindingLabel(new[] { "DPadLeft", "LeftShoulder" }, "unbound") == "DPadLeft, LeftShoulder",
     "Route binding hints preserve single and multiple assignments in order.");
 foreach (var (next, previous, up, down, confirm, expected) in new[] {
-    (true, true, false, false, true, EndgameRouteTransactions.NavigationAction.Ignore),
-    (false, false, true, true, true, EndgameRouteTransactions.NavigationAction.Ignore),
-    (true, false, false, false, true, EndgameRouteTransactions.NavigationAction.Next),
-    (false, true, false, false, false, EndgameRouteTransactions.NavigationAction.Previous),
-    (false, false, true, false, true, EndgameRouteTransactions.NavigationAction.ScrollUp),
-    (false, false, false, true, false, EndgameRouteTransactions.NavigationAction.ScrollDown),
-    (false, false, false, false, true, EndgameRouteTransactions.NavigationAction.Confirm),
-    (false, false, false, false, false, EndgameRouteTransactions.NavigationAction.None)
+    (true, true, false, false, true, CultivationPanelFocus.NavigationAction.Ignore),
+    (true, true, true, false, true, CultivationPanelFocus.NavigationAction.Ignore),
+    (false, false, true, true, true, CultivationPanelFocus.NavigationAction.Ignore),
+    (true, false, false, false, true, CultivationPanelFocus.NavigationAction.Next),
+    (false, true, true, true, true, CultivationPanelFocus.NavigationAction.Previous),
+    (false, true, false, false, false, CultivationPanelFocus.NavigationAction.Previous),
+    (false, false, true, false, true, CultivationPanelFocus.NavigationAction.ScrollUp),
+    (false, false, false, true, false, CultivationPanelFocus.NavigationAction.ScrollDown),
+    (false, false, false, false, true, CultivationPanelFocus.NavigationAction.Confirm),
+    (false, false, false, false, false, CultivationPanelFocus.NavigationAction.None)
 })
-    Check(EndgameRouteTransactions.ResolveNavigation(next, previous, up, down, confirm) == expected,
-        "Route controls ignore conflicting directions and prioritize navigation over confirmation.");
+    Check(CultivationPanelFocus.ResolveNavigation(next, previous, up, down, confirm) == expected,
+        "Forge and route controls ignore conflicting directions and prioritize navigation over confirmation.");
 // Responsive forge shell stays within the scaled viewport while preserving its design maximum.
 foreach(int pixels in new[]{320,480,600,720,800,1080,1280,1920,3840})foreach(float scale in new[]{.75f,1f,1.25f,1.5f,2f,3f})foreach(int maximum in new[]{500,540}){
  float extent=InscriptionRules.PanelExtent(pixels,scale,maximum),available=pixels/scale;

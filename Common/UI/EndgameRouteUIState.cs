@@ -207,7 +207,7 @@ public class EndgameRouteUIState : UIState
             scrollbar.ViewPosition = 0;
         }
         else if (++requirementRefreshTimer >= 30) { requirementRefreshTimer = 0; RefreshSummary(); }
-        var action = EndgameRouteTransactions.ResolveNavigation(
+        var action = CultivationPanelFocus.ResolveNavigation(
             ArtifactKeybindSystem.RouteNextKey?.JustPressed == true,
             ArtifactKeybindSystem.RoutePreviousKey?.JustPressed == true,
             ArtifactKeybindSystem.RouteScrollUpKey?.JustPressed == true,
@@ -215,18 +215,18 @@ public class EndgameRouteUIState : UIState
             ArtifactKeybindSystem.RouteConfirmKey?.JustPressed == true);
         switch (action)
         {
-            case EndgameRouteTransactions.NavigationAction.Ignore:
+            case CultivationPanelFocus.NavigationAction.Ignore:
                 return;
-            case EndgameRouteTransactions.NavigationAction.Next:
-            case EndgameRouteTransactions.NavigationAction.Previous:
-                SelectRoute(EndgameRouteTransactions.AdjacentPreview(selected, action == EndgameRouteTransactions.NavigationAction.Previous));
+            case CultivationPanelFocus.NavigationAction.Next:
+            case CultivationPanelFocus.NavigationAction.Previous:
+                SelectRoute(EndgameRouteTransactions.AdjacentPreview(selected, action == CultivationPanelFocus.NavigationAction.Previous));
                 return;
-            case EndgameRouteTransactions.NavigationAction.ScrollUp:
-            case EndgameRouteTransactions.NavigationAction.ScrollDown:
+            case CultivationPanelFocus.NavigationAction.ScrollUp:
+            case CultivationPanelFocus.NavigationAction.ScrollDown:
                 scrollbar.ViewPosition = Math.Max(0, scrollbar.ViewPosition +
-                    (action == EndgameRouteTransactions.NavigationAction.ScrollDown ? 60 : -60));
+                    (action == CultivationPanelFocus.NavigationAction.ScrollDown ? 60 : -60));
                 return;
-            case EndgameRouteTransactions.NavigationAction.Confirm:
+            case CultivationPanelFocus.NavigationAction.Confirm:
                 ConfirmSelection();
                 return;
         }

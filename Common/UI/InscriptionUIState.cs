@@ -200,12 +200,29 @@ public class InscriptionUIState : UIState
         }
         if (panel.ContainsPoint(Main.MouseScreen / Math.Max(0.01f, Main.UIScale))) player.mouseInterface = true;
         if (targetSlot >= 0 && !TargetStillMatches(player)) { targetSlot = -1; targetChanged = true; Refresh(); }
-        bool next = ArtifactKeybindSystem.ForgeNextKey?.JustPressed == true, previous = ArtifactKeybindSystem.ForgePreviousKey?.JustPressed == true;
-        if (next && previous) { Close(); return; }
-        if (next || previous) { NavigateTarget(previous); return; }
-        bool up = ArtifactKeybindSystem.ForgeScrollUpKey?.JustPressed == true, down = ArtifactKeybindSystem.ForgeScrollDownKey?.JustPressed == true;
-        if (up || down) { scrollbar.ViewPosition = Math.Max(0,scrollbar.ViewPosition + (down && !up ? 60 : up && !down ? -60 : 0)); return; }
-        if (ArtifactKeybindSystem.ForgeConfirmKey?.JustPressed == true) { ConfirmSelection(); return; }
+        var action = CultivationPanelFocus.ResolveNavigation(
+            ArtifactKeybindSystem.ForgeNextKey?.JustPressed == true,
+            ArtifactKeybindSystem.ForgePreviousKey?.JustPressed == true,
+            ArtifactKeybindSystem.ForgeScrollUpKey?.JustPressed == true,
+            ArtifactKeybindSystem.ForgeScrollDownKey?.JustPressed == true,
+            ArtifactKeybindSystem.ForgeConfirmKey?.JustPressed == true);
+        switch (action)
+        {
+            case CultivationPanelFocus.NavigationAction.Ignore:
+                return;
+            case CultivationPanelFocus.NavigationAction.Next:
+            case CultivationPanelFocus.NavigationAction.Previous:
+                NavigateTarget(action == CultivationPanelFocus.NavigationAction.Previous);
+                return;
+            case CultivationPanelFocus.NavigationAction.ScrollUp:
+            case CultivationPanelFocus.NavigationAction.ScrollDown:
+                scrollbar.ViewPosition = Math.Max(0, scrollbar.ViewPosition +
+                    (action == CultivationPanelFocus.NavigationAction.ScrollDown ? 60 : -60));
+                return;
+            case CultivationPanelFocus.NavigationAction.Confirm:
+                ConfirmSelection();
+                return;
+        }
         base.Update(gameTime);
         if (++refreshTimer >= 20) { refreshTimer = 0; Refresh(); }
     }

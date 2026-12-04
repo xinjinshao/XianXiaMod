@@ -3,6 +3,19 @@ namespace XianXia.Common.Systems;
 
 public static class CultivationPanelFocus
 {
+    internal enum NavigationAction { None, Ignore, Next, Previous, ScrollUp, ScrollDown, Confirm }
+
+    internal static NavigationAction ResolveNavigation(bool next, bool previous, bool up, bool down, bool confirm)
+    {
+        if (next && previous) return NavigationAction.Ignore;
+        if (next) return NavigationAction.Next;
+        if (previous) return NavigationAction.Previous;
+        if (up && down) return NavigationAction.Ignore;
+        if (up) return NavigationAction.ScrollUp;
+        if (down) return NavigationAction.ScrollDown;
+        return confirm ? NavigationAction.Confirm : NavigationAction.None;
+    }
+
     public static bool MaterialPanelOpen => ModContent.GetInstance<InscriptionUISystem>().IsOpen
         || ModContent.GetInstance<EndgameRouteUISystem>().IsOpen;
 }
