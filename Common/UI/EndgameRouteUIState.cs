@@ -29,12 +29,22 @@ public class EndgameRouteUIState : UIState
     private Item selectedItem;
     private DownedBossSystem.EndgameRoute selected;
     private static string Text(string key, params object[] args) => Language.GetTextValue("Mods.XianXia.Routes." + key, args);
-    public void SelectMaterial(int inventorySlot)
+    internal static bool HasSelectedMaterial(Player player, int inventorySlot)
     {
+        if (inventorySlot < 0 || inventorySlot >= Math.Min(58,player.inventory.Length) || inventorySlot != player.selectedItem)
+            return false;
+        Item item = player.inventory[inventorySlot];
+        return item != null && item.type == ModContent.ItemType<RouteMaterial>() && item.stack > 0;
+    }
+
+    public bool SelectMaterial(int inventorySlot)
+    {
+        if (!HasSelectedMaterial(Main.LocalPlayer,inventorySlot)) return false;
         slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None; worldLocked = false;
         requirementRefreshTimer = 0; confirm.SetFullText(Text("ChooseFirst"));
         foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
+        return true;
     }
     public override void OnInitialize()
     {
@@ -97,9 +107,7 @@ public class EndgameRouteUIState : UIState
     {
         Player player = Main.LocalPlayer;
         return !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && player.active && !player.dead && !player.noItems && !player.CCed && Main.playerInventory && Main.mouseItem.IsAir
-            && slot >= 0 && slot < Math.Min(58,player.inventory.Length) && slot == player.selectedItem
-            && ReferenceEquals(player.inventory[slot],selectedItem)
-            && selectedItem != null && selectedItem.type == ModContent.ItemType<RouteMaterial>() && selectedItem.stack > 0;
+            && HasSelectedMaterial(player,slot) && ReferenceEquals(player.inventory[slot],selectedItem);
     }
     public override void Update(GameTime gameTime)
     {

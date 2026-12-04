@@ -36,6 +36,16 @@ public partial class SummonAuditSystem
                 var actor = new Player { active = true,whoAmI = 0,selectedItem = 0 }; Main.player[0] = actor; actor.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8,y * 16 + 8);
                 var state = actor.GetModPlayer<XianXiaPlayer>(); state.cultivationStage = CultivationStage.Tribulation;
                 actor.inventory[0] = new Item(ModContent.ItemType<RouteMaterial>());
+                var opening = new EndgameRouteUIState();
+                check(!opening.SelectMaterial(-1) && !opening.SelectMaterial(58)
+                    && !opening.SelectMaterial(actor.inventory.Length),
+                    "native route preview refuses negative mouse and out-of-range inventory slots before reading them");
+                actor.inventory[1] = actor.inventory[0].Clone();
+                check(!opening.SelectMaterial(1) && EndgameRouteUIState.HasSelectedMaterial(actor,0),
+                    "native route preview requires the currently selected material slot");
+                actor.inventory[0].stack = 0;
+                check(!opening.SelectMaterial(0), "native route preview refuses an exhausted material stack");
+                actor.inventory[0].stack = 1;
                 if (failure == 0) state.cultivationStage = CultivationStage.NascentSoul;
                 if (failure == 1) DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
                 if (failure == 2) tile.HasTile = false;
@@ -45,6 +55,10 @@ public partial class SummonAuditSystem
                 typeof(EndgameRouteUIState).GetField("selectedItem",flags)!.SetValue(ui,actor.inventory[0]);
                 typeof(EndgameRouteUIState).GetField("selected",flags)!.SetValue(ui,(DownedBossSystem.EndgameRoute)route);
                 var resources = state.CaptureSnapshot(); var item = actor.inventory[0];
+                actor.inventory[0] = item.Clone();
+                check(!(bool)typeof(EndgameRouteUIState).GetMethod("ValidSelection",flags)!.Invoke(ui,null)!,
+                    "native route preview invalidates when an identical material replaces the bound item");
+                actor.inventory[0] = item;
                 typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
                     && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,"native route UI confirm rejects missing realm core or altar without packet material or world changes");

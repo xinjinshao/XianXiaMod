@@ -15,7 +15,8 @@ public class EndgameRouteUISystem : ModSystem
     public void Open(int slot)
     {
         if (Main.dedServ || userInterface == null || Main.gameMenu) return;
-        state.SelectMaterial(slot); userInterface.SetState(state); Main.playerInventory = true;
+        if (!state.SelectMaterial(slot)) return;
+        userInterface.SetState(state); Main.playerInventory = true;
     }
     public void Close() => userInterface?.SetState(null);
     public override void Load()
