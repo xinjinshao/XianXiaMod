@@ -551,6 +551,11 @@ PillQualitySystem.ApplyUseBonus(pill, Game.player[0]);
 Check(Game.player[0].State.spiritualEnergy == 16 && quality.Quality == PillQuality.Spirit,
     "Using the pill applies its stored grade even when the current random result would be coarse.");
 // The real inscription request parser, inventory transaction, metadata and effects.
+Check(InscriptionRules.ConfirmLabel(false, "") == "ConfirmChooseTarget"
+    && InscriptionRules.ConfirmLabel(false, "Mods.XianXia.Inscriptions.ChangedInventory") == "ConfirmChooseTarget"
+    && InscriptionRules.ConfirmLabel(true, "") == "Confirm"
+    && InscriptionRules.ConfirmLabel(true, "Mods.XianXia.Inscriptions.TransactionCoolingDown") == "ConfirmUnavailable",
+    "Equipment confirmation labels separate missing or invalid targets, ready previews and blocked previews.");
 void SetupInscription(InscriptionKind next = InscriptionKind.Greenwood, InscriptionKind current = InscriptionKind.None, int stones = 3)
 {
     Game.netMode = NetmodeID.Server;

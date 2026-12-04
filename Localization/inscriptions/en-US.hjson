@@ -39,6 +39,8 @@ Mods: {
    Previous: Previous
    Next: Next
    Confirm: Confirm material cost
+   ConfirmChooseTarget: Select equipment first
+   ConfirmUnavailable: Requirements not met
    Close: Cancel
    ChangedInventory: Equipment or materials changed; select again. No materials consumed
    NeedForge: Move near an artificing station and try again. No materials consumed

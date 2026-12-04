@@ -185,5 +185,11 @@ public partial class SummonAuditSystem
             && (bool)panelType.GetField("targetChanged", fields)!.GetValue(preview)!
             && needle.stack == 1 && stones.stack == InscriptionRules.SpiritStoneCost,
             "native confirmation of a changed target schedules the warning, clears the stale target and preserves the materials");
+        reveal.SetValue(preview, false);
+        panelType.GetField("targetChanged", fields)!.SetValue(preview, false);
+        confirm.Invoke(preview, null);
+        check((int)targetSlot.GetValue(preview)! == -1 && (bool)reveal.GetValue(preview)!
+            && needle.stack == 1 && stones.stack == InscriptionRules.SpiritStoneCost,
+            "native equipment confirmation without a selected target schedules guidance without spending materials");
     }
 }

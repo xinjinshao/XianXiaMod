@@ -39,6 +39,8 @@ Mods: {
    Previous: 上一页
    Next: 下一页
    Confirm: 确认消耗材料
+   ConfirmChooseTarget: 请先选择装备
+   ConfirmUnavailable: 尚未满足条件
    Close: 取消
    ChangedInventory: 装备或材料已变化，请重新选择；未消耗材料
    NeedForge: 请靠近炼器工作台后重试；未消耗材料

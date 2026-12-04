@@ -50,7 +50,7 @@ public class InscriptionUIState : UIState
         previousButton = Button(content, Text("Previous"), 0, 366, 72, () => { page--; Refresh(); });
         nextButton = Button(content, Text("Next"), 80, 366, 72, () => { page++; Refresh(); });
         pageLabel = new UIText("",0.75f) { IsWrapped = true }; pageLabel.Width.Set(-8,.6f); pageLabel.Left.Set(164, 0); pageLabel.Top.Set(374, 0); content.Append(pageLabel);
-        confirmButton = Button(content, Text("Confirm"), 0, 405, 330, ConfirmSelection);
+        confirmButton = Button(content, Text("ConfirmChooseTarget"), 0, 405, 330, ConfirmSelection);
         closeButton = Button(content, Text("Close"), 350, 405, 160, Close);
         navigationHint = new UIText(Text("NavigationHint"),0.65f) { IsWrapped = true }; navigationHint.Top.Set(442,0); navigationHint.Width.Set(0,1); navigationHint.Height.Set(32,0); content.Append(navigationHint);
         previousButton.Width.Set(-4,.2f); nextButton.Left.Set(0,.2f); nextButton.Width.Set(-4,.2f); pageLabel.Left.Set(8,.4f);
@@ -83,8 +83,11 @@ public class InscriptionUIState : UIState
             : Language.GetTextValue("Mods.XianXia.Refinement.AwakeningSelection", targetName)) + "\n" + cost);
         if (tool.TransformsArtifact) summary.SetText(Language.GetTextValue("Mods.XianXia.DaoArtifacts.Selection",targetSlot < 0 ? Text("ChooseTarget") : targetName,
             Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute))));
-        if (targetSlot >= 0 && TargetStillMatches(player)) {
-            string failure = InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]);
+        bool hasTarget = TargetStillMatches(player);
+        string failure = hasTarget ? InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]) : "";
+        confirmButton.SetFullText(Text(InscriptionRules.ConfirmLabel(hasTarget, failure)));
+        confirmButton.BackgroundColor = hasTarget && failure.Length == 0 ? new Color(45, 75, 105) : new Color(45, 45, 50);
+        if (hasTarget) {
             summary.SetText(summary.Text + "\n" + (failure.Length == 0 ? Text("ReadyToConfirm") : Language.GetTextValue(failure)));
             if (tool.AwakensArtifact) {
                 string preview = AwakeningArtifactPreview.Describe(player.inventory[targetSlot]);
@@ -170,7 +173,7 @@ public class InscriptionUIState : UIState
     {
         Player player = Main.LocalPlayer;
         if (!ToolStillMatches(player)) { Close(); return; }
-        if (targetSlot < 0) return;
+        if (targetSlot < 0) { revealConfirmationFailure = true; return; }
         if (!TargetStillMatches(player))
         {
             targetSlot = -1;

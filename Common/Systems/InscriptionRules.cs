@@ -5,6 +5,8 @@ public enum InscriptionKind : byte { None, Greenwood, Furnace, Thunder, StarAbys
 public static class InscriptionRules
 {
     public const int SpiritStoneCost = 3;
+    internal static string ConfirmLabel(bool hasTarget, string failure) =>
+        !hasTarget ? "ConfirmChooseTarget" : failure.Length == 0 ? "Confirm" : "ConfirmUnavailable";
     public static float PanelExtent(int pixels, float scale, int maximum) => CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);
     public static int AdjacentTarget(System.Collections.Generic.IReadOnlyList<int> slots, int current, bool previous)
     {
