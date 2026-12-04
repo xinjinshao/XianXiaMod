@@ -97,6 +97,16 @@ def validate_generated_world(report, size, required=()):
     if actual != dimensions[size]:
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
     verify_objects(report)
+    supplies = report["GoldChestSupplies"]
+    if len(supplies) > max(1, actual[0] // 420):
+        raise ValueError("Gold chest supply count exceeds the world limit")
+    positions = set()
+    for chest in supplies:
+        position = (chest["X"], chest["Y"])
+        stacks = chest["Stacks"]
+        if position in positions or len(stacks) != 1 or type(stacks[0]) is not int or not 4 <= stacks[0] <= 8:
+            raise ValueError(f"Invalid gold chest supply: {chest}")
+        positions.add(position)
     counts = verify_all_structures(report)
     for structure in required:
         if counts[structure] == 0:
@@ -106,7 +116,7 @@ def validate_generated_world(report, size, required=()):
 
 def validate_reload(generated, reloaded, size):
     validate_generated_world(reloaded, size)
-    for field in ("Width", "Height", "Objects", *verify_all_structures(generated)):
+    for field in ("Width", "Height", "Objects", "GoldChestSupplies", *verify_all_structures(generated)):
         if generated[field] != reloaded[field]:
             raise ValueError(f"World audit changed after reload: {field}")
 
@@ -229,6 +239,7 @@ def main():
         generated = json.loads(world_report.read_text(encoding="utf-8"))
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
+        print(f"Generated underground gold chests with spirit supplies: {len(generated['GoldChestSupplies'])}")
         for path in (world, world.with_suffix(".twld")):
             if not path.is_file() or path.stat().st_size == 0:
                 raise RuntimeError(f"Generated save is missing: {path}")

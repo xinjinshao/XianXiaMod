@@ -13,6 +13,19 @@ public class SpiritChestSuppliesSystem : ModSystem
     private bool completed;
     public override void ClearWorld() => completed = false;
     public override void PostWorldGen() => GenerateSupplies(WorldGen.genRand);
+
+    internal static bool IsEligibleGoldChest(Chest chest)
+    {
+        if (chest?.item == null || chest.x < 0 || chest.x >= Main.maxTilesX - 1
+            || chest.y < 0 || chest.y < Main.worldSurface || chest.y >= Main.maxTilesY - 200) return false;
+        for (int column = 0; column < 2; column++)
+            for (int row = 0; row < 2; row++) {
+                Tile tile = Main.tile[chest.x + column,chest.y + row];
+                if (!tile.HasTile || tile.TileType != TileID.Containers
+                    || tile.TileFrameX != 36 + column * 18 || tile.TileFrameY != row * 18) return false;
+            }
+        return true;
+    }
     internal void GenerateSupplies(Terraria.Utilities.UnifiedRandom random)
     {
         if (completed || Main.netMode == NetmodeID.MultiplayerClient || Main.chest == null
@@ -23,17 +36,8 @@ public class SpiritChestSuppliesSystem : ModSystem
         var visited = new HashSet<Chest>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         foreach (Chest chest in Main.chest) {
-            if (chest == null || !visited.Add(chest) || chest.item == null || chest.x < 0 || chest.x >= Main.maxTilesX - 1
-                || chest.y < Main.worldSurface || chest.y >= Main.maxTilesY - 200) continue;
             // Only intact, unlocked vanilla gold chests (style 1), including all four frames.
-            bool gold = true;
-            for (int column = 0; column < 2 && gold; column++)
-                for (int row = 0; row < 2; row++) {
-                    Tile tile = Main.tile[chest.x + column, chest.y + row];
-                    if (!tile.HasTile || tile.TileType != TileID.Containers
-                        || tile.TileFrameX != 36 + column * 18 || tile.TileFrameY != row * 18) { gold = false; break; }
-                }
-            if (!gold) continue;
+            if (!IsEligibleGoldChest(chest) || !visited.Add(chest)) continue;
             int free = -1; bool supplied = false;
             for (int slot = 0; slot < chest.item.Length; slot++) {
                 Item item = chest.item[slot];

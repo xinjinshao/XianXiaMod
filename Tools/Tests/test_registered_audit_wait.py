@@ -18,12 +18,18 @@ class AuditWaitTests(unittest.TestCase):
     def test_generated_world_checks_dimensions_objects_and_structure_registry(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
-        report.update(Width=6400, Height=1800, Objects=[
+        report.update(Width=6400, Height=1800, GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4]}], Objects=[
             dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count, Cells=count * height * 2)
             for name, (height, count) in world.EXPECTED.items()
         ])
         self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        for bad in ([{"X": 60, "Y": 500, "Stacks": [9]}], report["GoldChestSupplies"] * 2,
+                    [{"X": x, "Y": 500, "Stacks": [4]} for x in range(16)]):
+            with self.assertRaisesRegex(ValueError, "[Gg]old chest supply"):
+                runner.validate_generated_world(dict(report, GoldChestSupplies=bad), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: GoldChestSupplies"):
+            runner.validate_reload(report, dict(report, GoldChestSupplies=[]), 2)
         with self.assertRaisesRegex(ValueError, "Required structure did not generate: SectRuinPaths"):
             runner.validate_generated_world(report, 2, ("SectRuinPaths",))
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,

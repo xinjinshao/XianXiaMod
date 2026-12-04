@@ -59,13 +59,17 @@ public class WorldAuditCommand : ModCommand
                 }
             }
         int supplyChests = 0, spiritStones = 0;
+        var goldChestSupplies = new List<object>();
         int stone = ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>();
-        foreach (Chest chest in Main.chest) {
+        foreach (Chest chest in Main.chest.Distinct()) {
             if (chest?.item == null) continue;
             bool found = false;
             foreach (Item item in chest.item)
                 if (item != null && item.type == stone && !item.IsAir) { found = true; spiritStones += item.stack; }
             if (found) supplyChests++;
+            if (found && SpiritChestSuppliesSystem.IsEligibleGoldChest(chest))
+                goldChestSupplies.Add(new { X = chest.x, Y = chest.y,
+                    Stacks = chest.item.Where(item => item != null && item.type == stone && !item.IsAir).Select(item => item.stack).ToArray() });
         }
         var hallReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.SectRuinHallSystem>().Halls) {
@@ -222,7 +226,8 @@ public class WorldAuditCommand : ModCommand
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area) });
         }
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Objects = objects.Values,
-            ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones });
+            ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
+            GoldChestSupplies = goldChestSupplies });
     }
 
     private sealed class ObjectCount
