@@ -4,16 +4,71 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditConstructionTooltips(Action<bool, string> check)
+    {
+        var blocks = new (int Type, int Threshold)[] {
+            (ModContent.ItemType<SpiritVeinBiomeBlock>(), 40), (ModContent.ItemType<GreenwoodBiomeBlock>(), 120),
+            (ModContent.ItemType<FurnaceBiomeBlock>(), 120), (ModContent.ItemType<ThunderBiomeBlock>(), 100),
+            (ModContent.ItemType<StarAbyssBiomeBlock>(), 140), (ModContent.ItemType<SectRuinBiomeBlock>(), 180),
+            (ModContent.ItemType<FallenHeavenBiomeBlock>(), 160), (ModContent.ItemType<MoonboneBiomeBlock>(), 200)
+        };
+        var oldCulture = Language.ActiveCulture;
+        var oldProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                foreach (var (type, threshold) in blocks)
+                {
+                    var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == type && !entry.Disabled);
+                    var item = new Item(type);
+                    int output = recipe.createItem.stack;
+                    int batches = (threshold + output - 1) / output;
+                    var baseMaterial = recipe.requiredItem[0];
+                    var catalyst = recipe.requiredItem[1];
+                    foreach (bool unlocked in new[] { false, true })
+                    {
+                        Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = unlocked;
+                        var lines = new List<TooltipLine>();
+                        item.ModItem.ModifyTooltips(lines);
+                        string activation = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", threshold, batches, output);
+                        string materials = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Materials",
+                            Lang.GetItemNameValue(baseMaterial.type), baseMaterial.stack * batches,
+                            Lang.GetItemNameValue(catalyst.type), catalyst.stack * batches);
+                        check(lines.Any(line => line.Name == "BiomeActivation" && line.Text == activation)
+                            && lines.Any(line => line.Name == "BiomeMaterials" && line.Text == materials)
+                            && !activation.Contains("Mods.XianXia.") && !materials.Contains("Mods.XianXia."),
+                            "native construction tooltip matches the registered recipe and activation threshold");
+                        var gate = recipe.Conditions.SingleOrDefault(condition => !condition.IsMet());
+                        var locks = lines.Where(line => line.Name == "BiomeRecipeGate").ToArray();
+                        check(gate == null ? locks.Length == 0 : locks.Length == 1 && locks[0].Text ==
+                            Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecipeGate", gate.Description.Value),
+                            "native construction tooltip follows the actual world crafting condition");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(oldCulture);
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = oldProgress;
+        }
+    }
+
     private static void AuditBiomeScans(Action<bool, string> check)
     {
+        AuditConstructionTooltips(check);
         Player[] previousPlayers = Main.player.Take(3).ToArray();
         RemoteClient[] previousClients = (RemoteClient[])Netplay.Clients.Clone();
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
