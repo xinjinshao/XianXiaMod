@@ -11,6 +11,7 @@ namespace XianXia.Content.Biomes;
 public class MoonboneAbyssBiome : ModBiome
 
 {
+    public const int RequiredTiles = 200;
 
     public override int Music => 0;
 
@@ -29,8 +30,8 @@ public class MoonboneAbyssBiome : ModBiome
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.MoonboneTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.MoonboneConstructedTile>()) >= 200;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().moonboneAbyssBiomeTileCount >= 200;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.MoonboneTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.MoonboneConstructedTile>()) >= RequiredTiles;
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().moonboneAbyssBiomeTileCount >= RequiredTiles;
 
     }
 

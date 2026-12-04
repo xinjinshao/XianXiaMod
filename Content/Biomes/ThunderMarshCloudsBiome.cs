@@ -11,6 +11,7 @@ namespace XianXia.Content.Biomes;
 public class ThunderMarshCloudsBiome : ModBiome
 
 {
+    public const int RequiredTiles = 100;
 
     public override int Music => 0;
 
@@ -29,8 +30,8 @@ public class ThunderMarshCloudsBiome : ModBiome
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.ThunderCloudTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.ThunderConstructedTile>()) >= 100;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().thunderMarshCloudsBiomeTileCount >= 100;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.ThunderCloudTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.ThunderConstructedTile>()) >= RequiredTiles;
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().thunderMarshCloudsBiomeTileCount >= RequiredTiles;
 
     }
 

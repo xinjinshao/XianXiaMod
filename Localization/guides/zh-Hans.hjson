@@ -6,6 +6,7 @@ Mods: {
 				Tooltip: 工作台用10木材和1坠落之星制作。使用后查看境界、灵气、灵压、天劫状态与下一项修行目标。右键查看生态钓鱼补给指南。
 				Guidance: {
 					Recipe: "{0}配方：{1}；制作站：{2}。"
+					ArtificialArena: "从零建造该生态时，在附近放置至少{1}块{0}。制作{2}批，每批{3}块。"
 					WorkBench: 工作台
 					DemonAltar: 恶魔祭坛或猩红祭坛
 					SectReputation: "当前宗门声望：{0}。"

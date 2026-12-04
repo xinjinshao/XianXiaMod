@@ -11,6 +11,7 @@ namespace XianXia.Content.Biomes;
 public class SunkenFurnaceVeinBiome : ModBiome
 
 {
+    public const int RequiredTiles = 120;
 
     public override int Music => 0;
 
@@ -29,8 +30,8 @@ public class SunkenFurnaceVeinBiome : ModBiome
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FurnaceConstructedTile>()) >= 120;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().sunkenFurnaceVeinBiomeTileCount >= 120;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FurnaceConstructedTile>()) >= RequiredTiles;
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().sunkenFurnaceVeinBiomeTileCount >= RequiredTiles;
 
     }
 

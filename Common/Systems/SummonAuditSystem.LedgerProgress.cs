@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Common.Systems;
@@ -64,6 +65,10 @@ public partial class SummonAuditSystem
             check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresMoonLord")), "native ledger asks for Moon Lord after guardian and inspector");
             NPC.downedMoonlord = true;
             check(SectLedger.GetNextGuidance(actor).Contains("[i:XianXia/SummonMoonboneRitualTalisman]"), "native ledger returns to moonbone boss after Moon Lord");
+            NPC.downedMoonlord = false;
+            check(SectLedger.ArenaRecipeGuidance(ModContent.ItemType<SummonMoonboneRitualTalisman>()).Length == 0,
+                "native ledger does not advertise the Moonbone construction recipe before its world gate");
+            NPC.downedMoonlord = true;
             var targets = new[] {
                 ("spirit_vein_wyrm","SpiritVeinWyrm"), ("garden_warden","GardenWarden"),
                 ("black_furnace_iron_golem","BlackFurnaceIronGolem"), ("tribulation_cloud_avatar","TribulationCloudAvatar"),
@@ -72,11 +77,37 @@ public partial class SummonAuditSystem
                 ("heaven_tablet_guardian","HeavenTabletGuardian"), ("broken_heaven_inspector","BrokenHeavenInspector"),
                 ("moonbone_immortal","MoonboneImmortal"), ("old_heaven_dao_core","OldHeavenDaoCore")
             };
+            var arenas = new[]
+            {
+                (items[1], ModContent.ItemType<GreenwoodBiomeBlock>(), 120),
+                (items[2], ModContent.ItemType<FurnaceBiomeBlock>(), 120),
+                (items[3], ModContent.ItemType<ThunderBiomeBlock>(), 100),
+                (items[4], ModContent.ItemType<ThunderBiomeBlock>(), 100),
+                (items[5], ModContent.ItemType<StarAbyssBiomeBlock>(), 140),
+                (items[6], ModContent.ItemType<SectRuinBiomeBlock>(), 180),
+                (items[7], ModContent.ItemType<GreenwoodBiomeBlock>(), 120),
+                (items[8], ModContent.ItemType<FallenHeavenBiomeBlock>(), 160),
+                (items[9], ModContent.ItemType<FallenHeavenBiomeBlock>(), 160),
+                (items[10], ModContent.ItemType<MoonboneBiomeBlock>(), 200),
+                (items[11], ModContent.ItemType<MoonboneBiomeBlock>(), 200)
+            };
             foreach (var culture in new[] { GameCulture.CultureName.English,GameCulture.CultureName.Chinese }) {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                 check(Language.ActiveCulture == GameCulture.FromCultureName(culture),"native ledger localization audit switches the actual engine culture");
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
+                var ledger = ModContent.GetInstance<SectLedger>();
+                foreach (var (summon, block, tiles) in arenas)
+                {
+                    var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == block && !entry.Disabled);
+                    int amount = recipe.createItem.stack;
+                    string hint = ledger.GetLocalization("Guidance.ArtificialArena").Format(Lang.GetItemNameValue(block), tiles,
+                        (tiles + amount - 1) / amount, amount);
+                    string guidanceWithArena = SectLedger.RecipeGuidance(summon);
+                    check(guidanceWithArena.Contains(hint) && recipe.requiredItem.All(ingredient =>
+                        guidanceWithArena.Contains(Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack)),
+                        "native bilingual ledger gives the artificial arena threshold, batch count and actual materials");
+                }
                 DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = false;
                 foreach (var target in targets) {
                     var snapshot = actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
@@ -88,7 +119,6 @@ public partial class SummonAuditSystem
                     DownedBossSystem.DownedBosses.Add(target.Item1);
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;
                 }
-                var ledger = ModContent.GetInstance<SectLedger>();
                 string routeHint = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
                 check(routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()))
                     && routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.DaoSeveringAltar>()))

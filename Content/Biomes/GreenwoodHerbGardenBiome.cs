@@ -11,6 +11,7 @@ namespace XianXia.Content.Biomes;
 public class GreenwoodHerbGardenBiome : ModBiome
 
 {
+    public const int RequiredTiles = 120;
 
     public override int Music => 0;
 
@@ -29,8 +30,8 @@ public class GreenwoodHerbGardenBiome : ModBiome
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.GreenwoodSoilTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.GreenwoodConstructedTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritHerbTile>()) >= 120;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().greenwoodHerbGardenBiomeTileCount >= 120;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.GreenwoodSoilTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.GreenwoodConstructedTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritHerbTile>()) >= RequiredTiles;
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().greenwoodHerbGardenBiomeTileCount >= RequiredTiles;
 
     }
 

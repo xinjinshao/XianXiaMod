@@ -1,9 +1,12 @@
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Common.Systems;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Materials;
@@ -237,15 +240,43 @@ public class SectLedger : ModItem
                 break;
             }
         }
-        return result;
+        return result + ArenaRecipeGuidance(itemType);
     }
 
-    private static string FormatRecipe(int itemType, out Recipe found)
+    internal static string ArenaRecipeGuidance(int summonType)
+    {
+        var (block, tiles) = summonType switch
+        {
+            var id when id == ModContent.ItemType<SummonGardenBrokenKey>() || id == ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>() =>
+                (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonOldFurnaceEmber>() =>
+                (ModContent.ItemType<FurnaceBiomeBlock>(), SunkenFurnaceVeinBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonThunderCallingJade>() || id == ModContent.ItemType<SummonThunderCallingJadeThunderMarshJiao>() =>
+                (ModContent.ItemType<ThunderBiomeBlock>(), ThunderMarshCloudsBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonStarAbyssMembrane>() =>
+                (ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonSectTrialToken>() =>
+                (ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonHeavenTabletRubbing>() || id == ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>() =>
+                (ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles),
+            var id when id == ModContent.ItemType<SummonMoonboneRitualTalisman>() || id == ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() =>
+                (ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles),
+            _ => (0, 0)
+        };
+        if (block == 0) return "";
+        string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
+        if (found == null) return "";
+        int batches = (tiles + found.createItem.stack - 1) / found.createItem.stack;
+        return "\n" + Guidance("ArtificialArena").Format(Lang.GetItemNameValue(block), tiles, batches, found.createItem.stack) + recipe;
+    }
+
+    private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false)
     {
         found = null;
         for (int i = 0; i < Recipe.numRecipes; i++) {
             Recipe recipe = Main.recipe[i];
-            if (recipe.Disabled || recipe.createItem.type != itemType || recipe.Conditions.Count != 0) continue;
+            if (recipe.Disabled || recipe.createItem.type != itemType
+                || (recipe.Conditions.Count != 0 && (!allowMetConditions || !recipe.Conditions.All(condition => condition.IsMet())))) continue;
             bool workbench = recipe.requiredTile.Contains(TileID.WorkBenches);
             if (!workbench && !recipe.requiredTile.Contains(TileID.DemonAltar)) continue;
             found = recipe;
