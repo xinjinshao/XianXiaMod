@@ -627,7 +627,7 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: 灵脉幼节
 
 			Commission: {
-				RewardsBusy: 奖励暂时无法生成，请清理附近掉落物后再试；委托尚未领取，进度与声望未改变。
+				RewardsBusy: "发放奖励还需要{0}个世界掉落物空位。请拾取一些掉落物或稍等片刻再试。委托尚未领取。"
 				Button: 委托
 				Unavailable: 现在还没有适合你的委托。
 				AlreadyClaimed: 这项委托已经结清。旧宗门记账很慢，但不会记错。

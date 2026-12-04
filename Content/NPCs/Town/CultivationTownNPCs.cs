@@ -188,9 +188,10 @@ public abstract class CultivationTownNPC : ModNPC
 
     protected bool ClaimCommission(Player player, string key, int reputation, string textKey, params (int Type, int Stack)[] rewards)
     {
-        if (!CommissionRewards.HasCapacity(rewards.Length))
+        int missingSlots = CommissionRewards.MissingSlots(rewards.Length);
+        if (missingSlots > 0)
         {
-            CommissionText("Mods.XianXia.NPCs.Commission.RewardsBusy");
+            CommissionText("Mods.XianXia.NPCs.Commission.RewardsBusy", missingSlots);
             return false;
         }
         if (!DownedBossSystem.TryClaimCommission(key, reputation))

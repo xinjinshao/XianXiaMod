@@ -146,7 +146,9 @@ for(int i=0;i<entries.Length;i++)foreach(int free in new[]{0,1,2})foreach(bool d
  Check(DownedBossSystem.ClaimedCommissions.Contains(entries[i].Id)==ready&&Main.LocalPlayer.Rewards.Count==(ready?2:0),"Reward capacity protects followup progress and complete delivery");
  Check(DownedBossSystem.SectReputation==before+(ready?entries[i].Reputation:0),"Busy reward pool does not add reputation");
  if(!ready) {
-  Check(result.Key=="Mods.XianXia.NPCs.Commission.RewardsBusy","Capacity rejection explains retry without losing eligibility");
+  int missingSlots=2-free+(delayed&&free>0?1:0);
+  Check(result.Key=="Mods.XianXia.NPCs.Commission.RewardsBusy" && result.Args.SequenceEqual(new object[]{missingSlots}),
+   "Capacity rejection carries the exact number of missing reusable slots.");
   Main.item[0].active=Main.item[1].active=false;Array.Clear(Main.timeItemSlotCannotBeReusedFor);
   Check(entries[i].Town.ClaimCommissionOnServer(Main.LocalPlayer).Key.EndsWith(".Claimed")&&Main.LocalPlayer.Rewards.Count==2,"Freeing capacity allows the unchanged commission to be claimed");
  }

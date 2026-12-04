@@ -80,8 +80,9 @@ public static class FollowupCommissions
         {
             response = Locked(key, reason); return false;
         }
-        if (!CommissionRewards.HasCapacity(entry.Rewards.Length)) {
-            response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy"); return false;
+        int missingSlots = CommissionRewards.MissingSlots(entry.Rewards.Length);
+        if (missingSlots > 0) {
+            response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy", missingSlots); return false;
         }
         if (!DownedBossSystem.TryClaimCommission(entry.Id, entry.Reputation)) return false;
         foreach (var reward in entry.Rewards) CommissionRewards.Spawn(player, npc, reward.Type, reward.Stack);

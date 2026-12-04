@@ -55,7 +55,9 @@ public partial class SummonAuditSystem
                 check(Count(actor,first)==(ready?q.Item6:0)&&Count(actor,second)==(ready?q.Item8:0),"native actual commission rewards are exact across inventory and world drops without partial delivery");
                 check(Main.item.Take(Main.maxItems).Count(i=>i.active&&i.type==ItemID.DirtBlock)==Main.maxItems-free,"native commission claim never replaces existing world drops under capacity pressure");
                 if(!ready) {
-                    check(response.ToString()==NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy").ToString(),"native insufficient reward capacity reports unclaimed retry guidance");
+                    int missingSlots = 2 - free + (capacity >= 3 ? 1 : 0) + (capacity == 4 ? 1 : 0);
+                    check(response.ToString()==NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy", missingSlots).ToString()
+                        && !response.ToString().Contains("{0}"),"native insufficient reward capacity reports the exact deficit and unclaimed retry guidance");
                     for(int i=0;i<2;i++){Main.item[i].active=false;Main.timeItemSlotCannotBeReusedFor[i]=0;}
                     town.ClaimCommissionOnServer(actor);
                     check(DownedBossSystem.ClaimedCommissions.Contains(q.Item2)&&DownedBossSystem.SectReputation==reputation+q.Item4&&Count(actor,first)==q.Item6&&Count(actor,second)==q.Item8,"native freeing item capacity lets the same commission deliver fully exactly once");
