@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Common.Systems;
 using XianXia.Content.Biomes;
@@ -125,7 +126,7 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedSpiritVeinWyrm)
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("SpiritVeinWyrm")}" + RecipeGuidance(ModContent.ItemType<SpiritVeinIncense>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("SpiritVeinWyrm")}" + SummonGuidance<SpiritVeinIncense>(player));
         }
 
         if (cultivation.cultivationStage < CultivationStage.QiCondensation)
@@ -135,17 +136,17 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("garden_warden"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("GardenWarden")}" + RecipeGuidance(ModContent.ItemType<SummonGardenBrokenKey>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("GardenWarden")}" + SummonGuidance<SummonGardenBrokenKey>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("black_furnace_iron_golem"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("BlackFurnace")}" + RecipeGuidance(ModContent.ItemType<SummonOldFurnaceEmber>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("BlackFurnace")}" + SummonGuidance<SummonOldFurnaceEmber>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("TribulationCloud")}" + RecipeGuidance(ModContent.ItemType<SummonThunderCallingJade>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("TribulationCloud")}" + SummonGuidance<SummonThunderCallingJade>(player));
         }
 
         if (cultivation.cultivationStage < CultivationStage.Foundation)
@@ -158,12 +159,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("thunder_marsh_jiao"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("ThunderJiao")}" + RecipeGuidance(ModContent.ItemType<SummonThunderCallingJadeThunderMarshJiao>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("ThunderJiao")}" + SummonGuidance<SummonThunderCallingJadeThunderMarshJiao>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("abyssal_star_womb"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("StarWomb")}" + RecipeGuidance(ModContent.ItemType<SummonStarAbyssMembrane>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("StarWomb")}" + SummonGuidance<SummonStarAbyssMembrane>(player));
         }
 
         if (cultivation.cultivationStage < CultivationStage.GoldenCore)
@@ -178,12 +179,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("formless_sword_soul"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("SwordSoul")}" + RecipeGuidance(ModContent.ItemType<SummonSectTrialToken>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("SwordSoul")}" + SummonGuidance<SummonSectTrialToken>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("greenwood_medicine_king_echo"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("MedicineKing")}" + RecipeGuidance(ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("MedicineKing")}" + SummonGuidance<SummonSectTrialTokenGreenwoodMedicineKingEcho>(player));
         }
 
         if (cultivation.cultivationStage < CultivationStage.NascentSoul)
@@ -198,12 +199,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("HeavenTablet")}" + RecipeGuidance(ModContent.ItemType<SummonHeavenTabletRubbing>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("HeavenTablet")}" + SummonGuidance<SummonHeavenTabletRubbing>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("BrokenInspector")}" + RecipeGuidance(ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("BrokenInspector")}" + SummonGuidance<SummonHeavenTabletRubbingBrokenHeavenInspector>(player));
         }
 
         if (cultivation.cultivationStage < CultivationStage.SpiritSevering)
@@ -221,12 +222,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("moonbone_immortal"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("MoonboneImmortal")}" + RecipeGuidance(ModContent.ItemType<SummonMoonboneRitualTalisman>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("MoonboneImmortal")}" + SummonGuidance<SummonMoonboneRitualTalisman>(player));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("OldHeavenCore")}" + RecipeGuidance(ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>()));
+            return WithCommission(player, $"{reputation} {GuidanceValue("OldHeavenCore")}" + SummonGuidance<SummonMoonboneRitualTalismanOldHeavenDaoCore>(player));
         }
 
         string objective = GuidanceValue(cultivation.cultivationStage < CultivationStage.DaoSevering ? "DaoSevering" : "Endgame");
@@ -244,6 +245,13 @@ public class SectLedger : ModItem
                 Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()), Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()))
             + FormatRecipe(altar, out _, stationOverride: (ModContent.TileType<HeavenFireFurnaceTile>(), Lang.GetItemNameValue(furnace)))
             + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
+    }
+
+    private static string SummonGuidance<T>(Player player) where T : CultivationBossSummonItem
+    {
+        var summon = ModContent.GetInstance<T>();
+        var failure = BossSummonTransactions.PreviewEligibilityFailure(player, summon);
+        return (failure == null ? "" : "\n" + failure) + RecipeGuidance(summon.Type);
     }
 
     internal static string RecipeGuidance(int itemType)

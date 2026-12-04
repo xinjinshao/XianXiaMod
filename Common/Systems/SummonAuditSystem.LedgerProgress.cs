@@ -55,6 +55,13 @@ public partial class SummonAuditSystem
             string guidance = SectLedger.GetNextGuidance(actor);
             check(guidance.Contains("[i:XianXia/SummonGardenBrokenKey]") && !guidance.Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresHardmode")),
                 "native advanced player in a fresh world is guided to available early boss before Hardmode");
+            check(guidance.Contains(Language.GetTextValue("Mods.XianXia.Progression.BossPrerequisiteRequired",
+                Language.GetTextValue("Mods.XianXia.Progression.TrialNames.spirit_vein_wyrm"))),
+                "native ledger shows the current summon prerequisite alongside its recipe");
+            DownedBossSystem.DownedBosses.Add("spirit_vein_wyrm");
+            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue("Mods.XianXia.Progression.BossSummonSiteRequired",
+                Language.GetTextValue("Mods.XianXia.Progression.SummonSites.GreenwoodHerbGarden"))),
+                "native ledger advances to the garden location once the required boss is recorded");
             foreach (string boss in new[] { "garden_warden", "black_furnace_iron_golem", "tribulation_cloud_avatar" }) DownedBossSystem.DownedBosses.Add(boss);
             check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresHardmode")), "native ledger asks for Hardmode at the thunder stage");
             Main.hardMode = true;
