@@ -32,6 +32,20 @@ public class SectRuinPathSystem : ModSystem
 
     internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path, out ConnectionFailure failure)
     {
+        if (!TryFindConnection(hall, structures, out path, out failure)) return false;
+        int brick = ModContent.TileType<SectRuinBrickTile>();
+        for (int x = path.Left; x < path.Right; x++) for (int y = path.Top; y < path.Bottom; y++) {
+            Tile tile = Main.tile[x,y]; tile.HasTile = y == path.Top || y == path.Bottom - 1;
+            if (tile.HasTile) tile.TileType = (ushort)brick;
+            tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
+        }
+        for (int x = path.Left; x < path.Right; x++) for (int y = path.Top; y < path.Bottom; y++) WorldGen.SquareTileFrame(x,y);
+        structures.AddProtectedStructure(path,2);
+        return true;
+    }
+
+    internal static bool TryFindConnection(Rectangle hall, StructureMap structures, out Rectangle path, out ConnectionFailure failure)
+    {
         path = default;
         failure = ConnectionFailure.InvalidContext;
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
@@ -56,14 +70,7 @@ public class SectRuinPathSystem : ModSystem
             }
         }
         if (best.Width == 0) return false;
-        int brick = ModContent.TileType<SectRuinBrickTile>();
-        for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) {
-            Tile tile = Main.tile[x,y]; tile.HasTile = y == best.Top || y == best.Bottom - 1;
-            if (tile.HasTile) tile.TileType = (ushort)brick;
-            tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
-        }
-        for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) WorldGen.SquareTileFrame(x,y);
-        structures.AddProtectedStructure(best,2); path = best;
+        path = best;
         failure = ConnectionFailure.None;
         return true;
     }

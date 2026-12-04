@@ -37,6 +37,13 @@ public partial class SummonAuditSystem
             Reset(); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _,out var failure)
                 && failure == SectRuinPathSystem.ConnectionFailure.NoDryCave, "native sealed terrain reports no dry natural cave");
             Cavity(1,50,7,12); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native cave beyond the maximum tunnel exit is not excavated");
+            var search = new Rectangle(hall.X,hall.Y,hall.Width + 3,hall.Height);
+            var site = SectRuinHallSystem.FindPreferredSite(search,new StructureMap(),new Dictionary<string,int>());
+            check(site.X == hall.X + 3 && site.Y == hall.Y && Main.tile[hall.Right + 3,floor - 3].HasTile,
+                "native hall preflight selects the later cave-connected site without carving");
+            Reset();
+            check(SectRuinHallSystem.FindPreferredSite(search,new StructureMap(),new Dictionary<string,int>()) == hall,
+                "native hall preflight retains the first safe site when no cave can be reached");
             Reset(); Cavity(1,49,8,10);
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out Rectangle limitPath)
                 && limitPath.Width == SectRuinPathSystem.Limit && SectRuinPathSystem.HasOpenExit(limitPath,hall),

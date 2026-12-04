@@ -37,25 +37,40 @@ public class SectRuinHallSystem : ModSystem
             // Nearby dry terrain can be safer than the original ore patch after vanilla structures finish.
             var region = Rectangle.Intersect(new Rectangle(source.X - 60, source.Y - 30, source.Width + 120, source.Height + 60),
                 new Rectangle(12, (int)Main.rockLayer - 80, Main.maxTilesX - 24, Main.maxTilesY - 200 - ((int)Main.rockLayer - 80)));
-            bool built = false;
-            for (int y = region.Top; y <= region.Bottom - Height && !built; y += 3)
-                for (int x = region.Left; x <= region.Right - Width && !built; x += 3) {
-                    var area = new Rectangle(x, y, Width, Height);
-                    if (TryBuild(area, GenVars.structures, out string reason, registerProtection: false)) {
-                        Halls.Add(area); built = true;
-                        if (SectRuinPathSystem.TryConnect(area, GenVars.structures, out Rectangle path, out var pathFailure))
-                            ModContent.GetInstance<SectRuinPathSystem>().Paths.Add(path);
-                        else pathRefusals[pathFailure] = pathRefusals.GetValueOrDefault(pathFailure) + 1;
-                        GenVars.structures.AddProtectedStructure(area, 2);
-                        if (TryPlaceSupplyChest(area, WorldGen.genRand) < 0) Mod.Logger.Warn("Sect ruin hall supply chest could not be placed; terrain retained.");
-                    }
-                    else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
-                }
+            var area = FindPreferredSite(region, GenVars.structures, refusals);
+            if (area.Width != 0 && TryBuild(area, GenVars.structures, out _, registerProtection: false)) {
+                Halls.Add(area);
+                if (SectRuinPathSystem.TryConnect(area, GenVars.structures, out Rectangle path, out var pathFailure))
+                    ModContent.GetInstance<SectRuinPathSystem>().Paths.Add(path);
+                else pathRefusals[pathFailure] = pathRefusals.GetValueOrDefault(pathFailure) + 1;
+                GenVars.structures.AddProtectedStructure(area, 2);
+                if (TryPlaceSupplyChest(area, WorldGen.genRand) < 0) Mod.Logger.Warn("Sect ruin hall supply chest could not be placed; terrain retained.");
+            }
         }
         Mod.Logger.Info($"Sect ruin halls: {Halls.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Sect hall rejected {refusal.Key}: {refusal.Value}");
         foreach (var refusal in pathRefusals) Mod.Logger.Info($"Sect hall paths skipped ({refusal.Key}): {refusal.Value}");
         return Halls.Count > 0 ? new List<Rectangle>(Halls) : regions;
+    }
+
+    internal static Rectangle FindPreferredSite(Rectangle region, StructureMap structures, Dictionary<string,int> refusals)
+    {
+        const int ConnectedSiteProbeLimit = 128;
+        int probes = 0;
+        Rectangle fallback = default;
+        var allowed = NaturalTiles();
+        for (int y = region.Top; y <= region.Bottom - Height; y += 3)
+            for (int x = region.Left; x <= region.Right - Width; x += 3) {
+                var candidate = new Rectangle(x,y,Width,Height);
+                if (!CanBuild(candidate,structures,allowed,out string reason)) {
+                    refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
+                    continue;
+                }
+                if (fallback.Width == 0) fallback = candidate;
+                if (SectRuinPathSystem.TryFindConnection(candidate,structures,out _,out _)) return candidate;
+                if (++probes == ConnectedSiteProbeLimit) return fallback;
+            }
+        return fallback;
     }
     // Called only for newly generated halls; occupied/looted chest positions are never refilled.
     internal static int TryPlaceSupplyChest(Rectangle area, Terraria.Utilities.UnifiedRandom random)
@@ -89,12 +104,26 @@ public class SectRuinHallSystem : ModSystem
     internal static bool TryBuild(Rectangle area, StructureMap structures) => TryBuild(area, structures, out _);
     private static bool TryBuild(Rectangle area, StructureMap structures, out string reason, bool registerProtection = true)
     {
+        if (!CanBuild(area,structures,NaturalTiles(),out reason)) return false;
+        int brick = ModContent.TileType<SectRuinBrickTile>();
+        for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
+            Tile tile = Main.tile[area.X + x, area.Y + y];
+            tile.HasTile = IsBrick(x, y);
+            if (tile.HasTile) tile.TileType = (ushort)brick;
+            tile.IsHalfBlock = false; tile.Slope = SlopeType.Solid;
+            tile.TileFrameX = tile.TileFrameY = 0;
+        }
+        for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) WorldGen.SquareTileFrame(x, y);
+        if (registerProtection) structures.AddProtectedStructure(area, 2);
+        return true;
+    }
+
+    private static bool CanBuild(Rectangle area, StructureMap structures, bool[] allowed, out string reason)
+    {
         reason = "bounds";
         if (structures == null || area.Width != Width || area.Height != Height
             || !WorldGen.InWorld(area.Left, area.Top, 12)
             || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12) return false;
-        int brick = ModContent.TileType<SectRuinBrickTile>();
-        var allowed = NaturalTiles();
         reason = "protected structure or non-natural tile";
         if (!structures.CanPlace(area, allowed, 2)) {
             var any = new bool[allowed.Length]; System.Array.Fill(any, true);
@@ -116,15 +145,6 @@ public class SectRuinHallSystem : ModSystem
             if (tile.LiquidAmount > 0 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))
                 || Main.wallHouse[tile.WallType] || tile.HasActuator || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire) return false;
         }
-        for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
-            Tile tile = Main.tile[area.X + x, area.Y + y];
-            tile.HasTile = IsBrick(x, y);
-            if (tile.HasTile) tile.TileType = (ushort)brick;
-            tile.IsHalfBlock = false; tile.Slope = SlopeType.Solid;
-            tile.TileFrameX = tile.TileFrameY = 0;
-        }
-        for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) WorldGen.SquareTileFrame(x, y);
-        if (registerProtection) structures.AddProtectedStructure(area, 2);
         return true;
     }
     internal static bool[] NaturalTiles()
