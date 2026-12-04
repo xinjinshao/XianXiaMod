@@ -72,12 +72,16 @@ class AuditWaitTests(unittest.TestCase):
         self.assertEqual(result, self.valid)
         sleep.assert_called_once()
 
-    def test_generated_run_can_wait_for_server_startup(self):
+    def test_generated_run_waits_for_both_nonempty_save_files(self):
         self.report.write_text(json.dumps(self.valid), encoding="utf-8")
+        world, companion = (self.root / name for name in ("probe.wld", "probe.twld"))
+        world.write_bytes(b"world")
+        companion.touch()
         process = Mock()
         process.poll.return_value = None
-        with patch.object(runner.time, "sleep", side_effect=lambda _: self.output.write_text("Server started")) as sleep:
-            self.assertEqual(runner.wait_for_report(process, self.report, self.output, 5, require_startup=True), self.valid)
+        with patch.object(runner.time, "sleep", side_effect=lambda _: companion.write_bytes(b"modded")) as sleep:
+            self.assertEqual(runner.wait_for_report(process, self.report, self.output, 5,
+                                                    required_saves=(world, companion)), self.valid)
         sleep.assert_called_once()
 
     def test_world_selection_is_required_and_exclusive(self):

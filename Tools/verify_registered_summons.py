@@ -39,7 +39,7 @@ def validate_report(result, report):
     return result
 
 
-def wait_for_report(process, report, output, timeout, *, world_report=None, require_startup=False):
+def wait_for_report(process, report, output, timeout, *, world_report=None, required_saves=()):
     deadline = time.monotonic() + timeout
     while True:
         exit_code = process.poll()
@@ -49,7 +49,7 @@ def wait_for_report(process, report, output, timeout, *, world_report=None, requ
             raise RuntimeError(f"Server failed before audit acceptance ({marker}); inspect {output}")
         incomplete = False
         if (report.exists() and (world_report is None or world_report.exists())
-                and (not require_startup or "Server started" in tail)):
+                and all(path.is_file() and path.stat().st_size > 0 for path in required_saves)):
             try:
                 result = json.loads(report.read_text(encoding="utf-8"))
             except (json.JSONDecodeError, UnicodeDecodeError):
@@ -59,7 +59,8 @@ def wait_for_report(process, report, output, timeout, *, world_report=None, requ
         if exit_code is not None:
             raise RuntimeError(f"Server exited with code {exit_code} without a complete summon report; inspect {output}")
         if time.monotonic() >= deadline:
-            state = "incomplete JSON" if incomplete else "no report"
+            state = ("incomplete JSON" if incomplete else "no report" if not report.exists()
+                     else "missing generated world report or save files")
             raise RuntimeError(f"Timed out waiting for summon audit ({state}); inspect {output}")
         time.sleep(0.25)
 
@@ -197,7 +198,8 @@ def main():
             stderr=errors, text=True)
         try:
             result = wait_for_report(process, report, root / "server.log", args.timeout,
-                                     world_report=world_report, require_startup=args.generate_world)
+                                     world_report=world_report,
+                                     required_saves=(world, world.with_suffix(".twld")) if args.generate_world else ())
             validate_scope(result, args.scope)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.

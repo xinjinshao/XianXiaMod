@@ -37,18 +37,15 @@ public partial class SummonAuditSystem : ModSystem
         public Terraria.Net.RemoteAddress GetRemoteAddress() => new Terraria.Net.TcpAddress(System.Net.IPAddress.Loopback, 0);
     }
     private bool attempted;
-    private bool reloadAuditPending;
     public override void OnWorldLoad()
     {
         attempted = false;
-        reloadAuditPending = Main.dedServ && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD") == "1";
         RunOnce();
     }
 
-    public override void PostUpdateWorld()
+    public override void PostWorldLoad()
     {
-        if (!reloadAuditPending) return;
-        reloadAuditPending = false;
+        if (!Main.dedServ || Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD") != "1") return;
         WriteWorldAudit("reloaded-world-audit.json");
     }
 
