@@ -9,6 +9,8 @@ int count=0;void Check(bool ok,string message){count++;if(!ok)throw new Exceptio
 var system=ModContent.GetInstance<SpiritTideSystem>();
 void Start(){Main.netMode=2;Main.dayTime=true;system.OnWorldLoad();Main.dayTime=false;system.PostUpdateWorld();}
 Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk starts three-wave event");
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Started" && ChatHelper.LastArgs.SequenceEqual(new object[] {12}),
+ "Dusk announcement sends the first wave target.");
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
 var protectedPool=new Dictionary<int,float>{{0,1}};hook.EditSpawnPool(protectedPool,new NPCSpawnInfo{PlayerInTown=true});Check(protectedPool.ContainsKey(0),"Town spawn pool preserved");
 void Kill(){var n=new NPC();var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);h.OnKill(n);}
@@ -43,7 +45,11 @@ Import(receiver,received,Packet(false,0,0,0,0));Check(Export(receiver,received).
 int before=SpiritTideSystem.Kills;foreach(var n in new[]{new NPC{SpawnedFromStatue=true},new NPC{Center=new(0,2000)},new NPC{type=99}}){var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);}hook.OnSpawn(new NPC(),new OtherSource());hook.OnKill(new NPC());Check(SpiritTideSystem.Kills==before,"Statues underground unrelated and artificial enemies excluded");
 Kill();Check(SpiritTideSystem.Kills==1,"Each tagged death credited once");
 for(int i=1;i<12;i++)Kill();Check(SpiritTideSystem.Wave==2&&SpiritTideSystem.Kills==0&&SpiritTideSystem.RequiredKills==18,"Wave two transition");
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {2,18}),
+ "Wave two announcement sends the new wave and its target.");
 for(int i=0;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {3,24}),
+ "Wave three announcement sends the new wave and its target.");
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==0,"Saved wave progress restored");
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
 Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==0,"Clients cannot progress event");Main.netMode=2;
@@ -81,6 +87,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","spirit-tide",culture+".hjson")));
  var mod=guide.RootElement.GetProperty("Mods").GetProperty("XianXia");
  foreach(var text in mod.GetProperty("SpiritTide").EnumerateObject())Terraria.Localization.Language.Text["Mods.XianXia.SpiritTide."+text.Name]=text.Value.GetString();
+ string start = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Started",12);
+ string advance = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.WaveAdvanced",2,18);
+ Check(start.Contains("12") && advance.Contains("2") && advance.Contains("18")
+  && !start.Contains("{") && !advance.Contains("{"),"Both languages render the wave announcement parameters.");
  Terraria.Localization.Language.Text["Mods.XianXia.Items.SpiritTidePearl.DisplayName"]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
  using var realms=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","cultivation-status",culture+".hjson")));
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();

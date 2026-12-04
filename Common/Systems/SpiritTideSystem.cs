@@ -76,10 +76,10 @@ public class SpiritTideSystem : ModSystem
         Apply(active,wave,kills);
         syncedRewardPending = !active && wave == PendingRewardWave && kills == 0;
     }
-    private static void Announce(string key)
+    private static void Announce(string key, params object[] args)
     {
-        if(Main.netMode==NetmodeID.Server) ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Mods.XianXia.SpiritTide."+key),new Color(120,245,220));
-        else Main.NewText(Language.GetTextValue("Mods.XianXia.SpiritTide."+key),120,245,220);
+        if(Main.netMode==NetmodeID.Server) ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Mods.XianXia.SpiritTide."+key,args),new Color(120,245,220));
+        else Main.NewText(Language.GetTextValue("Mods.XianXia.SpiritTide."+key,args),120,245,220);
     }
     private void Sync()
     {
@@ -104,7 +104,7 @@ public class SpiritTideSystem : ModSystem
             bool eligible=false,boss=false;
             foreach(var player in Main.ActivePlayers) if(!player.dead&&player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage>=Players.CultivationStage.Foundation) eligible=true;
             foreach(var npc in Main.ActiveNPCs) if(npc.boss) boss=true;
-            if(eligible&&!boss&&Main.rand.NextBool(StartChance)) { RunId++;Active=true;Wave=1;Kills=0;Announce("Started");Sync(); }
+            if(eligible&&!boss&&Main.rand.NextBool(StartChance)) { RunId++;Active=true;Wave=1;Kills=0;Announce("Started",RequiredKills);Sync(); }
         }
         wasDay=Main.dayTime;
         if(Active&&Main.dayTime) { Active=false;Wave=Kills=0;Announce("DawnEnded");Sync(); }
@@ -117,7 +117,7 @@ public class SpiritTideSystem : ModSystem
         if(++Kills>=RequiredKills)
         {
             Kills=0;
-            if(Wave<3) { Wave++;Announce("WaveAdvanced"); }
+            if(Wave<3) { Wave++;Announce("WaveAdvanced",Wave,RequiredKills); }
             else
             {
                 Active=false;Wave=0;
