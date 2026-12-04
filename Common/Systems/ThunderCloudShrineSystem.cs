@@ -55,8 +55,7 @@ public class ThunderCloudShrineSystem : ModSystem
         for (int x = area.Left - 2; x < area.Right + 2; x++) for (int y = area.Top - 2; y < area.Bottom + 2; y++) {
             Tile tile = Main.tile[x,y];
             // Only our own clouds may be excavated, even if a native sky structure was not reserved.
-            if (tile.LiquidAmount > 0 || tile.WallType != WallID.None || tile.HasActuator
-                || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire || (tile.HasTile && tile.TileType != cloud)) return false;
+            if (tile.LiquidAmount > 0 || tile.WallType != WallID.None || WorldGenerationProtection.HasInfrastructure(tile) || (tile.HasTile && tile.TileType != cloud)) return false;
             if (area.Contains(x,y) && tile.HasTile) existingClouds++;
         }
         if (existingClouds < 20) return false;

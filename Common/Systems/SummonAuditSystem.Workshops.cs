@@ -27,6 +27,9 @@ public partial class SummonAuditSystem {
             check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()) && obstacle.TileType == TileID.Containers,"native workshop preserves artificial objects"); obstacle.HasTile = false;
             obstacle.LiquidAmount = 1; try { check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()),"native workshop refuses liquid"); } finally { obstacle.LiquidAmount = 0; }
             obstacle.RedWire = true; try { check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()),"native workshop refuses wire"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !FurnaceWorkshopSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native Workshops rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood; try { check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()),"native workshop preserves housing walls"); } finally { obstacle.WallType = 0; }
             check(!FurnaceWorkshopSystem.TryBuild(new Rectangle(-1,100,35,17),new StructureMap()),"native workshop rejects malformed bounds");
             var map = new StructureMap(); check(FurnaceWorkshopSystem.TryBuild(area,map),"native workshop builds dry natural room"); int slag = 0, furnace = 0, anvil = 0; bool clear = true;

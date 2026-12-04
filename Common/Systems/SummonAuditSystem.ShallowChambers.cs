@@ -52,6 +52,9 @@ public partial class SummonAuditSystem
             try { check(!ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()),"native shallow chamber refuses liquid"); } finally { obstacle.LiquidAmount = 0; }
             obstacle.RedWire = true;
             try { check(!ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()),"native shallow chamber refuses wiring"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native ShallowChambers rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.HasActuator = true;
             try { check(!ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()),"native shallow chamber refuses actuators"); } finally { obstacle.HasActuator = false; }
             obstacle.WallType = WallID.Wood;

@@ -118,7 +118,7 @@ public class SectRuinPathSystem : ModSystem
         if (!structures.CanPlace(area,allowed,2)) return false;
         for (int x = area.Left - 2; x < area.Right + 2; x++) for (int y = area.Top - 2; y < area.Bottom + 2; y++) {
             Tile tile = Main.tile[x,y];
-            if (tile.LiquidAmount > 0 || Main.wallHouse[tile.WallType] || tile.HasActuator || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire
+            if (tile.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
         return true;

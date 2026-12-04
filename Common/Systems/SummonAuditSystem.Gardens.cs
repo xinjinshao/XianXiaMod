@@ -39,6 +39,9 @@ public partial class SummonAuditSystem
             try { check(!GreenwoodGardenSystem.TryBuild(area,new StructureMap()),"native garden refuses nearby water outside immediate framing buffer"); } finally { nearbyWater.LiquidAmount = 0; }
             obstacle.RedWire = true;
             try { check(!GreenwoodGardenSystem.TryBuild(area,new StructureMap()),"native garden refuses wiring"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !GreenwoodGardenSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native Gardens rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!GreenwoodGardenSystem.TryBuild(area,new StructureMap()),"native garden refuses housing walls"); } finally { obstacle.WallType = 0; }
             check(!GreenwoodGardenSystem.TryBuild(new Rectangle(-1,30,31,13),new StructureMap()),"native garden rejects invalid bounds");

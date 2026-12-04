@@ -34,6 +34,9 @@ public partial class SummonAuditSystem
             try { check(!SectRuinHallSystem.TryBuild(area, new StructureMap()), "native hall refuses liquid"); } finally { obstacle.LiquidAmount = 0; }
             obstacle.RedWire = true;
             try { check(!SectRuinHallSystem.TryBuild(area, new StructureMap()), "native hall refuses wiring"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !SectRuinHallSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native Halls rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!SectRuinHallSystem.TryBuild(area, new StructureMap()), "native hall refuses housing walls"); } finally { obstacle.WallType = 0; }
             check(!SectRuinHallSystem.TryBuild(new Rectangle(-1,30,41,19), new StructureMap()), "native hall rejects out of world geometry");

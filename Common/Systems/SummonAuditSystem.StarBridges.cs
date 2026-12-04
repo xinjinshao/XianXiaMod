@@ -43,6 +43,9 @@ public partial class SummonAuditSystem
             try { check(!StarAbyssBridgeSystem.TryBuild(area,new StructureMap()),"native star bridge refuses wiring"); } finally { obstacle.YellowWire = false; }
             obstacle.HasActuator = true;
             try { check(!StarAbyssBridgeSystem.TryBuild(area,new StructureMap()),"native star bridge refuses actuators"); } finally { obstacle.HasActuator = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !StarAbyssBridgeSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native StarBridges rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!StarAbyssBridgeSystem.TryBuild(area,new StructureMap()),"native star bridge preserves housing walls"); } finally { obstacle.WallType = WallID.None; }
             check(!StarAbyssBridgeSystem.TryBuild(new Rectangle(-1,30,45,27),new StructureMap()),"native star bridge rejects invalid bounds");

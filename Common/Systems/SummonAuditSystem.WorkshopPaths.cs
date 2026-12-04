@@ -24,6 +24,9 @@ public partial class SummonAuditSystem {
             config.EnableWorldGeneration=false;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native disabled generation never excavates workshop path");config.EnableWorldGeneration=true;
             Main.netMode=NetmodeID.MultiplayerClient;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native client never excavates workshop path");Main.netMode=NetmodeID.Server;
             Tile obstacle=Main.tile[room.Right+2,floor-2];obstacle.RedWire=true;try{check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path preserves wired route");}finally{obstacle.RedWire=false;}
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !FurnaceWorkshopPathSystem.TryConnect(room,map,out _) && obstacle.IsActuated, "native WorkshopPaths rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.LiquidAmount=1;try{check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path refuses liquid route");}finally{obstacle.LiquidAmount=0;}
             var protectedMap=new StructureMap();protectedMap.AddProtectedStructure(new Rectangle(room.Right+2,floor-4,2,4),2);check(!FurnaceWorkshopPathSystem.TryConnect(room,protectedMap,out _),"native workshop path preserves unrelated structure reservation");
             check(FurnaceWorkshopPathSystem.TryConnect(room,map,out Rectangle path)&&path.Width>=5&&path.Width<=40&&path.Height==6,"native workshop path connects within bounded excavation");

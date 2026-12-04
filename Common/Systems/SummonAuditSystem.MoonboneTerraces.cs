@@ -43,6 +43,9 @@ public partial class SummonAuditSystem
             try { check(!MoonboneTerraceSystem.TryBuild(area,new StructureMap()),"native moonbone terrace refuses wiring"); } finally { obstacle.BlueWire = false; }
             obstacle.HasActuator = true;
             try { check(!MoonboneTerraceSystem.TryBuild(area,new StructureMap()),"native moonbone terrace refuses actuators"); } finally { obstacle.HasActuator = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !MoonboneTerraceSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native MoonboneTerraces rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!MoonboneTerraceSystem.TryBuild(area,new StructureMap()),"native moonbone terrace preserves housing walls"); } finally { obstacle.WallType = WallID.None; }
             check(!MoonboneTerraceSystem.TryBuild(new Rectangle(-1,30,47,23),new StructureMap()),"native moonbone terrace rejects invalid bounds");

@@ -69,6 +69,9 @@ public partial class SummonAuditSystem
             try { check(!SectRuinPathSystem.TryConnect(hall,leftBlocked,out _), "native path refuses wet approach"); } finally { obstacle.LiquidAmount = 0; }
             obstacle.RedWire = true;
             try { check(!SectRuinPathSystem.TryConnect(hall,leftBlocked,out _), "native path refuses wired approach"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !SectRuinPathSystem.TryConnect(hall,leftBlocked,out _) && obstacle.IsActuated, "native Paths rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!SectRuinPathSystem.TryConnect(hall,leftBlocked,out _), "native path refuses housing wall approach"); } finally { obstacle.WallType = 0; }
             obstacle.TileType = TileID.Containers;

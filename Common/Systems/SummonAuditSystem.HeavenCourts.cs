@@ -43,6 +43,9 @@ public partial class SummonAuditSystem
             try { check(!FallenHeavenCourtSystem.TryBuild(area,new StructureMap()),"native heaven court refuses wiring"); } finally { obstacle.BlueWire = false; }
             obstacle.HasActuator = true;
             try { check(!FallenHeavenCourtSystem.TryBuild(area,new StructureMap()),"native heaven court refuses actuators"); } finally { obstacle.HasActuator = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !FallenHeavenCourtSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native HeavenCourts rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.WallType = WallID.Wood;
             try { check(!FallenHeavenCourtSystem.TryBuild(area,new StructureMap()),"native heaven court preserves housing walls"); } finally { obstacle.WallType = WallID.None; }
             check(!FallenHeavenCourtSystem.TryBuild(new Rectangle(-1,30,49,23),new StructureMap()),"native heaven court rejects invalid bounds");

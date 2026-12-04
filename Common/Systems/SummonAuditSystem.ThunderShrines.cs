@@ -52,6 +52,9 @@ public partial class SummonAuditSystem
             try { check(!ThunderCloudShrineSystem.TryBuild(area,new StructureMap()),"native shrine refuses liquid"); } finally { obstacle.LiquidAmount = 0; }
             obstacle.RedWire = true;
             try { check(!ThunderCloudShrineSystem.TryBuild(area,new StructureMap()),"native shrine refuses wires"); } finally { obstacle.RedWire = false; }
+            obstacle.IsActuated = true;
+            try { check(!obstacle.HasActuator && !ThunderCloudShrineSystem.TryBuild(area,new StructureMap()) && obstacle.IsActuated, "native ThunderShrines rejects actuated cells without an actuator"); }
+            finally { obstacle.IsActuated = false; }
             obstacle.HasActuator = true;
             try { check(!ThunderCloudShrineSystem.TryBuild(area,new StructureMap()),"native shrine refuses actuators"); } finally { obstacle.HasActuator = false; }
             obstacle.WallType = WallID.Wood;

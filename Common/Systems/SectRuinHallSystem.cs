@@ -143,7 +143,7 @@ public class SectRuinHallSystem : ModSystem
             Tile tile = Main.tile[x, y];
             reason = tile.LiquidAmount > 0 ? "liquid" : "occupied terrain wall or wiring";
             if (tile.LiquidAmount > 0 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))
-                || Main.wallHouse[tile.WallType] || tile.HasActuator || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire) return false;
+                || WorldGenerationProtection.HasInfrastructure(tile)) return false;
         }
         return true;
     }
