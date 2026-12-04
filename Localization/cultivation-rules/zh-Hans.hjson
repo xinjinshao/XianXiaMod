@@ -2,6 +2,7 @@ Mods: {
     XianXia: {
         Progression: {
             BossSummonFailed: "召唤未完成，材料未消耗。请检查地点、时辰、修为、前置讨伐与 Boss 是否已存在。"
+            BossSummonCapacity: "当前活动生物过多，无法召唤首领。召唤物已保留。"
             TribulationUnfinished: "先完成当前境界的天劫，再继续突破。失败后可使用天劫训练令重试。"
             BreakthroughRequiresHardmode: "先击败血肉墙，进入困难模式后再继续推进。"
             BreakthroughRequiresPlantera: "先击败世纪之花，再继续推进。"

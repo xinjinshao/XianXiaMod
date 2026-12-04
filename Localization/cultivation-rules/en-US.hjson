@@ -2,6 +2,7 @@ Mods: {
     XianXia: {
         Progression: {
             BossSummonFailed: "Summoning failed; no material was consumed. Check your location, time, realm, prerequisites, and whether the boss is already present."
+            BossSummonCapacity: "Too many creatures are active to summon this boss. Your summoning item was kept."
             TribulationUnfinished: "Complete your current realm's tribulation before advancing. Use a Tribulation Training Token to retry a failed trial."
             BreakthroughRequiresHardmode: "Defeat the Wall of Flesh and enter Hardmode before proceeding."
             BreakthroughRequiresPlantera: "Defeat Plantera before proceeding."

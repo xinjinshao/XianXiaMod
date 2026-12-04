@@ -10,10 +10,24 @@ namespace XianXia.Common.Systems;
 
 public static class BossSummonTransactions
 {
-    public static bool TrySummon(Player player, CultivationBossSummonItem summon)
+    public static bool TrySummon(Player player, CultivationBossSummonItem summon) => TrySummon(player, summon, out _);
+
+    private static bool TrySummon(Player player, CultivationBossSummonItem summon, out string failure)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
-            || NPC.AnyNPCs(summon.BossType) || !CombinedHooks.CanUseItem(player, summon.Item)) return false;
+        failure = "BossSummonFailed";
+        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed)
+            return false;
+        if (NPC.AnyNPCs(summon.BossType))
+        {
+            failure = "BossAlreadyPresent";
+            return false;
+        }
+        if (!CombinedHooks.CanUseItem(player, summon.Item)) return false;
+        if (Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active) < 0)
+        {
+            failure = "BossSummonCapacity";
+            return false;
+        }
         NPC.SpawnOnPlayer(player.whoAmI, summon.BossType);
         // SpawnOnPlayer can fail when all NPC slots are occupied. A failed
         // spawn must not consume the item even if its eligibility check passed.
@@ -30,8 +44,7 @@ public static class BossSummonTransactions
         if (item.type != type || item.stack <= 0
             || item.ModItem is not CultivationBossSummonItem summon) return;
         state.BossSummonCooldown = Math.Max(20, item.useTime);
-        bool bossPresent = NPC.AnyNPCs(summon.BossType);
-        bool spawned = !bossPresent && TrySummon(player, summon);
+        bool spawned = TrySummon(player, summon, out string failure);
         if (spawned && item.consumable)
         {
             item.stack--;
@@ -42,8 +55,7 @@ public static class BossSummonTransactions
         {
             var reply = summon.Mod.GetPacket();
             reply.Write((byte)7);
-            NetworkText.FromKey(bossPresent ? "Mods.XianXia.Progression.BossAlreadyPresent"
-                : "Mods.XianXia.Progression.BossSummonFailed").Serialize(reply);
+            NetworkText.FromKey("Mods.XianXia.Progression." + failure).Serialize(reply);
             reply.Send(player.whoAmI);
         }
     }

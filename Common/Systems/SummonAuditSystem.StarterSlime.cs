@@ -154,6 +154,26 @@ public partial class SummonAuditSystem
                 incense.Mod.HandlePacket(reader, sender.whoAmI);
             }
 
+            using var probe = incense.Mod.GetPacket();
+            int messageOffset = (int)probe.BaseStream.Position;
+            var beforeCapacity = (NPC[])Main.npc.Clone();
+            try
+            {
+                for (int i = 0; i < Main.maxNPCs; i++)
+                    Main.npc[i] = new NPC { active = true, type = NPCID.BlueSlime };
+                DeliverSummon(actor, incenseSlot);
+                check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
+                    && !NPC.AnyNPCs(bossType), "native full NPC capacity keeps the incense and creates no boss");
+                var reply = socket.Sent.Single(packet => packet.Length > messageOffset && packet[messageOffset] == 7);
+                using var capacity = new BinaryReader(new MemoryStream(reply[(messageOffset + 1)..]));
+                check(NetworkText.Deserialize(capacity).ToString() == Language.GetTextValue("Mods.XianXia.Progression.BossSummonCapacity"),
+                    "native full NPC capacity sends the specific localized refusal");
+            }
+            finally
+            {
+                beforeCapacity.CopyTo(Main.npc, 0);
+            }
+            cultivation.BossSummonCooldown = 0;
             DeliverSummon(actor, incenseSlot);
             check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native crafted incense summons one first wyrm and is consumed by the server");
@@ -167,8 +187,6 @@ public partial class SummonAuditSystem
             var otherCultivation = other.GetModPlayer<XianXiaPlayer>();
             check(otherCultivation.TryInitializeNetwork(otherCultivation.CaptureSnapshot()),
                 "native competing requester has its own initialized server player");
-            using var probe = incense.Mod.GetPacket();
-            int messageOffset = (int)probe.BaseStream.Position;
             int firstPacketsBefore = socket.Sent.Count;
             DeliverSummon(other, 0);
             check(other.inventory[0].type == incenseType && other.inventory[0].stack == 1 && actor.inventory[incenseSlot].IsAir
