@@ -20,19 +20,30 @@ public static class FollowupCommissions
         "FallenHeavenMessenger" => new("fallen_heaven_messenger_tablet", "fallen_heaven_messenger_core", CultivationStage.Tribulation, "old_heaven_dao_core", 30, new[] { (ModContent.ItemType<HeavenDaoFragment>(), 8), (ModContent.ItemType<QiRecoveryPill>(), 6) }),
         _ => null,
     };
-    private static bool Eligible(Player player, Entry entry) =>
-        player.GetModPlayer<XianXiaPlayer>().cultivationStage >= entry.Stage
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering
-        && CultivationRules.GetWorldFailure(entry.Stage, Main.hardMode, NPC.downedPlantBoss,
-            NPC.downedGolemBoss, NPC.downedMoonlord).Length == 0
-        && DownedBossSystem.DownedBosses.Contains(entry.Boss);
+    private static NetworkText Blocker(Player player, Entry entry)
+    {
+        var stage = player.GetModPlayer<XianXiaPlayer>().cultivationStage;
+        if (stage > CultivationStage.DaoSevering) return NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
+        if (stage < entry.Stage) return NetworkText.FromKey("Mods.XianXia.FollowupCommissions.Feedback.NeedRealm",
+            NetworkText.FromKey("Mods.XianXia.CultivationStatus.Realms." + entry.Stage));
+
+        string worldFailure = CultivationRules.GetWorldFailure(entry.Stage, Main.hardMode, NPC.downedPlantBoss,
+            NPC.downedGolemBoss, NPC.downedMoonlord);
+        if (worldFailure.Length != 0) return NetworkText.FromKey("Mods.XianXia.Progression." + worldFailure);
+        return DownedBossSystem.DownedBosses.Contains(entry.Boss) ? null
+            : NetworkText.FromKey("Mods.XianXia.FollowupCommissions.Feedback.NeedBoss",
+                NetworkText.FromKey("Mods.XianXia.Progression.TrialNames." + entry.Boss));
+    }
+
+    private static NetworkText Locked(string key, NetworkText reason) => NetworkText.FromKey(
+        "Mods.XianXia.FollowupCommissions.Feedback.Blocked", NetworkText.FromKey(key + "Locked"), reason);
     public static string ReadyGuidance(Player player)
     {
         if (player == null || !player.active || player.dead) return "";
         foreach (string npc in new[] { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver", "ArchiveScrollSpirit", "FallenHeavenMessenger" }) {
             Entry entry = Find(npc);
             if (DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)
-                && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id) && Eligible(player, entry))
+                && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id) && Blocker(player, entry) == null)
                 return Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{npc}.Ready");
         }
         return "";
@@ -40,10 +51,11 @@ public static class FollowupCommissions
     public static string Hint(string npc, Player player)
     {
         Entry entry = Find(npc);
-        if (entry == null || !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)) return "";
-        string status = DownedBossSystem.ClaimedCommissions.Contains(entry.Id) ? "Completed"
-            : Eligible(player, entry) ? "Ready" : "Locked";
-        return "\n\n" + Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{npc}.{status}");
+        if (entry == null || player == null || !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)) return "";
+        string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
+        if (DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) return "\n\n" + Language.GetTextValue(key + "Completed");
+        NetworkText reason = Blocker(player, entry);
+        return "\n\n" + (reason == null ? Language.GetTextValue(key + "Ready") : Locked(key, reason).ToString());
     }
     public static bool TryClaim(Player player, NPC npc, string npcName, out NetworkText response)
     {
@@ -60,9 +72,10 @@ public static class FollowupCommissions
         {
             response = NetworkText.FromKey(key + "Completed"); return false;
         }
-        if (!Eligible(player, entry))
+        NetworkText reason = Blocker(player, entry);
+        if (reason != null)
         {
-            response = NetworkText.FromKey(key + "Locked"); return false;
+            response = Locked(key, reason); return false;
         }
         if (!CommissionRewards.HasCapacity(entry.Rewards.Length)) {
             response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy"); return false;

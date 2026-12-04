@@ -2,6 +2,11 @@
   "Mods": {
     "XianXia": {
       "FollowupCommissions": {
+        "Feedback": {
+          "Blocked": "{0}\nNext requirement: {1}",
+          "NeedRealm": "Reach the {0} realm.",
+          "NeedBoss": "Defeat {0}."
+        },
         "HerbSectApprentice": {
           "Locked": "Follow-up \"Garden Renewal\": the first commission is complete. Requires Nascent Soul, Hardmode, Plantera and Greenwood Medicine King Echo defeated. Return to the Commission button for 5 Qi Recovery Pills and 3 Wind Step Pills and 12 shared reputation; no material cost.",
           "Ready": "Follow-up \"Garden Renewal\" is ready! Click Commission for 5 Qi Recovery Pills and 3 Wind Step Pills and 12 shared reputation, once per world.",

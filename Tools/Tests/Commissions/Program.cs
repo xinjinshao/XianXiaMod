@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -19,6 +20,19 @@ void Prepare(int index,bool prior=true){foreach(var item in Main.item)item.activ
 foreach(string lang in new[]{"en-US","zh-Hans"}){
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(args[0],"Localization/followup-commissions",lang+".hjson")));
  foreach(var npc in json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FollowupCommissions").EnumerateObject())foreach(var key in npc.Value.EnumerateObject())Language.Texts["Mods.XianXia.FollowupCommissions."+npc.Name+"."+key.Name]=key.Value.GetString();
+ using var status = JsonDocument.Parse(File.ReadAllText(Path.Combine(args[0], "Localization/cultivation-status", lang + ".hjson")));
+ foreach (var realm in status.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").EnumerateObject())
+  Language.Texts["Mods.XianXia.CultivationStatus.Realms." + realm.Name] = realm.Value.GetString();
+ string progression = File.ReadAllText(Path.Combine(args[0], "Localization/cultivation-rules", lang + ".hjson"));
+ foreach (string gate in new[] { "Hardmode", "Plantera", "Golem", "MoonLord" })
+  LoadProgression("", "BreakthroughRequires" + gate);
+ foreach (var entry in entries) LoadProgression("TrialNames.", entry.Boss);
+ void LoadProgression(string group, string key)
+ {
+  var match = Regex.Match(progression, @"(?m)^\s*" + Regex.Escape(key) + @":\s*""([^""]+)""");
+  if (!match.Success) throw new Exception("Missing progression localization for " + key);
+  Language.Texts["Mods.XianXia.Progression." + group + key] = match.Groups[1].Value;
+ }
  for(int i=0;i<entries.Length;i++){
   var entry=entries[i];Prepare(i,false);Check(!entry.Town.GetChat().Contains("FollowupCommissions"),"No followup hint before first quest");var primary=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)&&!DownedBossSystem.ClaimedCommissions.Contains(entry.Id)&&Main.LocalPlayer.Rewards.Count==2,"Actual NPC first click preserves legacy reward only");
   Main.LocalPlayer.Rewards.Clear();int before=DownedBossSystem.SectReputation;Check(entry.Town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Ready")),"Actual GetChat includes localized ready hint");
@@ -29,13 +43,29 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
   Check(entry.Town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Completed")),"Actual GetChat changes to completion state");
   var tag=new TagCompound();world.SaveWorldData(tag);world.ClearWorld();world.LoadWorldData(tag);Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Id)&&DownedBossSystem.SectReputation==before+entry.Reputation,"Save/reload preserves once-only progress and recomputed reputation");
   Check(entry.Town.ClaimCommissionOnServer(Main.LocalPlayer).Key.EndsWith(".Completed")&&Main.LocalPlayer.Rewards.Count==2,"Reload cannot reissue supplies");
+  const string feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
+  const string worldGate = "Mods.XianXia.Progression.BreakthroughRequires";
+  void VerifyBlocker(Action apply, string key)
+  {
+   Prepare(i); apply();
+   int reputation = DownedBossSystem.SectReputation;
+   var blocked = entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
+   var reason = (NetworkText)blocked.Args[1];
+   Check(blocked.Key == feedback + "Blocked" && reason.Key == key && !blocked.ToString().Contains("Mods.XianXia.")
+    && entry.Town.GetChat().Contains(reason.ToString()), "Chat and claim agree on the localized first unmet requirement");
+   Check(Main.LocalPlayer.Rewards.Count == 0 && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
+    "Specific blocker feedback cannot mutate commission rewards or progress");
+  }
+  VerifyBlocker(() => { Main.LocalPlayer.State.cultivationStage = CultivationStage.None; Main.hardMode = false; }, feedback + "NeedRealm");
+  VerifyBlocker(() => { Main.hardMode = false; NPC.downedPlantBoss = false; }, worldGate + "Hardmode");
+  VerifyBlocker(() => { NPC.downedPlantBoss = false; DownedBossSystem.DownedBosses.Remove(entry.Boss); }, worldGate + "Plantera");
+  VerifyBlocker(() => DownedBossSystem.DownedBosses.Remove(entry.Boss), feedback + "NeedBoss");
+  if (entry.Stage >= CultivationStage.SpiritSevering) VerifyBlocker(() => NPC.downedGolemBoss = false, worldGate + "Golem");
+  if (entry.Stage >= CultivationStage.Tribulation) VerifyBlocker(() => NPC.downedMoonlord = false, worldGate + "MoonLord");
  }
 }
 for(int i=0;i<entries.Length;i++){
  var entry=entries[i];
- foreach(Action blocker in new Action[]{()=>Main.LocalPlayer.State.cultivationStage=(CultivationStage)((int)entry.Stage-1),()=>Main.hardMode=false,()=>NPC.downedPlantBoss=false,()=>DownedBossSystem.DownedBosses.Remove(entry.Boss)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Locked")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before&&!DownedBossSystem.ClaimedCommissions.Contains(entry.Id),"Realm/world/boss rejection leaves progress and rewards unchanged");Check(entry.Town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Locked")),"Actual chat explains locked followup");}
- if(entry.Stage>=CultivationStage.SpiritSevering){Prepare(i);NPC.downedGolemBoss=false;Check(entry.Town.ClaimCommissionOnServer(Main.LocalPlayer).Key.EndsWith(".Locked"),"Golem gate retained");}
- if(entry.Stage>=CultivationStage.Tribulation){Prepare(i);NPC.downedMoonlord=false;Check(entry.Town.ClaimCommissionOnServer(Main.LocalPlayer).Key.EndsWith(".Locked"),"Moon Lord gate retained");}
  foreach(Action blocker in new Action[]{()=>Main.netMode=1,()=>Main.LocalPlayer.active=false,()=>Main.LocalPlayer.dead=true,()=>Main.LocalPlayer.noItems=true,()=>Main.LocalPlayer.CCed=true,()=>entry.Town.NPC.active=false,()=>Main.LocalPlayer.talkNPC=-1,()=>Main.LocalPlayer.Center=new(601,0)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Unavailable")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before,"Invalid requester/context cannot claim");}
  Prepare(i);Main.netMode=1;ModPacket.Sent.Clear();string shop="";entry.Town.OnChatButtonClicked(false,ref shop);Check(ModPacket.Sent.Count==1&&ModPacket.Sent[0].SequenceEqual(new byte[]{1,(byte)i,0})&&Main.LocalPlayer.Rewards.Count==0&&!DownedBossSystem.ClaimedCommissions.Contains(entry.Id),"Actual client button sends existing request without local reward");
  Prepare(i);Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,"WrongNPC",out _),"Unknown or mismatched NPC rejected");DownedBossSystem.ClaimedCommissions.Clear();Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,entry.Town.Name,out _),"Prior completion is mandatory");
