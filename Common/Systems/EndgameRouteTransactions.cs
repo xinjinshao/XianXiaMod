@@ -73,12 +73,16 @@ public static class EndgameRouteTransactions
     public static void Handle(Player player, int slot, int type, byte route, uint requestId = 0)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
-            || slot < 0 || slot >= Math.Min(58, player.inventory.Length) || slot != player.selectedItem
+            || slot < 0 || slot >= Math.Min(58, player.inventory.Length) || (requestId == 0 && slot != player.selectedItem)
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || route < 1 || route > 3) return;
         if (!player.GetModPlayer<InscriptionPlayer>().BeginTransaction()) return;
         Item item = player.inventory[slot];
-        if (item.type != type || type != ModContent.ItemType<RouteMaterial>() || item.stack <= 0) return;
+        if (slot != player.selectedItem || item == null || item.type != type || type != ModContent.ItemType<RouteMaterial>() || item.stack <= 0)
+        {
+            if (requestId != 0) Reject(player.whoAmI, requestId, "Mods.XianXia.Routes.MaterialChanged");
+            return;
+        }
         string result = RequirementFailure(player);
         if (result.Length == 0 && DownedBossSystem.TryChooseRoute((DownedBossSystem.EndgameRoute)route)) {
             item.stack--; if (item.stack == 0) item.TurnToAir();
@@ -87,6 +91,11 @@ public static class EndgameRouteTransactions
             return;
         }
         if (result.Length == 0) result = "Mods.XianXia.Routes.AlreadyChosen";
+        Reject(player.whoAmI, requestId, result);
+    }
+
+    private static void Reject(int player, uint requestId, string result)
+    {
         var reason = NetworkText.FromKey(result);
         if (Main.netMode == NetmodeID.Server && requestId != 0)
         {
@@ -94,9 +103,9 @@ public static class EndgameRouteTransactions
             packet.Write((byte)15);
             packet.Write(requestId);
             reason.Serialize(packet);
-            packet.Send(player.whoAmI);
+            packet.Send(player);
         }
-        else Reply(player.whoAmI, reason);
+        else Reply(player, reason);
     }
     private static void BroadcastChoice(DownedBossSystem.EndgameRoute route)
     {

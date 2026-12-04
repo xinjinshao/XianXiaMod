@@ -26,6 +26,7 @@ Mods: {
    AlreadyChosen: This world's route is already chosen and cannot be changed. No material consumed.
    Requirements: Requires the Tribulation realm and defeating the Old Heaven Dao Core. No material consumed.
    NeedAltar: Stand near a Dao Severing Altar. No material consumed.
+   MaterialChanged: The selected Route Material changed before confirmation. Hold one and reopen the route panel.
    Completed: "World ending completed: {0}. All players share this choice. Exclusive recipes unlocked."
    RebuildHeavenCondition: This world chose Rebuild Heaven and defeated the Old Heaven Dao Core
    SeverHeavenCondition: This world chose Sever Heaven and defeated the Old Heaven Dao Core

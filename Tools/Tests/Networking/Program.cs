@@ -849,6 +849,22 @@ Packet(256, writer => writer.Write(routeRejection.Data));
 Check(Game.Chat.Count == routeChatBefore + 1 && Game.Chat.Last() == "Mods.XianXia.Routes.NeedCore",
     "An authoritative rejection still reaches chat if there is no matching route panel.");
 Game.Chat.RemoveAt(routeChatBefore);
+foreach (bool changedSlot in new[] { false, true })
+{
+    SetupRoute();
+    if (changedSlot) Game.player[0].selectedItem = 1;
+    else Game.player[0].inventory[0].type = 201;
+    var material = Game.player[0].inventory[0];
+    int before = ModPacket.Sent.Count;
+    Packet(0, writer => { writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(43u); });
+    var changedMaterialReply = ModPacket.Sent.Skip(before).Single();
+    using var reader = new BinaryReader(new MemoryStream(changedMaterialReply.Data));
+    Check(changedMaterialReply.Recipient == 0 && reader.ReadByte() == 15 && reader.ReadUInt32() == 43
+        && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Routes.MaterialChanged"
+        && ReferenceEquals(Game.player[0].inventory[0], material) && material.stack == 1
+        && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+        "A changed route material or selected slot returns a correlated refusal without consuming anything.");
+}
 foreach(byte route in new byte[]{1,2,3}) {
  SetupRoute();int syncs=Terraria.NetMessage.WorldSends;ChooseRoute(route);
  Check((byte)DownedBossSystem.ChosenRoute==route && Game.player[0].inventory[0].IsAir,"Every valid route can be selected and spends exactly one real material.");

@@ -26,6 +26,7 @@ Mods: {
    AlreadyChosen: 本世界已选择终局路线，不能再次选择；未消耗材料。
    Requirements: 需要渡劫境并击败旧天道核心；未消耗材料。
    NeedAltar: 请站在斩道台附近；未消耗材料。
+   MaterialChanged: 确认前所选路线材料已变化。请手持路线材料重新打开面板。
    Completed: "本世界终局已完成：{0}。所有玩家共享此选择，专属配方已开放。"
    RebuildHeavenCondition: 本世界选择重铸天道且已击败旧天道核心
    SeverHeavenCondition: 本世界选择斩断天道且已击败旧天道核心
