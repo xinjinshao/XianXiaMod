@@ -23,6 +23,12 @@ class AuditWaitTests(unittest.TestCase):
             for name, (height, count) in world.EXPECTED.items()
         ])
         self.assertEqual(runner.validate_generated_world(report, 2), dict.fromkeys(world.STRUCTURES, 0))
+        self.assertEqual(runner.validate_generated_world(report, 2, require_gold_supplies=True),
+                         dict.fromkeys(world.STRUCTURES, 0))
+        empty_supplies = dict(report, GoldChestSupplies=[])
+        runner.validate_generated_world(empty_supplies, 2)
+        with self.assertRaisesRegex(ValueError, "Required underground gold chest supplies"):
+            runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
         for bad in ([{"X": 60, "Y": 500, "Stacks": [9]}], report["GoldChestSupplies"] * 2,
                     [{"X": x, "Y": 500, "Stacks": [4]} for x in range(16)]):
@@ -81,7 +87,8 @@ class AuditWaitTests(unittest.TestCase):
         for options, option_name in (
                 (["--world", "unused.wld", "--world-size", "3"], "--world-size"),
                 (["--generate-world", "--world-size", "4"], "--world-size"),
-                (["--world", "unused.wld", "--require-structure", "SectRuinPaths"], "--require-structure")):
+                (["--world", "unused.wld", "--require-structure", "SectRuinPaths"], "--require-structure"),
+                (["--world", "unused.wld", "--require-gold-supplies"], "--require-gold-supplies")):
             with self.subTest(options=options):
                 result = subprocess.run(base + options, capture_output=True, text=True)
                 self.assertEqual(result.returncode, 2)

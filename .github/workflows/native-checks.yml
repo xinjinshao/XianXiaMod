@@ -77,7 +77,7 @@ jobs:
             $requiredStructures = @()
             if ($env:WORLD_SIZE -eq '2' -and $seed -eq 20261021) { $requiredStructures = @('--require-structure', 'SectRuinPaths') }
             if ($env:WORLD_SIZE -eq '2' -and $seed -eq 20261006) { $requiredStructures = @('--require-structure', 'GreenwoodGardens') }
-            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 @requiredStructures
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @requiredStructures
             if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
           }
       - name: Preserve package and diagnostics

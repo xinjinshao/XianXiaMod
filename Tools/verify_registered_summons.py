@@ -91,13 +91,15 @@ def generation_settings(size, seed):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
 
 
-def validate_generated_world(report, size, required=()):
+def validate_generated_world(report, size, required=(), *, require_gold_supplies=False):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
     if actual != dimensions[size]:
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
     verify_objects(report)
     supplies = report["GoldChestSupplies"]
+    if require_gold_supplies and not supplies:
+        raise ValueError("Required underground gold chest supplies did not generate")
     if len(supplies) > max(1, actual[0] // 420):
         raise ValueError("Gold chest supply count exceeds the world limit")
     positions = set()
@@ -152,6 +154,8 @@ def main():
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")
+    parser.add_argument("--require-gold-supplies", action="store_true",
+                        help="Require at least one supplied underground gold chest in the generated world")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
@@ -161,6 +165,8 @@ def main():
         parser.error("--world-size requires --generate-world")
     if args.require_structure and not args.generate_world:
         parser.error("--require-structure requires --generate-world")
+    if args.require_gold_supplies and not args.generate_world:
+        parser.error("--require-gold-supplies requires --generate-world")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
     package = args.package.resolve(strict=True)
@@ -237,7 +243,8 @@ def main():
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
     if world_report is not None:
         generated = json.loads(world_report.read_text(encoding="utf-8"))
-        counts = validate_generated_world(generated, args.world_size or 1, args.require_structure)
+        counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
+                                          require_gold_supplies=args.require_gold_supplies)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         print(f"Generated underground gold chests with spirit supplies: {len(generated['GoldChestSupplies'])}")
         for path in (world, world.with_suffix(".twld")):
