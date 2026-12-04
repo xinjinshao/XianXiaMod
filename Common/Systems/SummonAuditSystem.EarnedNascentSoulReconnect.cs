@@ -99,6 +99,7 @@ public partial class SummonAuditSystem
                 && advanced.ClearedStages == expected.ClearedStages && advanced.Comprehension == expected.Comprehension,
                 "native Guardian fragment starts the Heaven Tablet trial and preserves all earlier completion rewards");
             AuditEarnedHeavenTabletTrial(check, state);
+            AuditEarnedSpiritSeveringReconnect(check, state);
         }
         finally
         {
