@@ -4,6 +4,7 @@ namespace Microsoft.Xna.Framework {
  public record struct Vector2(float X,float Y) { public Point ToTileCoordinates()=>new((int)X/16,(int)Y/16); }
 }
 namespace Terraria {
+ public static class Lang { public static string GetItemNameValue(int type)=>$"Item {type}"; }
  public static class Main {
   public static int netMode,maxTilesX=60,maxTilesY=60,buffScanAreaWidth=50,buffScanAreaHeight=50; public static ulong GameUpdateCount;
   public static bool hardMode; public static Tile[,] tile=new Tile[60,60];
@@ -83,10 +84,11 @@ namespace Terraria.ModLoader {
 namespace Terraria.Localization {
  public record LocalizedText(string Value);
  public static class Language {
-  public static string Activation, RecipeGate;
+  public static string Activation, RecipeGate, Materials;
   public static string GetTextValue(string key, params object[] args) => string.Format(key switch {
    "Mods.XianXia.ConstructionGuide.Activation" => Activation,
    "Mods.XianXia.ConstructionGuide.RecipeGate" => RecipeGate,
+   "Mods.XianXia.ConstructionGuide.Materials" => Materials,
    _ => throw new KeyNotFoundException(key)
   },args);
  }

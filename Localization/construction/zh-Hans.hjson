@@ -3,6 +3,7 @@
     "XianXia": {
       "ConstructionGuide": {
         "Activation": "从零建造此生态时，在附近放置至少{0}块。制作{1}批，每批{2}块。",
+        "Materials": "从零建造所需材料：{0}×{1}、{2}×{3}。",
         "RecipeGate": "制作条件：{0}"
       },
       "Items": {
