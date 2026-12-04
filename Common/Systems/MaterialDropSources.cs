@@ -7,6 +7,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 
@@ -17,10 +18,22 @@ public class MaterialDropSources : ModSystem
     private readonly Dictionary<int,List<MaterialDropSource>> sources = new();
     private Dictionary<int,CultivationFishingCrate[]> fishingSources;
     private CultivationFishingCrate[] registeredCrates;
+    private int[] spiritStoneVendors;
     private bool built;
     public override void OnWorldLoad() { sources.Clear(); built = false; }
     public override void OnWorldUnload() { sources.Clear(); built = false; }
-    public override void Unload() { sources.Clear(); built = false; fishingSources = null; registeredCrates = null; }
+    public override void Unload() { sources.Clear(); built = false; fishingSources = null; registeredCrates = null; spiritStoneVendors = null; }
+
+    internal IReadOnlyList<int> SpiritStoneVendors()
+    {
+        if (spiritStoneVendors != null) return spiritStoneVendors;
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        var townTypes = Mod.GetContent<CultivationTownNPC>().Select(npc => npc.Type).ToHashSet();
+        return spiritStoneVendors = NPCShopDatabase.AllShops.OfType<NPCShop>()
+            .Where(shop => townTypes.Contains(shop.NpcType) && shop.Name == "Shop"
+                && shop.Entries.Any(entry => !entry.Disabled && entry.Item.type == stone && !entry.Conditions.Any()))
+            .Select(shop => shop.NpcType).Distinct().OrderBy(type => type).ToArray();
+    }
     internal IReadOnlyList<CultivationFishingCrate> FishingForItem(int type)
     {
         registeredCrates ??= Mod.GetContent<CultivationFishingCrate>().ToArray();

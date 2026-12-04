@@ -28,6 +28,11 @@ public class MaterialSourceHelp : GlobalItem
             tooltips.Add(new TooltipLine(Mod, "UndergroundChestStoneSource",
                 Language.GetTextValue("Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
                     SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax)));
+            var vendors = catalog.SpiritStoneVendors();
+            if (vendors.Count > 0)
+                tooltips.Add(new TooltipLine(Mod, "ShopStoneSource",
+                    Language.GetTextValue("Mods.XianXia.MaterialSources.ShopStoneSource",
+                        string.Join(", ", vendors.Select(type => Lang.GetNPCNameValue(type))))));
             return;
         }
         foreach (var crate in fishing)

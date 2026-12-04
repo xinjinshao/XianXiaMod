@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -38,6 +39,11 @@ public partial class SummonAuditSystem
                 && catalog.FishingForItem(ItemID.DirtBlock).Count == 0,
                 "native fishing source catalog indexes all eight registered biome crates and skips unrelated items");
             check(catalog.FishingForItem(stone).SequenceEqual(crates), "native spirit stone sources include every registered cultivation crate");
+            var vendors = catalog.SpiritStoneVendors();
+            int[] expectedVendors = { ModContent.NPCType<HerbSectApprentice>(), ModContent.NPCType<WanderingArtificer>(),
+                ModContent.NPCType<TribulationObserver>(), ModContent.NPCType<ArchiveScrollSpirit>(), ModContent.NPCType<FallenHeavenMessenger>() };
+            check(vendors.Count == expectedVendors.Length && expectedVendors.All(vendors.Contains),
+                "native spirit stone source catalog finds the five unconditional registered town shops exactly once");
             var materials = mod.GetContent<ModItem>().Select(i => new Item(i.Type))
                 .Where(i => catalog.ForItem(i.type).Count > 0 || catalog.FishingForItem(i.type).Count > 0).ToArray();
             foreach (var item in materials) for (int flags = 0; flags < 16; flags++) {
@@ -48,7 +54,7 @@ public partial class SummonAuditSystem
                 help.ModifyTooltips(item,lines);
                 var fishing = catalog.FishingForItem(item.type);
                 bool stoneTooltip = item.type == stone;
-                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 2 : fishing.Count)
+                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 3 : fishing.Count)
                     && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 foreach (var source in sources) {
@@ -68,6 +74,9 @@ public partial class SummonAuditSystem
                     check(chest == Language.GetTextValue("Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
                         SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax) && chest.Contains("4–8"),
                         "native stone tooltip reports the world-generation chest range at every world stage");
+                    string shop = lines.Single(l => l.Name == "ShopStoneSource").Text;
+                    check(expectedVendors.All(type => shop.Contains(Lang.GetNPCNameValue(type))),
+                        "native stone tooltip shows the localized names of all registered sellers");
                     continue;
                 }
                 foreach (var crate in fishing)
