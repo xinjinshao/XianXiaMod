@@ -133,18 +133,27 @@ public partial class SummonAuditSystem
                     && Main.item.Take(Main.maxItems).Count(item => item.active && item.type == ItemID.DirtBlock) == Main.maxItems - 3
                     && Main.item.Take(3).All(item => !item.active),
                     "native tide completion queues all rewards without using partial capacity or replacing prior items");
+                system.OnWorldUnload();
+                Main.dayTime = true;
+                system.OnWorldLoad();
+                system.LoadWorldData(pending);
+                CheckSyncedGuidance("RewardPending");
+                system.PostUpdateWorld();
+                check(Main.item.Take(3).All(item => !item.active),
+                    "native first reward check after reload does not use partial capacity");
             }
             finally
             {
                 originalItems.CopyTo(Main.item, 0);
                 originalReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             }
-            system.OnWorldUnload();
-            Main.dayTime = true;
-            system.OnWorldLoad();
-            system.LoadWorldData(pending);
-            CheckSyncedGuidance("RewardPending");
+            for (int tick = 1; tick < SpiritTideSystem.RewardRetryTicks; tick++)
+                system.PostUpdateWorld();
+            check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
+                "native restored capacity waits through the last tick before the reward retry");
             system.PostUpdateWorld();
+            check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4,
+                "native reward retry delivers the four stacks on the scheduled tick");
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
