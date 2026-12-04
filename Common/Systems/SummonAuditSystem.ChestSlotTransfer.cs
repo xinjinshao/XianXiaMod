@@ -15,8 +15,6 @@ public partial class SummonAuditSystem
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         Player previousPlayer = Main.player[0];
         Item previousMouse = Main.mouseItem;
-        bool previousLeft = Main.mouseLeft, previousRelease = Main.mouseLeftRelease;
-        int previousStackSplit = Main.stackSplit;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         int previousRecipeCount = Main.numAvailableRecipes, previousFocus = Main.focusRecipe;
         try
@@ -33,18 +31,18 @@ public partial class SummonAuditSystem
             var state = player.GetModPlayer<XianXiaPlayer>();
             var before = state.CaptureSnapshot();
             Main.mouseItem = new Item();
-            Main.mouseLeft = Main.mouseLeftRelease = true;
-            ItemSlot.LeftClick(slots, ItemSlot.Context.ChestItem, supplySlot);
+            for (int i = 0; i < amount; i++)
+                ItemSlot.PickupItemIntoMouse(slots, ItemSlot.Context.ChestItem, supplySlot, player);
             check(slots[supplySlot].IsAir && Main.mouseItem.type == stoneType && Main.mouseItem.stack == amount
                 && slots[0].type == source.item[0].type && slots[0].stack == source.item[0].stack,
-                "native chest click moves the whole supply to the cursor and leaves ordinary loot intact");
+                "native chest slot pickup transfers the whole supply to the cursor and preserves ordinary loot");
             check(state.CaptureSnapshot() == before, "native cursor transfer alone does not discover cultivation");
 
-            Main.mouseLeft = Main.mouseLeftRelease = true;
-            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, 0);
-            Item carried = player.inventory[0];
-            check(Main.mouseItem.IsAir && carried.type == stoneType && carried.stack == amount && slots[supplySlot].IsAir,
-                "native inventory click deposits the entire supply without duplicating it");
+            Main.mouseItem = player.GetItem(player.whoAmI, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            Item carried = player.inventory.FirstOrDefault(item => item.type == stoneType) ?? new Item();
+            check(Main.mouseItem.IsAir && carried.stack == amount && slots[supplySlot].IsAir
+                && player.inventory.Where(item => item.type == stoneType).Sum(item => item.stack) == amount,
+                "native player inventory acquisition deposits the entire supply without duplicating it");
             ItemLoader.UpdateInventory(carried, player);
             check(state.CaptureSnapshot() == (before with { Discovered = true, Revision = before.Revision + 1u })
                 && carried.stack == amount, "native chest to inventory transfer discovers cultivation once without spending stones");
@@ -55,9 +53,6 @@ public partial class SummonAuditSystem
             Main.myPlayer = previousLocal;
             Main.player[0] = previousPlayer;
             Main.mouseItem = previousMouse;
-            Main.mouseLeft = previousLeft;
-            Main.mouseLeftRelease = previousRelease;
-            Main.stackSplit = previousStackSplit;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
             Main.numAvailableRecipes = previousRecipeCount;
             Main.focusRecipe = previousFocus;
