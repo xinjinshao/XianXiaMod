@@ -171,7 +171,8 @@ def main():
     parser.add_argument("--tml", required=True, type=Path)
     parser.add_argument("--package", required=True, type=Path)
     world_choice = parser.add_mutually_exclusive_group(required=True)
-    world_choice.add_argument("--world", type=Path)
+    world_choice.add_argument("--world", type=Path, help="Copy an existing modded world and its .twld companion")
+    world_choice.add_argument("--vanilla-world", type=Path, help="Copy an existing unmodded .wld without a .twld companion")
     world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated world instead of copying an existing save")
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
@@ -201,12 +202,22 @@ def main():
     if not args.seed or any(c in args.seed for c in "\r\n"):
         parser.error("seed must be a nonempty single line")
     original_hashes = {path: hashlib.sha256(path.read_bytes()).hexdigest() for path in dependencies.values()}
-    source = args.world.resolve(strict=True) if args.world else None
+    source_path = args.world or args.vanilla_world
+    source = source_path.resolve(strict=True) if source_path else None
+    companion = None
     if source:
-        companion = source.with_suffix(".twld").resolve(strict=True)
         if source.suffix.lower() != ".wld":
-            parser.error("Expected a .wld world with its .twld companion")
-        original_hashes.update({path: hashlib.sha256(path.read_bytes()).hexdigest() for path in (source, companion)})
+            parser.error("Expected a .wld world")
+        companion_path = source.with_suffix(".twld")
+        if args.vanilla_world:
+            if companion_path.exists() or companion_path.is_symlink():
+                parser.error("--vanilla-world cannot omit an existing .twld companion; use --world")
+        else:
+            if not companion_path.is_file():
+                parser.error("--world requires a .twld companion; use --vanilla-world for an unmodded save")
+            companion = companion_path.resolve(strict=True)
+            original_hashes[companion] = hashlib.sha256(companion.read_bytes()).hexdigest()
+        original_hashes[source] = hashlib.sha256(source.read_bytes()).hexdigest()
     if package.suffix.lower() != ".tmod":
         parser.error("Expected a .tmod package")
     root = Path(__file__).resolve().parents[1] / ".tml-test" / ("summons-" + uuid.uuid4().hex)
@@ -220,6 +231,7 @@ def main():
     world = worlds / "SummonProbe.wld"
     if source:
         shutil.copy2(source, world)
+    if companion:
         shutil.copy2(companion, world.with_suffix(".twld"))
     shutil.copy2(package, mods / "XianXia.tmod")
     for name, dependency in dependencies.items():
@@ -269,6 +281,8 @@ def main():
         raise RuntimeError(f"Server wrote stderr; inspect {root}")
     if any(hashlib.sha256(path.read_bytes()).hexdigest() != digest for path, digest in original_hashes.items()):
         raise RuntimeError("Source world or dependency package changed during the isolated audit")
+    if args.vanilla_world and (companion_path.exists() or companion_path.is_symlink()):
+        raise RuntimeError("A .twld companion appeared next to the original vanilla world")
     if world_report is not None:
         empty_world_generation_setting = False if args.disable_mod_worldgen else None
         generated = json.loads(world_report.read_text(encoding="utf-8"))

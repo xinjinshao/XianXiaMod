@@ -254,6 +254,44 @@ class AuditWaitTests(unittest.TestCase):
         self.assertEqual((mods / "Helper.tmod").read_bytes(), b"optional package")
         self.assertEqual(dependency.read_bytes(), b"optional package")
 
+    def test_standalone_vanilla_world_is_loaded_only_from_a_copy(self):
+        engine = self.root / "engine"
+        engine.mkdir()
+        world = self.root / "source.wld"
+        world.write_bytes(b"standalone world")
+        companion = world.with_suffix(".twld")
+        package = self.root / "mod.tmod"
+        package.write_bytes(b"test package")
+        args = ["verify", "--dotnet", sys.executable, "--tml", str(engine), "--package", str(package)]
+        def launch(command, **kwargs):
+            config = Path(command[command.index("-config") + 1]).read_text()
+            save = Path(command[command.index("-tmlsavedirectory") + 1])
+            copied = save / "Worlds" / "SummonProbe.wld"
+            self.assertNotIn("autocreate=", config)
+            self.assertEqual(copied.read_bytes(), world.read_bytes())
+            self.assertFalse(copied.with_suffix(".twld").exists())
+            copied.with_suffix(".twld").write_bytes(b"isolated companion")
+            audit = save / "XianXia"
+            audit.mkdir()
+            (audit / "summon-audit.json").write_text(json.dumps(self.valid), encoding="utf-8")
+            return Mock(poll=lambda: 0)
+        with (
+            patch.object(runner, "__file__", str(self.root / "Tools" / "verify.py")),
+            patch.object(runner.subprocess, "Popen", side_effect=launch) as popen,
+            patch("builtins.print"),
+        ):
+            with patch.object(sys, "argv", args + ["--vanilla-world", str(world)]):
+                runner.main()
+                self.assertEqual(world.read_bytes(), b"standalone world")
+                self.assertFalse(companion.exists())
+                companion.write_bytes(b"existing mod data")
+                with patch("sys.stderr"), self.assertRaises(SystemExit):
+                    runner.main()
+            companion.unlink()
+            with patch.object(sys, "argv", args + ["--world", str(world)]), patch("sys.stderr"), self.assertRaises(SystemExit):
+                runner.main()
+            popen.assert_called_once()
+
     def test_extra_mod_validation(self):
         package = self.root / "optional.tmod"; package.write_bytes(b"optional")
         self.assertEqual(runner.extra_mods(["CalamityMod=" + str(package)]), {"CalamityMod": package.resolve()})

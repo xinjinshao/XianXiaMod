@@ -83,6 +83,12 @@ jobs:
           if ($env:WORLD_SIZE -eq '1') {
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --seed 20261020 --timeout 600 --disable-mod-worldgen
             if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed with XianXia world generation disabled' }
+            $reports = @(Get-ChildItem -Path '.tml-test/summons-*/save/XianXia/reenabled-world-audit.json')
+            if ($reports.Count -ne 1) { throw 'Expected one verified world without generated mod content' }
+            $vanillaWorld = Join-Path $env:RUNNER_TEMP 'XianXiaStandaloneProbe.wld'
+            Copy-Item -LiteralPath (Join-Path $reports[0].Directory.Parent.FullName 'Worlds/SummonProbe.wld') -Destination $vanillaWorld
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --timeout 600
+            if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed on the standalone .wld fixture' }
           }
       - name: Preserve package and diagnostics
         if: always()
