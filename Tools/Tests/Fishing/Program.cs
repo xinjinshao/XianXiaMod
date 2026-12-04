@@ -21,14 +21,15 @@ var entries=new (CultivationFishingCrate Crate,Type Biome,int Material)[]{
  (new HeavenFishingCrate(),typeof(FallenHeavenPalaceBiome),ModContent.ItemType<HeavenTabletRubbing>()),
  (new MoonboneFishingCrate(),typeof(MoonboneAbyssBiome),ModContent.ItemType<ColdMoonDust>())};
 var hook=new CultivationFishingPlayer();var normal=new FishingAttempt{crate=true,rare=true};
-int Catch(FishingAttempt attempt,int initial=50,int npc=0){var sonar=new AdvancedPopupRequest();var pos=new Vector2();hook.CatchFish(attempt,ref initial,ref npc,ref sonar,ref pos);Check(npc==0||initial==50,"Enemy catch must not change");return initial;}
+foreach (int crate in new[] { ItemID.WoodenCrate, ItemID.GoldenCrate, ItemID.GoldenCrateHard }) ItemID.Sets.IsFishingCrate[crate] = true;
+int Catch(FishingAttempt attempt,int initial=ItemID.WoodenCrate,int npc=0){var sonar=new AdvancedPopupRequest();var pos=new Vector2();hook.CatchFish(attempt,ref initial,ref npc,ref sonar,ref pos);Check(npc==0||initial==ItemID.WoodenCrate,"Enemy catch must not change");return initial;}
 for(int flags=0;flags<16;flags++) {
  Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
  foreach(var entry in entries) {
   int tier=entry.Crate.ProgressionTier;
   bool expected=(tier<1||Main.hardMode)&&(tier<2||NPC.downedPlantBoss)&&(tier<3||NPC.downedGolemBoss)&&(tier<4||NPC.downedMoonlord);
   Check(entry.Crate.CanRightClick()==expected,"World transfer opening gate");hook.Player.Biomes.Clear();hook.Player.Biomes.Add(entry.Biome);
-  Check(Catch(normal)==(expected?entry.Crate.Type:50),"Biome and current world catch gate");
+  Check(Catch(normal)==(expected?entry.Crate.Type:ItemID.WoodenCrate),"Biome and current world catch gate");
  }
 }
 Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
@@ -37,13 +38,19 @@ foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDef
  Check(entry.Crate.Item.ResearchUnlockCount==10&&entry.Crate.Item.consumable&&entry.Crate.Item.maxStack==Item.CommonMaxStack,"Native item opening metadata");
  Check(loot.Rules.Count==2&&loot.Rules[0]==new Terraria.GameContent.ItemDropRules.Rule(ModContent.ItemType<LowGradeSpiritStone>(),1,4,8)&&loot.Rules[1]==new Terraria.GameContent.ItemDropRules.Rule(entry.Material,1,2,4),"Exact two native loot rules, no boss-only rewards");
 }
-hook.Player.Biomes.Clear();Check(Catch(normal)==50,"Outside ecology preserves vanilla catch");
+hook.Player.Biomes.Clear();Check(Catch(normal)==ItemID.WoodenCrate,"Outside ecology preserves vanilla catch");
 foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);Check(Catch(normal)==ModContent.ItemType<MoonboneFishingCrate>(),"Highest unlocked overlapping biome wins");
 NPC.downedMoonlord=false;Check(Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),"Locked overlapping biome falls back");
-Main.rand.Result=false;Check(Catch(normal)==50,"Half-roll failure keeps original crate");Main.rand.Result=true;
-foreach(var attempt in new[]{new FishingAttempt{rare=true},new FishingAttempt{crate=true},new FishingAttempt{crate=true,rare=true,inLava=true},new FishingAttempt{crate=true,rare=true,inHoney=true},new FishingAttempt{crate=true,rare=true,veryrare=true},new FishingAttempt{crate=true,rare=true,legendary=true}}){int calls=Main.rand.Calls;Check(Catch(attempt)==50&&Main.rand.Calls==calls,"Excluded catches untouched and do not roll");}
-Check(Catch(normal,-1)==-1&&Catch(normal,0)==0&&Catch(normal,50,12)==50,"Failed or enemy catches preserved");
-hook.Player.dead=true;Check(Catch(normal)==50,"Dead player does not fish");hook.Player.dead=false;hook.Player.active=false;Check(Catch(normal)==50,"Inactive player does not fish");
+Main.rand.Result=false;Check(Catch(normal)==ItemID.WoodenCrate,"Half-roll failure keeps original crate");Main.rand.Result=true;
+foreach(var attempt in new[]{new FishingAttempt{rare=true},new FishingAttempt{crate=true},new FishingAttempt{crate=true,rare=true,inLava=true},new FishingAttempt{crate=true,rare=true,inHoney=true},new FishingAttempt{crate=true,rare=true,veryrare=true},new FishingAttempt{crate=true,rare=true,legendary=true}}){int calls=Main.rand.Calls;Check(Catch(attempt)==ItemID.WoodenCrate&&Main.rand.Calls==calls,"Excluded catches untouched and do not roll");}
+Check(Catch(normal,-1)==-1&&Catch(normal,0)==0&&Catch(normal,ItemID.WoodenCrate,12)==ItemID.WoodenCrate,"Failed or enemy catches preserved");
+foreach (int protectedCatch in new[] { 50, ItemID.GoldenCrate, ItemID.GoldenCrateHard, entries[0].Crate.Type, int.MaxValue })
+{
+    int calls = Main.rand.Calls;
+    Check(Catch(normal, protectedCatch) == protectedCatch && Main.rand.Calls == calls,
+        "Only eligible vanilla crates can be replaced, regardless of the attempt flags");
+}
+hook.Player.dead=true;Check(Catch(normal)==ItemID.WoodenCrate,"Dead player does not fish");hook.Player.dead=false;hook.Player.active=false;Check(Catch(normal)==ItemID.WoodenCrate,"Inactive player does not fish");
 Check(!CultivationFishingRules.Allows(-1,true,true,true,true)&&!CultivationFishingRules.Allows(5,true,true,true,true),"Invalid tier rejected");
 foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing-guide",culture+".hjson")));

@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 using XianXia.Content.Biomes;
@@ -13,10 +14,12 @@ public class CultivationFishingPlayer : ModPlayer
     public override void CatchFish(FishingAttempt attempt, ref int itemDrop, ref int npcSpawn,
         ref AdvancedPopupRequest sonar, ref Vector2 sonarPosition)
     {
-        if (!Player.active || Player.dead || itemDrop <= 0 || npcSpawn > 0 || attempt.inLava
+        if (!Player.active || Player.dead || itemDrop <= 0 || itemDrop >= ItemID.Count || npcSpawn > 0 || attempt.inLava
             || attempt.inHoney || !attempt.crate || !attempt.rare || attempt.veryrare || attempt.legendary)
             return;
-        // Prefer the highest unlocked overlapping biome, then replace only half its biome-crate rolls.
+        if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
+            return;
+        // Prefer the highest unlocked overlapping biome, then replace half of eligible crate catches.
         int crate = 0;
         if (Allows(4) && Player.InModBiome<MoonboneAbyssBiome>()) crate = ModContent.ItemType<MoonboneFishingCrate>();
         else if (Allows(3) && Player.InModBiome<FallenHeavenPalaceBiome>()) crate = ModContent.ItemType<HeavenFishingCrate>();

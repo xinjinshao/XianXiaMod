@@ -1,9 +1,15 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using XianXia.Common.Players;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.Fishing;
+using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
 
@@ -39,10 +45,61 @@ public partial class SummonAuditSystem
                     foreach(var drop in drops)drop.active=false;
                 }
             }
+            AuditProtectedFishingCatches(check, actor);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
         }
         check(ReferenceEquals(Main.player[0],previous)&&Main.item.Where(i => i.active).ToHashSet().SetEquals(existing)&&Main.hardMode==hard&&NPC.downedPlantBoss==plant&&NPC.downedGolemBoss==golem&&NPC.downedMoonlord==moon,"native fishing crate audit restores player rewards randomness and world progression");
+    }
+
+    private static void AuditProtectedFishingCatches(Action<bool, string> check, Player actor)
+    {
+        int x = Main.maxTilesX / 2, y = 12;
+        var original = new AuditTileSnapshot[8, 5];
+        for (int dx = 0; dx < 8; dx++)
+            for (int dy = 0; dy < 5; dy++)
+                original[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.hardMode = false;
+            actor.Center = new Vector2(x * 16, y * 16);
+            ushort brick = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
+            for (int dx = 0; dx < 8; dx++)
+                for (int dy = 0; dy < 5; dy++)
+                {
+                    Tile tile = Main.tile[x + dx, y + dy];
+                    tile.ClearEverything();
+                    tile.TileType = brick;
+                    tile.HasTile = true;
+                }
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            check(actor.InModBiome<ShallowSpiritVeinsBiome>(), "native constructed spirit veins qualify the isolated fishing actor");
+
+            var hook = actor.GetModPlayer<CultivationFishingPlayer>();
+            var attempt = new FishingAttempt { crate = true, rare = true };
+            int modCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
+            int seed = Enumerable.Range(0, 100).First(i => new Terraria.Utilities.UnifiedRandom(i).NextBool());
+            Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+            foreach (int item in new[] { ItemID.Bass, ItemID.GoldenCrate, ItemID.GoldenCrateHard, modCrate, int.MaxValue })
+                check(Catch(item) == item, "native crate attempt flags cannot replace a non-crate, golden crate or modded catch");
+            check(Catch(ItemID.WoodenCrate) == modCrate, "native eligible vanilla crate is replaced on the winning roll without prior excluded rolls consuming RNG");
+
+            int Catch(int item)
+            {
+                int npc = 0;
+                AdvancedPopupRequest sonar = default;
+                Vector2 position = default;
+                hook.CatchFish(attempt, ref item, ref npc, ref sonar, ref position);
+                return item;
+            }
+        }
+        finally
+        {
+            for (int dx = 0; dx < 8; dx++)
+                for (int dy = 0; dy < 5; dy++)
+                    original[dx, dy].Restore(Main.tile[x + dx, y + dy]);
+        }
     }
 }
