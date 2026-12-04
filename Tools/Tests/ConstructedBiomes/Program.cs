@@ -50,6 +50,11 @@ foreach(var domain in domains){
  Game.netMode=0;Check(domain.Biome.IsBiomeActive(mixedPlayer),"Natural and constructed blocks combine on client");
  Game.netMode=2;Array.Clear(Game.tile);for(int i=0;i<domain.Threshold;i++)Game.tile[10+i%20,10+i/20]=new Tile{HasTile=true,TileType=(ushort)(i<mixed[natural]?natural:domain.Tile.Type)};
  Game.GameUpdateCount+=60;Check(domain.Biome.IsBiomeActive(mixedPlayer),"Natural and constructed blocks combine on actual server scan");
+ mixedPlayer.dead = true;
+ mixedPlayer.Biome.UpdateDead();
+ Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Dead server player cannot activate a constructed biome");
+ mixedPlayer.dead = false;
+ Check(domain.Biome.IsBiomeActive(mixedPlayer), "Respawn restores the constructed biome when its blocks still exist");
 }
 Console.WriteLine($"Constructed biome regression passed: {assertions} assertions against actual block/tile/recipe/biome/scan sources with engine stubs.");
 

@@ -12,7 +12,7 @@ namespace Terraria {
  public static class NPC { public static bool downedPlantBoss,downedGolemBoss,downedMoonlord; }
  public struct Tile { public bool HasTile; public ushort TileType; }
  public class Player {
-  public bool active=true; public Microsoft.Xna.Framework.Vector2 Center=new(480,480);
+  public bool active=true, dead; public Microsoft.Xna.Framework.Vector2 Center=new(480,480);
   public XianXia.Common.Players.ServerBiomePlayer Biome;
   public T GetModPlayer<T>()=>(T)(object)Biome;
  }
@@ -42,7 +42,7 @@ namespace Terraria.ID {
  public static class DustID { public const int Stone=1,GoldCoin=2,IceTorch=3,Electric=4,GemSapphire=5; }
 }
 namespace Terraria.ModLoader {
- public class ModPlayer { public virtual void Initialize() { } public virtual void OnEnterWorld() { } public Terraria.Player Player; }
+ public class ModPlayer { public virtual void Initialize() { } public virtual void OnEnterWorld() { } public virtual void UpdateDead() { } public Terraria.Player Player; }
  public class ModSystem { public virtual void TileCountsAvailable(ReadOnlySpan<int> counts){} }
  public enum SceneEffectPriority { BiomeLow }
  public class ModBiome {
