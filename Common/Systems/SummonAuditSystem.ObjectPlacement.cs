@@ -28,6 +28,13 @@ public partial class SummonAuditSystem
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedPedestal(sword,brick,3,x,ground,protectedMap) && !Main.tile[x,ground].HasTile,"native protected empty pedestal leaves no foundation");
             for (int col = 0; col < 2; col++) { Tile support = Main.tile[x + col,ground]; support.HasTile = true; support.TileType = (ushort)brick; }
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,protectedMap) && !Main.tile[x,ground - 1].HasTile,"native direct placement cannot populate reserved foreign space");
+            Tile wetSupport = Main.tile[x + 1,ground];
+            wetSupport.LiquidAmount = 1;
+            try {
+                check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,new StructureMap())
+                    && wetSupport.LiquidAmount == 1 && !Main.tile[x,ground - 1].HasTile,
+                    "native direct placement rejects a wet support without modifying terrain");
+            } finally { wetSupport.LiquidAmount = 0; }
             Reset(); Tile obstacle = Main.tile[x,ground - 2]; obstacle.RedWire = true;
             try { check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedPedestal(sword,brick,3,x,ground,new StructureMap()),"native fallback pedestal refuses wiring"); } finally { obstacle.RedWire = false; }
             obstacle.HasActuator = true;
@@ -45,6 +52,13 @@ public partial class SummonAuditSystem
             Reset(); var ownMap = new StructureMap(); check(SectRuinHallSystem.TryBuild(hall,ownMap),"native owned hall reservation fixture built");
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,ownMap),"native unrecognized hall reservation still rejects placement");
             halls.Halls.Add(hall);
+            Tile inactiveSupport = Main.tile[x,ground];
+            inactiveSupport.IsActuated = true;
+            try {
+                check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,ownMap)
+                    && inactiveSupport.IsActuated && !Main.tile[x,ground - 1].HasTile,
+                    "native owned structure placement rejects an actuated support without altering it");
+            } finally { inactiveSupport.IsActuated = false; }
             check(GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,x,ground,ownMap) && Complete(),"native owned hall interior accepts its complete planned sword tablet");
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,hall.Left,ground,ownMap) && !Main.tile[hall.Left,ground - 1].HasTile,"native owned hall exemption keeps entrance columns empty");
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(sword,brick,3,hall.Right - 1,ground,ownMap),"native hall exemption cannot spill outside its bounds");

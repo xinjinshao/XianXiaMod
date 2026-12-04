@@ -49,6 +49,15 @@ foreach(int failure in new[]{0,1,2,3,4}) {
 }
 Reset();SectRuinHallSystem.Fixtures.Add(new Rectangle(12,12,41,19));occupied=new();occupied.AddProtectedStructure(SectRuinHallSystem.Fixtures[0]);
 for(int x=22;x<24;x++){Main.tile[x,28].HasTile=true;Main.tile[x,28].TileType=42;}
+var ownedSupport = Main.tile[23,28];
+ownedSupport.LiquidAmount = 1;
+Check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(42,42,3,22,28,occupied)
+    && ownedSupport.LiquidAmount == 1 && WorldGen.Calls == 0,"Wet support rejected even in the owned hall");
+ownedSupport.LiquidAmount = 0;
+ownedSupport.IsActuated = true;
+Check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(42,42,3,22,28,occupied)
+    && ownedSupport.IsActuated && WorldGen.Calls == 0,"Actuated support rejected before placement");
+ownedSupport.IsActuated = false;
 Check(GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(42,42,3,22,28,occupied),"Owned hall interior allows its planned sword tablet despite own reservation");
 SectRuinHallSystem.Fixtures.Clear();
 Console.WriteLine($"Actual world-generation source regression passed: {assertions} assertions; mocked tile placement and structure-map boundaries, no full world generated.");
