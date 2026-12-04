@@ -76,6 +76,41 @@ public partial class SummonAuditSystem
             check(SpiritTideSystem.Active && SpiritTideSystem.Wave==1 && SpiritTideSystem.Kills==0 && SpiritTideSystem.RunId>firstRun,"native actual eligible next dusk starts fresh tide with newer encounter identity");
             held.GetGlobalNPC<SpiritTideEnemies>().OnKill(held); held.active=false;
             check(SpiritTideSystem.Kills==0 && Main.item.Count(i => i.active && !existing.Contains(i))==rewards,"native previous-run living enemy cannot credit next event or duplicate reward");
+
+            Item[] originalItems = (Item[])Main.item.Clone();
+            int[] originalReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+            var pending = new TagCompound();
+            try
+            {
+                for (int i = 0; i < Main.maxItems; i++)
+                {
+                    Main.item[i] = new Item(ItemID.DirtBlock) { active = i >= 3 };
+                    Main.timeItemSlotCannotBeReusedFor[i] = 0;
+                }
+                system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 3, ["spiritTideKills"] = 23 });
+                NPC final = Spawn(types[0], new EntitySource_SpawnNPC());
+                final.GetGlobalNPC<SpiritTideEnemies>().OnKill(final);
+                final.active = false;
+                system.SaveWorldData(pending);
+                check(!SpiritTideSystem.Active && pending.GetBool("spiritTideRewardPending")
+                    && Main.item.Take(Main.maxItems).Count(item => item.active && item.type == ItemID.DirtBlock) == Main.maxItems - 3
+                    && Main.item.Take(3).All(item => !item.active),
+                    "native tide completion queues all rewards without using partial capacity or replacing prior items");
+            }
+            finally
+            {
+                originalItems.CopyTo(Main.item, 0);
+                originalReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            }
+            system.OnWorldUnload();
+            Main.dayTime = true;
+            system.OnWorldLoad();
+            system.LoadWorldData(pending);
+            system.PostUpdateWorld();
+            system.PostUpdateWorld();
+            check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
+                && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
+                "native saved tide payout emits all four stacks exactly once after reload at dawn");
         } finally {
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;

@@ -91,4 +91,33 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   Check(ExportWorld().SequenceEqual(beforeGuide)&&Item.Drops.Count==loot&&SpiritTideSystem.RunId==run,"Reading event guide cannot start advance or reward an event");
  }
 }
+Main.netMode = NetmodeID.Server;
+Main.dayTime = false;
+system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 3, ["spiritTideKills"] = 23 });
+for (int i = 3; i < Main.maxItems; i++) Main.item[i].active = true;
+Item.Drops.Clear();
+Kill();
+var pending = new TagCompound();
+system.SaveWorldData(pending);
+Check(!SpiritTideSystem.Active && Item.Drops.Count == 0 && pending.GetBool("spiritTideRewardPending"),
+    "Final kill saves a pending payout rather than spawning a partial reward with three slots");
+system.OnWorldUnload();
+Main.dayTime = true;
+system.OnWorldLoad();
+system.LoadWorldData(pending);
+Main.item[3].active = false;
+Main.timeItemSlotCannotBeReusedFor[3] = 1;
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 0, "Reloaded reward waits through dawn while the fourth slot is still reserved");
+Main.timeItemSlotCannotBeReusedFor[3] = 0;
+Main.player[0].active = false;
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 0, "An empty world keeps the deferred payout until a player returns");
+Main.player[0].active = true;
+system.PostUpdateWorld();
+system.PostUpdateWorld();
+var paid = new TagCompound();
+system.SaveWorldData(paid);
+Check(Item.Drops.SequenceEqual(new[] { (4, 1), (5, 20), (6, 5), (7, 2) }) && !paid.GetBool("spiritTideRewardPending"),
+    "Four reusable slots deliver all four stacks once and clear the persisted payout");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");

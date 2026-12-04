@@ -7,6 +7,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.Chat;
+using Terraria.DataStructures;
 
 namespace XianXia.Common.Systems;
 public class SpiritTideSystem : ModSystem
@@ -17,6 +18,7 @@ public class SpiritTideSystem : ModSystem
     public static uint RunId { get; private set; }
     private bool wasDay, dirty;
     private int syncTimer;
+    private Rectangle? pendingReward;
     public const int StartChance = 8;
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
@@ -28,13 +30,27 @@ public class SpiritTideSystem : ModSystem
             Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation"), StartChance,
             KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
     }
-    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; }
-    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; }
+    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; }
+    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; }
     public override void SaveWorldData(TagCompound tag)
     {
         tag["spiritTideActive"]=Active; tag["spiritTideWave"]=Wave; tag["spiritTideKills"]=Kills;
+        tag["spiritTideRewardPending"] = pendingReward.HasValue;
+        if (pendingReward is Rectangle reward)
+        {
+            tag["spiritTideRewardX"] = reward.X;
+            tag["spiritTideRewardY"] = reward.Y;
+        }
     }
-    public override void LoadWorldData(TagCompound tag) { Apply(tag.GetBool("spiritTideActive"),tag.GetInt("spiritTideWave"),tag.GetInt("spiritTideKills")); if(Active)RunId=1; }
+    public override void LoadWorldData(TagCompound tag)
+    {
+        Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
+        if (Active) RunId = 1;
+        int x = tag.GetInt("spiritTideRewardX"), y = tag.GetInt("spiritTideRewardY");
+        pendingReward = !Active && tag.GetBool("spiritTideRewardPending")
+            && x >= 0 && x < Main.maxTilesX * 16 && y >= 0 && y < Main.maxTilesY * 16
+            ? new Rectangle(x, y, 16, 16) : null;
+    }
     private static void Apply(bool active,int wave,int kills)
     {
         Active=active&&wave>=1&&wave<=3; Wave=Active?wave:0;
@@ -55,7 +71,13 @@ public class SpiritTideSystem : ModSystem
     public override void PostUpdateWorld()
     {
         if(Main.netMode==NetmodeID.MultiplayerClient)return;
-        if(wasDay&&!Main.dayTime&&!Active&&Main.hardMode&&!Main.bloodMoon&&!Main.pumpkinMoon&&!Main.snowMoon&&Main.invasionType==0)
+        if (pendingReward.HasValue)
+            foreach (Player player in Main.ActivePlayers)
+            {
+                DeliverRewards(new EntitySource_Misc("SpiritTideCompletion"));
+                break;
+            }
+        if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&Main.hardMode&&!Main.bloodMoon&&!Main.pumpkinMoon&&!Main.snowMoon&&Main.invasionType==0)
         {
             bool eligible=false,boss=false;
             foreach(var player in Main.ActivePlayers) if(!player.dead&&player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage>=Players.CultivationStage.Foundation) eligible=true;
@@ -77,13 +99,22 @@ public class SpiritTideSystem : ModSystem
             else
             {
                 Active=false;Wave=0;Announce("Completed");
-                Item.NewItem(npc.GetSource_Loot(),npc.Hitbox,ModContent.ItemType<global::XianXia.Content.Items.Accessories.SpiritTidePearl>());
-                Item.NewItem(npc.GetSource_Loot(),npc.Hitbox,ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(),20);
-                Item.NewItem(npc.GetSource_Loot(),npc.Hitbox,ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>(),5);
-                Item.NewItem(npc.GetSource_Loot(),npc.Hitbox,ModContent.ItemType<global::XianXia.Content.Items.Materials.QiRecoveryPill>(),2);
+                system.pendingReward = new Rectangle(Math.Clamp(npc.Hitbox.X, 0, Main.maxTilesX * 16 - 1),
+                    Math.Clamp(npc.Hitbox.Y, 0, Main.maxTilesY * 16 - 1), 16, 16);
+                system.DeliverRewards(npc.GetSource_Loot());
             }
             system.Sync();
         }
         else system.dirty=true;
+    }
+
+    private void DeliverRewards(IEntitySource source)
+    {
+        if (pendingReward is not Rectangle reward || !CommissionRewards.HasCapacity(4)) return;
+        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Accessories.SpiritTidePearl>());
+        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(), 20);
+        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>(), 5);
+        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.QiRecoveryPill>(), 2);
+        pendingReward = null;
     }
 }
