@@ -28,9 +28,12 @@ public partial class SummonAuditSystem
         var world = ModContent.GetInstance<DownedBossSystem>(); var saved = new TagCompound(); world.SaveWorldData(saved);
         int x = Main.maxTilesX / 2,y = 12; Tile tile = Main.tile[x,y]; var original = AuditTileSnapshot.Capture(tile);
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        using var packetProbe = ModContent.GetInstance<global::XianXia.XianXia>().GetPacket();
+        int payloadOffset = (int)packetProbe.BaseStream.Position;
         try {
             Main.gameMenu = Main.blockInput = Main.drawingPlayerChat = false; Main.playerInventory = true; Main.mouseItem = new Item(); Main.myPlayer = 0;
-            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int route in new[] { 1,2,3 }) foreach (int failure in new[] { 0,1,2 }) {
+            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int route in new[] { 1,2,3 }) foreach (int failure in new[] { 0,1,2,3 }) {
+                if (failure == 3 && netMode != NetmodeID.MultiplayerClient) continue;
                 Main.netMode = netMode; world.LoadWorldData(new TagCompound()); DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 tile.HasTile = true; tile.TileType = (ushort)ModContent.TileType<DaoSeveringAltarTile>();
                 var actor = new Player { active = true,whoAmI = 0,selectedItem = 0 }; Main.player[0] = actor; actor.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8,y * 16 + 8);
@@ -60,6 +63,17 @@ public partial class SummonAuditSystem
                     "native route preview invalidates when an identical material replaces the bound item");
                 actor.inventory[0] = item;
                 typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                if (failure == 3) {
+                    byte[] payload = output.Sent.Count == 1 && output.Sent[0].Length >= payloadOffset
+                        ? output.Sent[0][payloadOffset..] : Array.Empty<byte>();
+                    check(payload.Length == 7 && payload[0] == 11 && payload[1] == 0
+                        && BitConverter.ToInt32(payload,2) == item.type && payload[6] == route,
+                        "native valid route preview submits exactly one request for the held material and selected route");
+                    check(ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
+                        && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                        "native client confirmation leaves consumption and route selection to the server");
+                    continue;
+                }
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
                     && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,"native route UI confirm rejects missing realm core or altar without packet material or world changes");
                 check((int)typeof(EndgameRouteUIState).GetField("requirementRefreshTimer",flags)!.GetValue(ui)! == 30
