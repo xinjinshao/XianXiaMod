@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第560轮核验 R09/R26。第559轮六个 Windows 专服场景全部通过，五个场景各 99,103 项检查，一个中世界场景 99,104 项；比第557轮每个对应场景多二十四项。覆盖十二种宝藏袋在专家与大师模式的提示名称，并继续验证每袋必出一件对应饰品及原有材料范围。源码 CI 通过。本轮只记录验收，真实客户端提示排版、双客户端拾取与领取体验仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47382741067) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47382740999)
+
 第559轮推进 R09/R26。十二种专家宝藏袋新增双语说明，开袋前即可查看必出的专属饰品。提示和原掉落规则共用同一个饰品类型，保持原掉落规则顺序与数量。影响范围为宝藏袋提示和饰品类型复用。已更新源码掉落契约并通过十二袋核验，新增原生普通专家及大师开袋断言。本地 56 项工具测试与差异检查通过，实际 C# 回归待 Windows CI，客户端提示排版和联机领取仍待实测。
 
 第558轮核验 R26/R27/R30。第557轮 Boss Checklist 源码专项通过 295 项断言，比第555轮新增二十四项，覆盖两种语言十一件召唤物的前置称谓与终局条目三种物品链接。六个 Windows 专服场景全部通过，其中五个场景各 99,079 项检查，一个中世界场景 99,080 项。本轮只记录验收，真实 Boss Checklist 客户端的图标、长文本及链接交互仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47381810202) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47381810205)
