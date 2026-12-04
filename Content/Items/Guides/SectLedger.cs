@@ -13,6 +13,8 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Content.Items.Guides;
@@ -231,7 +233,8 @@ public class SectLedger : ModItem
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
         int furnace = ModContent.ItemType<HeavenFireFurnace>();
-        return "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()), Lang.GetItemNameValue(altar))
+        return "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()), Lang.GetItemNameValue(altar),
+                Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()), Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()))
             + FormatRecipe(altar, out _, stationOverride: (ModContent.TileType<HeavenFireFurnaceTile>(), Lang.GetItemNameValue(furnace)))
             + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
     }

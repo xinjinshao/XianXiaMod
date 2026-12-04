@@ -29,7 +29,7 @@ Mods: {
 					DaoSevering: "旧天道核心已被击败。使用斩道尘突破，再完成最后一次突破天劫。"
 					OldHeavenCore: 夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]，挑战{0}。
 					Endgame: "核心已被击败，最后的天劫已渡过，你已走到斩道境。"
-					ChooseRoute: "本世界尚未选定终局路线。可在{1}附近手持使用{0}，预览路线效果和费用。确认后，本世界不能更改路线。"
+					ChooseRoute: "经典模式下击败{2}可获得{0}，专家和大师模式下则从{3}获得。在{1}附近手持使用{0}，可预览路线效果和费用。确认后，本世界不能更改路线。"
 					CurrentRoute: "本世界的终局路线为{0}。"
 					CommissionHerbReady: "可领取委托：药宗学徒正在清点药园旧账。"
 					CommissionFurnaceReady: "可领取委托：游方炼器师正在等待玄炉材料账。"

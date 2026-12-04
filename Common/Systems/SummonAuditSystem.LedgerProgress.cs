@@ -12,6 +12,8 @@ using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 
@@ -129,6 +131,14 @@ public partial class SummonAuditSystem
                 string furnaceName = Lang.GetItemNameValue(ModContent.ItemType<HeavenFireFurnace>());
                 string altarName = Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>());
                 string[] routeLines = routeHint.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                string coreName = Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>());
+                string bagName = Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>());
+                bool chinese = culture == GameCulture.CultureName.Chinese;
+                check(routeLines.Length == 3 && routeLines[0].Contains(coreName) && routeLines[0].Contains(bagName)
+                    && routeLines[0].Contains(chinese ? "经典模式" : "Classic mode")
+                    && routeLines[0].Contains(chinese ? "专家和大师模式" : "Expert and Master modes")
+                    && !routeLines[0].Contains("{2}") && !routeLines[0].Contains("{3}") && !routeLines[0].Contains("Mods.XianXia."),
+                    "native ledger identifies the localized direct boss drop and boss bag before route selection");
                 check(routeLines.Length == 3
                     && routeLines[1].Contains(altarName) && routeLines[1].Contains(furnaceName)
                     && routeLines[1].Contains($"{Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringDust>())} ×12")
@@ -145,7 +155,8 @@ public partial class SummonAuditSystem
                     string chosen = SectLedger.RouteGuidance(route);
                     string name = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
                     check(chosen.Contains(name) && !chosen.Contains("Mods.XianXia.") && !chosen.Contains("{0}")
-                        && !chosen.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>())) && !chosen.Contains(furnaceName),
+                        && !chosen.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>())) && !chosen.Contains(furnaceName)
+                        && !chosen.Contains(bagName),
                         "native ledger shows each selected world route by its localized name");
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
