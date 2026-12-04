@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
@@ -61,35 +62,63 @@ public partial class SummonAuditSystem
     private static void AuditProtectedFishingCatches(Action<bool, string> check, Player actor)
     {
         int x = Main.maxTilesX / 2, y = 12;
-        var original = new AuditTileSnapshot[8, 5];
-        for (int dx = 0; dx < 8; dx++)
-            for (int dy = 0; dy < 5; dy++)
+        const int width = 18, height = 10;
+        var original = new AuditTileSnapshot[width, height];
+        for (int dx = 0; dx < width; dx++)
+            for (int dy = 0; dy < height; dy++)
                 original[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
         try
         {
             Main.netMode = NetmodeID.Server;
             Main.hardMode = false;
             actor.Center = new Vector2(x * 16, y * 16);
-            ushort brick = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
-            for (int dx = 0; dx < 8; dx++)
-                for (int dy = 0; dy < 5; dy++)
+            int starCrate = ModContent.ItemType<StarAbyssFishingCrate>();
+            var hook = actor.GetModPlayer<CultivationFishingPlayer>();
+            var attempt = new FishingAttempt { crate = true, rare = true };
+            for (int dx = 0; dx < width; dx++)
+                for (int dy = 0; dy < height; dy++)
                 {
                     Tile tile = Main.tile[x + dx, y + dy];
                     tile.ClearEverything();
-                    tile.TileType = brick;
+                    if (dx < 14)
+                    {
+                        tile.TileType = (ushort)ModContent.TileType<StarAbyssConstructedTile>();
+                        tile.HasTile = true;
+                    }
+                }
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            check(actor.InModBiome<StarAbyssRiftBiome>() && hook.GetLocalCrateGuidance() ==
+                Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(starCrate))
+                + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode"),
+                "native constructed Star Abyss reports its exact fishing gate before Hardmode");
+
+            for (int dx = 14; dx < width; dx++)
+                for (int dy = 0; dy < height; dy++)
+                {
+                    Tile tile = Main.tile[x + dx, y + dy];
+                    tile.TileType = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
                     tile.HasTile = true;
                 }
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<ShallowSpiritVeinsBiome>(), "native constructed spirit veins qualify the isolated fishing actor");
 
-            var hook = actor.GetModPlayer<CultivationFishingPlayer>();
-            var attempt = new FishingAttempt { crate = true, rare = true };
             int modCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
             int seed = Enumerable.Range(0, 100).First(i => new Terraria.Utilities.UnifiedRandom(i).NextBool());
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+            check(hook.GetLocalCrateGuidance().Contains(Lang.GetItemNameValue(modCrate)),
+                "native overlap prefers the unlocked Spirit Vein crate before Hardmode");
             foreach (int item in new[] { ItemID.Bass, ItemID.GoldenCrate, ItemID.GoldenCrateHard, modCrate, int.MaxValue })
                 check(Catch(item) == item, "native crate attempt flags cannot replace a non-crate, golden crate or modded catch");
             check(Catch(ItemID.WoodenCrate) == modCrate, "native eligible vanilla crate is replaced on the winning roll without prior excluded rolls consuming RNG");
+            Main.hardMode = true;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+            string starGuidance = hook.GetLocalCrateGuidance();
+            check(starGuidance.Contains(Lang.GetItemNameValue(starCrate))
+                && starGuidance.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarAbyssMembrane>()))
+                && Catch(ItemID.WoodenCrate) == starCrate,
+                "native Hardmode unlock switches both fishing guidance and catch to Star Abyss without changing the winning roll");
 
             int Catch(int item)
             {
@@ -102,9 +131,10 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            for (int dx = 0; dx < 8; dx++)
-                for (int dy = 0; dy < 5; dy++)
+            for (int dx = 0; dx < width; dx++)
+                for (int dy = 0; dy < height; dy++)
                     original[dx, dy].Restore(Main.tile[x + dx, y + dy]);
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
         }
     }
 }
