@@ -76,7 +76,7 @@ public partial class SummonAuditSystem
                 }
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
                     && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,"native route UI confirm rejects missing realm core or altar without packet material or world changes");
-                check((int)typeof(EndgameRouteUIState).GetField("requirementRefreshTimer",flags)!.GetValue(ui)! == 30
+                check((bool)typeof(EndgameRouteUIState).GetField("revealRequirement",flags)!.GetValue(ui)!
                     && (DownedBossSystem.EndgameRoute)typeof(EndgameRouteUIState).GetField("selected",flags)!.GetValue(ui)! == (DownedBossSystem.EndgameRoute)route,
                     "native blocked route UI confirm retains preview selection and schedules requirement feedback");
             }

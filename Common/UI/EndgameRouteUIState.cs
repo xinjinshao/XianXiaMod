@@ -22,6 +22,7 @@ public class EndgameRouteUIState : UIState
     private bool worldLocked;
     private string lastRequirement;
     private int requirementRefreshTimer;
+    private bool revealRequirement;
     private UIList description;
     private UIScrollbar scrollbar;
     private readonly System.Collections.Generic.Dictionary<DownedBossSystem.EndgameRoute,ResponsiveTextButton> routeButtons = new();
@@ -43,6 +44,7 @@ public class EndgameRouteUIState : UIState
         if (!HasSelectedMaterial(Main.LocalPlayer,inventorySlot)) return false;
         slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None; worldLocked = false;
         requirementRefreshTimer = 0;
+        revealRequirement = false;
         foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
         return true;
@@ -118,8 +120,7 @@ public class EndgameRouteUIState : UIState
         if (DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
         if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer)))
         {
-            RefreshSummary(true);
-            scrollbar.ViewPosition = 0;
+            revealRequirement = true;
             return;
         }
         EndgameRouteTransactions.Request(Main.LocalPlayer,slot,selected);
@@ -153,7 +154,14 @@ public class EndgameRouteUIState : UIState
             }
             base.Update(gameTime); return;
         }
-        if (++requirementRefreshTimer >= 30) { requirementRefreshTimer = 0; RefreshSummary(); }
+        if (revealRequirement)
+        {
+            revealRequirement = false;
+            requirementRefreshTimer = 0;
+            RefreshSummary(true);
+            scrollbar.ViewPosition = 0;
+        }
+        else if (++requirementRefreshTimer >= 30) { requirementRefreshTimer = 0; RefreshSummary(); }
         var action = EndgameRouteTransactions.ResolveNavigation(
             ArtifactKeybindSystem.RouteNextKey?.JustPressed == true,
             ArtifactKeybindSystem.RoutePreviousKey?.JustPressed == true,
