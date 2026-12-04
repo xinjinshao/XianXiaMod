@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第556轮核验 R10/R30。第555轮 Boss Checklist 源码专项通过 271 项断言，双语场景均核对十二条首领收藏，十一项额外收藏与普通首领直接掉落和专家宝藏袋一致。六个 Windows 专服场景全部通过，其中五个场景各 99,079 项检查，一个中世界场景 99,080 项。本轮只记录验收，收藏映射在模拟 Mod.Call 中核对，真实 Boss Checklist 客户端页面、图标和多人换世界显示仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47380842406) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47380842289)
+
 第555轮推进 R10/R30。Boss Checklist 收藏补入四项漏登的已实装战利品：劫云化身云瓶、雷泽蛟翼、月骸仙君翼和旧天道核心的无声碑。影响范围为外部图鉴收藏数据，保留召唤物、排序和击败回调。源码回归逐首领核对收藏列表，并将十一项额外收藏分别与普通首领及专家宝藏袋掉落来源对应。本地 56 项工具测试及差异检查通过，C# 回归待 GitHub CI，外部图鉴客户端收藏显示仍待实测。[Boss Checklist 收藏接口实现](https://github.com/JavidPack/BossChecklist/blob/1.4.4/BossTracker.cs)
 
 第554轮核验 R26/R29。第553轮源码 CI 的灾厄兼容专项通过 58 项断言，模拟材料注册后显示双语产出，并随当前世界困难模式状态更新，缺少依赖、关闭开关及未注册材料保持无提示。六个无灾厄 Windows 专服场景全部通过，五个场景各 99,079 项检查，一个中世界场景 99,080 项；新增独立运行时断言确认兼容钩子不附加错误提示。本轮只记录验收，实际灾厄加载后的客户端显示、配方经济与联机仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47379695472) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47379695485)
