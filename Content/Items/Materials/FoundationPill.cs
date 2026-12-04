@@ -3,6 +3,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Content.Items.Materials;
@@ -11,6 +12,7 @@ public class FoundationPill : ModItem
 
 {
     public const int GreenwoodRootCost = 4, FurnaceSlagCost = 4, SpiritStoneCost = 10;
+    public const int CoreRecipeStoneCost = 6;
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
 
@@ -77,24 +79,18 @@ public class FoundationPill : ModItem
 
 
     public override void AddRecipes()
-
     {
-
-        CreateRecipe()
-
-            .AddIngredient<global::XianXia.Content.Items.Materials.GreenwoodRoot>(GreenwoodRootCost)
-
-            .AddIngredient<global::XianXia.Content.Items.Materials.FurnaceSlagIron>(FurnaceSlagCost)
-
-            .AddIngredient<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(SpiritStoneCost)
-
-            .AddTile(ModContent.TileType<global::XianXia.Content.Tiles.Stations.AlchemyCauldronTile>())
-
-            .AddCondition(new Condition(Terraria.Localization.Language.GetText("Mods.XianXia.PillQuality.EmptyCursor"), () => Main.mouseItem.IsAir))
-            .Register();
-
+        var emptyCursor = Terraria.Localization.Language.GetText("Mods.XianXia.PillQuality.EmptyCursor");
+        BaseRecipe().AddIngredient<LowGradeSpiritStone>(SpiritStoneCost)
+            .AddCondition(new Condition(emptyCursor, () => Main.mouseItem.IsAir)).Register();
+        BaseRecipe().AddIngredient<LowGradeSpiritCore>()
+            .AddIngredient<LowGradeSpiritStone>(CoreRecipeStoneCost)
+            .AddCondition(new Condition(emptyCursor, () => Main.mouseItem.IsAir)).Register();
     }
 
-
+    private Recipe BaseRecipe() => CreateRecipe()
+        .AddIngredient<GreenwoodRoot>(GreenwoodRootCost)
+        .AddIngredient<FurnaceSlagIron>(FurnaceSlagCost)
+        .AddTile(ModContent.TileType<AlchemyCauldronTile>());
 
 }

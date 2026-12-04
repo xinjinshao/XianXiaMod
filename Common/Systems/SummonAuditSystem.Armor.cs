@@ -160,11 +160,23 @@ public partial class SummonAuditSystem
             check(restored.type == item.type && restored.defense == item.defense && clone.type == item.type && clone.defense == item.defense,
                 "native Spiritweave item serialization and cloning preserve armor identity");
             var recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == types[i]).ToArray();
-            check(recipes.Length == 1 && recipes[0].requiredTile.Contains(TileID.WorkBenches) && recipes[0].acceptedGroups.Contains(RecipeGroupID.Wood)
-                && recipes[0].requiredItem.Any(ingredient => ingredient.type == ItemID.Wood && ingredient.stack == wood[i])
-                && recipes[0].requiredItem.Any(ingredient => ingredient.type == ModContent.ItemType<SpiritGel>() && ingredient.stack == gel[i])
-                && recipes[0].requiredItem.Any(ingredient => ingredient.type == ModContent.ItemType<LowGradeSpiritStone>() && ingredient.stack == stone[i]),
+            int stoneType = ModContent.ItemType<LowGradeSpiritStone>(), gelType = ModContent.ItemType<SpiritGel>();
+            check(recipes.Length == (i == 1 ? 2 : 1) && recipes.Any(recipe => recipe.requiredTile.Contains(TileID.WorkBenches)
+                && recipe.acceptedGroups.Contains(RecipeGroupID.Wood)
+                && recipe.requiredItem.Any(ingredient => ingredient.type == ItemID.Wood && ingredient.stack == wood[i])
+                && recipe.requiredItem.Any(ingredient => ingredient.type == gelType && ingredient.stack == gel[i])
+                && recipe.requiredItem.Any(ingredient => ingredient.type == stoneType && ingredient.stack == stone[i])),
                 "native Spiritweave finalized recipe has its advertised materials and vanilla wood alternatives");
+            if (i == 1)
+            {
+                int scaleType = ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritVeinScale>();
+                check(recipes.Any(recipe => recipe.createItem.stack == 1 && recipe.requiredTile.Contains(TileID.WorkBenches)
+                    && recipe.acceptedGroups.Contains(RecipeGroupID.Wood) && recipe.requiredItem.Count == 3
+                    && recipe.requiredItem.Any(item => item.type == ItemID.Wood && item.stack == 24)
+                    && recipe.requiredItem.Any(item => item.type == scaleType && item.stack == 8)
+                    && recipe.requiredItem.Any(item => item.type == gelType && item.stack == 4)),
+                    "native wyrm scales provide an additional workbench recipe for the existing robe");
+            }
         }
         int oldMode = Main.netMode;
         try {

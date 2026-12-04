@@ -3,6 +3,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Content.Items.Armor;
 
@@ -72,6 +73,7 @@ public class SpiritweaveHood : SpiritweaveArmor
 
 public class SpiritweaveRobe : SpiritweaveArmor
 {
+    public const int ScaleCost = 8, ScaleRecipeGelCost = 4;
     protected override EquipType Kind => EquipType.Body;
     protected override int Visual => ArmorIDs.Body.WoodBreastplate;
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodBreastplate}";
@@ -79,6 +81,13 @@ public class SpiritweaveRobe : SpiritweaveArmor
     protected override int WoodCost => 24;
     protected override int GelCost => 10;
     protected override int StoneCost => 4;
+    public override void AddRecipes()
+    {
+        base.AddRecipes();
+        CreateRecipe().AddRecipeGroup(RecipeGroupID.Wood, WoodCost)
+            .AddIngredient<SpiritVeinScale>(ScaleCost).AddIngredient<SpiritGel>(ScaleRecipeGelCost)
+            .AddTile(TileID.WorkBenches).Register();
+    }
 }
 
 public class SpiritweaveLeggings : SpiritweaveArmor

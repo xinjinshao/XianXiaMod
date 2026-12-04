@@ -131,6 +131,18 @@ public partial class SummonAuditSystem
                     (ModContent.ItemType<GreenwoodRoot>(), FoundationPill.GreenwoodRootCost), (ModContent.ItemType<FurnaceSlagIron>(), FoundationPill.FurnaceSlagCost),
                     (stone, FoundationPill.SpiritStoneCost) })
             };
+            int foundationType = ModContent.ItemType<FoundationPill>();
+            int core = ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.LowGradeSpiritCore>();
+            var foundationRecipes = Main.recipe.Take(Recipe.numRecipes)
+                .Where(recipe => !recipe.Disabled && recipe.createItem.type == foundationType).ToArray();
+            check(foundationRecipes.Length == 2 && foundationRecipes.Any(recipe => recipe.createItem.stack == 1
+                && recipe.requiredItem.Count == 4 && recipe.Conditions.Count == 1
+                && recipe.requiredTile.Contains(ModContent.TileType<global::XianXia.Content.Tiles.Stations.AlchemyCauldronTile>())
+                && recipe.requiredItem.Any(item => item.type == core && item.stack == 1)
+                && recipe.requiredItem.Any(item => item.type == stone && item.stack == 6)
+                && recipe.requiredItem.Any(item => item.type == ModContent.ItemType<GreenwoodRoot>() && item.stack == 4)
+                && recipe.requiredItem.Any(item => item.type == ModContent.ItemType<FurnaceSlagIron>() && item.stack == 4)),
+                "native wyrm core substitutes for four stones in an alternate Foundation Pill recipe");
             foreach (var entry in sourceRecipes) {
                 check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == entry.Item2
                     && recipe.requiredTile.Contains(entry.Item3) && entry.Item4.All(ingredient => recipe.requiredItem.Any(item => item.type == ingredient.Item1 && item.stack == ingredient.Item2))),

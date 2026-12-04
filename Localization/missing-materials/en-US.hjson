@@ -16,8 +16,8 @@ Mods: {
 			BrokenDecreeItem: { DisplayName: "Broken Decree" Tooltip: "A fragment of a heavenly decree." }
 			ColdMoonDust: { DisplayName: "Cold Moon Dust" Tooltip: "Frozen dust from the moonbone abyss." }
 			ArchiveRemnantLight: { DisplayName: "Archive Remnant Light" Tooltip: "Fading light from an archived immortal soul." }
-			LowGradeSpiritCore: { DisplayName: "Low-Grade Spirit Core" Tooltip: "A condensed core from the Spirit Vein Wyrm. Used for early cultivation breakthroughs." }
-			SpiritVeinScale: { DisplayName: "Spirit Vein Scale" Tooltip: "Scales shed by the Spirit Vein Wyrm. Used for equipment upgrades." }
+			LowGradeSpiritCore: { DisplayName: "Low-Grade Spirit Core" Tooltip: "An alternate Foundation Pill ingredient that saves four Low-Grade Spirit Stones at an Alchemy Cauldron." }
+			SpiritVeinScale: { DisplayName: "Spirit Vein Scale" Tooltip: "Can be used to craft a Spiritweave Robe at a Work Bench." }
 		}
 	}
 }
