@@ -36,7 +36,7 @@ def verify_sect_paths(report):
     assert isinstance(paths, list) and 0 < len(paths) <= 2, "No saved sect hall access paths"
     for path in paths:
         assert path["Height"] == 7 and 5 <= path["Width"] <= 48
-        assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "AttachedHall", "OpenCavityExit")), path
+        assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "AttachedHall", "OpenHallEntrance", "OpenCavityExit")), path
 
 
 def verify_gardens(report):

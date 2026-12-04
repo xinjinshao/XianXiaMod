@@ -95,7 +95,8 @@ public class WorldAuditCommand : ModCommand
             }
             bool attached = halls.Any(hall => path.Y == hall.Bottom - 9 && (path.Right == hall.Left || path.Left == hall.Right));
             bool exit = halls.Any(hall => global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenExit(path,hall));
-            pathReports.Add(new { path.X, path.Y, path.Width, path.Height, InteriorClear = clear, ShellIntact = shell, Dry = dry, AttachedHall = attached, OpenCavityExit = exit });
+            bool entrance = halls.Any(hall => global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenHallEntrance(path,hall));
+            pathReports.Add(new { path.X, path.Y, path.Width, path.Height, InteriorClear = clear, ShellIntact = shell, Dry = dry, AttachedHall = attached, OpenHallEntrance = entrance, OpenCavityExit = exit });
         }
         var gardenReports = new List<object>();
         foreach (var garden in ModContent.GetInstance<global::XianXia.Common.Systems.GreenwoodGardenSystem>().Gardens) {

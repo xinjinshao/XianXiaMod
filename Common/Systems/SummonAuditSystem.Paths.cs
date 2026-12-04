@@ -82,6 +82,15 @@ public partial class SummonAuditSystem
             }
             check(geometry, "native connector has flat floor roof and five clear interior rows");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed right connector still reaches an existing cave outside its footprint");
+            check(SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native right connector has a clear dry hall doorway");
+            Tile doorway = Main.tile[hall.Right - 2,floor - 5];
+            doorway.HasTile = true;
+            try { check(!SectRuinPathSystem.HasOpenHallEntrance(path,hall) && SectRuinPathSystem.HasOpenExit(path,hall),
+                "native connector audit rejects a blocked inner doorway even with an open cave exit"); }
+            finally { doorway.HasTile = false; }
+            doorway.LiquidAmount = 1;
+            try { check(!SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native connector audit rejects a wet hall doorway"); }
+            finally { doorway.LiquidAmount = 0; }
             Tile exit = Main.tile[path.Right,floor - 5];
             exit.HasTile = true;
             try { check(!SectRuinPathSystem.HasOpenExit(path,hall), "native read-only connector audit rejects a blocked exit row"); }
@@ -100,6 +109,7 @@ public partial class SummonAuditSystem
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out path) && path.Right == hall.Left && path.Width == 9
                 && Main.tile[hall.Right,floor - 3].TileType == TileID.Containers, "native blocked short approach falls back to safe other-side cave without touching object");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed left connector retains a cave beyond its endpoint");
+            check(SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native left connector has a clear dry hall doorway");
         } finally {
             foreach (var cell in saved) {
                 Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;

@@ -27,12 +27,16 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Required structure did not generate: SectRuinPaths"):
             runner.validate_generated_world(report, 2, ("SectRuinPaths",))
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
-                    Dry=True, AttachedHall=True, OpenCavityExit=True)
+                    Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
         positive = dict(report, SectRuinPaths=[path])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
         with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):
             runner.validate_reload(positive, report, 2)
         path["OpenCavityExit"] = False
+        with self.assertRaises(AssertionError):
+            runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
+        path["OpenCavityExit"] = True
+        path["OpenHallEntrance"] = False
         with self.assertRaises(AssertionError):
             runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
         reordered = dict(report, Objects=list(reversed(report["Objects"])))

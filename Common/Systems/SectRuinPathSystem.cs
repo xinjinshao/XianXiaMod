@@ -74,6 +74,20 @@ public class SectRuinPathSystem : ModSystem
         failure = ConnectionFailure.None;
         return true;
     }
+    internal static bool HasOpenHallEntrance(Rectangle path, Rectangle hall)
+    {
+        if (path.Width < 5 || path.Width > Limit || path.Height != Height
+            || hall.Width != SectRuinHallSystem.Width || hall.Height != SectRuinHallSystem.Height) return false;
+        int floor = hall.Bottom - 3;
+        int edge = path.Right == hall.Left ? hall.Left : path.Left == hall.Right ? hall.Right - 2 : -1;
+        if (edge < 0 || path.Y != floor - 6 || !WorldGen.InWorld(edge, floor - 5, 12)
+            || !WorldGen.InWorld(edge + 1, floor, 12)) return false;
+        for (int x = edge; x < edge + 2; x++)
+            for (int y = floor - 5; y < floor; y++)
+                if (Main.tile[x,y].HasTile || Main.tile[x,y].LiquidAmount > 0) return false;
+        return true;
+    }
+
     internal static bool HasOpenExit(Rectangle path, Rectangle hall)
     {
         if (path.Width < 5 || path.Width > Limit || path.Height != Height
