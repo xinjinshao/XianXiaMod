@@ -59,7 +59,7 @@ public partial class SummonAuditSystem
                         check(output.Sent.Count == 0 && actor.inventory[0].stack == 2 && actor.inventory[2].stack == stones
                             && RefinedArtifact.IsAwakened(target) == awake && state.CaptureSnapshot().Equals(before),
                             "native nineteen-weapon forge confirm refuses changed requirements without request or cost: " + prototype.Name + "/" + netMode + "/" + scenario);
-                        check((int)typeof(InscriptionUIState).GetField("refreshTimer",flags)!.GetValue(ui)! == 20
+                        check((bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure",flags)!.GetValue(ui)!
                             && (int)typeof(InscriptionUIState).GetField("targetSlot",flags)!.GetValue(ui)! == 1,
                             "native blocked forge confirm retains selection and schedules next-frame requirement feedback");
                     } else check(netMode == NetmodeID.SinglePlayer

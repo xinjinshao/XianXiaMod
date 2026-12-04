@@ -78,7 +78,7 @@ public partial class SummonAuditSystem
                 if (scenario > 0) {
                     check(output.Sent.Count == 0 && Inventory(actor).SequenceEqual(before) && state.CaptureSnapshot().Equals(resources),
                         "native inscription refinement Dao UI confirm refuses unmet requirements without packet or inventory changes: " + context);
-                    check((int)typeof(InscriptionUIState).GetField("refreshTimer",flags)!.GetValue(ui)! == 20
+                    check((bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure",flags)!.GetValue(ui)!
                         && (int)typeof(InscriptionUIState).GetField("targetSlot",flags)!.GetValue(ui)! == 1,
                         "native blocked non-awakening forge confirm retains selection and schedules feedback");
                 } else if (netMode == NetmodeID.MultiplayerClient) check(output.Sent.Count == 1 && Inventory(actor).SequenceEqual(before),
