@@ -25,15 +25,15 @@ public class BossChecklistIntegrationSystem : ModSystem
         Register<SpiritVeinWyrm, SpiritVeinIncense, SpiritVeinWyrmMonument>(checklist, 0.8f, "spirit_vein_wyrm", ModContent.ItemType<SpiritVeinWyrmTrophy>());
         Register<GardenWarden, SummonGardenBrokenKey, GardenWardenMonument>(checklist, 4.2f, "garden_warden", ModContent.ItemType<GardenWardenMask>());
         Register<BlackFurnaceIronGolem, SummonOldFurnaceEmber, BlackFurnaceIronGolemMonument>(checklist, 4.4f, "black_furnace_iron_golem", ModContent.ItemType<BlackFurnaceIronGolemPet>());
-        Register<TribulationCloudAvatar, SummonThunderCallingJade, TribulationCloudAvatarMonument>(checklist, 6.5f, "tribulation_cloud_avatar");
-        Register<ThunderMarshJiao, SummonThunderCallingJadeThunderMarshJiao, ThunderMarshJiaoMonument>(checklist, 8.2f, "thunder_marsh_jiao");
+        Register<TribulationCloudAvatar, SummonThunderCallingJade, TribulationCloudAvatarMonument>(checklist, 6.5f, "tribulation_cloud_avatar", ModContent.ItemType<TribulationCloudBottle>());
+        Register<ThunderMarshJiao, SummonThunderCallingJadeThunderMarshJiao, ThunderMarshJiaoMonument>(checklist, 8.2f, "thunder_marsh_jiao", ModContent.ItemType<ThunderMarshJiaoWing>());
         Register<AbyssalStarWomb, SummonStarAbyssMembrane, AbyssalStarWombMonument>(checklist, 8.4f, "abyssal_star_womb", ModContent.ItemType<AbyssalStarWombLamp>());
         Register<FormlessSwordSoul, SummonSectTrialToken, FormlessSwordSoulMonument>(checklist, 12.2f, "formless_sword_soul", ModContent.ItemType<FormlessSwordSoulCostume>());
         Register<GreenwoodMedicineKingEcho, SummonSectTrialTokenGreenwoodMedicineKingEcho, GreenwoodMedicineKingEchoMonument>(checklist, 12.4f, "greenwood_medicine_king_echo");
         Register<HeavenTabletGuardian, SummonHeavenTabletRubbing, HeavenTabletGuardianMonument>(checklist, 13.1f, "heaven_tablet_guardian", ModContent.ItemType<SmallTabletPet>());
         Register<BrokenHeavenInspector, SummonHeavenTabletRubbingBrokenHeavenInspector, BrokenHeavenInspectorMonument>(checklist, 13.2f, "broken_heaven_inspector", ModContent.ItemType<InspectorMask>());
-        Register<MoonboneImmortal, SummonMoonboneRitualTalisman, MoonboneImmortalMonument>(checklist, 18.2f, "moonbone_immortal");
-        Register<OldHeavenDaoCore, SummonMoonboneRitualTalismanOldHeavenDaoCore, OldHeavenDaoCoreMonument>(checklist, 18.4f, "old_heaven_dao_core");
+        Register<MoonboneImmortal, SummonMoonboneRitualTalisman, MoonboneImmortalMonument>(checklist, 18.2f, "moonbone_immortal", ModContent.ItemType<MoonboneImmortalWingAccessory>());
+        Register<OldHeavenDaoCore, SummonMoonboneRitualTalismanOldHeavenDaoCore, OldHeavenDaoCoreMonument>(checklist, 18.4f, "old_heaven_dao_core", ModContent.ItemType<SilentTabletDecoration>());
         Mod.Logger.Info($"Boss Checklist registered {RegisteredBossCount}/12 XianXia bosses.");
     }
     private void Register<TBoss, TSummon, TMonument>(Mod checklist, float order, string downedId, params int[] extraCollectibles)
