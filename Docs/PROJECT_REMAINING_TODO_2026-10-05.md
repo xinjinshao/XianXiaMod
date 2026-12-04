@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第480轮核验 R23。第479轮 Windows CI 从禁用生成且已通过配置切换复查的小世界复制单独的 `.wld`，并以 `--vanilla-world` 启动独立专服。该副本成功加载，注册集成 98,425 项通过，源文件完整性检查通过。四个启用生成场景和一个禁用场景也各通过 98,425 项，源代码 CI 通过。本轮仅记录当前原版存档格式的单文件加载验收，历史版本存档及真实逐阶段通关仍待验证。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47340338351) · [小世界日志](https://github.com/xinjinshao/XianXiaMod/actions/runs/47340338351/job/145066303736) · [源代码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47340338225)
+
 第479轮推进 R23。隔离审计支持显式 `--vanilla-world`，复制没有伴随文件的原版格式存档并核对源文件完整性，普通 `--world` 仍要求完整的模组存档对。Windows CI 从已通过无生成内容检查的小世界取出单独的 `.wld`，再以新进程加载并运行注册回归。影响范围为隔离运行器、CI 和回归。22 项本地测试及差异检查通过，覆盖隔离写入、拒绝误省略伴随文件及原文件保护。Windows 实际加载待验证，此夹具使用当前原版格式，历史版本存档和逐阶段通关仍待实机验收。
 
 第478轮核验 R23。第477轮 Windows CI 将禁用生成的小世界种子 `20261020` 保存、重载，再开启生成并用新专服进程读取同一存档。运行时确认配置已切回启用，模组地块、墙、物件、登记结构和宝箱灵石仍为零。四个启用场景和一个禁用场景各通过 98,425 项原生集成检查，源代码 CI 同样通过。本轮只记录配置切换证据，历史版本存档与逐阶段通关仍待实机验证。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47339396900) · [小世界日志](https://github.com/xinjinshao/XianXiaMod/actions/runs/47339396900/job/145063112495) · [源代码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47339396904)
