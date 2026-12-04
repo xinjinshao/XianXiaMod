@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第558轮核验 R26/R27/R30。第557轮 Boss Checklist 源码专项通过 295 项断言，比第555轮新增二十四项，覆盖两种语言十一件召唤物的前置称谓与终局条目三种物品链接。六个 Windows 专服场景全部通过，其中五个场景各 99,079 项检查，一个中世界场景 99,080 项。本轮只记录验收，真实 Boss Checklist 客户端的图标、长文本及链接交互仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47381810202) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47381810205)
+
 第557轮推进 R26/R27/R30。Boss Checklist 中文召唤提示统一药园守园人和月骸仙人的名称，与召唤拒绝反馈一致。旧天道核心的双语条目补齐斩道尘突破与斩道坛路线材料入口。影响范围为可选图鉴文本。新增双语回归读取十一件召唤物的实际前置标记并核对两种语言的统一首领名，同时校验三个终局物品链接。本地 56 项工具测试、二十二项双语前置核对和差异检查通过，C# 待 CI，客户端长文本和链接交互仍待实测。
 
 第556轮核验 R10/R30。第555轮 Boss Checklist 源码专项通过 271 项断言，双语场景均核对十二条首领收藏，十一项额外收藏与普通首领直接掉落和专家宝藏袋一致。六个 Windows 专服场景全部通过，其中五个场景各 99,079 项检查，一个中世界场景 99,080 项。本轮只记录验收，收藏映射在模拟 Mod.Call 中核对，真实 Boss Checklist 客户端页面、图标和多人换世界显示仍待实测。[Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47380842406) · [源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47380842289)
