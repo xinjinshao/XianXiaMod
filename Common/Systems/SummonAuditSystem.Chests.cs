@@ -154,7 +154,7 @@ public partial class SummonAuditSystem
                     "native ledger preparation uses formatted recipe sources without mutating player state");
             }
             foreach (var entry in new[] {
-                (CultivationStage.GoldenCore, new[] { "AbyssalStarWomb", "StarEclipsedCultivator" }), (CultivationStage.NascentSoul, new[] { "ArchiveScrollSpirit" }),
+                (CultivationStage.GoldenCore, new[] { "AbyssalStarWomb", "StarEclipsedCultivator" }), (CultivationStage.NascentSoul, new[] { "ArchiveScrollSpirit", "FormlessSwordSoul" }),
                 (CultivationStage.SpiritSevering, new[] { "HeavenTabletGuardian", "BrokenHeavenInspector", "CelestialPuppet" }),
                 (CultivationStage.Tribulation, new[] { "MoonboneCultivator" }), (CultivationStage.DaoSevering, new[] { "MoonboneImmortal", "OldHeavenDaoCore", "ArchivedImmortalSoul" }) }) {
                 string source = CultivationStatusText.BreakthroughSource(entry.Item1);

@@ -33,6 +33,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
   foreach(string npc in entry.Item2)Check(source.Contains(Language.NpcPrefix+npc),"Source reads the current NPC display name instead of an independently maintained literal");
  }
  string tribulationSource=CultivationStatusText.BreakthroughSource(CultivationStage.Tribulation);
+ string scrollSource=CultivationStatusText.BreakthroughSource(CultivationStage.NascentSoul);
+ Check(scrollSource.Contains(Language.NpcPrefix+"FormlessSwordSoul") && scrollSource.Contains(Language.NpcPrefix+"SectTrialToken")
+  && scrollSource.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore)) && !scrollSource.Contains("{3}"),
+  "Nascent Soul source names the commission boss and both alternatives for the seller to move in");
  Check(!tribulationSource.Contains(Language.NpcPrefix+"MoonboneImmortal"),"Tribulation source must not require a boss unlocked by that same breakthrough");
  Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
