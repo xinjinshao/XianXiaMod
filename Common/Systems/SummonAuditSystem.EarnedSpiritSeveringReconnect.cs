@@ -10,6 +10,7 @@ using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
@@ -22,6 +23,7 @@ public partial class SummonAuditSystem
         const string inspector = "broken_heaven_inspector";
         var summon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
         Item reloadedSummon = AuditCraftInspectorSummon(check, completed.Player, summon.Type);
+        Item furnace = AuditCraftHeavenFireFurnace(check, completed.Player);
         Player player = ReloadCultivationAuditPlayer(completed);
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
@@ -34,6 +36,7 @@ public partial class SummonAuditSystem
         {
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native earned Spirit Severing reconnect initializes authority");
+            player.inventory[9] = furnace;
             int moonbone = ModContent.ItemType<Moonbone>();
             DownedBossSystem.DownedBosses.Remove(inspector);
             int moonboneSlot = AuditPreInspectorMoonbone(check, player, moonbone);
@@ -83,6 +86,41 @@ public partial class SummonAuditSystem
         {
             Main.player[player.whoAmI] = completed.Player;
             NPC.downedMoonlord = moonLord;
+        }
+    }
+
+    private static Item AuditCraftHeavenFireFurnace(Action<bool, string> check, Player player)
+    {
+        int mode = Main.netMode, local = Main.myPlayer;
+        int fragment = ModContent.ItemType<HeavenDaoFragment>(), furnace = ModContent.ItemType<HeavenFireFurnace>();
+        bool anvil = player.adjTile[TileID.MythrilAnvil], left = Main.mouseLeft, release = Main.mouseLeftRelease;
+        Item mouse = Main.mouseItem;
+        int CountFragments() => player.inventory.Take(58).Where(item => item.type == fragment).Sum(item => item.stack);
+        int before = CountFragments();
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            Main.mouseItem = new Item();
+            player.adjTile[TileID.MythrilAnvil] = true;
+            int forgeSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+            player.inventory[forgeSlot] = new Item(ItemID.TitaniumForge);
+            int slot = CraftProgressionAuditItem(check, player, furnace);
+            check(CountFragments() == before - 12 && !player.HasItem(ItemID.TitaniumForge),
+                "native Heaven Fire Furnace consumes twelve earned Guardian fragments and the titanium forge alternative");
+            Item loaded = ItemIO.Load(ItemIO.Save(player.inventory[slot]));
+            player.inventory[slot].TurnToAir();
+            check(loaded.type == furnace && loaded.stack == 1, "native crafted Heaven Fire Furnace survives item serialization");
+            return loaded;
+        }
+        finally
+        {
+            player.adjTile[TileID.MythrilAnvil] = anvil;
+            Main.mouseItem = mouse;
+            Main.mouseLeft = left;
+            Main.mouseLeftRelease = release;
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 

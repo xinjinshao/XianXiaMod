@@ -46,6 +46,10 @@ public partial class SummonAuditSystem
             player.inventory[2] = ItemIO.Load(ItemIO.Save(carried));
             check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 8,
                 "native unspent enemy moonbone survives inventory item serialization");
+            Item furnace = completed.Player.inventory[9];
+            player.inventory[9] = ItemIO.Load(ItemIO.Save(furnace));
+            check(player.inventory[9].type == ModContent.ItemType<HeavenFireFurnace>() && player.inventory[9].stack == 1,
+                "native earned Heaven Fire Furnace is available after the Tribulation reconnect");
             Main.dayTime = false;
             DownedBossSystem.DownedBosses.Remove(immortal);
             DownedBossSystem.DownedBosses.Remove(core);
@@ -142,7 +146,7 @@ public partial class SummonAuditSystem
             "native completed Dao Severing character has the earned route material in an uncommitted world");
         int mode = Main.netMode, local = Main.myPlayer;
         int furnace = ModContent.TileType<HeavenFireFurnaceTile>();
-        bool nearFurnace = player.adjTile[furnace], left = Main.mouseLeft, release = Main.mouseLeftRelease;
+        bool left = Main.mouseLeft, release = Main.mouseLeftRelease;
         Item mouse = Main.mouseItem;
         int Amount(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
         int dustBefore = Amount(dust), moonboneBefore = Amount(moonbone);
@@ -151,11 +155,6 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = player.whoAmI;
             Main.mouseItem = new Item();
-            player.adjTile[furnace] = true;
-            int altarSlot = CraftProgressionAuditItem(check, player, ModContent.ItemType<DaoSeveringAltar>());
-            check(Amount(dust) == dustBefore - 12 && Amount(moonbone) == moonboneBefore - 8,
-                "native Dao Severing Altar spends twelve Core dust and eight earned moonbone");
-            int tileType = player.inventory[altarSlot].createTile;
             for (int dx = 0; dx < 7; dx++)
                 for (int dy = 0; dy < 5; dy++)
                     Main.tile[x + dx - 1, y + dy - 3].ClearEverything();
@@ -165,6 +164,20 @@ public partial class SummonAuditSystem
                 ground.HasTile = true;
                 ground.TileType = TileID.Stone;
             }
+            player.AdjTiles();
+            check(!player.adjTile[furnace], "native cleared altar construction site lacks a Heaven Fire Furnace");
+            WorldGen.PlaceObject(x, y, player.inventory[9].createTile);
+            player.AdjTiles();
+            check(player.adjTile[furnace] && Main.tile[x + 3, y - 3].HasTile && Main.tile[x + 3, y - 3].TileType == furnace,
+                "native placed Heaven Fire Furnace registers real recipe adjacency");
+            player.inventory[9].TurnToAir();
+            int altarSlot = CraftProgressionAuditItem(check, player, ModContent.ItemType<DaoSeveringAltar>());
+            check(Amount(dust) == dustBefore - 12 && Amount(moonbone) == moonboneBefore - 8,
+                "native Dao Severing Altar spends twelve Core dust and eight earned moonbone");
+            int tileType = player.inventory[altarSlot].createTile;
+            for (int dx = 0; dx < 4; dx++)
+                for (int dy = 0; dy < 4; dy++)
+                    Main.tile[x + dx, y - dy].ClearEverything();
             WorldGen.PlaceObject(x, y, tileType);
             check(Enumerable.Range(0, 5).All(dx => Enumerable.Range(0, 3).All(dy =>
             {
@@ -186,7 +199,6 @@ public partial class SummonAuditSystem
             for (int dx = 0; dx < 7; dx++)
                 for (int dy = 0; dy < 5; dy++)
                     original[dx, dy].Restore(Main.tile[x + dx - 1, y + dy - 3]);
-            player.adjTile[furnace] = nearFurnace;
             Main.mouseItem = mouse;
             Main.mouseLeft = left;
             Main.mouseLeftRelease = release;
