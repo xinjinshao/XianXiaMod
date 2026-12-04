@@ -38,7 +38,7 @@ public partial class SummonAuditSystem
             Main.myPlayer = 0;
             Main.showItemText = false;
             Main.mouseItem = new Item();
-            var actor = new Player { whoAmI = 0, active = true, chest = -1 };
+            var actor = new Player { whoAmI = 0, active = true, chest = -1, statLife = 100 };
             actor.Center = new Vector2((x + brickCount / 2) * 16, (y - 8) * 16);
             Main.player[0] = actor;
             actor.adjTile[TileID.WorkBenches] = true;

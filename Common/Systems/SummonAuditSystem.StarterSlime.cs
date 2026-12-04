@@ -1,10 +1,13 @@
 using System;
 using System.Linq;
+using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
+using XianXia.Common.Players;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 
@@ -19,6 +22,10 @@ public partial class SummonAuditSystem
         var originalItems = (Item[])Main.item.Clone();
         var originalRandom = Main.rand;
         int originalMode = Main.netMode;
+        var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var cultivation = actor.GetModPlayer<XianXiaPlayer>();
+        var initialCultivation = cultivation.CaptureSnapshot();
+        int InventoryAmount(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
         try
         {
             Main.rand = new UnifiedRandom(486);
@@ -32,7 +39,9 @@ public partial class SummonAuditSystem
                 for (int i = 0; i < Main.item.Length; i++)
                     Main.item[i] = new Item { whoAmI = i };
                 Main.ItemDropSolver.TryDropping(new DropAttemptInfo { npc = slime, player = actor, rng = Main.rand });
-                Item[] materialDrops = Main.item.Where(item => item.active && (item.type == gelType || item.type == stoneType)).ToArray();
+                int[] dropSlots = Enumerable.Range(0, Main.maxItems)
+                    .Where(i => Main.item[i].active && (Main.item[i].type == gelType || Main.item[i].type == stoneType)).ToArray();
+                Item[] materialDrops = dropSlots.Select(i => Main.item[i]).ToArray();
                 int gel = materialDrops.Where(item => item.type == gelType).Sum(item => item.stack);
                 int stones = materialDrops.Where(item => item.type == stoneType).Sum(item => item.stack);
                 check(gel is >= 1 and <= 3 && stones is 0 or 1,
@@ -42,17 +51,30 @@ public partial class SummonAuditSystem
                 stoneTotal += stones;
 
                 Main.netMode = NetmodeID.SinglePlayer;
-                foreach (Item drop in materialDrops)
+                foreach (int slot in dropSlots)
                 {
-                    Item remainder = actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
-                    check(remainder.IsAir, "native inventory accepts material from the starter slime drop resolver");
+                    Item drop = Main.item[slot];
+                    drop.position = actor.position;
+                    drop.velocity = Vector2.Zero;
+                    drop.noGrabDelay = 0;
+                    drop.FindOwner(slot);
                 }
+                grab.Invoke(actor, new object[] { actor.whoAmI });
+                check(dropSlots.All(slot => !Main.item[slot].active)
+                    && InventoryAmount(gelType) == gelTotal && InventoryAmount(stoneType) == stoneTotal,
+                    "native ground pickup clears the resolved slime drops and credits their exact quantities");
+                grab.Invoke(actor, new object[] { actor.whoAmI });
+                check(InventoryAmount(gelType) == gelTotal && InventoryAmount(stoneType) == stoneTotal,
+                    "native repeat ground pickup cannot duplicate starter slime materials");
                 Main.netMode = NetmodeID.Server;
                 if (sawStoneMiss && gelTotal >= QiDrawingTalisman.SpiritGelCost && stoneTotal >= QiDrawingTalisman.SpiritStoneCost)
                     break;
             }
             check(sawStoneMiss && stoneTotal >= QiDrawingTalisman.SpiritStoneCost,
                 "seeded starter slime loot includes stone misses and yields enough stones for the first talisman");
+            check(cultivation.CaptureSnapshot() == (initialCultivation with
+                { Discovered = true, Revision = initialCultivation.Revision + 1u }),
+                "native ground pickup discovers spiritual energy exactly once without advancing cultivation");
 
             Main.netMode = NetmodeID.SinglePlayer;
             int talismanType = ModContent.ItemType<QiDrawingTalisman>();
@@ -63,8 +85,8 @@ public partial class SummonAuditSystem
             if (recipe == null) return;
             Main.CraftItem(recipe);
             check(Main.mouseItem.type == talismanType && Main.mouseItem.stack == 1
-                && actor.inventory.Where(item => item.type == gelType).Sum(item => item.stack) == gelTotal - QiDrawingTalisman.SpiritGelCost
-                && actor.inventory.Where(item => item.type == stoneType).Sum(item => item.stack) == stoneTotal - QiDrawingTalisman.SpiritStoneCost,
+                && InventoryAmount(gelType) == gelTotal - QiDrawingTalisman.SpiritGelCost
+                && InventoryAmount(stoneType) == stoneTotal - QiDrawingTalisman.SpiritStoneCost,
                 "native talisman crafting spends only the exact materials obtained from starter slime loot");
         }
         finally
