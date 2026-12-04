@@ -89,6 +89,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  }
  for(int flags=0;flags<16;flags++) {
   Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
+  var before=(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
+  int next=!Main.hardMode?1:!NPC.downedPlantBoss?2:!NPC.downedGolemBoss?3:!NPC.downedMoonlord?4:0;
+  const string prefix="Mods.XianXia.FishingGuide.";
+  string[] guidance=CultivationFishingRules.GetGuidance(before.Item1,before.Item2,before.Item3,before.Item4).Split('\n');
+  string[] gates={"","RequiresHardmode","RequiresPlantera","RequiresGolem","RequiresMoonLord"};
+  Check(next==0 ? guidance.Length==1 : guidance.Length==2 && guidance[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextUnlock",
+   Terraria.Localization.Language.GetTextValue(prefix+"NextTier"+next),Terraria.Localization.Language.GetTextValue(prefix+gates[next])),
+   "Bilingual world guide reports exactly the next lock and its biomes, including nonsequential world flags");
   foreach(var entry in entries) {
    int tier=entry.Crate.ProgressionTier;
    string expected=tier>=1&&!Main.hardMode?"RequiresHardmode":tier>=2&&!NPC.downedPlantBoss?"RequiresPlantera":tier>=3&&!NPC.downedGolemBoss?"RequiresGolem":tier>=4&&!NPC.downedMoonlord?"RequiresMoonLord":"Ready";

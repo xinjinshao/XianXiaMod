@@ -1,3 +1,5 @@
+using Terraria.Localization;
+
 namespace XianXia.Common.Systems;
 
 public static class CultivationFishingRules
@@ -6,10 +8,16 @@ public static class CultivationFishingRules
     {
         int tier = 4;
         while (tier > 0 && !Allows(tier, hardmode, plantera, golem, moonLord)) tier--;
-        return Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.Guide",
-            Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.Tier" + tier),
+        const string prefix = "Mods.XianXia.FishingGuide.";
+        string guide = Language.GetTextValue(prefix + "Guide",
+            Language.GetTextValue(prefix + "Tier" + tier),
             Items.CultivationFishingCrate.StoneMin, Items.CultivationFishingCrate.StoneMax,
             Items.CultivationFishingCrate.MaterialMin, Items.CultivationFishingCrate.MaterialMax);
+        if (tier == 4) return guide;
+
+        string failure = OpeningFailure(tier + 1, hardmode, plantera, golem, moonLord);
+        return guide + "\n" + Language.GetTextValue(prefix + "NextUnlock",
+            Language.GetTextValue(prefix + "NextTier" + (tier + 1)), Language.GetTextValue(prefix + failure));
     }
     public static string OpeningFailure(int tier, bool hardmode, bool plantera, bool golem, bool moonLord)
     {
