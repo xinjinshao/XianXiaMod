@@ -4,6 +4,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Systems;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Fishing;
@@ -20,30 +21,30 @@ public class CultivationFishingPlayer : ModPlayer
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
-        int crate = GetLocalCrate();
-        if (crate != 0 && Main.rand.NextBool()) itemDrop = crate;
+        var crate = GetLocalCrate();
+        if (crate != null && Main.rand.NextBool()) itemDrop = crate.Type;
     }
 
     internal string GetLocalCrateGuidance()
     {
-        int crate = GetLocalCrate();
-        return crate == 0
+        var crate = GetLocalCrate();
+        return crate == null
             ? Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")
-            : Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate));
+            : Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.ContentsText();
     }
 
-    private int GetLocalCrate()
+    private CultivationFishingCrate GetLocalCrate()
     {
         // Prefer the highest unlocked crate when biomes overlap.
-        if (Allows(4) && Player.InModBiome<MoonboneAbyssBiome>()) return ModContent.ItemType<MoonboneFishingCrate>();
-        if (Allows(3) && Player.InModBiome<FallenHeavenPalaceBiome>()) return ModContent.ItemType<HeavenFishingCrate>();
-        if (Allows(2) && Player.InModBiome<TenThousandSectsRuinsBiome>()) return ModContent.ItemType<SectFishingCrate>();
-        if (Allows(1) && Player.InModBiome<ThunderMarshCloudsBiome>()) return ModContent.ItemType<ThunderFishingCrate>();
-        if (Allows(1) && Player.InModBiome<StarAbyssRiftBiome>()) return ModContent.ItemType<StarAbyssFishingCrate>();
-        if (Player.InModBiome<SunkenFurnaceVeinBiome>()) return ModContent.ItemType<FurnaceFishingCrate>();
-        if (Player.InModBiome<GreenwoodHerbGardenBiome>()) return ModContent.ItemType<GreenwoodFishingCrate>();
-        if (Player.InModBiome<ShallowSpiritVeinsBiome>()) return ModContent.ItemType<SpiritVeinFishingCrate>();
-        return 0;
+        if (Allows(4) && Player.InModBiome<MoonboneAbyssBiome>()) return ModContent.GetInstance<MoonboneFishingCrate>();
+        if (Allows(3) && Player.InModBiome<FallenHeavenPalaceBiome>()) return ModContent.GetInstance<HeavenFishingCrate>();
+        if (Allows(2) && Player.InModBiome<TenThousandSectsRuinsBiome>()) return ModContent.GetInstance<SectFishingCrate>();
+        if (Allows(1) && Player.InModBiome<ThunderMarshCloudsBiome>()) return ModContent.GetInstance<ThunderFishingCrate>();
+        if (Allows(1) && Player.InModBiome<StarAbyssRiftBiome>()) return ModContent.GetInstance<StarAbyssFishingCrate>();
+        if (Player.InModBiome<SunkenFurnaceVeinBiome>()) return ModContent.GetInstance<FurnaceFishingCrate>();
+        if (Player.InModBiome<GreenwoodHerbGardenBiome>()) return ModContent.GetInstance<GreenwoodFishingCrate>();
+        if (Player.InModBiome<ShallowSpiritVeinsBiome>()) return ModContent.GetInstance<SpiritVeinFishingCrate>();
+        return null;
     }
     private static bool Allows(int tier) => CultivationFishingRules.Allows(tier,
         Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);

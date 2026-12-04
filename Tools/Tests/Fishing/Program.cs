@@ -56,6 +56,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing-guide",culture+".hjson")));
  foreach(var text in guide.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FishingGuide").EnumerateObject())
   Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+text.Name]=text.Value.GetString();
+ string ExpectedLocal(int crate, int material) =>
+  Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(crate)) + " "
+  + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
+    Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),4,8,Lang.GetItemNameValue(material),2,4);
  hook.Player.active=true;
  hook.Player.Biomes.Clear();
  Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate"),
@@ -65,7 +69,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  NPC.downedMoonlord=false;
  int beforeRead=Main.rand.Calls;
  string local=hook.GetLocalCrateGuidance();
- Check(local==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(ModContent.ItemType<HeavenFishingCrate>()))
+ Check(local==ExpectedLocal(ModContent.ItemType<HeavenFishingCrate>(),ModContent.ItemType<HeavenTabletRubbing>())
   && Main.rand.Calls==beforeRead && Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),
   "The bilingual local guide matches the eligible fallback catch without rolling RNG");
  for(int tier=0;tier<=4;tier++) {
@@ -81,7 +85,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    string expected=tier>=1&&!Main.hardMode?"RequiresHardmode":tier>=2&&!NPC.downedPlantBoss?"RequiresPlantera":tier>=3&&!NPC.downedGolemBoss?"RequiresGolem":tier>=4&&!NPC.downedMoonlord?"RequiresMoonLord":"Ready";
    hook.Player.Biomes.Clear();hook.Player.Biomes.Add(entry.Biome);
    Check(hook.GetLocalCrateGuidance()==(expected=="Ready"
-    ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(entry.Crate.Type))
+    ? ExpectedLocal(entry.Crate.Type,entry.Material)
     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")),
     "The local guide checks the world gate for every biome");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);

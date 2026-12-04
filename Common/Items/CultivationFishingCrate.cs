@@ -35,10 +35,13 @@ public abstract class CultivationFishingCrate : ModItem
             Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", Terraria.Localization.Language.GetTextValue(
             "Mods.XianXia.FishingGuide." + (failure.Length == 0 ? "Ready" : failure))));
-        tooltips.Add(new TooltipLine(Mod, "CrateContents", Terraria.Localization.Language.GetTextValue(
-            "Mods.XianXia.FishingGuide.CrateContents", Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
-            StoneMin, StoneMax, Lang.GetItemNameValue(MaterialType), MaterialMin, MaterialMax)));
+        tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
     }
+
+    internal string ContentsText() => Terraria.Localization.Language.GetTextValue(
+            "Mods.XianXia.FishingGuide.CrateContents", Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            StoneMin, StoneMax, Lang.GetItemNameValue(MaterialType), MaterialMin, MaterialMax);
+
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<LowGradeSpiritStone>(), 1, StoneMin, StoneMax));
