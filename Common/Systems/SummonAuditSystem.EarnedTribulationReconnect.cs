@@ -160,16 +160,16 @@ public partial class SummonAuditSystem
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                 DownedBossSystem.DownedBosses.Remove(immortal);
                 state.cultivationStage = CultivationStage.SpiritSevering;
-                Expect("BossStageRequired", CultivationStatusText.StageName(CultivationStage.Tribulation));
+                Expect("BossStageRequired", "Mods.XianXia.CultivationStatus.Realms.Tribulation");
                 state.cultivationStage = originalStage;
-                Expect("BossPrerequisiteRequired", Language.GetTextValue(prefix + "TrialNames." + immortal));
+                Expect("BossPrerequisiteRequired", prefix + "TrialNames." + immortal);
                 DownedBossSystem.DownedBosses.Add(immortal);
                 NPC.downedMoonlord = false;
                 Expect("BreakthroughRequiresMoonLord");
                 NPC.downedMoonlord = moon;
                 player.Center = new Vector2(Main.maxTilesX * 8, 12 * 16);
                 UpdateSite();
-                Expect("BossSummonSiteRequired", Language.GetTextValue(prefix + "SummonSites.MoonboneAbyss"));
+                Expect("BossSummonSiteRequired", prefix + "SummonSites.MoonboneAbyss");
                 player.Center = originalCenter;
                 UpdateSite();
                 Main.dayTime = true;
@@ -198,7 +198,7 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
         }
 
-        void Expect(string reason, params object[] arguments)
+        void Expect(string reason, string argumentKey = null)
         {
             state.BossSummonCooldown = 0;
             socket.Sent.Clear();
@@ -216,8 +216,25 @@ public partial class SummonAuditSystem
                 "native rejected core request preserves the item and sends one reply: " + reason);
             if (replies.Length != 1) return;
             using var reply = new BinaryReader(new MemoryStream(replies[0][(messageOffset + 1)..]));
-            check(NetworkText.Deserialize(reply).ToString() == Language.GetTextValue(prefix + reason, arguments),
+            NetworkText message = NetworkText.Deserialize(reply);
+            string Expected() => argumentKey == null ? Language.GetTextValue(prefix + reason)
+                : Language.GetTextValue(prefix + reason, Language.GetTextValue(argumentKey));
+            check(message.ToString() == Expected(),
                 "native core reply formats the expected reason and localized arguments: " + reason);
+            var sentCulture = Language.ActiveCulture;
+            var otherCulture = sentCulture == GameCulture.FromCultureName(GameCulture.CultureName.English)
+                ? GameCulture.CultureName.Chinese : GameCulture.CultureName.English;
+            try
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(otherCulture));
+                using var translatedReply = new BinaryReader(new MemoryStream(replies[0][(messageOffset + 1)..]));
+                check(NetworkText.Deserialize(translatedReply).ToString() == Expected(),
+                    "native core reply can be localized into the receiver's language: " + reason);
+            }
+            finally
+            {
+                LanguageManager.Instance.SetLanguage(sentCulture);
+            }
         }
     }
 

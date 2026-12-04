@@ -337,11 +337,31 @@ void CheckCoreRejection(string reason)
 {
     Game.player[0].State.BossSummonCooldown = 0;
     int before = Terraria.NPC.SpawnCalls;
+    int beforePackets = ModPacket.Sent.Count;
     Summon();
-    using var reader = new BinaryReader(new MemoryStream(ModPacket.Sent.Last().Data));
-    Check(reader.ReadByte() == 7 && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Progression." + reason
+    var replies = ModPacket.Sent.Skip(beforePackets).Where(packet => packet.Data[0] == 7).ToArray();
+    Check(replies.Length == 1 && replies[0].Recipient == 0, "The server sends one summon refusal only to its requester.");
+    byte[] payload = replies.Single().Data;
+    string expected = "Mods.XianXia.Progression." + reason;
+    using var reader = new BinaryReader(new MemoryStream(payload));
+    Check(reader.ReadByte() == 7 && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == expected
         && Terraria.NPC.SpawnCalls == before && summonItem.stack == 1 && Game.player[0].State.SummonFailureSink == null,
         "The authoritative request reports " + reason + " without spawning, spending or retaining the feedback callback.");
+    int beforeChat = Game.Chat.Count;
+    try
+    {
+        Game.netMode = NetmodeID.MultiplayerClient;
+        Packet(1, writer => writer.Write(payload));
+        Check(Game.Chat.Count == beforeChat, "The client ignores a summon refusal from a non-server sender.");
+        Packet(256, writer => writer.Write(payload));
+        Check(Game.Chat.Count == beforeChat + 1 && Game.Chat.Last() == expected && summonItem.stack == 1,
+            "The requester displays the authoritative summon refusal without changing inventory.");
+    }
+    finally
+    {
+        Game.netMode = NetmodeID.Server;
+        Game.Chat.RemoveRange(beforeChat, Game.Chat.Count - beforeChat);
+    }
 }
 Game.hardMode = false;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Core summoning requires hardmode.");
