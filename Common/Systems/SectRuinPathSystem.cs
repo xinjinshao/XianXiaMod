@@ -34,15 +34,11 @@ public class SectRuinPathSystem : ModSystem
         int floor = hall.Bottom - 3; var allowed = SectRuinHallSystem.NaturalTiles();
         Rectangle best = default;
         foreach (int direction in new[] { -1, 1 }) {
-            int open = 0;
-            for (int length = 1; length <= Limit; length++) {
+            for (int length = 5; length <= Limit; length++) {
                 int x = direction < 0 ? hall.Left - length : hall.Right + length - 1;
                 if (!WorldGen.InWorld(x,floor - 6,12) || !WorldGen.InWorld(x,floor,12)) break;
-                bool clear = true;
-                for (int y = floor - 5; y < floor; y++) clear &= !Main.tile[x,y].HasTile && Main.tile[x,y].LiquidAmount == 0;
-                open = clear ? open + 1 : 0;
-                if (open < 5) continue;
                 var candidate = new Rectangle(direction < 0 ? x : hall.Right, floor - 6, length, Height);
+                // Verify the cave outside the finished tunnel footprint.
                 if (!HasOpenExit(candidate, hall) || !Safe(candidate, structures, allowed)) continue;
                 if (best.Width == 0 || candidate.Width < best.Width) best = candidate;
                 break;

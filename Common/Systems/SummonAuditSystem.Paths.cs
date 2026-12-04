@@ -35,12 +35,17 @@ public partial class SummonAuditSystem
         try {
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true;
             Reset(); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native sealed terrain never creates a path to an invented cave");
-            Cavity(1,49,5,10); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native cave outside bounded search is not excavated");
+            Cavity(1,50,7,12); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native cave beyond the maximum tunnel exit is not excavated");
+            Reset(); Cavity(1,49,8,10);
+            check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out Rectangle limitPath)
+                && limitPath.Width == SectRuinPathSystem.Limit && SectRuinPathSystem.HasOpenExit(limitPath,hall),
+                "native path may stop at the maximum length when a full cave begins immediately outside");
             Reset(); Cavity(1,6,5,5); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native tiny void fails minimum connected natural cavity size");
             Reset(); Cavity(1,6,5,16);
-            check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _) && Main.tile[hall.Right,floor - 3].HasTile,
-                "native five-column tall cavity cannot become a roof-sealed dead end");
-            Reset(); Cavity(1,6,8,10);
+            check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out Rectangle narrowPath)
+                && narrowPath.Width == 5 && SectRuinPathSystem.HasOpenExit(narrowPath,hall),
+                "native path ends before a narrow tall cave and preserves its full connected exit");
+            Reset(); Cavity(1,2,8,10);
             check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _),
                 "native cavity minimum excludes the proposed tunnel footprint");
             Reset(); Cavity(-1,10,16,10); Cavity(1,6,16,10);
@@ -59,7 +64,7 @@ public partial class SummonAuditSystem
             obstacle.TileType = TileID.Containers;
             try { check(!SectRuinPathSystem.TryConnect(hall,leftBlocked,out _) && obstacle.TileType == TileID.Containers, "native path refuses and preserves existing object"); } finally { obstacle.TileType = TileID.Stone; }
             var map = new StructureMap();
-            check(SectRuinPathSystem.TryConnect(hall,map,out Rectangle path) && path == new Rectangle(hall.Right,floor - 6,10,7), "native path chooses shortest safe approach to actual pre-existing cave");
+            check(SectRuinPathSystem.TryConnect(hall,map,out Rectangle path) && path == new Rectangle(hall.Right,floor - 6,5,7), "native path chooses shortest safe approach to actual pre-existing cave");
             bool geometry = true;
             for (int x = path.Left; x < path.Right; x++) for (int y = path.Top; y < path.Bottom; y++) {
                 Tile tile = Main.tile[x,y]; bool shell = y == path.Top || y == path.Bottom - 1;
@@ -82,7 +87,7 @@ public partial class SummonAuditSystem
             Tile changed = Main.tile[path.X + 1,path.Y + 2]; changed.HasTile = true;
             system.LoadWorldData(tag); check(changed.HasTile, "native connector loading does not repair or excavate player changes");
             Reset(); Cavity(-1,10,16,10); Cavity(1,6,16,10); Main.tile[hall.Right,floor - 3].TileType = TileID.Containers;
-            check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out path) && path.Right == hall.Left && path.Width == 14
+            check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out path) && path.Right == hall.Left && path.Width == 9
                 && Main.tile[hall.Right,floor - 3].TileType == TileID.Containers, "native blocked short approach falls back to safe other-side cave without touching object");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed left connector retains a cave beyond its endpoint");
         } finally {
