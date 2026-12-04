@@ -65,6 +65,12 @@ public partial class SummonAuditSystem
                 && after.Comprehension == before.Comprehension && after.ClearedStages == before.ClearedStages
                 && state.tribulationStage == (int)CultivationStage.GoldenCore && state.TribulationSession > 0,
                 "native reloaded character can consume one crystal and enter a new Golden Core trial without losing Foundation progress");
+            check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "TribulationUnfinished",
+                "native active Golden Core trial blocks the next breakthrough before world gates are checked");
+            AuditFullMinorTrial(check, state, CultivationStage.GoldenCore);
+            check(reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalCount - 1
+                && state.GetBreakthroughFailure(CultivationStage.NascentSoul) != "TribulationUnfinished",
+                "native Golden Core survival clears its trial gate without spending another crystal");
         }
         finally
         {

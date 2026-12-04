@@ -11,6 +11,12 @@ public partial class SummonAuditSystem
 {
     private static void AuditCraftedFoundationTrial(Action<bool, string> check, XianXiaPlayer state)
     {
+        AuditFullMinorTrial(check, state, CultivationStage.Foundation);
+        AuditCompletedFoundationSave(check, state);
+    }
+
+    private static void AuditFullMinorTrial(Action<bool, string> check, XianXiaPlayer state, CultivationStage stage)
+    {
         var update = typeof(XianXiaPlayer).GetMethod("UpdateTribulation", BindingFlags.Instance | BindingFlags.NonPublic)!;
         int[] freeSlots = Enumerable.Range(0, Main.maxProjectiles).Where(i => !Main.projectile[i].active).ToArray();
         Projectile[] originalShots = freeSlots.Select(i => Main.projectile[i]).ToArray();
@@ -25,8 +31,9 @@ public partial class SummonAuditSystem
             && shot.ModProjectile is TribulationLightningProjectile).ToArray();
         try
         {
-            check(session > 0 && duration == 60 * (18 + intensity * 4),
-                "native crafted Foundation pill starts one full-length authority trial");
+            check(session > 0 && duration == 60 * (18 + intensity * 4)
+                && state.tribulationStage == (int)stage && state.tribulationKind == XianXiaPlayer.TribulationKind.Minor,
+                $"native {stage} breakthrough starts one full-length authority minor trial");
             Projectile finalWarning = null;
             for (int tick = 1; tick < duration; tick++)
             {
@@ -56,31 +63,30 @@ public partial class SummonAuditSystem
                 "native expired personal warning releases exactly one damaging strike while the trial remains active");
             check(state.tribulationTimer == 1 && state.TribulationSession == session
                 && state.tribulationComprehension == before.Comprehension && warnings + strikes.Length == (duration - 1) / interval,
-                "native full Foundation countdown schedules warnings at the registered cadence and defers success");
+                $"native full {stage} countdown schedules warnings at the registered cadence and defers success");
 
             update.Invoke(state, null);
             var completed = state.CaptureSnapshot();
             check(state.tribulationTimer == 0 && state.TribulationSession == 0 && Warnings() == warnings
                 && state.tribulationKind == XianXiaPlayer.TribulationKind.None && !state.CanRetryTribulation()
-                && completed.ClearedStages == (before.ClearedStages | (1 << (int)CultivationStage.Foundation)),
-                "native final Foundation tick records completion without scheduling another warning");
+                && completed.ClearedStages == (before.ClearedStages | (1 << (int)stage)),
+                $"native final {stage} tick records completion without scheduling another warning");
             check(completed.Comprehension == before.Comprehension + 1 && state.maxSpiritualEnergy == previousCap + 5
                 && completed.Energy == Math.Min(previousCap, before.Energy + 20 + intensity * 8)
                 && completed.Pressure == Math.Max(0, before.Pressure - 20 - intensity * 2)
                 && completed.Revision == before.Revision + 1u,
-                "native Foundation survival grants exactly one comprehension and the correct resource recovery");
+                $"native {stage} survival grants exactly one comprehension and the correct resource recovery");
             Projectile finalStrike = strikes.Single();
             check(finalStrike.ModProjectile.CanDamage() == false,
-                "native completed Foundation trial immediately removes damage from its remaining strike");
+                $"native completed {stage} trial immediately removes damage from its remaining strike");
             finalStrike.ModProjectile.AI();
             check(finalStrike.timeLeft <= TribulationLightningProjectile.CancellationFade
                 && finalStrike.ModProjectile.CanDamage() == false,
-                "native completed Foundation strike enters the bounded harmless fade");
+                $"native completed {stage} strike enters the bounded harmless fade");
             update.Invoke(state, null);
             state.HandleTribulationFailure();
             check(state.CaptureSnapshot() == completed && Warnings() == warnings,
-                "native post-completion ticks and failure callbacks never replay Foundation rewards");
-            AuditCompletedFoundationSave(check, state);
+                $"native post-completion ticks and failure callbacks never replay {stage} rewards");
         }
         finally
         {
