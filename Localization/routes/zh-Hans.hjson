@@ -1,6 +1,7 @@
 Mods: {
  XianXia: {
   Routes: {
+   ConfirmUnavailable: 尚未满足确认条件
    NeedCore: 当前世界须先击败旧天道核心；未消耗路线材料
    NeedRealm: 选择终局路线需要本人达到渡劫境或斩道境；未消耗路线材料
    ReadyToConfirm: 当前条件已满足；确认消耗1路线材料，所选世界路线永久生效

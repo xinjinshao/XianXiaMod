@@ -20,6 +20,7 @@ Mods: {
    AcceptStarAbyssDescription: Make a pact. Unlock the Star Abyss Pact: +8% damage and +4 energy per regeneration pulse, with +2 spiritual pressure every 2 seconds.
    ChooseFirst: Select a route first
    Confirm: "Confirm world route: {0}"
+   ConfirmUnavailable: Requirements not met
    Cancel: Cancel
    AlreadyChosen: This world's route is already chosen and cannot be changed. No material consumed.
    Requirements: Requires the Tribulation realm and defeating the Old Heaven Dao Core. No material consumed.

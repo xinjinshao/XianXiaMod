@@ -38,6 +38,9 @@ public static class EndgameRouteTransactions
         return DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None
             ? "Mods.XianXia.Routes.ChooseFirst" : "Mods.XianXia.Routes.ReadyToConfirm";
     }
+    internal static bool CanConfirmPreview(DownedBossSystem.EndgameRoute route, string failure) =>
+        failure.Length == 0 && DaoArtifactRules.Normalize((int)route) != DownedBossSystem.EndgameRoute.None;
+
     public static bool NearAltar(Player player)
     {
         var center = player.Center.ToTileCoordinates();

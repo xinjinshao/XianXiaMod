@@ -1783,6 +1783,14 @@ foreach(byte invalid in new byte[]{0,4,255})foreach(bool previous in new[]{false
 Check(EndgameRouteTransactions.BindingLabel(null, "unbound") == "unbound"
     && EndgameRouteTransactions.BindingLabel(Array.Empty<string>(), "未绑定") == "未绑定",
     "Route binding hints display the localized unbound fallback for missing and empty assignments.");
+foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>().Append((DownedBossSystem.EndgameRoute)255))
+{
+    bool validRoute = route is DownedBossSystem.EndgameRoute.RebuildHeaven
+        or DownedBossSystem.EndgameRoute.SeverHeaven or DownedBossSystem.EndgameRoute.AcceptStarAbyss;
+    Check(EndgameRouteTransactions.CanConfirmPreview(route, "") == validRoute
+        && !EndgameRouteTransactions.CanConfirmPreview(route, "Mods.XianXia.Routes.NeedAltar"),
+        "Route confirmation requires a valid selected route and no current blocker.");
+}
 Check(EndgameRouteTransactions.BindingLabel(new[] { "A" }, "unbound") == "A"
     && EndgameRouteTransactions.BindingLabel(new[] { "DPadLeft", "LeftShoulder" }, "unbound") == "DPadLeft, LeftShoulder",
     "Route binding hints preserve single and multiple assignments in order.");

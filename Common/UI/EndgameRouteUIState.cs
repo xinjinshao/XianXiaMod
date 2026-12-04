@@ -42,7 +42,7 @@ public class EndgameRouteUIState : UIState
     {
         if (!HasSelectedMaterial(Main.LocalPlayer,inventorySlot)) return false;
         slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None; worldLocked = false;
-        requirementRefreshTimer = 0; confirm.SetFullText(Text("ChooseFirst"));
+        requirementRefreshTimer = 0;
         foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
         return true;
@@ -74,7 +74,6 @@ public class EndgameRouteUIState : UIState
     {
         if (!ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None || DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None) return;
         selected = route;
-        confirm.SetFullText(Text("Confirm",Text(route.ToString())));
         foreach (var entry in routeButtons) entry.Value.BorderColor = entry.Key == route ? Color.Gold : Color.Black;
         worldLocked = false; RefreshSummary(true); scrollbar.ViewPosition = 0;
     }
@@ -83,6 +82,11 @@ public class EndgameRouteUIState : UIState
         string failure = EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer);
         if (!force && failure == lastRequirement) return;
         lastRequirement = failure;
+        bool canConfirm = EndgameRouteTransactions.CanConfirmPreview(selected, failure);
+        string label = selected == DownedBossSystem.EndgameRoute.None ? Text("ChooseFirst")
+            : canConfirm ? Text("Confirm", Text(selected.ToString())) : Text("ConfirmUnavailable");
+        confirm.SetFullText(label);
+        confirm.BackgroundColor = canConfirm ? new Color(45, 75, 105) : new Color(45, 45, 50);
         string detail = selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
         string status = Language.GetTextValue(EndgameRouteTransactions.PreviewStatusKey(selected,failure));
         summary.SetText(Text("Warning") + detail + "\n\n" + status
@@ -112,7 +116,12 @@ public class EndgameRouteUIState : UIState
     private void ConfirmSelection()
     {
         if (DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
-        if (EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer).Length != 0) { requirementRefreshTimer = 30; return; }
+        if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.RequirementFailure(Main.LocalPlayer)))
+        {
+            RefreshSummary(true);
+            scrollbar.ViewPosition = 0;
+            return;
+        }
         EndgameRouteTransactions.Request(Main.LocalPlayer,slot,selected);
         ModContent.GetInstance<EndgameRouteUISystem>().Close();
     }
@@ -138,6 +147,7 @@ public class EndgameRouteUIState : UIState
             if (!worldLocked) {
                 summary.SetText(Text("AlreadyChosen") + "\n" + Text(DownedBossSystem.ChosenRoute.ToString()));
                 selected = DownedBossSystem.EndgameRoute.None; confirm.SetFullText(Text("AlreadyChosen"));
+                confirm.BackgroundColor = new Color(45, 45, 50);
                 foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
                 worldLocked = true; LayoutContent();
             }
