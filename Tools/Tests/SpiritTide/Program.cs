@@ -187,6 +187,8 @@ Main.timeItemSlotCannotBeReusedFor[3] = 1;
 system.PostUpdateWorld();
 Check(Item.Drops.Count == 0, "Reloaded reward waits through dawn while the fourth slot is still reserved");
 Main.timeItemSlotCannotBeReusedFor[3] = 0;
+for (int tick = 1; tick < SpiritTideSystem.RewardRetryTicks; tick++) system.PostUpdateWorld();
+Check(Item.Drops.Count == 0, "Free capacity does not cause an extra scan before the retry interval.");
 Main.player[0].active = false;
 system.PostUpdateWorld();
 Check(Item.Drops.Count == 0, "An empty world keeps the deferred payout until a player returns");

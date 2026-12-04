@@ -19,6 +19,8 @@ public class SpiritTideSystem : ModSystem
     private bool wasDay, dirty;
     private int syncTimer;
     private Rectangle? pendingReward;
+    private int rewardRetryTimer;
+    internal const int RewardRetryTicks = 15;
     private bool syncedRewardPending;
     private const byte PendingRewardWave = 4;
     public const int StartChance = 8;
@@ -50,8 +52,8 @@ public class SpiritTideSystem : ModSystem
         return "NeedEligiblePlayer";
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
-    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; }
-    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; }
+    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; }
+    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; }
     public override void SaveWorldData(TagCompound tag)
     {
         tag["spiritTideActive"]=Active; tag["spiritTideWave"]=Wave; tag["spiritTideKills"]=Kills;
@@ -65,6 +67,7 @@ public class SpiritTideSystem : ModSystem
     public override void LoadWorldData(TagCompound tag)
     {
         syncedRewardPending = false;
+        rewardRetryTimer = 0;
         Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
         if (Active) RunId = 1;
         int x = tag.GetInt("spiritTideRewardX"), y = tag.GetInt("spiritTideRewardY");
@@ -105,7 +108,7 @@ public class SpiritTideSystem : ModSystem
     public override void PostUpdateWorld()
     {
         if(Main.netMode==NetmodeID.MultiplayerClient)return;
-        if (pendingReward.HasValue)
+        if (pendingReward.HasValue && (rewardRetryTimer == 0 || --rewardRetryTimer == 0))
             foreach (Player player in Main.ActivePlayers)
             {
                 if (DeliverRewards(new EntitySource_Misc("SpiritTideCompletion")))
@@ -113,6 +116,7 @@ public class SpiritTideSystem : ModSystem
                     Announce("RewardDelivered");
                     Sync();
                 }
+                else rewardRetryTimer = RewardRetryTicks;
                 break;
             }
         if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&StartBlocker(checkActors: true)==null)
@@ -143,7 +147,9 @@ public class SpiritTideSystem : ModSystem
                 Active=false;Wave=0;
                 system.pendingReward = new Rectangle(Math.Clamp(npc.Hitbox.X, 0, Main.maxTilesX * 16 - 1),
                     Math.Clamp(npc.Hitbox.Y, 0, Main.maxTilesY * 16 - 1), 16, 16);
-                Announce(system.DeliverRewards(npc.GetSource_Loot()) ? "Completed" : "RewardPending");
+                bool delivered = system.DeliverRewards(npc.GetSource_Loot());
+                system.rewardRetryTimer = delivered ? 0 : RewardRetryTicks;
+                Announce(delivered ? "Completed" : "RewardPending");
             }
             system.Sync();
         }
