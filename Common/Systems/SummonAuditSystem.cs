@@ -1037,6 +1037,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditDaoRequirements(Check);
             AuditRouteChoices(Check);
             AuditCommissionCapacity(Check);
+            AuditCommissionFeedbackTransport(Check);
             AuditCommissionOwners(Check);
             AuditLightningRune(Check);
             AuditForbiddenTalisman(Check);

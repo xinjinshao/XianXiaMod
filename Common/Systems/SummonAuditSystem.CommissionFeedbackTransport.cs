@@ -1,0 +1,121 @@
+using System;
+using System.IO;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
+using XianXia.Common.Players;
+using XianXia.Content.NPCs.Town;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditCommissionFeedbackTransport(Action<bool, string> check)
+    {
+        const string prior = "archive_scroll_spirit_trial", followup = "archive_scroll_spirit_moon", boss = "moonbone_immortal";
+        const string feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
+        int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        NPC originalNpc = Main.npc[slot];
+        Player original = Main.player[0];
+        int mode = Main.netMode, local = Main.myPlayer;
+        bool moonLord = NPC.downedMoonlord, hardmode = Main.hardMode, plantera = NPC.downedPlantBoss, golem = NPC.downedGolemBoss;
+        string chat = Main.npcChatText;
+        var clients = (RemoteClient[])Netplay.Clients.Clone();
+        bool broadcast = NetMessage.buffer[0].broadcast;
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        var mod = ModContent.GetInstance<global::XianXia.XianXia>();
+        using var probe = mod.GetPacket();
+        int offset = (int)probe.BaseStream.Position;
+        var owner = new AuditOutputSocket(true);
+        var bystander = new AuditOutputSocket(true);
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            for (int i = 0; i < Netplay.Clients.Length; i++)
+                Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i == 0 ? owner : i == 1 ? bystander : new AuditOutputSocket(),
+                    State = i < 2 ? 10 : 0, IsActive = i < 2 };
+            NetMessage.buffer[0].broadcast = true;
+            var actor = new Player { whoAmI = 0, active = true, statLife = 100 };
+            actor.Center = new Vector2(Main.maxTilesX * 8, 400);
+            Main.player[0] = actor;
+            var npc = new NPC { whoAmI = slot };
+            Main.npc[slot] = npc;
+            npc.SetDefaults(ModContent.NPCType<ArchiveScrollSpirit>());
+            npc.whoAmI = slot;
+            npc.active = true;
+            npc.Center = actor.Center;
+            actor.SetTalkNPC(slot);
+            world.LoadWorldData(new TagCompound());
+            DownedBossSystem.TryClaimCommission(prior, 16);
+            int reputation = DownedBossSystem.SectReputation;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            var blockers = new[]
+            {
+                NetworkText.FromKey(feedback + "NeedRealm", NetworkText.FromKey("Mods.XianXia.CultivationStatus.Realms.Tribulation")),
+                NetworkText.FromKey("Mods.XianXia.Progression.BreakthroughRequiresMoonLord"),
+                NetworkText.FromKey(feedback + "NeedBoss", NetworkText.FromKey("Mods.XianXia.Progression.TrialNames." + boss))
+            };
+            for (int i = 0; i < blockers.Length; i++)
+            {
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = Main.maxPlayers;
+                state.cultivationStage = i == 0 ? CultivationStage.SpiritSevering : CultivationStage.Tribulation;
+                NPC.downedMoonlord = i == 2;
+                owner.Sent.Clear();
+                bystander.Sent.Clear();
+                byte[] request = { 1, (byte)slot, (byte)(slot >> 8) };
+                using (var reader = new BinaryReader(new MemoryStream(request))) mod.HandlePacket(reader, 0);
+
+                var replies = owner.Sent.Where(packet => packet.Length > offset && packet[offset] == 2).ToArray();
+                check(replies.Length == 1 && bystander.Sent.Count == 0,
+                    "native rejected commission sends exactly one feedback packet and only to its requester");
+                byte[] payload = replies.Single()[offset..];
+                string expected = NetworkText.FromKey(feedback + "Blocked",
+                    NetworkText.FromKey("Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.Locked"), blockers[i]).ToString();
+                using (var reader = new BinaryReader(new MemoryStream(payload)))
+                {
+                    check(reader.ReadByte() == 2 && reader.ReadInt16() == slot && NetworkText.Deserialize(reader).ToString() == expected,
+                        "native serialized commission feedback retains the NPC and localized first blocker");
+                }
+                check(DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(followup)
+                    && actor.inventory.Take(58).All(item => item.IsAir), "native rejected packet leaves commission progress and inventory untouched");
+
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = 0;
+                Main.npcChatText = "unchanged";
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 1);
+                check(Main.npcChatText == "unchanged", "native client accepts commission feedback only from the server");
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
+                check(Main.npcChatText == expected, "native client displays the decoded blocker in the matching NPC conversation");
+                actor.SetTalkNPC(-1);
+                Main.npcChatText = "unchanged";
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
+                check(Main.npcChatText == "unchanged", "native late commission feedback cannot overwrite another conversation");
+                actor.SetTalkNPC(slot);
+            }
+        }
+        finally
+        {
+            Main.player[0] = original;
+            Main.npc[slot] = originalNpc;
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            Main.npcChatText = chat;
+            Main.hardMode = hardmode;
+            NPC.downedPlantBoss = plantera;
+            NPC.downedGolemBoss = golem;
+            NPC.downedMoonlord = moonLord;
+            world.LoadWorldData(saved);
+            clients.CopyTo(Netplay.Clients, 0);
+            NetMessage.buffer[0].broadcast = broadcast;
+        }
+    }
+}
