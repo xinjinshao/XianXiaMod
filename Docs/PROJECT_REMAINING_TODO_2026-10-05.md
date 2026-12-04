@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第703轮核验 R24/R31。第702轮源码与 Windows 原生矩阵通过。原生物品池只剩三个槽时，读档后首次检查不发奖。恢复容量后前14刻仍等待，第15刻完整生成四组奖励，后续更新不重复发放。双语世界快照与物品池还原一并通过。本轮仅记录验收，长期满槽下专服性能待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47448165193) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47448165070)
+
 第702轮推进 R24/R31。原生灵潮回归在仅有三个槽时重载待发奖励，验证首帧不部分发放。恢复容量后核对前14个游戏刻保持等待，第15刻发出四组掉落物，之后保持单次发放。影响范围仅为专服测试，保留双语快照与物品池还原。56项本地工具测试、内容契约及差异检查通过，新增原生断言待 Windows CI，长期满槽性能待实测。
 
 第701轮核验 R24/R31。第700轮源码和 Windows 原生矩阵通过。源码用例确认预定重试前腾出槽位仍等待，到期时没有玩家则保留奖励，玩家返回后一次性发放四组掉落物并同步清除状态。相邻原生回归覆盖重载后的完整发奖。本轮仅记录验收，长期满槽压力下的实际性能待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47447501476) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47447501487)
