@@ -1,6 +1,7 @@
 namespace Microsoft.Xna.Framework {public struct Vector2 {}}
 namespace Terraria.DataStructures {public struct FishingAttempt {public bool inLava,inHoney,crate,rare,veryrare,legendary;}}
 namespace Terraria {
+public static class Lang {public static string GetItemNameValue(int type)=>$"Item {type}";}
 public struct AdvancedPopupRequest {}
 public class Player {public bool active=true,dead;public HashSet<Type> Biomes=new();public bool InModBiome<T>()=>Biomes.Contains(typeof(T));}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;}

@@ -29,6 +29,11 @@ public partial class SummonAuditSystem
             foreach(var spec in specs) {
                 int type=mod.Find<ModItem>(spec.Item1).Type,material=mod.Find<ModItem>(spec.Item3).Type;var original=new Item(type);
                 check(ItemID.Sets.IsFishingCrate[type] && ItemID.Sets.IsFishingCrateHardmode[type]==(spec.Item2>0) && original.consumable,"native registered fishing crate has actual crate tier and consumable flags: "+spec.Item1);
+                var tooltips = new System.Collections.Generic.List<TooltipLine>();
+                original.ModItem.ModifyTooltips(tooltips);
+                check(tooltips.Any(line => line.Name == "CrateContents" && line.Text.Contains(Lang.GetItemNameValue(stone))
+                    && line.Text.Contains(Lang.GetItemNameValue(material)) && !line.Text.Contains("{0}")),
+                    "native registered crate tooltip resolves the actual reward item names: " + spec.Item1);
                 Item[] variants={ original,original.Clone(),ItemIO.Load(ItemIO.Save(original)) };
                 for(int flags=0;flags<16;flags++) {
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;

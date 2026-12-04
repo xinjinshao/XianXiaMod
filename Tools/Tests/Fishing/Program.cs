@@ -68,8 +68,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    int tier=entry.Crate.ProgressionTier;
    string expected=tier>=1&&!Main.hardMode?"RequiresHardmode":tier>=2&&!NPC.downedPlantBoss?"RequiresPlantera":tier>=3&&!NPC.downedGolemBoss?"RequiresGolem":tier>=4&&!NPC.downedMoonlord?"RequiresMoonLord":"Ready";
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
-   Check(lines.Count==1&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
+   Check(lines.Count==2&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");
+   var loot = new ItemLoot();
+   entry.Crate.ModifyItemLoot(loot);
+   var stones = loot.Rules[0]; var material = loot.Rules[1];
+   Check(lines[1].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
+     Lang.GetItemNameValue(stones.Item), stones.Min, stones.Max, Lang.GetItemNameValue(material.Item), material.Min, material.Max),
+     "Bilingual crate contents match the actual loot rules even when the world gate is locked");
   }
  }
 }
