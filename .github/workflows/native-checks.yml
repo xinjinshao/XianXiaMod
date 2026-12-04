@@ -101,6 +101,8 @@ jobs:
             .tml-test/**/generated-world-audit.json
             .tml-test/**/reloaded-world-audit.json
             .tml-test/**/reload-server.log
+            .tml-test/**/reenabled-world-audit.json
+            .tml-test/**/reenabled-reload-server.log
             .tml-test/**/serverconfig.txt
             .tml-test/**/economy-audit.json
             .tml-test/economy-report.md

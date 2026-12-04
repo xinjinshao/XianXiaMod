@@ -23,17 +23,32 @@ class AuditWaitTests(unittest.TestCase):
                           dict(Name=name, Height=height, Origins=0, Complete=0, Supported=0, Cells=0)
                           for name, (height, _) in world.EXPECTED.items()
                       ])
-        self.assertEqual(runner.validate_generated_world(report, 1, generation_disabled=True),
+        self.assertEqual(runner.validate_generated_world(report, 1, empty_world_generation_setting=False),
                          dict.fromkeys(world.STRUCTURES, 0))
-        runner.validate_reload(report, dict(report), 1, generation_disabled=True)
+        runner.validate_reload(report, dict(report), 1, empty_world_generation_setting=False)
         for field, value in (("WorldGenerationEnabled", True), ("ModTiles", 1), ("ModWalls", 1),
                              ("ChestsWithSpiritStones", 1), ("ChestSpiritStoneTotal", 4)):
             with self.subTest(field=field), self.assertRaises(ValueError):
-                runner.validate_reload(report, dict(report, **{field: value}), 1, generation_disabled=True)
+                runner.validate_reload(report, dict(report, **{field: value}), 1, empty_world_generation_setting=False)
         orphan = dict(report["Objects"][0], Cells=1)
         with self.assertRaisesRegex(AssertionError, "Orphan tiles"):
             runner.validate_generated_world(dict(report, Objects=[orphan, *report["Objects"][1:]]),
-                                            1, generation_disabled=True)
+                                            1, empty_world_generation_setting=False)
+        reenabled = dict(report, WorldGenerationEnabled=True)
+        runner.validate_reload(report, reenabled, 1, empty_world_generation_setting=True)
+        with self.assertRaisesRegex(ValueError, "expected world generation setting"):
+            runner.validate_reload(report, report, 1, empty_world_generation_setting=True)
+        with self.assertRaisesRegex(ValueError, "ModTiles"):
+            runner.validate_reload(report, dict(reenabled, ModTiles=1), 1, empty_world_generation_setting=True)
+
+    def test_isolated_world_configuration_can_be_reenabled(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            save = Path(temporary)
+            config = save / "ModConfigs" / "XianXia_XianXiaConfig.json"
+            for enabled in (False, True):
+                runner.set_mod_world_generation(save, enabled)
+                self.assertEqual(json.loads(config.read_text(encoding="utf-8")),
+                                 {"EnableWorldGeneration": enabled})
 
     def test_gold_chest_budget_counts_stones_across_validated_chests(self):
         for stacks, expected in (([], (0, 0)), ([4], (1, 4)), ([4, 8, 8], (3, 20))):

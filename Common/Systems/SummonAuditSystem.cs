@@ -45,8 +45,12 @@ public partial class SummonAuditSystem : ModSystem
 
     public override void PostWorldLoad()
     {
-        if (!Main.dedServ || Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD") != "1") return;
-        WriteWorldAudit("reloaded-world-audit.json");
+        if (!Main.dedServ) return;
+        switch (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD"))
+        {
+            case "1": WriteWorldAudit("reloaded-world-audit.json"); break;
+            case "reenabled": WriteWorldAudit("reenabled-world-audit.json"); break;
+        }
     }
 
     public override void PostWorldGen()
