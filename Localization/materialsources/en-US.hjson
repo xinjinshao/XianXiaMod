@@ -5,6 +5,7 @@
         Scope: "Ordinary enemy sources (other acquisition paths may exist):"
         Source: "{0} · {1} · {2} ({3})"
         FishingSource: "Fishing source: {0} (contains {1}–{2}). {3}"
+        FishingStoneSource: "Each cultivation fishing crate contains {0}–{1} stones. This world can open {2} of {3} crate types."
         Tier0: "No world progression required"
         Tier1: "Hardmode"
         Tier2: "Hardmode and post-Plantera"

@@ -33,9 +33,11 @@ public partial class SummonAuditSystem
             check(catalog.ForItem(ModContent.ItemType<ArchiveRemnantLight>()).Single().Tier == 4 && catalog.ForItem(ItemID.DirtBlock).Count == 0,
                 "native material source catalog identifies late archive material without inventing unrelated drops");
             var crates = mod.GetContent<CultivationFishingCrate>().ToArray();
+            int stone = ModContent.ItemType<LowGradeSpiritStone>();
             check(crates.Length == 8 && crates.All(crate => catalog.FishingForItem(crate.BiomeMaterialType).Contains(crate))
                 && catalog.FishingForItem(ItemID.DirtBlock).Count == 0,
                 "native fishing source catalog indexes all eight registered biome crates and skips unrelated items");
+            check(catalog.FishingForItem(stone).SequenceEqual(crates), "native spirit stone sources include every registered cultivation crate");
             var materials = mod.GetContent<ModItem>().Select(i => new Item(i.Type))
                 .Where(i => catalog.ForItem(i.type).Count > 0 || catalog.FishingForItem(i.type).Count > 0).ToArray();
             foreach (var item in materials) for (int flags = 0; flags < 16; flags++) {
@@ -45,7 +47,8 @@ public partial class SummonAuditSystem
                 check(item.TryGetGlobalItem<MaterialSourceHelp>(out var help),"native source tooltip is attached to actual material instances");
                 help.ModifyTooltips(item,lines);
                 var fishing = catalog.FishingForItem(item.type);
-                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + fishing.Count
+                bool stoneTooltip = item.type == stone;
+                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 1 : fishing.Count)
                     && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 foreach (var source in sources) {
@@ -54,6 +57,14 @@ public partial class SummonAuditSystem
                     check(line.Contains(Lang.GetNPCNameValue(source.NpcType)) && line.Contains(mod.Find<ModBiome>(source.Biome).DisplayName.Value)
                         && line.Contains(Language.GetTextValue("Mods.XianXia.MaterialSources." + (unlocked ? "Unlocked" : "Locked"))),
                         "native source tooltip tracks actual world gates while retaining enemy and biome names");
+                }
+                if (stoneTooltip)
+                {
+                    int expectedCrates = !Main.hardMode ? 3 : !NPC.downedPlantBoss ? 5 : !NPC.downedGolemBoss ? 6 : !NPC.downedMoonlord ? 7 : 8;
+                    string expected = Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource", 4, 8, expectedCrates, 8);
+                    check(lines.Single(l => l.Name == "FishingStoneSource").Text == expected,
+                        "native stone tooltip reports the expected unlock count across combinations of world flags");
+                    continue;
                 }
                 foreach (var crate in fishing)
                 {
@@ -64,7 +75,7 @@ public partial class SummonAuditSystem
                         "native material tooltip displays its registered fishing crate, yield and current world opening gate");
                 }
             }
-            int stone = ModContent.ItemType<LowGradeSpiritStone>(); var before = catalog.ForItem(stone).ToArray();
+            var before = catalog.ForItem(stone).ToArray();
             catalog.OnWorldUnload(); check(catalog.ForItem(stone).SequenceEqual(before),"native source cache rebuilds after world unload without duplicate entries");
             catalog.OnWorldLoad(); check(catalog.ForItem(stone).SequenceEqual(before),"native source cache rebuilds after world load");
         } finally { Main.hardMode = hard; NPC.downedPlantBoss = plant; NPC.downedGolemBoss = golem; NPC.downedMoonlord = moon; }

@@ -6,6 +6,7 @@ using Terraria.GameContent.ItemDropRules;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
@@ -15,13 +16,16 @@ public class MaterialDropSources : ModSystem
 {
     private readonly Dictionary<int,List<MaterialDropSource>> sources = new();
     private Dictionary<int,CultivationFishingCrate[]> fishingSources;
+    private CultivationFishingCrate[] registeredCrates;
     private bool built;
     public override void OnWorldLoad() { sources.Clear(); built = false; }
     public override void OnWorldUnload() { sources.Clear(); built = false; }
-    public override void Unload() { sources.Clear(); built = false; fishingSources = null; }
+    public override void Unload() { sources.Clear(); built = false; fishingSources = null; registeredCrates = null; }
     internal IReadOnlyList<CultivationFishingCrate> FishingForItem(int type)
     {
-        fishingSources ??= Mod.GetContent<CultivationFishingCrate>()
+        registeredCrates ??= Mod.GetContent<CultivationFishingCrate>().ToArray();
+        if (type == ModContent.ItemType<LowGradeSpiritStone>()) return registeredCrates;
+        fishingSources ??= registeredCrates
             .GroupBy(crate => crate.BiomeMaterialType)
             .ToDictionary(group => group.Key, group => group.ToArray());
         return fishingSources.TryGetValue(type, out var result) ? result : Array.Empty<CultivationFishingCrate>();
