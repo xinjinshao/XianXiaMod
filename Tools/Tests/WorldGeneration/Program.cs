@@ -12,7 +12,33 @@ Reset();Check((bool)pedestal.Invoke(null,new object[]{77,88,3,20,25})&&Main.tile
 Reset();Main.tile[20,23].HasTile=true;Main.tile[20,23].TileType=99;Check(!(bool)pedestal.Invoke(null,new object[]{77,88,3,20,25})&&Main.tile[20,23].TileType==99&&!Main.tile[20,25].HasTile,"Pedestal never overwrites occupied site");
 Reset();WorldGen.Allow=false;Check(!(bool)pedestal.Invoke(null,new object[]{77,88,3,20,25})&&!Main.tile[20,25].HasTile&&!Main.tile[21,25].HasTile,"Failed object placement removes newly added pedestal");
 var passes = new List<Terraria.WorldBuilding.GenPass> { new() { Name="Shinies" }, new() { Name="Cleanup" } }; double weight=0;
-system.ModifyWorldGenTasks(passes,ref weight);Check(passes.Last().Name=="XianXia Cultivation Objects","Objects follow every existing terrain/cleanup pass");
+system.ModifyWorldGenTasks(passes,ref weight);
+Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
+    "Shinies", "XianXia Cultivation Biomes", "Cleanup", "XianXia Cultivation Objects"
+}), "Without a vein pass, biome paint follows ore and object placement still follows cleanup");
+var veins = new SpiritVeinWorldGenSystem();
+foreach (bool veinsFirst in new[] { false, true })
+{
+    passes = [new() { Name = "Shinies" }];
+    if (veinsFirst) veins.ModifyWorldGenTasks(passes, ref weight);
+    system.ModifyWorldGenTasks(passes, ref weight);
+    if (!veinsFirst) veins.ModifyWorldGenTasks(passes, ref weight);
+    Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
+        "Shinies", SpiritVeinWorldGenSystem.GenerationPassName, "XianXia Cultivation Biomes", "XianXia Cultivation Objects"
+    }), "Final ore pass is handled safely and either registration order produces the same pipeline");
+}
+passes = [new() { Name = "Shinies" }, new() { Name = "Cleanup" }];
+veins.ModifyWorldGenTasks(passes, ref weight);
+passes.Insert(1, new() { Name = "Other mod's terrain pass" });
+system.ModifyWorldGenTasks(passes, ref weight);
+Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
+    "Shinies", "Other mod's terrain pass", SpiritVeinWorldGenSystem.GenerationPassName,
+    "XianXia Cultivation Biomes", "Cleanup", "XianXia Cultivation Objects"
+}), "An intervening terrain pass does not displace the shallow vein dependency");
+passes = [new() { Name = "Cleanup" }];
+system.ModifyWorldGenTasks(passes, ref weight);
+veins.ModifyWorldGenTasks(passes, ref weight);
+Check(passes.Count == 1 && passes[0].Name == "Cleanup", "Neither generation system installs tasks without the ore anchor");
 Reset();SectRuinHallSystem.Fixtures.Add(new Rectangle(12,12,41,19));
 for(int x=12;x<53;x++){Main.tile[x,28].HasTile=true;Main.tile[x,28].TileType=88;}
 system=new();place.Invoke(system,new object[]{42,2,new List<Rectangle>{new(12,12,41,19)},88,3});

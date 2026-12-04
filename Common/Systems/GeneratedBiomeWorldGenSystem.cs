@@ -29,7 +29,8 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
             return;
         }
 
-        tasks.Insert(index + 2, new PassLegacy("XianXia Cultivation Biomes", GenerateCultivationBiomes));
+        int veinIndex = tasks.FindIndex(index + 1, pass => pass.Name == SpiritVeinWorldGenSystem.GenerationPassName);
+        tasks.Insert(Math.Max(index, veinIndex) + 1, new PassLegacy("XianXia Cultivation Biomes", GenerateCultivationBiomes));
         // Place on final terrain after native cleanup and structure passes.
         tasks.Add(new PassLegacy("XianXia Cultivation Objects", PlaceCultivationObjects));
     }

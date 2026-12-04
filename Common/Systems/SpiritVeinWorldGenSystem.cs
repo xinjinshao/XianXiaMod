@@ -12,6 +12,7 @@ namespace XianXia.Common.Systems;
 
 public class SpiritVeinWorldGenSystem : ModSystem
 {
+    internal const string GenerationPassName = "XianXia Shallow Spirit Veins";
     internal readonly List<Rectangle> Regions = new();
     public override void ClearWorld() => Regions.Clear();
     public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)
@@ -27,7 +28,7 @@ public class SpiritVeinWorldGenSystem : ModSystem
             return;
         }
 
-        tasks.Insert(index + 1, new PassLegacy("XianXia Shallow Spirit Veins", GenerateShallowSpiritVeins));
+        tasks.Insert(index + 1, new PassLegacy(GenerationPassName, GenerateShallowSpiritVeins));
     }
 
     private void GenerateShallowSpiritVeins(GenerationProgress progress, GameConfiguration configuration)
