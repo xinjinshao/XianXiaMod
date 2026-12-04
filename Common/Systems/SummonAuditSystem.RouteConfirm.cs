@@ -111,6 +111,17 @@ public partial class SummonAuditSystem
                         check(ui.ReceiveRejection(retryId, "current") && (int)waiting.GetValue(ui)! == 0
                             && (string)feedback.GetValue(ui)! == "current",
                             "native matching route rejection clears waiting and keeps the server reason");
+                        typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                        uint lateId = (uint)typeof(EndgameRouteUIState).GetField("confirmationId",flags)!.GetValue(ui)!;
+                        waiting.SetValue(ui,1);
+                        ui.AdvanceConfirmationWait();
+                        check(output.Sent.Count == 3 && lateId != retryId
+                            && ui.ReceiveRejection(lateId, "late reason")
+                            && !ui.ReceiveRejection(lateId, "duplicate")
+                            && (string)feedback.GetValue(ui)! == "late reason"
+                            && (int)waiting.GetValue(ui)! == 0 && item.stack == 1
+                            && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                            "native matching rejection after timeout replaces the timeout once without changing inventory or world progress");
                     }
                     continue;
                 }

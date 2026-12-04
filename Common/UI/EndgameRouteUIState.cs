@@ -85,6 +85,7 @@ public class EndgameRouteUIState : UIState
     {
         if (confirmationWait > 0 || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None || DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None) return;
         selected = route;
+        confirmationId = 0;
         confirmationFeedback = null;
         foreach (var entry in routeButtons) entry.Value.BorderColor = entry.Key == route ? Color.Gold : Color.Black;
         worldLocked = false; RefreshSummary(true); scrollbar.ViewPosition = 0;
@@ -153,7 +154,9 @@ public class EndgameRouteUIState : UIState
 
     internal bool ReceiveRejection(uint requestId, string reason)
     {
-        if (requestId == 0 || confirmationWait <= 0 || requestId != confirmationId) return false;
+        if (requestId == 0 || requestId != confirmationId
+            || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return false;
+        confirmationId = 0;
         confirmationWait = 0;
         confirmationFeedback = reason;
         revealRequirement = true;
@@ -186,6 +189,7 @@ public class EndgameRouteUIState : UIState
         if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) {
             if (!worldLocked) {
                 confirmationWait = 0;
+                confirmationId = 0;
                 summary.SetText(Text("AlreadyChosen") + "\n" + Text(DownedBossSystem.ChosenRoute.ToString()));
                 selected = DownedBossSystem.EndgameRoute.None; confirm.SetFullText(Text("AlreadyChosen"));
                 confirm.BackgroundColor = new Color(45, 45, 50);
