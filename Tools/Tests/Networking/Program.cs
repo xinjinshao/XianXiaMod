@@ -351,6 +351,22 @@ void CheckCoreRejection(string reason)
     try
     {
         Game.netMode = NetmodeID.MultiplayerClient;
+        int localPlayer = Game.myPlayer;
+        Game.myPlayer = 0;
+        try
+        {
+            int packetCount = ModPacket.Sent.Count;
+            var preview = new List<TooltipLine>();
+            boss.ModifyTooltips(preview);
+            Check(preview.Count == 1 && preview[0].Text == expected && Game.Chat.Count == beforeChat
+                && ModPacket.Sent.Count == packetCount && Terraria.NPC.SpawnCalls == before
+                && summonItem.stack == 1 && Game.player[0].State.SummonFailureSink == null,
+                "Hover previews the same failure without chat, network messages, a spawn or consumption.");
+        }
+        finally
+        {
+            Game.myPlayer = localPlayer;
+        }
         Packet(1, writer => writer.Write(payload));
         Check(Game.Chat.Count == beforeChat, "The client ignores a summon refusal from a non-server sender.");
         Packet(256, writer => writer.Write(payload));
@@ -378,6 +394,11 @@ Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao
 CheckCoreRejection("BossSummonNightRequired");
 Game.dayTime = false;
 Check(BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Correct server world/site/night conditions allow core summoning.");
+Game.netMode = NetmodeID.MultiplayerClient;
+Game.myPlayer = 0;
+var readySummonPreview = new List<TooltipLine>();
+boss.ModifyTooltips(readySummonPreview);
+Check(readySummonPreview.Count == 0, "An eligible summon has no rejection tooltip.");
 boss.RulesBossId = null;
 // Actual weapon transaction and base shoot path; only engine hooks/spawning are stubbed.
 Game.myPlayer = 0;

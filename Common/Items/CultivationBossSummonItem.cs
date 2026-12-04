@@ -1,6 +1,8 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Common.Systems;
 
 namespace XianXia.Common.Items;
@@ -10,6 +12,16 @@ public abstract class CultivationBossSummonItem : ModItem
 {
     public abstract int BossType { get; }
     private bool singlePlayerSummoned;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        if (Main.netMode == NetmodeID.Server || Main.LocalPlayer is not { active: true, dead: false } player
+            || !player.TryGetModPlayer<XianXiaPlayer>(out _))
+            return;
+        var reason = BossSummonTransactions.PreviewEligibilityFailure(player, this);
+        if (reason != null)
+            tooltips.Add(new TooltipLine(Mod, "BossSummonEligibility", reason.ToString()));
+    }
 
     public sealed override bool? UseItem(Player player)
     {

@@ -17,24 +17,45 @@ public static class BossSummonTransactions
 
     internal static void ReportEligibilityFailure(Player player, NetworkText reason)
     {
-        if (Main.netMode == NetmodeID.Server)
-            player.GetModPlayer<XianXiaPlayer>().SummonFailureSink?.Invoke(reason);
-        else if (player.whoAmI == Main.myPlayer)
+        if (player.TryGetModPlayer<XianXiaPlayer>(out var state) && state.SummonFailureSink is { } sink)
+            sink(reason);
+        else if (Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer)
             Main.NewText(reason.ToString(), 255, 210, 120);
+    }
+
+    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon) =>
+        CheckEligibility(player, () => summon.CanUseItem(player), out var reason) ? null : reason;
+
+    private static bool CheckEligibility(Player player, Func<bool> check, out NetworkText reason)
+    {
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        var previousSink = state.SummonFailureSink;
+        NetworkText captured = null;
+        state.SummonFailureSink = firstFailure => captured ??= firstFailure;
+        try
+        {
+            return check();
+        }
+        finally
+        {
+            state.SummonFailureSink = previousSink;
+            reason = captured;
+        }
     }
 
     public static bool TrySummon(Player player, CultivationBossSummonItem summon)
     {
-        bool spawned = TrySummon(player, summon, out string failure);
+        bool spawned = TrySummon(player, summon, out string failure, out _);
         if (!spawned && Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer
             && failure is CapacityFailure or DuplicateFailure or SpawnFailure)
             Main.NewText(Language.GetTextValue(ProgressionPrefix + failure), 255, 210, 120);
         return spawned;
     }
 
-    private static bool TrySummon(Player player, CultivationBossSummonItem summon, out string failure)
+    private static bool TrySummon(Player player, CultivationBossSummonItem summon, out string failure, out NetworkText eligibilityFailure)
     {
         failure = "BossSummonFailed";
+        eligibilityFailure = null;
         if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed)
             return false;
         if (NPC.AnyNPCs(summon.BossType))
@@ -42,7 +63,10 @@ public static class BossSummonTransactions
             failure = DuplicateFailure;
             return false;
         }
-        if (!CombinedHooks.CanUseItem(player, summon.Item)) return false;
+        bool canUse = Main.netMode == NetmodeID.Server
+            ? CheckEligibility(player, () => CombinedHooks.CanUseItem(player, summon.Item), out eligibilityFailure)
+            : CombinedHooks.CanUseItem(player, summon.Item);
+        if (!canUse) return false;
         if (Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active) < 0)
         {
             failure = CapacityFailure;
@@ -65,19 +89,7 @@ public static class BossSummonTransactions
         if (item.type != type || item.stack <= 0
             || item.ModItem is not CultivationBossSummonItem summon) return;
         state.BossSummonCooldown = Math.Max(20, item.useTime);
-        bool spawned;
-        string failure;
-        NetworkText eligibilityFailure = null;
-        var previousSink = state.SummonFailureSink;
-        state.SummonFailureSink = reason => eligibilityFailure ??= reason;
-        try
-        {
-            spawned = TrySummon(player, summon, out failure);
-        }
-        finally
-        {
-            state.SummonFailureSink = previousSink;
-        }
+        bool spawned = TrySummon(player, summon, out string failure, out NetworkText eligibilityFailure);
         if (spawned && item.consumable)
         {
             item.stack--;
