@@ -29,6 +29,7 @@ Mods: {
 					OldHeavenCore: At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss to challenge the {0}.
 					Endgame: "The core has fallen and your final tribulation is complete. Your cultivation path has reached Dao Severing."
 					ChooseRoute: "This world has yet to choose an endgame route. Use {0} near a {1} to review the effects and costs. Your choice is permanent for this world."
+					CurrentRoute: "This world's endgame route is {0}."
 					CommissionHerbReady: "Commission available: the Herb Sect Apprentice is ready to settle the garden account."
 					CommissionFurnaceReady: "Commission available: the Wandering Artificer is waiting for the furnace materials account."
 					CommissionThunderReady: "Commission available: the Tribulation Observer has recorded the thunder marsh aftermath."

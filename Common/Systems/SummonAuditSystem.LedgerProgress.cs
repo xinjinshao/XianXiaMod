@@ -94,8 +94,13 @@ public partial class SummonAuditSystem
                     && routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.DaoSeveringAltar>()))
                     && !routeHint.Contains("{0}") && !routeHint.Contains("{1}"),
                     "native ledger explains unselected routes with localized material and station names");
-                foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
-                    check(SectLedger.RouteGuidance(route).Length == 0, "native ledger omits route selection guidance after each permanent choice");
+                foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss }) {
+                    string chosen = SectLedger.RouteGuidance(route);
+                    string name = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
+                    check(chosen.Contains(name) && !chosen.Contains("Mods.XianXia.") && !chosen.Contains("{0}")
+                        && !chosen.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>())),
+                        "native ledger shows each selected world route by its localized name");
+                }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;

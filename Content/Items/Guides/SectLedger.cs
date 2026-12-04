@@ -223,7 +223,7 @@ public class SectLedger : ModItem
         route == DownedBossSystem.EndgameRoute.None
             ? "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()),
                 Lang.GetItemNameValue(ModContent.ItemType<global::XianXia.Content.Items.Stations.DaoSeveringAltar>()))
-            : "";
+            : "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
 
     internal static string RecipeGuidance(int itemType)
     {
