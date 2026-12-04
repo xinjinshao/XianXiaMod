@@ -19,6 +19,7 @@ public partial class SummonAuditSystem
         var before = state.CaptureSnapshot();
         int duration = state.tribulationTimer, intensity = state.tribulationIntensity, cap = state.maxSpiritualEnergy;
         bool tablet = stage == CultivationStage.SpiritSevering;
+        bool finalStage = stage == CultivationStage.DaoSevering;
         var nextStage = tablet ? CultivationStage.Tribulation : CultivationStage.DaoSevering;
         var kind = tablet ? XianXiaPlayer.TribulationKind.HeavenTablet : XianXiaPlayer.TribulationKind.DaoSevering;
         int interval = tablet ? Math.Max(60, 200 - intensity * 15) : Math.Max(70, 280 - intensity * 20);
@@ -30,8 +31,9 @@ public partial class SummonAuditSystem
         try
         {
             check(duration == expectedDuration && intensity >= 5 && session > 0 && state.tribulationKind == kind
-                && state.GetBreakthroughFailure(nextStage) == "TribulationUnfinished",
-                $"native earned {stage} item starts a full {kind} trial and blocks the next realm");
+                && !state.CanRetryTribulation()
+                && (finalStage || state.GetBreakthroughFailure(nextStage) == "TribulationUnfinished"),
+                $"native earned {stage} item starts a full {kind} trial");
             for (int tick = duration - 1; tick > 0; tick--)
             {
                 update.Invoke(state, null);
@@ -62,8 +64,8 @@ public partial class SummonAuditSystem
             var completed = state.CaptureSnapshot();
             check(state.tribulationTimer == 0 && state.TribulationSession == 0 && !state.CanRetryTribulation()
                 && completed.ClearedStages == (before.ClearedStages | (1 << (int)stage))
-                && state.GetBreakthroughFailure(nextStage) != "TribulationUnfinished",
-                $"native earned {kind} survival credits {stage} and clears its trial gate");
+                && (finalStage || state.GetBreakthroughFailure(nextStage) != "TribulationUnfinished"),
+                $"native earned {kind} survival records {stage} completion and clears its trial gate");
             check(completed.Comprehension == before.Comprehension + 1 && state.maxSpiritualEnergy == cap + 5
                 && completed.Energy == Math.Min(cap, before.Energy + 20 + intensity * 8)
                 && completed.Pressure == Math.Max(0, before.Pressure - 20 - intensity * 2),

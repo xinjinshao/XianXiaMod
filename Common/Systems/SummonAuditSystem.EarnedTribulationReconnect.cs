@@ -8,8 +8,10 @@ using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Tiles.Construction;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -67,13 +69,18 @@ public partial class SummonAuditSystem
 
             int dust = ModContent.ItemType<DaoSeveringDust>();
             Item[] drops = Main.item.Where(item => item.active && item.type == dust && !existing.Contains(item)).ToArray();
+            int routeMaterial = ModContent.ItemType<RouteMaterial>();
+            Item[] routeDrops = Main.item.Where(item => item.active && item.type == routeMaterial && !existing.Contains(item)).ToArray();
             int count = drops.Sum(item => item.stack);
             check(count > 0, "native Old Heaven Dao Core defeat yields actual Dao Severing dust");
+            check(routeDrops.Length == 1 && routeDrops[0].stack == 1, "native Old Heaven Dao Core yields one route material");
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = player.whoAmI;
             foreach (Item drop in drops)
                 check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native reloaded Tribulation realm character accepts the dust drop");
+            check(player.GetItem(player.whoAmI, routeDrops.Single().Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                "native reloaded character accepts the actual Core route material");
             Main.netMode = mode;
             Main.myPlayer = local;
             int slot = Array.FindIndex(player.inventory, 0, 58, item => item.type == dust && !item.IsAir);
@@ -85,6 +92,8 @@ public partial class SummonAuditSystem
                 && state.cultivationStage == CultivationStage.DaoSevering && state.TribulationSession > 0
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
+            AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
+            AuditEarnedRouteChoice(check, player, routeMaterial);
         }
         finally
         {
@@ -110,6 +119,31 @@ public partial class SummonAuditSystem
             player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
             check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
                 $"native defeat sets the real {bossId} progression flag");
+        }
+    }
+
+    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material)
+    {
+        var center = player.Center.ToTileCoordinates();
+        Tile tile = Main.tile[center.X + 3, center.Y];
+        var original = AuditTileSnapshot.Capture(tile);
+        int slot = Array.FindIndex(player.inventory, 0, 58, item => item.type == material && !item.IsAir);
+        check(slot >= 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+            "native completed Dao Severing character has the earned route material in an uncommitted world");
+        try
+        {
+            tile.ClearEverything();
+            tile.HasTile = true;
+            tile.TileType = (ushort)ModContent.TileType<DaoSeveringAltarTile>();
+            player.selectedItem = slot;
+            const DownedBossSystem.EndgameRoute route = DownedBossSystem.EndgameRoute.RebuildHeaven;
+            EndgameRouteTransactions.Handle(player, slot, material, (byte)route);
+            check(player.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
+                "native altar consumes the earned Core material and commits the chosen route");
+        }
+        finally
+        {
+            original.Restore(tile);
         }
     }
 }
