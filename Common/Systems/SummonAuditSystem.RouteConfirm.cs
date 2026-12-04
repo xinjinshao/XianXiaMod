@@ -66,8 +66,8 @@ public partial class SummonAuditSystem
                 if (failure == 3) {
                     byte[] payload = output.Sent.Count == 1 && output.Sent[0].Length >= payloadOffset
                         ? output.Sent[0][payloadOffset..] : Array.Empty<byte>();
-                    check(payload.Length == 7 && payload[0] == 11 && payload[1] == 0
-                        && BitConverter.ToInt32(payload,2) == item.type && payload[6] == route,
+                    check(payload.Length == 11 && payload[0] == 16 && payload[1] == 0
+                        && BitConverter.ToInt32(payload,2) == item.type && payload[6] == route && BitConverter.ToUInt32(payload,7) != 0,
                         "native valid route preview submits exactly one request for the held material and selected route");
                     check(ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)
                         && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
@@ -80,6 +80,16 @@ public partial class SummonAuditSystem
                     typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                     check(output.Sent.Count == 2 && item.stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                         "native client can retry after the wait ends without locally spending the route material");
+                    if (output.Sent.Count == 2 && payload.Length == 11 && output.Sent[1].Length >= payloadOffset + 11)
+                    {
+                        uint originalId = BitConverter.ToUInt32(payload, 7);
+                        uint retryId = BitConverter.ToUInt32(output.Sent[1], payloadOffset + 7);
+                        check(retryId != originalId && !ui.ReceiveRejection(originalId, "stale")
+                            && (int)waiting.GetValue(ui)! > 0, "native delayed route rejection cannot cancel a newer confirmation");
+                        check(ui.ReceiveRejection(retryId, "current") && (int)waiting.GetValue(ui)! == 0
+                            && (string)typeof(EndgameRouteUIState).GetField("serverRejection",flags)!.GetValue(ui)! == "current",
+                            "native matching route rejection clears waiting and keeps the server reason");
+                    }
                     continue;
                 }
                 check(output.Sent.Count == 0 && ReferenceEquals(item,actor.inventory[0]) && item.stack == 1 && state.CaptureSnapshot().Equals(resources)

@@ -80,13 +80,23 @@ public class XianXia : Mod
                 Common.Systems.DaoArtifactTransactions.Handle(Main.player[whoAmI],toolSlot,toolType,targetSlot,targetType,prefix,kind,level,awakened,daoRoute,worldRoute);
             return;
         }
-        if (message == 11)
+        if (message is 11 or 16)
         {
             byte slot = reader.ReadByte();
             int type = reader.ReadInt32();
             byte route = reader.ReadByte();
+            uint requestId = message == 16 ? reader.ReadUInt32() : 0;
             if (Main.netMode == NetmodeID.Server && whoAmI >= 0 && whoAmI < Main.maxPlayers)
-                Common.Systems.EndgameRouteTransactions.Handle(Main.player[whoAmI], slot, type, route);
+                Common.Systems.EndgameRouteTransactions.Handle(Main.player[whoAmI], slot, type, route, requestId);
+            return;
+        }
+        if (message == 15)
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient) return;
+            uint requestId = reader.ReadUInt32();
+            string reason = NetworkText.Deserialize(reader).ToString();
+            if (!ModContent.GetInstance<Common.Systems.EndgameRouteUISystem>().ReceiveRejection(requestId, reason))
+                Main.NewText(reason, 220, 210, 120);
             return;
         }
         if (message == 8)

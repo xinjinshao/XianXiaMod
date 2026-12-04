@@ -832,6 +832,23 @@ void SetupRoute() {
 void ChooseRoute(byte route=1,int sender=0,byte slot=0,int type=200) => Packet(sender,w=>{
  w.Write((byte)11);w.Write(slot);w.Write(type);w.Write(route);
 });
+SetupRoute();
+DownedBossSystem.DownedBosses.Clear();
+Packet(0, writer => { writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(42u); });
+var routeRejection = ModPacket.Sent.Last();
+using (var reader = new BinaryReader(new MemoryStream(routeRejection.Data)))
+    Check(routeRejection.Recipient == 0 && reader.ReadByte() == 15 && reader.ReadUInt32() == 42
+        && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Routes.NeedCore"
+        && Game.player[0].inventory[0].stack == 1,
+        "The server echoes the route request ID and rejection only to its requester without consuming material.");
+Game.netMode = NetmodeID.MultiplayerClient;
+int routeChatBefore = Game.Chat.Count;
+Packet(1, writer => writer.Write(routeRejection.Data));
+Check(Game.Chat.Count == routeChatBefore, "A peer cannot deliver an authoritative route rejection.");
+Packet(256, writer => writer.Write(routeRejection.Data));
+Check(Game.Chat.Count == routeChatBefore + 1 && Game.Chat.Last() == "Mods.XianXia.Routes.NeedCore",
+    "An authoritative rejection still reaches chat if there is no matching route panel.");
+Game.Chat.RemoveAt(routeChatBefore);
 foreach(byte route in new byte[]{1,2,3}) {
  SetupRoute();int syncs=Terraria.NetMessage.WorldSends;ChooseRoute(route);
  Check((byte)DownedBossSystem.ChosenRoute==route && Game.player[0].inventory[0].IsAir,"Every valid route can be selected and spends exactly one real material.");

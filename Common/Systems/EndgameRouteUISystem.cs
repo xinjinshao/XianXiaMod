@@ -12,6 +12,7 @@ public class EndgameRouteUISystem : ModSystem
     private UserInterface userInterface;
     private EndgameRouteUIState state;
     public bool IsOpen => userInterface?.CurrentState != null;
+    internal bool ReceiveRejection(uint requestId, string reason) => IsOpen && state.ReceiveRejection(requestId, reason);
     public void Open(int slot)
     {
         if (Main.dedServ || userInterface == null || Main.gameMenu) return;

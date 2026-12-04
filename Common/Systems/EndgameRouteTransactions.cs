@@ -59,15 +59,18 @@ public static class EndgameRouteTransactions
         if (stage < CultivationStage.Tribulation || stage > CultivationStage.DaoSevering) return prefix + "NeedRealm";
         return NearAltar(player) ? "" : prefix + "NeedAltar";
     }
-    public static void Request(Player player, int slot, DownedBossSystem.EndgameRoute route)
+    public static void Request(Player player, int slot, DownedBossSystem.EndgameRoute route, uint requestId = 0)
     {
         if (slot < 0 || slot >= 58 || player.whoAmI != Main.myPlayer) return;
         if (Main.netMode == NetmodeID.SinglePlayer) { Handle(player, slot, player.inventory[slot].type, (byte)route); return; }
         if (Main.netMode != NetmodeID.MultiplayerClient) return;
         var packet = ModContent.GetInstance<global::XianXia.XianXia>().GetPacket();
-        packet.Write((byte)11); packet.Write((byte)slot); packet.Write(player.inventory[slot].type); packet.Write((byte)route); packet.Send();
+        packet.Write(requestId == 0 ? (byte)11 : (byte)16);
+        packet.Write((byte)slot); packet.Write(player.inventory[slot].type); packet.Write((byte)route);
+        if (requestId != 0) packet.Write(requestId);
+        packet.Send();
     }
-    public static void Handle(Player player, int slot, int type, byte route)
+    public static void Handle(Player player, int slot, int type, byte route, uint requestId = 0)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
             || slot < 0 || slot >= Math.Min(58, player.inventory.Length) || slot != player.selectedItem
@@ -84,7 +87,16 @@ public static class EndgameRouteTransactions
             return;
         }
         if (result.Length == 0) result = "Mods.XianXia.Routes.AlreadyChosen";
-        Reply(player.whoAmI, NetworkText.FromKey(result));
+        var reason = NetworkText.FromKey(result);
+        if (Main.netMode == NetmodeID.Server && requestId != 0)
+        {
+            using var packet = ModContent.GetInstance<global::XianXia.XianXia>().GetPacket();
+            packet.Write((byte)15);
+            packet.Write(requestId);
+            reason.Serialize(packet);
+            packet.Send(player.whoAmI);
+        }
+        else Reply(player.whoAmI, reason);
     }
     private static void BroadcastChoice(DownedBossSystem.EndgameRoute route)
     {
