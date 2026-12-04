@@ -19,19 +19,23 @@ public class SpiritTideSystem : ModSystem
     private bool wasDay, dirty;
     private int syncTimer;
     private Rectangle? pendingReward;
+    private bool syncedRewardPending;
+    private const byte PendingRewardWave = 4;
     public const int StartChance = 8;
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
     public static string GetGuidance()
     {
         string status = Active ? Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills)
-            : Language.GetTextValue("Mods.XianXia.SpiritTide.Optional");
+            : Language.GetTextValue(ModContent.GetInstance<SpiritTideSystem>().HasPendingReward
+                ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
         return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
             Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation"), StartChance,
             KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
     }
-    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; }
-    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; }
+    private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
+    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; }
+    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; }
     public override void SaveWorldData(TagCompound tag)
     {
         tag["spiritTideActive"]=Active; tag["spiritTideWave"]=Wave; tag["spiritTideKills"]=Kills;
@@ -44,6 +48,7 @@ public class SpiritTideSystem : ModSystem
     }
     public override void LoadWorldData(TagCompound tag)
     {
+        syncedRewardPending = false;
         Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
         if (Active) RunId = 1;
         int x = tag.GetInt("spiritTideRewardX"), y = tag.GetInt("spiritTideRewardY");
@@ -56,8 +61,21 @@ public class SpiritTideSystem : ModSystem
         Active=active&&wave>=1&&wave<=3; Wave=Active?wave:0;
         Kills=Active?Math.Clamp(kills,0,RequiredKills-1):0;
     }
-    public override void NetSend(BinaryWriter writer) { writer.Write(Active);writer.Write((byte)Wave);writer.Write((byte)Kills); }
-    public override void NetReceive(BinaryReader reader) => Apply(reader.ReadBoolean(),reader.ReadByte(),reader.ReadByte());
+    public override void NetSend(BinaryWriter writer)
+    {
+        writer.Write(Active);
+        // Idle world updates previously used zero; older clients ignore the wave when inactive.
+        writer.Write(!Active && HasPendingReward ? PendingRewardWave : (byte)Wave);
+        writer.Write((byte)Kills);
+    }
+    public override void NetReceive(BinaryReader reader)
+    {
+        bool active = reader.ReadBoolean();
+        byte wave = reader.ReadByte();
+        byte kills = reader.ReadByte();
+        Apply(active,wave,kills);
+        syncedRewardPending = !active && wave == PendingRewardWave && kills == 0;
+    }
     private static void Announce(string key)
     {
         if(Main.netMode==NetmodeID.Server) ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Mods.XianXia.SpiritTide."+key),new Color(120,245,220));
@@ -74,7 +92,11 @@ public class SpiritTideSystem : ModSystem
         if (pendingReward.HasValue)
             foreach (Player player in Main.ActivePlayers)
             {
-                if (DeliverRewards(new EntitySource_Misc("SpiritTideCompletion"))) Announce("RewardDelivered");
+                if (DeliverRewards(new EntitySource_Misc("SpiritTideCompletion")))
+                {
+                    Announce("RewardDelivered");
+                    Sync();
+                }
                 break;
             }
         if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&Main.hardMode&&!Main.bloodMoon&&!Main.pumpkinMoon&&!Main.snowMoon&&Main.invasionType==0)

@@ -87,6 +87,17 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  ImportWorld(WorldPacket(false,0,0));string idle=SpiritTideSystem.GetGuidance();
  Check(idle.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Optional")),"Idle guide clearly marks the event optional");
  Check(idle.Contains("1/8")&&idle.Contains("12/18/24")&&!idle.Contains("{0}")&&!idle.Contains("Mods.XianXia."),"Real bilingual event guide formats current chance and all wave targets without raw keys");
+ int authority = Main.netMode;
+ Main.netMode = NetmodeID.MultiplayerClient;
+ ImportWorld(WorldPacket(false,4,0));
+ Check(!SpiritTideSystem.Active && SpiritTideSystem.GetGuidance().StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPending")),
+  "Client guide shows localized deferred rewards without treating the sentinel as an active wave");
+ ImportWorld(WorldPacket(false,4,1));
+ Check(SpiritTideSystem.GetGuidance() == idle,"Malformed pending state falls back to idle guidance");
+ ImportWorld(WorldPacket(false,4,0));
+ ImportWorld(WorldPacket(false,0,0));
+ Check(SpiritTideSystem.GetGuidance() == idle,"Authoritative idle snapshot clears pending guidance");
+ Main.netMode = authority;
  foreach(byte wave in new byte[]{1,2,3}) {
   ImportWorld(WorldPacket(true,wave,5));byte[] beforeGuide=ExportWorld();int loot=Item.Drops.Count;uint run=SpiritTideSystem.RunId;
   string text=SpiritTideSystem.GetGuidance();
@@ -105,6 +116,7 @@ system.SaveWorldData(pending);
 Check(!SpiritTideSystem.Active && Item.Drops.Count == 0 && pending.GetBool("spiritTideRewardPending"),
     "Final kill saves a pending payout rather than spawning a partial reward with three slots");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardPending", "Deferred completion announces saved rewards instead of a completed drop");
+Check(ExportWorld().SequenceEqual(WorldPacket(false,4,0)), "Late join snapshots describe a queued reward without increasing the payload size");
 int pendingMessages = ChatHelper.Messages;
 system.OnWorldUnload();
 Main.dayTime = true;
@@ -120,6 +132,7 @@ system.PostUpdateWorld();
 Check(Item.Drops.Count == 0, "An empty world keeps the deferred payout until a player returns");
 Check(ChatHelper.Messages == pendingMessages, "Waiting for capacity and a player does not repeat the announcement");
 Main.player[0].active = true;
+int syncsBeforeDelivery = NetMessage.Sent;
 system.PostUpdateWorld();
 system.PostUpdateWorld();
 var paid = new TagCompound();
@@ -128,4 +141,6 @@ Check(Item.Drops.SequenceEqual(new[] { (4, 1), (5, 20), (6, 5), (7, 2) }) && !pa
     "Four reusable slots deliver all four stacks once and clear the persisted payout");
 Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardDelivered",
     "Successful deferred delivery announces exactly once after reload");
+Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "After delivery world snapshots return to the original idle encoding");
+Check(NetMessage.Sent == syncsBeforeDelivery + 1, "Deferred delivery broadcasts the cleared world state exactly once");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");
