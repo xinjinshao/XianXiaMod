@@ -15,6 +15,12 @@ public static class EndgameRouteTransactions
         (DownedBossSystem.EndgameRoute)(previous ? current <= DownedBossSystem.EndgameRoute.RebuildHeaven || current > DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 3 : (int)current - 1
             : current < DownedBossSystem.EndgameRoute.RebuildHeaven || current >= DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 1 : (int)current + 1);
     public static string NameKey(DownedBossSystem.EndgameRoute route) => "Mods.XianXia.Routes." + route;
+    internal static string PreviewStatusKey(DownedBossSystem.EndgameRoute route, string failure)
+    {
+        if (failure.Length != 0) return failure;
+        return DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None
+            ? "Mods.XianXia.Routes.ChooseFirst" : "Mods.XianXia.Routes.ReadyToConfirm";
+    }
     public static bool NearAltar(Player player)
     {
         var center = player.Center.ToTileCoordinates();

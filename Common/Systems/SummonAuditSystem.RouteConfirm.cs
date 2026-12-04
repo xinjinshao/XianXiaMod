@@ -13,6 +13,16 @@ public partial class SummonAuditSystem
 {
     private static void AuditRouteConfirm(Action<bool,string> check)
     {
+        foreach (int value in new[] { -1, 0, 1, 2, 3, 4 })
+        {
+            var route = (DownedBossSystem.EndgameRoute)value;
+            string expected = value >= 1 && value <= 3 ? "ReadyToConfirm" : "ChooseFirst";
+            check(EndgameRouteTransactions.PreviewStatusKey(route,"") == "Mods.XianXia.Routes." + expected,
+                "native route preview requires a valid selection before reporting readiness");
+            const string missingAltar = "Mods.XianXia.Routes.NeedAltar";
+            check(EndgameRouteTransactions.PreviewStatusKey(route,missingAltar) == missingAltar,
+                "native route preview prioritizes unmet requirements over selection status");
+        }
         var previous = Main.player[0]; var connection = Netplay.Connection; int mode = Main.netMode,local = Main.myPlayer;
         bool menu = Main.gameMenu,blocked = Main.blockInput,chat = Main.drawingPlayerChat,inventory = Main.playerInventory; var mouse = Main.mouseItem;
         var world = ModContent.GetInstance<DownedBossSystem>(); var saved = new TagCompound(); world.SaveWorldData(saved);

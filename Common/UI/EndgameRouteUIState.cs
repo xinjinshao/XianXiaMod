@@ -73,7 +73,8 @@ public class EndgameRouteUIState : UIState
         if (!force && failure == lastRequirement) return;
         lastRequirement = failure;
         string detail = selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
-        summary.SetText(Text("Warning") + detail + "\n\n" + (failure.Length == 0 ? Text("ReadyToConfirm") : Language.GetTextValue(failure))
+        string status = Language.GetTextValue(EndgameRouteTransactions.PreviewStatusKey(selected,failure));
+        summary.SetText(Text("Warning") + detail + "\n\n" + status
             + "\n\n" + Text("NavigationHint"));
         LayoutContent();
     }
