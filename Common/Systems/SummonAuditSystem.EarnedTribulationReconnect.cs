@@ -1,8 +1,10 @@
 using System;
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
@@ -68,7 +70,7 @@ public partial class SummonAuditSystem
             check(player.InModBiome<MoonboneAbyssBiome>(), "native reloaded Tribulation realm qualifies in the artificial Moonbone Abyss");
             var coreSummon = ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
             player.inventory[0] = new Item(coreSummon.Type);
-            BossSummonTransactions.HandleRequest(player, 0, coreSummon.Type);
+            AuditCoreSummonRejections(check, player, coreSummon);
             check(player.inventory[0].stack == 1 && !NPC.AnyNPCs(coreSummon.BossType)
                 && state.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
                 "native core summon is preserved before the Moonbone Immortal and Dao Severing remains gated");
@@ -131,6 +133,91 @@ public partial class SummonAuditSystem
             player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
             check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
                 $"native defeat sets the real {bossId} progression flag");
+        }
+    }
+
+    private static void AuditCoreSummonRejections(Action<bool, string> check, Player player, CultivationBossSummonItem summon)
+    {
+        const string prefix = "Mods.XianXia.Progression.", immortal = "moonbone_immortal";
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        var scan = player.GetModPlayer<ServerBiomePlayer>();
+        var socket = new AuditOutputSocket(true);
+        var previousClient = Netplay.Clients[player.whoAmI];
+        var previousCulture = Language.ActiveCulture;
+        var originalCenter = player.Center;
+        var originalStage = state.cultivationStage;
+        bool hadImmortal = DownedBossSystem.DownedBosses.Contains(immortal);
+        bool moon = NPC.downedMoonlord, day = Main.dayTime;
+        int cooldown = state.BossSummonCooldown, selected = player.selectedItem;
+        using var probe = summon.Mod.GetPacket();
+        int messageOffset = (int)probe.BaseStream.Position;
+        try
+        {
+            Netplay.Clients[player.whoAmI] = new RemoteClient { Id = player.whoAmI, Socket = socket, State = 10, IsActive = true };
+            player.selectedItem = 0;
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                DownedBossSystem.DownedBosses.Remove(immortal);
+                state.cultivationStage = CultivationStage.SpiritSevering;
+                Expect("BossStageRequired", CultivationStatusText.StageName(CultivationStage.Tribulation));
+                state.cultivationStage = originalStage;
+                Expect("BossPrerequisiteRequired", Language.GetTextValue(prefix + "TrialNames." + immortal));
+                DownedBossSystem.DownedBosses.Add(immortal);
+                NPC.downedMoonlord = false;
+                Expect("BreakthroughRequiresMoonLord");
+                NPC.downedMoonlord = moon;
+                player.Center = new Vector2(Main.maxTilesX * 8, 12 * 16);
+                UpdateSite();
+                Expect("BossSummonSiteRequired", Language.GetTextValue(prefix + "SummonSites.MoonboneAbyss"));
+                player.Center = originalCenter;
+                UpdateSite();
+                Main.dayTime = true;
+                Expect("BossSummonNightRequired");
+                Main.dayTime = day;
+            }
+        }
+        finally
+        {
+            Netplay.Clients[player.whoAmI] = previousClient;
+            LanguageManager.Instance.SetLanguage(previousCulture);
+            player.Center = originalCenter;
+            state.cultivationStage = originalStage;
+            state.BossSummonCooldown = cooldown;
+            player.selectedItem = selected;
+            NPC.downedMoonlord = moon;
+            Main.dayTime = day;
+            if (hadImmortal) DownedBossSystem.DownedBosses.Add(immortal);
+            else DownedBossSystem.DownedBosses.Remove(immortal);
+            UpdateSite();
+        }
+
+        void UpdateSite()
+        {
+            scan.ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+        }
+
+        void Expect(string reason, params object[] arguments)
+        {
+            state.BossSummonCooldown = 0;
+            socket.Sent.Clear();
+            using var payload = new MemoryStream();
+            using var writer = new BinaryWriter(payload);
+            writer.Write((byte)6);
+            writer.Write((byte)0);
+            writer.Write(summon.Type);
+            payload.Position = 0;
+            using var reader = new BinaryReader(payload);
+            summon.Mod.HandlePacket(reader, player.whoAmI);
+            var replies = socket.Sent.Where(packet => packet.Length > messageOffset && packet[messageOffset] == 7).ToArray();
+            check(replies.Length == 1 && player.inventory[0].type == summon.Type && player.inventory[0].stack == 1
+                && !NPC.AnyNPCs(summon.BossType) && state.SummonFailureSink == null,
+                "native rejected core request preserves the item and sends one reply: " + reason);
+            if (replies.Length != 1) return;
+            using var reply = new BinaryReader(new MemoryStream(replies[0][(messageOffset + 1)..]));
+            check(NetworkText.Deserialize(reply).ToString() == Language.GetTextValue(prefix + reason, arguments),
+                "native core reply formats the expected reason and localized arguments: " + reason);
         }
     }
 
