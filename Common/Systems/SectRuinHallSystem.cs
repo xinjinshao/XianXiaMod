@@ -32,6 +32,7 @@ public class SectRuinHallSystem : ModSystem
         Halls.Clear();
         ModContent.GetInstance<SectRuinPathSystem>().Paths.Clear();
         var refusals = new Dictionary<string, int>();
+        var pathRefusals = new Dictionary<SectRuinPathSystem.ConnectionFailure, int>();
         foreach (Rectangle source in regions) {
             // Nearby dry terrain can be safer than the original ore patch after vanilla structures finish.
             var region = Rectangle.Intersect(new Rectangle(source.X - 60, source.Y - 30, source.Width + 120, source.Height + 60),
@@ -42,8 +43,9 @@ public class SectRuinHallSystem : ModSystem
                     var area = new Rectangle(x, y, Width, Height);
                     if (TryBuild(area, GenVars.structures, out string reason, registerProtection: false)) {
                         Halls.Add(area); built = true;
-                        if (SectRuinPathSystem.TryConnect(area, GenVars.structures, out Rectangle path))
+                        if (SectRuinPathSystem.TryConnect(area, GenVars.structures, out Rectangle path, out var pathFailure))
                             ModContent.GetInstance<SectRuinPathSystem>().Paths.Add(path);
+                        else pathRefusals[pathFailure] = pathRefusals.GetValueOrDefault(pathFailure) + 1;
                         GenVars.structures.AddProtectedStructure(area, 2);
                         if (TryPlaceSupplyChest(area, WorldGen.genRand) < 0) Mod.Logger.Warn("Sect ruin hall supply chest could not be placed; terrain retained.");
                     }
@@ -52,6 +54,7 @@ public class SectRuinHallSystem : ModSystem
         }
         Mod.Logger.Info($"Sect ruin halls: {Halls.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Sect hall rejected {refusal.Key}: {refusal.Value}");
+        foreach (var refusal in pathRefusals) Mod.Logger.Info($"Sect hall paths skipped ({refusal.Key}): {refusal.Value}");
         return Halls.Count > 0 ? new List<Rectangle>(Halls) : regions;
     }
     // Called only for newly generated halls; occupied/looted chest positions are never refilled.

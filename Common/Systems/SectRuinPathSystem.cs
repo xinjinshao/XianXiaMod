@@ -26,20 +26,31 @@ public class SectRuinPathSystem : ModSystem
         }
     }
     internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)
+        => TryConnect(hall, structures, out path, out _);
+
+    internal enum ConnectionFailure { None, InvalidContext, NoDryCave, UnsafeApproach }
+
+    internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path, out ConnectionFailure failure)
     {
         path = default;
+        failure = ConnectionFailure.InvalidContext;
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || hall.Width != SectRuinHallSystem.Width || hall.Height != SectRuinHallSystem.Height
             || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return false;
         int floor = hall.Bottom - 3; var allowed = SectRuinHallSystem.NaturalTiles();
         Rectangle best = default;
+        failure = ConnectionFailure.NoDryCave;
         foreach (int direction in new[] { -1, 1 }) {
             for (int length = 5; length <= Limit; length++) {
                 int x = direction < 0 ? hall.Left - length : hall.Right + length - 1;
                 if (!WorldGen.InWorld(x,floor - 6,12) || !WorldGen.InWorld(x,floor,12)) break;
                 var candidate = new Rectangle(direction < 0 ? x : hall.Right, floor - 6, length, Height);
                 // Verify the cave outside the finished tunnel footprint.
-                if (!HasOpenExit(candidate, hall) || !Safe(candidate, structures, allowed)) continue;
+                if (!HasOpenExit(candidate, hall)) continue;
+                if (!Safe(candidate, structures, allowed)) {
+                    failure = ConnectionFailure.UnsafeApproach;
+                    continue;
+                }
                 if (best.Width == 0 || candidate.Width < best.Width) best = candidate;
                 break;
             }
@@ -53,6 +64,7 @@ public class SectRuinPathSystem : ModSystem
         }
         for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) WorldGen.SquareTileFrame(x,y);
         structures.AddProtectedStructure(best,2); path = best;
+        failure = ConnectionFailure.None;
         return true;
     }
     internal static bool HasOpenExit(Rectangle path, Rectangle hall)

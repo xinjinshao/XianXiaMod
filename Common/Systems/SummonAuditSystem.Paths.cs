@@ -34,7 +34,8 @@ public partial class SummonAuditSystem
         }
         try {
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true;
-            Reset(); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native sealed terrain never creates a path to an invented cave");
+            Reset(); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _,out var failure)
+                && failure == SectRuinPathSystem.ConnectionFailure.NoDryCave, "native sealed terrain reports no dry natural cave");
             Cavity(1,50,7,12); check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native cave beyond the maximum tunnel exit is not excavated");
             Reset(); Cavity(1,49,8,10);
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out Rectangle limitPath)
@@ -53,7 +54,9 @@ public partial class SummonAuditSystem
             config.EnableWorldGeneration = true; Main.netMode = NetmodeID.MultiplayerClient;
             check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native client does not excavate paths"); Main.netMode = NetmodeID.Server;
             var blocked = new StructureMap(); blocked.AddProtectedStructure(new Rectangle(hall.Left - 1,floor - 6,1,7),2); blocked.AddProtectedStructure(new Rectangle(hall.Right,floor - 6,1,7),2);
-            check(!SectRuinPathSystem.TryConnect(hall,blocked,out _) && Main.tile[hall.Right,floor - 3].HasTile, "native protected approaches refuse paths without carving");
+            check(!SectRuinPathSystem.TryConnect(hall,blocked,out _,out failure)
+                && failure == SectRuinPathSystem.ConnectionFailure.UnsafeApproach
+                && Main.tile[hall.Right,floor - 3].HasTile, "native protected approaches report unsafe terrain without carving");
             var leftBlocked = new StructureMap(); leftBlocked.AddProtectedStructure(new Rectangle(hall.Left - 1,floor - 6,1,7),2);
             Tile obstacle = Main.tile[hall.Right,floor - 3]; obstacle.LiquidAmount = 1;
             try { check(!SectRuinPathSystem.TryConnect(hall,leftBlocked,out _), "native path refuses wet approach"); } finally { obstacle.LiquidAmount = 0; }
