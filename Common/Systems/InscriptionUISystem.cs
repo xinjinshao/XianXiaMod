@@ -20,6 +20,7 @@ public class InscriptionUISystem : ModSystem
             || toolSlot != Main.LocalPlayer.selectedItem
             || Main.LocalPlayer.inventory[toolSlot].ModItem is not global::XianXia.Common.Items.InscriptionToolItem) return;
         state.SelectTool(toolSlot);
+        CultivationPanelFocus.CloseOtherMaterialPanel(openingRoutePanel: false);
         userInterface.SetState(state);
         Main.playerInventory = true;
     }

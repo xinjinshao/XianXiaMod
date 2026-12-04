@@ -31,4 +31,10 @@ public static class CultivationPanelFocus
 
     public static bool MaterialPanelOpen => ModContent.GetInstance<InscriptionUISystem>().IsOpen
         || ModContent.GetInstance<EndgameRouteUISystem>().IsOpen;
+
+    internal static void CloseOtherMaterialPanel(bool openingRoutePanel)
+    {
+        if (openingRoutePanel) ModContent.GetInstance<InscriptionUISystem>().Close();
+        else ModContent.GetInstance<EndgameRouteUISystem>().Close();
+    }
 }

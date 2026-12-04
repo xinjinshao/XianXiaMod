@@ -1958,6 +1958,16 @@ foreach(int mode in new[]{0,1}) {
  PressPanel("SkillPanelNext");input.UpdateDead();Check(input.SelectedPanelSkill==null,"Death hook clears selection");PressPanel("SkillPanelNext");input.OnEnterWorld();Check(input.SelectedPanelSkill==null,"World entry clears prior selection");
 }
 Check(ArtifactKeybindSystem.ForgeNextKey!=null&&ArtifactKeybindSystem.ForgePreviousKey!=null&&ArtifactKeybindSystem.ForgeConfirmKey!=null&&ArtifactKeybindSystem.ForgeCancelKey!=null,"All four forging navigation bindings register independently of skill controls");
+foreach (bool openingRoutePanel in new[] { false, true })
+foreach (bool otherWasOpen in new[] { false, true })
+{
+    InscriptionUISystem.OpenState = !openingRoutePanel || otherWasOpen;
+    EndgameRouteUISystem.OpenState = openingRoutePanel || otherWasOpen;
+    CultivationPanelFocus.CloseOtherMaterialPanel(openingRoutePanel);
+    Check(InscriptionUISystem.OpenState == !openingRoutePanel && EndgameRouteUISystem.OpenState == openingRoutePanel
+        && CultivationPanelFocus.MaterialPanelOpen, "Taking focus closes only the other material panel and keeps combat shortcuts suppressed.");
+}
+InscriptionUISystem.OpenState = EndgameRouteUISystem.OpenState = false;
 Check(ArtifactKeybindSystem.ForgeScrollUpKey!=null&&ArtifactKeybindSystem.ForgeScrollDownKey!=null,"Forging page has independently bindable text scrolling");
 foreach(int mode in new[]{0,1})foreach(int panels in new[]{1,2,3}) {
  SetupSkill();Game.netMode=mode;Game.myPlayer=0;Game.playerInventory=false;InscriptionUISystem.OpenState=EndgameRouteUISystem.OpenState=false;
