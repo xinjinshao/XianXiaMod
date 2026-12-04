@@ -83,6 +83,7 @@ public partial class SummonAuditSystem
             };
             var arenas = new[]
             {
+                (items[0], ModContent.ItemType<SpiritVeinBiomeBlock>(), 40),
                 (items[1], ModContent.ItemType<GreenwoodBiomeBlock>(), 120),
                 (items[2], ModContent.ItemType<FurnaceBiomeBlock>(), 120),
                 (items[3], ModContent.ItemType<ThunderBiomeBlock>(), 100),
@@ -119,6 +120,12 @@ public partial class SummonAuditSystem
                     int npcType = ModLoader.GetMod("XianXia").Find<ModNPC>(target.Item2).Type;
                     check(current.Contains(Lang.GetNPCNameValue(npcType)) && !current.Contains("{0}") && !current.Contains("Mods.XianXia."),
                         "native ledger target branch uses the registered localized boss name: " + target.Item2);
+                    if (target.Item1 == "spirit_vein_wyrm") {
+                        string arena = SectLedger.ArenaRecipeGuidance(items[0]);
+                        check(arena.Length > 0 && current.Contains(arena)
+                            && current.Contains(culture == GameCulture.CultureName.Chinese ? "任意地点" : "anywhere"),
+                            "native first-trial guidance offers a material farming biome without suggesting a summon location gate");
+                    }
                     check(snapshot == actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot(),"native localized ledger target remains read-only");
                     DownedBossSystem.DownedBosses.Add(target.Item1);
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;

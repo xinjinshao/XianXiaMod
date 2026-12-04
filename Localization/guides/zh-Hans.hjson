@@ -11,7 +11,7 @@ Mods: {
 					DemonAltar: 恶魔祭坛或猩红祭坛
 					SectReputation: "当前宗门声望：{0}。"
 					AwakenQi: 玉简指向浅层灵脉：制作或使用引气符，唤醒灵气感知。
-					SpiritVeinWyrm: 第一笔旧账埋在地下：制作灵脉香，击败{0}。
+					SpiritVeinWyrm: 在浅层灵脉击败敌怪，收集制作灵脉香的材料。可在任意地点使用灵脉香召唤{0}。
 					Foundation: 经脉已开，但根基未稳：炼制进阶丹药，突破至筑基。
 					GardenWarden: 在青木药园使用[i:XianXia/SummonGardenBrokenKey]，挑战{0}。
 					BlackFurnace: 在沉炉矿脉使用[i:XianXia/SummonOldFurnaceEmber]，挑战{0}。

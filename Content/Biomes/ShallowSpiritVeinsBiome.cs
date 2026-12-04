@@ -7,6 +7,8 @@ namespace XianXia.Content.Biomes;
 
 public class ShallowSpiritVeinsBiome : ModBiome
 {
+    public const int RequiredTiles = 40;
+
     public override int Music => 0;
     public override SceneEffectPriority Priority => SceneEffectPriority.BiomeLow;
     public override string BestiaryIcon => "XianXia/Content/Tiles/SpiritOreTile";
@@ -18,7 +20,7 @@ public class ShallowSpiritVeinsBiome : ModBiome
     {
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
             return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritOreTile>())
-                + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritMossTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.SpiritVeinConstructedTile>()) >= 40;
-        return ModContent.GetInstance<SpiritVeinTileCountSystem>().spiritVeinTileCount >= 40;
+                + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritMossTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.SpiritVeinConstructedTile>()) >= RequiredTiles;
+        return ModContent.GetInstance<SpiritVeinTileCountSystem>().spiritVeinTileCount >= RequiredTiles;
     }
 }

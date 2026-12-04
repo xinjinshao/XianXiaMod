@@ -258,6 +258,8 @@ public class SectLedger : ModItem
     {
         var (block, tiles) = summonType switch
         {
+            var id when id == ModContent.ItemType<SpiritVeinIncense>() =>
+                (ModContent.ItemType<SpiritVeinBiomeBlock>(), ShallowSpiritVeinsBiome.RequiredTiles),
             var id when id == ModContent.ItemType<SummonGardenBrokenKey>() || id == ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>() =>
                 (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles),
             var id when id == ModContent.ItemType<SummonOldFurnaceEmber>() =>
