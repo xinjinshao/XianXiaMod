@@ -101,6 +101,7 @@ public partial class SummonAuditSystem
             check(drops.Any(drop => drop.itemId == ModContent.ItemType<SpiritGel>() && drop.dropRate == 1f)
                 && drops.Any(drop => drop.itemId == ModContent.ItemType<LowGradeSpiritStone>() && drop.dropRate == 0.25f),
                 "native starter slime supplies guaranteed gel and a one-in-four spirit stone drop");
+            AuditStarterSlimeLoot(check, actor, slime.Type);
 
             WorldGen.KillTile(x + brickCount - 1, y, noItem: true);
             scan.ResetScan();
