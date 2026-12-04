@@ -183,8 +183,7 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
             ownedHall |= StarAbyssBridgeSystem.IsPlannedMembrane(x,groundY);
         for (int column = 0; column < 2; column++) for (int row = 0; row <= height; row++) {
             int tx = x + column, ty = groundY - row; Tile tile = Main.tile[tx,ty];
-            if (tile.LiquidAmount > 0 || Main.wallHouse[tile.WallType] || tile.HasActuator || tile.IsActuated
-                || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire
+            if (tile.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
                 || (!ownedHall && !WorldGenerationProtection.CanChange(tx,ty,structures))) return false;
         }
         return true;

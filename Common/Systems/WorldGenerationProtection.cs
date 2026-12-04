@@ -8,14 +8,19 @@ namespace XianXia.Common.Systems;
 internal static class WorldGenerationProtection
 {
     private static bool[] allTypes;
-    // This checks structure reservations only. Callers still validate their own terrain/occupancy.
+    // Callers still validate their own terrain and occupancy.
     // The one-tile buffer also keeps SquareTileFrame away from reserved structure cells.
     internal static bool CanChange(int x, int y, StructureMap structures)
     {
         if (structures == null || !WorldGen.InWorld(x,y,10)) return false;
+        if (HasInfrastructure(Main.tile[x, y])) return false;
         if (allTypes == null || allTypes.Length != TileLoader.TileCount) {
             allTypes = new bool[TileLoader.TileCount]; Array.Fill(allTypes,true);
         }
         return structures.CanPlace(new Rectangle(x,y,1,1),allTypes,1);
     }
+
+    internal static bool HasInfrastructure(Tile tile) =>
+        Main.wallHouse[tile.WallType] || tile.HasActuator || tile.IsActuated
+        || tile.RedWire || tile.BlueWire || tile.GreenWire || tile.YellowWire;
 }

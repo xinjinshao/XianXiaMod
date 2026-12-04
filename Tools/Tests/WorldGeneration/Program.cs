@@ -33,6 +33,34 @@ Check(!WorldGenerationProtection.CanChange(-1,20,new()),"Out of world cell rejec
 var full=new Terraria.WorldBuilding.StructureMap();full.AddProtectedStructure(new Rectangle(10,10,20,20));
 Check(GeneratedBiomeWorldGenSystem.PaintCloudEllipse(20,20,7,7,42,full)==0,"Fully protected clouds report zero placed cells");
 Check(!WorldGenerationProtection.CanChange(18,20,reserved)&&WorldGenerationProtection.CanChange(17,20,reserved),"One-cell framing buffer respected");
+Main.wallHouse[7] = true;
+Action<Tile>[] infrastructure = [
+    tile => tile.RedWire = true, tile => tile.BlueWire = true,
+    tile => tile.GreenWire = true, tile => tile.YellowWire = true,
+    tile => tile.HasActuator = true, tile => tile.IsActuated = true,
+    tile => tile.WallType = 7
+];
+for (int painter = 0; painter < 3; painter++)
+{
+    Reset();
+    bool solid = painter != 2;
+    for (int x = 14; x <= 26; x++)
+        for (int y = 14; y <= 26; y++)
+            Main.tile[x,y] = new Tile { HasTile = solid, TileType = 2 };
+    for (int i = 0; i < infrastructure.Length; i++)
+        infrastructure[i](Main.tile[17 + i,20]);
+    var map = new Terraria.WorldBuilding.StructureMap();
+    int count = painter switch {
+        0 => GeneratedBiomeWorldGenSystem.PaintProtectedEllipse(20,20,6,6,100,101,43,map),
+        1 => SpiritVeinWorldGenSystem.PaintVein(20,20,6,6,map),
+        _ => GeneratedBiomeWorldGenSystem.PaintCloudEllipse(20,20,6,6,42,map)
+    };
+    Check(count > 0, "Protection leaves ordinary cells available to each painter");
+    Check(Enumerable.Range(17, infrastructure.Length).All(x => Main.tile[x,20].HasTile == solid
+        && Main.tile[x,20].TileType == 2 && Main.tile[x,20].WallType == (x == 23 ? 7 : 0)),
+        "Terrain paint preserves unreserved wiring, actuators and housing walls");
+}
+Main.wallHouse[7] = false;
 Reset();var occupied=new Terraria.WorldBuilding.StructureMap();occupied.AddProtectedStructure(new Rectangle(20,20,2,6));
 Check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedPedestal(77,88,3,20,25,occupied)&&WorldGen.Calls==0&&!Main.tile[20,25].HasTile,"Protected empty pedestal site never changes terrain or calls engine");
 Reset();for(int x=20;x<22;x++){Main.tile[x,25].HasTile=true;Main.tile[x,25].TileType=88;}
