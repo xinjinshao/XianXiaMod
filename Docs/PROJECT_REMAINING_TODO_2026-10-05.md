@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第602轮核验 R23/R26/R30。第601轮源码及 Windows 专服矩阵均通过。Boss Checklist 模拟接口验证灵脉蠕虫双语条目的人工生态、钓鱼匣、灵核及宝藏袋物品标签，以及无地点、时段和境界限制的召唤说明。十二首领注册与召唤映射回归通过。本轮仅记录验收，外部图鉴客户端排版和标签显示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47404283963) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47404283961)
+
 第601轮推进 R23/R26/R30。Boss Checklist 灵脉蠕虫条目补充灵脉香的敌怪、钓鱼匣和人工生态补给路径，说明不限制召唤时段与地点，列出灵核普通掉落、专家及大师宝藏袋来源和筑基丹替代用途。影响范围为外部图鉴双语文本。新增双语回归覆盖四个物品标签和来源措辞，十二首领注册及召唤映射继续纳入相邻回归。本地 56 项工具测试、内容契约和差异检查通过，C# 待 CI，实际 Boss Checklist 客户端换行和物品标签仍待实测。
 
 第600轮核验 R09/R26/R30。第599轮源码与 Windows 专服矩阵均通过。Boss Checklist 模拟接口回归确认中英文终局条目包含宝藏袋物品链接、三种难度的奖励来源、天劫存活要求与路线确认永久生效的说明。既有十二首领注册、收藏和回调断言通过。本轮仅记录验收，真实可选模组客户端的排版和物品链接仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47403299684) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47403299628)
