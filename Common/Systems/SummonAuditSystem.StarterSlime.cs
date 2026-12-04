@@ -8,6 +8,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
 using XianXia.Common.Players;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 
@@ -17,23 +18,32 @@ public partial class SummonAuditSystem
 {
     private static void AuditStarterSlimeLoot(Action<bool, string> check, Player actor, int slimeType)
     {
+        const int incenseStones = 8, incenseGel = 6;
         int gelType = ModContent.ItemType<SpiritGel>();
         int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
         var originalItems = (Item[])Main.item.Clone();
         var originalNpcs = (NPC[])Main.npc.Clone();
         var originalKillCounts = (int[])NPC.killCount.Clone();
+        var originalClient = Netplay.Clients[actor.whoAmI];
         var originalRandom = Main.rand;
-        int originalMode = Main.netMode;
+        int originalMode = Main.netMode, originalLocal = Main.myPlayer;
+        Vector2 originalCenter = actor.Center;
         var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var cultivation = actor.GetModPlayer<XianXiaPlayer>();
         var initialCultivation = cultivation.CaptureSnapshot();
         int InventoryAmount(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        Recipe FindAvailableRecipe(int type)
+        {
+            Recipe.FindRecipes();
+            return Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                .FirstOrDefault(entry => entry.createItem.type == type);
+        }
         try
         {
             Main.rand = new UnifiedRandom(486);
             bool sawStoneMiss = false;
             int gelTotal = 0, stoneTotal = 0;
-            for (int trial = 0; trial < 48; trial++)
+            for (int trial = 0; trial < 96; trial++)
             {
                 for (int i = 0; i < Main.item.Length; i++)
                     Main.item[i] = new Item { whoAmI = i };
@@ -79,20 +89,19 @@ public partial class SummonAuditSystem
                 check(InventoryAmount(gelType) == gelTotal && InventoryAmount(stoneType) == stoneTotal,
                     "native repeat ground pickup cannot duplicate starter slime materials");
                 Main.netMode = NetmodeID.Server;
-                if (sawStoneMiss && gelTotal >= QiDrawingTalisman.SpiritGelCost && stoneTotal >= QiDrawingTalisman.SpiritStoneCost)
+                if (sawStoneMiss && gelTotal >= QiDrawingTalisman.SpiritGelCost + incenseGel
+                    && stoneTotal >= QiDrawingTalisman.SpiritStoneCost + incenseStones)
                     break;
             }
-            check(sawStoneMiss && stoneTotal >= QiDrawingTalisman.SpiritStoneCost,
-                "seeded starter slime loot includes stone misses and yields enough stones for the first talisman");
+            check(sawStoneMiss && stoneTotal >= QiDrawingTalisman.SpiritStoneCost + incenseStones,
+                "seeded starter slime kills include stone misses and fund both starter recipes");
             check(cultivation.CaptureSnapshot() == (initialCultivation with
                 { Discovered = true, Revision = initialCultivation.Revision + 1u }),
                 "native ground pickup discovers spiritual energy exactly once without advancing cultivation");
 
             Main.netMode = NetmodeID.SinglePlayer;
             int talismanType = ModContent.ItemType<QiDrawingTalisman>();
-            Recipe.FindRecipes();
-            var recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
-                .FirstOrDefault(entry => entry.createItem.type == talismanType);
+            var recipe = FindAvailableRecipe(talismanType);
             check(recipe != null, "native starter slime materials unlock the talisman recipe at the workbench");
             if (recipe == null) return;
             Main.CraftItem(recipe);
@@ -100,14 +109,55 @@ public partial class SummonAuditSystem
                 && InventoryAmount(gelType) == gelTotal - QiDrawingTalisman.SpiritGelCost
                 && InventoryAmount(stoneType) == stoneTotal - QiDrawingTalisman.SpiritStoneCost,
                 "native talisman crafting spends only the exact materials obtained from starter slime loot");
+            int openSlot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, openSlot);
+            check(Main.mouseItem.IsAir && actor.inventory[openSlot].type == talismanType,
+                "native starter talisman is collected before crafting the boss incense");
+
+            var incenseRecipe = FindAvailableRecipe(ModContent.ItemType<SpiritVeinIncense>());
+            check(incenseRecipe != null, "native starter slime materials also unlock the first boss incense at the workbench");
+            if (incenseRecipe == null) return;
+            Main.CraftItem(incenseRecipe);
+            check(Main.mouseItem.ModItem is SpiritVeinIncense && Main.mouseItem.stack == 1
+                && InventoryAmount(gelType) == gelTotal - QiDrawingTalisman.SpiritGelCost - incenseGel
+                && InventoryAmount(stoneType) == stoneTotal - QiDrawingTalisman.SpiritStoneCost - incenseStones,
+                "native incense crafting yields one summon and spends exactly eight stones and six gel");
+
+            if (Main.mouseItem.ModItem is not SpiritVeinIncense incense) return;
+            int incenseSlot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, incenseSlot);
+            actor.selectedItem = incenseSlot;
+            actor.Center = new Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 32);
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            var socket = new AuditOutputSocket(true);
+            Netplay.Clients[actor.whoAmI] = new RemoteClient { Id = actor.whoAmI, Socket = socket, State = 10, IsActive = true };
+            int bossType = incense.BossType, incenseType = incense.Type;
+            check(cultivation.TryInitializeNetwork(cultivation.CaptureSnapshot()) && !NPC.AnyNPCs(bossType),
+                "native first boss summon starts from a joined character and a world without a live wyrm");
+            BossSummonTransactions.HandleRequest(actor, incenseSlot, incenseType);
+            check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
+                "native crafted incense summons one first wyrm and is consumed by the server");
+
+            actor.inventory[incenseSlot] = new Item(incenseType);
+            cultivation.BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(actor, incenseSlot, incenseType);
+            check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
+                && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
+                "native server rejects a duplicate wyrm and preserves the second incense");
         }
         finally
         {
             originalItems.CopyTo(Main.item, 0);
             originalNpcs.CopyTo(Main.npc, 0);
             originalKillCounts.CopyTo(NPC.killCount, 0);
+            Netplay.Clients[actor.whoAmI] = originalClient;
             Main.rand = originalRandom;
             Main.netMode = originalMode;
+            Main.myPlayer = originalLocal;
+            actor.Center = originalCenter;
         }
     }
 }
