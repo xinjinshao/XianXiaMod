@@ -279,9 +279,10 @@ public class XianXiaPlayer : ModPlayer
 
         discoveredSpiritualEnergy = true;
         cultivationStage = targetStage;
-        maxSpiritualEnergy = GetMaxSpiritualEnergy(cultivationStage);
+        int baseEnergy = GetMaxSpiritualEnergy(targetStage);
+        maxSpiritualEnergy = baseEnergy + tribulationComprehension * 5;
         float recovery = float.IsFinite(recoveryMultiplier) ? Math.Clamp(recoveryMultiplier, 0.75f, 1.5f) : 1f;
-        RestoreSpiritualEnergy((int)MathF.Ceiling((maxSpiritualEnergy / 3) * recovery));
+        RestoreSpiritualEnergy((int)MathF.Ceiling((baseEnergy / 3) * recovery));
         spiritPressure = Math.Clamp(spiritPressure + (int)targetStage * 8, 0, 100);
         BeginTribulation(targetStage);
         if (Main.myPlayer == Player.whoAmI)

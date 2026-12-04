@@ -59,6 +59,8 @@ public partial class SummonAuditSystem
                 && after.Comprehension == before.Comprehension && after.ClearedStages == before.ClearedStages
                 && state.tribulationStage == (int)CultivationStage.GoldenCore && state.TribulationSession > 0,
                 "native reloaded character can consume one crystal and enter a new Golden Core trial without losing Foundation progress");
+            check(state.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.GoldenCore) + before.Comprehension * 5,
+                "native Golden Core breakthrough immediately retains the Foundation comprehension capacity");
             check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "TribulationUnfinished",
                 "native active Golden Core trial blocks the next breakthrough before world gates are checked");
             AuditFullMinorTrial(check, state, CultivationStage.GoldenCore);
@@ -128,6 +130,8 @@ public partial class SummonAuditSystem
                 && state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon && state.TribulationSession > 0
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native eligible reconnect consumes the scroll and starts the Nascent Soul Heart Demon trial");
+            check(state.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.NascentSoul) + expected.Comprehension * 5,
+                "native Nascent Soul breakthrough immediately retains both earned comprehension bonuses");
         }
         finally
         {
