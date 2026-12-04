@@ -1,15 +1,19 @@
 using System;
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Town;
+using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
 
@@ -168,15 +172,16 @@ public partial class SummonAuditSystem
             npc.Center = player.Center;
             player.SetTalkNPC(slot);
             var archivist = (ArchiveScrollSpirit)npc.ModNPC;
+            check(archivist.CanTownNPCSpawn(0), "native reloaded Golden Core realm qualifies the Archive Scroll Spirit to move in");
             DownedBossSystem.ClaimedCommissions.Remove(commission);
             DownedBossSystem.DownedBosses.Remove(swordSoul);
-            int reputation = DownedBossSystem.SectReputation;
             Item[] ScrollDrops() => Main.item.Where(item => item.active && item.type == scroll && !existingItems.Contains(item)).ToArray();
             archivist.ClaimCommissionOnServer(player);
             check(!DownedBossSystem.ClaimedCommissions.Contains(commission) && ScrollDrops().Length == 0,
                 "native archive commission withholds its breakthrough scroll before Formless Sword Soul");
 
-            DownedBossSystem.DownedBosses.Add(swordSoul);
+            AuditFormlessSwordSoulDefeat(check, player);
+            int reputation = DownedBossSystem.SectReputation;
             archivist.ClaimCommissionOnServer(player);
             archivist.ClaimCommissionOnServer(player);
             Item[] drops = ScrollDrops();
@@ -199,6 +204,72 @@ public partial class SummonAuditSystem
             reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             Main.netMode = mode;
             Main.myPlayer = local;
+        }
+    }
+
+    private static void AuditFormlessSwordSoulDefeat(Action<bool, string> check, Player player)
+    {
+        const string swordSoul = "formless_sword_soul", marshJiao = "thunder_marsh_jiao";
+        bool planteraDowned = NPC.downedPlantBoss;
+        bool marshDowned = DownedBossSystem.DownedBosses.Contains(marshJiao);
+        int difficulty = Main.GameMode;
+        Vector2 center = player.Center;
+        int slot = player.selectedItem;
+        Item originalItem = player.inventory[slot];
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        int cooldown = state.BossSummonCooldown;
+        int x = Main.spawnTileX, y = Main.spawnTileY;
+        const int width = 18, height = 10;
+        var tiles = new AuditTileSnapshot[width, height];
+        for (int column = 0; column < width; column++)
+            for (int row = 0; row < height; row++)
+                tiles[column, row] = AuditTileSnapshot.Capture(Main.tile[x + 4 + column, y + 4 + row]);
+
+        try
+        {
+            NPC.downedPlantBoss = true;
+            Main.GameMode = 0;
+            DownedBossSystem.DownedBosses.Add(marshJiao);
+            ushort brick = (ushort)ModContent.TileType<SectRuinConstructedTile>();
+            for (int column = 0; column < width; column++)
+                for (int row = 0; row < height; row++)
+                {
+                    Tile tile = Main.tile[x + 4 + column, y + 4 + row];
+                    tile.ClearEverything();
+                    tile.TileType = brick;
+                    tile.HasTile = true;
+                }
+
+            player.Center = new Vector2(x * 16, y * 16 - 32);
+            player.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            check(player.InModBiome<TenThousandSectsRuinsBiome>(), "native artificial sect ruins qualify the Golden Core character's summon site");
+            var summon = ModContent.GetInstance<SummonSectTrialToken>();
+            player.inventory[slot] = new Item(summon.Type);
+            state.BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(player, slot, summon.Type);
+            NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
+            check(player.inventory[slot].IsAir && bosses.Length == 1,
+                "native sect ruins summon consumes the token and creates one Formless Sword Soul");
+            NPC boss = bosses.Single();
+            boss.life = 1;
+            player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(swordSoul),
+                "native Formless Sword Soul defeat establishes the actual archive commission prerequisite");
+        }
+        finally
+        {
+            for (int column = 0; column < width; column++)
+                for (int row = 0; row < height; row++)
+                    tiles[column, row].Restore(Main.tile[x + 4 + column, y + 4 + row]);
+            player.Center = center;
+            player.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            NPC.downedPlantBoss = planteraDowned;
+            Main.GameMode = difficulty;
+            player.inventory[slot] = originalItem;
+            state.BossSummonCooldown = cooldown;
+            if (!marshDowned) DownedBossSystem.DownedBosses.Remove(marshJiao);
         }
     }
 }
