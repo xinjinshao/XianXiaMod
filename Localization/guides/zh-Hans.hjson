@@ -25,9 +25,9 @@ Mods: {
 					BrokenInspector: 在坠天宫阙使用[i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector]，挑战{0}。
 					TribulationStage: 前往月骸天渊收集月骸，手持使用以突破至渡劫。
 					MoonboneImmortal: 夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalisman]，挑战{0}。
-					DaoSevering: "当前宗门声望：{0}。旧天道核心已被击败。使用斩道尘突破，再完成最后一次突破天劫。"
+					DaoSevering: "旧天道核心已被击败。使用斩道尘突破，再完成最后一次突破天劫。"
 					OldHeavenCore: 夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]，挑战{0}。
-					Endgame: "当前宗门声望：{0}。核心已被击败，最后的天劫已渡过，你已走到斩道境。"
+					Endgame: "核心已被击败，最后的天劫已渡过，你已走到斩道境。"
 					CommissionHerbReady: "可领取委托：药宗学徒正在清点药园旧账。"
 					CommissionFurnaceReady: "可领取委托：游方炼器师正在等待玄炉材料账。"
 					CommissionThunderReady: "可领取委托：观劫客已记下雷泽余账。"

@@ -88,6 +88,17 @@ public partial class SummonAuditSystem
                     DownedBossSystem.DownedBosses.Add(target.Item1);
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;
                 }
+                var ledger = ModContent.GetInstance<SectLedger>();
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
+                    state.cultivationStage = branch.Item1;
+                    string reputation = ledger.GetLocalization("Guidance.SectReputation").Format(DownedBossSystem.SectReputation);
+                    string result = SectLedger.GetNextGuidance(actor);
+                    check(result.IndexOf(reputation,StringComparison.Ordinal) == 0
+                        && result.LastIndexOf(reputation,StringComparison.Ordinal) == 0
+                        && result.Contains(ledger.GetLocalization("Guidance." + branch.Item2).Value)
+                        && !result.Contains("{0}"), "native ledger displays reputation once and retains terminal objective in each culture");
+                }
             }
         }
         finally {

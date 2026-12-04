@@ -217,10 +217,10 @@ public class SectLedger : ModItem
 
         if (cultivation.cultivationStage < CultivationStage.DaoSevering)
         {
-            return WithCommission(player, $"{reputation} {Guidance("DaoSevering").Format(DownedBossSystem.SectReputation)}");
+            return WithCommission(player, $"{reputation} {GuidanceValue("DaoSevering")}");
         }
 
-        return WithCommission(player, $"{reputation} {Guidance("Endgame").Format(DownedBossSystem.SectReputation)}");
+        return WithCommission(player, $"{reputation} {GuidanceValue("Endgame")}");
     }
 
     internal static string RecipeGuidance(int itemType)
