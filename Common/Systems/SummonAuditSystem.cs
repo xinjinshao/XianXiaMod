@@ -43,6 +43,14 @@ public partial class SummonAuditSystem : ModSystem
         RunOnce();
     }
 
+    private static void WriteGeneratedWorldAudit()
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia");
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "generated-world-audit.json"),
+            global::XianXia.Common.Commands.WorldAuditCommand.BuildReport());
+    }
+
     internal void RunOnce()
     {
         if (attempted || !Main.dedServ || Main.netMode != NetmodeID.Server
@@ -70,12 +78,8 @@ public partial class SummonAuditSystem : ModSystem
         try {
             Check(!Main.player.Any(player => player?.active == true), "no connected players");
             Check(scope == "full" || scope == "calamity-recipes", "supported audit scope");
-            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GENERATED_WORLD") == "1") {
-                string directory = Path.Combine(Main.SavePath,"XianXia");
-                Directory.CreateDirectory(directory);
-                File.WriteAllText(Path.Combine(directory,"generated-world-audit.json"),
-                    global::XianXia.Common.Commands.WorldAuditCommand.BuildReport());
-            }
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GENERATED_WORLD") == "1")
+                WriteGeneratedWorldAudit();
             if (scope == "calamity-recipes") {
                 Check(ModLoader.TryGetMod("CalamityMod", out _), "calamity-recipes scope requires actually loaded CalamityMod");
                 AuditCalamityRecipes(Check);
