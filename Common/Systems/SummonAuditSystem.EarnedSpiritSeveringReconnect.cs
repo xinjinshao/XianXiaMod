@@ -77,6 +77,7 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native Inspector defeat permits exactly one moonbone to start the Tribulation realm trial");
             AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
+            AuditEarnedTribulationReconnect(check, state);
         }
         finally
         {
