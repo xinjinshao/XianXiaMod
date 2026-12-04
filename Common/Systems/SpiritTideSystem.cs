@@ -30,16 +30,24 @@ public class SpiritTideSystem : ModSystem
         string status = Active ? Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills)
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
-        if (!Active && !pending && WorldStartBlocker() is string blocker)
-            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker);
+        string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
+        if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
         return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
-            Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation"), StartChance,
+            foundation, StartChance,
             KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
     }
-    private static string WorldStartBlocker()
+    private static string StartBlocker(bool checkActors)
     {
         if (!Main.hardMode) return "NeedHardmode";
-        return Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0 ? "ConflictingEvent" : null;
+        if (Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0) return "ConflictingEvent";
+        if (!checkActors) return null;
+        foreach (var npc in Main.ActiveNPCs)
+            if (npc.boss) return "BossPresent";
+        foreach (var player in Main.ActivePlayers)
+            if (!player.dead && player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage >= Players.CultivationStage.Foundation)
+                return null;
+        return "NeedEligiblePlayer";
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
     public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; }
@@ -107,12 +115,9 @@ public class SpiritTideSystem : ModSystem
                 }
                 break;
             }
-        if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&WorldStartBlocker()==null)
+        if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&StartBlocker(checkActors: true)==null)
         {
-            bool eligible=false,boss=false;
-            foreach(var player in Main.ActivePlayers) if(!player.dead&&player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage>=Players.CultivationStage.Foundation) eligible=true;
-            foreach(var npc in Main.ActiveNPCs) if(npc.boss) boss=true;
-            if(eligible&&!boss&&Main.rand.NextBool(StartChance)) { RunId++;Active=true;Wave=1;Kills=0;Announce("Started",RequiredKills);Sync(); }
+            if(Main.rand.NextBool(StartChance)) { RunId++;Active=true;Wave=1;Kills=0;Announce("Started",RequiredKills);Sync(); }
         }
         wasDay=Main.dayTime;
         if (Active && Main.dayTime)

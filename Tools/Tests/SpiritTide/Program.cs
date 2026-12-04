@@ -113,6 +113,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Terraria.Localization.Language.Text["Mods.XianXia.Items.SpiritTidePearl.DisplayName"]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
  using var realms=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","cultivation-status",culture+".hjson")));
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();
+ Main.npc = Array.Empty<NPC>();
  ImportWorld(WorldPacket(false,0,0));string idle=SpiritTideSystem.GetGuidance();
  Check(idle.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Optional")),"Idle guide clearly marks the event optional");
  Check(idle.Contains("1/8")&&idle.Contains("12/18/24")&&!idle.Contains("{0}")&&!idle.Contains("Mods.XianXia."),"Real bilingual event guide formats current chance and all wave targets without raw keys");
@@ -130,7 +131,21 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Main.invasionType = 0;
  Check(SpiritTideSystem.GetGuidance() == idle,"Removing the obstacle restores ordinary idle guidance.");
  int authority = Main.netMode;
+ Main.netMode = NetmodeID.SinglePlayer;
+ string realmName = Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
+ string playerHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.NeedEligiblePlayer",realmName);
+ string bossHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.BossPresent");
+ Main.player[0].State.cultivationStage = XianXia.Common.Players.CultivationStage.QiCondensation;
+ Check(SpiritTideSystem.GetGuidance().Contains(playerHint) && playerHint.Contains(realmName),"Single-player guidance explains the localized realm requirement.");
+ Main.player[0].State.cultivationStage = XianXia.Common.Players.CultivationStage.Foundation;
+ Main.player[0].dead = true;
+ Check(SpiritTideSystem.GetGuidance().Contains(playerHint),"A dead qualified player does not satisfy the event requirement.");
+ Main.npc = new[] { new NPC { boss = true } };
+ Check(SpiritTideSystem.GetGuidance().Contains(bossHint),"Single-player guidance explains an active boss.");
  Main.netMode = NetmodeID.MultiplayerClient;
+ Check(SpiritTideSystem.GetGuidance() == idle,"A client does not infer world-wide actor eligibility from its local replica.");
+ Main.npc = Array.Empty<NPC>();
+ Main.player[0].dead = false;
  ImportWorld(WorldPacket(false,4,0));
  Main.bloodMoon = true;
  Check(!SpiritTideSystem.Active && SpiritTideSystem.GetGuidance().StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPending")),
