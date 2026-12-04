@@ -8,6 +8,7 @@ using Terraria.ModLoader.IO;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
@@ -103,6 +104,16 @@ public partial class SummonAuditSystem
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
                 var ledger = ModContent.GetInstance<SectLedger>();
+                foreach (var (stage, crate) in new[] {
+                    (CultivationStage.QiAwakening, ModContent.ItemType<SpiritVeinFishingCrate>()),
+                    (CultivationStage.QiCondensation, ModContent.ItemType<GreenwoodFishingCrate>()),
+                    (CultivationStage.Foundation, ModContent.ItemType<GreenwoodFishingCrate>()),
+                    (CultivationStage.Foundation, ModContent.ItemType<FurnaceFishingCrate>())
+                }) {
+                    string source = CultivationStatusText.BreakthroughSource(stage);
+                    check(source.Contains(Lang.GetItemNameValue(crate)) && !source.Contains("{") && !source.Contains("Mods.XianXia."),
+                        "native bilingual early breakthrough source shows the registered fishing crate name");
+                }
                 string scrollSource = CultivationStatusText.BreakthroughSource(CultivationStage.NascentSoul);
                 check(scrollSource.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore))
                     && scrollSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SectTrialToken>()))

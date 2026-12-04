@@ -40,20 +40,20 @@ public static class CultivationStatusText
         return target switch {
             CultivationStage.QiAwakening => Language.GetTextValue(key,
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
-                global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost),
+                global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost, ItemName("SpiritVeinFishingCrate")),
             CultivationStage.QiCondensation => Language.GetTextValue(key,
                 global::XianXia.Content.Items.Materials.QiCondensingPill.GreenwoodRootCost,
-                global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost),
+                global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost, ItemName("GreenwoodFishingCrate")),
             CultivationStage.Foundation => Language.GetTextValue(key,
                 global::XianXia.Content.Items.Materials.FoundationPill.GreenwoodRootCost,
                 global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost,
                 global::XianXia.Content.Items.Materials.FoundationPill.SpiritStoneCost,
                 global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost,
-                Language.GetTextValue("Mods.XianXia.Items.LowGradeSpiritCore.DisplayName"),
-                NpcName("SpiritVeinWyrm")),
+                ItemName("LowGradeSpiritCore"), NpcName("SpiritVeinWyrm"),
+                ItemName("GreenwoodFishingCrate"), ItemName("FurnaceFishingCrate")),
             CultivationStage.GoldenCore => Language.GetTextValue(key, NpcName("AbyssalStarWomb"), NpcName("StarEclipsedCultivator")),
             CultivationStage.NascentSoul => Language.GetTextValue(key, NpcName("ArchiveScrollSpirit"), NpcName("FormlessSwordSoul"),
-                StageName(CultivationStage.GoldenCore), Language.GetTextValue("Mods.XianXia.Items.SectTrialToken.DisplayName")),
+                StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken")),
             CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet")),
             CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator")),
             CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul")),
@@ -61,6 +61,7 @@ public static class CultivationStatusText
         };
     }
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");
+    private static string ItemName(string name) => Language.GetTextValue("Mods.XianXia.Items." + name + ".DisplayName");
 
     private static int Seconds(int ticks) => (int)Math.Ceiling(Math.Max(0, ticks) / 60d);
 }
