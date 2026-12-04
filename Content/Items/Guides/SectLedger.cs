@@ -231,7 +231,18 @@ public class SectLedger : ModItem
         }
 
         string objective = GuidanceValue(cultivation.cultivationStage < CultivationStage.DaoSevering ? "DaoSevering" : "Endgame");
-        return WithCommission(player, $"{reputation} {objective}{RouteGuidance(DownedBossSystem.ChosenRoute)}");
+        return WithCommission(player, $"{reputation} {objective}{RouteReadiness(player)}{RouteGuidance(DownedBossSystem.ChosenRoute)}");
+    }
+
+    internal static string RouteReadiness(Player player)
+    {
+        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return "";
+        string failure = EndgameRouteTransactions.RequirementFailure(player);
+        if (failure.Length != 0) return "\n" + Language.GetTextValue(failure);
+
+        int material = ModContent.ItemType<RouteMaterial>();
+        bool hasMaterial = player.inventory.Take(58).Any(item => item != null && item.type == material && item.stack > 0);
+        return "\n" + Guidance(hasMaterial ? "RouteReady" : "RouteNeedMaterial").Format(Lang.GetItemNameValue(material));
     }
 
     internal static string RouteGuidance(DownedBossSystem.EndgameRoute route)

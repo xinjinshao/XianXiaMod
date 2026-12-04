@@ -233,6 +233,7 @@ public partial class SummonAuditSystem
                         "native ledger shows each selected world route by its localized name");
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
+                AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
                     string reputation = ledger.GetLocalization("Guidance.SectReputation").Format(DownedBossSystem.SectReputation);
@@ -240,6 +241,7 @@ public partial class SummonAuditSystem
                     check(result.IndexOf(reputation,StringComparison.Ordinal) == 0
                         && result.LastIndexOf(reputation,StringComparison.Ordinal) == 0
                         && result.Contains(ledger.GetLocalization("Guidance." + branch.Item2).Value)
+                        && result.Contains(SectLedger.RouteReadiness(actor))
                         && result.Contains(SectLedger.RouteGuidance(DownedBossSystem.ChosenRoute))
                         && !result.Contains("{0}"), "native ledger displays reputation once and retains terminal objective in each culture");
                 }
@@ -249,6 +251,55 @@ public partial class SummonAuditSystem
             LanguageManager.Instance.SetLanguage(oldCulture);
             Main.hardMode = oldHard; NPC.downedPlantBoss = oldPlant; NPC.downedGolemBoss = oldGolem; NPC.downedMoonlord = oldMoon;
             DownedBossSystem.DownedSpiritVeinWyrm = oldWyrm; DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedBosses.UnionWith(oldBosses);
+        }
+    }
+
+    private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        int x = Main.maxTilesX / 2, y = 12;
+        Tile tile = Main.tile[x,y];
+        var original = AuditTileSnapshot.Capture(tile);
+        var center = actor.Center;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        var stage = state.cultivationStage;
+        var previousItem = actor.inventory[0];
+        try
+        {
+            var unselected = new TagCompound();
+            world.SaveWorldData(unselected);
+            unselected["chosenRoute"] = 0;
+            world.LoadWorldData(unselected);
+            tile.HasTile = true;
+            tile.TileType = (ushort)ModContent.TileType<Content.Tiles.Stations.DaoSeveringAltarTile>();
+            actor.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8, y * 16 + 8);
+            state.cultivationStage = CultivationStage.NascentSoul;
+            check(SectLedger.RouteReadiness(actor) == "\n" + Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
+                "native ledger route readiness reuses the live realm requirement");
+            state.cultivationStage = CultivationStage.Tribulation;
+            int material = ModContent.ItemType<RouteMaterial>();
+            string name = Lang.GetItemNameValue(material);
+            actor.inventory[0] = new Item();
+            check(SectLedger.RouteReadiness(actor) == "\n" + ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
+                "native ledger gives localized material guidance near the altar when the bag is empty");
+            actor.inventory[0] = new Item(material);
+            string ready = "\n" + ledger.GetLocalization("Guidance.RouteReady").Format(name);
+            check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
+                && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                "native ledger gives the hotbar instruction without spending the material or choosing a route");
+            unselected["chosenRoute"] = 1;
+            world.LoadWorldData(unselected);
+            check(SectLedger.RouteReadiness(actor).Length == 0, "native ledger suppresses readiness guidance once the world route is chosen");
+        }
+        finally
+        {
+            world.LoadWorldData(saved);
+            original.Restore(tile);
+            actor.Center = center;
+            actor.inventory[0] = previousItem;
+            state.cultivationStage = stage;
         }
     }
 }
