@@ -8,6 +8,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.NPCs.Town;
 
@@ -100,6 +101,30 @@ public partial class SummonAuditSystem
 
                 Main.netMode = NetmodeID.MultiplayerClient;
                 Main.myPlayer = 0;
+                int sentBeforeLedger = owner.Sent.Count;
+                var previousCulture = Language.ActiveCulture;
+                try
+                {
+                    foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                    {
+                        LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        reader.ReadByte();
+                        reader.ReadInt16();
+                        string decoded = NetworkText.Deserialize(reader).ToString();
+                        string ledger = SectLedger.GetNextGuidance(actor);
+                        check(ledger.Contains(decoded, StringComparison.Ordinal)
+                            && !decoded.Contains("Mods.XianXia.", StringComparison.Ordinal),
+                            "native ledger shows the same localized blocker as the dedicated server feedback");
+                    }
+                }
+                finally
+                {
+                    LanguageManager.Instance.SetLanguage(previousCulture);
+                }
+                check(owner.Sent.Count == sentBeforeLedger && bystander.Sent.Count == 0 && DownedBossSystem.SectReputation == reputation
+                    && !DownedBossSystem.ClaimedCommissions.Contains(followup) && actor.inventory.Take(58).All(item => item.IsAir),
+                    "native reading the ledger leaves commission packets, reputation and inventory untouched");
                 Main.npcChatText = "unchanged";
                 using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 1);
                 check(Main.npcChatText == "unchanged", "native client accepts commission feedback only from the server");
@@ -125,6 +150,8 @@ public partial class SummonAuditSystem
             second.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
             const int rewardReputation = 24;
             const string quest = "Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.";
+            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
+                "native ledger changes from a blocker to ready guidance once the final boss requirement is met");
             owner.Sent.Clear();
             bystander.Sent.Clear();
             Request(0);
@@ -147,6 +174,8 @@ public partial class SummonAuditSystem
             check(DownedBossSystem.SectReputation == reputation + rewardReputation
                 && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
                 "native competing commission request never duplicates rewards or reputation");
+            check(!SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
+                "native ledger stops offering a commission once its world claim is recorded");
         }
         finally
         {
