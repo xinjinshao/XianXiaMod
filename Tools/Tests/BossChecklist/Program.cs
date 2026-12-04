@@ -54,8 +54,14 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     "Bilingual spawn hint names the actual prerequisite using the same name as the summon rejection");
   }
   if (entry.Boss == "OldHeavenDaoCore")
-   Check(new[] { "DaoSeveringDust", "RouteMaterial", "DaoSeveringAltar" }.All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
-    "Final boss entry links the actual breakthrough item and route interaction items");
+  {
+   Check(new[] { "DaoSeveringDust", "RouteMaterial", "DaoSeveringAltar", "OldHeavenDaoCoreBag" }.All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
+    "Final boss entry links the actual breakthrough item, route interaction items and treasure bag");
+   string[] requiredTerms = lang == "zh-Hans"
+    ? new[] { "经典模式", "专家和大师模式", "渡过突破天劫", "永久生效" }
+    : new[] { "Classic", "Expert and Master", "survive the breakthrough tribulation", "permanently choose" };
+   Check(requiredTerms.All(term => text.Value.Contains(term)), "Final boss entry explains each difficulty source, breakthrough survival and permanent route choice");
+  }
  }
 }
 foreach(bool throws in new[]{false,true}){ModLoader.Checklist=new Mod{RejectFirst=!throws,ThrowFirst=throws};system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==11,"External rejection or exception isolated, subsequent entries still attempted");}
