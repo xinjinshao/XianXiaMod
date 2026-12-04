@@ -37,16 +37,19 @@ public static class FollowupCommissions
 
     private static NetworkText Locked(string key, NetworkText reason) => NetworkText.FromKey(
         "Mods.XianXia.FollowupCommissions.Feedback.Blocked", NetworkText.FromKey(key + "Locked"), reason);
-    public static string ReadyGuidance(Player player)
+    public static string LedgerGuidance(Player player)
     {
         if (player == null || !player.active || player.dead) return "";
+        string blocked = "";
         foreach (string npc in new[] { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver", "ArchiveScrollSpirit", "FallenHeavenMessenger" }) {
             Entry entry = Find(npc);
-            if (DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)
-                && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id) && Blocker(player, entry) == null)
-                return Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{npc}.Ready");
+            if (!DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) || DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) continue;
+            string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
+            NetworkText reason = Blocker(player, entry);
+            if (reason == null) return Language.GetTextValue(key + "Ready");
+            if (blocked.Length == 0) blocked = Locked(key, reason).ToString();
         }
-        return "";
+        return blocked;
     }
     public static string Hint(string npc, Player player)
     {

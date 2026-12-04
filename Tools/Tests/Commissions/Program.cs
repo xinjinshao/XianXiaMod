@@ -52,7 +52,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
    var blocked = entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
    var reason = (NetworkText)blocked.Args[1];
    Check(blocked.Key == feedback + "Blocked" && reason.Key == key && !blocked.ToString().Contains("Mods.XianXia.")
-    && entry.Town.GetChat().Contains(reason.ToString()), "Chat and claim agree on the localized first unmet requirement");
+    && entry.Town.GetChat().Contains(reason.ToString())
+    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == blocked.ToString(),
+    "Ledger, chat and claim agree on the localized first unmet requirement");
    Check(Main.LocalPlayer.Rewards.Count == 0 && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
     "Specific blocker feedback cannot mutate commission rewards or progress");
   }
@@ -74,15 +76,18 @@ for(int i=0;i<entries.Length;i++){
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i]; Prepare(i);
  int reputation=DownedBossSystem.SectReputation,rewards=Main.LocalPlayer.Rewards.Count,claimed=DownedBossSystem.ClaimedCommissions.Count;
- Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)==Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Ready"),"Ledger-ready guidance finds each eligible followup using its actual localized hint");
+ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Ready"),"Ledger-ready guidance finds each eligible followup using its actual localized hint");
  Check(DownedBossSystem.SectReputation==reputation&&Main.LocalPlayer.Rewards.Count==rewards&&DownedBossSystem.ClaimedCommissions.Count==claimed,"Reading ready guidance grants no reputation items or claim flags");
- DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ready guidance");
- Prepare(i,false); Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)=="","Guidance requires the primary commission first");
- Prepare(i); Main.LocalPlayer.State.cultivationStage=CultivationStage.None; Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)=="","Guidance respects the current character realm");
- Prepare(i); DownedBossSystem.DownedBosses.Remove(entry.Boss); Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)=="","Guidance requires the actual followup boss");
- Prepare(i); Main.LocalPlayer.dead=true; Check(FollowupCommissions.ReadyGuidance(Main.LocalPlayer)=="","Dead readers cannot produce ready guidance");
+ DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ledger guidance");
+ Prepare(i,false); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Guidance requires the primary commission first");
+ Prepare(i); Main.LocalPlayer.dead=true; Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Dead readers cannot produce ledger guidance");
 }
-Check(FollowupCommissions.ReadyGuidance(null)=="","Absent reader has no ready guidance");
+Check(FollowupCommissions.LedgerGuidance(null)=="","Absent reader has no ledger guidance");
+Prepare(1);
+DownedBossSystem.ClaimedCommissions.Add(entries[0].Prior);
+DownedBossSystem.DownedBosses.Remove(entries[0].Boss);
+Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == Language.GetTextValue("Mods.XianXia.FollowupCommissions.WanderingArtificer.Ready"),
+    "A ready later commission takes priority over an earlier blocked commission.");
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i];
  foreach(string invalid in new[]{"client","inactive","dead","blocked","controlled","wrong talk","far","nan"}) {

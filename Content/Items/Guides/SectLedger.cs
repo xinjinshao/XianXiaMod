@@ -369,7 +369,7 @@ public class SectLedger : ModItem
             return GuidanceValue("CommissionHeavenReady");
         }
 
-        string followup = FollowupCommissions.ReadyGuidance(player);
+        string followup = FollowupCommissions.LedgerGuidance(player);
         return followup.Length > 0 ? followup : GuidanceValue("CommissionNoneReady");
     }
 
