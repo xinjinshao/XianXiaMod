@@ -2,11 +2,14 @@ using System;
 using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 
@@ -95,7 +98,10 @@ public partial class SummonAuditSystem
     {
         const string swordSoul = "formless_sword_soul";
         bool planteraDowned = NPC.downedPlantBoss;
-        bool swordDowned = DownedBossSystem.DownedBosses.Contains(swordSoul);
+        int reputation = DownedBossSystem.SectReputation;
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var worldData = new TagCompound();
+        world.SaveWorldData(worldData);
         Player player = ReloadCultivationAuditPlayer(completed);
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
@@ -107,26 +113,27 @@ public partial class SummonAuditSystem
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native completed Golden Core reconnect initializes authority");
             int scroll = ModContent.ItemType<OldHeavenDaoScroll>();
-            player.inventory[0] = new Item(scroll);
+            AuditArchiveCommissionScroll(check, player, scroll);
+            int scrollSlot = player.selectedItem;
             NPC.downedPlantBoss = false;
             DownedBossSystem.DownedBosses.Remove(swordSoul);
-            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            CultivationItemTransactions.HandleRequest(player, scrollSlot, scroll);
             check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "BreakthroughRequiresPlantera"
-                && state.CaptureSnapshot() == expected && player.inventory[0].stack == 1,
+                && state.CaptureSnapshot() == expected && player.inventory[scrollSlot].stack == 1,
                 "native reloaded Golden Core character retains the scroll before Plantera");
 
             NPC.downedPlantBoss = true;
             state.ProgressionItemCooldown = 0;
-            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            CultivationItemTransactions.HandleRequest(player, scrollSlot, scroll);
             check(state.GetBreakthroughFailure(CultivationStage.NascentSoul) == "BreakthroughRequiresTrial"
-                && state.CaptureSnapshot() == expected && player.inventory[0].stack == 1,
+                && state.CaptureSnapshot() == expected && player.inventory[scrollSlot].stack == 1,
                 "native Plantera alone leaves the Formless Sword Soul gate and the scroll intact");
 
             DownedBossSystem.DownedBosses.Add(swordSoul);
             state.ProgressionItemCooldown = 0;
-            CultivationItemTransactions.HandleRequest(player, 0, scroll);
+            CultivationItemTransactions.HandleRequest(player, scrollSlot, scroll);
             var advanced = state.CaptureSnapshot();
-            check(player.inventory[0].IsAir && state.cultivationStage == CultivationStage.NascentSoul
+            check(player.inventory[scrollSlot].IsAir && state.cultivationStage == CultivationStage.NascentSoul
                 && state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon && state.TribulationSession > 0
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native eligible reconnect consumes the scroll and starts the Nascent Soul Heart Demon trial");
@@ -137,7 +144,61 @@ public partial class SummonAuditSystem
         {
             Main.player[player.whoAmI] = completed.Player;
             NPC.downedPlantBoss = planteraDowned;
-            if (!swordDowned) DownedBossSystem.DownedBosses.Remove(swordSoul);
+            world.LoadWorldData(worldData);
+            typeof(DownedBossSystem).GetProperty(nameof(DownedBossSystem.SectReputation))!.SetValue(null, reputation);
+        }
+    }
+
+    private static void AuditArchiveCommissionScroll(Action<bool, string> check, Player player, int scroll)
+    {
+        const string swordSoul = "formless_sword_soul", commission = "archive_scroll_spirit_trial";
+        int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        NPC originalNpc = Main.npc[slot];
+        int originalTalk = player.talkNPC, mode = Main.netMode, local = Main.myPlayer;
+        Item[] originalItems = (Item[])Main.item.Clone();
+        int[] reuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        try
+        {
+            var npc = new NPC();
+            Main.npc[slot] = npc;
+            npc.SetDefaults(ModContent.NPCType<ArchiveScrollSpirit>());
+            npc.whoAmI = slot;
+            npc.active = true;
+            npc.Center = player.Center;
+            player.SetTalkNPC(slot);
+            var archivist = (ArchiveScrollSpirit)npc.ModNPC;
+            DownedBossSystem.ClaimedCommissions.Remove(commission);
+            DownedBossSystem.DownedBosses.Remove(swordSoul);
+            int reputation = DownedBossSystem.SectReputation;
+            Item[] ScrollDrops() => Main.item.Where(item => item.active && item.type == scroll && !existingItems.Contains(item)).ToArray();
+            archivist.ClaimCommissionOnServer(player);
+            check(!DownedBossSystem.ClaimedCommissions.Contains(commission) && ScrollDrops().Length == 0,
+                "native archive commission withholds its breakthrough scroll before Formless Sword Soul");
+
+            DownedBossSystem.DownedBosses.Add(swordSoul);
+            archivist.ClaimCommissionOnServer(player);
+            archivist.ClaimCommissionOnServer(player);
+            Item[] drops = ScrollDrops();
+            check(DownedBossSystem.ClaimedCommissions.Contains(commission) && DownedBossSystem.SectReputation == reputation + 16
+                && drops.Length == 1 && drops[0].stack == 1 && drops[0].playerIndexTheItemIsReservedFor == player.whoAmI,
+                "native archive commission reserves exactly one breakthrough scroll and pays reputation once");
+
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            Item remaining = player.GetItem(player.whoAmI, drops.Single().Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            int scrollSlot = Array.FindIndex(player.inventory, 0, 10, item => item.type == scroll && !item.IsAir);
+            check(remaining.IsAir && scrollSlot >= 0, "native archive reward reaches the reloaded character's hotbar");
+            player.selectedItem = scrollSlot;
+        }
+        finally
+        {
+            Main.npc[slot] = originalNpc;
+            player.SetTalkNPC(originalTalk);
+            originalItems.CopyTo(Main.item, 0);
+            reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 }
