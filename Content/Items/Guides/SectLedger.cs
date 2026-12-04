@@ -215,13 +215,15 @@ public class SectLedger : ModItem
             return WithCommission(player, $"{reputation} {GuidanceValue("OldHeavenCore")}" + RecipeGuidance(ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>()));
         }
 
-        if (cultivation.cultivationStage < CultivationStage.DaoSevering)
-        {
-            return WithCommission(player, $"{reputation} {GuidanceValue("DaoSevering")}");
-        }
-
-        return WithCommission(player, $"{reputation} {GuidanceValue("Endgame")}");
+        string objective = GuidanceValue(cultivation.cultivationStage < CultivationStage.DaoSevering ? "DaoSevering" : "Endgame");
+        return WithCommission(player, $"{reputation} {objective}{RouteGuidance(DownedBossSystem.ChosenRoute)}");
     }
+
+    internal static string RouteGuidance(DownedBossSystem.EndgameRoute route) =>
+        route == DownedBossSystem.EndgameRoute.None
+            ? "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()),
+                Lang.GetItemNameValue(ModContent.ItemType<global::XianXia.Content.Items.Stations.DaoSeveringAltar>()))
+            : "";
 
     internal static string RecipeGuidance(int itemType)
     {

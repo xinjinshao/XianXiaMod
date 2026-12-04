@@ -89,6 +89,13 @@ public partial class SummonAuditSystem
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;
                 }
                 var ledger = ModContent.GetInstance<SectLedger>();
+                string routeHint = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
+                check(routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()))
+                    && routeHint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.DaoSeveringAltar>()))
+                    && !routeHint.Contains("{0}") && !routeHint.Contains("{1}"),
+                    "native ledger explains unselected routes with localized material and station names");
+                foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
+                    check(SectLedger.RouteGuidance(route).Length == 0, "native ledger omits route selection guidance after each permanent choice");
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
@@ -97,6 +104,7 @@ public partial class SummonAuditSystem
                     check(result.IndexOf(reputation,StringComparison.Ordinal) == 0
                         && result.LastIndexOf(reputation,StringComparison.Ordinal) == 0
                         && result.Contains(ledger.GetLocalization("Guidance." + branch.Item2).Value)
+                        && result.Contains(SectLedger.RouteGuidance(DownedBossSystem.ChosenRoute))
                         && !result.Contains("{0}"), "native ledger displays reputation once and retains terminal objective in each culture");
                 }
             }
