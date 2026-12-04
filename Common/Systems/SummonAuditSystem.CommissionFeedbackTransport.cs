@@ -8,6 +8,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
@@ -20,20 +21,30 @@ public partial class SummonAuditSystem
         const string feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
         int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
         NPC originalNpc = Main.npc[slot];
-        Player original = Main.player[0];
+        Player[] originalPlayers = Main.player.Take(2).ToArray();
+        Item[] originalItems = (Item[])Main.item.Clone();
+        int[] reuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         int mode = Main.netMode, local = Main.myPlayer;
         bool moonLord = NPC.downedMoonlord, hardmode = Main.hardMode, plantera = NPC.downedPlantBoss, golem = NPC.downedGolemBoss;
         string chat = Main.npcChatText;
         var clients = (RemoteClient[])Netplay.Clients.Clone();
-        bool broadcast = NetMessage.buffer[0].broadcast;
+        bool[] broadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
         var world = ModContent.GetInstance<DownedBossSystem>();
         var saved = new TagCompound();
         world.SaveWorldData(saved);
         var mod = ModContent.GetInstance<global::XianXia.XianXia>();
         using var probe = mod.GetPacket();
         int offset = (int)probe.BaseStream.Position;
+        byte packetKind = ((MemoryStream)probe.BaseStream).ToArray()[2];
         var owner = new AuditOutputSocket(true);
         var bystander = new AuditOutputSocket(true);
+        byte[] request = { 1, (byte)slot, (byte)(slot >> 8) };
+        bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == packetKind && packet[offset] == 2;
+        void Request(int sender)
+        {
+            using var reader = new BinaryReader(new MemoryStream(request));
+            mod.HandlePacket(reader, sender);
+        }
         try
         {
             Main.netMode = NetmodeID.Server;
@@ -41,7 +52,7 @@ public partial class SummonAuditSystem
             for (int i = 0; i < Netplay.Clients.Length; i++)
                 Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i == 0 ? owner : i == 1 ? bystander : new AuditOutputSocket(),
                     State = i < 2 ? 10 : 0, IsActive = i < 2 };
-            NetMessage.buffer[0].broadcast = true;
+            NetMessage.buffer[0].broadcast = NetMessage.buffer[1].broadcast = true;
             var actor = new Player { whoAmI = 0, active = true, statLife = 100 };
             actor.Center = new Vector2(Main.maxTilesX * 8, 400);
             Main.player[0] = actor;
@@ -71,10 +82,9 @@ public partial class SummonAuditSystem
                 NPC.downedMoonlord = i == 2;
                 owner.Sent.Clear();
                 bystander.Sent.Clear();
-                byte[] request = { 1, (byte)slot, (byte)(slot >> 8) };
-                using (var reader = new BinaryReader(new MemoryStream(request))) mod.HandlePacket(reader, 0);
+                Request(0);
 
-                var replies = owner.Sent.Where(packet => packet.Length > offset && packet[offset] == 2).ToArray();
+                var replies = owner.Sent.Where(IsReply).ToArray();
                 check(replies.Length == 1 && bystander.Sent.Count == 0,
                     "native rejected commission sends exactly one feedback packet and only to its requester");
                 byte[] payload = replies.Single()[offset..];
@@ -101,10 +111,48 @@ public partial class SummonAuditSystem
                 check(Main.npcChatText == "unchanged", "native late commission feedback cannot overwrite another conversation");
                 actor.SetTalkNPC(slot);
             }
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            NPC.downedMoonlord = true;
+            DownedBossSystem.DownedBosses.Add(boss);
+            for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            var second = new Player { whoAmI = 1, active = true, statLife = 100 };
+            Main.player[1] = second;
+            second.Center = actor.Center;
+            second.SetTalkNPC(slot);
+            second.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
+            const int rewardReputation = 24;
+            const string quest = "Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.";
+            owner.Sent.Clear();
+            bystander.Sent.Clear();
+            Request(0);
+            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, reputation + rewardReputation).ToString()
+                && !bystander.Sent.Any(IsReply),
+                "native winning commission packet returns a formatted acknowledgement only to its claimant");
+            Item[] rewards = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
+            check(DownedBossSystem.ClaimedCommissions.Contains(followup) && DownedBossSystem.SectReputation == reputation + rewardReputation
+                && rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == actor.whoAmI)
+                && rewards.Any(item => item.type == ModContent.ItemType<ArchiveRemnantLight>() && item.stack == 4)
+                && rewards.Any(item => item.type == ModContent.ItemType<ColdMoonDust>() && item.stack == 6),
+                "native winning commission request reserves each expected reward for the claimant and credits reputation once");
+
+            owner.Sent.Clear();
+            bystander.Sent.Clear();
+            Request(1);
+            check(Reply(bystander) == NetworkText.FromKey(quest + "Completed").ToString()
+                && !owner.Sent.Any(IsReply),
+                "native second eligible claimant alone receives the already-claimed reply");
+            check(DownedBossSystem.SectReputation == reputation + rewardReputation
+                && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
+                "native competing commission request never duplicates rewards or reputation");
         }
         finally
         {
-            Main.player[0] = original;
+            originalPlayers.CopyTo(Main.player, 0);
+            originalItems.CopyTo(Main.item, 0);
+            reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             Main.npc[slot] = originalNpc;
             Main.netMode = mode;
             Main.myPlayer = local;
@@ -115,7 +163,15 @@ public partial class SummonAuditSystem
             NPC.downedMoonlord = moonLord;
             world.LoadWorldData(saved);
             clients.CopyTo(Netplay.Clients, 0);
-            NetMessage.buffer[0].broadcast = broadcast;
+            for (int i = 0; i < broadcast.Length; i++) NetMessage.buffer[i].broadcast = broadcast[i];
+        }
+
+        string Reply(AuditOutputSocket output)
+        {
+            byte[] packet = output.Sent.Single(IsReply);
+            using var reader = new BinaryReader(new MemoryStream(packet[(offset + 1)..]));
+            check(reader.ReadInt16() == slot, "native commission confirmation identifies the same NPC");
+            return NetworkText.Deserialize(reader).ToString();
         }
     }
 }
