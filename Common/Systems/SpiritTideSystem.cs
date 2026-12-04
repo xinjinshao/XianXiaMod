@@ -26,12 +26,20 @@ public class SpiritTideSystem : ModSystem
     public static int RequiredKills => KillTarget(Wave);
     public static string GetGuidance()
     {
+        bool pending = ModContent.GetInstance<SpiritTideSystem>().HasPendingReward;
         string status = Active ? Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills)
-            : Language.GetTextValue(ModContent.GetInstance<SpiritTideSystem>().HasPendingReward
+            : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
+        if (!Active && !pending && WorldStartBlocker() is string blocker)
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker);
         return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
             Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation"), StartChance,
             KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
+    }
+    private static string WorldStartBlocker()
+    {
+        if (!Main.hardMode) return "NeedHardmode";
+        return Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0 ? "ConflictingEvent" : null;
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
     public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; }
@@ -99,7 +107,7 @@ public class SpiritTideSystem : ModSystem
                 }
                 break;
             }
-        if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&Main.hardMode&&!Main.bloodMoon&&!Main.pumpkinMoon&&!Main.snowMoon&&Main.invasionType==0)
+        if(wasDay&&!Main.dayTime&&!Active&&!pendingReward.HasValue&&WorldStartBlocker()==null)
         {
             bool eligible=false,boss=false;
             foreach(var player in Main.ActivePlayers) if(!player.dead&&player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage>=Players.CultivationStage.Foundation) eligible=true;

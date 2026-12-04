@@ -116,11 +116,27 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  ImportWorld(WorldPacket(false,0,0));string idle=SpiritTideSystem.GetGuidance();
  Check(idle.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Optional")),"Idle guide clearly marks the event optional");
  Check(idle.Contains("1/8")&&idle.Contains("12/18/24")&&!idle.Contains("{0}")&&!idle.Contains("Mods.XianXia."),"Real bilingual event guide formats current chance and all wave targets without raw keys");
+ string hardmodeHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.NeedHardmode");
+ string conflictHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.ConflictingEvent");
+ Main.hardMode = false;
+ Main.bloodMoon = true;
+ Check(SpiritTideSystem.GetGuidance().Contains(hardmodeHint) && !SpiritTideSystem.GetGuidance().Contains(conflictHint),
+  "The idle guide prioritizes Hardmode before conflicting events.");
+ Main.hardMode = true;
+ Check(SpiritTideSystem.GetGuidance().Contains(conflictHint),"The idle guide explains a conflicting moon event.");
+ Main.bloodMoon = false;
+ Main.invasionType = 1;
+ Check(SpiritTideSystem.GetGuidance().Contains(conflictHint),"The idle guide explains a conflicting invasion.");
+ Main.invasionType = 0;
+ Check(SpiritTideSystem.GetGuidance() == idle,"Removing the obstacle restores ordinary idle guidance.");
  int authority = Main.netMode;
  Main.netMode = NetmodeID.MultiplayerClient;
  ImportWorld(WorldPacket(false,4,0));
+ Main.bloodMoon = true;
  Check(!SpiritTideSystem.Active && SpiritTideSystem.GetGuidance().StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPending")),
   "Client guide shows localized deferred rewards without treating the sentinel as an active wave");
+ Check(!SpiritTideSystem.GetGuidance().Contains(conflictHint),"Existing pending rewards take precedence over start blockers.");
+ Main.bloodMoon = false;
  ImportWorld(WorldPacket(false,4,1));
  Check(SpiritTideSystem.GetGuidance() == idle,"Malformed pending state falls back to idle guidance");
  ImportWorld(WorldPacket(false,4,0));
