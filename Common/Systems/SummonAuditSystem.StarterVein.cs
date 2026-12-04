@@ -36,7 +36,7 @@ public partial class SummonAuditSystem
             Main.showItemText = false;
             Main.mouseItem = new Item();
             var actor = new Player { whoAmI = 0, active = true, chest = -1 };
-            actor.Center = new Vector2((x + brickCount / 2) * 16, y * 16);
+            actor.Center = new Vector2((x + brickCount / 2) * 16, (y - 8) * 16);
             Main.player[0] = actor;
             actor.adjTile[TileID.WorkBenches] = true;
             actor.inventory[0] = new Item(ItemID.StoneBlock, brickCount);
@@ -65,15 +65,23 @@ public partial class SummonAuditSystem
             var biome = ModContent.GetInstance<ShallowSpiritVeinsBiome>();
             var scan = actor.GetModPlayer<ServerBiomePlayer>();
             check(!biome.IsBiomeActive(actor), "native starter fixture is outside natural spirit veins");
+            void PlaceBrick(int offset)
+            {
+                bool placed = WorldGen.PlaceTile(x + offset, y, tileType, mute: true);
+                Tile actual = Main.tile[x + offset, y];
+                if (!actual.HasTile || actual.TileType != tileType)
+                    throw new InvalidOperationException(
+                        $"Native placement did not create artificial vein brick {offset + 1}/{brickCount}. "
+                        + $"PlaceTile={placed}, HasTile={actual.HasTile}, TileType={actual.TileType}.");
+            }
             for (int i = 0; i < brickCount - 1; i++)
-                if (!WorldGen.PlaceTile(x + i, y, tileType, mute: true))
-                    throw new InvalidOperationException("Native placement rejected a supported artificial vein brick");
+                PlaceBrick(i);
             scan.ResetScan();
             check(scan.Count(tileType) == brickCount - 1 && !biome.IsBiomeActive(actor),
                 "native placement of thirty-nine artificial bricks is below the server biome threshold");
-            bool lastPlaced = WorldGen.PlaceTile(x + brickCount - 1, y, tileType, mute: true);
+            PlaceBrick(brickCount - 1);
             scan.ResetScan();
-            check(lastPlaced && scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
+            check(scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
                 "native placement of the final crafted brick activates shallow spirit veins on the server");
         }
         finally
