@@ -32,7 +32,7 @@ foreach(var domain in domains){
  Check(domain.Tile.RegisteredDrop==ModContent.Id(domain.Block.GetType()),"Mining returns construction item, never material");
  Check(domain.Block.Item.value==0,"Construction blocks cannot be sold for crafting profit");
  var recipe=Recipe.All.Last();
- foreach (string format in activationFormats) {
+ foreach (var format in activationFormats) {
   Terraria.Localization.Language.Activation = format.Activation;
   Terraria.Localization.Language.RecipeGate = format.RecipeGate;
   Game.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
