@@ -1,6 +1,9 @@
 {
   "Mods": {
     "XianXia": {
+      "BossBags": {
+        "GuaranteedExpertReward": "必定包含专家饰品：{0}。"
+      },
       "Items": {
         "SpiritVeinWyrmBag": {
           "DisplayName": "灵脉蠕虫宝藏袋",

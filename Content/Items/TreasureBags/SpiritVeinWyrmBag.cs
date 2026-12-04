@@ -17,6 +17,7 @@ public class SpiritVeinWyrmBag : CultivationBossBag
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.SpiritVeinWyrm>();
     protected override bool PreHardmode => true;
+    protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.VeinCoilCharm>();
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<LowGradeSpiritStone>(), 1, 12, 18));
@@ -24,7 +25,7 @@ public class SpiritVeinWyrmBag : CultivationBossBag
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritVeinWyrmTrophy>(), 10, 1, 1));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.LowGradeSpiritCore>(), 1, 1, 1));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritVeinScale>(), 1, 12, 18));
-        itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.VeinCoilCharm>()));
+        itemLoot.Add(ItemDropRule.Common(ExpertRewardType));
         itemLoot.Add(ItemDropRule.CoinsBasedOnNPCValue(BossType));
     }
 }

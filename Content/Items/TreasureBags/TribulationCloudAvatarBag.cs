@@ -16,6 +16,7 @@ public class TribulationCloudAvatarBag : CultivationBossBag
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.TribulationCloudAvatar>();
     protected override bool PreHardmode => true;
+    protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.TribulationConductor>();
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.FoundationSeal>(), 1));
@@ -25,7 +26,7 @@ public class TribulationCloudAvatarBag : CultivationBossBag
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.SpiritGel>(), 4, 3, 8));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.ArtifactBlankShard>(), 8, 1, 3));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.TribulationCloudBottle>(), 10, 1, 1));
-        itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.TribulationConductor>()));
+        itemLoot.Add(ItemDropRule.Common(ExpertRewardType));
         itemLoot.Add(ItemDropRule.CoinsBasedOnNPCValue(BossType));
     }
 }

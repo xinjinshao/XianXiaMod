@@ -2,6 +2,7 @@
 
 This source contract does not replace multiplayer kill/open-bag gameplay tests.
 """
+import json
 from pathlib import Path
 import re
 
@@ -22,15 +23,19 @@ for bag in bags:
     assert f"MasterRewards.{name}Monument>()" in tile, name
     normal = re.findall(r"normal\.OnSuccess\((ItemDropRule\.Common\([^\n]+)\);", boss)
     rewards = re.findall(r"itemLoot\.Add\((ItemDropRule\.Common\([^\n]+)\);", content)
-    expert = [rule for rule in rewards if "Items.ExpertRewards." in rule]
-    rewards = [rule for rule in rewards if "Items.ExpertRewards." not in rule]
-    assert len(expert) == 1 and expert[0].endswith(">())"), f"Guaranteed expert reward missing: {name}"
+    assert re.search(r"protected override int ExpertRewardType => ModContent\.ItemType<global::XianXia\.Content\.Items\.ExpertRewards\.\w+>\(\);", content), name
+    assert rewards.count("ItemDropRule.Common(ExpertRewardType)") == 1, f"Guaranteed expert reward missing: {name}"
+    rewards.remove("ItemDropRule.Common(ExpertRewardType)")
     assert normal and normal == rewards, f"Reward mismatch: {name}"
     assert "npcLoot.Add(ItemDropRule.Common(" not in boss, f"Duplicate direct loot: {name}"
     assert f"Bosses.{name}>()" in content, name
     assert "CoinsBasedOnNPCValue(BossType)" in content, name
 base = (ROOT / "Common/Items/CultivationBossBag.cs").read_text(encoding="utf-8")
 for required in ("ItemID.Sets.BossBag[Type] = true", "Item.expert = true",
-                 "Item.ResearchUnlockCount = 3", "CanRightClick() => true"):
+                 "Item.ResearchUnlockCount = 3", "CanRightClick() => true", "Lang.GetItemNameValue(ExpertRewardType)"):
     assert required in base, required
+for locale in ("en-US", "zh-Hans"):
+    translations = json.loads((ROOT / f"Localization/boss-bags/{locale}.hjson").read_text(encoding="utf-8-sig"))
+    tooltip = translations["Mods"]["XianXia"]["BossBags"]["GuaranteedExpertReward"]
+    assert "EXPERT_ACCESSORY" in tooltip.format("EXPERT_ACCESSORY"), locale
 print("Boss bag routing and identical normal/bag loot verified: 12 bosses.")

@@ -16,6 +16,7 @@ public class AbyssalStarWombBag : CultivationBossBag
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.AbyssalStarWomb>();
     protected override bool PreHardmode => false;
+    protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.AbyssSpiritLens>();
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.StarEclipseCrystal>(), 1, 16, 28));
@@ -24,7 +25,7 @@ public class AbyssalStarWombBag : CultivationBossBag
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.SpiritGel>(), 4, 3, 8));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.ArtifactBlankShard>(), 8, 1, 3));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.AbyssalStarWombLamp>(), 12, 1, 1));
-        itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.AbyssSpiritLens>()));
+        itemLoot.Add(ItemDropRule.Common(ExpertRewardType));
         itemLoot.Add(ItemDropRule.CoinsBasedOnNPCValue(BossType));
     }
 }

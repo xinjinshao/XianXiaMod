@@ -1,6 +1,9 @@
 {
   "Mods": {
     "XianXia": {
+      "BossBags": {
+        "GuaranteedExpertReward": "Always contains the Expert accessory {0}."
+      },
       "Items": {
         "SpiritVeinWyrmBag": {
           "DisplayName": "Spirit Vein Wyrm Treasure Bag",

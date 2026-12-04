@@ -38,6 +38,10 @@ public partial class SummonAuditSystem
                     int bag = Find(spec.Item1 + "Bag"), expert = Find(spec.Item2);
                     var item = new Item(bag);
                     check(ItemID.Sets.BossBag[bag] && item.expert && item.consumable && item.ModItem.CanRightClick(),"native registered boss bag is expert and openable: " + spec.Item1);
+                    var tooltips = new System.Collections.Generic.List<TooltipLine>();
+                    item.ModItem.ModifyTooltips(tooltips);
+                    check(tooltips.Any(line => line.Name == "GuaranteedExpertReward" && line.Text.Contains(Lang.GetItemNameValue(expert))
+                        && !line.Text.Contains("{0}")), "native boss bag tooltip identifies the expected guaranteed expert accessory: " + spec.Item1);
                     for (int sample = 0; sample < 8; sample++) {
                         actor.OpenBossBag(bag);
                         Item[] drops = Main.item.Where(i => i.active && !existing.Contains(i)).ToArray();

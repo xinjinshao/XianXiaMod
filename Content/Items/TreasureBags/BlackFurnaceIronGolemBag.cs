@@ -16,6 +16,7 @@ public class BlackFurnaceIronGolemBag : CultivationBossBag
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int BossType => ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.BlackFurnaceIronGolem>();
     protected override bool PreHardmode => true;
+    protected override int ExpertRewardType => ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.FurnaceHeatGuard>();
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.FurnaceSlagIron>(), 1, 16, 28));
@@ -24,7 +25,7 @@ public class BlackFurnaceIronGolemBag : CultivationBossBag
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.SpiritGel>(), 4, 3, 8));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.Materials.ArtifactBlankShard>(), 8, 1, 3));
         itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.BlackFurnaceIronGolemPet>(), 20, 1, 1));
-        itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.ExpertRewards.FurnaceHeatGuard>()));
+        itemLoot.Add(ItemDropRule.Common(ExpertRewardType));
         itemLoot.Add(ItemDropRule.CoinsBasedOnNPCValue(BossType));
     }
 }

@@ -1,5 +1,6 @@
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 
 namespace XianXia.Common.Items;
@@ -10,6 +11,7 @@ public abstract class CultivationBossBag : ModItem
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected abstract int BossType { get; }
     protected abstract bool PreHardmode { get; }
+    protected abstract int ExpertRewardType { get; }
 
     public override void SetStaticDefaults()
     {
@@ -29,4 +31,8 @@ public abstract class CultivationBossBag : ModItem
     }
 
     public override bool CanRightClick() => true;
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
+        tooltips.Add(new TooltipLine(Mod, "GuaranteedExpertReward", Language.GetTextValue(
+            "Mods.XianXia.BossBags.GuaranteedExpertReward", Lang.GetItemNameValue(ExpertRewardType))));
 }
