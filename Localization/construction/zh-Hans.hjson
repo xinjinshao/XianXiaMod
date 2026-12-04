@@ -2,7 +2,8 @@
   "Mods": {
     "XianXia": {
       "ConstructionGuide": {
-        "Activation": "从零建造此生态时，在附近放置至少{0}块。制作{1}批，每批{2}块。"
+        "Activation": "从零建造此生态时，在附近放置至少{0}块。制作{1}批，每批{2}块。",
+        "RecipeGate": "制作条件：{0}"
       },
       "Items": {
         "SpiritVeinBiomeBlock": {

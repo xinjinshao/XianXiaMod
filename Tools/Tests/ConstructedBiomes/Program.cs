@@ -20,7 +20,8 @@ var domains=new (ConstructedBiomeBlock Block,ConstructedBiomeTile Tile,ModBiome 
 };
 var activationFormats = new[] { "en-US", "zh-Hans" }.Select(culture => {
  using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","construction",culture+".hjson")));
- return json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide").GetProperty("Activation").GetString();
+ var guide=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide");
+ return (Activation:guide.GetProperty("Activation").GetString(),RecipeGate:guide.GetProperty("RecipeGate").GetString());
 }).ToArray();
 void SetCounts(int tile,int amount){var counts=new int[512];counts[tile]=amount;ModContent.GetInstance<SpiritVeinTileCountSystem>().TileCountsAvailable(counts);ModContent.GetInstance<GeneratedBiomeTileCountSystem>().TileCountsAvailable(counts);}
 string[] naturalNames={"SpiritMossTile","GreenwoodSoilTile","FurnaceSlagTile","ThunderCloudTile","StarAbyssCrystalTile","SectRuinBrickTile","FallenHeavenJadeTile","MoonboneTile"};
@@ -32,12 +33,14 @@ foreach(var domain in domains){
  Check(domain.Block.Item.value==0,"Construction blocks cannot be sold for crafting profit");
  var recipe=Recipe.All.Last();
  foreach (string format in activationFormats) {
-  Terraria.Localization.Language.Activation = format;
+  Terraria.Localization.Language.Activation = format.Activation;
+  Terraria.Localization.Language.RecipeGate = format.RecipeGate;
+  Game.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
   var tooltips = new List<TooltipLine>();
   domain.Block.ModifyTooltips(tooltips);
   int batches = (domain.Threshold + recipe.Amount - 1) / recipe.Amount;
   Check(tooltips.Count == 1 && tooltips[0].Name == "BiomeActivation"
-   && tooltips[0].Text == string.Format(format, domain.Threshold, batches, recipe.Amount)
+   && tooltips[0].Text == string.Format(format.Activation, domain.Threshold, batches, recipe.Amount)
    && !tooltips[0].Text.Contains("{"), "Bilingual block tooltip reflects the activation threshold and registered recipe yield");
  }
  Check(recipe.Ingredients.Count==2&&recipe.Ingredients[1]==(domain.Block is SpiritVeinBiomeBlock?Terraria.ID.ItemID.FallenStar:ModContent.ItemType<XianXia.Content.Items.Materials.LowGradeSpiritStone>(),1),"Recipe uses accessible catalyst and vanilla blocks");
@@ -46,6 +49,15 @@ foreach(var domain in domains){
   Game.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
   bool expected=domain.Tier==0||(flags&(1<<(domain.Tier-1)))!=0;
   Check(recipe.Conditions.All(c=>c.Check())==expected,"Recipe respects its exact vanilla stage gate");
+  foreach (var format in activationFormats) {
+   Terraria.Localization.Language.Activation=format.Activation;
+   Terraria.Localization.Language.RecipeGate=format.RecipeGate;
+   var lines=new List<TooltipLine>();
+   domain.Block.ModifyTooltips(lines);
+   var lockLine=lines.SingleOrDefault(line=>line.Name=="BiomeRecipeGate");
+   Check(expected ? lockLine==null : lockLine?.Text==string.Format(format.RecipeGate,recipe.Conditions.Single().Description.Value),
+    "Bilingual tooltip shows the recipe's exact gate only while it is unmet");
+  }
  }
  foreach(int count in new[]{0,domain.Threshold-1,domain.Threshold}){
   Game.netMode=0;SetCounts(domain.Tile.Type,count);

@@ -39,6 +39,9 @@ public abstract class ConstructedBiomeBlock : ModItem
         int batches = (RequiredTiles + Amount - 1) / Amount;
         string text = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", RequiredTiles, batches, Amount);
         tooltips.Add(new TooltipLine(Mod, "BiomeActivation", text));
+        if (Gate is { } gate && !gate.IsMet())
+            tooltips.Add(new TooltipLine(Mod, "BiomeRecipeGate",
+                Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecipeGate", gate.Description.Value)));
     }
 }
 

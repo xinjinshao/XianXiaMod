@@ -22,7 +22,12 @@ namespace Terraria {
  }
  public class Condition {
   public System.Func<bool> Check; public Condition(System.Func<bool> check)=>Check=check;
-  public static Condition Hardmode=new(()=>Main.hardMode),DownedPlantera=new(()=>NPC.downedPlantBoss),DownedGolem=new(()=>NPC.downedGolemBoss),DownedMoonLord=new(()=>NPC.downedMoonlord);
+  public Localization.LocalizedText Description;
+  public bool IsMet()=>Check();
+  public static Condition Hardmode=new(()=>Main.hardMode){Description=new("Hardmode")},
+   DownedPlantera=new(()=>NPC.downedPlantBoss){Description=new("Plantera")},
+   DownedGolem=new(()=>NPC.downedGolemBoss){Description=new("Golem")},
+   DownedMoonLord=new(()=>NPC.downedMoonlord){Description=new("Moon Lord")};
  }
  public class Recipe {
   public static List<Recipe> All=new(); public int Result,Amount;
@@ -76,10 +81,14 @@ namespace Terraria.ModLoader {
  }
 }
 namespace Terraria.Localization {
+ public record LocalizedText(string Value);
  public static class Language {
-  public static string Activation;
-  public static string GetTextValue(string key, params object[] args) =>
-   key=="Mods.XianXia.ConstructionGuide.Activation" ? string.Format(Activation,args) : throw new KeyNotFoundException(key);
+  public static string Activation, RecipeGate;
+  public static string GetTextValue(string key, params object[] args) => string.Format(key switch {
+   "Mods.XianXia.ConstructionGuide.Activation" => Activation,
+   "Mods.XianXia.ConstructionGuide.RecipeGate" => RecipeGate,
+   _ => throw new KeyNotFoundException(key)
+  },args);
  }
 }
 namespace XianXia.Content.Items.Materials { public class LowGradeSpiritStone {} }
