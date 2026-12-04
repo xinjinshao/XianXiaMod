@@ -13,6 +13,7 @@ using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
@@ -171,8 +172,13 @@ public partial class SummonAuditSystem
                 player.Center = new Vector2(Main.maxTilesX * 8, 12 * 16);
                 UpdateSite();
                 Expect("BossSummonSiteRequired", prefix + "SummonSites.MoonboneAbyss");
+                string outside = SectLedger.ArenaRecipeGuidance(summon.Type, player);
                 player.Center = originalCenter;
                 UpdateSite();
+                string inside = SectLedger.RecipeGuidance(summon.Type, player);
+                check(outside.Length > 0 && SectLedger.ArenaRecipeGuidance(summon.Type, player).Length == 0
+                    && inside.Contains(Lang.GetItemNameValue(summon.Type)) && !inside.Contains(outside),
+                    "native ledger hides the artificial arena plan inside the required biome while keeping the summon recipe");
                 Main.dayTime = true;
                 Expect("BossSummonNightRequired");
                 Main.dayTime = day;

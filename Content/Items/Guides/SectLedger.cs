@@ -251,10 +251,10 @@ public class SectLedger : ModItem
     {
         var summon = ModContent.GetInstance<T>();
         var failure = BossSummonTransactions.PreviewEligibilityFailure(player, summon);
-        return (failure == null ? "" : "\n" + failure) + RecipeGuidance(summon.Type);
+        return (failure == null ? "" : "\n" + failure) + RecipeGuidance(summon.Type, player);
     }
 
-    internal static string RecipeGuidance(int itemType)
+    internal static string RecipeGuidance(int itemType, Player player = null)
     {
         string result = FormatRecipe(itemType, out Recipe recipe);
         if (recipe == null) return result;
@@ -266,32 +266,32 @@ public class SectLedger : ModItem
                 break;
             }
         }
-        return result + ArenaRecipeGuidance(itemType);
+        return result + ArenaRecipeGuidance(itemType, player);
     }
 
-    internal static string ArenaRecipeGuidance(int summonType)
+    internal static string ArenaRecipeGuidance(int summonType, Player player = null)
     {
-        var (block, tiles) = summonType switch
+        var (block, tiles, alreadyInBiome) = summonType switch
         {
             var id when id == ModContent.ItemType<SpiritVeinIncense>() =>
-                (ModContent.ItemType<SpiritVeinBiomeBlock>(), ShallowSpiritVeinsBiome.RequiredTiles),
+                (ModContent.ItemType<SpiritVeinBiomeBlock>(), ShallowSpiritVeinsBiome.RequiredTiles, player?.InModBiome<ShallowSpiritVeinsBiome>() == true),
             var id when id == ModContent.ItemType<SummonGardenBrokenKey>() || id == ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>() =>
-                (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles),
+                (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles, player?.InModBiome<GreenwoodHerbGardenBiome>() == true),
             var id when id == ModContent.ItemType<SummonOldFurnaceEmber>() =>
-                (ModContent.ItemType<FurnaceBiomeBlock>(), SunkenFurnaceVeinBiome.RequiredTiles),
+                (ModContent.ItemType<FurnaceBiomeBlock>(), SunkenFurnaceVeinBiome.RequiredTiles, player?.InModBiome<SunkenFurnaceVeinBiome>() == true),
             var id when id == ModContent.ItemType<SummonThunderCallingJade>() || id == ModContent.ItemType<SummonThunderCallingJadeThunderMarshJiao>() =>
-                (ModContent.ItemType<ThunderBiomeBlock>(), ThunderMarshCloudsBiome.RequiredTiles),
+                (ModContent.ItemType<ThunderBiomeBlock>(), ThunderMarshCloudsBiome.RequiredTiles, player?.InModBiome<ThunderMarshCloudsBiome>() == true),
             var id when id == ModContent.ItemType<SummonStarAbyssMembrane>() =>
-                (ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles),
+                (ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles, player?.InModBiome<StarAbyssRiftBiome>() == true),
             var id when id == ModContent.ItemType<SummonSectTrialToken>() =>
-                (ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles),
+                (ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles, player?.InModBiome<TenThousandSectsRuinsBiome>() == true),
             var id when id == ModContent.ItemType<SummonHeavenTabletRubbing>() || id == ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>() =>
-                (ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles),
+                (ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles, player?.InModBiome<FallenHeavenPalaceBiome>() == true),
             var id when id == ModContent.ItemType<SummonMoonboneRitualTalisman>() || id == ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() =>
-                (ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles),
-            _ => (0, 0)
+                (ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles, player?.InModBiome<MoonboneAbyssBiome>() == true),
+            _ => (0, 0, false)
         };
-        if (block == 0) return "";
+        if (block == 0 || alreadyInBiome) return "";
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
         if (found == null) return "";
         int batches = (tiles + found.createItem.stack - 1) / found.createItem.stack;
