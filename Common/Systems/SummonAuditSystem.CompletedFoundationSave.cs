@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -13,6 +14,7 @@ using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Town;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -215,7 +217,6 @@ public partial class SummonAuditSystem
         int difficulty = Main.GameMode;
         Vector2 center = player.Center;
         int slot = player.selectedItem;
-        Item originalItem = player.inventory[slot];
         var state = player.GetModPlayer<XianXiaPlayer>();
         int cooldown = state.BossSummonCooldown;
         int x = Main.spawnTileX, y = Main.spawnTileY;
@@ -245,11 +246,12 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             check(player.InModBiome<TenThousandSectsRuinsBiome>(), "native artificial sect ruins qualify the Golden Core character's summon site");
             var summon = ModContent.GetInstance<SummonSectTrialToken>();
-            player.inventory[slot] = new Item(summon.Type);
+            AuditCraftSwordSoulSummon(check, player, slot, summon.Type);
             state.BossSummonCooldown = 0;
-            BossSummonTransactions.HandleRequest(player, slot, summon.Type);
+            int summonSlot = player.selectedItem;
+            BossSummonTransactions.HandleRequest(player, summonSlot, summon.Type);
             NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
-            check(player.inventory[slot].IsAir && bosses.Length == 1,
+            check(player.inventory[summonSlot].IsAir && bosses.Length == 1,
                 "native sect ruins summon consumes the token and creates one Formless Sword Soul");
             NPC boss = bosses.Single();
             boss.life = 1;
@@ -267,9 +269,75 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             NPC.downedPlantBoss = planteraDowned;
             Main.GameMode = difficulty;
-            player.inventory[slot] = originalItem;
+            player.selectedItem = slot;
             state.BossSummonCooldown = cooldown;
             if (!marshDowned) DownedBossSystem.DownedBosses.Remove(marshJiao);
+        }
+    }
+
+    private static void AuditCraftSwordSoulSummon(Action<bool, string> check, Player player, int slot, int summonType)
+    {
+        int mode = Main.netMode, local = Main.myPlayer;
+        bool altar = player.adjTile[TileID.DemonAltar], mouseLeft = Main.mouseLeft, release = Main.mouseLeftRelease;
+        Item mouseItem = Main.mouseItem;
+        var cultivator = ModContent.GetInstance<ObsessedSwordCultivator>();
+        int token = ModContent.ItemType<SectTrialToken>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        Item reward = null;
+        try
+        {
+            var spawn = new NPCSpawnInfo { Player = player };
+            check(!DownedBossSystem.DownedBosses.Contains("formless_sword_soul") && cultivator.SpawnChance(spawn) > 0f,
+                "native sect ruins offer trial-token enemies before Formless Sword Soul is defeated");
+            for (int attempt = 0; attempt < 48 && reward == null; attempt++)
+            {
+                var existing = Main.item.Where(item => item.active).ToHashSet();
+                int enemySlot = NPC.NewNPC(new EntitySource_Misc("SwordSoulIngredientAudit"),
+                    (int)player.Center.X, (int)player.Center.Y, cultivator.Type);
+                if (enemySlot >= Main.maxNPCs) throw new InvalidOperationException("No slot available for the sect ruins ingredient audit");
+                NPC enemy = Main.npc[enemySlot];
+                player.ApplyDamageToNPC(enemy, enemy.life + 100, 0f, 1, false, DamageClass.Generic);
+                reward = Main.item.FirstOrDefault(item => item.active && item.type == token && !existing.Contains(item));
+            }
+            check(reward != null, "native pre-boss sect ruins enemy loot supplies a trial token");
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            int tokenCount = reward!.stack;
+            Item remaining = player.GetItem(player.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            reward.TurnToAir();
+            check(remaining.IsAir && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount,
+                "native inventory accepts the actual sect enemy trial-token drop");
+
+            int stoneSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+            player.inventory[stoneSlot] = new Item(stone, 25);
+            Main.mouseItem = new Item();
+            Recipe AvailableRecipe() => Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                .FirstOrDefault(recipe => recipe.createItem.type == summonType);
+            player.adjTile[TileID.DemonAltar] = false;
+            Recipe.FindRecipes();
+            check(AvailableRecipe() == null, "native Sword Soul recipe requires its altar with the full ingredients present");
+            player.adjTile[TileID.DemonAltar] = true;
+            Recipe.FindRecipes();
+            Recipe recipe = AvailableRecipe();
+            check(recipe != null, "native altar offers the Sword Soul summon with the earned trial token");
+            Main.CraftItem(recipe!);
+            int summonSlot = player.inventory[slot].IsAir ? slot : stoneSlot;
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, summonSlot);
+            check(player.inventory[summonSlot].type == summonType && player.inventory[summonSlot].stack == 1
+                && Main.mouseItem.IsAir && !player.HasItem(stone)
+                && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount - 1,
+                "native Sword Soul crafting spends one earned token and twenty-five stones for one summon");
+            player.selectedItem = summonSlot;
+        }
+        finally
+        {
+            player.adjTile[TileID.DemonAltar] = altar;
+            Main.mouseItem = mouseItem;
+            Main.mouseLeft = mouseLeft;
+            Main.mouseLeftRelease = release;
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 }
