@@ -1,9 +1,11 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Content.NPCs.Enemies;
@@ -34,6 +36,41 @@ public partial class SummonAuditSystem
             return Main.npc[slot];
         }
         int RewardCount(int type) => Main.item.Where(i => i.active && !existing.Contains(i) && i.type==type).Sum(i => i.stack);
+        void CheckSyncedGuidance(string status)
+        {
+            using var payload = new MemoryStream();
+            using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, leaveOpen: true))
+                system.NetSend(writer);
+            payload.Position = 0;
+            int authority = Main.netMode;
+            var previousCulture = Language.ActiveCulture;
+            var activeItems = Main.item.Where(item => item.active).ToArray();
+            try
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                using var reader = new BinaryReader(payload);
+                system.NetReceive(reader);
+                check(payload.Length == 3 && payload.Position == payload.Length && !SpiritTideSystem.Active
+                    && SpiritTideSystem.Wave == 0 && SpiritTideSystem.Kills == 0,
+                    "native Spirit Tide reward snapshot keeps the three-byte inactive world update");
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    string expected = Language.GetTextValue("Mods.XianXia.SpiritTide." + status);
+                    check(!expected.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                        && SpiritTideSystem.GetGuidance().StartsWith(expected + "\n", StringComparison.Ordinal),
+                        "native synchronized Spirit Tide state produces the matching localized ledger status");
+                }
+                system.PostUpdateWorld();
+                check(Main.item.Where(item => item.active).SequenceEqual(activeItems),
+                    "native clients reading the queued or delivered state do not spawn rewards");
+            }
+            finally
+            {
+                Main.netMode = authority;
+                LanguageManager.Instance.SetLanguage(previousCulture);
+            }
+        }
         try {
             Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.dayTime=false; Main.hardMode=true; Main.rand=new Terraria.Utilities.UnifiedRandom(313);
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
@@ -106,11 +143,13 @@ public partial class SummonAuditSystem
             Main.dayTime = true;
             system.OnWorldLoad();
             system.LoadWorldData(pending);
+            CheckSyncedGuidance("RewardPending");
             system.PostUpdateWorld();
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
                 "native saved tide payout emits all four stacks exactly once after reload at dawn");
+            CheckSyncedGuidance("Optional");
         } finally {
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
