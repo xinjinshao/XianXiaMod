@@ -6,37 +6,37 @@
           "SpawnInfo": "Use [i:XianXia/SpiritVeinIncense] at any time or location. No realm requirement. Gather incense materials from enemies or [i:XianXia/SpiritVeinFishingCrate] in the Shallow Spirit Veins. In a world without natural veins, craft and place [i:XianXia/SpiritVeinBiomeBlock] to create one. The wyrm drops [i:XianXia/LowGradeSpiritCore] in Classic, or awards it in [i:XianXia/SpiritVeinWyrmBag] in Expert and Master. The core is an optional Foundation Pill ingredient."
         },
         "GardenWarden": {
-          "SpawnInfo": "Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden. Requires Qi Awakening and Spirit Vein Wyrm defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed."
         },
         "BlackFurnaceIronGolem": {
-          "SpawnInfo": "Use [i:XianXia/SummonOldFurnaceEmber] in the Sunken Furnace Vein. Requires Qi Awakening and Spirit Vein Wyrm defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonOldFurnaceEmber] in the Sunken Furnace Vein. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/FurnaceBiomeBlock] if needed."
         },
         "TribulationCloudAvatar": {
-          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJade] in Thunder Marsh Clouds. Requires Qi Condensation and Garden Warden defeated; Hardmode is not required."
+          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJade] in Thunder Marsh Clouds. Requires Qi Condensation and Garden Warden defeated; Hardmode is not required. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed."
         },
         "ThunderMarshJiao": {
-          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJadeThunderMarshJiao] in Thunder Marsh Clouds. Requires Foundation, Hardmode and Tribulation Cloud Avatar defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJadeThunderMarshJiao] in Thunder Marsh Clouds. Requires Foundation, Hardmode and Tribulation Cloud Avatar defeated. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed."
         },
         "AbyssalStarWomb": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonStarAbyssMembrane] in the Star Abyss Rift. Requires Foundation, Hardmode and Black Furnace Iron Golem defeated."
+          "SpawnInfo": "At night, use [i:XianXia/SummonStarAbyssMembrane] in the Star Abyss Rift. Requires Foundation, Hardmode and Black Furnace Iron Golem defeated. Build an artificial biome with [i:XianXia/StarAbyssBiomeBlock] if needed."
         },
         "FormlessSwordSoul": {
-          "SpawnInfo": "Use [i:XianXia/SummonSectTrialToken] in Ten Thousand Sects Ruins. Requires Golden Core, Hardmode, Plantera and Thunder Marsh Jiao defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonSectTrialToken] in Ten Thousand Sects Ruins. Requires Golden Core, Hardmode, Plantera and Thunder Marsh Jiao defeated. Build an artificial biome with [i:XianXia/SectRuinBiomeBlock] if needed."
         },
         "GreenwoodMedicineKingEcho": {
-          "SpawnInfo": "Use [i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho] in the Greenwood Herb Garden. Requires Golden Core, Hardmode, Plantera and Garden Warden defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho] in the Greenwood Herb Garden. Requires Golden Core, Hardmode, Plantera and Garden Warden defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed."
         },
         "HeavenTabletGuardian": {
-          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbing] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Formless Sword Soul defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbing] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Formless Sword Soul defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed."
         },
         "BrokenHeavenInspector": {
-          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Heaven Tablet Guardian defeated."
+          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Heaven Tablet Guardian defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed."
         },
         "MoonboneImmortal": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated."
+          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated. Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
         },
         "OldHeavenDaoCore": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires the Tribulation realm, Hardmode, and defeats of Plantera, Golem, the Moon Lord, and the Moonbone Immortal. Get [i:XianXia/DaoSeveringDust] and [i:XianXia/RouteMaterial] directly from the Core in Classic or from [i:XianXia/OldHeavenDaoCoreBag] in Expert and Master. Use the dust and survive the breakthrough tribulation. Use the route material near a [i:XianXia/DaoSeveringAltar] to preview and permanently choose the world route."
+          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires the Tribulation realm, Hardmode, and defeats of Plantera, Golem, the Moon Lord, and the Moonbone Immortal. Get [i:XianXia/DaoSeveringDust] and [i:XianXia/RouteMaterial] directly from the Core in Classic or from [i:XianXia/OldHeavenDaoCoreBag] in Expert and Master. Use the dust and survive the breakthrough tribulation. Use the route material near a [i:XianXia/DaoSeveringAltar] to preview and permanently choose the world route. Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
         }
       }
     }

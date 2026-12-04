@@ -21,6 +21,11 @@ var expected=new (string Boss,string Id,string Summon,float Order,string Extra)[
  ("BrokenHeavenInspector","broken_heaven_inspector","SummonHeavenTabletRubbingBrokenHeavenInspector",13.2f,"InspectorMask"),
  ("MoonboneImmortal","moonbone_immortal","SummonMoonboneRitualTalisman",18.2f,"MoonboneImmortalWingAccessory"),
  ("OldHeavenDaoCore","old_heaven_dao_core","SummonMoonboneRitualTalismanOldHeavenDaoCore",18.4f,"SilentTabletDecoration")};
+var arenaBlocks = new[] {
+ "SpiritVeinBiomeBlock", "GreenwoodBiomeBlock", "FurnaceBiomeBlock", "ThunderBiomeBlock",
+ "ThunderBiomeBlock", "StarAbyssBiomeBlock", "SectRuinBiomeBlock", "GreenwoodBiomeBlock",
+ "FallenHeavenBiomeBlock", "FallenHeavenBiomeBlock", "MoonboneBiomeBlock", "MoonboneBiomeBlock"
+};
 foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
@@ -33,6 +38,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   Check((string)call[2]==entry.Boss&&(float)call[3]==entry.Order&&ModContent.Name((int)call[5])==entry.Boss,"Correct stable name, order and main NPC");
   var data=(Dictionary<string,object>)call[6];Check(ModContent.Name((int)data["spawnItems"])==entry.Summon,"Summon item links to its actual boss");
   var text=(LocalizedText)data["spawnInfo"];Check(text.Value!=text.Key&&text.Value.Contains("[i:XianXia/"+entry.Summon+"]"),"Both real languages contain source item and resolved hint");
+  Check(Regex.Matches(text.Value, @"\[i:XianXia/(\w+BiomeBlock)\]").Select(match => match.Groups[1].Value)
+    .SequenceEqual(new[] { arenaBlocks[i] }),
+   "Both languages link only the artificial block for that boss's arena or material source");
   var names = ((List<int>)data["collectibles"]).Select(ModContent.Name);
   var expectedNames = entry.Extra.Length == 0 ? new[] { entry.Boss + "Monument" } : new[] { entry.Boss + "Monument", entry.Extra };
   Check(names.SequenceEqual(expectedNames), "Checklist entry contains precisely the matching monument and collectible reward");
