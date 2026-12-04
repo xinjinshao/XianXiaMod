@@ -40,7 +40,7 @@ namespace Terraria
         public bool NextBool(int chance) => true;
         public float NextFloat(float min, float max) => (min + max) / 2;
     }
-    public struct Tile { public bool HasTile; public ushort TileType; }
+    public struct Tile { public bool HasTile, IsActuated; public ushort TileType; }
     public class Player
     {
         public bool active = true, dead, Rift, Thunder, Moonbone; public int AddedBuffs; public bool LastBuffQuiet; public int[] buffType=new int[1],buffTime=new int[1];

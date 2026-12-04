@@ -50,7 +50,7 @@ public class BiomeObjectEffectsPlayer : ModPlayer
                 for (int y = Math.Max(0, center.Y - RadiusY); y <= Math.Min(Main.maxTilesY - 1, center.Y + RadiusY); y++)
                 {
                     Tile tile = Main.tile[x, y];
-                    if (!tile.HasTile) continue;
+                    if (!tile.HasTile || tile.IsActuated) continue;
                     sword |= tile.TileType == swordType;
                     thunder |= tile.TileType == thunderType;
                     rift |= tile.TileType == riftType;

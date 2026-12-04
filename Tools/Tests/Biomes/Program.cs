@@ -126,6 +126,17 @@ Check(second.AddedBuffs==0&&second.State.spiritPressure==0&&second.State.spiritu
 Game.netMode=NetmodeID.MultiplayerClient;first.State.spiritualEnergyRegenBonus=0;object1.PostUpdateEquips();Check(first.State.spiritualEnergyRegenBonus==0&&first.State.spiritPressure==1&&first.AddedBuffs==1,"Client never mutates resources or object buffs");
 Game.netMode=NetmodeID.Server;first.dead=true;object1.PostUpdateEquips();Check(first.State.spiritualEnergyRegenBonus==0&&first.AddedBuffs==1,"Dead player receives no effects");first.dead=false;first.Center=second.Center;object1.PostUpdateEquips();Check(first.State.spiritualEnergyRegenBonus==0&&first.AddedBuffs==1,"Teleport immediately invalidates cached object effects");
 first.Center=new(50*16,50*16);first.State.spiritPressure=100;object1.PostUpdateEquips();Check(first.State.spiritPressure==100,"Rift pressure clamps at cap");
+for (int x = 50; x <= 53; x++) Game.tile[x, 50].IsActuated = true;
+Game.GameUpdateCount = 240;
+first.State.spiritPressure = 50; first.State.spiritualEnergyRegenBonus = 0; first.AddedBuffs = 0;
+object1.PostUpdateEquips();
+Check(first.AddedBuffs == 0 && first.State.spiritPressure == 50 && first.State.spiritualEnergyRegenBonus == 0,
+    "An expired scan ignores actuated sword, thunder and rift cells at the same location");
+Game.tile[52, 50].IsActuated = false;
+Game.GameUpdateCount = 255;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 1 && first.AddedBuffs == 0 && first.State.spiritPressure == 50,
+    "Reactivating one cell restores only its own nearby effect on the next scan");
 Console.WriteLine($"Including nearby-object authority regression: {assertions} assertions.");
 
 // Same player and same coordinates, different world tiles and a reset world clock.

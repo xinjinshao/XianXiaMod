@@ -17,12 +17,12 @@ public partial class SummonAuditSystem
         var players = Main.player.Take(3).ToArray(); var clients = (RemoteClient[])Netplay.Clients.Clone();
         int oldMode = Main.netMode, oldLocal = Main.myPlayer;
         int x = Main.maxTilesX / 2, y = 12;
-        var oldTiles = new (bool Has, ushort Type)[4];
-        for (int i = 0; i < 4; i++) { Tile tile = Main.tile[x + i, y]; oldTiles[i] = (tile.HasTile, tile.TileType); }
+        var oldTiles = new AuditTileSnapshot[4];
+        for (int i = 0; i < 4; i++) oldTiles[i] = AuditTileSnapshot.Capture(Main.tile[x + i, y]);
         try {
             Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
             int alchemy = ModContent.BuffType<AlchemyInsightBuff>(), forge = ModContent.BuffType<ArtifactResonanceBuff>();
-            for (int i = 0; i < 4; i++) { Tile tile = Main.tile[x + i, y]; tile.HasTile = true;
+            for (int i = 0; i < 4; i++) { Tile tile = Main.tile[x + i, y]; tile.HasTile = true; tile.IsActuated = false;
                 tile.TileType = (ushort)(i < 2 ? ModContent.TileType<AlchemyCauldronTile>() : ModContent.TileType<ArtifactForgeTile>()); }
             for (int i = 0; i < 3; i++) {
                 var socket = new AuditOutputSocket(true); Netplay.Clients[i] = new RemoteClient { Id = i, Socket = socket, State = 10, IsActive = true };
@@ -44,8 +44,36 @@ public partial class SummonAuditSystem
                     Main.netMode = NetmodeID.Server;
                 }
             }
+
+            var nearby = Main.player[0];
+            var cache = nearby.GetModPlayer<BiomeObjectEffectsPlayer>();
+            var output = (AuditOutputSocket)Netplay.Clients[0].Socket;
+            int messages = output.Sent.Count;
+            for (int i = 0; i < 4; i++)
+            {
+                Tile station = Main.tile[x + i, y];
+                station.IsActuated = true;
+            }
+            cache.ResetScan();
+            cache.PostUpdateEquips();
+            check(!nearby.HasBuff(alchemy) && !nearby.HasBuff(forge) && output.Sent.Count == messages,
+                "native actuated stations grant neither a buff nor an owner packet");
+            Tile reactivated = Main.tile[x + 1, y];
+            reactivated.IsActuated = false;
+            nearby.Center += new Vector2(16, 0);
+            cache.PostUpdateEquips();
+            check(nearby.HasBuff(alchemy) && !nearby.HasBuff(forge)
+                && output.Sent.Skip(messages).Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == 1,
+                "native moving near one reactivated station refreshes its owner effect only");
+            int slot = nearby.FindBuffIndex(alchemy);
+            nearby.buffTime[slot] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
+            nearby.Center += new Vector2(1600, 0);
+            messages = output.Sent.Count;
+            cache.PostUpdateEquips();
+            check(nearby.buffTime[slot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold && output.Sent.Count == messages,
+                "native stepping outside the station range immediately stops renewing its existing lease");
         } finally {
-            for (int i = 0; i < 4; i++) { Tile tile = Main.tile[x + i, y]; tile.HasTile = oldTiles[i].Has; tile.TileType = oldTiles[i].Type; }
+            for (int i = 0; i < 4; i++) oldTiles[i].Restore(Main.tile[x + i, y]);
             for (int i = 0; i < 3; i++) Main.player[i] = players[i];
             clients.CopyTo(Netplay.Clients, 0); Main.netMode = oldMode; Main.myPlayer = oldLocal;
         }
