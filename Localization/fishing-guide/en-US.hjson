@@ -9,6 +9,7 @@
         "Tier4": "all eight biomes, including the Moonbone Abyss",
         "Guide": "Fishing supplies | Biome crates available to catch and open in this world: {0}. Fish in water in the corresponding biome. Half of eligible ordinary biome-crate rolls become cultivation crates; this is not a 50% chance per cast. Artificial biomes work too. Honey, lava, top-tier vanilla crates and enemy catches are preserved. Right-click a crate for {1}–{2} Low-Grade Spirit Stones and {3}–{4} corresponding common materials. Imported crates still require the current world's progression.",
         "LocalCrate": "Eligible crate at your location: {0}.",
+        "LockedLocalCrate": "Locked crate at your location: {0}.",
         "NoLocalCrate": "There is no unlocked cultivation crate for your current biome.",
         "Ready": "Current world: ready to open.",
         "CrateContents": "Contains {1}–{2} × {0} and {4}–{5} × {3}.",

@@ -31,11 +31,15 @@ public abstract class CultivationFishingCrate : ModItem
         Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
     {
+        tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", OpeningStatusText()));
+        tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
+    }
+
+    internal string OpeningStatusText()
+    {
         string failure = CultivationFishingRules.OpeningFailure(ProgressionTier,
             Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
-        tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", Terraria.Localization.Language.GetTextValue(
-            "Mods.XianXia.FishingGuide." + (failure.Length == 0 ? "Ready" : failure))));
-        tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
+        return Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide." + (failure.Length == 0 ? "Ready" : failure));
     }
 
     internal string ContentsText() => Terraria.Localization.Language.GetTextValue(

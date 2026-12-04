@@ -28,19 +28,23 @@ public class CultivationFishingPlayer : ModPlayer
     internal string GetLocalCrateGuidance()
     {
         var crate = GetLocalCrate();
+        if (crate != null)
+            return Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.ContentsText();
+
+        crate = GetLocalCrate(includeLocked: true);
         return crate == null
             ? Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")
-            : Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.ContentsText();
+            : Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.OpeningStatusText();
     }
 
-    private CultivationFishingCrate GetLocalCrate()
+    private CultivationFishingCrate GetLocalCrate(bool includeLocked = false)
     {
         // Prefer the highest unlocked crate when biomes overlap.
-        if (Allows(4) && Player.InModBiome<MoonboneAbyssBiome>()) return ModContent.GetInstance<MoonboneFishingCrate>();
-        if (Allows(3) && Player.InModBiome<FallenHeavenPalaceBiome>()) return ModContent.GetInstance<HeavenFishingCrate>();
-        if (Allows(2) && Player.InModBiome<TenThousandSectsRuinsBiome>()) return ModContent.GetInstance<SectFishingCrate>();
-        if (Allows(1) && Player.InModBiome<ThunderMarshCloudsBiome>()) return ModContent.GetInstance<ThunderFishingCrate>();
-        if (Allows(1) && Player.InModBiome<StarAbyssRiftBiome>()) return ModContent.GetInstance<StarAbyssFishingCrate>();
+        if ((includeLocked || Allows(4)) && Player.InModBiome<MoonboneAbyssBiome>()) return ModContent.GetInstance<MoonboneFishingCrate>();
+        if ((includeLocked || Allows(3)) && Player.InModBiome<FallenHeavenPalaceBiome>()) return ModContent.GetInstance<HeavenFishingCrate>();
+        if ((includeLocked || Allows(2)) && Player.InModBiome<TenThousandSectsRuinsBiome>()) return ModContent.GetInstance<SectFishingCrate>();
+        if ((includeLocked || Allows(1)) && Player.InModBiome<ThunderMarshCloudsBiome>()) return ModContent.GetInstance<ThunderFishingCrate>();
+        if ((includeLocked || Allows(1)) && Player.InModBiome<StarAbyssRiftBiome>()) return ModContent.GetInstance<StarAbyssFishingCrate>();
         if (Player.InModBiome<SunkenFurnaceVeinBiome>()) return ModContent.GetInstance<FurnaceFishingCrate>();
         if (Player.InModBiome<GreenwoodHerbGardenBiome>()) return ModContent.GetInstance<GreenwoodFishingCrate>();
         if (Player.InModBiome<ShallowSpiritVeinsBiome>()) return ModContent.GetInstance<SpiritVeinFishingCrate>();
