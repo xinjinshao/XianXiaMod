@@ -147,6 +147,7 @@ public partial class SummonAuditSystem
             check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
                 && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native server rejects a duplicate wyrm and preserves the second incense");
+            AuditSummonedStarterWyrm(check, actor, Main.npc.Single(npc => npc.active && npc.type == bossType));
         }
         finally
         {

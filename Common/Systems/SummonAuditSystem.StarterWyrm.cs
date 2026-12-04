@@ -1,0 +1,65 @@
+using System;
+using System.Linq;
+using Terraria;
+using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Bosses;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditSummonedStarterWyrm(Action<bool, string> check, Player actor, NPC head)
+    {
+        var progress = ModContent.GetInstance<DownedBossSystem>();
+        var previousProgress = new TagCompound();
+        progress.SaveWorldData(previousProgress);
+        int mode = Main.GameMode;
+        try
+        {
+            Main.GameMode = 0;
+            progress.ClearWorld();
+            var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+            var existingItems = Main.item.Where(item => item.active).ToHashSet();
+            head.target = actor.whoAmI;
+            head.ModNPC.AI();
+            NPC[] segments = Main.npc.Where(npc => npc.active && !existingNpcs.Contains(npc)).ToArray();
+            int bodyType = ModContent.NPCType<SpiritVeinWyrmBody>(), tailType = ModContent.NPCType<SpiritVeinWyrmTail>();
+            check(segments.Count(npc => npc.type == bodyType) == 7 && segments.Count(npc => npc.type == tailType) == 1,
+                "native AI of the incense-summoned wyrm creates its complete seven-body chain and tail");
+
+            actor.ApplyDamageToNPC(head, 1, 0f, 1, false, DamageClass.Generic);
+            head.life = 1;
+            NPC body = segments.First(npc => npc.type == bodyType);
+            actor.ApplyDamageToNPC(body, 100, 0f, 1, false, DamageClass.Generic);
+            check(!head.active && DownedBossSystem.DownedSpiritVeinWyrm
+                && DownedBossSystem.DownedBosses.SetEquals(new[] { "spirit_vein_wyrm" })
+                && DownedBossSystem.SectReputation == 5,
+                "native fatal hit on the summoned wyrm body defeats its head and records five reputation");
+
+            int RewardAmount(int type) => Main.item.Where(item => item.active && !existingItems.Contains(item) && item.type == type)
+                .Sum(item => item.stack);
+            int coreType = ModContent.ItemType<LowGradeSpiritCore>();
+            int scaleType = ModContent.ItemType<SpiritVeinScale>();
+            int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
+            int scale = RewardAmount(scaleType), stones = RewardAmount(stoneType);
+            check(RewardAmount(coreType) == 1 && scale is >= 12 and <= 18 && stones is >= 12 and <= 18,
+                "native first wyrm defeat awards the ordinary core, scales and spirit stones");
+            foreach (NPC segment in segments)
+            {
+                segment.NPCLoot();
+                segment.ModNPC.AI();
+            }
+            check(segments.All(segment => !segment.active) && RewardAmount(coreType) == 1
+                && RewardAmount(scaleType) == scale && RewardAmount(stoneType) == stones && DownedBossSystem.SectReputation == 5,
+                "native remaining segments clean up without duplicating the first wyrm rewards or reputation");
+        }
+        finally
+        {
+            Main.GameMode = mode;
+            progress.LoadWorldData(previousProgress);
+        }
+    }
+}
