@@ -65,12 +65,12 @@ public partial class SummonAuditSystem
             check(nearby.HasBuff(alchemy) && !nearby.HasBuff(forge)
                 && output.Sent.Skip(messages).Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == 1,
                 "native moving near one reactivated station refreshes its owner effect only");
-            int slot = nearby.FindBuffIndex(alchemy);
-            nearby.buffTime[slot] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
+            int leaseSlot = nearby.FindBuffIndex(alchemy);
+            nearby.buffTime[leaseSlot] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
             nearby.Center += new Vector2(1600, 0);
             messages = output.Sent.Count;
             cache.PostUpdateEquips();
-            check(nearby.buffTime[slot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold && output.Sent.Count == messages,
+            check(nearby.buffTime[leaseSlot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold && output.Sent.Count == messages,
                 "native stepping outside the station range immediately stops renewing its existing lease");
         } finally {
             for (int i = 0; i < 4; i++) oldTiles[i].Restore(Main.tile[x + i, y]);
