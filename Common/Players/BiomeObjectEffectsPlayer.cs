@@ -23,6 +23,7 @@ public class BiomeObjectEffectsPlayer : ModPlayer
     }
     public override void Initialize() => ResetScan();
     public override void OnEnterWorld() => ResetScan();
+    public override void UpdateDead() => ResetScan();
 
     private void ApplyStationBuff(int buff) => global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(Player, buff,
         Main.netMode == NetmodeID.Server ? SwordBuffDuration : 2, Main.netMode == NetmodeID.Server ? SwordBuffRefreshThreshold : -1);

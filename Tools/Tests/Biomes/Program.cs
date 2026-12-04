@@ -199,6 +199,28 @@ foreach(var badPosition in new[]{new Vector2(float.NaN,800),new Vector2(800,floa
 }
 Console.WriteLine($"Including bounded coordinate scan regression: {assertions} assertions; engine/map boundaries mocked.");
 
+Game.netMode = NetmodeID.Server; Game.GameUpdateCount = 540;
+scanOwner.Center = new(800, 800);
+Game.tile[50,50] = new Tile { HasTile = true, TileType = 3 };
+Game.tile[51,50] = new Tile { HasTile = true, TileType = 12 };
+scanOwner.Biome.Initialize(); scanObjects.Initialize();
+scanOwner.State.spiritualEnergyRegenBonus = 0;
+scanObjects.PostUpdateEquips();
+Check(scanOwner.Biome.Count(3) == 1 && scanOwner.State.spiritualEnergyRegenBonus == 1,
+    "Living player primes both caches before dying");
+scanOwner.dead = true;
+Check(scanOwner.Biome.Count(3) == 0, "Dead player cannot repopulate the cleared biome cache");
+scanOwner.dead = false;
+Check(scanOwner.Biome.Count(3) == 1, "Valid biome returns while its tiles still exist");
+scanOwner.dead = true;
+scanOwner.Biome.UpdateDead(); scanObjects.UpdateDead();
+Game.tile[50,50] = default; Game.tile[51,50] = default;
+scanOwner.dead = false;
+scanOwner.State.spiritualEnergyRegenBonus = 0;
+scanObjects.PostUpdateEquips();
+Check(scanOwner.Biome.Count(3) == 0 && scanOwner.State.spiritualEnergyRegenBonus == 0,
+    "Same-tile respawn refreshes both caches before their previous expiry");
+
 Game.player[0]=new Player {active=false,ModPlayersReady=false}; Game.player[1]=null;
 cacheLifecycle.OnWorldLoad(); cacheLifecycle.OnWorldUnload(); cacheLifecycle.PostUpdatePlayers();
 Check(true,"World/disconnect cleanup safely skips vanilla-only uninitialized player slots");

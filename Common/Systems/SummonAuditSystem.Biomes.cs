@@ -88,7 +88,7 @@ public partial class SummonAuditSystem
             buffActor.buffImmune[buff] = false;
             for (int i = 0; i < 6; i++) { Tile tile = Main.tile[tx + i, ty]; tile.HasTile = false; }
             check(Main.player[0].GetModPlayer<ServerBiomePlayer>().Count(types[0]) == 2, "native tile counts retain the normal same-tick scan cache");
-            foreach (string reset in new[] { "load", "unload", "disconnect", "initialize", "enter" }) {
+            foreach (string reset in new[] { "load", "unload", "disconnect", "initialize", "enter", "death" }) {
                 Player actor = Main.player[0]; var effects = actor.GetModPlayer<BiomeObjectEffectsPlayer>(); var scan = actor.GetModPlayer<ServerBiomePlayer>();
                 // Prime with actual loaded tile storage, then remove without advancing the world clock.
                 for (int i = 0; i < 6; i++) { Tile tile = Main.tile[tx + i, ty]; tile.HasTile = true; }
@@ -101,6 +101,12 @@ public partial class SummonAuditSystem
                     case "disconnect": actor.active = false; caches.PostUpdatePlayers(); actor.active = true; break;
                     case "initialize": scan.Initialize(); effects.Initialize(); break;
                     case "enter": scan.OnEnterWorld(); effects.OnEnterWorld(); break;
+                    case "death":
+                        actor.dead = true;
+                        scan.UpdateDead(); effects.UpdateDead();
+                        check(scan.Count(types[0]) == 0, "native dead player cannot prime a server biome cache");
+                        actor.dead = false;
+                        break;
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>(); state.spiritualEnergyRegenBonus = 0; state.spiritPressure = 50;
                 Array.Clear(actor.buffType); Array.Clear(actor.buffTime);

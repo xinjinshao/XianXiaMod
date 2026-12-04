@@ -17,6 +17,7 @@ public class ServerBiomePlayer : ModPlayer
     internal void ResetScan() { counts = null; lastCenter = default; nextScan = 0; }
     public override void Initialize() => ResetScan();
     public override void OnEnterWorld() => ResetScan();
+    public override void UpdateDead() => ResetScan();
 
     // Validate in world space before Terraria converts coordinates to tile-sized integers.
     // Non-finite/huge inputs can otherwise wrap, overflow distance checks or scan unrelated tiles.
@@ -34,7 +35,7 @@ public class ServerBiomePlayer : ModPlayer
 
     public int Count(int tileType)
     {
-        if (Main.netMode != NetmodeID.Server || !TryScanCenter(Player, out Point center))
+        if (Main.netMode != NetmodeID.Server || !TryScanCenter(Player, out Point center) || Player.dead)
         {
             ResetScan();
             return 0;
