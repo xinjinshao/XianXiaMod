@@ -14,6 +14,22 @@ spec.loader.exec_module(runner)
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_generated_sizes_reach_server_config(self):
+        for size in (1, 2, 3):
+            with self.subTest(size=size):
+                self.assertEqual(runner.generation_settings(size, "seed"),
+                                 [f"autocreate={size}", "seed=seed", "worldname=SummonProbe", "difficulty=0"])
+
+    def test_world_size_requires_generation_and_rejects_unknown_size(self):
+        script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
+        base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
+        for options in (["--world", "unused.wld", "--world-size", "3"],
+                        ["--generate-world", "--world-size", "4"]):
+            with self.subTest(options=options):
+                result = subprocess.run(base + options, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("--world-size", result.stderr)
+
     def setUp(self):
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

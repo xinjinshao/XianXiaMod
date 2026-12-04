@@ -84,6 +84,10 @@ def validate_scope(result, scope):
         raise RuntimeError(f"Audit scope mismatch: requested {scope}, received {result.get('scope')}")
 
 
+def generation_settings(size, seed):
+    return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dotnet", required=True)
@@ -91,12 +95,15 @@ def main():
     parser.add_argument("--package", required=True, type=Path)
     world_choice = parser.add_mutually_exclusive_group(required=True)
     world_choice.add_argument("--world", type=Path)
-    world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated small world instead of copying an existing save")
+    world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated world instead of copying an existing save")
+    parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes"), default="full")
     args = parser.parse_args()
+    if args.world_size is not None and not args.generate_world:
+        parser.error("--world-size requires --generate-world")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
     package = args.package.resolve(strict=True)
@@ -132,7 +139,7 @@ def main():
         port = listener.getsockname()[1]
     config = root / "serverconfig.txt"
     config.write_text("\n".join([
-        f"world={world}", *([] if source else ["autocreate=1", f"seed={args.seed}", "worldname=SummonProbe", "difficulty=0"]), "maxplayers=1", "ip=127.0.0.1", f"port={port}",
+        f"world={world}", *([] if source else generation_settings(args.world_size or 1, args.seed)), "maxplayers=1", "ip=127.0.0.1", f"port={port}",
         f"password={uuid.uuid4().hex}", "upnp=0", "language=en-US",
         f"banlist={root / 'banlist.txt'}", "priority=3",
     ]), encoding="utf-8")
