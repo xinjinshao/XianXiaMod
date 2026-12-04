@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
@@ -19,6 +20,8 @@ public partial class SummonAuditSystem
     private static void AuditEarnedSpiritSeveringReconnect(Action<bool, string> check, XianXiaPlayer completed)
     {
         const string inspector = "broken_heaven_inspector";
+        var summon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
+        Item reloadedSummon = AuditCraftInspectorSummon(check, completed.Player, summon.Type);
         Player player = ReloadCultivationAuditPlayer(completed);
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
@@ -51,9 +54,8 @@ public partial class SummonAuditSystem
 
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             check(player.InModBiome<FallenHeavenPalaceBiome>(), "native reloaded Spirit Severing can reuse the artificial Fallen Heaven Palace site");
-            var summon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
             int summonSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
-            player.inventory[summonSlot] = new Item(summon.Type);
+            player.inventory[summonSlot] = reloadedSummon;
             player.selectedItem = summonSlot;
             BossSummonTransactions.HandleRequest(player, summonSlot, summon.Type);
             NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
@@ -79,6 +81,49 @@ public partial class SummonAuditSystem
         {
             Main.player[player.whoAmI] = completed.Player;
             NPC.downedMoonlord = moonLord;
+        }
+    }
+
+    private static Item AuditCraftInspectorSummon(Action<bool, string> check, Player player, int summon)
+    {
+        int mode = Main.netMode, local = Main.myPlayer;
+        int fragment = ModContent.ItemType<HeavenDaoFragment>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int rubbing = ModContent.ItemType<HeavenTabletRubbing>();
+        bool bench = player.adjTile[TileID.WorkBenches], altar = player.adjTile[TileID.DemonAltar];
+        Item mouse = Main.mouseItem;
+        bool left = Main.mouseLeft, release = Main.mouseLeftRelease;
+        int Count(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int before = Count(fragment);
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            Main.mouseItem = new Item();
+            player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 37);
+            player.adjTile[TileID.WorkBenches] = true;
+            CraftFallenHeavenItem(check, player, rubbing);
+            check(Count(fragment) == before - 4 && Count(stone) == 34 && Count(rubbing) == 1,
+                "native Inspector rubbing uses four fragments left after the Guardian and three stones");
+
+            player.adjTile[TileID.DemonAltar] = true;
+            int slot = CraftFallenHeavenItem(check, player, summon);
+            check(Count(rubbing) == 0 && Count(stone) == 0,
+                "native distinct Inspector summon consumes the real rubbing and thirty-four stones");
+            Item loaded = ItemIO.Load(ItemIO.Save(player.inventory[slot]));
+            player.inventory[slot].TurnToAir();
+            check(loaded.type == summon && loaded.stack == 1,
+                "native crafted Inspector summon retains its own identity through item serialization");
+            return loaded;
+        }
+        finally
+        {
+            player.adjTile[TileID.WorkBenches] = bench;
+            player.adjTile[TileID.DemonAltar] = altar;
+            Main.mouseItem = mouse;
+            Main.mouseLeft = left;
+            Main.mouseLeftRelease = release;
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 

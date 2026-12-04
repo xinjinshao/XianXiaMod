@@ -126,21 +126,6 @@ public partial class SummonAuditSystem
         bool mouseLeft = Main.mouseLeft, release = Main.mouseLeftRelease;
         int collected = 0;
         int Count(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
-        int Craft(int type)
-        {
-            Recipe.FindRecipes();
-            Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
-                .FirstOrDefault(candidate => candidate.createItem.type == type);
-            check(recipe != null, "native Fallen Heaven recipe is available with its earned materials and station");
-            Main.CraftItem(recipe!);
-            int slot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
-            Main.mouseLeft = Main.mouseLeftRelease = true;
-            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
-            check(player.inventory[slot].type == type && player.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
-                "native Fallen Heaven recipe delivers one crafted item to the hotbar");
-            return slot;
-        }
-
         try
         {
             check(!DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian")
@@ -173,11 +158,11 @@ public partial class SummonAuditSystem
             Main.mouseItem = new Item();
             player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 34);
             player.adjTile[TileID.WorkBenches] = true;
-            Craft(rubbing);
+            CraftFallenHeavenItem(check, player, rubbing);
             check(Count(fragment) == collected - 4 && Count(stone) == 31 && Count(rubbing) == 1,
                 "native rubbing crafting spends four pre-boss fragments and three stones");
             player.adjTile[TileID.DemonAltar] = true;
-            int summonSlot = Craft(summon);
+            int summonSlot = CraftFallenHeavenItem(check, player, summon);
             check(Count(rubbing) == 0 && Count(stone) == 0, "native Guardian summon crafting spends its actual rubbing and thirty-one stones");
             return summonSlot;
         }
@@ -191,5 +176,20 @@ public partial class SummonAuditSystem
             Main.netMode = mode;
             Main.myPlayer = local;
         }
+    }
+
+    private static int CraftFallenHeavenItem(Action<bool, string> check, Player player, int type)
+    {
+        Recipe.FindRecipes();
+        Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+            .FirstOrDefault(candidate => candidate.createItem.type == type);
+        check(recipe != null, "native Fallen Heaven recipe is available with its earned materials and station");
+        Main.CraftItem(recipe!);
+        int slot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
+        Main.mouseLeft = Main.mouseLeftRelease = true;
+        ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
+        check(player.inventory[slot].type == type && player.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
+            "native Fallen Heaven recipe delivers one crafted item to the hotbar");
+        return slot;
     }
 }
