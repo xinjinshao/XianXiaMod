@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第600轮核验 R09/R26/R30。第599轮源码与 Windows 专服矩阵均通过。Boss Checklist 模拟接口回归确认中英文终局条目包含宝藏袋物品链接、三种难度的奖励来源、天劫存活要求与路线确认永久生效的说明。既有十二首领注册、收藏和回调断言通过。本轮仅记录验收，真实可选模组客户端的排版和物品链接仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47403299684) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47403299628)
+
 第599轮推进 R09/R26/R30。Boss Checklist 的旧天道核心条目补充斩道尘和路线材料的经典直掉、专家及大师宝藏袋来源，并说明斩道天劫与路线确认永久生效。影响范围为外部图鉴双语召唤说明，既有首领、召唤和路线规则沿用。新增双语断言覆盖宝藏袋链接与三个阶段的说明，原有十二条注册和击败回调断言继续覆盖相邻场景。本地 56 项工具测试、内容契约及差异检查通过，C# 待 CI，真实 Boss Checklist 客户端排版与物品链接待实测。
 
 第598轮核验 R23/R26。第597轮源码和 Windows 专服矩阵均通过。中英文钓鱼用例覆盖十六组世界进度，确认下一批生态匣显示首个未满足的解锁条件，全部解锁后隐藏此行。既有当前生态提示、钓获与开匣回归同时通过。本轮仅记录验收，真实客户端右键与换行仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47402322230) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47402322266)
