@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -51,11 +52,16 @@ public partial class SummonAuditSystem
                 && state.CaptureSnapshot() == before && reloaded.inventory[0].stack == 1,
                 "native reloaded Foundation character still needs the first Star Abyss boss");
 
-            DownedBossSystem.DownedBosses.Add(abyssalWomb);
+            reloaded.inventory[0].TurnToAir();
+            int crystalCount = AuditStarAbyssCrystalSource(check, reloaded, crystal);
+            int crystalSlot = Array.FindIndex(reloaded.inventory, 0, 58, item => item.type == crystal && !item.IsAir);
+            check(crystalSlot >= 0, "native first Star Abyss boss drop is available in the reloaded character's inventory");
+            reloaded.selectedItem = crystalSlot;
             state.ProgressionItemCooldown = 0;
-            CultivationItemTransactions.HandleRequest(reloaded, 0, crystal);
+            CultivationItemTransactions.HandleRequest(reloaded, crystalSlot, crystal);
             var after = state.CaptureSnapshot();
-            check(reloaded.inventory[0].IsAir && state.cultivationStage == CultivationStage.GoldenCore
+            check(reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalCount - 1
+                && state.cultivationStage == CultivationStage.GoldenCore
                 && after.Comprehension == before.Comprehension && after.ClearedStages == before.ClearedStages
                 && state.tribulationStage == (int)CultivationStage.GoldenCore && state.TribulationSession > 0,
                 "native reloaded character can consume one crystal and enter a new Golden Core trial without losing Foundation progress");
