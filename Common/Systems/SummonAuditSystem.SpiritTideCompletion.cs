@@ -29,8 +29,8 @@ public partial class SummonAuditSystem
         int[] types={ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>()};
         NPC Spawn(int type,IEntitySource source,int y=100) {
             Main.npc[slot]=new NPC { whoAmI=slot };
-            int actual=NPC.NewNPC(source,Main.maxTilesX * 8,y,type);
-            if(actual!=slot) throw new InvalidOperationException("Tide completion fixture used unexpected NPC slot");
+            int actual=NPC.NewNPC(source,Main.maxTilesX * 8,y,type,Start:slot);
+            if(actual!=slot) throw new InvalidOperationException($"Tide completion fixture requested NPC slot {slot} but generated {actual}");
             return Main.npc[slot];
         }
         int RewardCount(int type) => Main.item.Where(i => i.active && !existing.Contains(i) && i.type==type).Sum(i => i.stack);
