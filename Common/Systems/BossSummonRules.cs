@@ -13,28 +13,20 @@ public static class BossSummonRules
             NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         if (worldFailure.Length > 0)
         {
-            if (Main.myPlayer == player.whoAmI)
-                Main.NewText(Language.GetTextValue($"Mods.XianXia.Progression.{worldFailure}"), 255, 210, 120);
+            BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey($"Mods.XianXia.Progression.{worldFailure}"));
             return false;
         }
         if (!IsAtRequiredSite(player, bossId, out string siteKey))
         {
-            if (Main.myPlayer == player.whoAmI)
-            {
-                string siteName = Language.GetTextValue($"Mods.XianXia.Progression.SummonSites.{siteKey}");
-                Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossSummonSiteRequired", siteName), 255, 210, 120);
-            }
+            BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey("Mods.XianXia.Progression.BossSummonSiteRequired",
+                NetworkText.FromKey($"Mods.XianXia.Progression.SummonSites.{siteKey}")));
 
             return false;
         }
 
         if (RequiresNight(bossId) && Main.dayTime)
         {
-            if (Main.myPlayer == player.whoAmI)
-            {
-                Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossSummonNightRequired"), 255, 210, 120);
-            }
-
+            BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey("Mods.XianXia.Progression.BossSummonNightRequired"));
             return false;
         }
 

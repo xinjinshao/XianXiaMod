@@ -332,18 +332,33 @@ Terraria.NPC.AllowSpawn = true;
 // Actual shared world/site/night rules, using the engine boundary's biome flags.
 Game.netMode = NetmodeID.Server;
 Game.myPlayer = 255;
+boss.RulesBossId = "old_heaven_dao_core";
+void CheckCoreRejection(string reason)
+{
+    Game.player[0].State.BossSummonCooldown = 0;
+    int before = Terraria.NPC.SpawnCalls;
+    Summon();
+    using var reader = new BinaryReader(new MemoryStream(ModPacket.Sent.Last().Data));
+    Check(reader.ReadByte() == 7 && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Progression." + reason
+        && Terraria.NPC.SpawnCalls == before && summonItem.stack == 1 && Game.player[0].State.SummonFailureSink == null,
+        "The authoritative request reports " + reason + " without spawning, spending or retaining the feedback callback.");
+}
 Game.hardMode = false;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Core summoning requires hardmode.");
+CheckCoreRejection("BreakthroughRequiresHardmode");
 Game.hardMode = true;
 Terraria.NPC.downedPlantBoss = Terraria.NPC.downedGolemBoss = true;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Core summoning requires Moon Lord.");
 Terraria.NPC.downedMoonlord = true;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Core summoning requires its actual server biome.");
+CheckCoreRejection("BossSummonSiteRequired");
 Game.player[0].Biomes.Add(typeof(XianXia.Content.Biomes.MoonboneAbyssBiome));
 Game.dayTime = true;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Core summoning requires night.");
+CheckCoreRejection("BossSummonNightRequired");
 Game.dayTime = false;
 Check(BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Correct server world/site/night conditions allow core summoning.");
+boss.RulesBossId = null;
 // Actual weapon transaction and base shoot path; only engine hooks/spawning are stubbed.
 Game.myPlayer = 0;
 Game.netMode = NetmodeID.Server;
@@ -2103,7 +2118,10 @@ Console.WriteLine($"Including woodgrain and cinnabar alternative input gates: {a
 
 sealed class TestBossSummon : XianXia.Common.Items.CultivationBossSummonItem
 {
+    public string RulesBossId;
     public override int BossType => 100;
+    public override bool CanUseItem(Terraria.Player player) => base.CanUseItem(player)
+        && (RulesBossId == null || BossSummonRules.CanUseGeneratedBossSummon(player, RulesBossId));
 }
 
 sealed class TestWeapon : XianXia.Common.Items.CultivationWeaponItem

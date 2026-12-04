@@ -15,6 +15,14 @@ public static class BossSummonTransactions
     private const string SpawnFailure = "BossSummonSpawnFailed";
     private const string ProgressionPrefix = "Mods.XianXia.Progression.";
 
+    internal static void ReportEligibilityFailure(Player player, NetworkText reason)
+    {
+        if (Main.netMode == NetmodeID.Server)
+            player.GetModPlayer<XianXiaPlayer>().SummonFailureSink?.Invoke(reason);
+        else if (player.whoAmI == Main.myPlayer)
+            Main.NewText(reason.ToString(), 255, 210, 120);
+    }
+
     public static bool TrySummon(Player player, CultivationBossSummonItem summon)
     {
         bool spawned = TrySummon(player, summon, out string failure);
@@ -57,7 +65,19 @@ public static class BossSummonTransactions
         if (item.type != type || item.stack <= 0
             || item.ModItem is not CultivationBossSummonItem summon) return;
         state.BossSummonCooldown = Math.Max(20, item.useTime);
-        bool spawned = TrySummon(player, summon, out string failure);
+        bool spawned;
+        string failure;
+        NetworkText eligibilityFailure = null;
+        var previousSink = state.SummonFailureSink;
+        state.SummonFailureSink = reason => eligibilityFailure ??= reason;
+        try
+        {
+            spawned = TrySummon(player, summon, out failure);
+        }
+        finally
+        {
+            state.SummonFailureSink = previousSink;
+        }
         if (spawned && item.consumable)
         {
             item.stack--;
@@ -68,7 +88,7 @@ public static class BossSummonTransactions
         {
             var reply = summon.Mod.GetPacket();
             reply.Write((byte)7);
-            NetworkText.FromKey(ProgressionPrefix + failure).Serialize(reply);
+            (eligibilityFailure ?? NetworkText.FromKey(ProgressionPrefix + failure)).Serialize(reply);
             reply.Send(player.whoAmI);
         }
     }

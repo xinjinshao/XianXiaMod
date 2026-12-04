@@ -355,6 +355,7 @@ namespace XianXia.Common.Players
         public bool discoveredSpiritualEnergy=true; public bool NetworkInitialized, ApplyingProgressionItem, NetworkWasActive;
         public void ResetNetworkSession() { artifactOwnerSession=0; NetworkInitialized = NetworkWasActive = false; ProgressionItemCooldown = BossSummonCooldown = 0; }
         public int ProgressionItemCooldown, BossSummonCooldown, WeaponShotCooldown;
+        internal Action<Terraria.Localization.NetworkText> SummonFailureSink;
         public bool ApplyingWeaponShot;
         public bool ApplyingArtifactAmmo;
         public void RestoreSpiritualEnergy(int amount) => spiritualEnergy = Math.Clamp(spiritualEnergy + amount, 0, maxSpiritualEnergy);

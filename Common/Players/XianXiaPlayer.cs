@@ -58,6 +58,7 @@ public class XianXiaPlayer : ModPlayer
     public bool ApplyingProgressionItem { get; set; }
     public int ProgressionItemCooldown { get; set; }
     public int BossSummonCooldown { get; set; }
+    internal Action<NetworkText> SummonFailureSink { get; set; }
     public int WeaponShotCooldown { get; set; }
     public bool ApplyingWeaponShot { get; set; }
     public bool ApplyingArtifactAmmo { get; set; }
@@ -335,32 +336,21 @@ public class XianXiaPlayer : ModPlayer
     {
         if (NPC.AnyNPCs(bossType))
         {
-            if (Main.myPlayer == Player.whoAmI)
-            {
-                Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent"), 255, 210, 120);
-            }
-
+            BossSummonTransactions.ReportEligibilityFailure(Player, NetworkText.FromKey("Mods.XianXia.Progression.BossAlreadyPresent"));
             return false;
         }
 
         if (cultivationStage < requiredStage)
         {
-            if (Main.myPlayer == Player.whoAmI)
-            {
-                Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossStageRequired", CultivationStatusText.StageName(requiredStage)), 255, 210, 120);
-            }
-
+            BossSummonTransactions.ReportEligibilityFailure(Player, NetworkText.FromKey("Mods.XianXia.Progression.BossStageRequired",
+                NetworkText.FromKey("Mods.XianXia.CultivationStatus.Realms." + requiredStage)));
             return false;
         }
 
         if (!string.IsNullOrWhiteSpace(requiredDownedBoss) && !DownedBossSystem.DownedBosses.Contains(requiredDownedBoss))
         {
-            if (Main.myPlayer == Player.whoAmI)
-            {
-                Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.BossPrerequisiteRequired",
-                    Language.GetTextValue($"Mods.XianXia.Progression.TrialNames.{requiredDownedBoss}")), 255, 210, 120);
-            }
-
+            BossSummonTransactions.ReportEligibilityFailure(Player, NetworkText.FromKey("Mods.XianXia.Progression.BossPrerequisiteRequired",
+                NetworkText.FromKey($"Mods.XianXia.Progression.TrialNames.{requiredDownedBoss}")));
             return false;
         }
 
