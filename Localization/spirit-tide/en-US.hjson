@@ -4,7 +4,7 @@
       "SpiritTide": {
         "Started": "Spirit Tide Night begins! Defeat {0} tide enemies on the surface to complete wave 1 of 3.",
         "WaveAdvanced": "Spirit Tide wave {0} of 3 has begun. Defeat {1} tide enemies.",
-        "DawnEnded": "Dawn disperses the unfinished spirit tide.",
+        "DawnEnded": "Dawn ended Spirit Tide Night at wave {0} of 3 ({1}/{2} enemies defeated in that wave).",
         "Completed": "The spirit tide settles! The final spirit leaves a Tide Pearl and supplies.",
         "RewardPending": "The spirit tide settles! The reward is saved and will drop where the final spirit fell once there is room.",
         "RewardDelivered": "The saved Spirit Tide reward has dropped where the final spirit fell.",

@@ -107,7 +107,14 @@ public class SpiritTideSystem : ModSystem
             if(eligible&&!boss&&Main.rand.NextBool(StartChance)) { RunId++;Active=true;Wave=1;Kills=0;Announce("Started",RequiredKills);Sync(); }
         }
         wasDay=Main.dayTime;
-        if(Active&&Main.dayTime) { Active=false;Wave=Kills=0;Announce("DawnEnded");Sync(); }
+        if (Active && Main.dayTime)
+        {
+            int endedWave = Wave, endedKills = Kills, target = RequiredKills;
+            Active = false;
+            Wave = Kills = 0;
+            Announce("DawnEnded", endedWave, endedKills, target);
+            Sync();
+        }
         if(dirty&&++syncTimer>=30)Sync();
     }
     public static void RegisterKill(NPC npc)

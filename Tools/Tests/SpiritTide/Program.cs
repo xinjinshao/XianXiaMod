@@ -56,7 +56,24 @@ Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==0,"
 Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Completed", "Immediate rewards use the original completion announcement");
 Kill();Check(Item.Drops.Count==4,"Post-completion deaths cannot reward twice");
-Start();var oldNpc=new NPC();var oldHook=new SpiritTideEnemies();oldHook.OnSpawn(oldNpc,new EntitySource_SpawnNPC());Main.dayTime=true;system.PostUpdateWorld();Check(!SpiritTideSystem.Active,"Dawn terminates unfinished event");Main.dayTime=false;system.PostUpdateWorld();oldHook.OnKill(oldNpc);Check(SpiritTideSystem.Kills==0,"Old-run enemy cannot credit next night");
+Start();
+for (int kill = 0; kill < 17; kill++) Kill();
+var oldNpc = new NPC();
+var oldHook = new SpiritTideEnemies();
+oldHook.OnSpawn(oldNpc, new EntitySource_SpawnNPC());
+int messagesBeforeDawn = ChatHelper.Messages;
+int dropsBeforeDawn = Item.Drops.Count;
+Main.dayTime = true;
+system.PostUpdateWorld();
+system.PostUpdateWorld();
+Check(!SpiritTideSystem.Active && SpiritTideSystem.Wave == 0 && SpiritTideSystem.Kills == 0
+ && Item.Drops.Count == dropsBeforeDawn, "Dawn resets unfinished progress without awarding loot.");
+Check(ChatHelper.Messages == messagesBeforeDawn + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.DawnEnded"
+ && ChatHelper.LastArgs.SequenceEqual(new object[] {2,5,18}), "Dawn announces the exact interrupted wave and progress once.");
+Main.dayTime = false;
+system.PostUpdateWorld();
+oldHook.OnKill(oldNpc);
+Check(SpiritTideSystem.Kills == 0, "Old-run enemy cannot credit next night.");
 foreach(var invalid in new[]{new TagCompound{{"spiritTideActive",true},{"spiritTideWave",99},{"spiritTideKills",5}},new TagCompound{{"spiritTideActive",false},{"spiritTideWave",3},{"spiritTideKills",24}}}){system.LoadWorldData(invalid);Check(!SpiritTideSystem.Active&&SpiritTideSystem.Kills==0,"Invalid save resets safely");}
 foreach(Action blocker in new Action[]{()=>Main.bloodMoon=true,()=>Main.pumpkinMoon=true,()=>Main.snowMoon=true,()=>Main.invasionType=1,()=>Main.hardMode=false,()=>Main.player[0].dead=true,()=>Main.npc=new[]{new NPC{boss=true}}}){
  Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false;Main.invasionType=0;Main.hardMode=true;Main.player[0].dead=false;Main.npc=Array.Empty<NPC>();Main.dayTime=true;system.OnWorldLoad();blocker();Main.dayTime=false;system.PostUpdateWorld();Check(!SpiritTideSystem.Active,"Conflicting event/progression/player/boss blocks start");
@@ -91,6 +108,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  string advance = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.WaveAdvanced",2,18);
  Check(start.Contains("12") && advance.Contains("2") && advance.Contains("18")
   && !start.Contains("{") && !advance.Contains("{"),"Both languages render the wave announcement parameters.");
+ string dawn = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.DawnEnded",2,5,18);
+ Check(dawn.Contains("2") && dawn.Contains("5/18") && !dawn.Contains("{"),"Both languages render interrupted wave progress.");
  Terraria.Localization.Language.Text["Mods.XianXia.Items.SpiritTidePearl.DisplayName"]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
  using var realms=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","cultivation-status",culture+".hjson")));
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();
