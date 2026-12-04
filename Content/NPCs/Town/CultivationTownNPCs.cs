@@ -31,6 +31,8 @@ public abstract class CultivationTownNPC : ModNPC
 
     public NetworkText ClaimCommissionOnServer(Player player)
     {
+        if (!CanInteractForCommission(player))
+            return NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
         TryClaimCommission(player, out _);
         return commissionResponse;
     }
@@ -159,8 +161,7 @@ public abstract class CultivationTownNPC : ModNPC
             return;
         }
 
-        TryClaimCommission(Main.LocalPlayer, out string text);
-        Main.npcChatText = text;
+        Main.npcChatText = ClaimCommissionOnServer(Main.LocalPlayer).ToString();
     }
 
     protected virtual bool TryClaimCommission(Player player, out string text)
@@ -176,20 +177,17 @@ public abstract class CultivationTownNPC : ModNPC
         return claimed;
     }
 
-    protected bool ClaimCommission(Player player, string key, int reputation, string textKey, params (int Type, int Stack)[] rewards)
+    private bool CanInteractForCommission(Player player)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead
             || player.noItems || player.CCed || NPC == null || !NPC.active || player.talkNPC != NPC.whoAmI)
-        {
-            CommissionText("Mods.XianXia.NPCs.Commission.Unavailable");
             return false;
-        }
         float distance = Microsoft.Xna.Framework.Vector2.DistanceSquared(player.Center, NPC.Center);
-        if (!float.IsFinite(distance) || distance > 600f * 600f)
-        {
-            CommissionText("Mods.XianXia.NPCs.Commission.Unavailable");
-            return false;
-        }
+        return float.IsFinite(distance) && distance <= 600f * 600f;
+    }
+
+    protected bool ClaimCommission(Player player, string key, int reputation, string textKey, params (int Type, int Stack)[] rewards)
+    {
         if (!CommissionRewards.HasCapacity(rewards.Length))
         {
             CommissionText("Mods.XianXia.NPCs.Commission.RewardsBusy");

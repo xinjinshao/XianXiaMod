@@ -90,8 +90,10 @@ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == Language.GetTextVa
     "A ready later commission takes priority over an earlier blocked commission.");
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i];
+ foreach(bool primaryBossDown in new[]{false,true})
  foreach(string invalid in new[]{"client","inactive","dead","blocked","controlled","wrong talk","far","nan"}) {
   Prepare(i,false); var actor=Main.LocalPlayer;
+  if(!primaryBossDown) DownedBossSystem.DownedBosses.Remove(entry.PrimaryBoss);
   switch(invalid) {
    case "client": Main.netMode=1; break;
    case "inactive": actor.active=false; break;
@@ -104,9 +106,19 @@ for(int i=0;i<entries.Length;i++) {
   }
   int reputation=DownedBossSystem.SectReputation;
   var denied=entry.Town.ClaimCommissionOnServer(actor);
-  Check(denied.Key=="Mods.XianXia.NPCs.Commission.Unavailable","Invalid initial interaction reports unavailable instead of falsely reporting an already claimed reward");
+  Check(denied.Key=="Mods.XianXia.NPCs.Commission.Unavailable","Invalid initial interaction reports unavailable regardless of boss progress");
   Check(!DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)&&DownedBossSystem.SectReputation==reputation&&actor.Rewards.Count==0,"Actual initial commission refuses invalid authority/lifecycle/interaction state without rewards: "+invalid);
  }
+ Prepare(i,false); DownedBossSystem.DownedBosses.Remove(entry.PrimaryBoss);
+ int blockedReputation=DownedBossSystem.SectReputation;
+ var locked=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
+ Check(locked.Key=="Mods.XianXia.NPCs.Commission."+entry.Town.Name+".Locked"
+  && !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) && DownedBossSystem.SectReputation==blockedReputation
+  && Main.LocalPlayer.Rewards.Count==0,"A valid initial interaction still sees the NPC-specific boss requirement without any reward.");
+ Main.netMode=NetmodeID.SinglePlayer;
+ string lockedShop="";
+ entry.Town.OnChatButtonClicked(false,ref lockedShop);
+ Check(Main.npcChatText==locked.ToString(),"The standalone dialogue button reports the same progress blocker as the server.");
  Prepare(i,false); Main.LocalPlayer.Center=new(600,0); entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
  Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)&&Main.LocalPlayer.Rewards.Count==2,"Initial commission accepts the exact six-hundred-pixel interaction boundary");
 }
