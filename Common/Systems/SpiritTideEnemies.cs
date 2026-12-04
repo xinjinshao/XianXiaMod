@@ -16,6 +16,11 @@ public class SpiritTideEnemies : GlobalNPC
     private static int Slime=>ModContent.NPCType<WanderingSpiritSlime>();
     private static int Worm=>ModContent.NPCType<ShatteredJadeWorm>();
     private static int Bat=>ModContent.NPCType<TalismanBat>();
+    public override void SetDefaults(NPC npc)
+    {
+        tideEnemy = false;
+        tideRun = 0;
+    }
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
         if(!SpiritTideSystem.Active||Main.dayTime||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
@@ -28,7 +33,9 @@ public class SpiritTideEnemies : GlobalNPC
             ||(npc.type!=Slime&&npc.type!=Worm&&npc.type!=Bat))return;
         tideEnemy=true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
-        npc.damage=(int)Math.Ceiling(npc.damage*(1f+.25f*SpiritTideSystem.Wave));npc.defense+=SpiritTideSystem.Wave*3;npc.netUpdate=true;
+        npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));
+        npc.defense += SpiritTideSystem.Wave * 3;
+        npc.netUpdate = true;
     }
     public override void OnKill(NPC npc)
     {
@@ -38,7 +45,7 @@ public class SpiritTideEnemies : GlobalNPC
     {
         writer.Write(tideEnemy);
         if(!tideEnemy)return;
-        writer.Write(tideRun);writer.Write(npc.lifeMax);writer.Write(npc.damage);writer.Write(npc.defense);writer.Write(npc.life);
+        writer.Write(tideRun);writer.Write(npc.lifeMax);writer.Write(npc.defDamage);writer.Write(npc.defense);writer.Write(npc.life);
     }
     public override void ReceiveExtraAI(NPC npc,BitReader bitReader,BinaryReader reader)
     {
@@ -49,7 +56,7 @@ public class SpiritTideEnemies : GlobalNPC
         int current = reader.ReadInt32();
         if (life <= 0 || damage < 0 || defense < 0 || current < 0 || current > life) return;
         tideEnemy = true; tideRun = run;
-        npc.lifeMax = life; npc.damage = damage; npc.defense = defense;
+        npc.lifeMax = life; npc.defDamage = npc.damage = damage; npc.defense = defense;
         // Native SyncNPC can encode full life relative to the unboosted local maximum.
         npc.life = current;
     }

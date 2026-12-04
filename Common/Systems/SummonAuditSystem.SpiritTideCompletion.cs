@@ -51,7 +51,7 @@ public partial class SummonAuditSystem
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 int type=types[(kill-1)%types.Length]; var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
-                check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement");
+                check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defDamage==npc.damage && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement to current and default damage");
                 var state=npc.GetGlobalNPC<SpiritTideEnemies>(); state.OnKill(npc);
                 bool finished=kill==54, advanced=before+1==target;
                 check(SpiritTideSystem.Active==!finished && SpiritTideSystem.Wave==(finished?0:advanced?wave+1:wave) && SpiritTideSystem.Kills==(advanced?0:before+1),"native registered tide deaths follow exact 12 18 24 wave boundaries");

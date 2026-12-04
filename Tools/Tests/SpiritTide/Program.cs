@@ -11,13 +11,18 @@ Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk s
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
 var protectedPool=new Dictionary<int,float>{{0,1}};hook.EditSpawnPool(protectedPool,new NPCSpawnInfo{PlayerInTown=true});Check(protectedPool.ContainsKey(0),"Town spawn pool preserved");
 void Kill(){var n=new NPC();var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);h.OnKill(n);}
-var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defense==3&&boosted.netUpdate,"Wave one stats and native sync");
+var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defDamage==13&&boosted.defense==3&&boosted.netUpdate,"Wave one updates both current and default damage");
+boosted.damage = 0; // Temporary AI state must not lower the next replica's default damage.
 using(var memory=new MemoryStream()) {
  using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))boostedHook.SendExtraAI(boosted,new BitWriter(),writer);
  memory.Position=0;var remoteNpc=new NPC();var remoteHook=new SpiritTideEnemies();remoteHook.ReceiveExtraAI(remoteNpc,new BitReader(),new BinaryReader(memory));
- Check(remoteNpc.lifeMax==80&&remoteNpc.damage==13&&remoteNpc.defense==3,"Boosted combat stats reach clients through extra AI");
+ Check(remoteNpc.lifeMax==80&&remoteNpc.damage==13&&remoteNpc.defDamage==13&&remoteNpc.defense==3,"Boosted default damage reaches clients even during a temporary damage change");
  Main.netMode=1;remoteHook.OnKill(remoteNpc);Check(SpiritTideSystem.Kills==0,"Synced enemy cannot credit client-side death");Main.netMode=2;
 }
+boostedHook.SetDefaults(boosted);
+boostedHook.OnSpawn(boosted,new OtherSource());
+boostedHook.OnKill(boosted);
+Check(SpiritTideSystem.Kills==0,"Reset engine entity cannot carry a previous tide tag into an artificial spawn");
 byte[] Packet(bool active,uint run,int life,int damage,int defense,int? current=null) {using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);writer.Write(active);if(active){writer.Write(run);writer.Write(life);writer.Write(damage);writer.Write(defense);writer.Write(current??life);}return stream.ToArray();}
 byte[] Export(SpiritTideEnemies state,NPC npc) {using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);state.SendExtraAI(npc,new BitWriter(),writer);return stream.ToArray();}
 void Import(SpiritTideEnemies state,NPC npc,byte[] bytes){using var reader=new BinaryReader(new MemoryStream(bytes));state.ReceiveExtraAI(npc,new BitReader(),reader);}
