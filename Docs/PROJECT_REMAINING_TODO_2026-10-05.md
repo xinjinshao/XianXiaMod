@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第624轮核验 R07/R26。第623轮源码及 Windows 专服矩阵通过。单人用例确认满槽只产生一条本地容量提示、不发包并保留召唤物；成功与重复召唤不会误报满槽。专服满槽和双玩家召唤回归同样通过。本轮仅记录验收，真实单人客户端提示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47414715141) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47414715098)
+
 第623轮推进 R07/R26。单人使用召唤物遇到 NPC 槽位满载时显示与专服相同的双语容量提示。影响范围为本地召唤反馈；新增源码用例检查只显示一次、不发包、保留召唤物，并抽测成功召唤和重复拦截。56 项本地工具测试、本地化键与差异检查通过，C# 回归待 CI，单机图形界面提示仍待实测。
 
 第622轮核验 R01/R07/R26。第621轮源码和 Windows 专服矩阵均通过。网络源码回归确认满槽与空堆叠不调用生成入口，满槽返回专用消息。原生专服验证 NPC 满槽时保留灵脉香并返回容量提示，腾出槽位后再次召唤成功，双玩家竞争召唤回归也通过。本轮仅记录验收，真实客户端提示显示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47413758652) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47413759044)
