@@ -5,6 +5,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
+using XianXia.Common.Players;
 using XianXia.Content.Items.Armor;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
@@ -73,17 +74,60 @@ public partial class SummonAuditSystem
             Main.CraftItem(pillRecipe!);
             Item craftedPill = CollectOutput();
             var quality = craftedPill.GetGlobalItem<PillQualitySystem>();
-            var restoredQuality = ItemIO.Load(ItemIO.Save(craftedPill)).GetGlobalItem<PillQualitySystem>();
+            Item restoredPill = ItemIO.Load(ItemIO.Save(craftedPill));
+            var restoredQuality = restoredPill.GetGlobalItem<PillQualitySystem>();
             check(craftedPill.type == pill && craftedPill.stack == 1 && Main.mouseItem.IsAir
                 && quality.Crafted && restoredQuality.Crafted && restoredQuality.Quality == quality.Quality
                 && Count(core) == 0 && Count(root) == 0 && Count(slag) == 0
                 && Count(stone) == stonesBefore - FoundationPill.CoreRecipeStoneCost,
                 "native core recipe consumes exact ingredients and delivers a quality-graded pill that survives item serialization");
+            int pillSlot = Array.IndexOf(actor.inventory, craftedPill);
+            AuditCraftedFoundationUse(check, actor, pillSlot, restoredPill);
         }
         finally
         {
             Main.netMode = oldMode;
             Main.myPlayer = oldLocal;
         }
+    }
+
+    private static void AuditCraftedFoundationUse(Action<bool, string> check, Player actor, int slot, Item pill)
+    {
+        const string requiredTrial = "tribulation_cloud_avatar";
+        Main.netMode = NetmodeID.Server;
+        Main.myPlayer = Main.maxPlayers;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)CultivationStage.QiCondensation, Energy = 0 });
+        actor.ClearBuff(BuffID.Regeneration);
+        actor.selectedItem = slot;
+        actor.inventory[slot] = pill;
+        int type = pill.type;
+        var grade = PillQualitySystem.GetQuality(pill);
+        var before = state.CaptureSnapshot();
+
+        DownedBossSystem.DownedBosses.Remove(requiredTrial);
+        state.ProgressionItemCooldown = 0;
+        CultivationItemTransactions.HandleRequest(actor, slot, type);
+        check(state.CaptureSnapshot() == before && actor.inventory[slot] == pill && pill.stack == 1
+            && PillQualitySystem.GetQuality(pill) == grade && !actor.HasBuff(BuffID.Regeneration),
+            "native authority preserves the actual crafted pill and its quality when the prerequisite trial is missing");
+
+        DownedBossSystem.DownedBosses.Add(requiredTrial);
+        state.ProgressionItemCooldown = 0;
+        int maxEnergy = XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.Foundation);
+        int expectedEnergy = Math.Min(maxEnergy, PillQualityRules.Scale(maxEnergy / 3, grade) + PillQualityRules.BonusEnergy(grade));
+        CultivationItemTransactions.HandleRequest(actor, slot, type);
+        int regen = actor.FindBuffIndex(BuffID.Regeneration);
+        check(actor.inventory[slot].IsAir && state.cultivationStage == CultivationStage.Foundation
+            && state.tribulationKind == XianXiaPlayer.TribulationKind.Minor && state.tribulationTimer > 0
+            && state.spiritualEnergy == expectedEnergy
+            && (regen < 0 ? 0 : actor.buffTime[regen]) == PillQualityRules.RegenerationTicks(grade),
+            "native authority spends one crafted pill and applies its saved quality and Foundation tribulation");
+
+        var after = state.CaptureSnapshot();
+        state.ProgressionItemCooldown = 0;
+        CultivationItemTransactions.HandleRequest(actor, slot, type);
+        check(actor.inventory[slot].IsAir && state.CaptureSnapshot() == after,
+            "native replay against the emptied slot cannot repeat the crafted breakthrough");
     }
 }
