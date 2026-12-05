@@ -46,6 +46,9 @@ public class WanderingSpiritSlime : ModNPC
         return spawnInfo.Player.InModBiome<ShallowSpiritVeinsBiome>() ? 0.28f : 0f;
     }
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+
     public override void HitEffect(NPC.HitInfo hit)
     {
         if (Main.dedServ) return;

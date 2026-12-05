@@ -518,15 +518,21 @@ Main.netMode=NetmodeID.MultiplayerClient;cloud.NPC.localAI[0]=149;attempts=Colli
 
 Main.dedServ=true;dust=Dust.Calls;var ash=new FurnaceAshGolem();var slime=new WanderingSpiritSlime();ash.HitEffect(default);slime.HitEffect(default);Check(Dust.Calls==dust,"Server skips golem and slime hit particles");Main.dedServ=false;ash.HitEffect(default);slime.HitEffect(default);Check(Dust.Calls==dust+12,"Client preserves original hit particles");Main.netMode=NetmodeID.MultiplayerClient;buffs=Main.player[0].Buffs;ash.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buffs==buffs+1,"Native local-client contact debuff remains functional");
 ash.SetDefaults();
+slime.SetDefaults();
 int ashCooldownSlot = -1;
+int slimeCooldownSlot = -1;
 foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
 {
     Main.netMode = mode;
     Collision.LineBlocked = true;
     Check(!ash.CanHitPlayer(Main.player[0], ref ashCooldownSlot), "A wall vetoes ash golem contact before damage and burning.");
+    Check(!slime.CanHitPlayer(Main.player[0], ref slimeCooldownSlot) && slimeCooldownSlot == -1,
+        "A wall vetoes slime contact without changing the cooldown slot.");
     Collision.LineBlocked = false;
     Check(ash.CanHitPlayer(Main.player[0], ref ashCooldownSlot) && ashCooldownSlot == -1,
         "Clear sight permits ordinary ash golem contact using the original cooldown slot.");
+    Check(slime.CanHitPlayer(Main.player[0], ref slimeCooldownSlot) && slimeCooldownSlot == -1,
+        "Clear sight permits ordinary slime contact using the original cooldown slot.");
 }
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(50,0);sword.NPC.target=0;sword.NPC.justHit=true;sword.NPC.localAI[0]=119;sword.NPC.localAI[1]=0;sword.NPC.localAI[2]=0;sword.PostAI();Check(sword.NPC.damage==93&&sword.NPC.localAI[2]==30,"Server-native justHit arms counter without owner-client callback");sword.NPC.localAI[0]=0;sword.NPC.localAI[1]=0;Main.player[0].Center=new(200,0);sword.PostAI();Check(sword.NPC.localAI[1]==0,"Native damage outside guarding range cannot prepare counter");Console.WriteLine($"Enemy assertions updated: {checks}.");
 
