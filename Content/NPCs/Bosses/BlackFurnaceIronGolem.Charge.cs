@@ -84,9 +84,7 @@ public partial class BlackFurnaceIronGolem
             exposureAnnounced = true;
         }
         chargeDashing = elapsed > ChargeWarningTicks && elapsed <= ChargeWarningTicks + ChargeDashTicks;
-        if (elapsed <= ChargeWarningTicks) NPC.velocity *= 0.85f;
-        else if (elapsed <= ChargeWarningTicks + ChargeDashTicks) NPC.velocity = direction * 14f;
-        else NPC.velocity *= 0.85f;
+        NPC.velocity = chargeDashing ? direction * 14f : Vector2.Zero;
         if (Main.netMode != NetmodeID.MultiplayerClient) {
             if (elapsed >= ChargeWarningTicks + ChargeDashTicks + ChargeRecoveryTicks) {
                 NPC.ai[1] = 0f;

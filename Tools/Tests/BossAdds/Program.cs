@@ -5,6 +5,24 @@ BlackFurnaceIronGolem Setup(int count=0){XianXia.Common.Systems.DownedBossSystem
 BlackFurnaceIronGolem ShardSetup(int count=0){var shardBoss=Setup(count);shardBoss.NPC.Center=new(1000,1000);Main.player[0].Center=new(1100,1000);Main.player[1].Center=new(1200,1000);foreach(var shard in Main.npc.Skip(1).Take(count))shard.Center=new(1000,1000);Collision.SpawnBlocked=Collision.SpawnLava=false;Collision.BlockedSamples=0;return shardBoss;}
 foreach(int initial in new[]{0,1,2,3,4,5,6,7,10}){var boss=ShardSetup(initial);boss.SpawnShardAdds();Check(Main.ActiveNPCs.Count(n=>n.type==7)==initial+Math.Max(0,Math.Min(2,6-initial)),"Per-pattern batch respects nearby cap");Check(NPC.Calls==Math.Max(0,Math.Min(2,6-initial)),"Cap prevents even attempted spawn");foreach(var created in Main.ActiveNPCs.Where(n=>n.type==7&&n.netUpdate))Check(created.target==boss.NPC.target&&created.ai[0]==0,"New shard retains parent slot and target and is synchronized");}
 var repeated=ShardSetup();for(int wave=0;wave<100;wave++){repeated.SpawnShardAdds();Check(Main.ActiveNPCs.Count(n=>n.type==7)<=6,"Long fight never exceeds six nearby shards");}Check(NPC.Calls==6,"Repeated full waves do not call spawner");Main.npc[1].active=false;Main.npc[2].active=false;repeated.SpawnShardAdds();Check(NPC.Calls==8&&Main.ActiveNPCs.Count(n=>n.type==7)==6,"Dead shard slots permit bounded replenishment");
+var stationaryCharge = Setup();
+stationaryCharge.NPC.ai[1] = 179;
+stationaryCharge.NPC.velocity = new Vector2(0f, 8f);
+Vector2 chargeOrigin = stationaryCharge.NPC.Center;
+for (int frame = 0; frame < BlackFurnaceIronGolem.ChargeWarningTicks; frame++) {
+    stationaryCharge.UpdateFurnaceCharge(Main.player[0], true);
+    stationaryCharge.NPC.Center += stationaryCharge.NPC.velocity;
+    Check(stationaryCharge.NPC.Center == chargeOrigin, "Furnace warning holds the original corridor position");
+}
+for (int frame = 0; frame < BlackFurnaceIronGolem.ChargeDashTicks; frame++) {
+    stationaryCharge.UpdateFurnaceCharge(Main.player[0], true);
+    stationaryCharge.NPC.Center += stationaryCharge.NPC.velocity;
+}
+Check(stationaryCharge.NPC.Center == chargeOrigin + new Vector2(14f * BlackFurnaceIronGolem.ChargeDashTicks, 0f),
+    "Furnace dash travels the warned distance");
+stationaryCharge.UpdateFurnaceCharge(Main.player[0], true);
+Check(stationaryCharge.NPC.velocity == Vector2.Zero && stationaryCharge.ArmorExposed,
+    "Furnace recovery stops movement on the first armor exposure frame");
 foreach(float distance in new[]{1599f,1600f,1601f}){var boss=ShardSetup(6);Main.npc[6].Center=boss.NPC.Center+new Vector2(distance,0);boss.SpawnShardAdds();Check(NPC.Calls==(distance<=1600?0:1),"Exact arena boundary counts natural shards");}
 var unrelated=ShardSetup(6);foreach(var npc in Main.npc.Skip(1).Take(6))npc.type=8;unrelated.SpawnShardAdds();Check(NPC.Calls==2,"Other enemy types do not fill shard cap");
 var expired=ShardSetup(6);Main.npc[1].life=0;expired.SpawnShardAdds();Check(NPC.Calls==1,"Active zero-life shard does not consume combat quota");
