@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第783轮核验 R13/R26。第782轮源码和三个 Windows 原生作业均通过。NPC 分支矩阵通过药宗学徒服务说明与注册的凝气丹、土炉、筑基丹、炼丹炉及青木根名称检查，既有四艺兵录出售和对话状态检查通过。本轮仅记录验收，真实客户端对话排版与首次获取链待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47472731244) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47472731369)
+
 第782轮推进 R13/R26。药宗学徒的双语服务说明区分凝气丹所需土炉与筑基丹所需炼丹炉，并给出灵草种子可用的种植地点和成熟收获青木根的方式。影响范围为 NPC 服务文本。57项本地工具测试、本地化键及差异检查通过；新增原生断言在原有 NPC 分支矩阵中核对说明与已注册物品名称，待 Windows CI。真实客户端对话排版和首次获得链待实测。
 
 第781轮核验 R13/R26。第780轮源码和三个 Windows 原生作业均通过。观劫客双语回归确认可重试时提供训练令用法、进行中优先给生存建议、已完成时隐藏重试提示，查询保留库存与角色状态。相邻委托源码及原生注册集成通过。本轮仅记录验收，客户端对话显示和无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47472146178) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47472146022)
