@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第954轮核验 R04/R05。第953轮累计源码检查及三个 Windows 原生作业均通过。雷泽蛟尾节第119帧遇实心墙清零蓄力且不生成弹幕，恢复视线后第120帧才发射一枚朝目标的弹幕。换目标、同槽位替换和共享生命相邻回归仍通过。本轮记录验收，实际战斗和联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47512638664) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47512638754)
+
 第953轮推进 R04/R05。雷泽蛟尾节从自身中心检查到目标的通视，实心墙打断弹幕蓄力，移墙后同一目标也须重新蓄满120帧。影响尾节低生命阶段弹幕；复用原生换目标测试，新增第119帧实心墙取消、重新蓄力和第120帧朝目标发射的断言。内容校验、57项本地工具测试和差异检查通过。本机无 .NET SDK，新增原生结果待 Windows CI，实际战斗及联机待实测。
 
 第952轮核验 R05。第951轮源码检查和三个 Windows 原生作业均通过。雷泽蛟尾节在第119帧换目标或同槽替换玩家对象后重置蓄力；同一新目标持续120帧后才生成一枚朝其飞行的弹幕。相邻蠕虫共享生命和奖励回归通过。本轮记录验收，实际战斗和双端联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47512109246) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47512109272)
