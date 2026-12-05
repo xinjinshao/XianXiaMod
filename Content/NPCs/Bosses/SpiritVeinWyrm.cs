@@ -18,6 +18,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
 {
     private const int BodySegments = 7;
     internal const int DashWarningTicks = 30;
+    private Player dashTarget;
     internal override bool IsWormHead => true;
     internal const float SegmentSpacing = 34f;
 
@@ -66,6 +67,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
             if (Main.netMode != NetmodeID.MultiplayerClient) {
                 bool changed = NPC.ai[0] != 0f || NPC.ai[1] != 0f || NPC.ai[2] != 0f || NPC.timeLeft > 30;
                 NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
+                dashTarget = null;
                 if (changed) NPC.netUpdate = true;
                 NPC.EncourageDespawn(30);
             }
@@ -80,11 +82,20 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         SpawnSplitMinions(phaseTwo);
 
         bool authority = Main.netMode != NetmodeID.MultiplayerClient;
+        if (authority && NPC.ai[1] != 0f && dashTarget != null && !ReferenceEquals(dashTarget, target))
+        {
+            NPC.ai[0] = NPC.ai[1] = NPC.ai[3] = 0f;
+            dashTarget = null;
+            NPC.velocity = Vector2.Zero;
+            NPC.netUpdate = true;
+            return;
+        }
         Vector2 toTarget = target.Center - NPC.Center;
         if (NPC.ai[1] == 0f && authority && ++NPC.ai[0] >= (finalPhase ? 180f : phaseTwo ? 210f : 240f))
         {
             NPC.ai[0] = 0f;
             NPC.ai[1] = -DashWarningTicks;
+            dashTarget = target;
             NPC.ai[3] = toTarget.SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;
             NPC.velocity = Vector2.Zero;
@@ -117,7 +128,11 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
 
         if (dashing)
         {
-            if (authority && --NPC.ai[1] == 0f) NPC.netUpdate = true;
+            if (authority && --NPC.ai[1] == 0f)
+            {
+                dashTarget = null;
+                NPC.netUpdate = true;
+            }
         }
         else FireSpiritBolts(target, phaseTwo, finalPhase);
         if (!Main.dedServ) Lighting.AddLight(NPC.Center, 0.05f, 0.28f, 0.2f);

@@ -52,8 +52,23 @@ public partial class SummonAuditSystem
                 check(head.ai[1] == 41f && head.velocity.X > 0f && Math.Abs(head.velocity.Y) < .001f
                     && head.ai[2] == shotTimer,
                     "native starter wyrm launches along the warned direction without advancing the bolt timer");
+                var replacement = new Player { whoAmI = actor.whoAmI, active = true, statLife = 100 };
+                replacement.Center = actor.Center;
+                Main.player[actor.whoAmI] = replacement;
+                head.ModNPC.AI();
+                check(head.ai[0] == 0f && head.ai[1] == 0f && head.velocity == Vector2.Zero,
+                    "native starter wyrm cancels an active dash on same-slot replacement");
+                head.ai[0] = 239f;
+                head.ModNPC.AI();
+                check(head.ai[1] == -SpiritVeinWyrm.DashWarningTicks,
+                    "native starter wyrm starts a fresh warning for the replacement");
+                Main.player[actor.whoAmI] = actor;
+                head.ModNPC.AI();
+                check(head.ai[0] == 0f && head.ai[1] == 0f && head.velocity == Vector2.Zero
+                    && head.ai[2] == shotTimer,
+                    "native starter wyrm cancels a replaced warning without releasing a dash or advancing spirit bolts");
             }
-            finally { actor.Center = actorCenter; }
+            finally { Main.player[actor.whoAmI] = actor; actor.Center = actorCenter; }
 
             actor.ApplyDamageToNPC(head, 1, 0f, 1, false, DamageClass.Generic);
             head.life = 1;
