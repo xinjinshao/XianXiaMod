@@ -118,19 +118,31 @@ public partial class SummonAuditSystem
         const int width = 20, height = 20, wallColumn = 10;
         int x = Main.maxTilesX / 2 - wallColumn, y = 20;
         var original = new AuditTileSnapshot[width, height];
+        Player[] previousPlayers = Main.player;
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         for (int col = 0; col < width; col++)
         for (int row = 0; row < height; row++)
             original[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
 
         try
         {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Main.player = Enumerable.Range(0, previousPlayers.Length).Select(slot => new Player { whoAmI = slot }).ToArray();
+            Player right = Main.player[0], left = Main.player[1];
+            right.active = left.active = true;
+            int floorY = (y + 4) * 16;
+            float centerX = (x + wallColumn) * 16;
+            right.Bottom = new Vector2(centerX + 112, floorY);
+            left.Bottom = new Vector2(centerX - 112, floorY);
+
             for (int col = 0; col < width; col++)
             for (int row = 0; row < height; row++)
             {
                 Tile tile = Main.tile[x + col, y + row];
                 tile.ClearEverything();
                 tile.TileType = TileID.Stone;
-                tile.HasTile = col == wallColumn && row >= height / 2;
+                tile.HasTile = row == 4 || (col == wallColumn && row >= height / 2);
             }
 
             foreach (int type in types)
@@ -153,6 +165,22 @@ public partial class SummonAuditSystem
                     check(Math.Abs(blockedVelocity.X) <= 2f && clearVelocity.X == velocity.X,
                         $"native tile collision blocks a solid wall and permits the open passage: {name}/{direction}");
                 }
+
+                npc.active = true;
+                npc.Bottom = new Vector2(centerX, floorY);
+                npc.oldPosition = npc.position;
+                right.dead = false;
+                left.dead = true;
+                AdvanceGroundEnemy(npc, 12);
+                check(npc.target == right.whoAmI && npc.Center.X > centerX && npc.velocity.X > 0f,
+                    $"native fighter advances toward the living player on the right: {name}");
+
+                float turnX = npc.Center.X;
+                right.dead = true;
+                left.dead = false;
+                AdvanceGroundEnemy(npc, 36);
+                check(npc.target == left.whoAmI && npc.Center.X < turnX && npc.velocity.X < 0f,
+                    $"native fighter reverses and advances toward the living player after target death: {name}");
             }
         }
         finally
@@ -160,6 +188,19 @@ public partial class SummonAuditSystem
             for (int col = 0; col < width; col++)
             for (int row = 0; row < height; row++)
                 original[col, row].Restore(Main.tile[x + col, y + row]);
+            Main.player = previousPlayers;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+        }
+    }
+    private static void AdvanceGroundEnemy(NPC npc, int frames)
+    {
+        for (int frame = 0; frame < frames; frame++)
+        {
+            npc.AI();
+            npc.oldPosition = npc.position;
+            var horizontal = new Vector2(npc.velocity.X, 0);
+            npc.position += Collision.TileCollision(npc.position, horizontal, npc.width, npc.height);
         }
     }
 
