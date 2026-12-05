@@ -50,11 +50,29 @@ public partial class SummonAuditSystem
                     DownedBossSystem.DownedSpiritVeinWyrm=scenario.Boss&&rule.Boss=="spirit_vein_wyrm";reputation.SetValue(null,scenario.Rep);
                     var npc=new NPC();npc.SetDefaults(mod.Find<ModNPC>(rule.Seller).Type);
                     NPCShop shop=NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s=>s.FullName=="XianXia/"+rule.Seller+"/Shop");
-                    var filled=new List<Item>();shop.FillShop(filled,npc);Item[] slots=Enumerable.Range(0,40).Select(_=>new Item()).ToArray();filled.CopyTo(slots,0);NPCLoader.ModifyActiveShop(npc,"Shop",slots);
+                    Item[] ViewShop(int peer)
+                    {
+                        Main.myPlayer = peer;
+                        var filled = new List<Item>();
+                        shop.FillShop(filled, npc);
+                        Item[] stock = Enumerable.Range(0, 40).Select(_ => new Item()).ToArray();
+                        filled.CopyTo(stock, 0);
+                        NPCLoader.ModifyActiveShop(npc, "Shop", stock);
+                        return stock;
+                    }
+
+                    Item[] slots = ViewShop(viewer);
                     int item=mod.Find<ModItem>(rule.Item).Type;
                     check(slots.Count(i=>i!=null&&i.type==item)==(scenario.Allowed?1:0),"native town shop boundary respects local realm world reputation and required boss: "+rule.Seller+"/"+rule.Item+"/"+scenario.Name+"/"+viewer);
                     check(slots.Any(i=>i!=null&&i.type==common),"native town shop boundary keeps basic spirit stone service available");
                     check(shop.Entries.Count(e=>e.Item.type==item)==1,"native town shop boundary leaves one unchanged registered product template");
+                    Item[] otherSlots = ViewShop(1 - viewer);
+                    Item[] reopenedSlots = ViewShop(viewer);
+                    bool otherAllowed = scenario.Rep >= rule.Reputation && scenario.Boss;
+                    check(otherSlots.Count(entry => entry?.type == item) == (otherAllowed ? 1 : 0)
+                        && reopenedSlots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0)
+                        && slots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0),
+                        $"native town shop isolates successive views of one NPC: {rule.Seller}/{rule.Item}/{scenario.Name}/{viewer}");
                 }
             }
         } finally {
