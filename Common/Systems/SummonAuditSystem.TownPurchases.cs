@@ -30,6 +30,13 @@ public partial class SummonAuditSystem
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
                 NPCShop shop=NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s=>s.FullName=="XianXia/"+seller.Item1+"/Shop");
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
+                if (seller.Item1 == "WanderingArtificer" && wallet == 0 && profile.Adjustment == 1.0)
+                {
+                    string dialogue = npc.ModNPC.GetChat();
+                    foreach (string station in new[] { "ArtifactForge", "ThunderPatternForge", "HeavenFireFurnace", "DaoSeveringAltar" })
+                        check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(station).Type), StringComparison.Ordinal),
+                            $"native artificer identifies the registered refining station {station}");
+                }
                 actor.currentShoppingSettings=new ShoppingSettings { PriceAdjustment=profile.Adjustment };actor.discountEquipped=actor.discountAvailable=profile.Discount;Main.shopSellbackHelper=new ItemShopSellbackHelper();
                 var rows=new List<Item>();shop.FillShop(rows,npc);var chest=new Chest();rows.CopyTo(chest.item,0);NPCLoader.ModifyActiveShop(npc,"Shop",chest.item);Main.instance.shop[1]=chest;
                 int product=mod.Find<ModItem>(seller.Item2).Type,index=Array.FindIndex(chest.item,i=>i!=null&&i.type==product);Item item=chest.item[index];actor.GetItemExpectedPrice(item,out _,out long buying);
