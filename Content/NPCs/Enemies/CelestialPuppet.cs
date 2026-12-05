@@ -83,11 +83,8 @@ public partial class CelestialPuppet : ModNPC
     {
         if (!NPC.active || !SynchronizeSummonTarget()) return;
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
-        if (NPC.target < 0 || NPC.target >= Main.maxPlayers
-            || !Main.player[NPC.target].active || Main.player[NPC.target].dead)
-            NPC.TargetClosest(false);
-        if (NPC.target < 0 || NPC.target >= Main.maxPlayers
-            || !Main.player[NPC.target].active || Main.player[NPC.target].dead)
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
             return;
@@ -96,7 +93,6 @@ public partial class CelestialPuppet : ModNPC
         NPC.localAI[0] = 0f;
         int phase = (int)NPC.localAI[1];
         NPC.localAI[1] = (phase + 1) % 3;
-        Player target = Main.player[NPC.target];
         switch (phase)
         {
             case 0:

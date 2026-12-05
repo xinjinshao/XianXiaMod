@@ -13,6 +13,25 @@ Tick(130);Check(enemy.NPC.velocity.X==7&&Projectile.Spawns==1,"Next cycle begins
 Main.netMode=NetmodeID.MultiplayerClient;float timer=enemy.NPC.localAI[0];Tick(390);Check(enemy.NPC.localAI[0]==timer&&Projectile.Spawns==1,"Client cannot execute attacks or advance authoritative cycle");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=true;Main.player[1].active=false;enemy.NPC.target=255;Tick(130);Check(Projectile.Spawns==1&&enemy.NPC.localAI[0]==0,"No live target safely resets timer");
 Main.player[1].active=true;Main.player[1].Center=new(-100,0);Tick(130);Check(enemy.NPC.target==1&&Projectile.Spawns==2,"Invalid target reacquires live player before attack");
+for (int phase = 0; phase < 3; phase++)
+{
+    enemy.NPC.localAI[0] = 129;
+    enemy.NPC.localAI[1] = phase;
+    enemy.NPC.netUpdate = false;
+    var beforeVelocity = enemy.NPC.velocity;
+    Collision.LineBlocked = true;
+    Tick(1);
+    Check(enemy.NPC.localAI[0] == 0 && enemy.NPC.localAI[1] == phase
+        && enemy.NPC.velocity.X == beforeVelocity.X && enemy.NPC.velocity.Y == beforeVelocity.Y
+        && Projectile.Spawns == 2 && !enemy.NPC.netUpdate, "A wall interrupts windup without skipping the prepared phase.");
+}
+Collision.LineBlocked = false;
+Tick(129);
+Check(enemy.NPC.localAI[0] == 129 && enemy.NPC.localAI[1] == 2 && Projectile.Spawns == 2,
+    "Restored sight requires a new full windup for the same move.");
+Tick(1);
+Check(enemy.NPC.localAI[1] == 0 && enemy.NPC.velocity.X == -10 && Projectile.Spawns == 2,
+    "The preserved aimed charge executes on frame 130 and wraps the rotation.");
 Console.WriteLine($"Actual CelestialPuppet PostAI regression passed: {checks} assertions; mocked native movement/network boundary.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;var npc=new NPC{target=-1};
