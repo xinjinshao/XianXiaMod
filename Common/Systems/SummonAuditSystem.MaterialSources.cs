@@ -311,9 +311,15 @@ public partial class SummonAuditSystem
         var previousItems = (Item[])Main.item.Clone();
         var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         var previousRandom = Main.rand;
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        Player previousPlayer = Main.player[0];
         try
         {
             Main.rand = new Terraria.Utilities.UnifiedRandom(1168);
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.player[0] = new Player { whoAmI = 0, active = true,
+                Center = new Microsoft.Xna.Framework.Vector2((x + 12) * 16, y * 16) };
             for (int row = 0; row < poolSize; row++)
             for (int col = 0; col < poolSize; col++)
             {
@@ -329,7 +335,7 @@ public partial class SummonAuditSystem
                     Main.item[slot] = new Item { whoAmI = slot };
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                 Main.item[0] = new Item(arrow, count) {
-                    active = true, whoAmI = 0,
+                    active = true, whoAmI = 0, playerIndexTheItemIsReservedFor = 0,
                     Center = new Microsoft.Xna.Framework.Vector2((x + poolSize / 2f) * 16, (y + 1.5f) * 16),
                 };
                 Item input = Main.item[0];
@@ -346,7 +352,7 @@ public partial class SummonAuditSystem
                     && totals.GetValueOrDefault(paper) == batches * 2
                     && totals.GetValueOrDefault(powder) == batches
                     && totals.Keys.All(type => type == arrow || type == ItemID.WoodenArrow || type == paper || type == powder),
-                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}; pos={input.position}; wet={input.wet}; shimmerWet={input.shimmerWet}; shimmered={input.shimmered}");
+                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}; pos={input.position}; wet={input.wet}; shimmerWet={input.shimmerWet}; shimmered={input.shimmered}; owner={input.playerIndexTheItemIsReservedFor}; local={Main.myPlayer}");
             }
         }
         finally
@@ -354,6 +360,9 @@ public partial class SummonAuditSystem
             previousItems.CopyTo(Main.item, 0);
             previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             Main.rand = previousRandom;
+            Main.player[0] = previousPlayer;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
             for (int row = 0; row < poolSize; row++)
             for (int col = 0; col < poolSize; col++)
                 savedTiles[col, row].Restore(Main.tile[x + col, y + row]);
