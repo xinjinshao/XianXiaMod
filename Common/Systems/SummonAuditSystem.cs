@@ -996,7 +996,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditPillQualityPickup(Check);
             AuditPillWorldPackets(Check);
             AuditFailureBuffs(Check);
-            AuditEnemyBuffs(Check, owned);
+            AuditEnemyBuffs(Check, owned, ownedProjectiles);
             AuditPacketDispatch(Check);
             AuditChestSupplies(Check);
             AuditLedgerProgress(Check);

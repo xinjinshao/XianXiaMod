@@ -8,12 +8,13 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.NPCs.Enemies;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEnemyBuffs(Action<bool, string> check, List<NPC> owned)
+    private static void AuditEnemyBuffs(Action<bool, string> check, List<NPC> owned, List<Projectile> ownedProjectiles)
     {
         Player[] oldPlayers = Main.player.Take(2).ToArray(); var oldClients = (RemoteClient[])Netplay.Clients.Clone();
         int oldMode = Main.netMode, oldLocal = Main.myPlayer; var oldConnection = Netplay.Connection;
@@ -152,6 +153,7 @@ public partial class SummonAuditSystem
             Main.player[0] = actor; actor.Center = larva.Center + new Vector2(20, 0); larva.Center = new Vector2(float.NaN, 0);
             check(!EnemyTargeting.TryGetLivingTarget(larva, out _), "native malformed ordinary enemy cannot acquire target");
             Main.player[0] = actor; Main.player[1] = distant;
+            AuditStarEclipsedSight(check, actor, owned, ownedProjectiles);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -196,6 +198,65 @@ public partial class SummonAuditSystem
         }
         check(Main.player.Take(2).SequenceEqual(oldPlayers) && Netplay.Clients.SequenceEqual(oldClients)
             && Main.netMode == oldMode && Main.myPlayer == oldLocal && ReferenceEquals(Netplay.Connection, oldConnection), "native enemy buff audit restores player client and engine contexts");
+    }
+
+    private static void AuditStarEclipsedSight(Action<bool, string> check, Player actor, List<NPC> owned, List<Projectile> ownedProjectiles)
+    {
+        var source = new EntitySource_Misc("XianXiaStarEclipsedSightAudit");
+        int slot = NPC.NewNPC(source, Main.maxTilesX * 8, 200, ModContent.NPCType<StarEclipsedCultivator>());
+        check(slot >= 0 && slot < Main.maxNPCs, "native Star Eclipsed Cultivator sight fixture allocated");
+        if (slot < 0 || slot >= Main.maxNPCs) return;
+        NPC enemy = Main.npc[slot];
+        owned.Add(enemy);
+        Vector2 previousCenter = actor.Center;
+        actor.Center = enemy.Center + new Vector2(160, 0);
+        enemy.target = actor.whoAmI;
+        int boltType = ModContent.ProjectileType<BossSpiritBoltProjectile>();
+        var oldBolts = Main.projectile.Take(Main.maxProjectiles)
+            .Where(projectile => projectile.active && projectile.type == boltType).ToHashSet();
+        Projectile[] NewBolts() => Main.projectile.Take(Main.maxProjectiles)
+            .Where(projectile => projectile.active && projectile.type == boltType && !oldBolts.Contains(projectile)).ToArray();
+        int wallX = (int)(enemy.Center.X + 80) / 16, wallY = (int)enemy.Center.Y / 16 - 3;
+        var wall = new AuditTileSnapshot[7];
+        for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
+        try
+        {
+            try
+            {
+                for (int i = 0; i < wall.Length; i++)
+                {
+                    Tile tile = Main.tile[wallX, wallY + i];
+                    tile.ClearEverything();
+                    tile.TileType = TileID.Stone;
+                    tile.HasTile = true;
+                }
+                enemy.localAI[0] = 134;
+                enemy.ModNPC.PostAI();
+                check(enemy.localAI[0] == 0 && NewBolts().Length == 0,
+                    "native wall cancels a fully prepared Star Eclipsed Cultivator shot before spawning");
+            }
+            finally
+            {
+                for (int i = 0; i < wall.Length; i++) wall[i].Restore(Main.tile[wallX, wallY + i]);
+            }
+            for (int frame = 0; frame < 134; frame++) enemy.ModNPC.PostAI();
+            check(enemy.localAI[0] == 134 && NewBolts().Length == 0,
+                "native restored sight still requires the complete subsequent shot windup");
+            enemy.ModNPC.PostAI();
+            Projectile[] bolts = NewBolts();
+            check(bolts.Length == 1 && bolts[0].hostile && bolts[0].velocity.X > 0 && enemy.localAI[0] == 0,
+                "native cleared wall allows exactly one hostile bolt aimed toward the player on the firing frame");
+        }
+        finally
+        {
+            foreach (Projectile bolt in NewBolts())
+            {
+                ownedProjectiles.Add(bolt);
+                bolt.active = false;
+            }
+            enemy.active = false;
+            actor.Center = previousCenter;
+        }
     }
 
     private static void AuditLarvaWarningPackets(Action<bool, string> check, Player actor, NPC authority, AuditOutputSocket output)
