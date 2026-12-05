@@ -65,9 +65,10 @@ public abstract class FanContractSpirit : SmallArtifactSpirit
         Projectile.ai[0] = 0;
         Vector2 velocity = (target.Center - Projectile.Center).SafeNormalize(Vector2.UnitY) * 11f;
         int damage = (int)System.Math.Max(1L,(long)Projectile.damage * 3 / 4);
-        for (int i = 0; i < ShotCount; i++)
+        int availableShots = CountFreeBoltSlots(ShotCount);
+        for (int i = 0; i < availableShots; i++)
         {
-            double angle = (i - (ShotCount - 1) / 2f) * 0.18;
+            double angle = (i - (availableShots - 1) / 2f) * 0.18;
             if (!TryFireSpiritBolt(velocity.RotatedBy(angle),damage)) break;
         }
     }

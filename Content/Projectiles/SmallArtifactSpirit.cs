@@ -13,12 +13,16 @@ public class SmallArtifactSpirit : ModProjectile
 {
     protected static bool Counter(float value,int maximum) => float.IsFinite(value) && value >= 0 && value <= maximum && value == MathF.Truncate(value);
     protected virtual bool ValidAttackState => float.IsFinite(Projectile.ai[0]) && float.IsFinite(Projectile.ai[1]);
+    protected static int CountFreeBoltSlots(int limit)
+    {
+        if (Main.projectile == null) return 0;
+        int free = 0;
+        for (int slot = 0; slot < Math.Min(Main.maxProjectiles, Main.projectile.Length) && free < limit; slot++)
+            if (Main.projectile[slot] is { active: false }) free++;
+        return free;
+    }
     protected bool TryFireSpiritBolt(Vector2 velocity,int damage) {
-        if (!CanAct || !Finite(velocity) || Main.projectile == null) return false;
-        bool available = false;
-        for (int slot = 0; slot < Math.Min(Main.maxProjectiles,Main.projectile.Length); slot++)
-            if (Main.projectile[slot] != null && !Main.projectile[slot].active) { available = true; break; }
-        if (!available) return false;
+        if (!CanAct || !Finite(velocity) || CountFreeBoltSlots(1) == 0) return false;
         int index = Projectile.NewProjectile(Projectile.GetSource_FromAI(),Projectile.Center,velocity,ModContent.ProjectileType<ContractSpiritBolt>(),Math.Max(1,damage),1f,Projectile.owner);
         return index >= 0 && index < Main.maxProjectiles;
     }

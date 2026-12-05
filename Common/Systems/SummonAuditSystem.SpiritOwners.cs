@@ -27,7 +27,7 @@ public partial class SummonAuditSystem {
             Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(false) };
             for (int i = 0; i < clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = new AuditOutputSocket(false), State = 0 };
             Main.combatText = Enumerable.Range(0,100).Select(_ => new CombatText { active = true }).ToArray();
-            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int kind in new[] { 2,3,5 }) foreach (int capacity in new[] { 0,1,2 }) {
+            foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) foreach (int kind in new[] { 2,3,5 }) foreach (int capacity in new[] { 0,1,2,3 }) {
                 Clear(); Main.netMode = NetmodeID.SinglePlayer; Main.myPlayer = 0;
                 var actor = new Player { whoAmI = 0, active = true }; actor.Center = new Vector2(Main.maxTilesX * 8,400); Main.player[0] = actor; actor.AddBuff(entries[kind].Item2,18000);
                 int npcSlot = NPC.NewNPC(new EntitySource_Misc("SpiritCapacityTarget"),(int)actor.Center.X + 300,400,NPCID.BlueSlime);
@@ -36,13 +36,15 @@ public partial class SummonAuditSystem {
                     actor.MinionAttackTargetNPC = npcSlot;
                     int index = Projectile.NewProjectile(actor.GetSource_FromThis(),actor.Center,Vector2.Zero,entries[kind].Item1,120,1,0); check(index >= 0 && index < Main.maxProjectiles,"native firing spirit registered creation succeeds");
                     var parent = Main.projectile[index]; parent.ai[0] = kind == 2 ? 59 : kind == 3 ? 74 : 89;
-                    var candidates = Main.projectile.Take(Main.maxProjectiles).Where(p => !p.active).ToArray(); var borrowed = capacity == 2 ? Array.Empty<Projectile>() : capacity == 1 ? candidates.Skip(1).ToArray() : candidates;
+                    var candidates = Main.projectile.Take(Main.maxProjectiles).Where(p => !p.active).ToArray(); var borrowed = candidates.Skip(capacity).ToArray();
                     try {
                         foreach (var p in borrowed) p.active = true;
                         var free = candidates.Except(borrowed).ToHashSet(); var occupied = Main.projectile.Take(Main.maxProjectiles).Where(p => p.active).ToArray();
                         var snapshot = occupied.Select(p => (p.type,p.identity,p.owner,p.damage)).ToArray(); Main.netMode = netMode;
-                        parent.ModProjectile.AI(); var children = free.Where(p => p.active).ToArray(); int count = capacity == 0 ? 0 : capacity == 1 ? 1 : kind == 2 ? 1 : kind == 3 ? 2 : 3;
+                        parent.ModProjectile.AI(); var children = free.Where(p => p.active).ToArray(); int count = Math.Min(capacity, kind == 2 ? 1 : kind == 3 ? 2 : 3);
                         check(children.Length == count && parent.ai[0] == 0,"native full/partial/normal spirit capacity consumes one volley opportunity");
+                        check(children.All(p => p.velocity.X > 0) && Math.Abs(children.Sum(p => p.velocity.Y)) < 0.001f,
+                            "native capacity-limited spirit volley remains centered on its target");
                         check(occupied.Select(p => (p.type,p.identity,p.owner,p.damage)).SequenceEqual(snapshot),"native spirit capacity never replaces occupied identities or payloads");
                         check(children.All(p => p.type == ModContent.ProjectileType<ContractSpiritBolt>() && p.owner == 0 && p.DamageType == DamageClass.Summon && p.damage == (kind == 2 ? 120 : 90)),"native spirit capacity preserves registered summon child class and damage");
                         foreach (var p in borrowed) p.active = false;
