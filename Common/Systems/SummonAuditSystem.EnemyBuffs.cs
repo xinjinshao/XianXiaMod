@@ -168,6 +168,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<ThunderPatternHawk>(), windup: 140);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<TalismanBat>(), windup: 120);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<HerbGardenVineSpirit>(), windup: 130);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -227,7 +229,7 @@ public partial class SummonAuditSystem
         Vector2 previousVelocity = actor.velocity;
         actor.Center = enemy.Center + new Vector2(160, 0);
         enemy.target = actor.whoAmI;
-        int boltType = enemy.ModNPC is TalismanBat
+        int boltType = enemy.ModNPC is TalismanBat or HerbGardenVineSpirit
             ? ModContent.ProjectileType<EnemySpiritBoltProjectile>()
             : ModContent.ProjectileType<BossSpiritBoltProjectile>();
         var oldBolts = Main.projectile.Take(Main.maxProjectiles)
@@ -253,6 +255,32 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is HerbGardenVineSpirit)
+            {
+                actor.Center = enemy.Center + new Vector2(200, 0);
+                try
+                {
+                    PlaceWall();
+                    enemy.life = enemy.lifeMax - 2;
+                    enemy.localAI[0] = 89;
+                    enemy.localAI[1] = windup - 1;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == 0 && NewBolts().Length == 0 && enemy.life == enemy.lifeMax,
+                        "native stone wall resets the vine shot while healing still resolves");
+                }
+                finally
+                {
+                    RestoreWall();
+                }
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                check(enemy.localAI[1] == windup - 1 && NewBolts().Length == 0,
+                    "native vine rebuilds its full windup after the wall is removed");
+                enemy.ModNPC.PostAI();
+                Projectile[] vineBolts = NewBolts();
+                check(enemy.localAI[1] == 0 && vineBolts.Length == 1 && vineBolts[0].hostile && vineBolts[0].velocity.X > 0,
+                    "native vine fires one hostile spirit bolt at the visible player on frame 130");
+                return;
+            }
             if (enemy.ModNPC is TalismanBat)
             {
                 int seed = Enumerable.Range(0, 100).First(candidate => new UnifiedRandom(candidate).NextFloat() < 0.15f);
