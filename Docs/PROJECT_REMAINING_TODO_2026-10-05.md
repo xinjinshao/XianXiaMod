@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第861轮核验 R20/R26。第860轮源码检查和三个 Windows 原生作业通过。锁定面板文本包含当前已选路线收益，滚动逻辑通过上边界、步长及冲突输入检查，选路锁定回归通过。本轮仅记录验收，真实客户端键盘、手柄输入及画面仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491990813) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491990850)
+
 第860轮推进 R20/R26。锁定选路面板保留已选路线的名称和收益说明，并继续响应滚动键，路线切换和确认仍锁定。复用天庭指南的本地化路线说明；新增原生文本与滚动步长、上边界及冲突输入回归。内容校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，C# 回归待 Windows CI，客户端键盘/手柄与排版仍待实测。
 
 第859轮核验 R20/R26。第858轮源码检查及三个 Windows 原生作业通过。三条路线的收发回归均确认，面板打开且等待回复时重复使用同一个材料会保留物品引用、请求编号和剩余等待时间，不额外发送请求；相邻超时、重试和迟到反馈回归通过。本轮仅记录验收，真实客户端输入和双客户端传输仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491496556) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491496573)
