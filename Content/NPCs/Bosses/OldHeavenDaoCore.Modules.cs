@@ -17,7 +17,9 @@ public partial class OldHeavenDaoCore
     private byte currentModule, nextModule, moduleDensity = 1, moduleRoute, routeCycle;
     private int moduleTarget = -1, announcedRoute;
     private Player modulePlayer;
+    private Vector2 ringWarningOrigin;
     private bool moduleFrame, invalidModulePacket;
+    private bool IsRingModule => currentModule == 1 && moduleRoute != 2;
     private bool ValidModuleState() => !invalidModulePacket && currentModule <= 2 && nextModule <= 2
         && moduleDensity >= 1 && moduleDensity <= 3 && moduleRoute <= 3 && routeCycle <= 2 && float.IsFinite(NPC.ai[1])
         && NPC.ai[1] >= 0 && NPC.ai[1] <= ModuleWarningTicks && NPC.ai[1] == MathF.Truncate(NPC.ai[1])
@@ -43,6 +45,10 @@ public partial class OldHeavenDaoCore
             && moduleTarget >= 0 && (NPC.target != moduleTarget || !ReferenceEquals(target, modulePlayer))) {
             CancelModule(); return true;
         }
+        if (NPC.ai[1] > 0 && IsRingModule && Main.netMode != NetmodeID.MultiplayerClient
+            && NPC.Center != ringWarningOrigin) {
+            CancelModule(); return true;
+        }
         if (NPC.ai[2] < 0) {
             moduleFrame = true; NPC.velocity = Vector2.Zero;
             if (Main.netMode != NetmodeID.MultiplayerClient && ++NPC.ai[2] == 0) ResetModuleClocks();
@@ -58,6 +64,7 @@ public partial class OldHeavenDaoCore
             currentModule = nextModule; moduleDensity = (byte)(finalPhase ? 3 : phaseTwo ? 2 : 1);
             moduleRoute = phaseTwo && currentModule == 1 ? CaptureModuleRoute() : (byte)0;
             moduleTarget = NPC.target; modulePlayer = target;
+            if (IsRingModule) ringWarningOrigin = NPC.Center;
             NPC.ai[0] = target.Center.X; NPC.ai[3] = target.Center.Y;
             if (currentModule == 0 || (currentModule == 1 && moduleRoute == 2)) {
                 NPC.ai[0] = MathF.Floor(NPC.ai[0]);

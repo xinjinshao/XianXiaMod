@@ -464,6 +464,26 @@ foreach(bool replaceCorePlayer in new[]{false,true}) {
  if(replaceCorePlayer)Main.player[0]=new();else core.NPC.target=1;
  Check(core.UpdateCoreModule(Main.player[core.NPC.target],false,false)&&core.NPC.ai.All(value=>value==0)&&core.NPC.netUpdate&&Projectile.Shots.Count==0,"Core target slot/object change cancels before release and restarts interval");
 }
+Setup();
+Projectile.Shots.Clear();
+var displacedCore = new OldHeavenDaoCore { NPC = Main.npc[0] };
+displacedCore.NPC.Center = new Vector2(1000, 1000);
+Main.player[0].Center = new Vector2(1200, 1000);
+displacedCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[] { 0, 1, 1, 0, 0 }))));
+displacedCore.NPC.ai[2] = 210;
+Check(displacedCore.UpdateCoreModule(Main.player[0], false, false), "Core starts a ring warning");
+for (int frame = 1; frame < OldHeavenDaoCore.ModuleWarningTicks - 1; frame++)
+    displacedCore.UpdateCoreModule(Main.player[0], false, false);
+displacedCore.NPC.Center += new Vector2(0f, 80f);
+displacedCore.NPC.netUpdate = false;
+Check(displacedCore.UpdateCoreModule(Main.player[0], false, false) && displacedCore.NPC.ai.All(value => value == 0)
+    && displacedCore.NPC.netUpdate && Projectile.Shots.Count == 0,
+    "Core displacement on the last warning frame cancels the shifted ring");
+for (int frame = 0; frame < 210; frame++)
+    Check(!displacedCore.UpdateCoreModule(Main.player[0], false, false), "Core waits its full interval after displacement");
+for (int frame = 0; frame < OldHeavenDaoCore.ModuleWarningTicks; frame++)
+    displacedCore.UpdateCoreModule(Main.player[0], false, false);
+Check(Projectile.Shots.Count == 9, "Core rewarns and releases the same ring module from its new position");
 Setup();var coreWire=new OldHeavenDaoCore{NPC=Main.npc[0]};coreWire.NPC.ai[2]=210;coreWire.UpdateCoreModule(Main.player[0],false,false);
 using(var fullCore=new MemoryStream()) {coreWire.SendExtraAI(new BinaryWriter(fullCore));for(int coreLength=0;coreLength<25;coreLength++){try{coreWire.ReceiveExtraAI(new BinaryReader(new MemoryStream(fullCore.ToArray()[..coreLength])));throw new Exception("truncated core packet accepted");}catch(EndOfStreamException){}using var afterCore=new MemoryStream();coreWire.SendExtraAI(new BinaryWriter(afterCore));Check(fullCore.ToArray().SequenceEqual(afterCore.ToArray()),"Core complete metadata read atomic");}}
 Main.netMode=1;Projectile.Shots.Clear();float coreClientClock=coreWire.NPC.ai[1];for(int coreFrame=0;coreFrame<100;coreFrame++)coreWire.UpdateCoreModule(Main.player[0],false,false);Check(coreWire.NPC.ai[1]==coreClientClock&&Projectile.Shots.Count==0,"Core client waits without advancing or casting");
