@@ -151,7 +151,9 @@ public partial class SummonAuditSystem
         const int frames = 600, starterEnergy = 12, initialArrows = 5, fixtureWidth = 24, fixtureHeight = 12;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
         int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
-        check(npcSlot >= 0, "native starter combat fixture has a free target slot");
+        int secondNpcSlot = Array.FindLastIndex(Main.npc, Main.maxNPCs - 1, Main.maxNPCs, npc => npc is { active: false });
+        check(npcSlot >= 0 && secondNpcSlot > npcSlot, "native class path combat fixture has two free target slots");
+        NPC previousSecondNpc = Main.npc[secondNpcSlot];
         NPC previousNpc = Main.npc[npcSlot];
         var previousRandom = Main.rand;
         var previousText = Main.combatText;
@@ -175,7 +177,10 @@ public partial class SummonAuditSystem
             // Formless Sword Soul, Heaven Tablet Guardian and Moonbone Immortal.
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
             var unarmoredMovingDamage = new int[ClassPathRealms.Length, 4];
-            foreach (var (moving, armored) in new[] { (false, false), (true, false), (true, true) })
+            foreach (var (moving, armored, grouped) in new[]
+            {
+                (false, false, false), (true, false, false), (true, true, false), (false, false, true)
+            })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
@@ -205,6 +210,19 @@ public partial class SummonAuditSystem
                 target.defense = defense;
                 target.active = true;
                 Main.npc[npcSlot] = target;
+                NPC secondary = null;
+                if (grouped)
+                {
+                    secondary = new NPC();
+                    secondary.SetDefaults(NPCID.Zombie);
+                    secondary.whoAmI = secondNpcSlot;
+                    int spacing = path == 2 && item.shootSpeed == 0f ? 8 : 22;
+                    secondary.Center = target.Center + new Vector2(spacing, 0);
+                    secondary.life = secondary.lifeMax = target.lifeMax;
+                    secondary.defense = defense;
+                    secondary.active = true;
+                    Main.npc[secondNpcSlot] = secondary;
+                }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 state.discoveredSpiritualEnergy = true;
                 state.cultivationStage = ClassPathRealms[stage];
@@ -260,7 +278,7 @@ public partial class SummonAuditSystem
                                 actor.Center, aim * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         int cost = beforeShot - state.spiritualEnergy;
                         if (cost != (fired ? paidCost : 0))
-                            check(false, $"class path endurance shot cost mismatch; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
+                            check(false, $"class path endurance shot cost mismatch; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
                         spent += cost;
                         if (fired)
                         {
@@ -280,6 +298,9 @@ public partial class SummonAuditSystem
                     }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
+                    if (secondary != null && secondary.immune[actor.whoAmI] > 0)
+                        secondary.immune[actor.whoAmI]--;
+
                     int beforeRecovery = state.spiritualEnergy;
                     foreach (Projectile shot in Main.ActiveProjectiles)
                         if (shot.owner == actor.whoAmI && !existing.Contains(shot))
@@ -303,16 +324,16 @@ public partial class SummonAuditSystem
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
                         && actor.slotsMinions == ItemID.Sets.StaffMinionSlotsRequired[item.type]
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path summoning endurance; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
+                        $"class path summoning endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else if (usesArrows)
                     check(accepted == initialArrows && refused > 0 && actor.inventory[54].IsAir && spent == 0
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path arrow endurance; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
+                        $"class path arrow endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                        $"class path spirit endurance; moving={moving}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                        $"class path spirit endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int targetDamage = 10000 - target.life;
                 if (moving && !armored)
                     unarmoredMovingDamage[stage, path] = targetDamage;
@@ -320,7 +341,16 @@ public partial class SummonAuditSystem
                     check(targetDamage <= unarmoredMovingDamage[stage, path],
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                if (secondary != null)
+                {
+                    int secondaryDamage = secondary.lifeMax - secondary.life;
+                    bool requiresSecondaryDamage = stage == 4 && path == 2;
+                    check(secondary.active && (requiresSecondaryDamage ? secondaryDamage > 0 : secondaryDamage >= 0),
+                        FormattableString.Invariant($"class path group damage; stage={stage}; weapon={item.ModItem.Name}; primary={targetDamage}; secondary={secondaryDamage}; totalDps={(targetDamage + secondaryDamage) * 60d / frames:F2}"));
+                    Main.npc[secondNpcSlot] = previousSecondNpc;
+                }
+
                 if (summoned != null)
                 {
                     actor.ClearBuff(item.buffType);
@@ -349,13 +379,14 @@ public partial class SummonAuditSystem
 
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
-                if (!moving && stage == 0 && summoned != null)
+                if (!moving && !grouped && stage == 0 && summoned != null)
                     ObserveStarterSummonUpdates(check, actor, item, target);
             }
         }
         finally
         {
             Main.npc[npcSlot] = previousNpc;
+            Main.npc[secondNpcSlot] = previousSecondNpc;
             Main.rand = previousRandom;
             Main.combatText = previousText;
             for (int col = 0; col < fixtureWidth; col++)
