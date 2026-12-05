@@ -9,6 +9,7 @@ using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Projectiles;
 using XianXia.Content.Buffs;
+using XianXia.Content.Items.HandGenerated;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem {
     private static void AuditPetOwners(Action<bool,string> check) {
@@ -25,6 +26,39 @@ public partial class SummonAuditSystem {
         try {
             Main.combatText = Enumerable.Range(0,100).Select(_ => new CombatText { active = true }).ToArray();
             for (int i = 0; i < clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = new AuditOutputSocket(false), State = 0 };
+            int[] petItems = { ModContent.ItemType<SmallTabletPet>(), ModContent.ItemType<BlackFurnaceIronGolemPet>() };
+            foreach (int itemType in petItems) {
+                Clear();
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = 0;
+                var item = new Item(itemType);
+                var actor = new Player { whoAmI = 0, active = true };
+                actor.Center = new Vector2(Main.maxTilesX * 8, 400);
+                Main.player[0] = actor;
+                actor.inventory[0] = item;
+                check(!item.consumable && item.buffType > 0 && item.shoot > 0 && Main.vanityPet[item.buffType],
+                    "native boss pet item is reusable and points to a vanity buff and projectile");
+                item.ModItem.UseStyle(actor, Rectangle.Empty);
+                int index = actor.FindBuffIndex(item.buffType);
+                check(index >= 0, "native boss pet item use applies its registered buff");
+                var buff = BuffLoader.GetBuff(item.buffType);
+                buff.Update(actor, ref index);
+                var pets = Main.projectile.Where(p => p.active && !before.Contains(p) && p.type == item.shoot && p.owner == actor.whoAmI).ToArray();
+                check(pets.Length == 1 && actor.buffTime[index] == 18000,
+                    "native boss pet buff spawns one matching projectile and renews its duration");
+
+                // The isolated buff hook runs without the normal player's projectile recount.
+                actor.ownedProjectileCounts[item.shoot] = pets.Length;
+                item.ModItem.UseStyle(actor, Rectangle.Empty);
+                buff.Update(actor, ref index);
+                check(Main.projectile.Count(p => p.active && !before.Contains(p)) == 1 && actor.inventory[0].stack == 1,
+                    "native reusing the boss pet does not add another projectile or consume the item");
+
+                actor.ClearBuff(item.buffType);
+                pets[0].ModProjectile.AI();
+                check(!pets[0].active && !actor.HasBuff(item.buffType),
+                    "native clearing the boss pet buff dismisses the spawned pet");
+            }
             foreach (var entry in entries) foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.Server }) foreach (int lifecycle in Enumerable.Range(0,6)) {
                 var p = Spawn(entry,netMode); var actor = Main.player[0]; var state = actor.GetModPlayer<XianXiaPlayer>(); var snapshot = state.CaptureSnapshot();
                 p.ModProjectile.AI(); check(p.active && p.timeLeft == 2 && !p.minion && p.minionSlots == 0 && p.ModProjectile.CanDamage() == false,"native vanity pet buff lease remains cosmetic without minion slots");
