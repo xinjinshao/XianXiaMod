@@ -48,17 +48,18 @@ public partial class SummonAuditSystem
                 && housing.HasTile == solid && housing.TileType == TileID.Stone && housing.WallType == WallID.Stone
                 && wired.TileFrameX == 162 && actuated.TileFrameX == 162 && housing.TileFrameX == 162;
         }
+        string InfrastructureFrames() => $"wire={Main.tile[cx + 4,cy].TileFrameX}, actuator={Main.tile[cx + 4,cy + 1].TileFrameX}, housing={Main.tile[cx + 4,cy + 2].TileFrameX}";
         try {
             Reset(true); MarkInfrastructure();
             check(GeneratedBiomeWorldGenSystem.PaintProtectedEllipse(cx,cy,8,6,slag,slag,wall,map) > 0,"native unreserved ecological terrain still painted");
             check(Untouched(true),"native ecological paint preserves reserved natural tiles walls and frames " + mismatch);
-            check(InfrastructureIntact(true),"native ecological painting preserves unreserved infrastructure");
+            check(InfrastructureIntact(true),"native ecological painting preserves unreserved infrastructure: " + InfrastructureFrames());
             Reset(true); MarkInfrastructure(); check(SpiritVeinWorldGenSystem.PaintVein(cx,cy,8,6,map) > 0,"native unreserved shallow vein terrain still painted");
             check(Untouched(true),"native shallow vein paint preserves reserved natural tiles walls and frames");
-            check(InfrastructureIntact(true),"native vein painting preserves unreserved infrastructure");
+            check(InfrastructureIntact(true),"native vein painting preserves unreserved infrastructure: " + InfrastructureFrames());
             Reset(false); MarkInfrastructure(); check(GeneratedBiomeWorldGenSystem.PaintCloudEllipse(cx,cy,8,6,cloud,map) > 0,"native clouds still fill unreserved empty sky");
             check(Untouched(false),"native cloud fill preserves reserved empty space walls and frames");
-            check(InfrastructureIntact(false),"native cloud painting preserves unreserved infrastructure");
+            check(InfrastructureIntact(false),"native cloud painting preserves unreserved infrastructure: " + InfrastructureFrames());
             check(!WorldGenerationProtection.CanChange(cx - 2,cy,map) && WorldGenerationProtection.CanChange(cx - 3,cy,map),"native reservation buffer keeps tile framing away from protected cells");
             Reset(true);
             check(GeneratedBiomeWorldGenSystem.PaintProtectedEllipse(cx,cy,8,6,slag,slag,wall,full) == 0 && Untouched(true),"native fully reserved ecological patch has zero changes");

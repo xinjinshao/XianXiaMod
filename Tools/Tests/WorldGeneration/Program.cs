@@ -73,9 +73,9 @@ Main.tile[20, 20].YellowWire = true;
 var unreserved = new Terraria.WorldBuilding.StructureMap();
 Check(!WorldGenerationProtection.CanChange(20, 20, unreserved)
     && !WorldGenerationProtection.CanChange(19, 20, unreserved)
-    && !WorldGenerationProtection.CanChange(21, 21, unreserved),
+    && !WorldGenerationProtection.CanChange(22, 22, unreserved),
     "Unregistered infrastructure is protected from both direct writes and neighbor framing.");
-Check(WorldGenerationProtection.CanChange(22, 20, unreserved), "Natural terrain beyond the infrastructure buffer remains eligible.");
+Check(WorldGenerationProtection.CanChange(23, 20, unreserved), "Natural terrain beyond the infrastructure buffer remains eligible.");
 Main.wallHouse[7] = true;
 Action<Tile>[] infrastructure = [
     tile => tile.RedWire = true, tile => tile.BlueWire = true,
