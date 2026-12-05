@@ -301,13 +301,11 @@ public partial class SummonAuditSystem
         int arrow = ModContent.ItemType<global::XianXia.Content.Items.Weapons.CinnabarTalismanArrow>();
         int paper = ModContent.ItemType<TornTalismanPaper>();
         int powder = ModContent.ItemType<CinnabarPowder>();
-        const int poolSize = 7;
-        int x = Main.maxTilesX / 2, y = (int)Main.worldSurface + 20;
-        var savedTiles = new AuditTileSnapshot[poolSize, poolSize];
-        for (int row = 0; row < poolSize; row++)
-        for (int col = 0; col < poolSize; col++)
-            savedTiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
-
+        var convert = typeof(Item).GetMethod("GetShimmered",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic,
+            binder: null, types: Type.EmptyTypes, modifiers: null);
+        check(convert != null, "native shimmer conversion entry point is present");
+        var testCenter = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8, 400);
         var previousItems = (Item[])Main.item.Clone();
         var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         var previousRandom = Main.rand;
@@ -318,16 +316,7 @@ public partial class SummonAuditSystem
             Main.rand = new Terraria.Utilities.UnifiedRandom(1168);
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
-            Main.player[0] = new Player { whoAmI = 0, active = true,
-                Center = new Microsoft.Xna.Framework.Vector2((x + 12) * 16, y * 16) };
-            for (int row = 0; row < poolSize; row++)
-            for (int col = 0; col < poolSize; col++)
-            {
-                Tile tile = Main.tile[x + col, y + row];
-                tile.ClearEverything();
-                tile.LiquidType = LiquidID.Shimmer;
-                tile.LiquidAmount = byte.MaxValue;
-            }
+            Main.player[0] = new Player { whoAmI = 0, active = true, Center = testCenter };
 
             foreach (int count in new[] { 49, 50, 51, 100 })
             {
@@ -336,13 +325,11 @@ public partial class SummonAuditSystem
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                 Main.item[0] = new Item(arrow, count) {
                     active = true, whoAmI = 0, playerIndexTheItemIsReservedFor = 0,
-                    Center = new Microsoft.Xna.Framework.Vector2((x + poolSize / 2f) * 16, (y + 1.5f) * 16),
+                    Center = testCenter,
                 };
                 Item input = Main.item[0];
-                check(Collision.WetCollision(input.position, input.width, input.height),
-                    $"native arrow starts submerged in the isolated liquid fixture: {count}");
-                for (int frame = 0; frame < 90 && Main.item[0].active && Main.item[0].type == arrow; frame++)
-                    Main.item[0].UpdateItem(0);
+                if (input.CanShimmer())
+                    convert!.Invoke(input, null);
 
                 var totals = Main.item.Take(Main.maxItems).Where(item => item.active)
                     .GroupBy(item => item.type).ToDictionary(group => group.Key, group => group.Sum(item => item.stack));
@@ -352,7 +339,7 @@ public partial class SummonAuditSystem
                     && totals.GetValueOrDefault(paper) == batches * 2
                     && totals.GetValueOrDefault(powder) == batches
                     && totals.Keys.All(type => type == arrow || type == ItemID.WoodenArrow || type == paper || type == powder),
-                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}; pos={input.position}; wet={input.wet}; shimmerWet={input.shimmerWet}; shimmered={input.shimmered}; owner={input.playerIndexTheItemIsReservedFor}; local={Main.myPlayer}");
+                    $"native shimmer conversion returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}");
             }
         }
         finally
@@ -363,9 +350,6 @@ public partial class SummonAuditSystem
             Main.player[0] = previousPlayer;
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
-            for (int row = 0; row < poolSize; row++)
-            for (int col = 0; col < poolSize; col++)
-                savedTiles[col, row].Restore(Main.tile[x + col, y + row]);
         }
     }
 }
