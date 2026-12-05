@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1116轮推进 R19。第1115轮三个原生作业在无界面环境执行 Player.SavePlayer 时出现空引用。夹具改用 tModLoader 实际模组增益 SaveModBuffs / LoadModBuffs 和原生 TagIO 字节往返，将护体与药滞载入新角色，保持剩余时间、换丹门槛和到期回归。影响仅及专服审计；内容校验、61项工具测试和差异检查通过。原生增益数据往返待 Windows CI，完整客户端角色文件存读档仍待验收。[第1115轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47565444466)
+
 第1115轮推进 R19。用原生 Player.SavePlayer 和 LoadPlayer 在隔离存档目录保存并重载测试角色，检查已应用的玄炉护体与共享药滞剩余时间精确一致，重载时仍禁止换丹。随后在重载角色上执行既有末帧更新，验证药滞到期后可用踏风丹。夹具清理本轮生成的角色文件。影响仅及专服审计；内容校验、61项工具测试和差异检查通过，原生角色存读档及相邻丹药回归待 Windows CI。
 
 第1114轮核验 R19。第1113轮源码检查和三个 Windows 原生作业全部通过。原生玩家增益更新验证护体效果最后一帧及其到期后均受共享药滞限制，药滞到期后踏风丹重新可用并施加新药滞。保存与护士限制标志、相邻丹药事务和同步回归通过。本轮仅记录验收；真实存读档、客户端反馈和实战平衡仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47564648148) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47564648135)

@@ -3,7 +3,7 @@ using System.IO;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
-using Terraria.IO;
+using System.Reflection;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
@@ -67,14 +67,14 @@ public partial class SummonAuditSystem
 
             int savedGuard = lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)];
             int savedFatigue = lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(fatigue)];
-            lifetimePlayer = ReloadPillAuditPlayer(lifetimePlayer);
+            lifetimePlayer = ReloadPillAuditBuffs(lifetimePlayer);
             lifetimePlayer.whoAmI = 0;
             lifetimePlayer.active = true;
             Main.player[0] = lifetimePlayer;
             int guardSlot = lifetimePlayer.FindBuffIndex(guard), fatigueSlot = lifetimePlayer.FindBuffIndex(fatigue);
             check(guardSlot >= 0 && fatigueSlot >= 0 && lifetimePlayer.buffTime[guardSlot] == savedGuard
                 && lifetimePlayer.buffTime[fatigueSlot] == savedFatigue && !windPill.ModItem.CanUseItem(lifetimePlayer),
-                "native character save and reload preserves exact combat effect and fatigue durations");
+                "native mod buff save round trip preserves exact combat effect and fatigue durations");
 
             lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)] = 2;
             lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(fatigue)] = 6;
@@ -100,23 +100,21 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.player[0],previous)&&ReferenceEquals(Netplay.Connection,connection),"native combat pill audit restores owner connection and engine context");
     }
 
-    private static Player ReloadPillAuditPlayer(Player player)
+    private static Player ReloadPillAuditBuffs(Player player)
     {
-        string path = Path.Combine(Main.SavePath, $"XianXia-PillAudit-{Guid.NewGuid():N}.plr");
-        try
-        {
-            player.name = "XianXia Pill Audit";
-            var file = new PlayerFileData(path, false) {
-                Player = player,
-                Metadata = FileMetadata.FromCurrentSettings(FileType.Player),
-            };
-            Player.SavePlayer(file, skipMapSave: true);
-            return Player.LoadPlayer(path, false).Player;
-        }
-        finally
-        {
-            File.Delete(path);
-            File.Delete(Path.ChangeExtension(path, ".tplr"));
-        }
+        Type playerIO = typeof(Mod).Assembly.GetType("Terraria.ModLoader.IO.PlayerIO", throwOnError: true)!;
+        const BindingFlags flags = BindingFlags.Static | BindingFlags.NonPublic;
+        var save = playerIO.GetMethod("SaveModBuffs", flags)!;
+        var load = playerIO.GetMethod("LoadModBuffs", flags)!;
+        var buffer = new TagCompound { ["modBuffs"] = save.Invoke(null, new object[] { player }) };
+        using var stream = new MemoryStream();
+        TagIO.ToStream(buffer, stream, true);
+        stream.Position = 0;
+        var decoded = TagIO.FromStream(stream, true);
+
+        var restored = new Player { statLife = player.statLife };
+        restored.GetModPlayer<XianXiaPlayer>().ApplySnapshot(player.GetModPlayer<XianXiaPlayer>().CaptureSnapshot());
+        load.Invoke(null, new object[] { restored, decoded.GetList<TagCompound>("modBuffs") });
+        return restored;
     }
 }
