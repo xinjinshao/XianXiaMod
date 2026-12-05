@@ -10,6 +10,7 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.Items.Accessories;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
@@ -82,7 +83,7 @@ public class SectLedger : ModItem
         var target = (CultivationStage)((int)cultivation.cultivationStage + 1);
         int item = target switch
         {
-            CultivationStage.QiAwakening => ModContent.ItemType<global::XianXia.Content.Items.Consumables.QiDrawingTalisman>(),
+            CultivationStage.QiAwakening => ModContent.ItemType<QiDrawingTalisman>(),
             CultivationStage.QiCondensation => ModContent.ItemType<QiCondensingPill>(),
             CultivationStage.Foundation => ModContent.ItemType<FoundationPill>(),
             CultivationStage.GoldenCore => ModContent.ItemType<StarEclipseCrystal>(),
@@ -104,10 +105,27 @@ public class SectLedger : ModItem
             + "\n" + availability + "\n" + CultivationStatusText.BreakthroughSource(target);
         return source + (target switch
         {
+            CultivationStage.QiAwakening => FirstTalismanPreparation(player),
             CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _),
             CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _),
             _ => ""
         });
+    }
+
+    private static string FirstTalismanPreparation(Player player)
+    {
+        var items = player.inventory.Take(58);
+        int talisman = ModContent.ItemType<QiDrawingTalisman>();
+        if (items.Any(item => item.type == talisman && item.stack > 0))
+            return "\n" + Guidance("UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman));
+
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int gel = ModContent.ItemType<SpiritGel>();
+        int Count(int type, int required) => System.Math.Min(required,
+            items.Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
+        return "\n" + Guidance("TalismanMaterials").Format(
+            Lang.GetItemNameValue(stone), Count(stone, QiDrawingTalisman.SpiritStoneCost), QiDrawingTalisman.SpiritStoneCost,
+            Lang.GetItemNameValue(gel), Count(gel, QiDrawingTalisman.SpiritGelCost), QiDrawingTalisman.SpiritGelCost);
     }
 
     internal static string GetNextGuidance(Player player)

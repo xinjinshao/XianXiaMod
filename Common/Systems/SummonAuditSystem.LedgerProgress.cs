@@ -11,6 +11,7 @@ using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
@@ -233,6 +234,7 @@ public partial class SummonAuditSystem
                         "native ledger shows each selected world route by its localized name");
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
+                AuditFirstTalismanPreparation(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
@@ -252,6 +254,32 @@ public partial class SummonAuditSystem
             Main.hardMode = oldHard; NPC.downedPlantBoss = oldPlant; NPC.downedGolemBoss = oldGolem; NPC.downedMoonlord = oldMoon;
             DownedBossSystem.DownedSpiritVeinWyrm = oldWyrm; DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedBosses.UnionWith(oldBosses);
         }
+    }
+
+    private static void AuditFirstTalismanPreparation(Action<bool, string> check, SectLedger ledger)
+    {
+        var beginner = new Player();
+        var state = beginner.GetModPlayer<XianXiaPlayer>();
+        var before = state.CaptureSnapshot();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        int talisman = ModContent.ItemType<QiDrawingTalisman>();
+        string Materials(int stones, int gels) => ledger.GetLocalization("Guidance.TalismanMaterials").Format(
+            Lang.GetItemNameValue(stone), stones, QiDrawingTalisman.SpiritStoneCost,
+            Lang.GetItemNameValue(gel), gels, QiDrawingTalisman.SpiritGelCost);
+        check(SectLedger.GetPreparation(beginner).Contains(Materials(0, 0)),
+            "native beginner ledger shows zero progress with an empty inventory");
+        beginner.inventory[0] = new Item(stone, 1);
+        beginner.inventory[57] = new Item(stone, 1);
+        beginner.inventory[1] = new Item(gel, 5);
+        beginner.inventory[58] = new Item(talisman);
+        check(SectLedger.GetPreparation(beginner).Contains(Materials(2, 2)),
+            "native beginner ledger counts split stacks, caps surplus, and excludes the mouse slot");
+        beginner.inventory[2] = new Item(talisman);
+        string carried = SectLedger.GetPreparation(beginner);
+        check(carried.Contains(ledger.GetLocalization("Guidance.UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman)))
+            && !carried.Contains(Materials(2, 2)) && state.CaptureSnapshot() == before
+            && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
+            "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)

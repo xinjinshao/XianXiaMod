@@ -11,6 +11,8 @@ Mods: {
 					DemonAltar: Demon or Crimson Altar
 					SectReputation: "Sect reputation: {0}."
 					AwakenQi: The ledger points to shallow spirit veins: craft or use a Qi-Drawing Talisman to awaken spiritual energy.
+					UseCarriedTalisman: "You already carry {0}. Select it in your hotbar and use it."
+					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
 					SpiritVeinWyrm: Hunt enemies in the Shallow Spirit Veins for incense materials. Use Spirit Vein Incense anywhere to summon the {0}.
 					Foundation: Your meridians are open, but your base is loose: refine advancement pills and reach Foundation.
 					GardenWarden: Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden to challenge the {0}.
