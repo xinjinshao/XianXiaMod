@@ -19,6 +19,21 @@ spirit.AI();Check(!spirit.Projectile.friendly&&spirit.Projectile.velocity.X<0&&s
 spirit=Setup();Game.npc[0].active=true;Game.npc[0].Center=new(100,0);spirit.AI();Check(spirit.Projectile.friendly&&spirit.Projectile.velocity.X>0,"A visible valid enemy is chased.");
 spirit=Setup();Game.npc[0].active=true;Game.npc[0].Center=new(100,0);Collision.Visible=false;spirit.AI();Check(!spirit.Projectile.friendly,"Blocked targets do not cause attacks through walls.");
 spirit=Setup();Game.npc[0].active=true;Game.npc[0].Center=new(701,0);spirit.AI();Check(!spirit.Projectile.friendly,"Enemies outside the owner's target range are ignored.");
+spirit = Setup();
+Game.npc[0].active = Game.npc[1].active = true;
+Game.npc[0].Center = new Vector2(700, 0);
+Game.npc[1].Center = new Vector2(-700, 0);
+spirit.AI();
+Check(spirit.Projectile.friendly && spirit.Projectile.velocity.X > 0,
+    "Automatic targeting includes the range boundary and keeps the first equally distant target.");
+Game.npc[1].active = false;
+spirit.Projectile.Center = new Vector2(-1, 0);
+spirit.AI();
+Check(!spirit.Projectile.friendly, "The automatic search still rejects targets beyond the projectile's range.");
+Game.player[0].HasMinionAttackTargetNPC = true;
+Game.player[0].MinionAttackTargetNPC = 0;
+spirit.AI();
+Check(spirit.Projectile.friendly, "A designated target at the owner's range boundary still takes priority.");
 spirit=Setup();Game.npc[0].active=true;Game.npc[0].chaseable=false;Game.npc[0].Center=new(50,0);spirit.AI();Check(!spirit.Projectile.friendly,"Friendly and unchaseable NPCs are ignored.");Game.npc[0].chaseable=true;
 spirit=Setup();Game.npc[0].active=Game.npc[1].active=true;Game.npc[0].Center=new(50,0);Game.npc[1].Center=new(-100,0);
 Game.player[0].HasMinionAttackTargetNPC=true;Game.player[0].MinionAttackTargetNPC=1;spirit.AI();Check(spirit.Projectile.velocity.X<0,"A valid selected target takes priority over nearer enemies.");

@@ -100,7 +100,10 @@ public class SmallArtifactSpirit : ModProjectile
             foreach (NPC npc in Main.npc) {
                 if (npc == null) continue;
                 float distance = Vector2.DistanceSquared(npc.Center,Projectile.Center);
-                if (distance < nearest && Reachable(owner, npc)) { nearest = distance; target = npc; }
+                if (distance > nearest || (target != null && distance == nearest)) continue;
+                if (!Reachable(owner, npc)) continue;
+                nearest = distance;
+                target = npc;
             }
         }
         Vector2 delta = (target != null ? AimPosition(owner, target) : idle) - Projectile.Center;
