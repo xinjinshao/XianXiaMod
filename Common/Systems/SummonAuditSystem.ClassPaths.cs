@@ -177,9 +177,11 @@ public partial class SummonAuditSystem
             // Formless Sword Soul, Heaven Tablet Guardian and Moonbone Immortal.
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
             var unarmoredMovingDamage = new int[ClassPathRealms.Length, 4];
-            foreach (var (moving, armored, grouped) in new[]
+            var lowEnergyOpeningCasts = new int[ClassPathRealms.Length, 4];
+            foreach (var (moving, armored, grouped, fullEnergy) in new[]
             {
-                (false, false, false), (true, false, false), (true, true, false), (false, false, true)
+                (false, false, false, false), (true, false, false, false), (true, true, false, false),
+                (false, false, true, false), (false, false, false, true)
             })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
@@ -190,6 +192,8 @@ public partial class SummonAuditSystem
                 NPC.downedMoonlord = stage >= 5;
                 DownedBossSystem.DownedSpiritVeinWyrm = stage >= 1;
                 Item item = new(ClassPathManual.Candidate(stage, path));
+                if (fullEnergy && item.ModItem is not CultivationWeaponItem)
+                    continue;
                 int minionCapacity = Math.Max(1, (int)ItemID.Sets.StaffMinionSlotsRequired[item.type]);
                 var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = minionCapacity, statLife = 100,
                     Center = new Vector2((x + 2) * 16, (y + fixtureHeight / 2) * 16) };
@@ -205,7 +209,7 @@ public partial class SummonAuditSystem
                 int targetDistance = archiveOrb ? 200 : path == 2 && item.shootSpeed == 0f ? 16 : 96;
                 Vector2 targetOrigin = actor.Center + new Vector2(targetDistance, 0);
                 target.Center = targetOrigin;
-                target.life = target.lifeMax = 10000;
+                target.life = target.lifeMax = 100000;
                 int defense = armored ? bossDefenseByStage[stage] : 0;
                 target.defense = defense;
                 target.active = true;
@@ -231,7 +235,7 @@ public partial class SummonAuditSystem
                 var weapon = item.ModItem as CultivationWeaponItem;
                 var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
                 int paidCost = weapon == null ? 0 : state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
-                int initialEnergy = Math.Max(starterEnergy, paidCost);
+                int initialEnergy = fullEnergy ? state.maxSpiritualEnergy : Math.Max(starterEnergy, paidCost);
                 state.spiritualEnergy = initialEnergy;
                 bool usesArrows = item.useAmmo == AmmoID.Arrow;
                 if (usesArrows)
@@ -254,7 +258,7 @@ public partial class SummonAuditSystem
                 else if (!usesArrows)
                     check(cadence > 0 && paidCost > 0, $"native class path endurance has a positive cadence and spirit cost: stage={stage}; weapon={weapon.Name}");
                 bool deploysArray = weapon?.DeploysArray == true;
-                int accepted = 0, refused = 0, spent = 0, regenerated = 0;
+                int accepted = 0, refused = 0, spent = 0, regenerated = 0, openingCasts = 0, openingDamage = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
                     if (moving)
@@ -278,11 +282,13 @@ public partial class SummonAuditSystem
                                 actor.Center, aim * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         int cost = beforeShot - state.spiritualEnergy;
                         if (cost != (fired ? paidCost : 0))
-                            check(false, $"class path endurance shot cost mismatch; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
+                            check(false, $"class path endurance shot cost mismatch; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
                         spent += cost;
                         if (fired)
                         {
                             accepted++;
+                            if (frame < 120)
+                                openingCasts++;
                             if (deploysArray)
                                 check(state.arrayDeploymentCooldown == 480,
                                     $"class path array starts its deployment cooldown; stage={stage}; weapon={weapon.Name}");
@@ -313,6 +319,9 @@ public partial class SummonAuditSystem
                     if (!moving && archiveOrb && frame == 16)
                         check(target.life == target.lifeMax, "native Archive Star Codex deals no damage before its orb arms");
 
+                    if (frame == 119)
+                        openingDamage = target.lifeMax - target.life;
+
                     state.PostUpdate();
                     regenerated += state.spiritualEnergy - beforeRecovery;
                 }
@@ -324,24 +333,33 @@ public partial class SummonAuditSystem
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
                         && actor.slotsMinions == ItemID.Sets.StaffMinionSlotsRequired[item.type]
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path summoning endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
+                        $"class path summoning endurance; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else if (usesArrows)
                     check(accepted == initialArrows && refused > 0 && actor.inventory[54].IsAir && spent == 0
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path arrow endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
+                        $"class path arrow endurance; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
                 else
-                    check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
+                    check(accepted > 0 && (fullEnergy || refused > 0) && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                        $"class path spirit endurance; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
-                int targetDamage = 10000 - target.life;
+                        $"class path spirit endurance; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; initial={initialEnergy}; accepted={accepted}; refused={refused}; openingCasts={openingCasts}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                if (weapon != null && !moving && !grouped)
+                {
+                    if (!fullEnergy)
+                        lowEnergyOpeningCasts[stage, path] = openingCasts;
+                    else
+                        check(openingCasts >= lowEnergyOpeningCasts[stage, path],
+                            $"class path full energy supports at least the same opening casts; stage={stage}; weapon={weapon.Name}; casts={openingCasts}; lowEnergyCasts={lowEnergyOpeningCasts[stage, path]}");
+                }
+
+                int targetDamage = target.lifeMax - target.life;
                 if (moving && !armored)
                     unarmoredMovingDamage[stage, path] = targetDamage;
                 if (armored)
                     check(targetDamage <= unarmoredMovingDamage[stage, path],
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (secondary != null)
                 {
                     int secondaryDamage = secondary.lifeMax - secondary.life;
