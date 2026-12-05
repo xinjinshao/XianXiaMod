@@ -170,6 +170,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<TalismanBat>(), windup: 120);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<HerbGardenVineSpirit>(), windup: 130);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<CelestialPuppet>(), windup: 130);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -255,6 +257,42 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is CelestialPuppet)
+            {
+                Vector2[] expectedMoves = { new(7, 0), new(0, -8), new(10, 0) };
+                int expectedBolts = 0;
+                for (int phase = 0; phase < expectedMoves.Length; phase++)
+                {
+                    enemy.velocity = Vector2.Zero;
+                    try
+                    {
+                        PlaceWall();
+                        enemy.localAI[0] = windup - 1;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && enemy.localAI[1] == phase
+                            && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
+                            "native stone wall cancels a prepared puppet move without advancing its phase: " + phase);
+                    }
+                    finally
+                    {
+                        RestoreWall();
+                    }
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == phase
+                        && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
+                        "native puppet waits a full windup after sight returns: " + phase);
+                    enemy.ModNPC.PostAI();
+                    if (phase == 1) expectedBolts++;
+                    check(enemy.localAI[0] == 0 && enemy.localAI[1] == (phase + 1) % expectedMoves.Length
+                        && Vector2.DistanceSquared(enemy.velocity, expectedMoves[phase]) < 0.000001f
+                        && NewBolts().Length == expectedBolts,
+                        "native puppet executes the preserved move and advances its rotation: " + phase);
+                }
+                Projectile[] puppetBolts = NewBolts();
+                check(puppetBolts.Length == 1 && puppetBolts[0].hostile && puppetBolts[0].velocity.X > 0,
+                    "native puppet rotation fires only the hostile aimed bolt from the jumping move");
+                return;
+            }
             if (enemy.ModNPC is HerbGardenVineSpirit)
             {
                 actor.Center = enemy.Center + new Vector2(200, 0);
