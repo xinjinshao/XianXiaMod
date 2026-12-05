@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第857轮核验 R20/R26。第856轮源码检查和三个 Windows 原生作业通过。面板状态回归确认重复读取相同条件时保留反馈，恢复选路资格时清除过时反馈，同时保持待处理请求编号与计时。相邻锁定和确认回归通过。本轮仅记录验收，真实客户端输入及画面仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491027777) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491027757)
+
 第856轮推进 R20/R26。选路面板检测到当前资格变化后清理旧确认反馈，避免恢复资格后仍显示先前拒绝；资格相同的重复刷新保留反馈，等待中的请求编号和计时仍由原流程管理。影响限于客户端状态。原生回归覆盖清理、重复读取和请求保留；内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，C# 回归待 Windows CI，客户端输入待实测。
 
 第855轮核验 R20/R26。第854轮源码检查和三个 Windows 原生作业通过。原生面板状态回归确认，世界选路锁定会清除等待请求、过时反馈及预览，拒绝迟到回复；同一路线重复通知不会再触发刷新，不同已选路线会刷新。相邻确认及物料回归通过。本轮仅记录验收，客户端滚动和双客户端同步仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490540547) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490540601)
