@@ -259,4 +259,40 @@ public partial class SummonAuditSystem
             Main.focusRecipe = previousFocusRecipe;
         }
     }
+
+    private static void AuditShimmerBatchEligibility(Action<bool, string> check)
+    {
+        int arrow = ModContent.ItemType<global::XianXia.Content.Items.Weapons.CinnabarTalismanArrow>();
+        int gel = ModContent.ItemType<SpiritGel>();
+        var recipe = Main.recipe.Take(Recipe.numRecipes)
+            .Single(candidate => !candidate.Disabled && candidate.createItem.type == arrow);
+        check(recipe.createItem.stack == 50 && ItemID.Sets.ShimmerTransformToItem[arrow] < 0,
+            "native cinnabar arrow fixture uses the fifty-arrow recipe rather than a direct transformation");
+        check(!Main.recipe.Take(Recipe.numRecipes).Any(candidate => !candidate.Disabled && candidate.createItem.type == gel),
+            "native gel fixture is a dropped material without a reverse crafting recipe");
+
+        var previousWorld = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        try
+        {
+            foreach (bool lateWorld in new[] { false, true })
+            {
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = lateWorld;
+                foreach (int count in new[] { 1, 49, 50, 51, 100 })
+                {
+                    var item = new Item(arrow, count);
+                    check(item.CanShimmer() == (count >= recipe.createItem.stack)
+                        && item.type == arrow && item.stack == count,
+                        $"native shimmer eligibility follows the recipe batch without consuming arrows: {lateWorld}/{count}");
+                }
+
+                var material = new Item(gel, 50);
+                check(!material.CanShimmer() && material.type == gel && material.stack == 50,
+                    $"native uncraftable gel has no shimmer path at either world stage: {lateWorld}");
+            }
+        }
+        finally
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousWorld;
+        }
+    }
 }
