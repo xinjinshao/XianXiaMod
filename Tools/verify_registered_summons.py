@@ -99,7 +99,7 @@ def generation_settings(size, seed):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
 
 
-def validate_generated_world(report, size, required=(), *, require_gold_supplies=False,
+def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
                              empty_world_generation_setting=None):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
@@ -133,6 +133,8 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
             or stone_count < gold_stone_count + chest_count - len(supplies)):
         raise ValueError("Chest spirit stone totals do not account for the reported supplies")
     counts = verify_all_structures(report, require_approaches=True)
+    if require_moonbone_connector and not any(entry.get("Connector") for entry in report["MoonboneTerraces"]):
+        raise ValueError("Required Moonbone terrace connector did not generate")
     if empty_world_generation_setting is not None:
         if report["WorldGenerationEnabled"] is not empty_world_generation_setting:
             raise ValueError("Running mod did not load the expected world generation setting")
@@ -198,6 +200,8 @@ def main():
     world_choice.add_argument("--vanilla-world", type=Path, help="Copy an existing unmodded .wld without a .twld companion")
     world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated world instead of copying an existing save")
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
+    parser.add_argument("--require-moonbone-connector", action="store_true",
+                        help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",
@@ -211,11 +215,13 @@ def main():
     args = parser.parse_args()
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
+    if args.require_moonbone_connector and not args.generate_world:
+        parser.error("--require-moonbone-connector requires --generate-world")
     if args.require_structure and not args.generate_world:
         parser.error("--require-structure requires --generate-world")
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
-    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies):
+    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies or args.require_moonbone_connector):
         parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
@@ -311,6 +317,7 @@ def main():
         generated = json.loads(world_report.read_text(encoding="utf-8"))
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
                                           require_gold_supplies=args.require_gold_supplies,
+                                          require_moonbone_connector=args.require_moonbone_connector,
                                           empty_world_generation_setting=empty_world_generation_setting)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         print(describe_gold_chest_budget(generated["GoldChestSupplies"]))

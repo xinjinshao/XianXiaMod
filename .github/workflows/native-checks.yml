@@ -86,6 +86,9 @@ jobs:
             $smallWorldWithoutWorkshopPath = $env:WORLD_SIZE -eq '1' -and $seed -eq 20261025
             if ($seed -ne 20261022 -and -not $smallWorldWithoutWorkshopPath) { $requiredStructures += 'FurnaceWorkshopPaths' }
             $structureArgs = foreach ($structure in $requiredStructures) { '--require-structure'; $structure }
+            if ($seed -eq 20261025 -and $env:WORLD_SIZE -in '2', '3') {
+              $structureArgs += '--require-moonbone-connector'
+            }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @structureArgs
             if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
           }

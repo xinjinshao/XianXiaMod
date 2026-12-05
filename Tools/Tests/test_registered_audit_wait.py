@@ -75,6 +75,26 @@ class AuditWaitTests(unittest.TestCase):
                 terrace["Connector"] = dict(connector, **{field: value})
                 world.verify_moonbone_terraces(report)
 
+    def test_generated_world_can_require_a_moonbone_connector(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=4200, Height=1200, Surface=250, GoldChestSupplies=[],
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
+                          dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
+                               Cells=count * height * 2)
+                          for name, (height, count) in world.EXPECTED.items()
+                      ])
+        terrace = dict(X=100, Y=100, Width=47, Height=23, BoneTiles=324, GeometryIntact=True,
+                       InteriorClear=True, Dry=True, BiomeActive=True, Connector=None)
+        report["MoonboneTerraces"] = [terrace]
+        self.assertEqual(runner.validate_generated_world(report, 1)["MoonboneTerraces"], 1)
+        with self.assertRaisesRegex(ValueError, "connector did not generate"):
+            runner.validate_generated_world(report, 1, require_moonbone_connector=True)
+        terrace["Connector"] = dict(X=147, Y=115, Width=8, Height=5, Supported=True, Dry=True, Clear=True)
+        self.assertEqual(runner.validate_generated_world(report, 1, require_moonbone_connector=True)["MoonboneTerraces"], 1)
+        with self.assertRaisesRegex(ValueError, "changed after reload"):
+            runner.validate_reload(report, {**report, "MoonboneTerraces": [{**terrace, "Connector": None}]}, 1)
+
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
