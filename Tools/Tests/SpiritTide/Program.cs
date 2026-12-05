@@ -18,7 +18,13 @@ var existingEnemy = new NPC();
 var existingHook = new SpiritTideEnemies();
 existingHook.OnSpawn(existingEnemy, new EntitySource_SpawnNPC());
 Main.bloodMoon = true;
+int beforePauseMessages = ChatHelper.Messages;
 system.PostUpdateWorld();
+system.PostUpdateWorld();
+Check(ChatHelper.Messages == beforePauseMessages + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.PausedByEvent"
+    && ChatHelper.LastArgs.Single() is Terraria.Localization.NetworkText pauseProgress
+    && pauseProgress.Key == "Mods.XianXia.SpiritTide.Progress" && pauseProgress.Args.SequenceEqual(new object[] { 1, 0, 12 }),
+    "The server announces the pause once with a localized progress argument.");
 var pausedPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(pausedPool, new());
 existingHook.OnKill(existingEnemy);
@@ -28,11 +34,17 @@ Check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 1 && SpiritTideSystem.
 Check(SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
     "The active guide reports that a conflicting event paused the tide.");
 Main.bloodMoon = false;
+system.PostUpdateWorld();
+system.PostUpdateWorld();
+Check(ChatHelper.Messages == beforePauseMessages + 2 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Resumed",
+    "The server announces the resumption once after the conflict clears.");
 hook.EditSpawnPool(pausedPool, new());
 Check(pausedPool.Count == 3 && !SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
     "Tide spawning and normal guidance resume when the conflict ends.");
 var boss = new NPC { boss = true };
 Main.npc = new[] { boss };
+system.PostUpdateWorld();
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.PausedByBoss", "An active boss uses the boss-specific pause announcement.");
 var bossPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(bossPool, new());
 Kill();
@@ -40,6 +52,7 @@ Check(SpiritTideSystem.Active && SpiritTideSystem.Kills == 0 && bossPool.Count =
     && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByBoss"),
     "A boss summoned mid-tide pauses progress and leaves normal spawns alone.");
 boss.active = false;
+system.PostUpdateWorld();
 hook.EditSpawnPool(bossPool, new());
 Check(SpiritTideSystem.CanProgress && bossPool.Count == 3, "An inactive boss does not block the tide from resuming.");
 Main.npc = Array.Empty<NPC>();

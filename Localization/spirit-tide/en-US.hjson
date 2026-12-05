@@ -14,6 +14,7 @@
         "ConflictingEvent": "The current moon event or invasion prevents Spirit Tide Night from starting.",
         "PausedByEvent": "{0} (paused by another event)",
         "PausedByBoss": "{0} (paused while a boss is active)",
+        "Resumed": "Spirit Tide has resumed. {0}",
         "BossPresent": "A boss is still active. Spirit Tide Night can only start at dusk with no active boss.",
         "NeedEligiblePlayer": "Spirit Tide Night needs at least one living player at {0} or higher.",
         "Guide": "In Hardmode, with at least one living player at {0} or higher, each dusk has a 1/{1} chance to start. Blood/Pumpkin/Frost Moons, invasions or a living boss prevent the start. Fight tide enemies on the surface outside towns: the three waves require {2}/{3}/{4} kills. Dawn ends an unfinished event. The final enemy of wave three drops {5}, Spirit Stones, herb seeds and Qi Recovery Pills."

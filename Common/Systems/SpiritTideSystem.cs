@@ -17,6 +17,7 @@ public class SpiritTideSystem : ModSystem
     public static int Kills { get; private set; }
     public static uint RunId { get; private set; }
     private bool wasDay, dirty;
+    private string announcedPause;
     private int syncTimer;
     private Rectangle? pendingReward;
     private int rewardRetryTimer;
@@ -27,13 +28,13 @@ public class SpiritTideSystem : ModSystem
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
     private static bool ConflictingEvent => Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0;
-    internal static bool CanProgress => Active && !Main.dayTime && !ConflictingEvent && !HasActiveBoss();
+    private static string PauseReason => ConflictingEvent ? "PausedByEvent" : HasActiveBoss() ? "PausedByBoss" : null;
+    internal static bool CanProgress => Active && !Main.dayTime && PauseReason == null;
     internal static string ProgressText()
     {
         string progress = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills);
-        if (Main.dayTime) return progress;
-        if (ConflictingEvent) return Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", progress);
-        return HasActiveBoss() ? Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByBoss", progress) : progress;
+        string pause = Main.dayTime ? null : PauseReason;
+        return pause == null ? progress : Language.GetTextValue("Mods.XianXia.SpiritTide." + pause, progress);
     }
     public static string GetGuidance()
     {
@@ -66,8 +67,8 @@ public class SpiritTideSystem : ModSystem
         return false;
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
-    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; }
-    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; }
+    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
+    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
     public override void SaveWorldData(TagCompound tag)
     {
         tag["spiritTideActive"]=Active; tag["spiritTideWave"]=Wave; tag["spiritTideKills"]=Kills;
@@ -81,6 +82,7 @@ public class SpiritTideSystem : ModSystem
     public override void LoadWorldData(TagCompound tag)
     {
         syncedRewardPending = false;
+        announcedPause = null;
         rewardRetryTimer = 0;
         Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
         if (Active) RunId = 1;
@@ -146,7 +148,26 @@ public class SpiritTideSystem : ModSystem
             Announce("DawnEnded", endedWave, endedKills, target);
             Sync();
         }
+        UpdatePauseAnnouncement();
         if(dirty&&++syncTimer>=30)Sync();
+    }
+
+    private void UpdatePauseAnnouncement()
+    {
+        if (!Active)
+        {
+            announcedPause = null;
+            return;
+        }
+
+        string pause = PauseReason;
+        if (pause == announcedPause) return;
+        announcedPause = pause;
+        const string progressKey = "Mods.XianXia.SpiritTide.Progress";
+        object progress = Main.netMode == NetmodeID.Server
+            ? NetworkText.FromKey(progressKey, Wave, Kills, RequiredKills)
+            : Language.GetTextValue(progressKey, Wave, Kills, RequiredKills);
+        Announce(pause ?? "Resumed", progress);
     }
     public static void RegisterKill(NPC npc)
     {
