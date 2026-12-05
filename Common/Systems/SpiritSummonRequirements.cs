@@ -25,7 +25,9 @@ public static class SpiritSummonRequirements
         string failure = GetFailure(player, item.Item.shoot, slots, worldReady);
         const string prefix = "Mods.XianXia.SpiritSummon.";
         string text;
-        if (failure.Length != 0)
+        if (failure == "SlotsFull")
+            text = Language.GetTextValue(prefix + failure, slots, System.Math.Max(0f, player.maxMinions - player.slotsMinions));
+        else if (failure.Length != 0)
             text = Language.GetTextValue(prefix + failure);
         else
         {

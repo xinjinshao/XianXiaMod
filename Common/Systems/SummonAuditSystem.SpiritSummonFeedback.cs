@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 13)) {
+            foreach (int scenario in Enumerable.Range(0, 15)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
@@ -55,6 +55,8 @@ public partial class SummonAuditSystem
                         Main.projectile[0].type = item.shoot;
                         expected = scenario == 11 ? "AlreadySummoned" : "SlotsFull";
                         break;
+                    case 13: actor.slotsMinions = 1.5f; expected = "SlotsFull"; break;
+                    case 14: actor.slotsMinions = 3f; expected = "SlotsFull"; break;
                 }
                 int manaBefore = actor.statMana;
                 var before = actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot();
@@ -62,7 +64,10 @@ public partial class SummonAuditSystem
                     "native six-spirit item eligibility follows shared actual requirements: " + item.ModItem.Name + "/" + clientMode + "/" + scenario);
                 var tips = new System.Collections.Generic.List<TooltipLine>(); item.ModItem.ModifyTooltips(tips);
                 string key = "Mods.XianXia.SpiritSummon." + (expected.Length == 0 ? (scenario == 9 ? "ManaShortage" : "Ready") : expected);
-                string text = Terraria.Localization.Language.GetTextValue(key, manaBefore, actor.GetManaCost(item));
+                string text = expected == "SlotsFull"
+                    ? Terraria.Localization.Language.GetTextValue(key,
+                        type == ModContent.ItemType<ArchivedImmortalSoulContract>() ? 2f : 1f, scenario == 13 ? 0.5f : 0f)
+                    : Terraria.Localization.Language.GetTextValue(key, manaBefore, actor.GetManaCost(item));
                 check(text != key && tips.Single(tip => tip.Name == "SpiritSummonRequirement").Text == text,
                     "native six-spirit tooltip resolves actual local eligibility reason");
                 check(actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot().Equals(before)
