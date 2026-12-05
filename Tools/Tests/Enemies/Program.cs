@@ -104,12 +104,42 @@ eclipse.NPC.localAI[0]=100;eclipse.NPC.localAI[1]=100;Main.player[0].dead=true;e
 Main.netMode=NetmodeID.MultiplayerClient;eclipse.NPC.localAI[0]=134;eclipse.NPC.localAI[1]=181;eclipse.NPC.life=1;float vx=eclipse.NPC.velocity.X;int projectiles=Projectile.Spawns;eclipse.PostAI();Check(eclipse.NPC.velocity.X==vx&&eclipse.NPC.localAI[0]==134&&eclipse.NPC.localAI[1]==181&&Projectile.Spawns==projectiles,"Client never executes retreat or shot timers");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);eclipse.NPC.life=eclipse.NPC.lifeMax;eclipse.NPC.localAI[0]=30;eclipse.NPC.netUpdate=false;eclipse.PostAI();Check(eclipse.NPC.velocity.X<vx&&eclipse.NPC.netUpdate,"Server proximity avoidance periodically synchronizes movement");
 Main.player[0].Center = new(500, 0);
+eclipse.NPC.localAI[0] = 104;
+eclipse.NPC.netUpdate = false;
+eclipse.PostAI();
+Check(eclipse.NPC.netUpdate, "The firing warning requests sync when thirty ticks remain.");
+var eclipseObserver = new StarEclipsedCultivator();
+void CopyEclipseWarning()
+{
+    using var phase = new MemoryStream();
+    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) eclipse.SendExtraAI(writer);
+    phase.Position = 0;
+    using var reader = new BinaryReader(phase);
+    eclipseObserver.ReceiveExtraAI(reader);
+}
+CopyEclipseWarning();
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+int eclipseDust = Dust.Calls;
+eclipseObserver.PostAI();
+Check(Dust.Calls == eclipseDust + 1, "The observer renders the synchronized firing warning.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
 eclipse.NPC.localAI[0] = 134;
+eclipse.NPC.netUpdate = false;
 Collision.LineBlocked = true;
 beforeSpawns = Projectile.Spawns;
 eclipse.PostAI();
-Check(eclipse.NPC.localAI[0] == 0 && Projectile.Spawns == beforeSpawns,
+Check(eclipse.NPC.localAI[0] == 0 && Projectile.Spawns == beforeSpawns && eclipse.NPC.netUpdate,
     "An obstructed target cancels the nearly completed Star Eclipsed Cultivator shot.");
+CopyEclipseWarning();
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+for (int frame = 0; frame < 30; frame++) eclipseObserver.PostAI();
+Check(Dust.Calls == eclipseDust + 1 && Projectile.Spawns == beforeSpawns,
+    "The receiving client stops rendering a cancelled firing warning and never creates a bolt.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
 Check(Projectile.Spawns == beforeSpawns, "Restoring sight requires a fresh full shot windup.");

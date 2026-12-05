@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -17,6 +18,9 @@ namespace XianXia.Content.NPCs.Enemies;
 public class StarEclipsedCultivator : ModNPC
 
 {
+    private const int ShotInterval = 135;
+    private const int WarningDuration = 30;
+    private int shotWarning;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -79,10 +83,16 @@ public class StarEclipsedCultivator : ModNPC
 
     public override void PostAI()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawShotWarning();
+            if (shotWarning > 0) shotWarning--;
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            SetShotWarning(0);
             return;
         }
         Vector2 away = (NPC.Center - target.Center).SafeNormalize(Vector2.Zero);
@@ -105,14 +115,42 @@ public class StarEclipsedCultivator : ModNPC
         if (!canSeeTarget)
         {
             NPC.localAI[0] = 0f;
+            SetShotWarning(0);
             return;
         }
-        if (++NPC.localAI[0] < 135f) return;
+        if (++NPC.localAI[0] < ShotInterval)
+        {
+            int remaining = ShotInterval - (int)NPC.localAI[0];
+            SetShotWarning(remaining <= WarningDuration ? remaining : 0);
+            DrawShotWarning();
+            return;
+        }
         NPC.localAI[0] = 0f;
+        SetShotWarning(0);
         Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7.5f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
             Math.Max(1, NPC.damage / 3), 1f);
+    }
+
+    private void SetShotWarning(int remaining)
+    {
+        if ((remaining > 0) != (shotWarning > 0)) NPC.netUpdate = true;
+        shotWarning = remaining;
+    }
+
+    private void DrawShotWarning()
+    {
+        if (!Main.dedServ && shotWarning > 0 && shotWarning % 5 == 0)
+            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+    }
+
+    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)shotWarning);
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        byte remaining = reader.ReadByte();
+        if (remaining <= WarningDuration) shotWarning = remaining;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)
