@@ -170,9 +170,9 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
-            for (int path = 0; path < 3; path++)
+            for (int path = 0; path < 4; path++)
             {
-                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0,
+                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = 1,
                     Center = new Vector2((x + 2) * 16, (y + 3) * 16) };
                 Main.player[0] = actor;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1125);
@@ -191,15 +191,28 @@ public partial class SummonAuditSystem
                 state.spiritualEnergy = initialEnergy;
                 Item item = new(ClassPathManual.Candidate(0, path));
                 actor.inventory[0] = item;
-                var weapon = (CultivationWeaponItem)item.ModItem;
+                var weapon = item.ModItem as CultivationWeaponItem;
                 var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
-                int paidCost = state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
+                int paidCost = weapon == null ? 0 : state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
                 int cadence = CombinedHooks.TotalUseTime(item.useTime, actor, item);
-                check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
+                int manaCost = 0;
+                if (weapon == null)
+                {
+                    manaCost = actor.GetManaCost(item);
+                    actor.statMana = manaCost;
+                    check(manaCost > 0 && item.ModItem.CanUseItem(actor) && actor.CheckMana(item, pay: true, blockQuickMana: true),
+                        "native starter summon pays its adjusted mana cost at exact capacity");
+                    item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, actor.GetWeaponDamage(item), item.knockBack);
+                    check(actor.HasBuff(item.buffType) && !item.ModItem.CanUseItem(actor),
+                        "native starter summon starts its buff and refuses another instance");
+                    actor.ownedProjectileCounts[item.shoot] = 1;
+                }
+                else
+                    check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
-                    if (frame % cadence == 0)
+                    if (weapon != null && frame % cadence == 0)
                     {
                         int beforeShot = state.spiritualEnergy;
                         bool fired = weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
@@ -208,6 +221,8 @@ public partial class SummonAuditSystem
                         if (fired) accepted++;
                         else refused++;
                     }
+                    if (weapon == null)
+                        actor.UpdateBuffs(actor.whoAmI);
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
                     foreach (Projectile shot in Main.ActiveProjectiles)
@@ -219,12 +234,21 @@ public partial class SummonAuditSystem
                     regenerated += state.spiritualEnergy - beforeRecovery;
                 }
 
-                check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
-                    && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                    $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                if (weapon == null)
+                {
+                    int activeSpirits = Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI
+                        && shot.type == item.shoot && !existing.Contains(shot));
+                    check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
+                        && state.spiritualEnergy == initialEnergy + regenerated,
+                        $"starter summoning endurance; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; regenerated={regenerated}");
+                }
+                else
+                    check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
+                        && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
+                        $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int directDamage = 10000 - target.life;
                 check(target.active && directDamage > 0,
-                    FormattableString.Invariant($"starter fixed target damage; weapon={weapon.Name}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
             }
