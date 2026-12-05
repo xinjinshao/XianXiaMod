@@ -53,7 +53,7 @@ public partial class SummonAuditSystem
                     spirit.AI();
                     check(projectile.ai[1] == 18 && projectile.friendly && spirit.CanHitNPC(target) == null,
                         "native celestial puppet enables contact on the first dash frame");
-                    AuditPuppetDashDamage(check, projectile, spirit, target);
+                    AuditPuppetDashDamage(check, projectile, spirit, target, owner, buff);
                     check(projectile.ai[1] == 0 && !projectile.friendly && spirit.CanHitNPC(target) is false,
                         "native celestial puppet clears contact on the frame its dash expires");
                     Main.myPlayer = Main.maxPlayers;
@@ -73,7 +73,7 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.player[0], previous) && Main.myPlayer == local, "native companion audit restores owner and local-player context");
     }
 
-    private static void AuditPuppetDashDamage(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, NPC target)
+    private static void AuditPuppetDashDamage(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, NPC target, Player owner, int buff)
     {
         int slot = Enumerable.Range(0, Main.maxNPCs).First(index => !Main.npc[index].active);
         int secondSlot = Enumerable.Range(0, Main.maxNPCs).First(index => index != slot && !Main.npc[index].active);
@@ -117,6 +117,17 @@ public partial class SummonAuditSystem
             Array.Clear(target.immune);
             Array.Clear(secondTarget.immune);
             Array.Clear(projectile.localNPCImmunity);
+            owner.ClearBuff(buff);
+            projectile.Damage();
+            check(projectile.friendly && projectile.ai[1] > 0 && target.life == lifeAfterDashHit && secondTarget.life == secondLifeAfterDashHit,
+                "native buff removal blocks both dash hits before the companion updates");
+            owner.AddBuff(buff, 18000);
+            owner.dead = true;
+            projectile.Damage();
+            check(projectile.friendly && projectile.ai[1] > 0 && target.life == lifeAfterDashHit && secondTarget.life == secondLifeAfterDashHit,
+                "native owner death blocks both dash hits before the companion updates");
+            owner.dead = false;
+
             projectile.ai[1] = 1;
             spirit.AI();
             projectile.Damage();
