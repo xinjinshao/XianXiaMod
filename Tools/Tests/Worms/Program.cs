@@ -68,4 +68,27 @@ foreach (int mode in new[] { 0, NetmodeID.MultiplayerClient, NetmodeID.Server })
         && NetMessage.Calls == (mode == NetmodeID.Server ? 1 : 0),
         "Detached tail is harmless on clients and removed immediately by authority");
 }
+head = Setup();
+Check(SegmentedWormAI.TrySpawnChain(head, 11, 12, 3), "Client packet-order chain created");
+NPC delayedAncestor = Main.npc[1];
+NPC delayedTail = Main.npc[4];
+byte[] ancestorIdentity = Save(delayedAncestor.ModNPC);
+Save(delayedTail.ModNPC);
+Main.netMode = NetmodeID.MultiplayerClient;
+Read(delayedAncestor.ModNPC, new byte[24]);
+int delayedCooldown = 0;
+Check(!delayedTail.ModNPC.CanHitPlayer(Main.player[0], ref delayedCooldown)
+    && delayedTail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == false,
+    "Active but unidentified upstream segment blocks both tail contact and shared-health hits");
+SegmentedWormAI.FollowPreviousSegment(delayedTail, 16, 0, 0, 0, 10);
+Check(delayedTail.active && delayedTail.damage == 0 && NetMessage.Calls == 0,
+    "The client keeps an out-of-order tail harmless without requesting deletion");
+var wrongAncestorIdentity = (byte[])ancestorIdentity.Clone();
+BitConverter.GetBytes(BitConverter.ToInt64(ancestorIdentity) + 1).CopyTo(wrongAncestorIdentity, 0);
+Read(delayedAncestor.ModNPC, wrongAncestorIdentity);
+Check(!SegmentedWormAI.HasValidLinks(delayedTail, out _), "An upstream packet for a different instance cannot complete the chain");
+Read(delayedAncestor.ModNPC, ancestorIdentity);
+Check(delayedTail.ModNPC.CanHitPlayer(Main.player[0], ref delayedCooldown)
+    && delayedTail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null,
+    "The original upstream identity restores contact and shared-health eligibility on the same tail");
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");

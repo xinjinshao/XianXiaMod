@@ -584,6 +584,22 @@ public partial class SummonAuditSystem : ModSystem
                     tail.ModNPC.AI();
                     Check(tail.active && tail.damage == 0, "registered detached client tail waits without damage");
                     ancestor.active = true;
+                    byte[] ancestorWire;
+                    using (var stream = new MemoryStream())
+                    using (var writer = new BinaryWriter(stream))
+                    {
+                        ancestor.ModNPC.SendExtraAI(writer);
+                        ancestorWire = stream.ToArray();
+                    }
+                    void ReadAncestorIdentity(byte[] payload)
+                    {
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        ancestor.ModNPC.ReceiveExtraAI(reader);
+                    }
+                    ReadAncestorIdentity(new byte[ancestorWire.Length]);
+                    Check(tail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == false,
+                        "registered tail stays harmless when an active upstream replica has no identity yet");
+                    ReadAncestorIdentity(ancestorWire);
                     Check(tail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null, "registered tail recovers when the original ancestor becomes available");
                     ancestor.active = false;
                     Main.netMode = previousMode;
