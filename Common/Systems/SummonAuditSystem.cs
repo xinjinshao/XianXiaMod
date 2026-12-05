@@ -547,7 +547,56 @@ public partial class SummonAuditSystem : ModSystem
                 else{minionHead.ai[3]=900;Check(!minionHead.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered minion observes expiry before AI");minionHead.ai[3]=0;Check(!minionHead.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered expired minion rejects old age state");}
                 int[] minionKillCount=(int[])NPC.killCount.Clone();int minionFatal=minionHead.StrikeNPC(new NPC.HitInfo{Damage=minionHead.life+100,HitDirection=1},noPlayerInteraction:true);Check(minionFatal>0&&!minionHead.active&&NPC.killCount.SequenceEqual(minionKillCount)&&!Main.item.Any(item=>item?.active==true&&!previousItems.Contains(item)),"registered invalid minion native fatal strike has no rewards");minionParent.active=false;
             }
-            foreach(var rewardWormTypes in new[]{(ModContent.NPCType<SpiritVeinWyrm>(),ModContent.NPCType<SpiritVeinWyrmBody>(),ModContent.NPCType<SpiritVeinWyrmTail>()),(ModContent.NPCType<ThunderMarshJiao>(),ModContent.NPCType<ThunderMarshJiaoBody>(),ModContent.NPCType<ThunderMarshJiaoTail>())}) {
+            var wormTypes = new[]
+            {
+                (ModContent.NPCType<SpiritVeinWyrm>(), ModContent.NPCType<SpiritVeinWyrmBody>(), ModContent.NPCType<SpiritVeinWyrmTail>()),
+                (ModContent.NPCType<ThunderMarshJiao>(), ModContent.NPCType<ThunderMarshJiaoBody>(), ModContent.NPCType<ThunderMarshJiaoTail>()),
+                (ModContent.NPCType<ShatteredJadeWyrmMinion>(), ModContent.NPCType<ShatteredJadeWyrmMinionBody>(), ModContent.NPCType<ShatteredJadeWyrmMinionTail>()),
+            };
+            foreach (var (headType, bodyType, tailType) in wormTypes)
+            {
+                var beforeChain = Main.npc.Where(npc => npc.active).ToHashSet();
+                int previousMode = Main.netMode;
+                try
+                {
+                    IEntitySource chainSource = new EntitySource_Misc("XianXiaWormAncestorAudit");
+                    if (headType == ModContent.NPCType<ShatteredJadeWyrmMinion>())
+                    {
+                        int parentSlot = NPC.NewNPC(chainSource, x, y + 48, ModContent.NPCType<SpiritVeinWyrm>());
+                        Check(parentSlot >= 0 && parentSlot < Main.maxNPCs, "registered audit minion parent created");
+                        NPC parent = Main.npc[parentSlot];
+                        parent.target = 0;
+                        chainSource = parent.GetSource_FromAI();
+                    }
+                    int wormSlot = NPC.NewNPC(chainSource, x, y + 48, headType);
+                    Check(wormSlot >= 0 && wormSlot < Main.maxNPCs, "registered ancestor audit head created");
+                    NPC wormHead = Main.npc[wormSlot];
+                    wormHead.target = 0;
+                    Check(SegmentedWormAI.TrySpawnChain(wormHead, bodyType, tailType, 2), "registered ancestor audit chain created");
+                    NPC tail = Main.npc.Single(npc => npc.active && npc.type == tailType && npc.realLife == wormSlot);
+                    NPC previous = Main.npc[(int)tail.ai[0]];
+                    NPC ancestor = Main.npc[(int)previous.ai[0]];
+                    Check(tail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null, "complete registered tail shares head health");
+                    ancestor.active = false;
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Check(previous.active && !tail.ModNPC.CanHitPlayer(Main.player[0], ref cooldownSlot)
+                        && tail.ModNPC.CanBeHitByProjectile(new Projectile()) == false, "registered tail rejects hits before its predecessor updates");
+                    tail.ModNPC.AI();
+                    Check(tail.active && tail.damage == 0, "registered detached client tail waits without damage");
+                    ancestor.active = true;
+                    Check(tail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null, "registered tail recovers when the original ancestor becomes available");
+                    ancestor.active = false;
+                    Main.netMode = previousMode;
+                    tail.ModNPC.AI();
+                    Check(!tail.active && previous.active && wormHead.active, "registered authority removes detached tail before immediate predecessor updates");
+                }
+                finally
+                {
+                    Main.netMode = previousMode;
+                    foreach (NPC npc in Main.npc.Where(npc => npc.active && !beforeChain.Contains(npc))) npc.active = false;
+                }
+            }
+            foreach(var rewardWormTypes in wormTypes.Take(2)) {
                 int rewardWormIndex=NPC.NewNPC(new EntitySource_Misc("XianXiaWormRewardAudit"),x,y+48,rewardWormTypes.Item1);Check(rewardWormIndex>=0&&rewardWormIndex<Main.maxNPCs,"registered reward-test worm head created");NPC rewardWormHead=Main.npc[rewardWormIndex];owned.Add(rewardWormHead);rewardWormHead.target=0;var beforeRewardWorm=Main.npc.Where(npc=>npc.active).ToHashSet();
                 try{Check(SegmentedWormAI.TrySpawnChain(rewardWormHead,rewardWormTypes.Item2,rewardWormTypes.Item3,2),"registered reward-test worm chain created");}finally{owned.AddRange(Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)&&!owned.Contains(npc)));}
                 NPC[] rewardSegments=Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)).ToArray();Check(rewardSegments.Length==3&&rewardWormHead.ModNPC.PreKill()&&rewardSegments.All(npc=>!npc.ModNPC.PreKill()),"registered worm reward path belongs only to head");
