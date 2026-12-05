@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1039轮核验 R11。第1038轮源码检查（含 BossAdds）及三个 Windows 原生作业均通过。药王残影在锚点不变的亚像素位移后继续预警，锚点变化时取消召唤；恢复后重新预警仍可召齐三只藤灵。相邻地形、配额、来源和目标替换回归通过。本轮仅记录验收，真实客户端预警显示及四职业实战待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47539069021) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47539069101)
+
 第1038轮推进 R11。药王残影的藤灵出生框和候选搜索统一采用整数出生锚点及48×48体宽。预警开始后如果位移改变锚点，则取消召唤、进入恢复且保留配额；相同锚点内的亚像素移动不会取消。仅影响药王召唤，不修改生成网络字段。新增 BossAdds 位移、中止及恢复重试回归，并保留地形、配额和目标替换检查。内容校验、57项本地工具测试及差异检查通过；C# 待 CI，实际画面与四职业实战待验收。
 
 第1037轮核验 R11。第1036轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。无相剑魄预警期间跨阶段并移动目标后，仍绘制原双侧危险行，在完整45帧后按原中心、行数与速度释放八枚剑弹。相邻横纵轮换、恢复和目标替换回归通过。本轮仅记录验收，真实客户端的预警画面与四职业实战待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47538310985) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47538310999)
