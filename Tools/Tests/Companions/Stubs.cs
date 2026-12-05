@@ -3,6 +3,7 @@ namespace Microsoft.Xna.Framework {
  public record struct Vector2(float X,float Y) {
   public static Vector2 Zero=>new(0,0); public static Vector2 UnitY=>new(0,1); public Vector2 RotatedBy(double angle)=>new((float)(X*Math.Cos(angle)-Y*Math.Sin(angle)),(float)(X*Math.Sin(angle)+Y*Math.Cos(angle))); public float ToRotation()=>MathF.Atan2(Y,X);
   public float LengthSquared()=>X*X+Y*Y;
+  public float Length()=>MathF.Sqrt(LengthSquared());
   public Vector2 SafeNormalize(Vector2 fallback)=>LengthSquared()>0?this/MathF.Sqrt(LengthSquared()):fallback;
   public static float DistanceSquared(Vector2 a,Vector2 b)=>(a-b).LengthSquared();
   public static Vector2 operator +(Vector2 a,Vector2 b)=>new(a.X+b.X,a.Y+b.Y);

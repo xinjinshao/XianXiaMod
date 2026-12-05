@@ -106,6 +106,22 @@ Setup();var larva=new XianXia.Content.Projectiles.StarAbyssSpirit();larva.SetDef
 for(int i=0;i<59;i++)larva.AI();Check(!Game.ActiveProjectiles.Any()&&!larva.Projectile.friendly,"Star spirit waits one second and never deals contact damage");
 larva.Projectile.damage=72;larva.AI();Check(Game.ActiveProjectiles.Count()==1&&Game.projectile[0].type==5&&Game.projectile[0].damage==72,"Star spirit fires one owner-authoritative summon bolt using scaled damage");
 Check(larva.Projectile.velocity.X>0,"Ranged spirit approaches a position offset from its target");
+foreach (var (verticalSpeed, expectedLead) in new[] { (1f, 300f / 9f), (20f, 48f), (float.NaN, 0f) })
+{
+    Setup();
+    larva = new StarAbyssSpirit();
+    larva.SetDefaults();
+    larva.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
+    larva.Projectile.ai[0] = 59;
+    Game.npc[0].active = true;
+    Game.npc[0].Center = new(300, 0);
+    Game.npc[0].velocity = new(0, verticalSpeed);
+    larva.AI();
+    var velocity = Game.ActiveProjectiles.Single().velocity;
+    Check(MathF.Abs(velocity.Length() - 9f) < 0.001f
+        && MathF.Abs(velocity.Y / velocity.X * 300f - expectedLead) < 0.001f,
+        $"Star spirit keeps its bolt speed and applies the expected lead for target speed {verticalSpeed}");
+}
 Setup();Game.myPlayer=255;larva=new();larva.SetDefaults();larva.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.npc[0].active=true;Game.npc[0].Center=new(300,0);for(int i=0;i<120;i++)larva.AI();Check(!Game.ActiveProjectiles.Any(),"Server never repeats star spirit shots");
 Setup();larva=new();larva.SetDefaults();larva.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.npc[0].active=true;Collision.Visible=false;for(int i=0;i<120;i++)larva.AI();Check(!Game.ActiveProjectiles.Any(),"Star spirit cannot fire through walls");
 Setup();larva=new();larva.SetDefaults();larva.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.player[0].Buff=false;larva.AI();Check(!larva.Projectile.active,"Canceling star buff ends its minion");
