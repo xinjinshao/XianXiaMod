@@ -446,13 +446,41 @@ public partial class SummonAuditSystem
                 check(crafted.Contains(use) && !crafted.Contains(nearby)
                     && actor.inventory.Skip(10).Take(3).All(item => item.IsAir),
                     "native crafting consumes the displayed materials and switches the ledger to the crafted pill");
-                actor.inventory[pillSlot].TurnToAir();
+                Item craftedPill = actor.inventory[pillSlot];
+                actor.inventory[pillSlot] = new Item();
                 for (int dx = 0; dx < width; dx++)
                     for (int dy = 0; dy < height; dy++)
                         Main.tile[x + dx, y - dy].ClearEverything();
                 actor.AdjTiles();
                 check(!actor.adjTile[tileType] && SectLedger.GetPreparation(actor) == before,
                     "native removing the station restores crafting preparation after the engine scan");
+                actor.inventory[pillSlot] = craftedPill;
+                actor.selectedItem = pillSlot;
+                var target = stage + 1;
+                if (target == CultivationStage.Foundation)
+                {
+                    const string trial = "tribulation_cloud_avatar";
+                    bool trialWasCleared = DownedBossSystem.DownedBosses.Remove(trial);
+                    try
+                    {
+                        var beforeRejection = state.CaptureSnapshot();
+                        check(!CombinedHooks.CanUseItem(actor, craftedPill)
+                            && state.CaptureSnapshot() == beforeRejection && craftedPill.stack == 1,
+                            "native crafted Foundation Pill cannot be used before the cloud avatar trial");
+                    }
+                    finally
+                    {
+                        if (trialWasCleared)
+                            DownedBossSystem.DownedBosses.Add(trial);
+                    }
+                }
+                check(CombinedHooks.CanUseItem(actor, craftedPill) && ItemLoader.UseItem(craftedPill, actor) is true
+                    && state.cultivationStage == target,
+                    "native item hook advances cultivation with the same pill produced at the placed station");
+                if (target == CultivationStage.Foundation)
+                    check(state.tribulationTimer > 0 && SectLedger.GetNextGuidance(actor).Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value),
+                        "native Foundation breakthrough immediately changes the ledger to the active tribulation");
+                craftedPill.TurnToAir();
             }
         }
         finally
