@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -254,6 +255,7 @@ public partial class SummonAuditSystem
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
+                AuditPlacedAlchemyStationGuidance(check, ledger);
                 AuditCarriedLateBreakthroughItems(check, ledger);
                 AuditCarriedRetryToken(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
@@ -379,6 +381,69 @@ public partial class SummonAuditSystem
             && foundation.Contains(cauldronRecipe) && !carried.Contains(cauldronRecipe)
             && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
             "native preparation prioritizes a carried pill without consuming it or updating progression");
+    }
+
+    private static void AuditPlacedAlchemyStationGuidance(Action<bool, string> check, SectLedger ledger)
+    {
+        int x = Main.maxTilesX / 2;
+        const int y = 30;
+        var original = new AuditTileSnapshot[11, 7];
+        for (int dx = 0; dx < 11; dx++)
+            for (int dy = 0; dy < 7; dy++)
+                original[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 5, y + dy - 4]);
+
+        int oldMode = Main.netMode, oldLocal = Main.myPlayer;
+        Player oldPlayer = Main.player[0];
+        var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.player[0] = actor;
+            foreach (var (stage, station, width, height) in new[]
+            {
+                (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), 3, 3),
+                (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), 2, 2)
+            })
+            {
+                for (int dx = -5; dx <= 5; dx++)
+                    for (int dy = -4; dy <= 2; dy++)
+                        Main.tile[x + dx, y + dy].ClearEverything();
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    Tile ground = Main.tile[x + dx, y + 1];
+                    ground.HasTile = true;
+                    ground.TileType = TileID.Stone;
+                }
+
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.cultivationStage = stage;
+                int tileType = new Item(station).createTile;
+                actor.AdjTiles();
+                string before = SectLedger.GetPreparation(actor);
+                check(!actor.adjTile[tileType], "native cleared site has no relevant alchemy station");
+                WorldGen.PlaceObject(x, y, tileType);
+                actor.AdjTiles();
+                string nearby = ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(Lang.GetItemNameValue(station));
+                check(actor.adjTile[tileType] && SectLedger.GetPreparation(actor).Contains(nearby),
+                    "native placed alchemy station activates nearby guidance through the engine scan");
+                for (int dx = 0; dx < width; dx++)
+                    for (int dy = 0; dy < height; dy++)
+                        Main.tile[x + dx, y - dy].ClearEverything();
+                actor.AdjTiles();
+                check(!actor.adjTile[tileType] && SectLedger.GetPreparation(actor) == before,
+                    "native removing the station restores crafting preparation after the engine scan");
+            }
+        }
+        finally
+        {
+            for (int dx = 0; dx < 11; dx++)
+                for (int dy = 0; dy < 7; dy++)
+                    original[dx, dy].Restore(Main.tile[x + dx - 5, y + dy - 4]);
+            Main.player[0] = oldPlayer;
+            Main.myPlayer = oldLocal;
+            Main.netMode = oldMode;
+        }
     }
 
     private static void AuditCarriedLateBreakthroughItems(Action<bool, string> check, SectLedger ledger)
