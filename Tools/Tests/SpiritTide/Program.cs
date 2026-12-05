@@ -14,6 +14,23 @@ Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Started" && ChatHelper.Last
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
 var protectedPool=new Dictionary<int,float>{{0,1}};hook.EditSpawnPool(protectedPool,new NPCSpawnInfo{PlayerInTown=true});Check(protectedPool.ContainsKey(0),"Town spawn pool preserved");
 void Kill(){var n=new NPC();var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);h.OnKill(n);}
+var existingEnemy = new NPC();
+var existingHook = new SpiritTideEnemies();
+existingHook.OnSpawn(existingEnemy, new EntitySource_SpawnNPC());
+Main.bloodMoon = true;
+system.PostUpdateWorld();
+var pausedPool = new Dictionary<int, float> { [0] = 1 };
+hook.EditSpawnPool(pausedPool, new());
+existingHook.OnKill(existingEnemy);
+Kill();
+Check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 1 && SpiritTideSystem.Kills == 0
+    && pausedPool.Count == 1 && pausedPool.ContainsKey(0), "A mid-tide conflict preserves progress and yields the spawn pool.");
+Check(SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
+    "The active guide reports that a conflicting event paused the tide.");
+Main.bloodMoon = false;
+hook.EditSpawnPool(pausedPool, new());
+Check(pausedPool.Count == 3 && !SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
+    "Tide spawning and normal guidance resume when the conflict ends.");
 var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defDamage==13&&boosted.defense==3&&boosted.netUpdate,"Wave one updates both current and default damage");
 boosted.damage = 0; // Temporary AI state must not lower the next replica's default damage.
 using(var memory=new MemoryStream()) {

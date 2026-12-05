@@ -23,12 +23,12 @@ public class SpiritTideEnemies : GlobalNPC
     }
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
-        if(!SpiritTideSystem.Active||Main.dayTime||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
+        if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
-        if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.Active||Main.dayTime
+        if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
             ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue
             ||(npc.type!=Slime&&npc.type!=Worm&&npc.type!=Bat))return;
         tideEnemy=true; tideRun=SpiritTideSystem.RunId;

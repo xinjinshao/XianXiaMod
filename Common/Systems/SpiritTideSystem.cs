@@ -26,10 +26,18 @@ public class SpiritTideSystem : ModSystem
     public const int StartChance = 8;
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
+    private static bool ConflictingEvent => Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0;
+    internal static bool CanProgress => Active && !Main.dayTime && !ConflictingEvent;
+    internal static string ProgressText()
+    {
+        string progress = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills);
+        return !Main.dayTime && ConflictingEvent
+            ? Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", progress) : progress;
+    }
     public static string GetGuidance()
     {
         bool pending = ModContent.GetInstance<SpiritTideSystem>().HasPendingReward;
-        string status = Active ? Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills)
+        string status = Active ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
@@ -42,7 +50,7 @@ public class SpiritTideSystem : ModSystem
     private static string StartBlocker(bool checkActors)
     {
         if (!Main.hardMode) return "NeedHardmode";
-        if (Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0) return "ConflictingEvent";
+        if (ConflictingEvent) return "ConflictingEvent";
         if (!checkActors) return null;
         foreach (var npc in Main.ActiveNPCs)
             if (npc.boss) return "BossPresent";
@@ -136,7 +144,7 @@ public class SpiritTideSystem : ModSystem
     }
     public static void RegisterKill(NPC npc)
     {
-        if(!Active||Main.netMode==NetmodeID.MultiplayerClient||Main.dayTime)return;
+        if (!CanProgress || Main.netMode == NetmodeID.MultiplayerClient) return;
         var system=ModContent.GetInstance<SpiritTideSystem>();
         if(++Kills>=RequiredKills)
         {
