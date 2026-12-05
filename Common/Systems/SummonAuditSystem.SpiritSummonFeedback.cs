@@ -6,6 +6,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -71,6 +72,21 @@ public partial class SummonAuditSystem
                     actor.statMana = manaBefore;
                     check(!item.ModItem.CanUseItem(actor) && actor.statMana == manaBefore,
                         "native duplicate companion is rejected before another mana charge");
+
+                    var spirit = (SmallArtifactSpirit)spawned[0].ModProjectile;
+                    check(spirit.CanAct, "native summoned companion can act while its matching buff is active");
+                    actor.ClearBuff(item.buffType);
+                    check(!spirit.CanAct, "native canceling the buff stops companion actions before the next AI update");
+                    spirit.AI();
+                    check(!spawned[0].active && !actor.HasBuff(item.buffType) && item.ModItem.CanUseItem(actor),
+                        "native owner AI removes the dismissed companion and allows summoning the same type again");
+
+                    check(actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == 0,
+                        "native replacement summon pays the adjusted mana cost once");
+                    item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
+                    check(Main.projectile.Take(Main.maxProjectiles).Count(shot => shot.active && shot.owner == actor.whoAmI
+                        && shot.type == item.shoot) == 1 && actor.HasBuff(item.buffType) && item.stack == 1,
+                        "native replacement restores one owned companion and its buff");
                 }
             }
         } finally {
