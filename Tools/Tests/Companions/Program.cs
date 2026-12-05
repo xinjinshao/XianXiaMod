@@ -144,6 +144,30 @@ for(int i=0;i<17;i++)puppet.AI();Check(!puppet.Projectile.friendly&&puppet.Proje
 puppet.Projectile.ai[1]=10;Game.npc[0].active=false;puppet.AI();Check(!puppet.Projectile.friendly&&puppet.Projectile.ai[1]==0,"Puppet abandons a dash when its target disappears");
 Setup();Game.myPlayer=255;puppet=new();puppet.SetDefaults();puppet.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.npc[0].active=true;Game.npc[0].Center=new(300,0);for(int i=0;i<100;i++)puppet.AI();Check(puppet.Projectile.ai[1]==0,"Server never starts a competing puppet dash");
 puppet.Projectile.ai[1]=1;puppet.AI();Check(puppet.Projectile.ai[1]==0&&!puppet.Projectile.friendly,"Remote prediction expires synchronized dash safely");
+
+Setup();
+puppet = new CelestialPuppetSpirit();
+puppet.SetDefaults();
+puppet.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
+Game.npc[0].active = true;
+Game.npc[0].Center = new Vector2(800, 0);
+puppet.Projectile.Center = new Vector2(1600, 0);
+puppet.Projectile.ai[1] = 10;
+puppet.AI();
+Check(puppet.Projectile.Center.X == 1600 && puppet.Projectile.ai[1] == 9,
+    "The recall boundary does not interrupt the puppet dash.");
+Game.npc[0].Center = new Vector2(-40, -48);
+puppet.Projectile.Center = new Vector2(1601, 0);
+puppet.Projectile.ai[1] = 10;
+puppet.AI();
+Check(puppet.Projectile.Center == Game.npc[0].Center && puppet.Projectile.netUpdate
+    && puppet.Projectile.ai[1] == 0 && !puppet.Projectile.friendly && puppet.CanHitNPC(Game.npc[0]) is false,
+    "Recalling a dashing puppet synchronizes its position and prevents damage on arrival.");
+puppet.Projectile.Center = new Vector2(1601, 0);
+puppet.Projectile.ai[0] = 89;
+puppet.AI();
+Check(puppet.Projectile.ai[0] == 1 && puppet.Projectile.ai[1] == 0 && !puppet.Projectile.friendly,
+    "A nearly charged dash restarts its windup after recall.");
 Console.WriteLine($"Including high contract spirits: {assertions} assertions.");
 
 foreach(var pair in new (XianXia.Content.Buffs.ContractSpiritBuff Buff,int Id)[]{(new XianXia.Content.Buffs.NascentSoulSpiritBuff(),6),(new XianXia.Content.Buffs.CelestialPuppetSpiritBuff(),7),(new XianXia.Content.Buffs.ArchivedSoulSpiritBuff(),8)}){

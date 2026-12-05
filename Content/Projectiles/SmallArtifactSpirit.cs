@@ -34,6 +34,7 @@ public class SmallArtifactSpirit : ModProjectile
     protected virtual float CombatSpeed => 10f;
     protected virtual Vector2 AimPosition(Player owner, NPC target) => target.Center;
     protected virtual void AttackTarget(Player owner, NPC target) { }
+    protected virtual void OnRecall() { }
     public override string Texture => "XianXia/Content/Items/HandGenerated/SmallArtifactPendant";
     public override void SetStaticDefaults()
     {
@@ -88,6 +89,7 @@ public class SmallArtifactSpirit : ModProjectile
         Vector2 idle = owner.Center + new Vector2(-40 * owner.direction,-48);
         if (Vector2.DistanceSquared(Projectile.Center,owner.Center) > 1600*1600 && Main.myPlayer == Projectile.owner) {
             Projectile.Center = idle; Projectile.velocity = Vector2.Zero; Projectile.netUpdate = true;
+            OnRecall();
         }
         NPC target = null;
         if (owner.HasMinionAttackTargetNPC && owner.MinionAttackTargetNPC >= 0 && owner.MinionAttackTargetNPC < Main.maxNPCs
