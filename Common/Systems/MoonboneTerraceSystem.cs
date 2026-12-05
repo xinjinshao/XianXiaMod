@@ -15,21 +15,51 @@ public class MoonboneTerraceSystem : ModSystem
     internal const int Width = 47, Height = 23, FloorRow = 19;
     private const int LandingWidth = 2, ProtectionPadding = LandingWidth + 1, ConnectorLimit = 24;
     internal readonly List<Rectangle> Terraces = new();
-    public override void ClearWorld() => Terraces.Clear();
-    public override void SaveWorldData(TagCompound tag) => tag["moonboneTerraces"] = Terraces.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
+    internal readonly Dictionary<Rectangle, Rectangle> Connectors = new();
+
+    public override void ClearWorld()
+    {
+        Terraces.Clear();
+        Connectors.Clear();
+    }
+
+    public override void SaveWorldData(TagCompound tag)
+    {
+        tag["moonboneTerraces"] = Terraces.ConvertAll(area =>
+        {
+            var entry = new TagCompound { ["x"] = area.X, ["y"] = area.Y };
+            if (Connectors.TryGetValue(area, out var path))
+                entry["connectorSpan"] = path.Right == area.Left ? -path.Width : path.Width;
+            return entry;
+        });
+    }
+
     public override void LoadWorldData(TagCompound tag)
     {
-        Terraces.Clear();
-        foreach (TagCompound entry in tag.GetList<TagCompound>("moonboneTerraces")) {
-            var area = new Rectangle(entry.GetInt("x"),entry.GetInt("y"),Width,Height);
-            if (Terraces.Count < 2 && WorldGen.InWorld(area.X,area.Y,12)
-                && area.X <= Main.maxTilesX - Width - 12 && area.Y <= Main.maxTilesY - Height - 12
-                && !Terraces.Exists(other => other.Intersects(area))) Terraces.Add(area);
+        ClearWorld();
+        foreach (TagCompound entry in tag.GetList<TagCompound>("moonboneTerraces"))
+        {
+            var area = new Rectangle(entry.GetInt("x"), entry.GetInt("y"), Width, Height);
+            if (Terraces.Count >= 2 || !WorldGen.InWorld(area.X, area.Y, 12)
+                || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12
+                || Terraces.Exists(other => other.Intersects(area)))
+                continue;
+
+            Terraces.Add(area);
+            int span = entry.GetInt("connectorSpan");
+            if (span < -ConnectorLimit || span > ConnectorLimit || System.Math.Abs(span) <= LandingWidth)
+                continue;
+
+            var path = new Rectangle(span < 0 ? area.Left + span : area.Right,
+                area.Top + FloorRow - 4, System.Math.Abs(span), 5);
+            if (WorldGen.InWorld(path.Left, path.Top, 12) && WorldGen.InWorld(path.Right - 1, path.Bottom - 1, 12))
+                Connectors.Add(area, path);
         }
     }
+
     internal void Generate(List<Rectangle> regions)
     {
-        Terraces.Clear();
+        ClearWorld();
         var refusals = new Dictionary<string,int>();
         foreach (Rectangle source in regions) {
             if (Terraces.Count == 2) break;
@@ -39,7 +69,13 @@ public class MoonboneTerraceSystem : ModSystem
             for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
                 for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
                     var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area,GenVars.structures,out string reason)) { Terraces.Add(area); built = true; }
+                    if (TryBuild(area, GenVars.structures, out var connector, out string reason))
+                    {
+                        Terraces.Add(area);
+                        if (connector.Width > 0)
+                            Connectors.Add(area, connector);
+                        built = true;
+                    }
                     else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
                 }
         }
@@ -56,9 +92,12 @@ public class MoonboneTerraceSystem : ModSystem
         || (y < 2 && (x < 10 || x >= 37))
         || (y >= 2 && y <= 6 && ((x >= 2 && x <= 3) || (x >= 43 && x <= 44)));
 
-    internal static bool TryBuild(Rectangle area,StructureMap structures) => TryBuild(area,structures,out _);
-    private static bool TryBuild(Rectangle area,StructureMap structures,out string reason)
+    internal static bool TryBuild(Rectangle area,StructureMap structures) => TryBuild(area, structures, out _, out _);
+    internal static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector)
+        => TryBuild(area, structures, out connector, out _);
+    private static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector, out string reason)
     {
+        connector = default;
         reason = "configuration mode or bounds";
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.X,area.Y,12)
@@ -80,7 +119,7 @@ public class MoonboneTerraceSystem : ModSystem
             if (tile.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
-        Rectangle connector = FindConnector(area, structures, allowed);
+        connector = FindConnector(area, structures, allowed);
         for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.HasTile = IsBone(x,y);
             if (tile.HasTile) tile.TileType = (ushort)bone;

@@ -63,6 +63,18 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaises(AssertionError):
             world.verify_moonbone_terraces(report)
 
+    def test_moonbone_terrace_validates_connected_passage(self):
+        import verify_saved_world_audit as world
+        connector = dict(X=147, Y=115, Width=8, Height=5, Supported=True, Dry=True, Clear=True)
+        terrace = dict(X=100, Y=100, Width=47, Height=23, BoneTiles=324, GeometryIntact=True,
+                       InteriorClear=True, Dry=True, BiomeActive=True, Connector=connector)
+        report = {"Width": 4200, "MoonboneTerraces": [terrace]}
+        world.verify_moonbone_terraces(report)
+        for field, value in (("X", 148), ("Width", 25), ("Y", 114), ("Clear", False), ("Supported", 1)):
+            with self.subTest(field=field), self.assertRaises(AssertionError):
+                terrace["Connector"] = dict(connector, **{field: value})
+                world.verify_moonbone_terraces(report)
+
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])

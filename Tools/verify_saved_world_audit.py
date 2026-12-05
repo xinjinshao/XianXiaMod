@@ -123,6 +123,15 @@ def verify_moonbone_terraces(report):
         assert terrace["BoneTiles"] in (316, 324)
         assert all(terrace.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry")), terrace
         assert terrace.get("BiomeActive") is True, f"Biome inactive at terrace: {terrace}"
+        connector = terrace.get("Connector")
+        if connector is not None:
+            assert isinstance(connector, dict), connector
+            x, y, width, height = (connector.get(name) for name in ("X", "Y", "Width", "Height"))
+            assert all(type(value) is int for value in (x, y, width, height)), connector
+            assert 3 <= width <= 24 and height == 5 and y == terrace["Y"] + 15, connector
+            assert x + width == terrace["X"] or x == terrace["X"] + terrace["Width"], connector
+            assert 12 <= x <= report["Width"] - width - 12, connector
+            assert all(connector.get(flag) is True for flag in ("Supported", "Dry", "Clear")), connector
 
 
 def verify_shallow_chambers(report):

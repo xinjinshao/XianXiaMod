@@ -63,7 +63,7 @@ public partial class SummonAuditSystem
                 Tile tile = Main.tile[x, y];
                 tile.HasTile = false;
             }
-            var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map),"native moonbone terrace builds in approved natural terrain");
+            var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map,out var generatedConnector) && generatedConnector == connector,"native moonbone terrace builds in approved natural terrain and records the selected passage");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
                 Tile tile = Main.tile[area.X + dx,area.Y + dy];
@@ -95,19 +95,22 @@ public partial class SummonAuditSystem
             check(!map.CanPlace(area,2),"native moonbone terrace reserves protected footprint");
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 23) * 16,(area.Y + 12) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.MoonboneAbyssBiome>().IsBiomeActive(visitor),"native moonbone terrace alone activates actual server lunar biome scan");
-            system.Terraces.Add(area); var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
+            system.Terraces.Add(area); system.Connectors.Add(area, generatedConnector); var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Terraces.Count == 1 && system.Terraces[0] == area,"native moonbone terrace bounds survive world data roundtrip");
+            check(system.Connectors.TryGetValue(area, out var loadedConnector) && loadedConnector == connector,
+                "native moonbone connection bounds survive world data roundtrip");
             Tile removed = Main.tile[area.X + 23,area.Y + 15]; removed.HasTile = false;
             Tile removedLanding = Main.tile[area.Left - 1, area.Top + MoonboneTerraceSystem.FloorRow];
             removedLanding.HasTile = false;
             system.LoadWorldData(tag);
             check(!removed.HasTile && !removedLanding.HasTile,"native moonbone terrace load never repairs player-removed platform or landing");
             tag["moonboneTerraces"] = new List<TagCompound> {
-                new() { ["x"] = area.X, ["y"] = area.Y }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
+                new() { ["x"] = area.X, ["y"] = area.Y, ["connectorSpan"] = int.MinValue }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
             };
             system.LoadWorldData(tag);
-            check(system.Terraces.Count == 1 && system.Terraces[0] == area,"native moonbone terrace load rejects overlapping duplicate and invalid records");
+            check(system.Terraces.Count == 1 && system.Terraces[0] == area && system.Connectors.Count == 0,
+                "native moonbone terrace load rejects overlapping records and invalid connector widths");
         } finally {
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
                 tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
