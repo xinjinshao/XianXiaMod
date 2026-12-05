@@ -123,7 +123,8 @@ public partial class SummonAuditSystem
                         "native defeated or despawned boss leaves the original tide free to resume");
                 }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
-                int type=types[(kill-1)%types.Length]; var baseline=new NPC(); baseline.SetDefaults(type);
+                int type = wave >= 2 && before % 4 == 0 ? ModContent.NPCType<IronShardSpirit>() : types[(kill-1)%types.Length];
+                var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
                 check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defDamage==npc.damage && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement to current and default damage");
                 var state=npc.GetGlobalNPC<SpiritTideEnemies>(); state.OnKill(npc);

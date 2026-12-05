@@ -12,6 +12,13 @@ Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk s
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Started" && ChatHelper.LastArgs.SequenceEqual(new object[] {12}),
  "Dusk announcement sends the first wave target.");
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
+int shardType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.IronShardSpirit>();
+var earlyShard = new NPC { type = shardType };
+var shardHook = new SpiritTideEnemies();
+shardHook.OnSpawn(earlyShard, new EntitySource_SpawnNPC());
+shardHook.OnKill(earlyShard);
+Check(!pool.ContainsKey(shardType) && earlyShard.lifeMax == 40 && SpiritTideSystem.Kills == 0,
+    "Iron Shard Spirits do not spawn as tide enemies in the first wave.");
 var protectedPool=new Dictionary<int,float>{{0,1}};hook.EditSpawnPool(protectedPool,new NPCSpawnInfo{PlayerInTown=true});Check(protectedPool.ContainsKey(0),"Town spawn pool preserved");
 void Kill(){var n=new NPC();var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);h.OnKill(n);}
 var existingEnemy = new NPC();
@@ -89,7 +96,15 @@ Kill();Check(SpiritTideSystem.Kills==1,"Each tagged death credited once");
 for(int i=1;i<12;i++)Kill();Check(SpiritTideSystem.Wave==2&&SpiritTideSystem.Kills==0&&SpiritTideSystem.RequiredKills==18,"Wave two transition");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {2,18}),
  "Wave two announcement sends the new wave and its target.");
-for(int i=0;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
+hook.EditSpawnPool(pool, new());
+Check(pool.Count == 4 && pool[shardType] == 0.3f, "Iron Shard Spirits join the second wave at low weight.");
+var waveTwoShard = new NPC { type = shardType };
+shardHook.OnSpawn(waveTwoShard, new EntitySource_SpawnNPC());
+shardHook.OnKill(waveTwoShard);
+Check(waveTwoShard.lifeMax == 120 && SpiritTideSystem.Kills == 1, "The second-wave shard is strengthened and counts once.");
+for(int i=1;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
+hook.EditSpawnPool(pool, new());
+Check(pool.Count == 4 && pool[shardType] == 0.65f, "Iron Shard Spirits become more common in the final wave.");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {3,24}),
  "Wave three announcement sends the new wave and its target.");
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==0,"Saved wave progress restored");

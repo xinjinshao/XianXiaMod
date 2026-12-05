@@ -16,6 +16,7 @@ public class SpiritTideEnemies : GlobalNPC
     private static int Slime=>ModContent.NPCType<WanderingSpiritSlime>();
     private static int Worm=>ModContent.NPCType<ShatteredJadeWorm>();
     private static int Bat=>ModContent.NPCType<TalismanBat>();
+    private static int Shard=>ModContent.NPCType<IronShardSpirit>();
     public override void SetDefaults(NPC npc)
     {
         tideEnemy = false;
@@ -25,12 +26,14 @@ public class SpiritTideEnemies : GlobalNPC
     {
         if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
+        if (SpiritTideSystem.Wave >= 2) pool[Shard] = SpiritTideSystem.Wave == 2 ? 0.3f : 0.65f;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
         if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
-            ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue
-            ||(npc.type!=Slime&&npc.type!=Worm&&npc.type!=Bat))return;
+            ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
+        bool laterWaveShard = npc.type == Shard && SpiritTideSystem.Wave >= 2;
+        if (npc.type != Slime && npc.type != Worm && npc.type != Bat && !laterWaveShard) return;
         tideEnemy=true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
         npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));
