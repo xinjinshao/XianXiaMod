@@ -285,6 +285,11 @@ public partial class SummonAuditSystem
             "native completed Dao Severing character has the earned route material in an uncommitted world");
         int mode = Main.netMode, local = Main.myPlayer;
         int furnace = ModContent.TileType<HeavenFireFurnaceTile>();
+        int altar = ModContent.ItemType<DaoSeveringAltar>();
+        var ledger = ModContent.GetInstance<SectLedger>();
+        var unchosen = DownedBossSystem.EndgameRoute.None;
+        string fullGuidance = SectLedger.RouteGuidance(unchosen);
+        string altarRecipeGuidance = fullGuidance[..fullGuidance.LastIndexOf('\n')];
         bool left = Main.mouseLeft, release = Main.mouseLeftRelease;
         Item mouse = Main.mouseItem;
         int Amount(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
@@ -305,14 +310,23 @@ public partial class SummonAuditSystem
             }
             player.AdjTiles();
             check(!player.adjTile[furnace], "native cleared altar construction site lacks a Heaven Fire Furnace");
+            string placeFurnace = ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace").Format(
+                Lang.GetItemNameValue(player.inventory[9].type), Lang.GetItemNameValue(altar));
+            check(SectLedger.RouteGuidance(unchosen, player) == altarRecipeGuidance + "\n" + placeFurnace,
+                "native route guidance recommends placing the legitimately crafted furnace before building the altar");
             WorldGen.PlaceObject(x, y, player.inventory[9].createTile);
             player.AdjTiles();
             check(player.adjTile[furnace] && Main.tile[x + 3, y - 3].HasTile && Main.tile[x + 3, y - 3].TileType == furnace,
                 "native placed Heaven Fire Furnace registers real recipe adjacency");
             player.inventory[9].TurnToAir();
-            int altarSlot = CraftProgressionAuditItem(check, player, ModContent.ItemType<DaoSeveringAltar>());
+            check(SectLedger.RouteGuidance(unchosen, player) == altarRecipeGuidance,
+                "native real furnace placement leaves only the altar recipe in route guidance");
+            int altarSlot = CraftProgressionAuditItem(check, player, altar);
             check(Amount(dust) == dustBefore - 12 && Amount(moonbone) == moonboneBefore - 8,
                 "native Dao Severing Altar spends twelve Core dust and eight earned moonbone");
+            string placeAltar = ledger.GetLocalization("Guidance.PlaceCarriedRouteAltar").Format(Lang.GetItemNameValue(altar));
+            check(SectLedger.RouteGuidance(unchosen, player).EndsWith("\n" + placeAltar, StringComparison.Ordinal),
+                "native route guidance directs the player to place the just-crafted altar");
             int tileType = player.inventory[altarSlot].createTile;
             for (int dx = 0; dx < 4; dx++)
                 for (int dy = 0; dy < 4; dy++)
@@ -324,6 +338,10 @@ public partial class SummonAuditSystem
                 return cell.HasTile && cell.TileType == tileType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
             })) && EndgameRouteTransactions.NearAltar(player), "native placement of the crafted altar provides the route site");
             player.inventory[altarSlot].TurnToAir();
+            string ready = ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material));
+            check(SectLedger.RouteReadiness(player) == "\n" + ready
+                && altarRecipeGuidance.StartsWith(SectLedger.RouteGuidance(unchosen, player) + "\n", StringComparison.Ordinal),
+                "native crafted altar placement clears construction guidance and enables the route material hint");
 
             Main.netMode = mode;
             Main.myPlayer = local;
@@ -367,6 +385,10 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(actor, slot, material, (byte)route);
                 check(actor.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
                     $"native crafted altar commits {route} and consumes the earned Core material");
+                string committed = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.CurrentRoute")
+                    .Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+                check(SectLedger.RouteReadiness(actor).Length == 0 && SectLedger.RouteGuidance(route, actor) == "\n" + committed,
+                    "native committed route replaces preparation with the selected route name");
 
                 var saved = new TagCompound();
                 world.SaveWorldData(saved);
