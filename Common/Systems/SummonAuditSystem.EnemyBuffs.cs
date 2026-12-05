@@ -182,6 +182,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<TribulationCloudling>(), windup: 150);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<ScriptureArchiveEcho>(), windup: 105);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<FurnaceAshGolem>(), windup: 0);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -271,6 +273,32 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is FurnaceAshGolem ash)
+            {
+                enemy.Center = new Vector2(wallX * 16 - 24, enemy.Center.Y);
+                actor.Center = enemy.Center + new Vector2(47, 0);
+                int previousMode = Main.netMode;
+                try
+                {
+                    foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+                    {
+                        Main.netMode = mode;
+                        int cooldownSlot = -1;
+                        PlaceWall();
+                        check(!ash.CanHitPlayer(actor, ref cooldownSlot) && cooldownSlot == -1,
+                            "native stone wall vetoes ash golem contact without changing the cooldown slot");
+                        RestoreWall();
+                        check(ash.CanHitPlayer(actor, ref cooldownSlot) && cooldownSlot == -1,
+                            "native ash golem allows its ordinary hit check after the wall is removed");
+                    }
+                }
+                finally
+                {
+                    Main.netMode = previousMode;
+                    RestoreWall();
+                }
+                return;
+            }
             if (enemy.ModNPC is ScriptureArchiveEcho)
             {
                 try
