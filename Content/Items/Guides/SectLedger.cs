@@ -155,7 +155,13 @@ public class SectLedger : ModItem
         if (cultivation.tribulationTimer > 0)
             return WithCommission(player, $"{reputation} {GuidanceValue("ActiveTribulation")}");
         if (cultivation.CanRetryTribulation())
-            return WithCommission(player, $"{reputation} {GuidanceValue("RetryTribulation")}" + RecipeGuidance(ModContent.ItemType<TribulationTrainingToken>()));
+        {
+            int token = ModContent.ItemType<TribulationTrainingToken>();
+            string retry = CarriedCount(player, token, 1) > 0
+                ? Guidance("RetryWithCarriedToken").Format(Lang.GetItemNameValue(token))
+                : GuidanceValue("RetryTribulation") + RecipeGuidance(token);
+            return WithCommission(player, $"{reputation} {retry}");
+        }
         if (cultivation.cultivationStage < CultivationStage.QiAwakening)
         {
             return WithCommission(player, $"{reputation} {GuidanceValue("AwakenQi")}");

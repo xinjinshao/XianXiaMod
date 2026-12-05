@@ -255,6 +255,7 @@ public partial class SummonAuditSystem
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
                 AuditCarriedLateBreakthroughItems(check, ledger);
+                AuditCarriedRetryToken(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
@@ -355,6 +356,31 @@ public partial class SummonAuditSystem
                 && state.CaptureSnapshot() == before && actor.inventory[0].stack == 1,
                 "native later breakthrough guidance appends carried item usage while retaining all requirement and source text");
         }
+    }
+
+    private static void AuditCarriedRetryToken(Action<bool, string> check, SectLedger ledger)
+    {
+        var actor = new Player { active = true };
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.cultivationStage = CultivationStage.Foundation;
+        state.tribulationWeakness = 60;
+        int token = ModContent.ItemType<TribulationTrainingToken>();
+        string recipe = SectLedger.RecipeGuidance(token);
+        string use = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
+        string withoutToken = SectLedger.GetNextGuidance(actor);
+        check(recipe.Length > 0 && withoutToken.Contains(recipe) && !withoutToken.Contains(use),
+            "native failed trial guidance gives the token recipe only when the player needs a token");
+        actor.inventory[0] = new Item(token);
+        var before = state.CaptureSnapshot();
+        string withToken = SectLedger.GetNextGuidance(actor);
+        check(withToken.Contains(use) && !withToken.Contains(recipe)
+            && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
+            "native failed trial guidance shows use of the carried token and preserves weakness and inventory");
+        state.tribulationTimer = 60;
+        string active = SectLedger.GetNextGuidance(actor);
+        check(active.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
+            && !active.Contains(use) && !active.Contains(recipe),
+            "native active trial guidance takes priority over a carried retry token");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)
