@@ -120,6 +120,18 @@ public partial class SummonAuditSystem
 
                     var spirit = (SmallArtifactSpirit)spawned[0].ModProjectile;
                     check(spirit.CanAct, "native summoned companion can act while its matching buff is active");
+                    ModBuff buff = BuffLoader.GetBuff(item.buffType);
+                    int actorBuffIndex = actor.FindBuffIndex(item.buffType);
+                    int secondBuffIndex = second.FindBuffIndex(secondItem.buffType);
+                    actor.ownedProjectileCounts[item.shoot] = 1;
+                    second.ownedProjectileCounts[secondItem.shoot] = 1;
+                    buff.Update(actor, ref actorBuffIndex);
+                    buff.Update(second, ref secondBuffIndex);
+                    spirit.AI();
+                    secondSpirit.AI();
+                    check(actor.buffTime[actorBuffIndex] == 18000 && second.buffTime[secondBuffIndex] == 18000
+                        && spawned[0].timeLeft == 2 && secondShot.timeLeft == 2,
+                        "native summon buffs refresh dedicated owners and both projectiles renew their lifetime");
                     actor.ClearBuff(item.buffType);
                     check(!spirit.CanAct, "native canceling the buff stops companion actions before the next AI update");
                     int lifetimeBeforeDismissal = spawned[0].timeLeft;
@@ -141,6 +153,15 @@ public partial class SummonAuditSystem
                     check(secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType)
                         && second.statMana == 0 && !secondItem.ModItem.CanUseItem(second),
                         "native dismissal changes only the requesting owner and leaves the second owner's limit intact");
+
+                    actor.ownedProjectileCounts[item.shoot] = 0;
+                    actor.AddBuff(item.buffType, 2);
+                    int staleBuffIndex = actor.FindBuffIndex(item.buffType);
+                    int originalBuffIndex = staleBuffIndex;
+                    buff.Update(actor, ref staleBuffIndex);
+                    check(!actor.HasBuff(item.buffType) && staleBuffIndex == originalBuffIndex - 1
+                        && second.HasBuff(secondItem.buffType) && secondShot.active,
+                        "native orphaned spirit buff removes itself only for the owner without a projectile");
 
                     check(actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == 0,
                         "native replacement summon pays the adjusted mana cost once");
