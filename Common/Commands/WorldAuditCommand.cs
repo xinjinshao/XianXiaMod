@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -105,7 +106,8 @@ public class WorldAuditCommand : ModCommand
                 hallChests.Add(new { chest.x, chest.y, Intact = intact, Items = chest.item.Where(item => item != null && !item.IsAir)
                     .Select(item => new { Name = item.ModItem?.Name ?? Terraria.ID.ItemID.Search.GetName(item.type), Stack = item.stack }).ToArray() });
             }
-            hallReports.Add(new { area.X, area.Y, area.Width, area.Height, Bricks = bricks, BlockedInterior = blockedInterior, EntrancesOpen = entrances, Dry = dry, SwordTablets = tablets, SupplyChests = hallChests });
+            bool biomeActive = IsBiomeActiveAt<TenThousandSectsRuinsBiome>(area.Center);
+            hallReports.Add(new { area.X, area.Y, area.Width, area.Height, Bricks = bricks, BlockedInterior = blockedInterior, EntrancesOpen = entrances, Dry = dry, SwordTablets = tablets, SupplyChests = hallChests, BiomeActive = biomeActive });
         }
         var pathReports = new List<object>();
         var halls = ModContent.GetInstance<global::XianXia.Common.Systems.SectRuinHallSystem>().Halls;
@@ -133,9 +135,7 @@ public class WorldAuditCommand : ModCommand
                 if (y >= floor) bed &= soil && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile || crop || tile.TileType == global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterTile(x - garden.Left,y - garden.Top);
             }
-            var visitor = new Player { active = true };
-            visitor.Center = new Microsoft.Xna.Framework.Vector2(garden.Center.X * 16, (floor - 3) * 16);
-            bool biomeActive = ModContent.GetInstance<GreenwoodHerbGardenBiome>().IsBiomeActive(visitor);
+            bool biomeActive = IsBiomeActiveAt<GreenwoodHerbGardenBiome>(new Point(garden.Center.X, floor - 3));
             gardenReports.Add(new { garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames, BiomeActive = biomeActive, BedIntact = bed, WalkwayClear = clear, Dry = dry, ShelterIntact = global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterIntact(garden) });
         }
         var workshopReports = new List<object>();
@@ -148,7 +148,8 @@ public class WorldAuditCommand : ModCommand
                 if (isSlag) slag++; if (expected) shell &= isSlag && tile.Slope == 0 && !tile.IsHalfBlock;
                 else if (tile.HasTile) { if (tile.TileType == TileID.Furnaces) furnaces++; else if (tile.TileType == TileID.Anvils) anvils++; else blocked++; }
             }
-            workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room) });
+            bool biomeActive = IsBiomeActiveAt<SunkenFurnaceVeinBiome>(room.Center);
+            workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room), BiomeActive = biomeActive });
         }
         var workshopPaths = new List<object>();
         foreach (var path in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopPathSystem>().Paths) {
@@ -243,6 +244,12 @@ public class WorldAuditCommand : ModCommand
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
             GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
+    }
+
+    private static bool IsBiomeActiveAt<TBiome>(Point tile) where TBiome : ModBiome
+    {
+        var visitor = new Player { active = true, Center = new Vector2(tile.X * 16, tile.Y * 16) };
+        return ModContent.GetInstance<TBiome>().IsBiomeActive(visitor);
     }
 
     private sealed class ObjectCount

@@ -106,9 +106,11 @@ class AuditWaitTests(unittest.TestCase):
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
                     Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
         hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,
-                    EntrancesOpen=True, Dry=True, SupplyChests=[])
+                    EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Sect biome inactive"):
+            runner.validate_reload(positive, dict(positive, SectRuinHalls=[dict(hall, BiomeActive=False)]), 2)
         with self.assertRaisesRegex(AssertionError, "Overlapping structures"):
             runner.validate_generated_world(dict(positive, SectRuinPaths=[path, dict(path)]), 2)
         with self.assertRaisesRegex(AssertionError, "Multiple access paths"):
@@ -126,9 +128,11 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
         workshop = dict(path, Height=6, OpenWorkshopEntrance=True, OpenCavityExit=True)
         room = dict(X=65, Y=92, Width=35, Height=17, SlagTiles=238, ShellIntact=True,
-                    FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True)
+                    FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True, BiomeActive=True)
         with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Furnace biome inactive"):
+            runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, BiomeActive=1)]), 2)
         with self.assertRaisesRegex(AssertionError, "Multiple access paths"):
             runner.validate_generated_world(dict(with_workshop, FurnaceWorkshopPaths=[workshop, dict(workshop, X=53)]), 2)
         with self.assertRaisesRegex(AssertionError, "Expected one room"):

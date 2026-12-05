@@ -16,6 +16,7 @@ def verify_workshops(report):
         assert room["SlagTiles"] == 238 and room["ShellIntact"] is True, f"Workshop shell: {room}"
         assert room["FurnaceCells"] == 6 and room["AnvilCells"] == 2, f"Workshop stations: {room}"
         assert room.get("StationsIntact") is True, f"Workshop station frames: {room}"
+        assert room.get("BiomeActive") is True, f"Furnace biome inactive at workshop center: {room}"
         assert room["BlockedInterior"] == 0 and room["Dry"] is True, f"Workshop interior: {room}"
         point = (room["X"], room["Y"])
         assert point not in positions, "Duplicate workshop bounds"
@@ -112,6 +113,7 @@ def verify_sect_halls(report):
     for hall in report["SectRuinHalls"]:
         assert hall["Bricks"] == 278 and hall["BlockedInterior"] == 0 and hall["SwordTablets"] >= 2, hall
         assert hall["EntrancesOpen"] is True and hall["Dry"] is True, hall
+        assert hall.get("BiomeActive") is True, f"Sect biome inactive at hall center: {hall}"
         chests = hall.get("SupplyChests")
         assert isinstance(chests, list) and len(chests) <= 1
         for chest in chests:
