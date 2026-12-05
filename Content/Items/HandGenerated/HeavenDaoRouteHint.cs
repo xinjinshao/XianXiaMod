@@ -8,6 +8,13 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class HeavenDaoRouteHint : ModItem
 {
+    internal static string DescribeRoute(DownedBossSystem.EndgameRoute route)
+    {
+        string nameKey = EndgameRouteTransactions.NameKey(route);
+        return Language.GetTextValue("Mods.XianXia.RouteGuide.RouteEntry",
+            Language.GetTextValue(nameKey), Language.GetTextValue(nameKey + "Description"));
+    }
+
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
     {
@@ -21,9 +28,9 @@ public class HeavenDaoRouteHint : ModItem
         if (Main.dedServ || player.whoAmI != Main.myPlayer || !player.active || player.dead) return false;
         string current = Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
         Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Current", current), 220, 210, 120);
-        foreach (string route in new[] { "RebuildHeaven", "SeverHeaven", "AcceptStarAbyss" })
-            Main.NewText(Language.GetTextValue("Mods.XianXia.Routes." + route) + ": "
-                + Language.GetTextValue("Mods.XianXia.Routes." + route + "Description"), 220, 210, 120);
+        foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
+            DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
+            Main.NewText(DescribeRoute(route), 220, 210, 120);
         Main.NewText(Language.GetTextValue("Mods.XianXia.Routes.Warning"), 220, 210, 120);
         Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Materials"), 220, 210, 120);
         return true;

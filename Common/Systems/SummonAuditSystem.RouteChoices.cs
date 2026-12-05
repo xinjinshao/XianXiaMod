@@ -7,6 +7,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Common.Systems;
 
@@ -14,6 +15,16 @@ public partial class SummonAuditSystem
 {
     private static void AuditRouteChoices(Action<bool,string> check)
     {
+        var routeEntries = new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
+            DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss };
+        foreach (var route in routeEntries)
+        {
+            string nameKey = EndgameRouteTransactions.NameKey(route);
+            string entry = HeavenDaoRouteHint.DescribeRoute(route);
+            check(!entry.Contains("Mods.XianXia.") && entry.Contains(Language.GetTextValue(nameKey))
+                && entry.Contains(Language.GetTextValue(nameKey + "Description")),
+                "native route guide formats the localized name and description of each route");
+        }
         Player[] originals=Main.player.Take(2).ToArray();int mode=Main.netMode,local=Main.myPlayer;var random=Main.rand;
         var clients=(RemoteClient[])Netplay.Clients.Clone();bool[] broadcasts=NetMessage.buffer.Take(2).Select(b=>b.broadcast).ToArray();
         var world=ModContent.GetInstance<DownedBossSystem>();var savedWorld=new TagCompound();world.SaveWorldData(savedWorld);
