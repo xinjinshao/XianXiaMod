@@ -247,7 +247,9 @@ public class WorldAuditCommand : ModCommand
             }
             bool biomeActive = IsBiomeActiveAt<ShallowSpiritVeinsBiome>(new Point(area.Center.X, area.Y + 9));
             chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
-                OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area) });
+                OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area),
+                LeftApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true),
+                RightApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false) });
         }
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Surface = Main.worldSurface, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,

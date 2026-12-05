@@ -24,7 +24,8 @@ class AuditWaitTests(unittest.TestCase):
             "StarAbyssBridges": dict(CrystalTiles=252, GeometryIntact=True, InteriorClear=True, MembraneIntact=True),
             "MoonboneTerraces": dict(BoneTiles=316, GeometryIntact=True, InteriorClear=True),
             "ShallowSpiritChambers": dict(OreTiles=6, MossTiles=113, ExposedOreTiles=6,
-                                         GeometryIntact=True, InteriorClear=True, OreSeamIntact=True),
+                                         GeometryIntact=True, InteriorClear=True, OreSeamIntact=True,
+                                         LeftApproachOpen=True, RightApproachOpen=False),
         }
         for name, geometry in cases.items():
             _, width, _, height, _ = world.STRUCTURES[name]

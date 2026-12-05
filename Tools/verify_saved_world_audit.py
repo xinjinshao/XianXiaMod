@@ -114,6 +114,7 @@ def verify_shallow_chambers(report):
         assert (chamber["Width"], chamber["Height"]) == (29, 15)
         assert 1 <= chamber["OreTiles"] <= 64 and chamber["OreTiles"] + chamber["MossTiles"] == 119
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
+        assert all(type(chamber.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Shallow chamber approach results: {chamber}"
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
         assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 

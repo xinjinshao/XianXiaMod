@@ -72,6 +72,28 @@ public partial class SummonAuditSystem
             }
             check(shape && solid == 119 && exposed == 6 && OreCount() == 12 && ShallowSpiritChamberSystem.OreSeamIntact(area),
                 "native shallow chamber retains twelve original ore cells with six exposed six buried and 119 total solid cells");
+            bool intactLeftApproach = ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true);
+            Tile rightApproachBlock = Main.tile[area.Right + 1, area.Top + ShallowSpiritChamberSystem.FloorRow - 1];
+            var originalApproach = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
+            try
+            {
+                for (int x = area.Right; x < area.Right + 2; x++)
+                for (int y = area.Top + ShallowSpiritChamberSystem.FloorRow - 4; y < area.Top + ShallowSpiritChamberSystem.FloorRow; y++)
+                {
+                    Tile tile = Main.tile[x, y];
+                    originalApproach.Add((x, y, AuditTileSnapshot.Capture(tile)));
+                    tile.ClearEverything();
+                }
+                check(ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false), "native cleared external chamber approach is detected");
+                rightApproachBlock.HasTile = true;
+                check(!ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false)
+                    && ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true) == intactLeftApproach
+                    && ShallowSpiritChamberSystem.OreSeamIntact(area), "native external obstruction blocks only one side and leaves chamber ore intact");
+            }
+            finally
+            {
+                foreach (var cell in originalApproach) cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
+            }
             foreach (int stand in new[] { 0,14,27 }) {
                 var feet = new Vector2((area.X + stand) * 16,(area.Y + 12) * 16);
                 check(!Collision.SolidCollision(feet - new Vector2(0,42),20,42,true) && Collision.SolidCollision(feet,20,16,true),

@@ -47,6 +47,21 @@ public class ShallowSpiritChamberSystem : ModSystem
     internal static bool IsSolid(int x,int y) => y >= FloorRow || (y < 2 && (x < 5 || x >= Width - 5))
         || ((x == 0 || x == Width - 1) && y >= 2 && y < 8);
 
+    internal static bool HasOpenEntranceApproach(Rectangle area, bool left)
+    {
+        int floor = area.Top + FloorRow;
+        int firstColumn = left ? area.Left - 2 : area.Right - 2;
+        if (area.Width != Width || area.Height != Height || !WorldGen.InWorld(firstColumn, floor - 4, 12)
+            || !WorldGen.InWorld(firstColumn + 3, floor - 1, 12)) return false;
+        for (int x = firstColumn; x < firstColumn + 4; x++)
+        for (int y = floor - 4; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (tile.HasTile || tile.LiquidAmount > 0) return false;
+        }
+        return true;
+    }
+
     internal static bool TryBuild(Rectangle area,StructureMap structures)
     {
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
