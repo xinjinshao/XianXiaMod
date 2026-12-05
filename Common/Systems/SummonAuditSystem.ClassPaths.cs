@@ -149,15 +149,41 @@ public partial class SummonAuditSystem
     {
         const int frames = 600, initialEnergy = 12;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+        int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
+        check(npcSlot >= 0, "native starter combat fixture has a free target slot");
+        NPC previousNpc = Main.npc[npcSlot];
+        var previousRandom = Main.rand;
+        var previousText = Main.combatText;
+        int x = Main.maxTilesX / 2, y = 24;
+        var tiles = new AuditTileSnapshot[14, 6];
+        for (int col = 0; col < 14; col++)
+        for (int row = 0; row < 6; row++)
+            tiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
         Main.netMode = NetmodeID.SinglePlayer;
         Main.myPlayer = 0;
         try
         {
+            for (int col = 0; col < 14; col++)
+            for (int row = 0; row < 6; row++)
+            {
+                Tile tile = Main.tile[x + col, y + row];
+                tile.ClearEverything();
+            }
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             for (int path = 0; path < 3; path++)
             {
                 var actor = new Player { active = true, whoAmI = 0, selectedItem = 0,
-                    Center = new Vector2(Main.maxTilesX * 8, 400) };
+                    Center = new Vector2((x + 2) * 16, (y + 3) * 16) };
                 Main.player[0] = actor;
+                Main.rand = new Terraria.Utilities.UnifiedRandom(1125);
+                var target = new NPC();
+                target.SetDefaults(NPCID.Zombie);
+                target.whoAmI = npcSlot;
+                target.Center = actor.Center + new Vector2(96, 0);
+                target.life = target.lifeMax = 10000;
+                target.defense = 0;
+                target.active = true;
+                Main.npc[npcSlot] = target;
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 state.discoveredSpiritualEnergy = true;
                 state.cultivationStage = CultivationStage.QiAwakening;
@@ -182,6 +208,12 @@ public partial class SummonAuditSystem
                         if (fired) accepted++;
                         else refused++;
                     }
+                    if (target.immune[actor.whoAmI] > 0)
+                        target.immune[actor.whoAmI]--;
+                    foreach (Projectile shot in Main.ActiveProjectiles)
+                        if (shot.owner == actor.whoAmI && !existing.Contains(shot))
+                            shot.Update(shot.whoAmI);
+
                     int beforeRecovery = state.spiritualEnergy;
                     state.PostUpdate();
                     regenerated += state.spiritualEnergy - beforeRecovery;
@@ -190,10 +222,21 @@ public partial class SummonAuditSystem
                 check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                     && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
                     $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                int directDamage = 10000 - target.life;
+                check(target.active && directDamage > 0,
+                    FormattableString.Invariant($"starter fixed target damage; weapon={weapon.Name}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
+                    projectile.active = false;
             }
         }
         finally
         {
+            Main.npc[npcSlot] = previousNpc;
+            Main.rand = previousRandom;
+            Main.combatText = previousText;
+            for (int col = 0; col < 14; col++)
+            for (int row = 0; row < 6; row++)
+                tiles[col, row].Restore(Main.tile[x + col, y + row]);
             foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
             {
                 projectile.damage = 0;
