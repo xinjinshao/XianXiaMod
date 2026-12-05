@@ -19,9 +19,22 @@ public partial class SummonAuditSystem
             actor.inventory[1].SetDefaults(ModContent.ItemType<RouteMaterial>()); actor.inventory[1].stack = 2; Item material = actor.inventory[1];
             var ui = new EndgameRouteUIState(); const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             void Set(string field,object value) => typeof(EndgameRouteUIState).GetField(field,flags).SetValue(ui,value);
+            object Read(string field) => typeof(EndgameRouteUIState).GetField(field, flags).GetValue(ui);
             bool Valid() => (bool)typeof(EndgameRouteUIState).GetMethod("ValidSelection",flags).Invoke(ui,null);
             void Confirm() => typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags).Invoke(ui,null);
             Set("slot",1); Set("selectedItem",material); Set("selected",DownedBossSystem.EndgameRoute.None);
+            const string missingAltar = "Mods.XianXia.Routes.NeedAltar";
+            ui.TrackRequirement(missingAltar);
+            Set("confirmationFeedback", "Previous rejection");
+            check(!ui.TrackRequirement(missingAltar) && (string)Read("confirmationFeedback") == "Previous rejection",
+                "native repeated requirement check preserves relevant confirmation feedback");
+            Set("confirmationWait", 60);
+            Set("confirmationId", 6u);
+            check(ui.TrackRequirement("") && Read("confirmationFeedback") == null
+                && (int)Read("confirmationWait") == 60 && (uint)Read("confirmationId") == 6,
+                "native requirement recovery clears obsolete text while preserving a pending request");
+            Set("confirmationWait", 0);
+            Set("confirmationId", 0u);
             check(Valid(),"native route navigation validates actual held material without constructing graphics");
             Confirm(); check(material.stack == 2,"native route confirmation with no preview consumes nothing");
             Set("selected",DownedBossSystem.EndgameRoute.SeverHeaven);
@@ -55,7 +68,6 @@ public partial class SummonAuditSystem
             Set("confirmationId", 7u);
             Set("confirmationFeedback", "Previous rejection");
             Set("revealRequirement", true);
-            object Read(string field) => typeof(EndgameRouteUIState).GetField(field, flags).GetValue(ui);
             check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute)
                 && (int)Read("confirmationWait") == 0 && (uint)Read("confirmationId") == 0
                 && Read("confirmationFeedback") == null && !(bool)Read("revealRequirement")

@@ -91,11 +91,18 @@ public class EndgameRouteUIState : UIState
         foreach (var entry in routeButtons) entry.Value.BorderColor = entry.Key == route ? Color.Gold : Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
     }
+    internal bool TrackRequirement(string failure)
+    {
+        if (failure == lastRequirement) return false;
+        lastRequirement = failure;
+        confirmationFeedback = null;
+        return true;
+    }
+
     private void RefreshSummary(bool force = false)
     {
         string failure = EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer);
-        if (!force && failure == lastRequirement) return;
-        lastRequirement = failure;
+        if (!TrackRequirement(failure) && !force) return;
         bool waiting = confirmationWait > 0;
         bool canConfirm = !waiting && EndgameRouteTransactions.CanConfirmPreview(selected, failure);
         string label = waiting ? Text("ConfirmPending") : selected == DownedBossSystem.EndgameRoute.None ? Text("ChooseFirst")
