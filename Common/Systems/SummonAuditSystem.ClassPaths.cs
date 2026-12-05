@@ -148,7 +148,7 @@ public partial class SummonAuditSystem
 
     private static void AuditClassPathEndurance(Action<bool, string> check)
     {
-        const int frames = 600, starterEnergy = 12, initialArrows = 5;
+        const int frames = 600, starterEnergy = 12, initialArrows = 5, fixtureWidth = 24, fixtureHeight = 6;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
         int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
         check(npcSlot >= 0, "native starter combat fixture has a free target slot");
@@ -156,16 +156,16 @@ public partial class SummonAuditSystem
         var previousRandom = Main.rand;
         var previousText = Main.combatText;
         int x = Main.maxTilesX / 2, y = 24;
-        var tiles = new AuditTileSnapshot[14, 6];
-        for (int col = 0; col < 14; col++)
-        for (int row = 0; row < 6; row++)
+        var tiles = new AuditTileSnapshot[fixtureWidth, fixtureHeight];
+        for (int col = 0; col < fixtureWidth; col++)
+        for (int row = 0; row < fixtureHeight; row++)
             tiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
         Main.netMode = NetmodeID.SinglePlayer;
         Main.myPlayer = 0;
         try
         {
-            for (int col = 0; col < 14; col++)
-            for (int row = 0; row < 6; row++)
+            for (int col = 0; col < fixtureWidth; col++)
+            for (int row = 0; row < fixtureHeight; row++)
             {
                 Tile tile = Main.tile[x + col, y + row];
                 tile.ClearEverything();
@@ -191,7 +191,9 @@ public partial class SummonAuditSystem
                 // The two-shot fan straddles the aim point at its steady attack distance.
                 if (stage == 3 && path == 3)
                     target.height = 80;
-                target.Center = actor.Center + new Vector2(item.shootSpeed == 0f && path == 2 ? 16 : 96, 0);
+                bool archiveOrb = stage == 5 && path == 2;
+                int targetDistance = archiveOrb ? 200 : path == 2 && item.shootSpeed == 0f ? 16 : 96;
+                target.Center = actor.Center + new Vector2(targetDistance, 0);
                 target.life = target.lifeMax = 10000;
                 target.defense = 0;
                 target.active = true;
@@ -271,6 +273,9 @@ public partial class SummonAuditSystem
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
 
+                    if (archiveOrb && frame == 16)
+                        check(target.life == target.lifeMax, "native Archive Star Codex deals no damage before its orb arms");
+
                     state.PostUpdate();
                     regenerated += state.spiritualEnergy - beforeRecovery;
                 }
@@ -332,8 +337,8 @@ public partial class SummonAuditSystem
             Main.npc[npcSlot] = previousNpc;
             Main.rand = previousRandom;
             Main.combatText = previousText;
-            for (int col = 0; col < 14; col++)
-            for (int row = 0; row < 6; row++)
+            for (int col = 0; col < fixtureWidth; col++)
+            for (int row = 0; row < fixtureHeight; row++)
                 tiles[col, row].Restore(Main.tile[x + col, y + row]);
             foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
             {
