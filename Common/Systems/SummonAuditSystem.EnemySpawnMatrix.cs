@@ -28,32 +28,46 @@ public partial class SummonAuditSystem
         var enemies = mod.GetContent<ModNPC>().Where(enemy => EnemySpawnRules.RequiredTier(enemy.Name) >= 0).ToArray();
         check(enemies.Length == 17, "native spawn matrix covers all seventeen ordinary enemies");
         int x = Main.maxTilesX / 2 - 10, y = 20;
-        var cells = Enumerable.Range(0, biomes.Max(biome => biome.Item3)).Select(index => {
-            int tileX = x + index % 20, tileY = y + index / 20;
-            Tile tile = Main.tile[tileX, tileY];
-            return (X: tileX, Y: tileY, tile.HasTile, tile.TileType);
-        }).ToArray();
+        int secondX = x + Main.buffScanAreaWidth * 2;
+        var cells = new[] { x, secondX }.Select(origin =>
+            Enumerable.Range(0, biomes.Max(biome => biome.Item3)).Select(index => {
+                int tileX = origin + index % 20, tileY = y + index / 20;
+                Tile tile = Main.tile[tileX, tileY];
+                return (X: tileX, Y: tileY, tile.HasTile, tile.TileType);
+            }).ToArray()).ToArray();
         var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
-        var previousPlayer = Main.player[0];
+        var previousPlayers = (Main.player[0], Main.player[1]);
         int mode = Main.netMode, local = Main.myPlayer;
         try
         {
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
-            var actor = new Player { whoAmI = 0, active = true };
-            actor.Center = new Vector2((x + 10) * 16, (y + 5) * 16);
-            Main.player[0] = actor;
-            var spawn = new NPCSpawnInfo { Player = actor };
-            foreach (var (name, tileType, threshold) in biomes)
+            var spawns = new NPCSpawnInfo[2];
+            for (int slot = 0; slot < spawns.Length; slot++)
             {
-                for (int index = 0; index < cells.Length; index++)
+                var actor = new Player { whoAmI = slot, active = true };
+                actor.Center = new Vector2((cells[slot][0].X + 10) * 16, (y + 5) * 16);
+                Main.player[slot] = actor;
+                spawns[slot] = new NPCSpawnInfo { Player = actor };
+            }
+
+            for (int pair = 0; pair < biomes.Length; pair++)
+            {
+                for (int slot = 0; slot < spawns.Length; slot++)
                 {
-                    Tile tile = Main.tile[cells[index].X, cells[index].Y];
-                    tile.HasTile = index < threshold;
-                    tile.TileType = (ushort)tileType;
+                    var (_, tileType, threshold) = biomes[(pair + slot) % biomes.Length];
+                    var patch = cells[slot];
+                    for (int index = 0; index < patch.Length; index++)
+                    {
+                        Tile tile = Main.tile[patch[index].X, patch[index].Y];
+                        tile.HasTile = index < threshold;
+                        tile.TileType = (ushort)tileType;
+                    }
+                    Player actor = spawns[slot].Player;
+                    actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                    LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
                 }
-                actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
-                LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+
                 for (int flags = 0; flags < 16; flags++)
                 {
                     Main.hardMode = (flags & 1) != 0;
@@ -63,24 +77,28 @@ public partial class SummonAuditSystem
                     foreach (var enemy in enemies)
                     {
                         int gateMask = (1 << EnemySpawnRules.RequiredTier(enemy.Name)) - 1;
-                        bool expected = EnemySpawnRules.BiomeName(enemy.Name) == name && (flags & gateMask) == gateMask;
-                        float weight = enemy.SpawnChance(spawn);
-                        check(expected ? float.IsFinite(weight) && weight > 0f : weight == 0f,
-                            $"native biome and world flags gate ordinary spawn weight: {name}/{enemy.Name}/{flags}");
+                        for (int slot = 0; slot < spawns.Length; slot++)
+                        {
+                            string name = biomes[(pair + slot) % biomes.Length].Item1;
+                            bool expected = EnemySpawnRules.BiomeName(enemy.Name) == name && (flags & gateMask) == gateMask;
+                            float weight = enemy.SpawnChance(spawns[slot]);
+                            check(expected ? float.IsFinite(weight) && weight > 0f : weight == 0f,
+                                $"native ordinary spawn weight for player {slot}: {name}/{enemy.Name}/{flags}");
+                        }
                     }
                 }
             }
         }
         finally
         {
-            foreach (var cell in cells)
+            foreach (var cell in cells.SelectMany(patch => patch))
             {
                 Tile tile = Main.tile[cell.X, cell.Y];
                 tile.HasTile = cell.HasTile;
                 tile.TileType = cell.TileType;
             }
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
-            Main.player[0] = previousPlayer;
+            (Main.player[0], Main.player[1]) = previousPlayers;
             Main.netMode = mode;
             Main.myPlayer = local;
         }
