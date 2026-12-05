@@ -135,6 +135,11 @@ class AuditWaitTests(unittest.TestCase):
                     EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        required = ("SectRuinPaths", "GreenwoodGardens")
+        with self.assertRaisesRegex(ValueError, "Required structure did not generate: GreenwoodGardens"):
+            runner.validate_generated_world(positive, 2, required)
+        both = dict(positive, GreenwoodGardens=active_report["GreenwoodGardens"])
+        self.assertEqual(runner.validate_generated_world(both, 2, required)["GreenwoodGardens"], 1)
         with self.assertRaisesRegex(AssertionError, "Sect biome inactive"):
             runner.validate_reload(positive, dict(positive, SectRuinHalls=[dict(hall, BiomeActive=False)]), 2)
         with self.assertRaisesRegex(AssertionError, "Overlapping structures"):

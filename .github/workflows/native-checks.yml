@@ -73,12 +73,17 @@ jobs:
           $seeds = @(20261019 + [int]$env:WORLD_SIZE)
           if ($env:WORLD_SIZE -eq '2') { $seeds += 20261006 }
           if ($env:WORLD_SIZE -eq '3') { $seeds += 20261024 }
+          $coreStructures = @(
+            'SectRuinHalls', 'SectRuinPaths', 'FurnaceWorkshops', 'ThunderCloudShrines',
+            'FallenHeavenCourts', 'StarAbyssBridges', 'MoonboneTerraces', 'ShallowSpiritChambers'
+          )
           foreach ($seed in $seeds) {
             Write-Host "Checking world size $env:WORLD_SIZE, seed $seed"
-            $requiredStructures = @()
-            if ($env:WORLD_SIZE -eq '2' -and $seed -eq 20261021) { $requiredStructures = @('--require-structure', 'SectRuinPaths') }
-            if ($env:WORLD_SIZE -eq '2' -and $seed -eq 20261006) { $requiredStructures = @('--require-structure', 'GreenwoodGardens') }
-            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @requiredStructures
+            $requiredStructures = $coreStructures
+            if ($seed -ne 20261021) { $requiredStructures += 'GreenwoodGardens' }
+            if ($seed -ne 20261022) { $requiredStructures += 'FurnaceWorkshopPaths' }
+            $structureArgs = foreach ($structure in $requiredStructures) { '--require-structure'; $structure }
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @structureArgs
             if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
           }
           if ($env:WORLD_SIZE -eq '1') {
