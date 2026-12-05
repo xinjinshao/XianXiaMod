@@ -629,6 +629,8 @@ public partial class SummonAuditSystem
         var stage = state.cultivationStage;
         var previousItem = actor.inventory[0];
         var previousMouseSlot = actor.inventory[58];
+        var previousLastHotbarSlot = actor.inventory[9];
+        var previousFirstBagSlot = actor.inventory[10];
         int furnaceTile = ModContent.TileType<Content.Tiles.Stations.HeavenFireFurnaceTile>();
         bool previousFurnaceAdjacency = actor.adjTile[furnaceTile];
         ModItem routeHint = new Item(ModContent.ItemType<HeavenDaoRouteHint>()).ModItem;
@@ -669,6 +671,17 @@ public partial class SummonAuditSystem
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
                 "native route material in the mouse slot still shows acquisition sources");
             actor.inventory[58].TurnToAir();
+            actor.inventory[10] = new Item(material);
+            string moveMaterial = ledger.GetLocalization("Guidance.RouteMoveMaterial").Format(name);
+            check(SectLedger.RouteReadiness(actor) == "\n" + moveMaterial && RouteHintReadiness() == moveMaterial,
+                "native route guides distinguish the first backpack slot from the hotbar");
+            actor.inventory[9] = actor.inventory[10];
+            actor.inventory[10] = new Item();
+            string hotbarReady = ledger.GetLocalization("Guidance.RouteReady").Format(name);
+            check(SectLedger.RouteReadiness(actor) == "\n" + hotbarReady && RouteHintReadiness() == hotbarReady
+                && actor.inventory[9].stack == 1,
+                "native route guides recognize the last hotbar slot and preserve the material");
+            actor.inventory[9] = new Item();
             actor.inventory[0] = new Item(material);
             string ready = "\n" + ledger.GetLocalization("Guidance.RouteReady").Format(name);
             check(RouteHintReadiness() == ready.TrimStart('\n'),
@@ -720,6 +733,8 @@ public partial class SummonAuditSystem
             actor.Center = center;
             actor.inventory[0] = previousItem;
             actor.inventory[58] = previousMouseSlot;
+            actor.inventory[9] = previousLastHotbarSlot;
+            actor.inventory[10] = previousFirstBagSlot;
             actor.adjTile[furnaceTile] = previousFurnaceAdjacency;
             state.cultivationStage = stage;
             Main.player[actor.whoAmI] = previousLocalActor;

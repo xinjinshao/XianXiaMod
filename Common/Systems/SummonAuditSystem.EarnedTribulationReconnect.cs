@@ -338,7 +338,8 @@ public partial class SummonAuditSystem
                 return cell.HasTile && cell.TileType == tileType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
             })) && EndgameRouteTransactions.NearAltar(player), "native placement of the crafted altar provides the route site");
             player.inventory[altarSlot].TurnToAir();
-            string ready = ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material));
+            string ready = ledger.GetLocalization(slot < 10 ? "Guidance.RouteReady" : "Guidance.RouteMoveMaterial")
+                .Format(Lang.GetItemNameValue(material));
             check(SectLedger.RouteReadiness(player) == "\n" + ready
                 && SectLedger.RouteGuidance(unchosen, player).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 1,
                 "native crafted altar placement clears construction guidance and enables the route material hint");

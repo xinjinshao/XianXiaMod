@@ -45,6 +45,7 @@ Mods: {
 					CurrentRoute: "This world's endgame route is {0}."
 					RouteNeedMaterial: "Put {0} in your inventory before choosing an endgame route."
 					RouteReady: "Select {0} in your hotbar and use it to preview the routes."
+					RouteMoveMaterial: "Move {0} from your inventory to the hotbar, then select and use it to preview the routes."
 					CommissionHerbReady: "Commission available: the Herb Sect Apprentice is ready to settle the garden account."
 					CommissionFurnaceReady: "Commission available: the Wandering Artificer is waiting for the furnace materials account."
 					CommissionThunderReady: "Commission available: the Tribulation Observer has recorded the thunder marsh aftermath."

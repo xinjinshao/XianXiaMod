@@ -291,8 +291,10 @@ public class SectLedger : ModItem
         if (failure.Length != 0) return "\n" + Language.GetTextValue(failure);
 
         int material = ModContent.ItemType<RouteMaterial>();
-        bool hasMaterial = player.inventory.Take(58).Any(item => item != null && item.type == material && item.stack > 0);
-        return "\n" + Guidance(hasMaterial ? "RouteReady" : "RouteNeedMaterial").Format(Lang.GetItemNameValue(material));
+        bool IsRouteMaterial(Item item) => item != null && item.type == material && item.stack > 0;
+        string hint = player.inventory.Take(10).Any(IsRouteMaterial) ? "RouteReady"
+            : player.inventory.Skip(10).Take(48).Any(IsRouteMaterial) ? "RouteMoveMaterial" : "RouteNeedMaterial";
+        return "\n" + Guidance(hint).Format(Lang.GetItemNameValue(material));
     }
 
     internal static string RouteGuidance(DownedBossSystem.EndgameRoute route, Player player = null)
