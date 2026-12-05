@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第966轮核验 R06。第965轮源码检查和三个 Windows 原生作业均通过。万宗遗址厅堂左右入口及外侧两格畅通状态在生成和保存重载时一致；已有短通道均连接畅通侧。单侧进液原生回归及小、中、大种子矩阵均通过。本轮记录验收，角色从外围洞穴行进至厅堂的实机路线仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516126411) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516126376)
+
 第965轮推进 R06。万宗遗址厅堂现在分别记录左右门口及紧邻外侧两格的通路，并在保存重载报告中比较。已生成短通道必须连至畅通的一侧。影响限于世界审计和验证工具。回归覆盖单侧进液、短通道接向堵塞侧及重载状态变化。内容校验、57项本地工具测试和差异检查通过；新增原生用例与种子矩阵待 Windows CI，角色实机可达性待实测。
 
 第964轮核验 R06。第963轮源码检查和三个 Windows 原生作业均通过。玄炉工坊左右入口及外侧两格的畅通状态在生成与保存重载时一致；有短通道的工坊，短通道连接畅通侧。原生单侧进液回归及现有三尺寸种子矩阵通过。本轮记录验收，玩家从外围洞穴实际走到工坊仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47515535103) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47515535089)
