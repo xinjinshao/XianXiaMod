@@ -479,7 +479,24 @@ Main.player[0].dead=true;Main.player[1].dead=true;soul.PostAI();Check((int)count
 Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=false;projectiles=Projectile.Spawns;for(int i=0;i<100;i++)soul.PostAI();Check((int)countField.GetValue(soul)==0&&Projectile.Spawns==projectiles,"Client never records or fires trajectory attack");
 Console.WriteLine($"Enemy source regression assertions: {checks}.");
 
-Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(1000,1000);Main.player[0].velocity=new(1,0);var cloud=new TribulationCloudling();cloud.SetDefaults();cloud.NPC.Center=new(100,100);projectiles=Projectile.Spawns;Collision.Blocked=false;for(int i=0;i<149;i++)cloud.PostAI();Check(Projectile.Spawns==projectiles&&cloud.NPC.Center.X==100,"Cloud waits 150 ticks");cloud.PostAI();Check(cloud.NPC.Center.X==1030&&cloud.NPC.Center.Y==880&&Projectile.Spawns==projectiles+1&&cloud.NPC.netUpdate,"Safe server teleport predicts target and synchronizes");Check(Projectile.LastPosition.X==1030&&Projectile.LastPosition.Y==1000,"Warning is placed at predicted player location, not far above screen");
+Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(1000,1000);Main.player[0].velocity=new(1,0);var cloud=new TribulationCloudling();cloud.SetDefaults();cloud.NPC.Center=new(100,100);projectiles=Projectile.Spawns;Collision.Blocked=false;
+int cloudSearches = Collision.Calls;
+int cloudRandomRolls = Main.rand.Calls;
+cloud.NPC.localAI[0] = 149;
+Collision.LineBlocked = true;
+cloud.PostAI();
+Check(cloud.NPC.localAI[0] == 0 && cloud.NPC.Center.X == 100 && cloud.NPC.Center.Y == 100
+    && Projectile.Spawns == projectiles && Collision.Calls == cloudSearches && Main.rand.Calls == cloudRandomRolls,
+    "An obscured cloud target cancels the teleport before any search, random choice or lightning warning.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 149; frame++) cloud.PostAI();
+Check(cloud.NPC.localAI[0] == 149 && Projectile.Spawns == projectiles && cloud.NPC.Center.X == 100,
+    "The cloud waits a fresh 150 ticks after sight returns.");
+cloud.PostAI();
+Check(cloud.NPC.Center.X == 1030 && cloud.NPC.Center.Y == 880 && Projectile.Spawns == projectiles + 1 && cloud.NPC.netUpdate,
+    "Safe server teleport predicts target and synchronizes.");
+Check(Projectile.LastPosition.X == 1030 && Projectile.LastPosition.Y == 1000,
+    "Warning is placed at the predicted player location.");
 cloud.NPC.localAI[0]=149;Collision.Blocked=true;int attempts=Collision.Calls;projectiles=Projectile.Spawns;var previous=cloud.NPC.Center;cloud.PostAI();Check(Collision.Calls==attempts+12&&Projectile.Spawns==projectiles&&cloud.NPC.Center.X==previous.X&&cloud.NPC.Center.Y==previous.Y,"Blocked area exhausts bounded search and skips teleport attack");
 Collision.Blocked=false;Main.player[0].Center=new(0,0);Main.player[0].velocity=new(-100,0);cloud.NPC.localAI[0]=149;cloud.PostAI();Check(Collision.LastPosition.X>=16&&Collision.LastPosition.Y>=16&&Projectile.LastPosition.X>=32&&Projectile.LastPosition.Y>=32,"Predicted marker and full NPC footprint stay inside world margin");
 Main.netMode=NetmodeID.MultiplayerClient;cloud.NPC.localAI[0]=149;attempts=Collision.Calls;cloud.PostAI();Check(cloud.NPC.localAI[0]==149&&Collision.Calls==attempts,"Client does not search or teleport");Main.netMode=NetmodeID.Server;Main.player[0].dead=true;cloud.PostAI();Check(cloud.NPC.localAI[0]==0,"Missing target resets cloud timer");Console.WriteLine($"Enemy assertions final: {checks}.");
