@@ -50,6 +50,11 @@ public partial class SummonAuditSystem
             try { check(!MoonboneTerraceSystem.TryBuild(area,new StructureMap()),"native moonbone terrace preserves housing walls"); } finally { obstacle.WallType = WallID.None; }
             check(!MoonboneTerraceSystem.TryBuild(new Rectangle(-1,30,47,23),new StructureMap()),"native moonbone terrace rejects invalid bounds");
             check(!MoonboneTerraceSystem.TryBuild(new Rectangle(area.X,30,47,22),new StructureMap()),"native moonbone terrace rejects incorrect dimensions");
+            Tile approachObstacle = Main.tile[area.Left - 2, area.Top + 17];
+            approachObstacle.BlueWire = true;
+            try { check(!MoonboneTerraceSystem.TryBuild(area, new StructureMap()) && approachObstacle.BlueWire,
+                "native moonbone approach preserves wiring outside the terrace footprint"); }
+            finally { approachObstacle.BlueWire = false; }
             var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map),"native moonbone terrace builds in approved natural terrain");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
@@ -66,13 +71,25 @@ public partial class SummonAuditSystem
                 check(!Collision.SolidCollision(feet - new Vector2(0,42),20,42,true) && Collision.SolidCollision(feet,20,16,true),
                     "native moonbone terrace fits a standing player with physical support on each level and approach");
             }
+            foreach (int landingCenter in new[] { area.Left - 1, area.Right + 1 })
+            {
+                int floor = area.Top + MoonboneTerraceSystem.FloorRow;
+                var feet = new Vector2(landingCenter * 16 - 10, floor * 16);
+                check(!Collision.SolidCollision(feet - new Vector2(0, 42), 20, 42, true)
+                    && Collision.SolidCollision(feet, 20, 16, true)
+                    && Main.tile[landingCenter - 1, floor].TileType == bone && Main.tile[landingCenter, floor].TileType == bone,
+                    "native moonbone terrace exterior landing provides standing clearance and level bone support");
+            }
             check(!map.CanPlace(area,2),"native moonbone terrace reserves protected footprint");
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 23) * 16,(area.Y + 12) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.MoonboneAbyssBiome>().IsBiomeActive(visitor),"native moonbone terrace alone activates actual server lunar biome scan");
             system.Terraces.Add(area); var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Terraces.Count == 1 && system.Terraces[0] == area,"native moonbone terrace bounds survive world data roundtrip");
-            Tile removed = Main.tile[area.X + 23,area.Y + 15]; removed.HasTile = false; system.LoadWorldData(tag);
-            check(!removed.HasTile,"native moonbone terrace load never repairs player-removed platform");
+            Tile removed = Main.tile[area.X + 23,area.Y + 15]; removed.HasTile = false;
+            Tile removedLanding = Main.tile[area.Left - 1, area.Top + MoonboneTerraceSystem.FloorRow];
+            removedLanding.HasTile = false;
+            system.LoadWorldData(tag);
+            check(!removed.HasTile && !removedLanding.HasTile,"native moonbone terrace load never repairs player-removed platform or landing");
             tag["moonboneTerraces"] = new List<TagCompound> {
                 new() { ["x"] = area.X, ["y"] = area.Y }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
