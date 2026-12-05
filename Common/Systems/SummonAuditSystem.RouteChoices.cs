@@ -159,10 +159,29 @@ public partial class SummonAuditSystem
                             string prefix = $"Mods.XianXia.TownGuidance.Dialogue.{npc.Name}.";
                             string[] localizedEndings = endings.Select(key => Language.GetTextValue(prefix + key)).ToArray();
                             string chat = npc.GetChat();
-                            check(localizedEndings.Select((ending, index) => chat.StartsWith(ending, StringComparison.Ordinal) == (route == index + 1)).All(match => match)
+                            bool retryExpected = npc.Name == "TribulationObserver" && viewer == 1;
+                            check(localizedEndings.Select((ending, index) => chat.StartsWith(ending, StringComparison.Ordinal)
+                                    == (!retryExpected && route == index + 1)).All(match => match)
                                 && chat.Contains(Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc.Name}"), StringComparison.Ordinal)
                                 && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal),
                                 $"native town dialogue follows the reloaded world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
+                            if (retryExpected)
+                            {
+                                string token = Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName");
+                                check(state.CanRetryTribulation() && chat.StartsWith(Language.GetTextValue(prefix + "Retry", token), StringComparison.Ordinal),
+                                    $"native observer prioritizes the current visitor's trial retry over world dialogue: {language}/{route}");
+                                int previousTimer = state.tribulationTimer;
+                                try
+                                {
+                                    state.tribulationTimer = 60;
+                                    check(npc.GetChat().StartsWith(Language.GetTextValue(prefix + "Active"), StringComparison.Ordinal),
+                                        $"native observer prioritizes an active trial over world dialogue: {language}/{route}");
+                                }
+                                finally
+                                {
+                                    state.tribulationTimer = previousTimer;
+                                }
+                            }
                             if (route == 0 && npc.Name == "FallenHeavenMessenger")
                                 check(chat.StartsWith(Language.GetTextValue(prefix + "CoreDefeated"), StringComparison.Ordinal),
                                     "native messenger restores route-selection guidance in the world with no choice");
