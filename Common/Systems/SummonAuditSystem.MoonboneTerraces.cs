@@ -59,7 +59,10 @@ public partial class SummonAuditSystem
             var connector = new Rectangle(area.Right, connectorFloor - 4, 8, 5);
             for (int x = connector.Right; x < connector.Right + 12; x++)
             for (int y = connectorFloor - 8; y < connectorFloor; y++)
-                Main.tile[x, y].HasTile = false;
+            {
+                Tile tile = Main.tile[x, y];
+                tile.HasTile = false;
+            }
             var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map),"native moonbone terrace builds in approved natural terrain");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
