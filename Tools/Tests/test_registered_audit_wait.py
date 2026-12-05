@@ -132,9 +132,14 @@ class AuditWaitTests(unittest.TestCase):
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
                     Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
         hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,
-                    EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True)
+                    EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True,
+                    LeftApproachOpen=True, RightApproachOpen=True)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "obstructed entrance approach"):
+            runner.validate_generated_world(dict(positive, SectRuinHalls=[dict(hall, LeftApproachOpen=False)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinHalls"):
+            runner.validate_reload(positive, dict(positive, SectRuinHalls=[dict(hall, RightApproachOpen=False)]), 2)
         required = ("SectRuinPaths", "GreenwoodGardens")
         with self.assertRaisesRegex(ValueError, "Required structure did not generate: GreenwoodGardens"):
             runner.validate_generated_world(positive, 2, required)

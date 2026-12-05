@@ -51,6 +51,17 @@ public partial class SummonAuditSystem
                 if (tile.HasTile && tile.TileType == brick) bricks++;
             }
             check(geometry && bricks >= 180, "native hall has complete shell flat floor open interior and both entrances with biome tile threshold");
+            check(SectRuinPathSystem.HasOpenEntranceApproach(area, left: true)
+                && SectRuinPathSystem.HasOpenEntranceApproach(area, left: false), "native sect hall has two clear immediate approaches");
+            Tile outerApproach = Main.tile[area.Right + 1, area.Bottom - 4];
+            outerApproach.LiquidAmount = 1;
+            try
+            {
+                check(SectRuinPathSystem.HasOpenEntranceApproach(area, left: true)
+                    && !SectRuinPathSystem.HasOpenEntranceApproach(area, left: false),
+                    "native liquid outside the sect hall blocks only the affected approach");
+            }
+            finally { outerApproach.LiquidAmount = 0; }
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + area.Width / 2) * 16, (area.Y + area.Height / 2) * 16);
             int oldMode = Main.netMode;
             try {

@@ -107,7 +107,9 @@ public class WorldAuditCommand : ModCommand
                     .Select(item => new { Name = item.ModItem?.Name ?? Terraria.ID.ItemID.Search.GetName(item.type), Stack = item.stack }).ToArray() });
             }
             bool biomeActive = IsBiomeActiveAt<TenThousandSectsRuinsBiome>(area.Center);
-            hallReports.Add(new { area.X, area.Y, area.Width, area.Height, Bricks = bricks, BlockedInterior = blockedInterior, EntrancesOpen = entrances, Dry = dry, SwordTablets = tablets, SupplyChests = hallChests, BiomeActive = biomeActive });
+            hallReports.Add(new { area.X, area.Y, area.Width, area.Height, Bricks = bricks, BlockedInterior = blockedInterior, EntrancesOpen = entrances, Dry = dry, SwordTablets = tablets, SupplyChests = hallChests, BiomeActive = biomeActive,
+                LeftApproachOpen = global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenEntranceApproach(area, left: true),
+                RightApproachOpen = global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenEntranceApproach(area, left: false) });
         }
         var pathReports = new List<object>();
         var halls = ModContent.GetInstance<global::XianXia.Common.Systems.SectRuinHallSystem>().Halls;

@@ -55,7 +55,7 @@ def verify_path_attachments(paths, rooms):
         assert len(attached) == 1, f"Expected one room at the path entrance: {path}, matches: {attached}"
         if "LeftApproachOpen" in attached[0]:
             side = "LeftApproachOpen" if path["X"] < attached[0]["X"] else "RightApproachOpen"
-            assert attached[0][side] is True, f"Workshop path has an obstructed entrance approach: {path}"
+            assert attached[0][side] is True, f"Path has an obstructed entrance approach: {path}"
         room = attached[0]["X"], attached[0]["Y"]
         assert room not in connected_rooms, f"Multiple access paths for room at {room}"
         connected_rooms.add(room)
@@ -122,6 +122,7 @@ def verify_sect_halls(report):
     for hall in report["SectRuinHalls"]:
         assert hall["Bricks"] == 278 and hall["BlockedInterior"] == 0 and hall["SwordTablets"] >= 2, hall
         assert hall["EntrancesOpen"] is True and hall["Dry"] is True, hall
+        assert all(type(hall.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Sect hall approach results: {hall}"
         assert hall.get("BiomeActive") is True, f"Sect biome inactive at hall center: {hall}"
         chests = hall.get("SupplyChests")
         assert isinstance(chests, list) and len(chests) <= 1

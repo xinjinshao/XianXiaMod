@@ -89,6 +89,21 @@ public class SectRuinPathSystem : ModSystem
         return true;
     }
 
+    internal static bool HasOpenEntranceApproach(Rectangle hall, bool left)
+    {
+        int floor = hall.Bottom - 3;
+        int firstColumn = left ? hall.Left - 2 : hall.Right - 2;
+        if (!WorldGen.InWorld(firstColumn, floor - 5, 12)
+            || !WorldGen.InWorld(firstColumn + 3, floor - 1, 12)) return false;
+        for (int x = firstColumn; x < firstColumn + 4; x++)
+        for (int y = floor - 5; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (tile.HasTile || tile.LiquidAmount > 0) return false;
+        }
+        return true;
+    }
+
     internal static bool HasOpenExit(Rectangle path, Rectangle hall)
     {
         if (path.Width < 5 || path.Width > Limit || path.Height != Height
