@@ -67,6 +67,28 @@ public partial class SummonAuditSystem
                 && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4")
                 && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
                 "native garden ledger counts only the remaining craft once the key is carried");
+            var remainingSummons = new[]
+            {
+                (ModContent.ItemType<SummonOldFurnaceEmber>(), 16),
+                (ModContent.ItemType<SummonThunderCallingJade>(), 19),
+                (ModContent.ItemType<SummonThunderCallingJadeThunderMarshJiao>(), 22),
+                (ModContent.ItemType<SummonStarAbyssMembrane>(), 25),
+                (ModContent.ItemType<SummonSectTrialToken>(), 25),
+                (ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>(), 28),
+                (ModContent.ItemType<SummonHeavenTabletRubbing>(), 34),
+                (ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>(), 37),
+                (ModContent.ItemType<SummonMoonboneRitualTalisman>(), 40),
+                (ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>(), 43),
+            };
+            foreach (var (summonType, stoneCost) in remainingSummons)
+            {
+                string progress = SectLedger.RecipeGuidance(summonType, actor);
+                check(progress.Contains(Lang.GetItemNameValue(gardenStone) + $" 10/{stoneCost}"),
+                    "native ledger shows the remaining summon material progress through the final boss");
+            }
+            int trialToken = ModContent.ItemType<Content.Items.Materials.SectTrialToken>();
+            check(SectLedger.RecipeGuidance(ModContent.ItemType<SummonSectTrialToken>(), actor)
+                .Contains(Lang.GetItemNameValue(trialToken) + " 0/1"), "native ledger shows a missing direct trial token");
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
                 ["cultivationStage"] = (int)CultivationStage.DaoSevering,
                 ["clearedTribulationStages"] = new List<int> { 3, 4, 5, 6, 7, 8 }

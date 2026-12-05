@@ -345,19 +345,21 @@ public class SectLedger : ModItem
     {
         string result = FormatRecipe(itemType, out Recipe recipe);
         if (recipe == null) return result;
+        bool showMaterials = player != null && recipe.createItem.ModItem is CultivationBossSummonItem
+            && !recipe.acceptedGroups.Any();
         var materials = recipe.requiredItem.AsEnumerable();
         foreach (Item ingredient in recipe.requiredItem) {
             if (ingredient.type == ModContent.ItemType<GardenBrokenKey>() || ingredient.type == ModContent.ItemType<OldFurnaceEmber>()
                 || ingredient.type == ModContent.ItemType<ThunderCallingJade>() || ingredient.type == ModContent.ItemType<StarAbyssMembrane>()
                 || ingredient.type == ModContent.ItemType<HeavenTabletRubbing>() || ingredient.type == ModContent.ItemType<MoonboneRitualTalisman>()) {
                 result += FormatRecipe(ingredient.type, out Recipe componentRecipe);
-                if (player != null && itemType == ModContent.ItemType<SummonGardenBrokenKey>()
-                    && componentRecipe != null && CarriedCount(player, ingredient.type, ingredient.stack) == 0)
+                if (showMaterials && componentRecipe != null && !componentRecipe.acceptedGroups.Any()
+                    && CarriedCount(player, ingredient.type, ingredient.stack) == 0)
                     materials = materials.Where(material => material.type != ingredient.type).Concat(componentRecipe.requiredItem);
                 break;
             }
         }
-        if (player != null && (itemType == ModContent.ItemType<SpiritVeinIncense>() || itemType == ModContent.ItemType<SummonGardenBrokenKey>()))
+        if (showMaterials)
         {
             string IngredientCount(IGrouping<int, Item> group)
             {
