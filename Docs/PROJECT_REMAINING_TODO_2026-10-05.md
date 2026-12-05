@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第773轮核验 R07/R26。第772轮源码和三个 Windows 原生作业均通过。双语回归确认靠近斩道台时省略两份建造配方，远离且未携带时显示配方，远离但背包有斩道台时提示放置。查看引导未改变库存、角色快照或世界路线。本轮仅记录验收，客户端路线预览与无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469842615) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469842616)
+
 第772轮推进 R07/R26。尚未选路线时，宗门玉简按斩道台状态显示后续步骤：附近已有斩道台就省略两份建造配方，背包有斩道台但附近没有就提示放置，两者都缺时继续提供斩道台与天火炉配方。影响范围为双语只读路线引导。57项本地工具测试、本地化键及差异检查通过；新增双语原生断言覆盖三种路径和库存、角色状态不变，待 Windows CI。客户端预览和无调试首通待实测。
 
 第771轮核验 R07/R26。第770轮源码及 Windows 原生矩阵均通过。双语回归确认天劫进行中及可重试时，观劫仪将61 tick 的虚弱显示为2秒；虚弱清零后隐藏倒计时，仍符合资格时保留重试提示。角色快照检查通过。本轮仅记录验收，真实客户端展示与无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469256846) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469257002)
