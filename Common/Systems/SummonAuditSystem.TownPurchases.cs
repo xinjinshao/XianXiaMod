@@ -4,6 +4,7 @@ using System.Linq;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 
@@ -28,8 +29,14 @@ public partial class SummonAuditSystem
                 ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual")};
             foreach(var seller in sellers)foreach(var profile in new[]{(Adjustment:1.0,Discount:false),(Adjustment:0.75,Discount:false),(Adjustment:0.75,Discount:true)})foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
-                NPCShop shop=NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s=>s.FullName=="XianXia/"+seller.Item1+"/Shop");
+
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
+                string shopName = null;
+                npc.ModNPC.OnChatButtonClicked(true, ref shopName);
+                NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                    .Single(candidate => candidate.FullName == $"XianXia/{seller.Item1}/{shopName}");
+                if (wallet == 0 && profile.Adjustment == 1.0 && seller.Item2 != "ClassPathManual")
+                    AuditTownServiceChat(npc.ModNPC, check);
                 if (seller.Item1 == "WanderingArtificer" && wallet == 0 && profile.Adjustment == 1.0)
                 {
                     string dialogue = npc.ModNPC.GetChat();
@@ -66,5 +73,32 @@ public partial class SummonAuditSystem
             recipes.CopyTo(Main.availableRecipe,0);Main.numAvailableRecipes=recipeCount;Main.focusRecipe=focus;
         }
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
+    }
+
+    private static void AuditTownServiceChat(ModNPC npc, Action<bool, string> check)
+    {
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                var culture = GameCulture.FromCultureName(language);
+                LanguageManager.Instance.SetLanguage(culture);
+                string shopButton = "", commissionButton = "";
+                npc.SetChatButtons(ref shopButton, ref commissionButton);
+                string serviceKey = $"Mods.XianXia.TownGuidance.Services.{npc.Name}";
+                string service = Language.GetTextValue(serviceKey);
+                check(Language.ActiveCulture == culture && !string.IsNullOrWhiteSpace(service) && service != serviceKey
+                    && npc.GetChat().Contains(service, StringComparison.Ordinal),
+                    $"native town chat includes its localized service description: {npc.Name}/{language}");
+                check(!string.IsNullOrWhiteSpace(shopButton) && !string.IsNullOrWhiteSpace(commissionButton)
+                    && shopButton != commissionButton && commissionButton != "Mods.XianXia.NPCs.Commission.Button",
+                    $"native town chat offers distinct shop and commission buttons: {npc.Name}/{language}");
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
     }
 }
