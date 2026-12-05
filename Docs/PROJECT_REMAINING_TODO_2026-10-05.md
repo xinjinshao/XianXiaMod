@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第865轮核验 R24。第864轮源码检查及三个 Windows 原生作业通过。原生验收确认血月期间实际生成的敌怪保持普通属性，暂停期间死亡不计数，已积累击杀与事件编号保留；血月结束后同一场灵潮夜完成三波和奖励回归。本轮仅记录验收，自然刷怪和真实双客户端仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493006719) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493006696)
+
 第864轮推进 R24。原生三波验收在已有一次有效击杀后插入血月，通过实际NPC生成钩子检查新出生潮怪保持普通属性，已有潮怪与冲突期间生成敌怪的死亡不计数。清除血月后同一事件编号继续原进度，并完成54次有效击杀及奖励检查。影响仅为测试。内容校验、57项工具测试及差异检查通过；本机无 .NET SDK，原生回归待 Windows CI，完整自然刷怪和联机仍待实测。
 
 第863轮核验 R24。第862轮源码检查和三个 Windows 原生作业通过。源码专项确认血月在灵潮夜中途开始后原刷怪池得以保留，既有潮怪死亡及新刷敌怪不增加进度，冲突解除后恢复刷怪与普通进度提示。原生事件相邻回归通过。本轮仅记录验收，真实重叠事件刷怪和双客户端显示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47492532253) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47492532241)
