@@ -304,10 +304,13 @@ VineArena();var platformVines=new GreenwoodMedicineKingEcho{NPC=Main.npc[0]};pla
 byte[] TabletWire(byte rows,byte state=0,short timer=0,byte next=0,short[] slots=null){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);writer.Write(rows);writer.Write(1L);writer.Write(state);writer.Write(timer);writer.Write(next);foreach(short value in slots??new short[]{-1,-1,-1,-1})writer.Write(value);return stream.ToArray();}
 foreach(int mode in new[]{0,2}) foreach(int phase in new[]{0,1,2}) {
  Setup();Main.netMode=mode;Projectile.Positions.Clear();Projectile.Shots.Clear();Collision.Blocked=false;
- var tablet=new HeavenTabletGuardian{NPC=Main.npc[0]};var target=Main.player[0];target.Center=new(1000,1200);
+ var tablet=new HeavenTabletGuardian{NPC=Main.npc[0]};var target=Main.player[0];target.Center=new(1000.75f,1200.5f);
+ var judgmentPreview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+ Main.dedServ = false;
  int interval=phase==2?180:phase==1?240:300;tablet.NPC.ai[2]=interval-60;tablet.NPC.velocity=new(4,5);int tabletCooldown=0;
  for(int frame=1;frame<=60;frame++) {
   Check(tablet.UpdateTabletJudgment(target,phase>=1,phase==2),"Tablet warning pauses ordinary AI");
+  if (frame == 1) tablet.PreDraw(judgmentPreview, Vector2.Zero, default);
   Check(tablet.NPC.ai[1]==(frame==60?0:60-frame),"Tablet exact 60-frame countdown");
   Check(!tablet.CanHitPlayer(target,ref tabletCooldown)&&tablet.NPC.velocity==Vector2.Zero,"Tablet warning stationary and harmless");
   Check(tablet.NPC.ai[0]==1000&&tablet.NPC.ai[3]==1200,"Tablet locks original target coordinates");
@@ -315,6 +318,10 @@ foreach(int mode in new[]{0,2}) foreach(int phase in new[]{0,1,2}) {
   target.Center+=new Vector2(1,1);
  }
  Check(Projectile.Positions.All(p=>p.Y==1200&&MathF.Abs(p.X-1000)>=112),"Tablet beam layout leaves center safe despite moving target");
+ Check(judgmentPreview.Draws.Where(draw => draw.Scale == new Vector2(32f, 480f))
+     .Select(draw => draw.Position + new Vector2(16f, 240f)).OrderBy(center => center.X)
+     .SequenceEqual(Projectile.Positions.OrderBy(center => center.X)),
+     "Tablet warning column centers match every released beam after a fractional target lock");
  Check(Projectile.Shots.All(p=>p.Velocity==Vector2.Zero),"Tablet beams remain stationary");
  using(var packet=new MemoryStream()){using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))tablet.SendExtraAI(writer);Check(packet.Length==21&&packet.ToArray()[0]==phase+1,"Tablet packet retains one-byte row prefix and adds seal state");}
  for(int frame=1;frame<=45;frame++){Check(tablet.UpdateTabletJudgment(target,phase>=1,phase==2),"Tablet recovery pauses attacks");Check(tablet.NPC.ai[2]==-45+frame,"Tablet exact recovery count");Check(!tablet.CanHitPlayer(target,ref tabletCooldown),"Tablet includes final recovery frame in safe window");Check(Projectile.Shots.Count==2*(phase+1),"Tablet recovery does not duplicate beams");}

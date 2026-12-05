@@ -17,6 +17,8 @@ public partial class HeavenTabletGuardian
     private int judgmentTarget = -1;
     private Player judgmentPlayer;
     private byte judgmentRows = 1;
+    private Vector2 JudgmentColumnCenter(int row, float side) =>
+        new(NPC.ai[0] + side * (112 + row * 64), NPC.ai[3]);
     private bool ValidJudgmentState() => judgmentRows >= 1 && judgmentRows <= 3
         && float.IsFinite(NPC.ai[1]) && NPC.ai[1] >= 0 && NPC.ai[1] <= JudgmentWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && float.IsFinite(NPC.ai[2])
@@ -55,7 +57,9 @@ public partial class HeavenTabletGuardian
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         if (NPC.ai[1] == 0) {
             judgmentTarget = NPC.target; judgmentPlayer = target;
-            NPC.ai[0] = target.Center.X; NPC.ai[3] = target.Center.Y;
+            // The beam renderer uses whole-pixel centers; lock the warning to that same grid.
+            NPC.ai[0] = MathF.Floor(target.Center.X);
+            NPC.ai[3] = MathF.Floor(target.Center.Y);
             judgmentRows = (byte)(finalPhase ? 3 : phaseTwo ? 2 : 1);
             NPC.ai[1] = JudgmentWarningTicks; NPC.netUpdate = true;
         }
@@ -65,7 +69,7 @@ public partial class HeavenTabletGuardian
         }
         // Lock both geometry and density at the start of the warning, even across phase changes.
         for (int row = 0; row < judgmentRows; row++) foreach (float side in new[] { -1f, 1f })
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), new Vector2(NPC.ai[0] + side * (112 + row * 64), NPC.ai[3]),
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), JudgmentColumnCenter(row, side),
                 Vector2.Zero, ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(),
                 Math.Max(18, NPC.damage / 3), 1.2f, Main.myPlayer);
         NPC.ai[2] = -JudgmentRecoveryTicks; NPC.netUpdate = true;
@@ -89,7 +93,7 @@ public partial class HeavenTabletGuardian
             Vector2 edge = new Vector2(NPC.ai[0] + side * 80, NPC.ai[3] - 240) - screenPos;
             spriteBatch.Draw(pixel, edge, null, Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, 480), SpriteEffects.None, 0);
             for (int row = 0; row < judgmentRows; row++) {
-                Vector2 start = new Vector2(NPC.ai[0] + side * (112 + row * 64) - 16, NPC.ai[3] - 240) - screenPos;
+                Vector2 start = JudgmentColumnCenter(row, side) - new Vector2(16f, 240f) - screenPos;
                 spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.3f, 0, Vector2.Zero, new Vector2(32, 480), SpriteEffects.None, 0);
             }
         }
