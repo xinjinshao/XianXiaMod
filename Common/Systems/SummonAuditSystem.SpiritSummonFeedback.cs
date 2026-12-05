@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -16,10 +17,13 @@ public partial class SummonAuditSystem
     {
         var previous = Main.player[0];
         var previousSecond = Main.player[1];
+        var connection = Netplay.Connection;
+        var output = new AuditOutputSocket(true);
         int mode = Main.netMode, local = Main.myPlayer;
         bool hard = Main.hardMode, plant = NPC.downedPlantBoss, golem = NPC.downedGolemBoss, moon = NPC.downedMoonlord;
         var shots = (Projectile[])Main.projectile.Clone();
         try {
+            Netplay.Connection = new RemoteServer { Socket = output };
             foreach (int type in new[] { ModContent.ItemType<SmallArtifactPendant>(), ModContent.ItemType<FurnaceAshSpiritContract>(),
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
@@ -122,10 +126,29 @@ public partial class SummonAuditSystem
                         && shot.type == item.shoot) == 1 && actor.HasBuff(item.buffType) && item.stack == 1
                         && secondShot.active && secondSpirit.CanAct && secondItem.stack == 1,
                         "native replacement restores one owned companion and its buff");
+
+                    Projectile replacement = Main.projectile.Take(Main.maxProjectiles)
+                        .Single(shot => shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot);
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    output.Sent.Clear();
+                    NetMessage.SendData(MessageID.KillProjectile, -1, -1, null, replacement.identity, replacement.owner);
+                    byte[] packet = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile);
+                    byte[] payload = packet[2..];
+                    Main.myPlayer = second.whoAmI;
+                    for (int replay = 0; replay < 2; replay++)
+                    {
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                        buffer.GetData(0, payload.Length, out int kind);
+                        check(kind == MessageID.KillProjectile && !replacement.active
+                            && secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType),
+                            "native observer decodes repeated destroy messages without removing the other owner's companion");
+                    }
                 }
             }
         } finally {
             Main.player[0] = previous; Main.player[1] = previousSecond; Main.netMode = mode; Main.myPlayer = local;
+            Netplay.Connection = connection;
             Main.hardMode = hard; NPC.downedPlantBoss = plant; NPC.downedGolemBoss = golem; NPC.downedMoonlord = moon;
             shots.CopyTo(Main.projectile, 0);
         }
