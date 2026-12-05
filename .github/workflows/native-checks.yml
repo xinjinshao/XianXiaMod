@@ -70,7 +70,7 @@ jobs:
           $packages = @(Get-ChildItem -Path '.tml-test/run-*/save/Mods/XianXia.tmod')
           if ($packages.Count -ne 1) { throw 'Expected exactly one native package' }
           $dotnetExe = (Get-Command dotnet).Source
-          $seeds = @(20261019 + [int]$env:WORLD_SIZE)
+          $seeds = @(20261019 + [int]$env:WORLD_SIZE; 20261025)
           if ($env:WORLD_SIZE -eq '2') { $seeds += 20261006 }
           if ($env:WORLD_SIZE -eq '3') { $seeds += 20261024 }
           $coreStructures = @(

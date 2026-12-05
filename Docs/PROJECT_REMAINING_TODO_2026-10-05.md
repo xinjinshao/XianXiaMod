@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第960轮推进 R06。在现有种子矩阵中加入共同种子20261025，供小、中、大世界分别新生成、保存重载并验收五类物件、结构与补给。既有种子和结构要求保留，新种子执行完整要求。影响限于 Windows CI，预计每种尺寸增加一次生成和重载。内容校验、57项本地工具测试、差异检查与 PowerShell 语法检查通过。新增三组原生结果待 GitHub CI，实机可达性仍待验收。
+
 第959轮核验 R06。第958轮源码检查及三个 Windows 原生作业均通过。两格缓冲下，生态涂刷、浅层灵脉涂刷与云层填充保留未登记的线路、致动器和住房墙帧，未受保护的区域仍可生成。既有三种世界尺寸及多种子生成和重载检查通过。本轮记录验收，其他种子和实机可达性继续待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47513920467) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47513920480)
 
 第958轮修正 R06。第957轮源码通过，Windows 生成审计发现一格缓冲仍未保护未登记基础设施定帧。将基础设施缓冲扩至两格，保留结构登记区原有缓冲。源码用例更新边界，原生断言输出线路、致动器和住房墙三处帧值。内容校验、57项本地工具测试与差异检查通过；扩圈后的原生定帧和种子矩阵待 CI。[上轮源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47513642124) · [上轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47513642110)
