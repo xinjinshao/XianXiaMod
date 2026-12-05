@@ -15,6 +15,10 @@ using XianXia.Content.Items.Guides;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
+    private static readonly CultivationStage[] ClassPathRealms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
+            CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
+            CultivationStage.Tribulation };
+
     private static void AuditClassPaths(Action<bool,string> check)
     {
         bool hard = Main.hardMode, plant = NPC.downedPlantBoss, golem = NPC.downedGolemBoss, moon = NPC.downedMoonlord;
@@ -60,7 +64,7 @@ public partial class SummonAuditSystem
             }
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathCombatBaseline(check);
-            AuditStarterSpiritEndurance(check);
+            AuditClassPathEndurance(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
                 "native Four Paths invalid selection has no candidate");
         } finally {
@@ -114,19 +118,16 @@ public partial class SummonAuditSystem
     private static void AuditClassPathCombatBaseline(Action<bool, string> check)
     {
         string environment = ModLoader.HasMod("CalamityMod") ? "Calamity" : "Vanilla";
-        CultivationStage[] realms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
-            CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
-            CultivationStage.Tribulation };
 
         Main.netMode = NetmodeID.SinglePlayer;
         Main.myPlayer = 0;
-        for (int stage = 0; stage < realms.Length; stage++)
+        for (int stage = 0; stage < ClassPathRealms.Length; stage++)
         {
             var viewer = new Player { active = true, whoAmI = 0, statLife = 100 };
             Main.player[0] = viewer;
             var cultivation = viewer.GetModPlayer<XianXiaPlayer>();
             cultivation.discoveredSpiritualEnergy = true;
-            cultivation.cultivationStage = realms[stage];
+            cultivation.cultivationStage = ClassPathRealms[stage];
             cultivation.ResetEffects();
             var snapshot = cultivation.CaptureSnapshot();
             for (int path = 0; path < 4; path++)
@@ -140,12 +141,12 @@ public partial class SummonAuditSystem
                 check(damage > 0 && item.useTime > 0 && item.useAnimation > 0 && mana >= 0 && spirits >= 0
                     && (path != 3 || slots > 0f) && cultivation.CaptureSnapshot() == snapshot
                     && viewer.inventory.All(entry => entry.IsAir),
-                    FormattableString.Invariant($"four-path combat baseline [{environment}] stage={stage}; realm={realms[stage]}; path={path}; item={item.ModItem.Name}; damage={damage}; useTime={item.useTime}; useAnimation={item.useAnimation}; mana={mana}; spirit={spirits}; ammo={item.useAmmo}; minionSlots={slots}; deploysArray={weapon?.DeploysArray == true}"));
+                    FormattableString.Invariant($"four-path combat baseline [{environment}] stage={stage}; realm={ClassPathRealms[stage]}; path={path}; item={item.ModItem.Name}; damage={damage}; useTime={item.useTime}; useAnimation={item.useAnimation}; mana={mana}; spirit={spirits}; ammo={item.useAmmo}; minionSlots={slots}; deploysArray={weapon?.DeploysArray == true}"));
             }
         }
     }
 
-    private static void AuditStarterSpiritEndurance(Action<bool, string> check)
+    private static void AuditClassPathEndurance(Action<bool, string> check)
     {
         const int frames = 600, initialEnergy = 12;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
@@ -170,9 +171,17 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
-            for (int path = 0; path < 4; path++)
+            for (int stage = 0; stage < ClassPathRealms.Length; stage++)
+            for (int path = stage == 0 ? 0 : 3; path < 4; path++)
             {
-                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = 1, statLife = 100,
+                Main.hardMode = stage >= 2;
+                NPC.downedPlantBoss = stage >= 3;
+                NPC.downedGolemBoss = stage >= 4;
+                NPC.downedMoonlord = stage >= 5;
+                DownedBossSystem.DownedSpiritVeinWyrm = stage >= 1;
+                Item item = new(ClassPathManual.Candidate(stage, path));
+                int minionCapacity = Math.Max(1, (int)ItemID.Sets.StaffMinionSlotsRequired[item.type]);
+                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = minionCapacity, statLife = 100,
                     Center = new Vector2((x + 2) * 16, (y + 3) * 16) };
                 Main.player[0] = actor;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1125);
@@ -186,10 +195,9 @@ public partial class SummonAuditSystem
                 Main.npc[npcSlot] = target;
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 state.discoveredSpiritualEnergy = true;
-                state.cultivationStage = CultivationStage.QiAwakening;
+                state.cultivationStage = ClassPathRealms[stage];
                 state.ResetEffects();
                 state.spiritualEnergy = initialEnergy;
-                Item item = new(ClassPathManual.Candidate(0, path));
                 actor.inventory[0] = item;
                 var weapon = item.ModItem as CultivationWeaponItem;
                 var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
@@ -232,14 +240,10 @@ public partial class SummonAuditSystem
                     }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
-                    if (summoned == null)
-                    {
-                        foreach (Projectile shot in Main.ActiveProjectiles)
-                            if (shot.owner == actor.whoAmI && !existing.Contains(shot))
-                                shot.Update(shot.whoAmI);
-                    }
-                    else if (summoned.active)
-                        summoned.Update(summoned.whoAmI);
+                    foreach (Projectile shot in Main.ActiveProjectiles)
+                        if (shot.owner == actor.whoAmI && !existing.Contains(shot))
+                            shot.Update(shot.whoAmI);
+
                     if (summoned != null && (!summoned.active || !actor.HasBuff(item.buffType)))
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
@@ -254,17 +258,17 @@ public partial class SummonAuditSystem
                     int activeSpirits = Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI
                         && shot.type == item.shoot && !existing.Contains(shot));
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
-                        && actor.slotsMinions == summoned.minionSlots
+                        && actor.slotsMinions == ItemID.Sets.StaffMinionSlotsRequired[item.type]
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"starter summoning endurance; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
+                        $"class path summoning endurance; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
                         $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
-                int directDamage = 10000 - target.life;
-                check(target.active && directDamage > 0,
-                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update=projectile; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                int targetDamage = 10000 - target.life;
+                check(target.active && targetDamage > 0,
+                    FormattableString.Invariant($"class path fixed target damage; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (summoned != null)
                 {
                     actor.ClearBuff(item.buffType);
@@ -293,7 +297,7 @@ public partial class SummonAuditSystem
 
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
-                if (summoned != null)
+                if (stage == 0 && summoned != null)
                     ObserveStarterSummonUpdates(check, actor, item, target);
             }
         }
