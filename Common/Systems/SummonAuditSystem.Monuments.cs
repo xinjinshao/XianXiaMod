@@ -25,6 +25,13 @@ public partial class SummonAuditSystem
         bool Complete(int type) => Enumerable.Range(0,2).All(dx => Enumerable.Range(0,3).All(dy => {
             Tile t = Main.tile[x + dx,y - 2 + dy]; return t.HasTile && t.TileType == type && t.TileFrameX == dx * 16 && t.TileFrameY == dy * 16;
         }));
+        bool FootprintEmpty() => Enumerable.Range(0, 2).All(dx =>
+            Enumerable.Range(0, 3).All(dy => !Main.tile[x + dx, y - 2 + dy].HasTile));
+        void SetSupport(int offset) {
+            Tile support = Main.tile[x + offset, y + 1];
+            support.HasTile = true;
+            support.TileType = TileID.Stone;
+        }
         try {
             Main.netMode = NetmodeID.SinglePlayer;
             var mod = ModContent.GetInstance<global::XianXia.XianXia>();
@@ -34,13 +41,32 @@ public partial class SummonAuditSystem
                 check(prototype.createTile == type && prototype.master && prototype.consumable && data.Width == 2 && data.Height == 3,"native master monument item targets registered two by three object: " + name);
                 Clear(); WorldGen.PlaceObject(x,y,type);
                 check(!Complete(type) && !Main.tile[x,y].HasTile,"native master monument refuses placement without foundation: " + name);
+                for (int side = 0; side < 2; side++) {
+                    Clear();
+                    SetSupport(1 - side);
+                    WorldGen.PlaceObject(x, y, type);
+                    check(FootprintEmpty(), $"native monument cannot be placed with one missing support: {name}/{side}");
+
+                    SetSupport(side);
+                    WorldGen.PlaceObject(x, y, type);
+                    check(Complete(type), $"native monument is complete before support removal: {name}/{side}");
+                    WorldGen.KillTile(x + side, y + 1);
+                    check(FootprintEmpty() && Main.tile[x + 1 - side, y + 1].HasTile,
+                        $"native breaking either support removes all monument cells and preserves the other support: {name}/{side}");
+                    WorldGen.KillTile(x + 1 - side, y + 1);
+                    var drops = Main.item.Where(drop => drop.active && !existing.Contains(drop)).ToArray();
+                    check(drops.Where(drop => drop.type == item).Sum(drop => drop.stack) == 1,
+                        $"native removing both supports in succession returns exactly one monument: {name}/{side}");
+                    foreach (var drop in drops) drop.active = false;
+                }
                 for (int cell = 0; cell < 6; cell++) {
                     Clear();
-                    for (int dx = 0; dx < 2; dx++) { Tile ground = Main.tile[x + dx,y + 1]; ground.HasTile = true; ground.TileType = TileID.Stone; }
+                    SetSupport(0);
+                    SetSupport(1);
                     WorldGen.PlaceObject(x,y,type);
                     check(Complete(type),"native master monument places all six cells with correct frames: " + name + "/" + cell);
                     WorldGen.KillTile(x + cell % 2,y - 2 + cell / 2);
-                    check(Enumerable.Range(0,2).All(dx => Enumerable.Range(0,3).All(dy => !Main.tile[x + dx,y - 2 + dy].HasTile)),"native destroying each monument cell removes whole object: " + name + "/" + cell);
+                    check(FootprintEmpty(),"native destroying each monument cell removes whole object: " + name + "/" + cell);
                     var drops = Main.item.Where(i => i.active && !existing.Contains(i)).ToArray();
                     check(drops.Length == 1 && drops[0].type == item && drops[0].stack == 1,"native monument destruction returns one matching item: " + name + "/" + cell);
                     WorldGen.KillTile(x + cell % 2,y - 2 + cell / 2);
