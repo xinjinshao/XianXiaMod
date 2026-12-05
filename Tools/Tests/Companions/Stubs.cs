@@ -26,7 +26,8 @@ namespace Terraria {
  public class Player {
   public bool active=true,dead,noItems,CCed,HasMinionAttackTargetNPC;
   public int whoAmI,direction=1,MinionAttackTargetNPC,maxMinions=1,itemTime,statMana;
-  public int GetManaCost(Item item)=>item.mana;
+  public float manaCost=1f;
+  public int GetManaCost(Item item)=>(int)(item.mana*manaCost);
   public object GetSource_Buff(int index)=>null;
   public float slotsMinions; public float SummonBonus; public ref float GetDamage(object damage)=>ref SummonBonus;
   public Vector2 Center,velocity;

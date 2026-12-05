@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第792轮修正 R16/R26 源码回归。第791轮旧器灵源码测试的角色默认零魔力，却仍要求可召唤提示。更新夹具以充足魔力检查原分支，并新增少一点和半价后恰好足够的用例核对提示及魔力不变。57项本地工具测试、本地化键与差异检查通过；源码 C# 和原生矩阵重新运行。[上轮源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475043416)
+
 第791轮推进 R16/R26。六种器灵物品的召唤提示在其余条件满足时，使用引擎计算的实际魔力费用判断当前魔力是否不足。不足时显示当前和所需数值，原召唤逻辑与自动回魔行为沿用引擎。57项本地工具测试、本地化键和差异检查通过；新增原生回归覆盖单机和客户端、少一点魔力、费用减免后刚好足够，以及查看不消耗魔力，待 Windows CI。[tModLoader Player API](https://docs.tmodloader.net/docs/stable/class_player.html)
 
 第790轮核验 R13/R16/R26。第789轮源码和三个 Windows 原生作业均通过。经阁卷灵的服务说明通过小器灵坠、器胚炉及归档仙魂契注册名称检查，并验证小器灵坠与归档仙魂契分别登记为一格和两格仆从位。相邻商店与器灵原生回归通过。本轮仅记录验收，实际客户端召唤与解除及对话排版待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47474496621) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47474496671)

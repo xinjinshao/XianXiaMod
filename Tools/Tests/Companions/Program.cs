@@ -204,14 +204,22 @@ var sizedSpiritBolt=new SpiritBolt();sizedSpiritBolt.SetDefaults();Check(sizedSp
 Console.WriteLine($"Including spirit bolt dimension contract: {assertions} assertions.");
 
 foreach(var summon in new ModItem[]{new SmallArtifactPendant(),new FurnaceAshSpiritContract(),new StarAbyssLarvaContract(),new NascentSoulCloneTalisman(),new CelestialPuppetToken(),new ArchivedImmortalSoulContract()}) {
- foreach(int scenario in Enumerable.Range(0,8)) {
+ foreach(int scenario in Enumerable.Range(0,10)) {
   Setup();Game.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
-  summon.SetDefaults();var actor=Game.player[0];actor.maxMinions=2;
+  summon.SetDefaults();var actor=Game.player[0];actor.maxMinions=2;actor.statMana=100;
   string expected="";
   switch(scenario){case 1:actor.dead=true;expected="Unavailable";break;case 2:actor.active=false;expected="Unavailable";break;case 3:actor.noItems=true;expected="Unavailable";break;case 4:actor.CCed=true;expected="Unavailable";break;case 5:actor.slotsMinions=2;expected="SlotsFull";break;case 6:Game.projectile[0]=new Projectile{active=true,owner=0,type=summon.Item.shoot};expected="AlreadySummoned";break;case 7:foreach(var occupiedShot in Game.projectile){occupiedShot.active=true;occupiedShot.owner=-1;occupiedShot.type=-1;}expected="ProjectilesFull";break;}
   Check(summon.CanUseItem(actor)==(expected.Length==0),"Six summon items share current eligibility gate");
+  if (scenario == 8) actor.statMana = actor.GetManaCost(summon.Item) - 1;
+  if (scenario == 9) {
+   actor.manaCost = 0.5f;
+   actor.statMana = actor.GetManaCost(summon.Item);
+  }
+  int manaBefore = actor.statMana;
   var tips=new System.Collections.Generic.List<TooltipLine>();summon.ModifyTooltips(tips);
-  Check(tips.Single(tip=>tip.Name=="SpiritSummonRequirement").Text=="Mods.XianXia.SpiritSummon."+(expected.Length==0?"Ready":expected),"Six summon item tooltips match actual rejection reason");
+  string tooltip = expected.Length != 0 ? expected : scenario == 8 ? "ManaShortage" : "Ready";
+  Check(tips.Single(tip=>tip.Name=="SpiritSummonRequirement").Text=="Mods.XianXia.SpiritSummon."+tooltip
+      && actor.statMana == manaBefore,"Six summon item tooltips show current requirements without spending mana");
  }
 }
 Console.WriteLine($"Including shared spirit summon feedback: {assertions} assertions; engine boundaries mocked.");
