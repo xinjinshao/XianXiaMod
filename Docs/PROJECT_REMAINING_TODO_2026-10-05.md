@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第822轮核验 R16。第821轮源码检查与三个 Windows 原生作业均通过。原生测试确认仙傀传回时请求同步并重新蓄力，两只重叠敌怪在命中免疫清除后仍无扣血；相邻首击、独立冷却、主人状态及冲刺到期回归通过。本轮仅记录验收，真实客户端和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482287792) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482287811)
+
 第821轮推进 R16。复用仙傀原生伤害夹具，安排两只敌怪同时重叠传送落点，并在命中免疫清零后检查传回实际请求同步、重新蓄力和两只敌怪均未扣血。保留首击、冷却、主人状态和到期回归。影响限于测试，57项本地工具测试及差异检查通过。本机无 .NET SDK，新增原生断言待 Windows CI，真实联机仍待实测。
 
 第820轮核验 R16。第819轮源码 CI 与三个 Windows 原生集成步骤通过。仙傀回归测试覆盖1600像素边界仍继续冲刺、超过边界后同步传回并对落点敌怪无伤，以及即将完成的蓄力从头开始。相邻召唤回归通过。本轮只记录验收，实际联机中的位置和攻击状态同步仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47481796701) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47481796725)
