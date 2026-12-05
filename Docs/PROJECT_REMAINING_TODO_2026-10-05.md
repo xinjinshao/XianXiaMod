@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第892轮核验 R04。第891轮源码检查及三个 Windows 原生作业通过。官方 NPC 解码流程确认，同一个旁观副本先收到星渊幼体25帧飞扑预警，目标离开范围后再收包将计时归零。相邻减速和地形测试通过。本轮仅记录验收，真实网络延迟下的客户端显示待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499990178) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499990177)
+
 第891轮推进 R04。新增星渊幼体原生收包回归，从实际 NPC 捕获预警开始及目标离开范围后的取消消息，通过官方解码器在同一旁观端副本上检查25帧与归零。影响仅限测试，恢复 NPC 槽和网络上下文；内容校验、57项本地工具测试及差异检查通过。本机无 .NET SDK，原生断言待 Windows CI，真实延迟和绘制仍待实测。
 
 第890轮核验 R04。第889轮源码检查及三个 Windows 原生作业通过。源码专项确认星渊幼体飞扑前25帧开始同步预警，客户端播放提示而不飞扑，地形遮挡取消后客户端停止绘制；相邻原生飞扑遮挡与减速回归通过。本轮仅记录验收，客户端真实画面与网络时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499559199) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499559174)
