@@ -317,6 +317,16 @@ public partial class SummonAuditSystem
         check(condensation.Contains(stoneName + " 5/5")
             && condensation.Contains(Lang.GetItemNameValue(ModContent.ItemType<GreenwoodRoot>()) + " 2/3"),
             "native condensation guidance reports capped stone progress and the missing root");
+        string furnaceRecipe = SectLedger.RecipeGuidance(ModContent.ItemType<EarthClayFurnace>())
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
+        int condensationPill = ModContent.ItemType<QiCondensingPill>();
+        actor.inventory[4] = new Item(condensationPill);
+        var awakeningSnapshot = state.CaptureSnapshot();
+        string carriedCondensation = SectLedger.GetPreparation(actor);
+        check(condensation.Contains(furnaceRecipe) && !carriedCondensation.Contains(furnaceRecipe)
+            && carriedCondensation.Contains(ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(condensationPill)))
+            && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == awakeningSnapshot,
+            "native carried condensation pill suppresses furnace crafting without changing inventory or progression");
         state.cultivationStage = CultivationStage.QiCondensation;
         actor.inventory[3] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
         var before = state.CaptureSnapshot();
@@ -327,7 +337,10 @@ public partial class SummonAuditSystem
         int pill = ModContent.ItemType<FoundationPill>();
         actor.inventory[4] = new Item(pill);
         string carried = SectLedger.GetPreparation(actor);
+        string cauldronRecipe = SectLedger.RecipeGuidance(ModContent.ItemType<AlchemyCauldron>())
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
         check(carried.Contains(ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill)))
+            && foundation.Contains(cauldronRecipe) && !carried.Contains(cauldronRecipe)
             && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
             "native preparation prioritizes a carried pill without consuming it or updating progression");
     }

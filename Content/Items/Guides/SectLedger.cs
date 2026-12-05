@@ -106,8 +106,7 @@ public class SectLedger : ModItem
         return source + (target switch
         {
             CultivationStage.QiAwakening => FirstTalismanPreparation(player),
-            CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _) + EarlyPillPreparation(player, target, item),
-            CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _) + EarlyPillPreparation(player, target, item),
+            CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item),
             _ => CarriedCount(player, item, 1) > 0
                 ? "\n" + Guidance("CarriedBreakthroughItem").Format(Lang.GetItemNameValue(item)) : ""
         });
@@ -135,14 +134,18 @@ public class SectLedger : ModItem
         if (CarriedCount(player, pill, 1) > 0)
             return "\n" + Guidance("CarriedBreakthroughItem").Format(name);
 
+        int station = target == CultivationStage.QiCondensation
+            ? ModContent.ItemType<EarthClayFurnace>()
+            : ModContent.ItemType<AlchemyCauldron>();
+        string stationRecipe = FormatRecipe(station, out _);
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
         if (target == CultivationStage.QiCondensation)
-            return "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
+            return stationRecipe + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)));
         string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
             Ingredient(ModContent.ItemType<FurnaceSlagIron>(), FoundationPill.FurnaceSlagCost));
-        return "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
+        return stationRecipe + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
             + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
                 + ", " + Ingredient(ModContent.ItemType<LowGradeSpiritCore>(), 1));
     }
