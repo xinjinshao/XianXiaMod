@@ -63,11 +63,17 @@ public class ShatteredJadeWorm : ModNPC
             NPC.velocity.X = 0f;
             return;
         }
-        if (++NPC.ai[0] < 120f)
+        bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+        if (!canSeeTarget)
+        {
+            if (NPC.ai[0] != 0f) NPC.netUpdate = true;
+            NPC.ai[0] = 0f;
+        }
+        if (!canSeeTarget || ++NPC.ai[0] < 120f)
         {
             NPC.velocity.X = MathHelper.Lerp(NPC.velocity.X, Math.Sign(target.Center.X - NPC.Center.X) * 2.5f, 0.04f);
             NPC.rotation = NPC.velocity.X * 0.05f;
-            if (NPC.ai[0] % 30f == 0f) NPC.netUpdate = true;
+            if (canSeeTarget && NPC.ai[0] % 30f == 0f) NPC.netUpdate = true;
             return;
         }
         Vector2 dash = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 9f;

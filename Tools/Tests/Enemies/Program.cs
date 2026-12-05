@@ -361,7 +361,32 @@ Main.player[0].dead=false;Main.player[0].Center=new(30,0);guard.NPC.localAI[1]=1
 using(var stream=new MemoryStream()){guard.NPC.localAI[1]=180;guard.NPC.defense=82;guard.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;var replica=new HeavenTabletGuard();replica.ReceiveExtraAI(new BinaryReader(stream));int before=Projectile.Spawns;replica.PostAI();Check(replica.NPC.localAI[1]==180&&replica.NPC.defense==82&&Projectile.Spawns==before,"Client receives defense and cannot independently execute push");}
 Console.WriteLine($"Enemy assertions total: {checks}.");
 
-Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var worm=new ShatteredJadeWorm();worm.SetDefaults();dust=Dust.Calls;for(int i=0;i<119;i++)worm.AI();Check(worm.NPC.ai[0]==119&&worm.NPC.velocity.X<3,"Worm chases without early dash");worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==9&&worm.NPC.velocity.Y==-2&&Dust.Calls==dust,"Server dash triggers without particles");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Main.player[0].dead = false;
+Main.player[0].Center = new(100, 0);
+var worm = new ShatteredJadeWorm();
+worm.SetDefaults();
+dust = Dust.Calls;
+worm.NPC.ai[0] = 119;
+Collision.LineBlocked = true;
+worm.AI();
+Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X > 0 && worm.NPC.velocity.X < 3
+    && worm.NPC.velocity.Y == 0 && worm.NPC.netUpdate, "A wall cancels a prepared worm dash while pursuit continues.");
+worm.NPC.netUpdate = false;
+worm.AI();
+Check(worm.NPC.ai[0] == 0 && !worm.NPC.netUpdate, "A persistent wall does not queue repeated cancellation updates.");
+using (var packet = new MemoryStream())
+{
+    worm.SendExtraAI(new BinaryWriter(packet));
+    Check(packet.ToArray().SequenceEqual(new byte[] { 0 }), "A cancelled dash emits no dash particle event.");
+}
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 119; frame++) worm.AI();
+Check(worm.NPC.ai[0] == 119 && worm.NPC.velocity.X < 3, "Worm chases for a full fresh windup after sight returns.");
+worm.AI();
+Check(worm.NPC.ai[0] == 0 && worm.NPC.velocity.X == 9 && worm.NPC.velocity.Y == -2 && Dust.Calls == dust,
+    "Server dash triggers without particles on frame 120.");
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
 Console.WriteLine($"Enemy assertions: {checks}.");
