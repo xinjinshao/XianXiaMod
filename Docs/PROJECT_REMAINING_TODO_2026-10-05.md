@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1082轮核验 R13。第1081轮源码检查和三个 Windows 原生作业全部通过。五位服务 NPC 的中英文对话包含各自服务说明，并显示可区分的商店和委托按钮，20项断言通过。从实际商店按钮取得商店入口后，84组原生购买回归通过，覆盖零余额、差一铜币、精确付款及找零。本轮仅记录验收；真实客户端对话排版、双客户端服务条件及费用反馈仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47553714407) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47553714366)
+
 第1081轮推进 R13。五位服务 NPC 的实际 GetChat 与 SetChatButtons 增加中英文审计，检查对话含对应服务说明，并提供各自可区分的商店与委托按钮。现有原生购买矩阵从实际 OnChatButtonClicked 商店路由取得商店名，继续执行余额与库存回归。测试恢复语言，影响仅及专服审计；内容校验、57项工具测试和差异检查通过，20项对话按钮断言与84组购买回归待 Windows CI。实际客户端对话排版、双客户端操作及费用反馈仍待实测。
 
 第1080轮核验 R12。第1079轮源码检查和三个 Windows 原生作业全部通过。史莱姆致命命中产生的灵凝胶在满背包时保留在世界中，腾出恰好可用的同类堆叠容量并重新判定拾取者后，原生 GrabItems 准确合并并清除掉落；再次调用未产生重复入账。普通敌怪掉落抽样及相邻回归通过。本轮只记录验收，真实客户端网络拾取、自然刷怪密度和单位时间产量仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47552982616) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47552982585)
