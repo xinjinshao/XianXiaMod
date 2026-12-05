@@ -38,6 +38,13 @@ public partial class SummonAuditSystem
                 string chat = npc.ModNPC.GetChat();
                 check(chat.Contains(name) && !chat.Contains("Mods.XianXia.") && !chat.Contains("{0}"),
                     "native both Four Paths sellers advertise the manual in early late and all route dialogues");
+                if (seller == ModContent.NPCType<HerbSectApprentice>())
+                {
+                    var mod = ModLoader.GetMod("XianXia");
+                    foreach (string item in new[] { "QiCondensingPill", "EarthClayFurnace", "FoundationPill", "AlchemyCauldron", "GreenwoodRoot" })
+                        check(chat.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
+                            $"native apprentice service identifies the registered alchemy item {item}");
+                }
                 check(state.CaptureSnapshot() == before && Main.LocalPlayer.inventory.All(i => i.IsAir),
                     "native Four Paths service dialogue grants no item and changes no cultivation state");
             }
