@@ -60,17 +60,16 @@ public class TribulationGauge : ModItem
             return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {comprehension}";
         }
 
-        if (cultivation.spiritPressure >= 80)
+        string warning = GaugeValue(cultivation.spiritPressure switch
         {
-            return $"{pressure} {GaugeValue("Danger")} {comprehension}";
-        }
-
-        if (cultivation.spiritPressure >= 50)
-        {
-            return $"{pressure} {GaugeValue("Warning")} {comprehension}";
-        }
-
-        return $"{pressure} {GaugeValue("Stable")} {comprehension}";
+            >= 80 => "Danger",
+            >= 50 => "Warning",
+            _ => "Stable"
+        });
+        string status = $"{pressure} {warning} {comprehension}";
+        return cultivation.CanRetryTribulation()
+            ? $"{status} {CultivationStatusText.RetryTrialText()}"
+            : status;
     }
 
     private static LocalizedText Gauge(string key)

@@ -19,7 +19,7 @@ public static class CultivationStatusText
         if (player.tribulationTimer > 0)
             trial = ActiveTrialText(player);
         else if (player.CanRetryTribulation())
-            trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
+            trial = RetryTrialText();
         else
             trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial");
         string summary = resource + "\n" + trial + "\n" + Language.GetTextValue(
@@ -43,6 +43,9 @@ public static class CultivationStatusText
                 Language.GetTextValue($"Mods.XianXia.CultivationStatus.TrialKinds.{kind}"), seconds)
             : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
     }
+
+    internal static string RetryTrialText() =>
+        Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
 
     internal static string BreakthroughSource(CultivationStage target)
     {
