@@ -172,6 +172,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<HerbGardenVineSpirit>(), windup: 130);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<CelestialPuppet>(), windup: 130);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<IronShardSpirit>(), windup: 75);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -257,6 +259,42 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is IronShardSpirit)
+            {
+                var neighbors = new List<NPC>();
+                try
+                {
+                    for (int i = 0; i < 5; i++)
+                    {
+                        int neighborSlot = NPC.NewNPC(source, (int)enemy.Center.X - 40 - i * 20, 200, type);
+                        check(neighborSlot >= 0 && neighborSlot < Main.maxNPCs, "native iron shard neighbor allocated");
+                        if (neighborSlot < 0 || neighborSlot >= Main.maxNPCs) return;
+                        NPC neighbor = Main.npc[neighborSlot];
+                        owned.Add(neighbor);
+                        neighbors.Add(neighbor);
+                    }
+                    PlaceWall();
+                    enemy.localAI[0] = windup - 1;
+                    Vector2 priorVelocity = enemy.velocity;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.velocity == priorVelocity,
+                        "native stone wall cancels a prepared iron shard swarm dash");
+                    RestoreWall();
+
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.velocity == priorVelocity,
+                        "native iron shard waits the complete dash windup after the wall is removed");
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && Math.Abs(enemy.velocity.X - 22f) < 0.001f && enemy.netUpdate,
+                        "native visible iron shard swarm dashes on frame 75 at the double-speed cap");
+                }
+                finally
+                {
+                    RestoreWall();
+                    foreach (NPC neighbor in neighbors) neighbor.active = false;
+                }
+                return;
+            }
             if (enemy.ModNPC is CelestialPuppet)
             {
                 Vector2[] expectedMoves = { new(7, 0), new(0, -8), new(10, 0) };
