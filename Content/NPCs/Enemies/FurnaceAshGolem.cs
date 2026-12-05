@@ -89,6 +89,9 @@ public class FurnaceAshGolem : ModNPC
 
 
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+
     public override void OnHitPlayer(Player target, Player.HurtInfo hurtInfo)
 
     {
