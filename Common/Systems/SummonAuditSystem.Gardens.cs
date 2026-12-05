@@ -98,7 +98,19 @@ public partial class SummonAuditSystem
                 check(Main.player[0].adjTile[TileID.WorkBenches] && !Main.player[0].adjTile[TileID.Bottles],
                     "native player adjacency loses bottle recipes when the garden bottle is removed");
             } finally { Main.player[0] = originalVisitor; Main.myPlayer = originalLocal; Main.netMode = NetmodeID.Server; }
-            system.LoadWorldData(tag);
+            var adjacent = new Rectangle(area.Right, area.Y, area.Width, area.Height);
+            var third = new Rectangle(adjacent.Right, area.Y, area.Width, area.Height);
+            system.Gardens.Add(area);
+            system.Gardens.Add(new Rectangle(area.X, area.Y + 1, area.Width, area.Height));
+            system.Gardens.Add(adjacent);
+            system.Gardens.Add(third);
+            system.Gardens.Add(new Rectangle(third.Right, area.Y, area.Width, area.Height));
+            var mixedTag = new TagCompound();
+            system.SaveWorldData(mixedTag);
+            system.LoadWorldData(mixedTag);
+            check(system.Gardens.Count == 3 && system.Gardens[0] == area && system.Gardens[1] == adjacent && system.Gardens[2] == third,
+                "native garden load skips duplicate and partially overlapping records before applying capacity");
+            check(!removed.HasTile,"native garden load filtering does not replant harvested crops");
             check(!bottleTile.HasTile && !GreenwoodGardenSystem.ShelterIntact(area),"native garden load never rebuilds a removed alchemy bottle");
         } finally {
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type; tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }

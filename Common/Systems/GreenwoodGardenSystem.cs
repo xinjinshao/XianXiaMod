@@ -45,7 +45,8 @@ public class GreenwoodGardenSystem : ModSystem
         foreach (var entry in tag.GetList<TagCompound>("greenwoodGardens")) {
             var area = new Rectangle(entry.GetInt("x"),entry.GetInt("y"),Width,Height);
             if (Gardens.Count < 3 && WorldGen.InWorld(area.X,area.Y,12) && area.X <= Main.maxTilesX - Width - 12
-                && area.Y <= Main.maxTilesY - Height - 12 && !Gardens.Contains(area)) Gardens.Add(area);
+                && area.Y <= Main.maxTilesY - Height - 12
+                && !Gardens.Exists(existing => existing.Intersects(area))) Gardens.Add(area);
         }
     }
     internal void Generate(List<Rectangle> regions)
