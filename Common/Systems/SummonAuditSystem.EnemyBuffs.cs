@@ -178,6 +178,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<ShatteredJadeWorm>(), windup: 120);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<ObsessedSwordCultivator>(), windup: 120);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<TribulationCloudling>(), windup: 150);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -237,9 +239,12 @@ public partial class SummonAuditSystem
         Vector2 previousVelocity = actor.velocity;
         actor.Center = enemy.Center + new Vector2(160, 0);
         enemy.target = actor.whoAmI;
-        int boltType = enemy.ModNPC is TalismanBat or HerbGardenVineSpirit
-            ? ModContent.ProjectileType<EnemySpiritBoltProjectile>()
-            : ModContent.ProjectileType<BossSpiritBoltProjectile>();
+        int boltType = enemy.ModNPC switch
+        {
+            TalismanBat or HerbGardenVineSpirit => ModContent.ProjectileType<EnemySpiritBoltProjectile>(),
+            TribulationCloudling => ModContent.ProjectileType<TribulationWarningLineProjectile>(),
+            _ => ModContent.ProjectileType<BossSpiritBoltProjectile>(),
+        };
         var oldBolts = Main.projectile.Take(Main.maxProjectiles)
             .Where(projectile => projectile.active && projectile.type == boltType).ToHashSet();
         Projectile[] NewBolts() => Main.projectile.Take(Main.maxProjectiles)
@@ -264,6 +269,37 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is TribulationCloudling)
+            {
+                Vector2 initialCenter = enemy.Center;
+                UnifiedRandom previousRandom = Main.rand;
+                try
+                {
+                    Main.rand = new UnifiedRandom(932);
+                    PlaceWall();
+                    enemy.localAI[0] = windup - 1;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.Center == initialCenter && NewBolts().Length == 0
+                        && Main.rand.Next() == new UnifiedRandom(932).Next(),
+                        "native wall cancels cloudling teleport and warning before random destination selection");
+                    RestoreWall();
+
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.Center == initialCenter && NewBolts().Length == 0,
+                        "native cloudling requires a full fresh windup after sight returns");
+                    enemy.netUpdate = false;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.Center != initialCenter && enemy.netUpdate
+                        && !Collision.SolidCollision(enemy.position, enemy.width, enemy.height) && NewBolts().Length == 1,
+                        "native cloudling teleports to open terrain and creates one warning on frame 150");
+                }
+                finally
+                {
+                    RestoreWall();
+                    Main.rand = previousRandom;
+                }
+                return;
+            }
             if (enemy.ModNPC is ObsessedSwordCultivator sword)
             {
                 actor.Center = enemy.Center + new Vector2(80, 0);
