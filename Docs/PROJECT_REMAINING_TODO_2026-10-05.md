@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第845轮核验 R20/R27。第844轮源码检查及三个 Windows 原生作业均通过。三条路线的原生指南文本均包含对应正式名称和说明，无原始本地化键；相邻选路资格、材料消耗及进度保存回归通过。本轮仅记录验收，客户端聊天排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487946133) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487946267)
+
 第844轮推进 R20/R27。天庭路线提示的三条路线分别用语言模板组合正式路线名称与说明，中文采用全角冒号，复用路线事务的名称键。只读查看、材料提示和选路事务规则保持原样。原生回归检查三条路线的格式化结果包含名称与说明且无原始键。本地化键校验、57项工具测试及差异检查通过，本机无 .NET SDK，新增原生断言待 Windows CI，客户端聊天排版待实测。
 
 第843轮核验 R27。第842轮源码检查及三个 Windows 原生作业通过。C# 回归执行遗迹布置回调并验证使用独立本地化键，原生作业通过本地化加载和隔离世界生成。本轮仅记录验收；独立日志校验器未在该 CI 执行，客户端双语进度条仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487426521) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487426670)
