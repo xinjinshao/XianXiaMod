@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1029轮核验 R11。第1028轮源码检查（含 BossAdds）及三个 Windows 原生作业均通过。劫云化身在单人和服务端夹具内45帧预警留在原点、18帧沿锁向移动270像素，恢复时保持终点；接触窗口、遮挡和目标替换等相邻回归通过。本轮仅记录验收，真实客户端预警画面及四职业实战仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535713027) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535713023)
+
 第1028轮推进 R11。劫云化身冲刺预警期间固定青色通道起点，18帧移动270像素后立即在恢复阶段停住，避免残余速度移动预警或越过终点。保留45帧前摇和恢复、碰撞窗口、换人取消及同步时序。BossAdds 在单人及服务端隔离模式逐帧累计位移，抽测玩家移动、完整伤害窗口及恢复结束。内容校验、57项本地工具测试及差异检查通过；C# 专项待 CI，实际客户端显示和四职业躲避待实测。
 
 第1027轮核验 R11。第1026轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。玄炉铁傀40帧预警起点固定，24帧冲刺行进336像素，首个护甲暴露恢复帧速度归零；相邻接触伤害窗口、遮挡及援军回归通过。本轮仅记录验收，图形提示与四职业实战仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535147511) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535147540)
