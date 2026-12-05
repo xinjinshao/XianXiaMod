@@ -31,7 +31,16 @@ public class StarAbyssSpirit : SmallArtifactSpirit
         if (target == null) { Projectile.ai[0] = 0; return; }
         if (++Projectile.ai[0] < 60) return;
         Projectile.ai[0] = 0;
-        Vector2 velocity = (target.Center - Projectile.Center).SafeNormalize(Vector2.UnitY) * 9f;
+        const float boltSpeed = 9f, maximumLead = 48f;
+        Vector2 offset = target.Center - Projectile.Center;
+        float travelTime = offset.Length() / boltSpeed;
+        Vector2 lead = target.velocity * travelTime;
+        float leadLength = lead.Length();
+        if (!float.IsFinite(leadLength))
+            lead = Vector2.Zero;
+        else if (leadLength > maximumLead)
+            lead *= maximumLead / leadLength;
+        Vector2 velocity = (offset + lead).SafeNormalize(Vector2.UnitY) * boltSpeed;
         TryFireSpiritBolt(velocity,Projectile.damage);
     }
 }

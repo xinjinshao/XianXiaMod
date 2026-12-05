@@ -312,7 +312,8 @@ public partial class SummonAuditSystem
                 int targetDamage = 10000 - target.life;
                 if (moving && targetDamage > 0)
                     movingHitsByPath[path]++;
-                check(target.active && (moving ? targetDamage >= 0 : targetDamage > 0),
+                bool requiresHit = !moving || (stage == 2 && path == 3);
+                check(target.active && (requiresHit ? targetDamage > 0 : targetDamage >= 0),
                     FormattableString.Invariant($"class path target damage; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (summoned != null)
                 {
