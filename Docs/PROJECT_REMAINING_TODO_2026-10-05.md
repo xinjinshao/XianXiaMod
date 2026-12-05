@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第855轮核验 R20/R26。第854轮源码检查和三个 Windows 原生作业通过。原生面板状态回归确认，世界选路锁定会清除等待请求、过时反馈及预览，拒绝迟到回复；同一路线重复通知不会再触发刷新，不同已选路线会刷新。相邻确认及物料回归通过。本轮仅记录验收，客户端滚动和双客户端同步仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490540547) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490540601)
+
 第854轮推进 R20/R26。选路面板收到已选路线后清理旧预览、等待状态及旧反馈，将滚动位置移回锁定说明；同一路线重复同步不重置滚动。影响限于客户端面板，服务端选路规则不变。原生回归覆盖迟到拒绝、重复锁定和不同已选路线刷新。内容校验、键校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，原生断言待 Windows CI，滚动排版待客户端实测。
 
 第853轮核验 R20/R26。第852轮源码检查及三个 Windows 原生作业通过。路线材料在境界不足时显示对应要求，条件满足时提示从快捷栏打开预览，三种已选路线状态下均显示世界路线已锁定。相邻天庭指南和选路回归通过。本轮仅记录验收，游戏内悬浮排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490024984) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490025001)
