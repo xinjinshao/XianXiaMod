@@ -45,6 +45,8 @@ public partial class SummonAuditSystem
                     }
                 }
                 check(spirit.CanHitNPC(target) == (contact ? (bool?)null : false), "native terrain restoration preserves original companion eligibility");
+                if (name == "SmallArtifactSpirit")
+                    AuditCompanionTargetBoundary(check, projectile, spirit, owner, target);
                 if (spirit is CelestialPuppetSpirit)
                 {
                     Main.myPlayer = owner.whoAmI;
@@ -69,6 +71,45 @@ public partial class SummonAuditSystem
             }
         } finally { Main.player[0] = previous; Main.myPlayer = local; }
         check(ReferenceEquals(Main.player[0], previous) && Main.myPlayer == local, "native companion audit restores owner and local-player context");
+    }
+
+    private static void AuditCompanionTargetBoundary(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, Player owner, NPC target)
+    {
+        NPC[] previousNpcs = Main.npc;
+        Vector2 previousTargetCenter = target.Center;
+        Vector2 previousCenter = projectile.Center;
+        int previousDesignatedTarget = owner.MinionAttackTargetNPC;
+        try
+        {
+            var other = new NPC();
+            other.SetDefaults(NPCID.Zombie);
+            other.whoAmI = 1;
+            other.active = true;
+            other.Center = owner.Center - new Vector2(700, 0);
+            target.Center = owner.Center + new Vector2(700, 0);
+            Main.npc = new NPC[previousNpcs.Length];
+            Main.npc[0] = target;
+            Main.npc[1] = other;
+            owner.MinionAttackTargetNPC = -1;
+            spirit.AI();
+            check(projectile.friendly && projectile.velocity.X > 0,
+                "native automatic search accepts the exact boundary and keeps the first equidistant target");
+
+            other.active = false;
+            projectile.Center = owner.Center - Vector2.UnitX;
+            spirit.AI();
+            check(!projectile.friendly, "native automatic search skips a target beyond the projectile scan range");
+            owner.MinionAttackTargetNPC = 0;
+            spirit.AI();
+            check(projectile.friendly, "native designated target at the owner range boundary overrides the automatic scan");
+        }
+        finally
+        {
+            owner.MinionAttackTargetNPC = previousDesignatedTarget;
+            projectile.Center = previousCenter;
+            target.Center = previousTargetCenter;
+            Main.npc = previousNpcs;
+        }
     }
 
     private static void AuditPuppetDashDamage(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, NPC target, Player owner, int buff)
