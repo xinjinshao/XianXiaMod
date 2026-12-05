@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第984轮核验 R07。第983轮源码检查及三个 Windows 原生作业通过。缺少宗门试炼令时，玉简显示计数、经阁卷灵、结丹入住条件及后期敌怪来源；已有试炼令时保留1/1计数并隐藏来源提示，读取不改库存。本轮记录验收，完整新档无调试通关与耗时仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47522034263) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47522034264)
+
 第983轮推进 R07。宗门玉简在缺少宗门试炼令时说明经阁卷灵出售、空房及入住条件，另外提示世纪之花后的万宗遗址敌怪掉落。持有试炼令后隐藏来源提示，保留计数。影响试炼令相关两种 Boss 召唤引导，读取实际 NPC 和境界本地化名。新增双语与原生断言，覆盖缺令和已持有。内容校验、57项本地工具测试和差异检查通过；原生结果待 CI。本机常用安装目录未发现 Terraria 或 tModLoader，完整新档实战和阶段耗时未执行。
 
 第982轮核验 R07。第981轮源码检查及三个 Windows 原生作业均通过。宗门玉简对十二种 Boss 召唤物读取注册配方并显示背包进度；缺少可制作中间件时合计两步，直接消耗的试炼令保持单独计数。玄炉至旧天道核心的灵石需求和未取得试炼令的提示均通过。完整新档无调试通关与阶段耗时仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47521475129) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47521475140)
