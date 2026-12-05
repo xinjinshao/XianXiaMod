@@ -646,6 +646,32 @@ public partial class SummonAuditSystem : ModSystem
                         Check(volleyTail.localAI[0] == 1 && TailBolts().Length == 0, "native jiao tail resets windup when the same player slot is replaced");
                         for (int frame = 1; frame < 119; frame++) volleyTail.ModNPC.AI();
                         Check(volleyTail.localAI[0] == 119 && TailBolts().Length == 0, "native jiao replacement target receives the full windup");
+                        int volleyWallX = (int)(volleyTail.Center.X + 80) / 16;
+                        int volleyWallY = (int)volleyTail.Center.Y / 16 - 3;
+                        var volleyWall = new AuditTileSnapshot[7];
+                        for (int row = 0; row < volleyWall.Length; row++)
+                            volleyWall[row] = AuditTileSnapshot.Capture(Main.tile[volleyWallX, volleyWallY + row]);
+                        try
+                        {
+                            for (int row = 0; row < volleyWall.Length; row++)
+                            {
+                                Tile tile = Main.tile[volleyWallX, volleyWallY + row];
+                                tile.ClearEverything();
+                                tile.TileType = TileID.Stone;
+                                tile.HasTile = true;
+                            }
+                            volleyTail.ModNPC.AI();
+                            Check(volleyTail.localAI[0] == 0 && TailBolts().Length == 0,
+                                "native jiao tail cancels a prepared volley behind a solid wall");
+                        }
+                        finally
+                        {
+                            for (int row = 0; row < volleyWall.Length; row++)
+                                volleyWall[row].Restore(Main.tile[volleyWallX, volleyWallY + row]);
+                        }
+                        for (int frame = 0; frame < 119; frame++) volleyTail.ModNPC.AI();
+                        Check(volleyTail.localAI[0] == 119 && TailBolts().Length == 0,
+                            "native jiao tail needs a fresh windup after the wall is removed");
                         volleyTail.ModNPC.AI();
                         Projectile[] tailBolts = TailBolts();
                         Check(volleyTail.localAI[0] == 0 && tailBolts.Length == 1 && tailBolts[0].velocity.X > 0,

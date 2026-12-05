@@ -251,6 +251,12 @@ public class ThunderMarshJiaoTail : global::XianXia.Common.NPCs.LinkedWormNPC
             return;
         }
         Player target = Main.player[head.target];
+        if (!Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1))
+        {
+            NPC.localAI[0] = 0f;
+            volleyTarget = null;
+            return;
+        }
         if (target != volleyTarget)
         {
             volleyTarget = target;
