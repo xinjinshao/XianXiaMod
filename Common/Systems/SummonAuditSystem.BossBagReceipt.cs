@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.UI;
 using Terraria.Utilities;
 
@@ -23,6 +24,10 @@ public partial class SummonAuditSystem
         bool mouseRight = Main.mouseRight, mouseRightRelease = Main.mouseRightRelease;
         Item mouseItem = Main.mouseItem;
         var recipes = (int[])Main.availableRecipe.Clone();
+        var killCounts = (int[])NPC.killCount.Clone();
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var worldProgress = new TagCompound();
+        world.SaveWorldData(worldProgress);
         var npcs = Main.npc.Where(n => n.active).ToHashSet();
         var grab = typeof(Player).GetMethod("GrabItems",BindingFlags.Instance | BindingFlags.NonPublic)!;
         void EmptyWorldItems() { for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i }; }
@@ -38,7 +43,19 @@ public partial class SummonAuditSystem
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("Missing boss bag receipt fixture slot");
                 var npc = Main.npc[slot]; Array.Clear(npc.playerInteraction); npc.playerInteraction[0] = npc.playerInteraction[1] = true;
                 foreach (var output in outputs) output.Sent.Clear();
-                Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo { npc = npc,player = Main.player[0],rng = Main.rand,IsExpertMode = true,IsMasterMode = gameMode == 2 });
+                if (name == "SpiritVeinWyrm") {
+                    DownedBossSystem.DownedBosses.Remove("spirit_vein_wyrm");
+                    DownedBossSystem.DownedSpiritVeinWyrm = false;
+                    npc.target = 0;
+                    int applied = npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
+                    check(applied > 0 && !npc.active && DownedBossSystem.DownedSpiritVeinWyrm,
+                        "native lethal wyrm strike triggers death and world progression: " + gameMode);
+                    int core = mod.Find<ModItem>("LowGradeSpiritCore").Type;
+                    check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == core),
+                        "native expert or master wyrm death excludes the classic direct spirit core drop: " + gameMode);
+                } else {
+                    Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo { npc = npc,player = Main.player[0],rng = Main.rand,IsExpertMode = true,IsMasterMode = gameMode == 2 });
+                }
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
                 npc.active = false;
@@ -103,6 +120,8 @@ public partial class SummonAuditSystem
             Main.netMode = mode; Main.myPlayer = local; Main.GameMode = difficulty; Main.showItemText = text; Main.rand = random;
             Main.stackSplit = stackSplit; Main.mouseRight = mouseRight; Main.mouseRightRelease = mouseRightRelease; Main.mouseItem = mouseItem;
             recipes.CopyTo(Main.availableRecipe, 0); Main.numAvailableRecipes = recipeCount; Main.focusRecipe = focusRecipe;
+            killCounts.CopyTo(NPC.killCount, 0);
+            world.LoadWorldData(worldProgress);
         }
         check(Main.player.Take(2).SequenceEqual(players) && Main.item.SequenceEqual(drops) && ReferenceEquals(Netplay.Connection,connection),
             "native bag receipt restores players complete item pool and connection");
