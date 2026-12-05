@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.Utilities;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Projectiles;
 
@@ -165,6 +166,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<ArchivedImmortalSoul>(), windup: 95);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<ThunderPatternHawk>(), windup: 140);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<TalismanBat>(), windup: 120);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -224,7 +227,9 @@ public partial class SummonAuditSystem
         Vector2 previousVelocity = actor.velocity;
         actor.Center = enemy.Center + new Vector2(160, 0);
         enemy.target = actor.whoAmI;
-        int boltType = ModContent.ProjectileType<BossSpiritBoltProjectile>();
+        int boltType = enemy.ModNPC is TalismanBat
+            ? ModContent.ProjectileType<EnemySpiritBoltProjectile>()
+            : ModContent.ProjectileType<BossSpiritBoltProjectile>();
         var oldBolts = Main.projectile.Take(Main.maxProjectiles)
             .Where(projectile => projectile.active && projectile.type == boltType).ToHashSet();
         Projectile[] NewBolts() => Main.projectile.Take(Main.maxProjectiles)
@@ -248,6 +253,37 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is TalismanBat)
+            {
+                int seed = Enumerable.Range(0, 100).First(candidate => new UnifiedRandom(candidate).NextFloat() < 0.15f);
+                UnifiedRandom previousRandom = Main.rand;
+                try
+                {
+                    PlaceWall();
+                    Main.rand = new UnifiedRandom(seed);
+                    enemy.localAI[0] = windup - 1;
+                    for (int frame = 0; frame < windup; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && NewBolts().Length == 0
+                        && Main.rand.Next() == new UnifiedRandom(seed).Next(),
+                        "native wall cancels a prepared bat shot before consuming a chance roll");
+                    RestoreWall();
+
+                    Main.rand = new UnifiedRandom(seed);
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 0,
+                        "native bat waits the full window after sight returns");
+                    enemy.ModNPC.PostAI();
+                    Projectile[] batBolts = NewBolts();
+                    check(enemy.localAI[0] == 0 && batBolts.Length == 1 && batBolts[0].hostile && batBolts[0].velocity.X > 0,
+                        "native bat with a successful roll fires a hostile spirit bolt on frame 120");
+                }
+                finally
+                {
+                    RestoreWall();
+                    Main.rand = previousRandom;
+                }
+                return;
+            }
             if (enemy.ModNPC is ThunderPatternHawk)
             {
                 try
