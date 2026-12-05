@@ -86,17 +86,19 @@ public class StarAbyssLarva : ModNPC
             NPC.localAI[0] = NPC.localAI[1] = 0f;
             return;
         }
-        NPC.localAI[0]++;
-        float distance = Vector2.Distance(target.Center, NPC.Center);
+        float distanceSquared = Vector2.DistanceSquared(target.Center, NPC.Center);
+        bool canSeeTarget = distanceSquared < 260f * 260f
+            && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
+        NPC.localAI[0] = canSeeTarget ? Math.Min(90f, NPC.localAI[0] + 1f) : 0f;
         if (NPC.localAI[1] > 0f)
         {
             NPC.localAI[1]--;
-            if (distance < 40f && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1))
+            if (distanceSquared < 40f * 40f && canSeeTarget)
                 global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(target, BuffID.Slow,
                 Main.netMode == NetmodeID.Server ? 30 : 2, Main.netMode == NetmodeID.Server ? 15 : -1);
             if (NPC.localAI[1] == 0f) NPC.netUpdate = true;
         }
-        else if (NPC.localAI[0] >= 90f && distance < 260f)
+        else if (NPC.localAI[0] >= 90f)
         {
             NPC.localAI[0] = 0f;
             Vector2 leap = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 8f;

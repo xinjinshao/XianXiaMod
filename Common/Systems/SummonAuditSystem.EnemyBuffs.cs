@@ -106,6 +106,13 @@ public partial class SummonAuditSystem
                 larva.ModNPC.PostAI();
                 check(actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 15 && BuffPackets() == 2,
                     "native solid terrain blocks close larva slow and does not resend its buff packet");
+                float activeLeap = larva.localAI[1];
+                larva.localAI[0] = 89;
+                larva.localAI[1] = 0;
+                larva.ModNPC.PostAI();
+                check(larva.localAI[0] == 0 && larva.localAI[1] == 0,
+                    "native solid terrain resets a nearly complete larva windup without launching a leap");
+                larva.localAI[1] = activeLeap;
             }
             finally
             {

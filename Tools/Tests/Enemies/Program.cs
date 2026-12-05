@@ -105,7 +105,19 @@ Main.netMode=NetmodeID.MultiplayerClient;eclipse.NPC.localAI[0]=134;eclipse.NPC.
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);eclipse.NPC.life=eclipse.NPC.lifeMax;eclipse.NPC.localAI[0]=30;eclipse.NPC.netUpdate=false;eclipse.PostAI();Check(eclipse.NPC.velocity.X<vx&&eclipse.NPC.netUpdate,"Server proximity avoidance periodically synchronizes movement");
 Console.WriteLine($"Enemy regression count: {checks} assertions.");
 
-Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var larva=new StarAbyssLarva();larva.SetDefaults();for(int i=0;i<90;i++)larva.PostAI();Check(larva.NPC.velocity.X==8&&larva.NPC.velocity.Y==-4&&larva.NPC.localAI[1]==90,"Server executes larva leap at 90 ticks");
+Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var larva=new StarAbyssLarva();larva.SetDefaults();
+larva.NPC.localAI[0] = 89;
+Collision.LineBlocked = true;
+larva.PostAI();
+Check(larva.NPC.localAI[0] == 0 && larva.NPC.localAI[1] == 0, "A solid obstruction clears nearly complete larva windup.");
+Collision.LineBlocked = false;
+Main.player[0].Center = new(260, 0);
+larva.PostAI();
+Check(larva.NPC.localAI[0] == 0, "The larva does not build windup at the outer range boundary.");
+Main.player[0].Center = new(100, 0);
+for (int frame = 0; frame < 89; frame++) larva.PostAI();
+Check(larva.NPC.localAI[0] == 89 && larva.NPC.localAI[1] == 0, "The larva restarts its full windup after regain of sight.");
+larva.PostAI();Check(larva.NPC.velocity.X==8&&larva.NPC.velocity.Y==-4&&larva.NPC.localAI[1]==90,"Server executes larva leap at 90 ticks");
 Main.player[0].Center=new(30,0);Main.player[0].velocity=new(10,0);int buffs=Main.player[0].Buffs;larva.PostAI();Check(Main.player[0].Buffs==buffs+1&&Main.player[0].velocity.X==10,"Larva slow uses native buff rather than player velocity mutation");Main.player[0].Center=new(40,0);larva.PostAI();Check(Main.player[0].Buffs==buffs+1,"Slow excludes 40px boundary");
 Main.player[0].Center = new(32, 0);
 Collision.LineBlocked = true;
