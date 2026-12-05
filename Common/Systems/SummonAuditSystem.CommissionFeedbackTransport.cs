@@ -200,6 +200,44 @@ public partial class SummonAuditSystem
                 "native competing commission request never duplicates rewards or reputation");
             check(!SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
                 "native ledger stops offering a commission once its world claim is recorded");
+
+            var claimedWorld = new TagCompound();
+            world.SaveWorldData(claimedWorld);
+            using (var stream = new MemoryStream())
+            {
+                TagIO.ToStream(claimedWorld, stream, true);
+                world.LoadWorldData(new TagCompound());
+                check(!DownedBossSystem.ClaimedCommissions.Contains(followup),
+                    "native commission reload fixture clears the previous in-memory claims");
+                stream.Position = 0;
+                world.LoadWorldData(TagIO.FromStream(stream, true));
+            }
+            check(DownedBossSystem.ClaimedCommissions.Contains(prior) && DownedBossSystem.ClaimedCommissions.Contains(followup)
+                && DownedBossSystem.SectReputation == reputation + rewardReputation,
+                "native world save round trip retains both commission claims and exact reputation");
+
+            var reconnected = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+            for (int peer = 0; peer < reconnected.Length; peer++)
+            {
+                Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = reconnected[peer], State = 10, IsActive = true };
+                var player = new Player { whoAmI = peer, active = true, statLife = 100, Center = npc.Center };
+                Main.player[peer] = player;
+                player.SetTalkNPC(slot);
+                player.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
+            }
+
+            for (int peer = 0; peer < reconnected.Length; peer++)
+            {
+                foreach (var output in reconnected)
+                    output.Sent.Clear();
+                Request(peer);
+                check(Reply(reconnected[peer]) == NetworkText.FromKey(quest + "Completed").ToString()
+                    && !reconnected[1 - peer].Sent.Any(IsReply),
+                    $"native reconnected commission requester alone receives the persisted completion reply: {peer}");
+                check(DownedBossSystem.SectReputation == reputation + rewardReputation
+                    && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
+                    $"native reconnected commission request cannot duplicate saved rewards or reputation: {peer}");
+            }
         }
         finally
         {
