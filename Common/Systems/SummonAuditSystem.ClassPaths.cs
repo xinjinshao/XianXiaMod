@@ -11,6 +11,7 @@ using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Items.Armor;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -128,7 +129,10 @@ public partial class SummonAuditSystem
             var cultivation = viewer.GetModPlayer<XianXiaPlayer>();
             cultivation.discoveredSpiritualEnergy = true;
             cultivation.cultivationStage = ClassPathRealms[stage];
-            cultivation.ResetEffects();
+            viewer.ResetEffects();
+            PlayerLoader.ResetEffects(viewer);
+            viewer.UpdateEquips(0);
+            viewer.UpdateArmorSets(0);
             var snapshot = cultivation.CaptureSnapshot();
             for (int path = 0; path < 4; path++)
             {
@@ -143,6 +147,48 @@ public partial class SummonAuditSystem
                     && viewer.inventory.All(entry => entry.IsAir),
                     FormattableString.Invariant($"four-path combat baseline [{environment}] stage={stage}; realm={ClassPathRealms[stage]}; path={path}; item={item.ModItem.Name}; damage={damage}; useTime={item.useTime}; useAnimation={item.useAnimation}; mana={mana}; spirit={spirits}; ammo={item.useAmmo}; minionSlots={slots}; deploysArray={weapon?.DeploysArray == true}"));
             }
+            AuditClassPathEquipmentTradeoff(check, viewer, stage);
+        }
+    }
+
+    private static void AuditClassPathEquipmentTradeoff(Action<bool, string> check, Player unarmored, int stage)
+    {
+        var equipped = new Player { active = true, whoAmI = 0, statLife = 100 };
+        var baseline = unarmored.GetModPlayer<XianXiaPlayer>();
+        var state = equipped.GetModPlayer<XianXiaPlayer>();
+        state.discoveredSpiritualEnergy = true;
+        state.cultivationStage = baseline.cultivationStage;
+        bool summonSet = stage == ClassPathRealms.Length - 1;
+        equipped.armor[0] = new Item(summonSet ? ModContent.ItemType<MoonbonePactCrown>() : ModContent.ItemType<SpiritweaveHood>());
+        equipped.armor[1] = new Item(summonSet ? ModContent.ItemType<MoonbonePactRobe>() : ModContent.ItemType<SpiritweaveRobe>());
+        equipped.armor[2] = new Item(summonSet ? ModContent.ItemType<MoonbonePactLeggings>() : ModContent.ItemType<SpiritweaveLeggings>());
+        var magic = new Item(ClassPathManual.Candidate(stage, 2));
+        var summon = new Item(ClassPathManual.Candidate(stage, 3));
+        int baselineMagicDamage = unarmored.GetWeaponDamage(magic);
+        int baselineSummonDamage = unarmored.GetWeaponDamage(summon);
+        var weapon = (CultivationWeaponItem)magic.ModItem;
+        int baselineCost = baseline.GetSpiritualEnergyCost(weapon.GetSpiritCost(unarmored));
+        int baselineSlots = unarmored.maxMinions;
+        try
+        {
+            Main.player[0] = equipped;
+            equipped.ResetEffects();
+            PlayerLoader.ResetEffects(equipped);
+            equipped.UpdateEquips(0);
+            equipped.UpdateArmorSets(0);
+            int magicDamage = equipped.GetWeaponDamage(magic);
+            int summonDamage = equipped.GetWeaponDamage(summon);
+            int cost = state.GetSpiritualEnergyCost(weapon.GetSpiritCost(equipped));
+            bool tradeoff = summonSet
+                ? summonDamage > baselineSummonDamage && equipped.maxMinions > baselineSlots && cost > baselineCost
+                : magicDamage < baselineMagicDamage && cost <= baselineCost
+                    && state.spiritualEnergyRegenBonus > baseline.spiritualEnergyRegenBonus;
+            check(tradeoff && !string.IsNullOrEmpty(equipped.setBonus),
+                $"native class path equipment tradeoff; stage={stage}; armor={equipped.armor[0].ModItem.Name}; magicDamage={baselineMagicDamage}->{magicDamage}; summonDamage={baselineSummonDamage}->{summonDamage}; spiritCost={baselineCost}->{cost}; slots={baselineSlots}->{equipped.maxMinions}; regen={baseline.spiritualEnergyRegenBonus}->{state.spiritualEnergyRegenBonus}");
+        }
+        finally
+        {
+            Main.player[0] = unarmored;
         }
     }
 
