@@ -225,6 +225,16 @@ public partial class SummonAuditSystem
         int wallX = (int)(enemy.Center.X + 80) / 16, wallY = (int)enemy.Center.Y / 16 - 3;
         var wall = new AuditTileSnapshot[7];
         for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
+        void PlaceWall()
+        {
+            for (int i = 0; i < wall.Length; i++)
+            {
+                Tile tile = Main.tile[wallX, wallY + i];
+                tile.ClearEverything();
+                tile.TileType = TileID.Stone;
+                tile.HasTile = true;
+            }
+        }
         try
         {
             bool attacksWithDash = enemy.ModNPC is MoonboneCultivator;
@@ -245,13 +255,14 @@ public partial class SummonAuditSystem
             }
             try
             {
-                for (int i = 0; i < wall.Length; i++)
+                if (attacksWithDash)
                 {
-                    Tile tile = Main.tile[wallX, wallY + i];
-                    tile.ClearEverything();
-                    tile.TileType = TileID.Stone;
-                    tile.HasTile = true;
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 44, warningFrames: 25,
+                        interrupt: PlaceWall);
+                    check(enemy.localAI[0] == 0 && NewBolts().Length == 0,
+                        "native wall cancels the synchronized Moonbone warning before the combo");
                 }
+                else PlaceWall();
                 enemy.localAI[0] = windup - 1;
                 Vector2 priorVelocity = enemy.velocity;
                 enemy.ModNPC.PostAI();
