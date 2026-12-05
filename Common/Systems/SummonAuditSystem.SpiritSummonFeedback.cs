@@ -179,6 +179,20 @@ public partial class SummonAuditSystem
                             && secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType),
                             "native observer decodes repeated destroy messages without removing the other owner's companion");
                     }
+
+                    check(Decode(buffPayload) == MessageID.PlayerBuffs && actor.HasBuff(item.buffType)
+                        && !Main.projectile.Take(Main.maxProjectiles).Any(shot => shot.active && shot.owner == actor.whoAmI),
+                        "native early buff sync does not create a companion by itself");
+                    check(Decode(spawnPayload) == MessageID.SyncProjectile, "native observer decodes creation after the buff");
+                    replacement = Main.projectile.Take(Main.maxProjectiles).Single(shot => shot.active && shot.owner == actor.whoAmI);
+                    check(replacement.identity == identity && replacement.type == item.shoot
+                        && ((SmallArtifactSpirit)replacement.ModProjectile).CanAct,
+                        "native companion can act immediately when its buff arrived first");
+                    check(Decode(killPayload) == MessageID.KillProjectile && !replacement.active && actor.HasBuff(item.buffType),
+                        "native early destruction removes the projectile while the buff removal is pending");
+                    check(Decode(clearBuffPayload) == MessageID.PlayerBuffs && !actor.HasBuff(item.buffType) && !replacement.active
+                        && secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType),
+                        "native delayed buff removal leaves the destroyed companion absent and the other owner unaffected");
                 }
             }
         } finally {
