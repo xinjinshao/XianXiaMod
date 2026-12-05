@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Common.Systems;
@@ -81,6 +83,28 @@ public partial class SummonAuditSystem
             foreach (bool male in new[] { false,true }) {
                 int slot = -1; bool robes = false; robe.ModItem.SetMatch(male,ref slot,ref robes);
                 check(robes && slot >= ArmorIDs.Legs.Count,"native registered sword costume supplies robe leg match for both genders");
+            }
+            foreach (Item cosmetic in new[] { new Item(ModContent.ItemType<GardenWardenMask>()), new Item(ModContent.ItemType<InspectorMask>()), robe }) {
+                using var stream = new MemoryStream();
+                using var writer = new BinaryWriter(stream);
+                ItemIO.Send(cosmetic, writer, true, false);
+                writer.Flush();
+                stream.Position = 0;
+                using var reader = new BinaryReader(stream);
+                Item received = ItemIO.Receive(reader, true, false);
+                check(received.type == cosmetic.type && received.stack == 1 && received.vanity && received.defense == 0
+                    && received.headSlot == cosmetic.headSlot && received.bodySlot == cosmetic.bodySlot,
+                    "native item transport preserves rare cosmetic slots and vanity-only defaults: " + cosmetic.ModItem.Name);
+                if (received.ModItem is FormlessSwordSoulCostume) {
+                    foreach (bool male in new[] { false, true }) {
+                        int expectedLegs = -1, receivedLegs = -1;
+                        bool expectedRobe = false, receivedRobe = false;
+                        cosmetic.ModItem.SetMatch(male, ref expectedLegs, ref expectedRobe);
+                        received.ModItem.SetMatch(male, ref receivedLegs, ref receivedRobe);
+                        check(receivedRobe && receivedRobe == expectedRobe && receivedLegs == expectedLegs,
+                            "native item transport preserves sword costume robe matching");
+                    }
+                }
             }
         } finally { Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; }
         check(ReferenceEquals(Main.player[0],previous) && Main.netMode == mode && Main.myPlayer == local,"native rare equipment audit restores player and engine mode");
