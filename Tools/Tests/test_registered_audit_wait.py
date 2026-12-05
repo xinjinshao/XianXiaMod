@@ -96,16 +96,25 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(report, 2, ("SectRuinPaths",))
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
                     Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
-        positive = dict(report, SectRuinPaths=[path])
+        hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,
+                    EntrancesOpen=True, Dry=True, SupplyChests=[])
+        positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        for invalid_halls in ([], [dict(hall, Y=89)], [hall, dict(hall, X=59)]):
+            with self.subTest(halls=invalid_halls), self.assertRaisesRegex(AssertionError, "Expected one room"):
+                runner.validate_generated_world(dict(positive, SectRuinHalls=invalid_halls), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):
-            runner.validate_reload(positive, report, 2)
+            runner.validate_reload(positive, dict(positive, SectRuinPaths=[]), 2)
         path["OpenCavityExit"] = False
         with self.assertRaises(AssertionError):
             runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
         workshop = dict(path, Height=6, OpenWorkshopEntrance=True, OpenCavityExit=True)
-        with_workshop = dict(report, FurnaceWorkshopPaths=[workshop])
+        room = dict(X=65, Y=92, Width=35, Height=17, SlagTiles=238, ShellIntact=True,
+                    FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True)
+        with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Expected one room"):
+            runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, X=64)]), 2)
         workshop["OpenWorkshopEntrance"] = False
         with self.assertRaises(AssertionError):
             runner.validate_generated_world(with_workshop, 2)
