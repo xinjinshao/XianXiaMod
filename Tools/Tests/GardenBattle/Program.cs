@@ -45,7 +45,7 @@ Check(stationaryWarning.NPC.ai[0] == 4 && stationaryWarning.NPC.velocity == expe
 Tick(stationaryWarning, GardenWarden.DashTicks);
 Check(stationaryWarning.NPC.ai[0] == 5 && stationaryWarning.NPC.velocity == Vector2.Zero,
     "Entering dash recovery ends dash movement immediately");
-var marker=Patch(warden);Check(marker.Projectile.width==80&&marker.Projectile.height==48&&marker.Projectile.hostile&&!marker.Projectile.friendly,"Native strip metadata matches its rectangular warning");
+warden=Setup();var marker=Patch(warden);Check(marker.Projectile.width==80&&marker.Projectile.height==48&&marker.Projectile.hostile&&!marker.Projectile.friendly,"Native strip metadata matches its rectangular warning");
 for(int remaining=0;remaining<=150;remaining++){marker.Projectile.timeLeft=remaining;Check(marker.CanDamage()==(remaining>15&&remaining<=105),"Exact forty-five-tick warning and fifteen-tick harmless fade "+remaining);}
 marker.Projectile.timeLeft=100;marker.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buff==BuffID.Poisoned&&Main.player[0].Duration==120,"Native hit path applies bounded poison");
 Collision.Blocked=true;Check(!marker.CanHitPlayer(Main.player[0])&&!warden.CanHitPlayer(Main.player[0],ref slot),"Walls block strip and contact hits");Main.player[0].Buff=0;marker.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buff==0,"Blocked hits cannot apply poison");Collision.Blocked=false;
