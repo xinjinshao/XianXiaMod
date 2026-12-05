@@ -174,9 +174,6 @@ public partial class SummonAuditSystem
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
-                if (stage > 0 && path == 2)
-                    continue;
-
                 Main.hardMode = stage >= 2;
                 NPC.downedPlantBoss = stage >= 3;
                 NPC.downedGolemBoss = stage >= 4;
@@ -194,7 +191,7 @@ public partial class SummonAuditSystem
                 // The two-shot fan straddles the aim point at its steady attack distance.
                 if (stage == 3 && path == 3)
                     target.height = 80;
-                target.Center = actor.Center + new Vector2(96, 0);
+                target.Center = actor.Center + new Vector2(item.shootSpeed == 0f && path == 2 ? 16 : 96, 0);
                 target.life = target.lifeMax = 10000;
                 target.defense = 0;
                 target.active = true;
@@ -229,11 +226,15 @@ public partial class SummonAuditSystem
                 }
                 else if (!usesArrows)
                     check(cadence > 0 && paidCost > 0, $"native class path endurance has a positive cadence and spirit cost: stage={stage}; weapon={weapon.Name}");
+                bool deploysArray = weapon?.DeploysArray == true;
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
                     if (path != 3 && frame % cadence == 0)
                     {
+                        if (deploysArray)
+                            actor.ownedProjectileCounts[item.shoot] = Main.projectile.Count(shot =>
+                                shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot);
                         int beforeShot = state.spiritualEnergy;
                         bool fired = usesArrows
                             ? FireClassPathArrow(actor, item)
@@ -243,7 +244,13 @@ public partial class SummonAuditSystem
                         if (cost != (fired ? paidCost : 0))
                             check(false, $"class path endurance shot cost mismatch; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
                         spent += cost;
-                        if (fired) accepted++;
+                        if (fired)
+                        {
+                            accepted++;
+                            if (deploysArray)
+                                check(state.arrayDeploymentCooldown == 480,
+                                    $"class path array starts its deployment cooldown; stage={stage}; weapon={weapon.Name}");
+                        }
                         else refused++;
                     }
                     if (summoned != null)
@@ -255,6 +262,7 @@ public partial class SummonAuditSystem
                     }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
+                    int beforeRecovery = state.spiritualEnergy;
                     foreach (Projectile shot in Main.ActiveProjectiles)
                         if (shot.owner == actor.whoAmI && !existing.Contains(shot))
                             shot.Update(shot.whoAmI);
@@ -263,7 +271,6 @@ public partial class SummonAuditSystem
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
 
-                    int beforeRecovery = state.spiritualEnergy;
                     state.PostUpdate();
                     regenerated += state.spiritualEnergy - beforeRecovery;
                 }
