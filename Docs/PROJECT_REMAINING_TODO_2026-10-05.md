@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第806轮核验 R01/R16。第805轮源码和三个 Windows 原生作业均通过。六种器灵的旁观端收到原生创建消息及重放后均只保留一个正确主人、类型和标识的实例；后续重复销毁只移除该实例，第二人的同类器灵及增益保持有效。本轮仅记录内存套接字验收，真实双客户端传输及异步到达顺序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478353505) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478353494)
+
 第805轮推进 R01/R16。六种器灵回归增加原生创建同步：记录引擎编码的创建及销毁消息，移除发送端本地副本后由旁观端重复收包，检查创建只产生一个正确标识的实例，销毁只影响该实例。影响范围仅为内存套接字原生测试。57项本地工具测试和差异检查通过，新增断言待 Windows CI；真实双客户端连接与传输仍待实测。
 
 第804轮核验 R01/R16。第803轮源码与三个 Windows 原生作业均通过。六种器灵的销毁消息由引擎编码并经旁观方收包入口重复解码，只移除匹配主人及弹体标识的实例，另一玩家的同类器灵和增益仍有效。本轮仅记录验收，测试使用内存套接字，真实两客户端传输及异步到达顺序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477832867) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477832879)
