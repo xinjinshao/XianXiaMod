@@ -171,7 +171,6 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
-            var movingHitsByPath = new int[4];
             foreach (bool moving in new[] { false, true })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
@@ -256,7 +255,7 @@ public partial class SummonAuditSystem
                                 actor.Center, aim * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         int cost = beforeShot - state.spiritualEnergy;
                         if (cost != (fired ? paidCost : 0))
-                            check(false, $"class path endurance shot cost mismatch; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
+                            check(false, $"class path endurance shot cost mismatch; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
                         spent += cost;
                         if (fired)
                         {
@@ -299,21 +298,18 @@ public partial class SummonAuditSystem
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
                         && actor.slotsMinions == ItemID.Sets.StaffMinionSlotsRequired[item.type]
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path summoning endurance; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
+                        $"class path summoning endurance; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else if (usesArrows)
                     check(accepted == initialArrows && refused > 0 && actor.inventory[54].IsAir && spent == 0
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path arrow endurance; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
+                        $"class path arrow endurance; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                        $"class path spirit endurance; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                        $"class path spirit endurance; moving={moving}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int targetDamage = 10000 - target.life;
-                if (moving && targetDamage > 0)
-                    movingHitsByPath[path]++;
-                bool requiresHit = !moving || (stage == 2 && path == 3);
-                check(target.active && (requiresHit ? targetDamage > 0 : targetDamage >= 0),
+                check(target.active && targetDamage > 0,
                     FormattableString.Invariant($"class path target damage; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (summoned != null)
                 {
@@ -346,8 +342,6 @@ public partial class SummonAuditSystem
                 if (!moving && stage == 0 && summoned != null)
                     ObserveStarterSummonUpdates(check, actor, item, target);
             }
-            check(movingHitsByPath.All(hits => hits > 0),
-                $"native moving target takes damage in every class path; hitting stages={string.Join(",", movingHitsByPath)}");
         }
         finally
         {
