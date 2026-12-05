@@ -88,6 +88,30 @@ public partial class SummonAuditSystem
             check(actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 30 && BuffPackets() == 2, "native larva renews slow exactly at fifteen-frame threshold");
             actor.Center = larva.Center + new Vector2(40, 0); actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] = 15; larva.ModNPC.PostAI();
             check(actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 15 && BuffPackets() == 2, "native larva forty-pixel boundary stops slow renewal");
+            Vector2 previousLarvaCenter = larva.Center;
+            int slowWallX = (int)larva.Center.X / 16, slowWallY = (int)larva.Center.Y / 16;
+            var slowWall = new AuditTileSnapshot[3];
+            for (int i = 0; i < slowWall.Length; i++) slowWall[i] = AuditTileSnapshot.Capture(Main.tile[slowWallX, slowWallY + i - 1]);
+            try
+            {
+                larva.Center = new Vector2(slowWallX * 16 - 8, slowWallY * 16 + 8);
+                actor.Center = larva.Center + new Vector2(32, 0);
+                for (int i = 0; i < slowWall.Length; i++)
+                {
+                    Tile tile = Main.tile[slowWallX, slowWallY + i - 1];
+                    tile.ClearEverything();
+                    tile.TileType = TileID.Stone;
+                    tile.HasTile = true;
+                }
+                larva.ModNPC.PostAI();
+                check(actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 15 && BuffPackets() == 2,
+                    "native solid terrain blocks close larva slow and does not resend its buff packet");
+            }
+            finally
+            {
+                for (int i = 0; i < slowWall.Length; i++) slowWall[i].Restore(Main.tile[slowWallX, slowWallY + i - 1]);
+                larva.Center = previousLarvaCenter;
+            }
             actor.Center = larva.Center + new Vector2(20, 0); actor.ClearBuff(BuffID.Slow); actor.buffImmune[BuffID.Slow] = true; larva.ModNPC.PostAI();
             check(!actor.HasBuff(BuffID.Slow) && BuffPackets() == 2, "native larva honors slow immunity without misleading packet"); actor.buffImmune[BuffID.Slow] = false;
             actor.dead = true; moth.localAI[0] = 44; moth.ModNPC.PostAI(); larva.ModNPC.PostAI();
