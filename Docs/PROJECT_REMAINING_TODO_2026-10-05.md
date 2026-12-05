@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第812轮核验 R16。第811轮源码及三个 Windows 原生作业均通过。天庭仙傀的源码和原生回归确认冲刺首帧开启接触伤害，到期同帧关闭。相邻器灵的目标筛选、地形遮挡及增益取消回归通过。本轮仅记录验收，真实客户端战斗和联机冲刺表现待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479882540) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479882548)
+
 第811轮推进 R16。器灵共用 AI 在更新攻击状态后再判定接触伤害，修复天庭仙傀冲刺启动帧的伤害标志晚一帧；冲刺结束或目标失效时同帧关闭接触伤害。影响范围为器灵接触伤害标志，保留计时和目标筛选。57项本地工具测试及差异检查通过；更新源码及原生回归覆盖冲刺首帧与到期帧，等待 Windows CI，本机未找到可运行的 .NET SDK。实际客户端战斗与联机仍待实测。
 
 第810轮核验 R01/R16。第809轮源码与三个 Windows 原生作业均通过。六种器灵均验证增益先到时不提前生成，创建消息到达后即可行动；销毁先到时立即退场，随后清除增益不会使其重新出现，另一位主人的器灵及增益保持有效。本轮仅记录内存套接字验收，真实双客户端传输待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479367643) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479367653)
