@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第970轮核验 R06。第969轮源码检查和三个 Windows 原生作业全部通过。历史报告可复核旧结构字段，入口字段只提供一侧则拒绝；新生成与重载报告严格核对厅堂、工坊和采掘洞室双侧状态，现有三尺寸多种子矩阵通过。本轮记录验收，实机路线与其他种子仍待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47517330892) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47517330660)
+
 第969轮推进 R06。旧世界审计报告缺少左右入口字段时仍可沿用原有结构验证；若报告已提供任一入口字段，则要求两侧均为布尔值。用于新生成和重载的 CI 仍强制厅堂、工坊、采掘洞室报告两侧状态。影响限于 Python 审计工具。57项本地工具测试、内容校验和差异检查通过，覆盖历史报告、字段不完整及新报告严格验证。Windows 全矩阵待 GitHub CI，实机可达性待实测。
 
 第968轮核验 R06。第967轮源码检查及三个 Windows 原生作业均通过。浅层灵脉采掘洞室左右入口及外侧两格的畅通状态在生成与保存重载时一致；原生单侧外部障碍仅关闭对应入口，洞室矿脉仍完整。既有三尺寸种子矩阵通过。本轮记录验收，玩家从外围到达洞室的实机路线仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516729987) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516730050)
