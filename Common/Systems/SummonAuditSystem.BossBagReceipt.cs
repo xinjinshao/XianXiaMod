@@ -51,7 +51,7 @@ public partial class SummonAuditSystem
             Main.showItemText = false; Main.rand = new UnifiedRandom(374);
             var outputs = Enumerable.Range(0, peerCount).Select(_ => new AuditOutputSocket(true)).ToArray();
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peerCount ? outputs[i] : new AuditOutputSocket(), State = i < peerCount ? 10 : 0, IsActive = i < peerCount };
-            foreach (int gameMode in new[] { 1,2 }) foreach (var (name, progression, rewardName, minReward, maxReward) in bosses) {
+            foreach (int gameMode in new[] { 0, 1, 2 }) foreach (var (name, progression, rewardName, minReward, maxReward) in bosses) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.GameMode = gameMode; EmptyWorldItems();
                 for (int peer = 0; peer < peerCount; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
@@ -92,10 +92,19 @@ public partial class SummonAuditSystem
                 check(applied > 0 && !npc.active && DownedBossSystem.DownedBosses.Contains(progression),
                     $"native lethal boss strike triggers death and progression: {name}/{gameMode}");
                 int reward = mod.Find<ModItem>(rewardName).Type;
-                check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == reward),
-                    $"native expert or master boss death excludes the classic direct progression reward: {name}/{gameMode}");
+                var deathDrops = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
+                int directRewardCount = deathDrops.Where(item => item.type == reward).Sum(item => item.stack);
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
+                if (gameMode == 0) {
+                    check(directRewardCount >= minReward && directRewardCount <= maxReward,
+                        $"native classic boss death drops the progression reward once within its registered range: {name}/{directRewardCount}");
+                    check(!deathDrops.Any(item => item.type == bag) && packets.All(peerPackets => peerPackets.Length == 0),
+                        "native classic boss death creates no expert bag in the world or for any peer: " + name);
+                    continue;
+                }
+                check(directRewardCount == 0,
+                    $"native expert or master boss death excludes the classic direct progression reward: {name}/{gameMode}");
                 check(!npc.playerInteraction[spectator] && packets[spectator].Length == 0,
                     $"native lethal boss strike does not give an instanced bag to the nearby spectator: {name}/{gameMode}");
                 npc.active = false;
