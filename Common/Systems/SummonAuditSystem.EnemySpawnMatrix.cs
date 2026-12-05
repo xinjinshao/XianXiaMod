@@ -223,9 +223,10 @@ public partial class SummonAuditSystem
                 }
             }
 
-            for (int scenario = 0; scenario < 2; scenario++)
+            for (int scenario = 0; scenario < 3; scenario++)
             {
-                bool lowCeiling = scenario == 1;
+                bool lowCeiling = scenario > 0;
+                bool removeOnContact = scenario == 2;
                 SetRoof(lowCeiling);
 
                 foreach (int type in types)
@@ -244,6 +245,8 @@ public partial class SummonAuditSystem
                     {
                         npc.UpdateNPC(npcSlot);
                         overlapsObstacle |= lowCeiling && (npc.Hitbox.Intersects(ceiling) || npc.Hitbox.Intersects(riser));
+                        if (removeOnContact && npc.collideX)
+                            break;
                     }
 
                     bool expectedPosition = lowCeiling
@@ -252,8 +255,10 @@ public partial class SummonAuditSystem
                     check(npc.active && npc.target == right.whoAmI && expectedPosition,
                         $"native fighter respects step clearance: {npc.ModNPC.Name}; lowCeiling={lowCeiling}; position={npc.position}; velocity={npc.velocity}; target={npc.target}; overlap={overlapsObstacle}");
 
-                    if (lowCeiling)
+                    if (removeOnContact)
                     {
+                        check(npc.collideX && npc.Hitbox.Right == riser.Left,
+                            $"native fighter reaches the blocked step before the roof is removed: {npc.ModNPC.Name}; position={npc.position}");
                         SetRoof(false);
                         for (int frame = 0; frame < 120 && npc.active && npc.position.X < stepRight; frame++)
                             npc.UpdateNPC(npcSlot);
