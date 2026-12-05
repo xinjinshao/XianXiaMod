@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第968轮核验 R06。第967轮源码检查及三个 Windows 原生作业均通过。浅层灵脉采掘洞室左右入口及外侧两格的畅通状态在生成与保存重载时一致；原生单侧外部障碍仅关闭对应入口，洞室矿脉仍完整。既有三尺寸种子矩阵通过。本轮记录验收，玩家从外围到达洞室的实机路线仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516729987) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516730050)
+
 第967轮推进 R06。浅层灵脉采掘洞室现在分别记录左右开口及其外侧两格是否干燥畅通，纳入保存重载比较。原生夹具验证外侧障碍只影响对应一侧，洞室矿脉仍完整。影响限于世界审计和验证工具，保持原有洞室生成和矿量守恒。内容校验、57项本地工具测试和差异检查通过。新增原生用例与种子矩阵待 Windows CI，角色从外围进入洞室仍待实测。
 
 第966轮核验 R06。第965轮源码检查和三个 Windows 原生作业均通过。万宗遗址厅堂左右入口及外侧两格畅通状态在生成和保存重载时一致；已有短通道均连接畅通侧。单侧进液原生回归及小、中、大种子矩阵均通过。本轮记录验收，角色从外围洞穴行进至厅堂的实机路线仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516126411) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47516126376)
