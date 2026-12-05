@@ -63,7 +63,7 @@ class AuditWaitTests(unittest.TestCase):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
         report.update(Width=6400, Height=1800, Surface=350.5, ChestsWithSpiritStones=2, ChestSpiritStoneTotal=8,
-                      GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4]}], Objects=[
+                      GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4], "Slots": [1]}], Objects=[
             dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count, Cells=count * height * 2)
             for name, (height, count) in world.EXPECTED.items()
         ])
@@ -75,13 +75,19 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Required underground gold chest supplies"):
             runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
-        for bad in ([{"X": 60, "Y": 500, "Stacks": [9]}], report["GoldChestSupplies"] * 2,
-                    [{"X": x, "Y": 500, "Stacks": [4]} for x in range(16)],
-                    *([{"X": x, "Y": y, "Stacks": [4]}] for x, y in [(-1, 500), (6399, 500), (60, 350), (60, 1600), (True, 500)])):
+        for bad in ([{"X": 60, "Y": 500, "Stacks": [9], "Slots": [1]}], report["GoldChestSupplies"] * 2,
+                    [{"X": x, "Y": 500, "Stacks": [4], "Slots": [1]} for x in range(16)],
+                    *([{"X": x, "Y": y, "Stacks": [4], "Slots": [1]}] for x, y in [(-1, 500), (6399, 500), (60, 350), (60, 1600), (True, 500)])):
             with self.assertRaisesRegex(ValueError, "[Gg]old chest supply"):
                 runner.validate_generated_world(dict(report, GoldChestSupplies=bad), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: GoldChestSupplies"):
             runner.validate_reload(report, dict(report, GoldChestSupplies=[]), 2)
+        chest = report["GoldChestSupplies"][0]
+        for slots in ([], [40], [-1], [1, 2], [True]):
+            with self.subTest(slots=slots), self.assertRaisesRegex(ValueError, "Invalid gold chest supply"):
+                runner.validate_generated_world(dict(report, GoldChestSupplies=[dict(chest, Slots=slots)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: GoldChestSupplies"):
+            runner.validate_reload(report, dict(report, GoldChestSupplies=[dict(chest, Slots=[39])]), 2)
         with self.assertRaisesRegex(ValueError, "totals do not account"):
             runner.validate_generated_world(dict(report, ChestSpiritStoneTotal=4), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: ChestSpiritStoneTotal"):

@@ -74,8 +74,12 @@ public class WorldAuditCommand : ModCommand
                 if (item != null && item.type == stone && !item.IsAir) { found = true; spiritStones += item.stack; }
             if (found) supplyChests++;
             if (found && SpiritChestSuppliesSystem.IsEligibleGoldChest(chest))
-                goldChestSupplies.Add(new { X = chest.x, Y = chest.y,
-                    Stacks = chest.item.Where(item => item != null && item.type == stone && !item.IsAir).Select(item => item.stack).ToArray() });
+            {
+                var slots = Enumerable.Range(0, chest.item.Length)
+                    .Where(index => chest.item[index] is Item item && item.type == stone && !item.IsAir).ToArray();
+                goldChestSupplies.Add(new { X = chest.x, Y = chest.y, Slots = slots,
+                    Stacks = slots.Select(index => chest.item[index].stack).ToArray() });
+            }
         }
         var hallReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.SectRuinHallSystem>().Halls) {

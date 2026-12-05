@@ -110,10 +110,12 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     for chest in supplies:
         position = (chest["X"], chest["Y"])
         stacks = chest["Stacks"]
+        slots = chest["Slots"]
         x, y = position
         if (type(x) is not int or type(y) is not int or not 0 <= x < actual[0] - 1
                 or not surface <= y < actual[1] - 200 or position in positions
-                or len(stacks) != 1 or type(stacks[0]) is not int or not 4 <= stacks[0] <= 8):
+                or len(stacks) != 1 or type(stacks[0]) is not int or not 4 <= stacks[0] <= 8
+                or len(slots) != 1 or type(slots[0]) is not int or not 0 <= slots[0] < 40):
             raise ValueError(f"Invalid gold chest supply: {chest}")
         positions.add(position)
     chest_count = report["ChestsWithSpiritStones"]
