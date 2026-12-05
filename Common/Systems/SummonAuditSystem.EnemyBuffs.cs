@@ -174,6 +174,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<CelestialPuppet>(), windup: 130);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<IronShardSpirit>(), windup: 75);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<ShatteredJadeWorm>(), windup: 120);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -259,6 +261,40 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is ShatteredJadeWorm worm)
+            {
+                using var packet = new MemoryStream();
+                using var writer = new BinaryWriter(packet);
+                try
+                {
+                    PlaceWall();
+                    enemy.ai[0] = windup - 1;
+                    enemy.netUpdate = false;
+                    worm.AI();
+                    worm.SendExtraAI(writer);
+                    check(enemy.ai[0] == 0 && enemy.velocity.X > 0 && enemy.velocity.X < 3
+                        && enemy.velocity.Y == 0 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0 }),
+                        "native wall cancels worm dash without a dash event while pursuit continues");
+                    enemy.netUpdate = false;
+                    worm.AI();
+                    check(enemy.ai[0] == 0 && !enemy.netUpdate,
+                        "native persistent wall does not repeat the cancellation update");
+                }
+                finally
+                {
+                    RestoreWall();
+                }
+                for (int frame = 0; frame < windup - 1; frame++) worm.AI();
+                check(enemy.ai[0] == windup - 1 && enemy.velocity.X < 3 && enemy.velocity.Y == 0,
+                    "native worm completes a fresh windup after sight returns");
+                enemy.netUpdate = false;
+                worm.AI();
+                worm.SendExtraAI(writer);
+                check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(9, -2)) < 0.000001f
+                    && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 1 }),
+                    "native worm advances the dash event once on its real firing frame");
+                return;
+            }
             if (enemy.ModNPC is IronShardSpirit)
             {
                 var neighbors = new List<NPC>();
