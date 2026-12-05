@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第853轮核验 R20/R26。第852轮源码检查及三个 Windows 原生作业通过。路线材料在境界不足时显示对应要求，条件满足时提示从快捷栏打开预览，三种已选路线状态下均显示世界路线已锁定。相邻天庭指南和选路回归通过。本轮仅记录验收，游戏内悬浮排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490024984) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47490025001)
+
 第852轮推进 R20/R26。路线材料本身的悬浮提示复用选路预览资格，显示当前缺少的条件、已选路锁定，或可从快捷栏使用材料打开预览。影响限于只读提示；原生回归覆盖境界不足、就绪及三条已选路线。键校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，新增原生断言待 Windows CI，客户端排版待实测。
 
 第851轮核验 R20/R26。第850轮源码检查及三个 Windows 原生作业通过。同一天庭路线指南在加载三条已选路线的数据后分别显示对应正式名称，加载未选路数据后恢复准备提示。相邻快捷栏和选路回归通过。本轮仅记录验收，实际客户端换世界与界面排版待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489516336) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489516349)
