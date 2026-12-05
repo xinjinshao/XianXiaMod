@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第816轮核验 R16。第815轮源码 CI 及三个 Windows 原生集成步骤均通过。天庭仙傀冲刺首击设置逐目标冷却，清除普通免疫后原目标仍不扣血，同时重叠的第二个目标可独立受到首击。清除两种免疫后，冲刺到期帧两者均不扣血。本轮仅记录验收，实机战斗平衡及联机表现待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480808954) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480809011)
+
 第815轮推进 R16。仙傀冲刺原生伤害回归加入第二个重叠目标，检查首击设置逐目标冷却，同一敌怪的普通免疫清零后仍不会被重复扣血，另一敌怪仍可受到首击；冲刺到期后两者均无伤。影响范围仅为测试。57项本地工具测试和差异检查通过，新增命中冷却断言待 Windows CI；实机战斗强度和平衡待验证。
 
 第814轮核验 R16。第813轮源码与三个 Windows 原生作业均通过。天庭仙傀与测试敌怪重叠时，原生伤害调用在冲刺首帧实际扣除生命，清除命中免疫后在冲刺到期帧再次调用仍无伤。相邻器灵测试通过。本轮仅记录验收，真实客户端战斗和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480329252) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480329257)
