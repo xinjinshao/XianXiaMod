@@ -94,6 +94,15 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_reload(report, dict(report, ChestSpiritStoneTotal=7), 2)
         with self.assertRaisesRegex(ValueError, "Required structure did not generate: SectRuinPaths"):
             runner.validate_generated_world(report, 2, ("SectRuinPaths",))
+        garden = dict(X=220, Y=140, Width=31, Height=13, SoilTiles=124, Crops=6,
+                      CropFrames=[0, 0, 18, 18, 36, 36], BedIntact=True, WalkwayClear=True,
+                      Dry=True, ShelterIntact=True)
+        for inactive_garden in (garden, dict(garden, BiomeActive=False), dict(garden, BiomeActive=1)):
+            with self.subTest(garden=inactive_garden), self.assertRaisesRegex(AssertionError, "Greenwood biome inactive"):
+                runner.validate_generated_world(dict(report, GreenwoodGardens=[inactive_garden]), 2)
+        active_report = dict(report, GreenwoodGardens=[dict(garden, BiomeActive=True)])
+        self.assertEqual(runner.validate_generated_world(active_report, 2, ("GreenwoodGardens",))["GreenwoodGardens"], 1)
+        runner.validate_reload(active_report, active_report, 2)
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
                     Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
         hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,

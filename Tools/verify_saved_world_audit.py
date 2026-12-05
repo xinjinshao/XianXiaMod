@@ -62,6 +62,7 @@ def verify_gardens(report):
     for garden in gardens:
         assert (garden["Width"], garden["Height"], garden["SoilTiles"]) == (31, 13, 124)
         assert garden["Crops"] == 6 and sorted(garden["CropFrames"]) == [0, 0, 18, 18, 36, 36]
+        assert garden.get("BiomeActive") is True, f"Greenwood biome inactive at garden walkway: {garden}"
         assert all(garden.get(flag) is True for flag in ("BedIntact", "WalkwayClear", "Dry", "ShelterIntact")), garden
 
 

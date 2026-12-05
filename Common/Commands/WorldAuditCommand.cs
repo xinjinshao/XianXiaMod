@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Biomes;
 using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Commands;
@@ -132,7 +133,10 @@ public class WorldAuditCommand : ModCommand
                 if (y >= floor) bed &= soil && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile || crop || tile.TileType == global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterTile(x - garden.Left,y - garden.Top);
             }
-            gardenReports.Add(new { garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames, BedIntact = bed, WalkwayClear = clear, Dry = dry, ShelterIntact = global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterIntact(garden) });
+            var visitor = new Player { active = true };
+            visitor.Center = new Microsoft.Xna.Framework.Vector2(garden.Center.X * 16, (floor - 3) * 16);
+            bool biomeActive = ModContent.GetInstance<GreenwoodHerbGardenBiome>().IsBiomeActive(visitor);
+            gardenReports.Add(new { garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames, BiomeActive = biomeActive, BedIntact = bed, WalkwayClear = clear, Dry = dry, ShelterIntact = global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterIntact(garden) });
         }
         var workshopReports = new List<object>();
         foreach (var room in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops) {
