@@ -40,15 +40,41 @@ public partial class SummonAuditSystem
             int mothIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaEnemyBuffAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<MiasmaFlowerMoth>());
             check(mothIndex >= 0 && mothIndex < Main.maxNPCs, "native registered moth created for poison pulse");
             NPC moth = Main.npc[mothIndex]; owned.Add(moth);
-            actor.Center = moth.Center + new Vector2(64, 0); distant.Center = moth.Center + new Vector2(256, 0);
+            actor.Center = moth.Center + new Vector2(128, 0); distant.Center = moth.Center + new Vector2(129, 0);
             moth.localAI[0] = 44; moth.ModNPC.PostAI();
             check(actor.HasBuff(BuffID.Poisoned) && actor.buffTime[actor.FindBuffIndex(BuffID.Poisoned)] == 90 && !distant.HasBuff(BuffID.Poisoned) && BuffPackets() == 1,
-                "native moth pulse poisons only nearby living player and sends one packet");
+                "native moth pulse at the exact range boundary sends poison only to the player within range");
             ReceiveLast(BuffID.Poisoned, 90);
             actor.AddBuff(BuffID.Poisoned, 900); moth.localAI[0] = 44; moth.ModNPC.PostAI();
             check(actor.buffTime[actor.FindBuffIndex(BuffID.Poisoned)] == 900 && BuffPackets() == 1, "native moth neither shortens nor resends longer poison");
             actor.ClearBuff(BuffID.Poisoned); actor.buffImmune[BuffID.Poisoned] = true; moth.localAI[0] = 44; moth.ModNPC.PostAI();
             check(!actor.HasBuff(BuffID.Poisoned) && BuffPackets() == 1, "native poison immune player receives no ineffective sync"); actor.buffImmune[BuffID.Poisoned] = false;
+            int wallX = (int)(moth.Center.X + 64) / 16, wallY = (int)moth.Center.Y / 16 - 3;
+            var wall = new AuditTileSnapshot[7];
+            for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
+            try
+            {
+                for (int i = 0; i < wall.Length; i++)
+                {
+                    Tile tile = Main.tile[wallX, wallY + i];
+                    tile.ClearEverything();
+                    tile.TileType = TileID.Stone;
+                    tile.HasTile = true;
+                }
+                moth.localAI[0] = 44;
+                moth.ModNPC.PostAI();
+                check(!actor.HasBuff(BuffID.Poisoned) && BuffPackets() == 1,
+                    "native solid wall blocks the moth pulse without sending a poison packet");
+            }
+            finally
+            {
+                for (int i = 0; i < wall.Length; i++) wall[i].Restore(Main.tile[wallX, wallY + i]);
+            }
+            moth.localAI[0] = 44;
+            moth.ModNPC.PostAI();
+            check(actor.HasBuff(BuffID.Poisoned) && BuffPackets() == 2,
+                "native removal of the wall restores poison and owner synchronization on the next pulse");
+            actor.ClearBuff(BuffID.Poisoned);
             output.Sent.Clear();
             int larvaIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaEnemyBuffAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<StarAbyssLarva>());
             check(larvaIndex >= 0 && larvaIndex < Main.maxNPCs, "native registered larva created for close slow");

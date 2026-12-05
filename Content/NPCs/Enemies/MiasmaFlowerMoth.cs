@@ -86,7 +86,8 @@ public class MiasmaFlowerMoth : ModNPC
         NPC.localAI[0] = 0f;
         if (Main.netMode != NetmodeID.MultiplayerClient)
             foreach (Player player in Main.ActivePlayers)
-                if (!player.dead && Vector2.Distance(player.Center, NPC.Center) <= 128f)
+                if (!player.dead && Vector2.DistanceSquared(player.Center, NPC.Center) <= 128f * 128f
+                    && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, player.position, player.width, player.height))
                     global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(player, BuffID.Poisoned, 90);
         if (!Main.dedServ)
             for (int i = 0; i < 10; i++)
