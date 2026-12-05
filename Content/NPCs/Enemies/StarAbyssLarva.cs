@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -17,6 +18,9 @@ namespace XianXia.Content.NPCs.Enemies;
 public class StarAbyssLarva : ModNPC
 
 {
+    private const int LeapWindup = 90;
+    private const int LeapWarningDuration = 25;
+    private int leapWarning;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -79,17 +83,23 @@ public class StarAbyssLarva : ModNPC
 
     public override void PostAI()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawLeapWarning();
+            if (leapWarning > 0) leapWarning--;
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             if (NPC.localAI[1] > 0f) NPC.netUpdate = true;
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            SetLeapWarning(0);
             return;
         }
         float distanceSquared = Vector2.DistanceSquared(target.Center, NPC.Center);
         bool canSeeTarget = distanceSquared < 260f * 260f
             && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
-        NPC.localAI[0] = canSeeTarget ? Math.Min(90f, NPC.localAI[0] + 1f) : 0f;
+        NPC.localAI[0] = canSeeTarget ? Math.Min(LeapWindup, NPC.localAI[0] + 1f) : 0f;
         if (NPC.localAI[1] > 0f)
         {
             NPC.localAI[1]--;
@@ -98,7 +108,7 @@ public class StarAbyssLarva : ModNPC
                 Main.netMode == NetmodeID.Server ? 30 : 2, Main.netMode == NetmodeID.Server ? 15 : -1);
             if (NPC.localAI[1] == 0f) NPC.netUpdate = true;
         }
-        else if (NPC.localAI[0] >= 90f)
+        else if (NPC.localAI[0] >= LeapWindup)
         {
             NPC.localAI[0] = 0f;
             Vector2 leap = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 8f;
@@ -107,6 +117,29 @@ public class StarAbyssLarva : ModNPC
             NPC.localAI[1] = 90f;
             NPC.netUpdate = true;
         }
+        int untilLeap = (int)Math.Max(LeapWindup - NPC.localAI[0], NPC.localAI[1]);
+        SetLeapWarning(canSeeTarget && untilLeap <= LeapWarningDuration ? untilLeap : 0);
+        DrawLeapWarning();
+    }
+
+    private void SetLeapWarning(int remaining)
+    {
+        if ((remaining > 0) != (leapWarning > 0)) NPC.netUpdate = true;
+        leapWarning = remaining;
+    }
+
+    private void DrawLeapWarning()
+    {
+        if (!Main.dedServ && leapWarning > 0 && leapWarning % 5 == 0)
+            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.MagicMirror, 0, -1f);
+    }
+
+    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)leapWarning);
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        byte remaining = reader.ReadByte();
+        if (remaining <= LeapWarningDuration) leapWarning = remaining;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

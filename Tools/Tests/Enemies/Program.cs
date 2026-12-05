@@ -115,6 +115,40 @@ Main.player[0].Center = new(260, 0);
 larva.PostAI();
 Check(larva.NPC.localAI[0] == 0, "The larva does not build windup at the outer range boundary.");
 Main.player[0].Center = new(100, 0);
+larva.NPC.netUpdate = false;
+for (int frame = 0; frame < 65; frame++) larva.PostAI();
+Check(larva.NPC.netUpdate && larva.NPC.localAI[1] == 0, "The larva requests sync when the warning interval begins.");
+var larvaObserver = new StarAbyssLarva();
+larvaObserver.SetDefaults();
+void CopyLarvaWarning()
+{
+    using var phase = new MemoryStream();
+    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) larva.SendExtraAI(writer);
+    phase.Position = 0;
+    using var reader = new BinaryReader(phase);
+    larvaObserver.ReceiveExtraAI(reader);
+}
+CopyLarvaWarning();
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+int larvaDust = Dust.Calls;
+larvaObserver.PostAI();
+Check(Dust.Calls == larvaDust + 1 && larvaObserver.NPC.localAI[1] == 0,
+    "A receiving client renders the windup without launching the attack.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Collision.LineBlocked = true;
+larva.NPC.netUpdate = false;
+larva.PostAI();
+Check(larva.NPC.netUpdate && larva.NPC.localAI[0] == 0, "Obstruction cancels and synchronizes the active warning.");
+CopyLarvaWarning();
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+for (int frame = 0; frame < 25; frame++) larvaObserver.PostAI();
+Check(Dust.Calls == larvaDust + 1, "A cancelled warning stops rendering on the receiver.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Collision.LineBlocked = false;
 for (int frame = 0; frame < 89; frame++) larva.PostAI();
 Check(larva.NPC.localAI[0] == 89 && larva.NPC.localAI[1] == 0, "The larva restarts its full windup after regain of sight.");
 larva.PostAI();Check(larva.NPC.velocity.X==8&&larva.NPC.velocity.Y==-4&&larva.NPC.localAI[1]==90,"Server executes larva leap at 90 ticks");
