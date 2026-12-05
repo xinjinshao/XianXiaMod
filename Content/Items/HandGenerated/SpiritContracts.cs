@@ -13,7 +13,7 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public abstract class SpiritContractItem : ModItem
 {
-    protected virtual bool Ready => true;
+    protected virtual string WorldLockReason => "";
     protected virtual float Slots => 1f;
     public override void SetStaticDefaults()
     {
@@ -30,9 +30,9 @@ public abstract class SpiritContractItem : ModItem
         Item.shoot = projectile; Item.buffType = buff;
     }
     public override bool CanUseItem(Player player) =>
-        global::XianXia.Common.Systems.SpiritSummonRequirements.GetFailure(player, Item.shoot, Slots, Ready).Length == 0;
+        global::XianXia.Common.Systems.SpiritSummonRequirements.GetFailure(player, Item.shoot, Slots, WorldLockReason).Length == 0;
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
-        global::XianXia.Common.Systems.SpiritSummonRequirements.AddTooltip(this, tooltips, Slots, Ready);
+        global::XianXia.Common.Systems.SpiritSummonRequirements.AddTooltip(this, tooltips, Slots, WorldLockReason);
     public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position,
         Vector2 velocity, int type, int damage, float knockback)
     {
@@ -59,7 +59,7 @@ public class FurnaceAshSpiritContract : SpiritContractItem
 
 public class StarAbyssLarvaContract : SpiritContractItem
 {
-    protected override bool Ready => Main.hardMode;
+    protected override string WorldLockReason => Main.hardMode ? "" : "RequiresHardmode";
     public override void SetDefaults() => Configure(48, 16, ModContent.ProjectileType<StarAbyssSpirit>(),
         ModContent.BuffType<StarAbyssSpiritBuff>(), 3, ItemRarityID.LightRed);
     public override void UpdateAccessory(Player player, bool hideVisual)
@@ -75,7 +75,7 @@ public class StarAbyssLarvaContract : SpiritContractItem
 
 public class NascentSoulCloneTalisman : SpiritContractItem
 {
-    protected override bool Ready => Main.hardMode && NPC.downedPlantBoss;
+    protected override string WorldLockReason => !Main.hardMode ? "RequiresHardmode" : NPC.downedPlantBoss ? "" : "RequiresPlantera";
     public override void SetDefaults() => Configure(62, 20, ModContent.ProjectileType<NascentSoulSpirit>(),
         ModContent.BuffType<NascentSoulSpiritBuff>(), 5, ItemRarityID.Lime);
     public override void UpdateAccessory(Player player, bool hideVisual)
@@ -87,7 +87,7 @@ public class NascentSoulCloneTalisman : SpiritContractItem
 
 public class CelestialPuppetToken : SpiritContractItem
 {
-    protected override bool Ready => Main.hardMode && NPC.downedGolemBoss;
+    protected override string WorldLockReason => !Main.hardMode ? "RequiresHardmode" : NPC.downedGolemBoss ? "" : "RequiresGolem";
     public override void SetDefaults() => Configure(90, 24, ModContent.ProjectileType<CelestialPuppetSpirit>(),
         ModContent.BuffType<CelestialPuppetSpiritBuff>(), 8, ItemRarityID.Yellow);
     public override void UpdateAccessory(Player player, bool hideVisual)
@@ -99,7 +99,7 @@ public class CelestialPuppetToken : SpiritContractItem
 
 public class ArchivedImmortalSoulContract : SpiritContractItem
 {
-    protected override bool Ready => Main.hardMode && NPC.downedMoonlord;
+    protected override string WorldLockReason => !Main.hardMode ? "RequiresHardmode" : NPC.downedMoonlord ? "" : "RequiresMoonLord";
     protected override float Slots => 2f;
     public override void SetDefaults() => Configure(120, 30, ModContent.ProjectileType<ArchivedSoulSpirit>(),
         ModContent.BuffType<ArchivedSoulSpiritBuff>(), 12, ItemRarityID.Red);

@@ -3,7 +3,10 @@
     "XianXia": {
       "SpiritSummon": {
         "Unavailable": "Cannot summon in your current player state.",
-        "WorldLocked": "This world has not unlocked this contract yet; see its progression requirement above.",
+        "RequiresHardmode": "Enter Hardmode in this world to summon this spirit.",
+        "RequiresPlantera": "Defeat Plantera in this world to summon this spirit.",
+        "RequiresGolem": "Defeat Golem in this world to summon this spirit.",
+        "RequiresMoonLord": "Defeat Moon Lord in this world to summon this spirit.",
         "SlotsFull": "Minion slots needed: {0}. Free slots: {1}.",
         "AlreadySummoned": "You already have this type of spirit; cancel its buff before summoning again.",
         "ProjectilesFull": "The projectile limit is full. Try again when a slot is available.",

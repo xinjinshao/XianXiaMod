@@ -7,10 +7,10 @@ namespace XianXia.Common.Systems;
 
 public static class SpiritSummonRequirements
 {
-    public static string GetFailure(Player player, int projectileType, float slots, bool worldReady = true)
+    public static string GetFailure(Player player, int projectileType, float slots, string worldLockReason = "")
     {
         if (player == null || !player.active || player.dead || player.noItems || player.CCed) return "Unavailable";
-        if (!worldReady) return "WorldLocked";
+        if (worldLockReason.Length != 0) return worldLockReason;
         foreach (Projectile projectile in Main.ActiveProjectiles)
             if (projectile.owner == player.whoAmI && projectile.type == projectileType) return "AlreadySummoned";
         if (player.slotsMinions + slots > player.maxMinions) return "SlotsFull";
@@ -18,11 +18,11 @@ public static class SpiritSummonRequirements
         return "ProjectilesFull";
     }
 
-    public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, bool worldReady = true)
+    public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, string worldLockReason = "")
     {
         if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
         Player player = Main.LocalPlayer;
-        string failure = GetFailure(player, item.Item.shoot, slots, worldReady);
+        string failure = GetFailure(player, item.Item.shoot, slots, worldLockReason);
         const string prefix = "Mods.XianXia.SpiritSummon.";
         string text;
         if (failure == "SlotsFull")

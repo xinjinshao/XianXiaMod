@@ -3,7 +3,10 @@
     "XianXia": {
       "SpiritSummon": {
         "Unavailable": "当前角色状态无法召唤",
-        "WorldLocked": "当前世界尚未解锁此契约；所需进度见物品说明",
+        "RequiresHardmode": "此世界进入困难模式后才能召唤此器灵。",
+        "RequiresPlantera": "在此世界击败世纪之花后才能召唤此器灵。",
+        "RequiresGolem": "在此世界击败石巨人后才能召唤此器灵。",
+        "RequiresMoonLord": "在此世界击败月亮领主后才能召唤此器灵。",
         "SlotsFull": "需要 {0} 个仆从位，剩余 {1} 个。",
         "AlreadySummoned": "已有同类器灵；需先取消对应Buff才能再次召唤",
         "ProjectilesFull": "当前弹幕数量已满；请待有空位时再召唤",

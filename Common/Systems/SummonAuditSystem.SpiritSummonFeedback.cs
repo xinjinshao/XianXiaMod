@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 15)) {
+            foreach (int scenario in Enumerable.Range(0, 16)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
@@ -43,7 +43,7 @@ public partial class SummonAuditSystem
                     case 6: Main.projectile[0].active = true; Main.projectile[0].owner = 0; Main.projectile[0].type = item.shoot; expected = "AlreadySummoned"; break;
                     case 7: foreach (var shot in Main.projectile.Take(Main.maxProjectiles)) { shot.active = true; shot.owner = -1; shot.type = 0; } expected = "ProjectilesFull"; break;
                     case 8: Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
-                        if (type != ModContent.ItemType<SmallArtifactPendant>() && type != ModContent.ItemType<FurnaceAshSpiritContract>()) expected = "WorldLocked";
+                        if (type != ModContent.ItemType<SmallArtifactPendant>() && type != ModContent.ItemType<FurnaceAshSpiritContract>()) expected = "RequiresHardmode";
                         break;
                     case 9: actor.statMana = actor.GetManaCost(item) - 1; break;
                     case 10: actor.manaCost = 0.5f; actor.statMana = actor.GetManaCost(item); break;
@@ -57,6 +57,16 @@ public partial class SummonAuditSystem
                         break;
                     case 13: actor.slotsMinions = 1.5f; expected = "SlotsFull"; break;
                     case 14: actor.slotsMinions = 3f; expected = "SlotsFull"; break;
+                    case 15:
+                        NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
+                        expected = item.ModItem switch
+                        {
+                            NascentSoulCloneTalisman => "RequiresPlantera",
+                            CelestialPuppetToken => "RequiresGolem",
+                            ArchivedImmortalSoulContract => "RequiresMoonLord",
+                            _ => ""
+                        };
+                        break;
                 }
                 int manaBefore = actor.statMana;
                 var before = actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot();
