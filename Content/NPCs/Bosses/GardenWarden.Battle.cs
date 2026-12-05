@@ -19,13 +19,16 @@ public partial class GardenWarden
     public const float DashLineLength = DashTicks * 14f + 48f;
     public const int MaximumSession = 0x00ffffff; // Exactly representable in projectile float AI.
     private static int nextSession;
+    private Player battleTargetPlayer;
     public int HazardSession { get; private set; }
     public int BattleTarget { get; private set; } = -1;
     public bool HasLivingBattleTarget => HazardSession > 0 && NPC.active && NPC.life > 0
         && NPC.target >= 0 && NPC.target < Main.maxPlayers && BattleTarget == NPC.target
-        && Main.player[NPC.target].active && !Main.player[NPC.target].dead
-        && Finite(NPC.Center) && Finite(Main.player[NPC.target].Center)
-        && Vector2.DistanceSquared(NPC.Center, Main.player[NPC.target].Center) <= 4000f * 4000f;
+        && Main.player != null && NPC.target < Main.player.Length
+        && Main.player[NPC.target] is Player player && player.active && !player.dead
+        && (Main.netMode == NetmodeID.MultiplayerClient || ReferenceEquals(battleTargetPlayer, player))
+        && Finite(NPC.Center) && Finite(player.Center)
+        && Vector2.DistanceSquared(NPC.Center, player.Center) <= 4000f * 4000f;
     private const int Chase = 0, Briars = 1, Recovery = 2, DashWarning = 3, Dash = 4, DashRecovery = 5;
     private bool FinalPhase => NPC.life < NPC.lifeMax * 0.35f;
     private bool PhaseTwo => NPC.life < NPC.lifeMax * 0.65f;
@@ -34,16 +37,16 @@ public partial class GardenWarden
     {
         NPC.ai[0] = state; NPC.ai[1] = 0; NPC.netUpdate = true;
     }
-    private void RenewSession()
+    private void RenewSession(Player target)
     {
         nextSession = nextSession >= MaximumSession ? 1 : nextSession + 1;
-        HazardSession = nextSession; BattleTarget = NPC.target; NPC.netUpdate = true;
+        HazardSession = nextSession; BattleTarget = NPC.target; battleTargetPlayer = target; NPC.netUpdate = true;
     }
     private void CancelBattle()
     {
         NPC.velocity *= 0.9f;
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
-        HazardSession = 0; BattleTarget = -1; Enter(Chase); NPC.EncourageDespawn(30);
+        HazardSession = 0; BattleTarget = -1; battleTargetPlayer = null; Enter(Chase); NPC.EncourageDespawn(30);
     }
     public override void SendExtraAI(BinaryWriter writer)
     {
@@ -62,8 +65,12 @@ public partial class GardenWarden
             || Vector2.DistanceSquared(NPC.Center, target.Center) > 4000f * 4000f)
         { CancelBattle(); return; }
         bool server = Main.netMode != NetmodeID.MultiplayerClient;
-        if (server && (HazardSession == 0 || BattleTarget != NPC.target))
-        { RenewSession(); Enter(Chase); }
+        if (server && (HazardSession == 0 || BattleTarget != NPC.target || !ReferenceEquals(battleTargetPlayer, target)))
+        {
+            if (NPC.ai[0] == Dash) NPC.velocity = Vector2.Zero;
+            RenewSession(target);
+            Enter(Chase);
+        }
         if (!float.IsFinite(NPC.ai[0]) || NPC.ai[0] != MathF.Truncate(NPC.ai[0])
             || !float.IsFinite(NPC.ai[1]) || NPC.ai[0] < Chase || NPC.ai[0] > DashRecovery)
         { if (server) Enter(Chase); return; }

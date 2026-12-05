@@ -29,6 +29,27 @@ foreach(Action invalidate in new Action[]{()=>warden.NPC.active=false,()=>warden
  warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;invalidate();Check(marker.CanDamage()==false,"Invalid source/target disables harm immediately");marker.AI();Check(!marker.Projectile.active,"Server clears invalid source hazard");
 }
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;Main.player[0].dead=true;warden.AI();Check(warden.BattleTarget==1&&warden.NPC.ai[0]==0&&marker.CanDamage()==false,"Retarget renews source generation and cancels old formation");
+warden = Setup(600);
+marker = Patch(warden);
+marker.Projectile.timeLeft = 100;
+warden.NPC.ai[0] = 3;
+warden.NPC.ai[1] = 35;
+int previousSession = warden.HazardSession;
+Check(marker.CanDamage() == true, "Current target keeps the active briars dangerous");
+Main.player[0] = new Player { Center = new Vector2(300, 0) };
+Check(marker.CanDamage() == false, "Replacing a player in the same slot immediately disarms old briars");
+warden.AI();
+Check(warden.BattleTarget == 0 && warden.HazardSession != previousSession && warden.NPC.ai[0] == 0
+    && warden.NPC.ai[1] == 1 && Projectile.Spawned.Count == 0 && marker.CanDamage() == false,
+    "Same-slot replacement cancels the locked dash and starts the new chase from its first tick");
+warden = Setup(600);
+warden.NPC.ai[0] = 4;
+warden.NPC.velocity = new Vector2(14f, 0f);
+Main.player[0] = new Player { Center = new Vector2(300, 0) };
+Check(!warden.CanHitPlayer(Main.player[0], ref slot), "Same-slot replacement disarms a released dash before AI");
+warden.AI();
+Check(warden.NPC.ai[0] == 0 && warden.NPC.velocity.Length() < 1f,
+    "A cancelled dash does not carry dash speed into the replacement player's chase");
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;var replacement=Setup();Check(marker.CanDamage()==false&&replacement.HazardSession!=warden.HazardSession,"Same-slot replacement cannot inherit old briars");
 warden=Setup();Main.player[0].dead=Main.player[1].dead=true;warden.AI();Check(warden.HazardSession==0&&warden.NPC.DespawnCalls==1&&!warden.CanHitPlayer(Main.player[0],ref slot),"No survivors cancel battle and request despawn");
 warden=Setup();Main.player[0].Center=new Vector2(float.NaN,0);Main.player[1].Center=new Vector2(float.NaN,0);warden.AI();Check(warden.HazardSession==0,"All nonfinite targets cannot create attacks");
