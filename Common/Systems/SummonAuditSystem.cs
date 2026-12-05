@@ -616,7 +616,44 @@ public partial class SummonAuditSystem : ModSystem
                 int rewardWormIndex=NPC.NewNPC(new EntitySource_Misc("XianXiaWormRewardAudit"),x,y+48,rewardWormTypes.Item1);Check(rewardWormIndex>=0&&rewardWormIndex<Main.maxNPCs,"registered reward-test worm head created");NPC rewardWormHead=Main.npc[rewardWormIndex];owned.Add(rewardWormHead);rewardWormHead.target=0;var beforeRewardWorm=Main.npc.Where(npc=>npc.active).ToHashSet();
                 try{Check(SegmentedWormAI.TrySpawnChain(rewardWormHead,rewardWormTypes.Item2,rewardWormTypes.Item3,2),"registered reward-test worm chain created");}finally{owned.AddRange(Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)&&!owned.Contains(npc)));}
                 NPC[] rewardSegments=Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)).ToArray();Check(rewardSegments.Length==3&&rewardWormHead.ModNPC.PreKill()&&rewardSegments.All(npc=>!npc.ModNPC.PreKill()),"registered worm reward path belongs only to head");
-                NPC sharedHitSegment=rewardSegments[0];Check(sharedHitSegment.ModNPC.CanBeHitByItem(Main.player[0],new Item())==null,"registered valid segment accepts shared-health attacks");int beforeSharedHeadLife=rewardWormHead.life;Main.player[0].ApplyDamageToNPC(sharedHitSegment,100,0,1,false,DamageClass.Generic);Check(rewardWormHead.active&&rewardWormHead.life<beforeSharedHeadLife,"registered native player strike through segment damages living head");rewardWormHead.active=false;
+                NPC sharedHitSegment=rewardSegments[0];Check(sharedHitSegment.ModNPC.CanBeHitByItem(Main.player[0],new Item())==null,"registered valid segment accepts shared-health attacks");int beforeSharedHeadLife=rewardWormHead.life;Main.player[0].ApplyDamageToNPC(sharedHitSegment,100,0,1,false,DamageClass.Generic);Check(rewardWormHead.active&&rewardWormHead.life<beforeSharedHeadLife,"registered native player strike through segment damages living head");
+                int previousWormHitMode = Main.netMode, previousWormHitPlayer = Main.myPlayer;
+                var previousWormHitText = Main.combatText;
+                try
+                {
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = 0;
+                    Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+                    Vector2 strikeCenter = new(x, y + 350);
+                    NPC[] overlappingBodies = rewardSegments.Where(segment => segment.type == rewardWormTypes.Item2).ToArray();
+                    foreach (NPC segment in overlappingBodies)
+                    {
+                        segment.Center = strikeCenter;
+                        Array.Clear(segment.immune);
+                    }
+                    Array.Clear(rewardWormHead.immune);
+                    int burstSlot = Projectile.NewProjectile(rewardWormHead.GetSource_FromAI(), strikeCenter, Vector2.Zero,
+                        ModContent.ProjectileType<global::XianXia.Content.Projectiles.FurnaceImpactBurst>(), 40, 0, 0);
+                    Check(burstSlot >= 0 && burstSlot < Main.maxProjectiles, "registered penetrating worm projectile created");
+                    Projectile burst = Main.projectile[burstSlot];
+                    ownedProjectiles.Add(burst);
+                    int initialWormLife = rewardWormHead.life;
+                    burst.Damage();
+                    int struckWormLife = rewardWormHead.life;
+                    Check(struckWormLife < initialWormLife && rewardWormHead.active
+                        && overlappingBodies.Any(segment => burst.localNPCImmunity[segment.whoAmI] == -1),
+                        "native overlapping worm segments forward the penetrating hit and set projectile immunity");
+                    burst.Damage();
+                    Check(rewardWormHead.life == struckWormLife, "native repeat damage from the same penetrating projectile preserves shared head life");
+                    burst.active = false;
+                }
+                finally
+                {
+                    Main.netMode = previousWormHitMode;
+                    Main.myPlayer = previousWormHitPlayer;
+                    Main.combatText = previousWormHitText;
+                }
+                rewardWormHead.active = false;
                 foreach(NPC rewardSegment in rewardSegments){Check(rewardSegment.ModNPC.CanBeHitByItem(Main.player[0],new Item())==false&&rewardSegment.ModNPC.CanBeHitByProjectile(new Projectile())==false,"registered orphan segment rejects incoming hits before AI");rewardSegment.NPCLoot();Check(!Main.item.Any(item=>item?.active==true&&!previousItems.Contains(item)),"registered segment native loot path yields no independent rewards");rewardSegment.active=false;}
             }
             var bindingPairs=new[]{
