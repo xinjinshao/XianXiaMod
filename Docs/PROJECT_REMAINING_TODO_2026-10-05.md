@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第877轮核验 R24/R26。第876轮源码检查与三个 Windows 原生作业通过。瘴花蛾第三波权重、原生强化与击杀计数通过，其两种掉落材料显示第三波地表来源；铁屑灵指引及三波最终奖励回归通过。本轮仅记录验收，自然刷怪、实际中毒战斗与材料收益待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47496227099) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47496227232)
+
 第876轮推进 R24/R26。末波以0.25权重引入瘴花蛾，复用范围中毒及原有掉落。青木相关材料的指引读取真实掉落并显示灵潮夜第三波来源，保留铁屑灵第二波指引。影响为末波遭遇与两件材料的可获得途径，不改变完成门槛或奖励。源码和原生回归覆盖入场边界、强化、击杀及材料提示；内容与键校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，新增 C# 断言待 CI，刷怪和材料收益待实测。
 
 第875轮核验 R24/R26。第874轮源码检查及三个 Windows 原生作业通过。材料提示回归确认器胚碎片与炉渣铁显示铁屑灵自第二波起在地表出现，其他材料未增加无关来源提示。原生态及钓鱼来源回归通过。本轮仅记录验收，客户端物品提示排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495682360) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495682333)
