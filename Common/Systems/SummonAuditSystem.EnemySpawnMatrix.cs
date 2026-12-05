@@ -204,7 +204,8 @@ public partial class SummonAuditSystem
 
             // Raise one tile on the floor after the flat pursuit and wall controls.
             const int stepColumn = wallColumn + 2;
-            Main.tile[x + stepColumn, y + 3].HasTile = true;
+            Tile step = Main.tile[x + stepColumn, y + 3];
+            step.HasTile = true;
             float stepRight = (x + stepColumn + 1) * 16;
             right.Bottom = new Vector2(centerX + 360, floorY);
             right.dead = false;
