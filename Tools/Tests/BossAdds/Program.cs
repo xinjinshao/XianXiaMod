@@ -215,6 +215,26 @@ foreach(int mode in new[]{0,2})foreach(bool recovery in new[]{false,true})foreac
  Check(switchedLanes.UpdateSwordLanes(Main.player[switchedLanes.NPC.target],false,false)&&switchedLanes.NPC.ai.All(v=>v==0)&&switchedLanes.NPC.velocity==Vector2.Zero,"Sword retarget cancels locked array and recovery");Check(Projectile.Shots.Count==shots&&switchedLanes.NPC.netUpdate,"Sword cancellation does not append attacks");
  for(int idle=0;idle<255;idle++)Check(!switchedLanes.UpdateSwordLanes(Main.player[switchedLanes.NPC.target],false,false),"Sword new target gets complete interval");
 }
+Setup();
+Projectile.Shots.Clear();
+Projectile.Positions.Clear();
+var crossingSword = new FormlessSwordSoul { NPC = Main.npc[0] };
+crossingSword.NPC.ai[2] = 195;
+Main.player[0].Center = new Vector2(100f, 100f);
+crossingSword.UpdateSwordLanes(Main.player[0], true, false);
+crossingSword.NPC.life = 1;
+Main.player[0].Center = new Vector2(200f, 200f);
+Main.dedServ = false;
+var crossingSwordBatch = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+crossingSword.PreDraw(crossingSwordBatch, default, default);
+Check(crossingSwordBatch.Calls == 6, "Sword warning keeps two danger rows per side across a health phase change");
+for (int frame = 1; frame < FormlessSwordSoul.LaneWarningTicks; frame++) {
+    Check(Projectile.Shots.Count == 0, "Sword phase change cannot release a lane before the warning finishes");
+    crossingSword.UpdateSwordLanes(Main.player[0], true, true);
+}
+Check(Projectile.Shots.Count == 8 && Projectile.Shots.All(shot => Math.Abs(shot.Velocity.X) == 8f)
+    && Projectile.Positions.All(position => Math.Abs(position.Y - 100f) is 112f or 160f),
+    "Sword phase change keeps the warned rows, speed, and center until release");
 foreach(int mode in new[]{0,1,2})foreach(float bad in new[]{float.NaN,float.PositiveInfinity,-46f,46f,0.5f}){Setup();Main.netMode=mode;var badLanes=new FormlessSwordSoul{NPC=Main.npc[0]};badLanes.NPC.ai[1]=bad;int invalidLaneSlot=0;Check(badLanes.UpdateSwordLanes(Main.player[0],false,false)&&!badLanes.CanHitPlayer(Main.player[0],ref invalidLaneSlot),"Sword malformed countdown harmless");Check(mode==1||badLanes.NPC.ai.All(v=>v==0),"Sword authority repairs invalid countdown");}
 Setup();Projectile.Shots.Clear();var laneClient=new FormlessSwordSoul{NPC=Main.npc[0]};laneClient.NPC.ai[1]=-20;Main.netMode=1;laneClient.UpdateSwordLanes(Main.player[0],false,false);Check(laneClient.NPC.ai[1]==-20&&Projectile.Shots.Count==0,"Sword client keeps signed vertical countdown and never fires");var laneBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==0,"Sword dedicated preview skips rendering");Main.dedServ=false;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==4,"Sword preview draws safe edges and dangerous row paths");
 foreach(int mode in new[]{0,2}) {

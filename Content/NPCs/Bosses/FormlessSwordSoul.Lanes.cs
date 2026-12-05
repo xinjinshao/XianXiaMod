@@ -17,6 +17,7 @@ public partial class FormlessSwordSoul
     private Player lanePlayer;
     private bool SwordPhaseTwo => NPC.life < (int)(NPC.lifeMax * 0.75f);
     private bool SwordFinalPhase => NPC.life < (int)(NPC.lifeMax * 0.35f);
+    private int LockedLaneRows => NPC.ai[2] switch { 135f => 3, 195f => 2, _ => 1 };
     private bool ValidLaneState() => float.IsFinite(NPC.ai[1]) && MathF.Abs(NPC.ai[1]) <= LaneWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && float.IsFinite(NPC.ai[2])
         && NPC.ai[2] >= -LaneRecoveryTicks && NPC.ai[2] <= 300f && NPC.ai[2] == MathF.Truncate(NPC.ai[2])
@@ -54,6 +55,8 @@ public partial class FormlessSwordSoul
         if (NPC.ai[1] == 0f && Main.netMode != NetmodeID.MultiplayerClient) {
             laneTarget = NPC.target; lanePlayer = target;
             NPC.ai[0] = target.Center.X; NPC.ai[3] = target.Center.Y;
+            // Keep the selected pattern in the synced cooldown slot through the warning.
+            NPC.ai[2] = interval - LaneWarningTicks;
             // The sign carries orientation to clients; the authority alternates only after release.
             NPC.ai[1] = nextVertical ? -LaneWarningTicks : LaneWarningTicks;
             NPC.netUpdate = true;
@@ -63,25 +66,25 @@ public partial class FormlessSwordSoul
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         NPC.ai[1] += vertical ? 1f : -1f;
         if (NPC.ai[1] != 0f) return true;
-        SpawnSwordLanes(vertical, phaseTwo, finalPhase);
+        SpawnSwordLanes(vertical);
         nextVertical = !nextVertical;
         NPC.ai[2] = -LaneRecoveryTicks; NPC.netUpdate = true;
         return true;
     }
-    private void SpawnSwordLanes(bool vertical, bool phaseTwo, bool finalPhase)
+    private void SpawnSwordLanes(bool vertical)
     {
         Vector2 center = new(NPC.ai[0], NPC.ai[3]);
         Vector2 along = vertical ? Vector2.UnitY : new Vector2(1f, 0f);
         Vector2 across = new(-along.Y, along.X);
-        int rows = finalPhase ? 3 : phaseTwo ? 2 : 1;
+        int rows = LockedLaneRows;
         for (int row = 0; row < rows; row++) foreach (float side in new[] { -1f, 1f })
             foreach (float end in new[] { -1f, 1f }) {
                 Vector2 position = center + across * (side * (112f + row * 48f)) + along * (end * 320f);
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), position, along * (-end * (finalPhase ? 10f : 8f)),
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), position, along * (-end * (rows == 3 ? 10f : 8f)),
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
                     Math.Max(18, NPC.damage / 4), 1.4f, Main.myPlayer);
             }
-        if (phaseTwo) SpawnSwordAdds();
+        if (rows >= 2) SpawnSwordAdds();
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => BossTargeting.HasLivingTarget(NPC)
         && ValidLaneState() && !laneFrame && NPC.ai[1] == 0f && NPC.ai[2] >= 0f
@@ -93,7 +96,7 @@ public partial class FormlessSwordSoul
         Vector2 center = new(NPC.ai[0], NPC.ai[3]);
         Vector2 along = NPC.ai[1] < 0f ? Vector2.UnitY : new Vector2(1f, 0f);
         Vector2 across = new(-along.Y, along.X);
-        int rows = SwordFinalPhase ? 3 : SwordPhaseTwo ? 2 : 1;
+        int rows = LockedLaneRows;
         foreach (float side in new[] { -1f, 1f }) {
             Vector2 start = center + across * (side * 80f) - along * 320f - screenPos;
             spriteBatch.Draw(TextureAssets.MagicPixel.Value, start, null, Color.LightGreen * 0.8f,
