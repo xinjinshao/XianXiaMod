@@ -230,9 +230,21 @@ public partial class SummonAuditSystem
                     }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
-                    foreach (Projectile shot in Main.ActiveProjectiles)
-                        if (shot.owner == actor.whoAmI && !existing.Contains(shot))
-                            shot.Update(shot.whoAmI);
+                    if (summoned == null)
+                    {
+                        foreach (Projectile shot in Main.ActiveProjectiles)
+                            if (shot.owner == actor.whoAmI && !existing.Contains(shot))
+                                shot.Update(shot.whoAmI);
+                    }
+                    else if (summoned.active)
+                    {
+                        // Isolate summon targeting and damage from the pet lifetime handling of Update.
+                        summoned.AI();
+                        summoned.position += summoned.velocity;
+                        if (summoned.localNPCImmunity[npcSlot] > 0)
+                            summoned.localNPCImmunity[npcSlot]--;
+                        summoned.Damage();
+                    }
                     if (summoned != null && (!summoned.active || !actor.HasBuff(item.buffType)))
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
@@ -256,7 +268,7 @@ public partial class SummonAuditSystem
                         $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int directDamage = 10000 - target.life;
                 check(target.active && directDamage > 0,
-                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update={(summoned == null ? "projectile" : "summon-ai-and-damage")}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
             }

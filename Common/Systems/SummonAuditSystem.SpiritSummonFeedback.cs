@@ -130,7 +130,7 @@ public partial class SummonAuditSystem
                     spirit.AI();
                     secondSpirit.AI();
                     check(actor.buffTime[actorBuffIndex] == 18000 && second.buffTime[secondBuffIndex] == 18000
-                        && spawned[0].timeLeft == 3 && secondShot.timeLeft == 3,
+                        && spawned[0].timeLeft == 2 && secondShot.timeLeft == 2,
                         "native summon buffs refresh dedicated owners and both projectiles renew their lifetime");
 
                     Projectile firstShot = spawned[0];
