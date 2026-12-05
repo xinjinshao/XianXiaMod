@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第818轮核验 R16。第817轮源码检查和三个 Windows 原生作业均通过。天庭仙傀在冲刺中失去契约增益或主人死亡时，原生伤害调用对两个重叠目标均无伤，即使仙傀尚未更新且两类免疫已清除。相邻首击、逐目标冷却及到期同帧回归通过。本轮仅记录验收，真实客户端操作和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47481284594) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47481284599)
+
 第817轮推进 R16。天庭仙傀原生伤害回归在两个目标重叠、冲刺仍有效且伤害标志尚未更新时，分别移除契约增益和模拟主人死亡，检查清除两种命中免疫后仍无扣血。保留首击、逐目标冷却和到期同帧回归。改动限于原生测试夹具；57项本地工具测试及差异检查通过。本机缺少 .NET SDK，新增原生断言由 Windows CI 验证，真实客户端与联机仍待实测。
 
 第816轮核验 R16。第815轮源码 CI 及三个 Windows 原生集成步骤均通过。天庭仙傀冲刺首击设置逐目标冷却，清除普通免疫后原目标仍不扣血，同时重叠的第二个目标可独立受到首击。清除两种免疫后，冲刺到期帧两者均不扣血。本轮仅记录验收，实机战斗平衡及联机表现待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480808954) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480809011)
