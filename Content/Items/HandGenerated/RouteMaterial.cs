@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 
@@ -15,6 +17,17 @@ public class RouteMaterial : ModItem
         Item.useStyle = ItemUseStyleID.HoldUp; Item.useTime = Item.useAnimation = 20;
         Item.consumable = false;
     }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers || Main.LocalPlayer is not { active: true } player)
+            return;
+
+        string failure = EndgameRouteTransactions.PreviewRequirementFailure(player);
+        string status = failure.Length == 0 ? "Mods.XianXia.Routes.ReadyToPreview" : failure;
+        tooltips.Add(new TooltipLine(Mod, "RouteSelectionStatus", Language.GetTextValue(status)));
+    }
+
     public override bool? UseItem(Player player)
     {
         if (!Main.dedServ && player.whoAmI == Main.myPlayer)

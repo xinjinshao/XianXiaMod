@@ -634,6 +634,7 @@ public partial class SummonAuditSystem
         int furnaceTile = ModContent.TileType<Content.Tiles.Stations.HeavenFireFurnaceTile>();
         bool previousFurnaceAdjacency = actor.adjTile[furnaceTile];
         ModItem routeHint = new Item(ModContent.ItemType<HeavenDaoRouteHint>()).ModItem;
+        ModItem routeMaterial = new Item(ModContent.ItemType<RouteMaterial>()).ModItem;
         int previousLocal = Main.myPlayer;
         Player previousLocalActor = Main.player[actor.whoAmI];
         string RouteHintTooltip(string tooltipName)
@@ -643,6 +644,12 @@ public partial class SummonAuditSystem
             return tooltips.SingleOrDefault(line => line.Name == tooltipName)?.Text ?? "";
         }
         string RouteHintReadiness() => RouteHintTooltip("RouteReadiness");
+        string RouteMaterialStatus()
+        {
+            var tooltips = new List<TooltipLine>();
+            routeMaterial.ModifyTooltips(tooltips);
+            return tooltips.Single(line => line.Name == "RouteSelectionStatus").Text;
+        }
         try
         {
             Main.myPlayer = actor.whoAmI;
@@ -659,6 +666,8 @@ public partial class SummonAuditSystem
                 "native ledger route readiness reuses the live realm requirement");
             check(RouteHintReadiness() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
                 "native route guide tooltip displays the first unmet requirement");
+            check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
+                "native route material tooltip displays the current realm requirement");
             state.cultivationStage = CultivationStage.Tribulation;
             int material = ModContent.ItemType<RouteMaterial>();
             string name = Lang.GetItemNameValue(material);
@@ -687,6 +696,8 @@ public partial class SummonAuditSystem
             string ready = "\n" + ledger.GetLocalization("Guidance.RouteReady").Format(name);
             check(RouteHintReadiness() == ready.TrimStart('\n'),
                 "native route guide tooltip displays the hotbar instruction when ready");
+            check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.ReadyToPreview"),
+                "native route material tooltip matches an eligible preview before selecting a route");
             check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
                 && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
@@ -732,6 +743,8 @@ public partial class SummonAuditSystem
                     "native guides suppress readiness once the world route is chosen");
                 check(RouteHintTooltip("CurrentRoute") == Language.GetTextValue("Mods.XianXia.RouteGuide.Current", routeName),
                     "native route guide tooltip reads the chosen route from the current world");
+                check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"),
+                    "native route material tooltip reports the permanent selection lock for each chosen route");
             }
             unselected["chosenRoute"] = 0;
             world.LoadWorldData(unselected);

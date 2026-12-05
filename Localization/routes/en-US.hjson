@@ -19,6 +19,7 @@ Mods: {
    SeverHeavenDescription: Break the bonds. Unlock the Severed Heaven Edge: +12% damage and +10 armor penetration, with 12% higher spiritual energy costs.
    AcceptStarAbyssDescription: Make a pact. Unlock the Star Abyss Pact: +8% damage and +4 energy per regeneration pulse, with +2 spiritual pressure every 2 seconds.
    ChooseFirst: Select a route first
+   ReadyToPreview: Use this material from the hotbar to preview the world routes.
    Confirm: "Confirm world route: {0}"
    ConfirmUnavailable: Requirements not met
    ConfirmPending: Waiting for the server

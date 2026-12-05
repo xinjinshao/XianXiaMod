@@ -22,6 +22,7 @@ Mods: {
    SeverHeavenDescription: 斩断束缚，解锁断天锋：所有伤害+12%、护甲穿透+10，灵气消耗增加12%。
    AcceptStarAbyssDescription: 与星渊立约，解锁星渊契：所有伤害+8%、每次回气额外+4，每2秒增加2灵压。
    ChooseFirst: 请先选择路线
+   ReadyToPreview: 从快捷栏使用此材料，即可预览世界路线。
    Confirm: "确认全世界选择：{0}"
    Cancel: 取消
    AlreadyChosen: 本世界已选择终局路线，不能再次选择；未消耗材料。
