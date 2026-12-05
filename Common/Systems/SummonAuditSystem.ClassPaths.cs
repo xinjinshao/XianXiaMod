@@ -7,6 +7,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 using XianXia.Content.Items.Guides;
 
 namespace XianXia.Common.Systems;
@@ -56,6 +57,7 @@ public partial class SummonAuditSystem
                     "native Four Paths guidance is read-only and does not claim candidate readiness");
             }
             AuditClassPathRecipeText(check, Main.player[0]);
+            AuditClassPathCombatBaseline(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
                 "native Four Paths invalid selection has no candidate");
         } finally {
@@ -105,4 +107,38 @@ public partial class SummonAuditSystem
         }
     }
 
+
+    private static void AuditClassPathCombatBaseline(Action<bool, string> check)
+    {
+        string environment = ModLoader.HasMod("CalamityMod") ? "Calamity" : "Vanilla";
+        CultivationStage[] realms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
+            CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
+            CultivationStage.Tribulation };
+
+        Main.netMode = NetmodeID.SinglePlayer;
+        Main.myPlayer = 0;
+        for (int stage = 0; stage < realms.Length; stage++)
+        {
+            var viewer = new Player { active = true, whoAmI = 0, statLife = 100 };
+            Main.player[0] = viewer;
+            var cultivation = viewer.GetModPlayer<XianXiaPlayer>();
+            cultivation.discoveredSpiritualEnergy = true;
+            cultivation.cultivationStage = realms[stage];
+            cultivation.ResetEffects();
+            var snapshot = cultivation.CaptureSnapshot();
+            for (int path = 0; path < 4; path++)
+            {
+                var item = new Item(ClassPathManual.Candidate(stage, path));
+                int damage = viewer.GetWeaponDamage(item);
+                int mana = viewer.GetManaCost(item);
+                var weapon = item.ModItem as CultivationWeaponItem;
+                int spirits = weapon == null ? 0 : cultivation.GetSpiritualEnergyCost(weapon.GetSpiritCost(viewer));
+                float slots = path == 3 ? ItemID.Sets.StaffMinionSlotsRequired[item.type] : 0f;
+                check(damage > 0 && item.useTime > 0 && item.useAnimation > 0 && mana >= 0 && spirits >= 0
+                    && (path != 3 || slots > 0f) && cultivation.CaptureSnapshot() == snapshot
+                    && viewer.inventory.All(entry => entry.IsAir),
+                    FormattableString.Invariant($"four-path combat baseline [{environment}] stage={stage}; realm={realms[stage]}; path={path}; item={item.ModItem.Name}; damage={damage}; useTime={item.useTime}; useAnimation={item.useAnimation}; mana={mana}; spirit={spirits}; ammo={item.useAmmo}; minionSlots={slots}; deploysArray={weapon?.DeploysArray == true}"));
+            }
+        }
+    }
 }
