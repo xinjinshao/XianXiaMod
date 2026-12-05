@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第948轮核验 R05。第947轮累计源码检查和三个 Windows 原生作业通过。源码用例确认上游身份缺失或错配时尾节无伤等待，收到正确身份后同一尾节恢复接触与共享生命判定；三类注册蠕虫的原生 ExtraAI 用例均验证上游身份缺失时不可受击、原身份恢复后重新可受击。本轮记录验收，真实联机收包和网络时序待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47511127064) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47511127099)
+
 第947轮推进 R05。补蠕虫客户端节段乱序夹具：上游节段已激活但未收到身份时，尾节保持无伤且不能传递共享生命伤害；错误实例不能接通，收到原实例身份后，同一尾节恢复正常判定。三类注册蠕虫夹具同时检查上游身份清零与原 ExtraAI 恢复。影响限于测试，覆盖序列化钩子，完整客户端运输待验收。内容校验、57项本地工具测试和差异检查通过。本机无 .NET SDK，新增 C# 与 Windows 用例待 CI。
 
 第946轮核验 R05。第945轮累计源码检查及三个 Windows 原生作业均通过。三类蠕虫的头部和尾节直接前节仍活跃时，更早的上游断链会阻断尾节接触及共享生命受击，客户端可在原上游节段恢复后重新受击，权威端在直接前节更新前移除孤尾。相邻合法共享生命和头部奖励回归通过。本轮记录验收，真实联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47510609812) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47510609797)
