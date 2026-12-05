@@ -431,8 +431,16 @@ foreach(int corePhase in new[]{0,1,2})foreach(int coreMode in new[]{0,2}) {
  for(int coreModule=0;coreModule<3;coreModule++) {
   core.NPC.ai[2]=(corePhase==0?270:corePhase==1?210:150)-60;Projectile.Shots.Clear();Projectile.Positions.Clear();
   Vector2 coreLocked=Main.player[0].Center;
+  var columnPreview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+  if (coreModule == 0) Main.player[0].Center += new Vector2(.75f, .5f);
   for(int coreFrame=1;coreFrame<=60;coreFrame++) {
    Check(core.UpdateCoreModule(Main.player[0],corePhase>=1,corePhase==2),"Core module consumes warning/release frame");
+   if (coreModule == 0 && coreFrame == 1) {
+    bool wasDedicated = Main.dedServ;
+    Main.dedServ = false;
+    core.PreDraw(columnPreview, Vector2.Zero, default);
+    Main.dedServ = wasDedicated;
+   }
    Check(core.NPC.ai[1]==60-coreFrame&&!core.CanHitPlayer(Main.player[0],ref coreCooldown)&&core.NPC.velocity==Vector2.Zero,"Core exact warning clock stationary/no contact");
    Check(core.NPC.ai[0]==coreLocked.X&&core.NPC.ai[3]==coreLocked.Y,"Core module target position remains locked");
    Check(coreFrame==60||Projectile.Shots.Count==0,"Core no release before full sixty-frame warning");Main.player[0].Center+=new Vector2(1,1);
@@ -440,6 +448,9 @@ foreach(int corePhase in new[]{0,1,2})foreach(int coreMode in new[]{0,2}) {
   int expectedCoreCount=coreModule==0?2*(corePhase+1):coreModule==1?(corePhase==0?9:corePhase==1?11:15):1;
   Check(Projectile.Shots.Count==expectedCoreCount,"Core phase/module exact release counts");
   if(coreModule==0)Check(Projectile.Positions.All(pos=>pos.Y==coreLocked.Y&&MathF.Abs(pos.X-coreLocked.X)>=112),"Core columns leave central safe corridor");
+  if (coreModule == 0) Check(columnPreview.Draws.Where(draw => draw.Scale == new Vector2(32f, 480f))
+      .Select(draw => draw.Position + new Vector2(16f, 240f)).SequenceEqual(Projectile.Positions),
+      "Core column previews match released centers on a fractional target");
   if(coreModule==1){float gapAngle=(coreLocked-core.NPC.Center).ToRotation();Check(Projectile.Shots.All(shot=>MathF.Cos(shot.Velocity.ToRotation()-gapAngle)<MathF.Cos(MathHelper.TwoPi/12)),"Core ring leaves locked sixty-degree direction gap");}
   if(coreModule==2)Check(Projectile.Positions.Single()==coreLocked,"Core field uses warned point without velocity prediction");
   using var corePacket=new MemoryStream();core.SendExtraAI(new BinaryWriter(corePacket));Check(corePacket.ToArray().Take(5).SequenceEqual(new byte[]{(byte)coreModule,(byte)((coreModule+1)%3),(byte)(corePhase+1),(byte)(coreModule==1&&corePhase>0?1:0),(byte)(coreModule>0&&corePhase>0?1:0)}),"Core synchronizes module next module and captured density");
@@ -467,6 +478,7 @@ Main.netMode=0;Collision.Blocked=true;Check(!invalidRemoteCore.CanHitPlayer(Main
 foreach(byte battleRoute in new byte[]{1,2,3})foreach(int routeMode in new[]{0,2})foreach(int routePhase in new[]{1,2}) {
  Setup();Main.netMode=routeMode;XianXia.Common.Systems.DownedBossSystem.ChosenRoute=(XianXia.Common.Systems.DownedBossSystem.EndgameRoute)battleRoute;
  var routeCore=new OldHeavenDaoCore{NPC=Main.npc[0]};routeCore.NPC.Center=new(1000,1000);Main.player[0].Center=new(1200,1000);routeCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[]{0,1,1,0,0}))));routeCore.NPC.ai[2]=150;Projectile.Shots.Clear();Projectile.Positions.Clear();
+ if (battleRoute == 2) Main.player[0].Center += new Vector2(.75f, .5f);
  routeCore.UpdateCoreModule(Main.player[0],true,routePhase==2);using var routePreview=new MemoryStream();routeCore.SendExtraAI(new BinaryWriter(routePreview));Check(routePreview.Length==25&&routePreview.ToArray()[3]==battleRoute,"Core snapshots selected world route at warning start");
  Main.dedServ=false;var routeDrawing=new Microsoft.Xna.Framework.Graphics.SpriteBatch();routeCore.PreDraw(routeDrawing,Vector2.Zero,default);Check(routeDrawing.Calls==(battleRoute==1?3:5),"Core route-specific warning matches wide gap horizontal corridor or twin gaps");Main.dedServ=true;
  XianXia.Common.Systems.DownedBossSystem.ChosenRoute=(XianXia.Common.Systems.DownedBossSystem.EndgameRoute)(battleRoute%3+1);
@@ -474,6 +486,9 @@ foreach(byte battleRoute in new byte[]{1,2,3})foreach(int routeMode in new[]{0,2
  int expectedRouteShots=battleRoute==2?2:battleRoute==1?(routePhase==1?11:15):(routePhase==1?10:14);
  Check(Projectile.Shots.Count==expectedRouteShots,"Core captured route release count ignores later world route change");
  if(battleRoute==2)Check(Projectile.Positions.Select(pos=>pos.Y).Order().SequenceEqual(new[]{904f,1096f})&&Projectile.Positions.All(pos=>pos.X==1200),"Core sever route horizontal pair has locked center and central safe lane");
+ if (battleRoute == 2) Check(routeDrawing.Draws.Where(draw => draw.Scale == new Vector2(480f, 32f))
+     .Select(draw => draw.Position + new Vector2(240f, 16f)).SequenceEqual(Projectile.Positions),
+     "Core severance blade previews match released centers on a fractional target");
  if(battleRoute!=2){float safeAngle=0;float halfGap=MathHelper.TwoPi/(battleRoute==1?8:12);Check(Projectile.Shots.All(shot=>MathF.Cos(shot.Velocity.ToRotation()-safeAngle)<MathF.Cos(halfGap)),"Core route ring primary gap safe");if(battleRoute==3)Check(Projectile.Shots.All(shot=>MathF.Cos(shot.Velocity.ToRotation()-MathHelper.TwoPi/2)<MathF.Cos(halfGap)),"Core star route opposing gap safe");}
  for(int routeLength=0;routeLength<25;routeLength++){using var beforeRoute=new MemoryStream();routeCore.SendExtraAI(new BinaryWriter(beforeRoute));try{routeCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(routePreview.ToArray()[..routeLength])));throw new Exception("truncated core route accepted");}catch(EndOfStreamException){}using var afterRoute=new MemoryStream();routeCore.SendExtraAI(new BinaryWriter(afterRoute));Check(beforeRoute.ToArray().SequenceEqual(afterRoute.ToArray()),"Core route packet truncation atomic");}
 }

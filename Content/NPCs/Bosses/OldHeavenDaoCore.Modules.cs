@@ -59,6 +59,10 @@ public partial class OldHeavenDaoCore
             moduleRoute = phaseTwo && currentModule == 1 ? CaptureModuleRoute() : (byte)0;
             moduleTarget = NPC.target; modulePlayer = target;
             NPC.ai[0] = target.Center.X; NPC.ai[3] = target.Center.Y;
+            if (currentModule == 0 || (currentModule == 1 && moduleRoute == 2)) {
+                NPC.ai[0] = MathF.Floor(NPC.ai[0]);
+                NPC.ai[3] = MathF.Floor(NPC.ai[3]);
+            }
             NPC.ai[1] = ModuleWarningTicks; NPC.netUpdate = true;
         }
         if (NPC.ai[1] != 0 && currentModule == 1 && moduleRoute != 0 && announcedRoute != moduleRoute) {
@@ -87,17 +91,19 @@ public partial class OldHeavenDaoCore
     private bool InRingGap(float angle) => Math.Min(angle, MathHelper.TwoPi - angle) <= RingGapHalfAngle + 0.0001f
         || (moduleRoute == 3 && MathF.Abs(angle - MathHelper.TwoPi / 2) <= RingGapHalfAngle + 0.0001f);
     private Vector2 LockedModulePoint => new(NPC.ai[0], NPC.ai[3]);
+    private Vector2 ModuleColumnCenter(int row, float side) => LockedModulePoint + new Vector2(side * (112 + row * 64), 0);
+    private Vector2 SeveranceBladeCenter(float side) => LockedModulePoint + new Vector2(0, side * 96);
     private float RingDirection => (LockedModulePoint - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
     private void ReleaseCoreModule()
     {
         int damage = Math.Max(18, NPC.damage / 3);
         if (currentModule == 0) {
             for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f })
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), LockedModulePoint + new Vector2(side * (112 + row * 64), 0), Vector2.Zero,
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), ModuleColumnCenter(row, side), Vector2.Zero,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(), damage, 1.2f, Main.myPlayer);
         } else if (currentModule == 1 && moduleRoute == 2) {
             foreach (float side in new[] { -1f, 1f })
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), LockedModulePoint + new Vector2(0, side * 96), Vector2.Zero,
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), SeveranceBladeCenter(side), Vector2.Zero,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.CoreSeveranceBladeProjectile>(), damage, 1.4f, Main.myPlayer);
         } else if (currentModule == 1) {
             int spokes = 8 + moduleDensity * 4;
@@ -127,14 +133,14 @@ public partial class OldHeavenDaoCore
         var pixel = TextureAssets.MagicPixel.Value;
         if (currentModule == 0) {
             for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f })
-                spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(side * (112 + row * 64) - 16, -240), null,
+                spriteBatch.Draw(pixel, ModuleColumnCenter(row, side) - new Vector2(16f, 240f) - screenPos, null,
                     Color.Cyan * 0.3f, 0, Vector2.Zero, new Vector2(32, 480), SpriteEffects.None, 0);
             foreach (float side in new[] { -1f, 1f })
                 spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(side * 80, -240), null,
                     Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, 480), SpriteEffects.None, 0);
         } else if (currentModule == 1 && moduleRoute == 2) {
             foreach (float side in new[] { -1f, 1f })
-                spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(-240, side * 96 - 16), null,
+                spriteBatch.Draw(pixel, SeveranceBladeCenter(side) - new Vector2(240f, 16f) - screenPos, null,
                     Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(480, 32), SpriteEffects.None, 0);
             foreach (float side in new[] { -1f, 1f })
                 spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(-240, side * 64), null,
