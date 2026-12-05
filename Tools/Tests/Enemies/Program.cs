@@ -46,6 +46,27 @@ Check(Main.player[0].Buffs == 2 && Dust.Calls == dust + 16
     && Math.Abs(Microsoft.Xna.Framework.Vector2.Distance(Dust.LastPosition, moth.NPC.Center) - 128f) < 0.01f,
     "The moth warns at the full poison radius fifteen frames before applying poison.");
 moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==2&&Dust.Calls==dust+32,"Client poison pulse draws ring without applying buffs");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+moth.NPC.localAI[0] = 29;
+moth.NPC.netUpdate = false;
+moth.PostAI();
+Check(moth.NPC.netUpdate && Dust.Calls == dust + 32, "The server requests a warning phase sync without rendering it.");
+using (var phase = new MemoryStream())
+{
+    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) moth.SendExtraAI(writer);
+    phase.Position = 0;
+    using var reader = new BinaryReader(phase);
+    var observer = new MiasmaFlowerMoth();
+    observer.SetDefaults();
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.dedServ = false;
+    observer.ReceiveExtraAI(reader);
+    observer.PostAI();
+    observer.PostAI();
+    Check(phase.Length == 1 && observer.NPC.localAI[0] == 32 && Dust.Calls == dust + 48 && Main.player[0].Buffs == 2,
+        "A replica receiving the warning phase draws one ring without applying poison.");
+}
 Console.WriteLine($"Enemy authority regression total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(50,0);

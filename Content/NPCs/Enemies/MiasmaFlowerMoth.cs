@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -20,6 +21,7 @@ public class MiasmaFlowerMoth : ModNPC
     private const float PoisonRadius = 128f;
     private const int PulseInterval = 45;
     private const int WarningFrame = 30;
+    private bool warningShown;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -86,15 +88,34 @@ public class MiasmaFlowerMoth : ModNPC
     {
         NPC.velocity *= 0.985f;
         NPC.localAI[0]++;
-        if (!Main.dedServ && NPC.localAI[0] == WarningFrame) DrawPoisonRing(warning: true);
-        if (NPC.localAI[0] < PulseInterval) return;
+        if (NPC.localAI[0] == WarningFrame && Main.netMode == NetmodeID.Server) NPC.netUpdate = true;
+        if (NPC.localAI[0] < PulseInterval)
+        {
+            if (!Main.dedServ && NPC.localAI[0] >= WarningFrame && !warningShown)
+            {
+                warningShown = true;
+                DrawPoisonRing(warning: true);
+            }
+            return;
+        }
         NPC.localAI[0] = 0f;
+        warningShown = false;
         if (Main.netMode != NetmodeID.MultiplayerClient)
             foreach (Player player in Main.ActivePlayers)
                 if (!player.dead && Vector2.DistanceSquared(player.Center, NPC.Center) <= PoisonRadius * PoisonRadius
                     && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, player.position, player.width, player.height))
                     global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(player, BuffID.Poisoned, 90);
         if (!Main.dedServ) DrawPoisonRing(warning: false);
+    }
+
+    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)NPC.localAI[0]);
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        byte frame = reader.ReadByte();
+        if (frame >= PulseInterval) return;
+        NPC.localAI[0] = frame;
+        if (frame < WarningFrame) warningShown = false;
     }
 
     private void DrawPoisonRing(bool warning)
