@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第869轮核验 R24。第868轮源码检查及三个 Windows 原生作业通过。源码专项确认服务端对血月暂停、Boss暂停和解除冲突使用对应公告，附可本地化的波次进度，重复更新同一状态不会重发。相邻原生三波和奖励回归通过。本轮仅记录验收，尚未验证真实跨语言客户端聊天接收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494147561) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494147592)
+
 第868轮推进 R24。灵潮夜由权威端广播暂停原因及恢复通知，附当前波次和击杀；相同暂停状态每帧不重复广播，黎明结束优先于恢复。服务端传递可由接收端本地化的进度参数，未改存档和世界同步包。新增源码回归覆盖血月、Boss、恢复及无重复广播。内容与键校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，C# 回归待 CI，真实跨语言联机聊天待实测。
 
 第867轮核验 R24。第866轮源码检查与三个 Windows 原生作业通过。原生回归确认场上出现活跃克苏鲁之眼后暂停灵潮夜，Boss离场后同一编号与已有波次继续；源码专项同时覆盖刷怪池及暂停提示。相邻三波和奖励回归通过。本轮仅记录验收，实际客户端暂停提示与联机性能仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493594728) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493595031)
