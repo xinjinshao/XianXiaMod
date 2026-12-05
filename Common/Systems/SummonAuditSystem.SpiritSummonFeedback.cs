@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 11)) {
+            foreach (int scenario in Enumerable.Range(0, 13)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
@@ -47,6 +47,14 @@ public partial class SummonAuditSystem
                         break;
                     case 9: actor.statMana = actor.GetManaCost(item) - 1; break;
                     case 10: actor.manaCost = 0.5f; actor.statMana = actor.GetManaCost(item); break;
+                    case 11:
+                    case 12:
+                        actor.slotsMinions = actor.maxMinions;
+                        Main.projectile[0].active = true;
+                        Main.projectile[0].owner = scenario == 11 ? actor.whoAmI : 1;
+                        Main.projectile[0].type = item.shoot;
+                        expected = scenario == 11 ? "AlreadySummoned" : "SlotsFull";
+                        break;
                 }
                 int manaBefore = actor.statMana;
                 var before = actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot();

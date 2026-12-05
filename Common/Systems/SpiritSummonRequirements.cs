@@ -11,9 +11,9 @@ public static class SpiritSummonRequirements
     {
         if (player == null || !player.active || player.dead || player.noItems || player.CCed) return "Unavailable";
         if (!worldReady) return "WorldLocked";
-        if (player.slotsMinions + slots > player.maxMinions) return "SlotsFull";
         foreach (Projectile projectile in Main.ActiveProjectiles)
             if (projectile.owner == player.whoAmI && projectile.type == projectileType) return "AlreadySummoned";
+        if (player.slotsMinions + slots > player.maxMinions) return "SlotsFull";
         for (int i = 0; i < Main.maxProjectiles; i++) if (!Main.projectile[i].active) return "";
         return "ProjectilesFull";
     }
