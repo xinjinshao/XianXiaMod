@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第726轮核验 R06/R25。第725轮源码与 Windows 原生矩阵通过。小、中、大世界生成和保存重载的检查确认地下金箱坐标符合实际地表与地狱边界，含灵石箱数和灵石总量重载后保持一致。禁用生成与旧世界相邻用例通过。本轮仅记录验收，实际客户端开箱仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47455535400) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47455535544)
+
 第725轮推进 R06/R25。世界审计记录实际地表深度并检查灵石金箱坐标、地狱边界和全箱总量；保存重载后额外比对含灵石箱数及总灵石数。影响范围为生成验收报告和检查器。新增源码回归覆盖无效坐标、总量不足和重载漂移。56项本地工具测试、内容契约和差异检查通过，三尺寸原生世界生成与重载待 Windows CI，实机开箱待实测。
 
 第724轮核验 R07/R26。第723轮源码与 Windows 原生矩阵通过。双语原生回归确认缺训练令时显示配方，持有时切换为快捷栏使用，正在渡劫时优先显示当前试炼。读取不改变虚弱、库存或角色快照，相关渡劫重试回归通过。本轮仅记录验收，完整首通仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47454874850) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47454874824)
