@@ -330,7 +330,39 @@ Main.netMode=NetmodeID.MultiplayerClient;iron.NPC.localAI[0]=74;iron.NPC.velocit
 Main.netMode=NetmodeID.Server;Main.player[0].dead=true;iron.PostAI();Check(iron.NPC.localAI[0]==0,"No target clears iron attack timer");
 Console.WriteLine($"Enemy regression count now: {checks}.");
 
-Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.rand.Value=0.5f;Main.rand.Calls=0;var bat=new TalismanBat();bat.SetDefaults();projectiles=Projectile.Spawns;for(int i=0;i<120;i++)bat.PostAI();Check(Main.rand.Calls==1&&bat.NPC.localAI[0]==0&&Projectile.Spawns==projectiles,"Failed bat chance resets complete 120-tick window");for(int i=0;i<119;i++)bat.PostAI();Check(Main.rand.Calls==1,"Failed chance cannot reroll each following frame");Main.rand.Value=0.1f;bat.PostAI();Check(Main.rand.Calls==2&&Projectile.Spawns==projectiles+1,"Successful next window shoots once");Main.netMode=NetmodeID.MultiplayerClient;bat.NPC.localAI[0]=119;bat.PostAI();Check(Main.rand.Calls==2&&bat.NPC.localAI[0]==119,"Client never rolls or shoots");Main.netMode=NetmodeID.Server;Main.player[0].dead=true;bat.PostAI();Check(bat.NPC.localAI[0]==0,"No target clears bat timer");Console.WriteLine($"Enemy behavior checks: {checks}.");
+Main.netMode = NetmodeID.Server;
+Main.player[0].dead = false;
+Main.rand.Value = 0.1f;
+Main.rand.Calls = 0;
+var bat = new TalismanBat();
+bat.SetDefaults();
+projectiles = Projectile.Spawns;
+bat.NPC.localAI[0] = 119;
+Collision.LineBlocked = true;
+for (int frame = 0; frame < 120; frame++) bat.PostAI();
+Check(Main.rand.Calls == 0 && Projectile.Spawns == projectiles && bat.NPC.localAI[0] == 0,
+    "Walls cancel a prepared bat shot before its chance roll and prevent hidden charging.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 119; frame++) bat.PostAI();
+Check(Main.rand.Calls == 0 && bat.NPC.localAI[0] == 119, "The bat waits a full interval after sight returns.");
+Main.rand.Value = 0.15f;
+bat.PostAI();
+Check(Main.rand.Calls == 1 && bat.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles,
+    "The exact 15 percent boundary fails and resets the complete window.");
+for (int frame = 0; frame < 119; frame++) bat.PostAI();
+Check(Main.rand.Calls == 1, "Failed chance cannot reroll each following frame.");
+Main.rand.Value = 0.1f;
+bat.PostAI();
+Check(Main.rand.Calls == 2 && Projectile.Spawns == projectiles + 1, "Successful next window shoots once.");
+Main.netMode = NetmodeID.MultiplayerClient;
+bat.NPC.localAI[0] = 119;
+bat.PostAI();
+Check(Main.rand.Calls == 2 && bat.NPC.localAI[0] == 119, "Client never rolls or shoots.");
+Main.netMode = NetmodeID.Server;
+Main.player[0].dead = true;
+bat.PostAI();
+Check(bat.NPC.localAI[0] == 0, "No target clears bat timer.");
+Console.WriteLine($"Enemy behavior checks: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(0,0);Main.player[1].active=true;Main.player[1].dead=false;var soul=new ArchivedImmortalSoul();soul.SetDefaults();projectiles=Projectile.Spawns;for(int i=0;i<94;i++)soul.PostAI();Check(Projectile.Spawns==projectiles,"Soul waits 95 ticks");soul.PostAI();Check(Projectile.Spawns==projectiles+1,"Valid world-zero position is not mistaken for missing history");
 soul.NPC.target=1;soul.PostAI();var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;var countField=typeof(ArchivedImmortalSoul).GetField("positionCount",flags);var indexField=typeof(ArchivedImmortalSoul).GetField("positionIndex",flags);Check((int)countField.GetValue(soul)==1&&soul.NPC.localAI[0]==1,"Changing target resets all history and attack wait");
