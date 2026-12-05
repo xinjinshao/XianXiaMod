@@ -82,7 +82,11 @@ public partial class HerbGardenVineSpirit : ModNPC
     public override void PostAI()
     {
         if (!NPC.active || !SynchronizeSummonTarget()) return;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)) return;
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        {
+            NPC.localAI[1] = 0f;
+            return;
+        }
         float distance = Vector2.Distance(NPC.Center, target.Center);
         if (distance < 160f) NPC.velocity *= 0.92f;
         if (++NPC.localAI[0] >= 90f)
@@ -97,8 +101,13 @@ public partial class HerbGardenVineSpirit : ModNPC
                 for (int i = 0; i < 6; i++)
                     Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Grass, 0f, -0.6f);
         }
-        NPC.localAI[1]++;
-        if (Main.netMode != NetmodeID.MultiplayerClient && NPC.localAI[1] >= 130f && distance > 160f && distance < 480f)
+        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+        {
+            NPC.localAI[1] = 0f;
+            return;
+        }
+        if (++NPC.localAI[1] >= 130f && distance > 160f && distance < 480f)
         {
             NPC.localAI[1] = 0f;
             Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 6f;
