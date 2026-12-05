@@ -25,7 +25,8 @@ namespace Terraria {
  }
  public class Player {
   public bool active=true,dead,noItems,CCed,HasMinionAttackTargetNPC;
-  public int whoAmI,direction=1,MinionAttackTargetNPC,maxMinions=1,itemTime;
+  public int whoAmI,direction=1,MinionAttackTargetNPC,maxMinions=1,itemTime,statMana;
+  public int GetManaCost(Item item)=>item.mana;
   public object GetSource_Buff(int index)=>null;
   public float slotsMinions; public float SummonBonus; public ref float GetDamage(object damage)=>ref SummonBonus;
   public Vector2 Center,velocity;
@@ -115,4 +116,4 @@ namespace XianXia.Content.Tiles.Stations {public class SectTrialAltarTile{} publ
 namespace Terraria.ID {public static class NetmodeID {public const int SinglePlayer=0,MultiplayerClient=1,Server=2;}}
 
 namespace Terraria.ModLoader { public class TooltipLine { public string Name,Text; public TooltipLine(object mod,string name,string text){Name=name;Text=text;} } }
-namespace Terraria.Localization { public static class Language { public static string GetTextValue(string key)=>key; } }
+namespace Terraria.Localization { public static class Language { public static string GetTextValue(string key,params object[] args)=>key; } }

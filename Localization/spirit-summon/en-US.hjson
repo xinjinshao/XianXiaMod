@@ -7,7 +7,8 @@
         "SlotsFull": "Not enough free minion slots for this spirit.",
         "AlreadySummoned": "You already have this type of spirit; cancel its buff before summoning again.",
         "ProjectilesFull": "The projectile limit is full. Try again when a slot is available.",
-        "Ready": "Summoning conditions met; casting still requires sufficient mana."
+        "ManaShortage": "Current mana: {0}. This summon requires {1}.",
+        "Ready": "Summoning conditions met."
       }
     }
   }

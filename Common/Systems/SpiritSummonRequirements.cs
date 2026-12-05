@@ -21,8 +21,19 @@ public static class SpiritSummonRequirements
     public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, bool worldReady = true)
     {
         if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
-        string failure = GetFailure(Main.LocalPlayer, item.Item.shoot, slots, worldReady);
-        tooltips.Add(new TooltipLine(item.Mod, "SpiritSummonRequirement",
-            Language.GetTextValue("Mods.XianXia.SpiritSummon." + (failure.Length == 0 ? "Ready" : failure))));
+        Player player = Main.LocalPlayer;
+        string failure = GetFailure(player, item.Item.shoot, slots, worldReady);
+        const string prefix = "Mods.XianXia.SpiritSummon.";
+        string text;
+        if (failure.Length != 0)
+            text = Language.GetTextValue(prefix + failure);
+        else
+        {
+            int requiredMana = player.GetManaCost(item.Item);
+            text = player.statMana < requiredMana
+                ? Language.GetTextValue(prefix + "ManaShortage", player.statMana, requiredMana)
+                : Language.GetTextValue(prefix + "Ready");
+        }
+        tooltips.Add(new TooltipLine(item.Mod, "SpiritSummonRequirement", text));
     }
 }

@@ -19,11 +19,11 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 9)) {
+            foreach (int scenario in Enumerable.Range(0, 11)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
-                var actor = new Player { whoAmI = 0, active = true, maxMinions = 2 }; Main.player[0] = actor;
+                var actor = new Player { whoAmI = 0, active = true, maxMinions = 2, statMana = 100 }; Main.player[0] = actor;
                 var item = new Item(type); string expected = "";
                 switch (scenario) {
                     case 1: actor.dead = true; expected = "Unavailable"; break;
@@ -36,16 +36,20 @@ public partial class SummonAuditSystem
                     case 8: Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
                         if (type != ModContent.ItemType<SmallArtifactPendant>() && type != ModContent.ItemType<FurnaceAshSpiritContract>()) expected = "WorldLocked";
                         break;
+                    case 9: actor.statMana = actor.GetManaCost(item) - 1; break;
+                    case 10: actor.manaCost = 0.5f; actor.statMana = actor.GetManaCost(item); break;
                 }
+                int manaBefore = actor.statMana;
                 var before = actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot();
                 check(item.ModItem.CanUseItem(actor) == (expected.Length == 0),
                     "native six-spirit item eligibility follows shared actual requirements: " + item.ModItem.Name + "/" + clientMode + "/" + scenario);
                 var tips = new System.Collections.Generic.List<TooltipLine>(); item.ModItem.ModifyTooltips(tips);
-                string key = "Mods.XianXia.SpiritSummon." + (expected.Length == 0 ? "Ready" : expected);
-                check(Terraria.Localization.Language.GetTextValue(key) != key && tips.Single(tip => tip.Name == "SpiritSummonRequirement").Text == Terraria.Localization.Language.GetTextValue(key),
+                string key = "Mods.XianXia.SpiritSummon." + (expected.Length == 0 ? (scenario == 9 ? "ManaShortage" : "Ready") : expected);
+                string text = Terraria.Localization.Language.GetTextValue(key, manaBefore, actor.GetManaCost(item));
+                check(text != key && tips.Single(tip => tip.Name == "SpiritSummonRequirement").Text == text,
                     "native six-spirit tooltip resolves actual local eligibility reason");
                 check(actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot().Equals(before)
-                    && item.stack == 1, "native spirit eligibility preview does not spend items or cultivation resources");
+                    && actor.statMana == manaBefore && item.stack == 1, "native spirit eligibility preview does not spend mana, items or cultivation resources");
             }
         } finally {
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local;
