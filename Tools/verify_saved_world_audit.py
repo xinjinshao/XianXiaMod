@@ -9,12 +9,18 @@ EXPECTED = {"SwordTabletTile": (3, 4), "SingingThunderStoneTile": (2, 3),
 
 APPROACH_FIELDS = ("LeftApproachOpen", "RightApproachOpen")
 APPROACH_STRUCTURES = {"SectRuinHalls", "FurnaceWorkshops", "ShallowSpiritChambers"}
+CHAMBER_SWEEP_FIELDS = ("LeftSweepClear", "RightSweepClear")
 
 
 def verify_approaches(structure, *, required=False):
     if required or any(field in structure for field in APPROACH_FIELDS):
         assert all(type(structure.get(field)) is bool for field in APPROACH_FIELDS), f"Invalid or missing entrance approaches: {structure}"
 
+def verify_chamber_sweeps(chamber, *, required=False):
+    if required or any(field in chamber for field in CHAMBER_SWEEP_FIELDS):
+        assert all(type(chamber.get(field)) is bool for field in CHAMBER_SWEEP_FIELDS), f"Invalid or missing chamber sweeps: {chamber}"
+        for sweep, approach in zip(CHAMBER_SWEEP_FIELDS, APPROACH_FIELDS):
+            assert not chamber[sweep] or chamber.get(approach) is True, f"Clear sweep through a blocked approach: {chamber}"
 
 def verify_workshops(report):
     rooms = report.get("FurnaceWorkshops")
@@ -124,6 +130,7 @@ def verify_shallow_chambers(report):
         assert 1 <= chamber["OreTiles"] <= 64 and chamber["OreTiles"] + chamber["MossTiles"] == 119
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
         verify_approaches(chamber)
+        verify_chamber_sweeps(chamber)
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
         assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 
@@ -169,6 +176,8 @@ def verify_all_structures(report, *, require_approaches=False):
         for entry in entries:
             if require_approaches and name in APPROACH_STRUCTURES:
                 verify_approaches(entry, required=True)
+                if name == "ShallowSpiritChambers":
+                    verify_chamber_sweeps(entry, required=True)
             x, y, w, h = (entry[key] for key in ("X", "Y", "Width", "Height"))
             assert all(type(value) is int for value in (x, y, w, h)), f"Noninteger bounds: {name}"
             assert min_width <= w <= max_width and h == height, f"Invalid dimensions: {name}: {entry}"

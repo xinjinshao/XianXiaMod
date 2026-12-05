@@ -25,7 +25,8 @@ class AuditWaitTests(unittest.TestCase):
             "MoonboneTerraces": dict(BoneTiles=316, GeometryIntact=True, InteriorClear=True),
             "ShallowSpiritChambers": dict(OreTiles=6, MossTiles=113, ExposedOreTiles=6,
                                          GeometryIntact=True, InteriorClear=True, OreSeamIntact=True,
-                                         LeftApproachOpen=True, RightApproachOpen=False),
+                                         LeftApproachOpen=True, RightApproachOpen=False,
+                                         LeftSweepClear=True, RightSweepClear=False),
         }
         for name, geometry in cases.items():
             _, width, _, height, _ = world.STRUCTURES[name]
@@ -35,6 +36,14 @@ class AuditWaitTests(unittest.TestCase):
             report[name] = [entry]
             with self.subTest(structure=name):
                 self.assertEqual(world.verify_all_structures(report)[name], 1)
+                if name == "ShallowSpiritChambers":
+                    entry["RightSweepClear"] = True
+                    with self.assertRaisesRegex(AssertionError, "Clear sweep through a blocked approach"):
+                        world.verify_all_structures(report, require_approaches=True)
+                    del entry["RightSweepClear"]
+                    with self.assertRaisesRegex(AssertionError, "Invalid or missing chamber sweeps"):
+                        world.verify_all_structures(report, require_approaches=True)
+                    entry["RightSweepClear"] = False
                 del entry["BiomeActive"]
                 with self.assertRaisesRegex(AssertionError, "Biome inactive"):
                     world.verify_all_structures(report)

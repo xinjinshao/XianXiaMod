@@ -249,7 +249,9 @@ public class WorldAuditCommand : ModCommand
             chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area),
                 LeftApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true),
-                RightApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false) });
+                RightApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false),
+                LeftSweepClear = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: true),
+                RightSweepClear = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false) });
         }
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Surface = Main.worldSurface, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,

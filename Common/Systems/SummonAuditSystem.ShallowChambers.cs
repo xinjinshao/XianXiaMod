@@ -85,6 +85,18 @@ public partial class SummonAuditSystem
                     tile.ClearEverything();
                 }
                 check(ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false), "native cleared external chamber approach is detected");
+                check(ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false), "native player-sized collision sweep reaches the chamber center");
+                Tile interiorBlock = Main.tile[area.Right - 4, area.Top + ShallowSpiritChamberSystem.FloorRow - 2];
+                AuditTileSnapshot originalInterior = AuditTileSnapshot.Capture(interiorBlock);
+                try
+                {
+                    interiorBlock.TileType = TileID.Stone;
+                    interiorBlock.HasTile = true;
+                    check(ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false)
+                        && !ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false),
+                        "native sweep catches an interior obstruction beyond an open mouth");
+                }
+                finally { originalInterior.Restore(interiorBlock); }
                 rightApproachBlock.HasTile = true;
                 check(!ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false)
                     && ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true) == intactLeftApproach
