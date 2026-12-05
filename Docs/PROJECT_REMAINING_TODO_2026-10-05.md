@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1068轮核验 R12。第1067轮源码检查及三个 Windows 原生作业全部通过。七种地面敌怪在原生 UpdateNPC 的120帧窗口内追击存活目标，碰撞箱完整越过单格实体台阶；原有墙体碰撞、平地追击、目标切换、近距后撤及多人刷怪矩阵回归通过。本轮仅记录验收；复杂地形、真实客户端联机、自然刷怪密度和实战资源产量仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47548998949) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47548998992)
+
 第1067轮推进 R12。第1066轮原生构建通过，台阶用例在65帧时记录灰傀已抬升一格并继续以每帧1像素前进，碰撞箱左沿距台阶末端仍约14像素。将追击上限放宽到120帧，保留碰撞箱必须完全越过台阶的条件，并清理延长测试期间新生成的弹体。影响仅及专服审计；内容校验、57项工具测试和差异检查通过，扩大窗口后的台阶及相邻回归待 Windows CI。[第1066轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47548718732)
 
 第1066轮修正 R12 台阶夹具。第1065轮三个 Windows 作业在构建阶段报 CS1612，Tilemap 索引器返回值不能直接修改。台阶设置现沿用同文件其它地块的写法，先取局部 Tile 句柄再设置 HasTile。影响仅及审计夹具。内容校验、57项工具测试及差异检查通过；原生编译、台阶追击和相邻碰撞回归待新一轮 Windows CI。[第1065轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47548545695)
