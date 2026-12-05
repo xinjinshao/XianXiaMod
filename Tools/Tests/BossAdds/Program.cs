@@ -159,6 +159,30 @@ foreach(int mode in new[]{0,2})foreach(bool recovery in new[]{false,true})foreac
  Setup();Main.netMode=mode;Projectile.Shots.Clear();var changedStar=new AbyssalStarWomb{NPC=Main.npc[0]};changedStar.NPC.ai[2]=240;changedStar.UpdateStarRing(Main.player[0],false,false);if(recovery)for(int warning=1;warning<60;warning++)changedStar.UpdateStarRing(Main.player[0],false,false);int count=Projectile.Shots.Count;if(replace)Main.player[0]=new(){Center=new(0,100)};else changedStar.NPC.target=1;
  Check(changedStar.UpdateStarRing(Main.player[changedStar.NPC.target],false,false)&&changedStar.NPC.ai.All(v=>v==0)&&changedStar.NPC.velocity==Vector2.Zero,"Star target replacement cancels warning or recovery");Check(Projectile.Shots.Count==count&&changedStar.NPC.netUpdate,"Star cancellation adds no attack and synchronizes");for(int idle=0;idle<240;idle++)Check(!changedStar.UpdateStarRing(Main.player[changedStar.NPC.target],false,false),"Star cancellation restores complete normal interval");changedStar.UpdateStarRing(Main.player[changedStar.NPC.target],false,false);Check(changedStar.NPC.ai[1]==59,"Star new target receives complete warning");
 }
+Setup();
+Projectile.Shots.Clear();
+Projectile.Positions.Clear();
+var crossingStar = new AbyssalStarWomb { NPC = Main.npc[0] };
+crossingStar.NPC.ai[2] = 240;
+crossingStar.NPC.velocity = new Vector2(0f, 8f);
+Vector2 starOrigin = crossingStar.NPC.Center;
+crossingStar.UpdateStarRing(Main.player[0], false, false);
+crossingStar.NPC.Center += crossingStar.NPC.velocity;
+crossingStar.NPC.life = 1;
+Main.dedServ = false;
+var crossingStarBatch = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+crossingStar.PreDraw(crossingStarBatch, default, default);
+Check(crossingStarBatch.Calls == 4 && Math.Abs(crossingStarBatch.LastAngle - (MathF.PI + MathF.PI / 6f)) < .0001f,
+    "Star double-gap warning retains the originally announced width after a health phase change");
+for (int frame = 1; frame < AbyssalStarWomb.RingWarningTicks; frame++) {
+    Check(Projectile.Shots.Count == 0, "Star health phase change does not shorten the warning");
+    crossingStar.UpdateStarRing(Main.player[0], true, true);
+    crossingStar.NPC.Center += crossingStar.NPC.velocity;
+}
+Check(crossingStar.NPC.Center == starOrigin && Projectile.Shots.Count == 4
+    && Projectile.Shots.All(shot => shot.Type == 1 && Math.Abs(shot.Velocity.Y) > .001f)
+    && Projectile.Positions.All(position => position == starOrigin),
+    "Star phase change releases the originally warned four bolts from the fixed origin with two gaps");
 Setup();Projectile.Shots.Clear();var clientStar=new AbyssalStarWomb{NPC=Main.npc[0]};clientStar.NPC.ai[1]=30;Main.netMode=1;clientStar.UpdateStarRing(Main.player[0],false,false);Check(clientStar.NPC.ai[1]==30&&Projectile.Shots.Count==0,"Star client waits without advancing or firing");var starBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;clientStar.PreDraw(starBatch,default,default);Check(starBatch.Calls==0,"Star dedicated warning avoids graphics");Main.dedServ=false;clientStar.PreDraw(starBatch,default,default);Check(starBatch.Calls==4,"Star warning draws both edges for two openings");
 Setup();var changingPhase=new AbyssalStarWomb{NPC=Main.npc[0]};Projectile.Shots.Clear();changingPhase.NPC.ai[2]=240;changingPhase.UpdateStarRing(Main.player[0],false,false);for(int warning=1;warning<59;warning++)changingPhase.UpdateStarRing(Main.player[0],true,true);Check(Projectile.Shots.Count==0,"Star phase change cannot shorten existing warning");changingPhase.UpdateStarRing(Main.player[0],true,true);Check(Projectile.Shots.Count(s=>s.Type==1)==10,"Star phase change releases final pattern only after full warning");
 foreach(int mode in new[]{0,2}) {

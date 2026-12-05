@@ -16,6 +16,7 @@ public partial class AbyssalStarWomb
     private bool StarPhaseTwo => NPC.life < (int)(NPC.lifeMax * 0.65f);
     private bool StarFinalPhase => NPC.life < (int)(NPC.lifeMax * 0.3f);
     public const int RingWarningTicks = 60, RingRecoveryTicks = 45;
+    private int LockedRingSpokes => NPC.ai[2] switch { 120f => 12, 180f => 8, _ => 6 };
     private bool ValidRingState() => float.IsFinite(NPC.ai[1]) && NPC.ai[1] >= 0f && NPC.ai[1] <= RingWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1])
         && float.IsFinite(NPC.ai[2]) && NPC.ai[2] >= -RingRecoveryTicks && NPC.ai[2] <= 300f
@@ -58,24 +59,27 @@ public partial class AbyssalStarWomb
         }
         if (NPC.ai[1] == 0f && Main.netMode != NetmodeID.MultiplayerClient) {
             ringTarget = NPC.target; ringPlayer = target;
+            // The synced cooldown slot retains the starting phase until release.
+            NPC.ai[2] = interval - RingWarningTicks;
             NPC.ai[1] = RingWarningTicks;
             NPC.ai[3] = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;
         }
         NPC.rotation = NPC.ai[3];
-        NPC.velocity *= 0.9f;
+        NPC.velocity = Vector2.Zero;
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         if (--NPC.ai[1] > 0f) return true;
-        SpawnStarRing(target, phaseTwo, finalPhase);
+        SpawnStarRing(target);
         NPC.ai[2] = -RingRecoveryTicks;
         NPC.netUpdate = true;
         return true;
     }
-    private void SpawnStarRing(Player target, bool phaseTwo, bool finalPhase)
+    private void SpawnStarRing(Player target)
     {
         int ringDmg = Math.Max(18, NPC.damage / 4);
 
-        int spokes = finalPhase ? 12 : phaseTwo ? 8 : 6;
+        int spokes = LockedRingSpokes;
+        bool finalPhase = spokes == 12;
         // Two opposite openings let players escape toward or away from the locked target direction.
         for (int i = 1; i < spokes; i++) {
             if (i == spokes / 2) continue;
@@ -83,7 +87,7 @@ public partial class AbyssalStarWomb
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(), ringDmg, 1.4f, Main.myPlayer);
         }
-        if (phaseTwo) ReleaseCompressionField(target, ringDmg);
+        if (spokes >= 8) ReleaseCompressionField(target, ringDmg);
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>
         global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(NPC) && ValidRingState()
@@ -94,7 +98,7 @@ public partial class AbyssalStarWomb
     {
         if (Main.dedServ || !ValidRingState() || NPC.ai[1] <= 0f
             || !float.IsFinite(NPC.Center.X) || !float.IsFinite(NPC.Center.Y)) return true;
-        int spokes = StarFinalPhase ? 12 : StarPhaseTwo ? 8 : 6;
+        int spokes = LockedRingSpokes;
         foreach (float opening in new[] { 0f, MathHelper.TwoPi / 2f })
         foreach (float sign in new[] { -1f, 1f }) {
             float angle = NPC.ai[3] + opening + sign * MathHelper.TwoPi / (2 * spokes);
