@@ -18,6 +18,7 @@ def verify_workshops(report):
         assert room.get("StationsIntact") is True, f"Workshop station frames: {room}"
         assert room.get("BiomeActive") is True, f"Furnace biome inactive at workshop center: {room}"
         assert room["BlockedInterior"] == 0 and room["Dry"] is True, f"Workshop interior: {room}"
+        assert all(type(room.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Workshop approach results: {room}"
         point = (room["X"], room["Y"])
         assert point not in positions, "Duplicate workshop bounds"
         assert 12 <= point[0] <= report["Width"] - 47 and 12 <= point[1] <= report["Height"] - 29
@@ -52,6 +53,9 @@ def verify_path_attachments(paths, rooms):
             and (path["X"] + path["Width"] == room["X"] or path["X"] == room["X"] + room["Width"])
         ]
         assert len(attached) == 1, f"Expected one room at the path entrance: {path}, matches: {attached}"
+        if "LeftApproachOpen" in attached[0]:
+            side = "LeftApproachOpen" if path["X"] < attached[0]["X"] else "RightApproachOpen"
+            assert attached[0][side] is True, f"Workshop path has an obstructed entrance approach: {path}"
         room = attached[0]["X"], attached[0]["Y"]
         assert room not in connected_rooms, f"Multiple access paths for room at {room}"
         connected_rooms.add(room)

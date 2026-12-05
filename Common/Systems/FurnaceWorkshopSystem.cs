@@ -52,6 +52,21 @@ public class FurnaceWorkshopSystem : ModSystem {
         }
         return true;
     }
+    internal static bool HasOpenEntranceApproach(Rectangle area, bool left)
+    {
+        int floor = area.Bottom - 4;
+        int firstColumn = left ? area.Left - 2 : area.Right - 2;
+        if (!WorldGen.InWorld(firstColumn, floor - 4, 12)
+            || !WorldGen.InWorld(firstColumn + 3, floor - 1, 12)) return false;
+        for (int x = firstColumn; x < firstColumn + 4; x++)
+        for (int y = floor - 4; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (tile.HasTile || tile.LiquidAmount > 0) return false;
+        }
+        return true;
+    }
+
     internal static bool IsSlag(int x,int y) => y < 2 || y >= Height - 4 || ((x < 2 || x >= Width - 2) && y < Height - 8);
     internal static bool TryBuild(Rectangle area,StructureMap structures,bool registerProtection = true) {
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration

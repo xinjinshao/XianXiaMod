@@ -149,7 +149,9 @@ public class WorldAuditCommand : ModCommand
                 else if (tile.HasTile) { if (tile.TileType == TileID.Furnaces) furnaces++; else if (tile.TileType == TileID.Anvils) anvils++; else blocked++; }
             }
             bool biomeActive = IsBiomeActiveAt<SunkenFurnaceVeinBiome>(room.Center);
-            workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room), BiomeActive = biomeActive });
+            workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room), BiomeActive = biomeActive,
+                LeftApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: true),
+                RightApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: false) });
         }
         var workshopPaths = new List<object>();
         foreach (var path in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopPathSystem>().Paths) {

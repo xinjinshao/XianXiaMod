@@ -159,9 +159,14 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(positive, 2, ("SectRuinPaths",))
         workshop = dict(path, Height=6, OpenWorkshopEntrance=True, OpenCavityExit=True)
         room = dict(X=65, Y=92, Width=35, Height=17, SlagTiles=238, ShellIntact=True,
-                    FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True, BiomeActive=True)
+                    FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True, BiomeActive=True,
+                    LeftApproachOpen=True, RightApproachOpen=True)
         with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "obstructed entrance approach"):
+            runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, RightApproachOpen=False)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: FurnaceWorkshops"):
+            runner.validate_reload(with_workshop, dict(with_workshop, FurnaceWorkshops=[dict(room, LeftApproachOpen=False)]), 2)
         with self.assertRaisesRegex(AssertionError, "Furnace biome inactive"):
             runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, BiomeActive=1)]), 2)
         with self.assertRaisesRegex(AssertionError, "Multiple access paths"):

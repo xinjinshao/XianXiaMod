@@ -40,6 +40,17 @@ public partial class SummonAuditSystem {
             }
             check(clear && slag == 238 && furnace == 6 && anvil == 2,"native workshop keeps two entrances and complete furnace/anvil footprints");
             check(FurnaceWorkshopSystem.StationsIntact(area),"native furnace and anvil exact vanilla multi-tile frames intact");
+            check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
+                && FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: false), "native dry workshop has two clear immediate approaches");
+            Tile approach = Main.tile[area.Left - 2, area.Bottom - 5];
+            approach.LiquidAmount = 1;
+            try
+            {
+                check(!FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
+                    && FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: false),
+                    "native liquid outside the room blocks only the affected approach");
+            }
+            finally { approach.LiquidAmount = 0; }
             Tile badFrame = Main.tile[area.X + 8,area.Bottom - 6]; short frame = badFrame.TileFrameX; badFrame.TileFrameX += 18;
             try { check(!FurnaceWorkshopSystem.StationsIntact(area),"native station audit rejects corrupt frame despite unchanged cell counts"); } finally { badFrame.TileFrameX = frame; }
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + area.Width / 2) * 16,(area.Y + area.Height / 2) * 16);
