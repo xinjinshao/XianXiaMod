@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第841轮核验 R27。第840轮源码检查及三个 Windows 原生作业通过，源码回归执行浅层灵脉进度回调，原生作业覆盖本地化文件加载与隔离世界生成。原生日志未直接采集客户端进度条渲染，独立世界生成日志校验器未在该工作流执行。本轮仅记录验收，客户端中英进度条仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486931055) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486931008)
+
 第840轮推进 R27。浅层灵脉生成进度改用中英本地化，覆盖生成回调的进度赋值，并在世界生成日志校验中检查原始键泄漏。影响限于提示文本，生成顺序和地块规则保持原样。本地键校验、57项工具测试及差异检查通过；本机无 .NET SDK，注册回归和原生世界生成待 CI，真实客户端进度条待实测。
 
 第839轮核验 R16。第838轮源码检查与三个 Windows 原生作业通过。元婴分身和归档仙魂各使用唯一空槽发射后，生成的灵弹在原生逐帧更新中实际扣除300像素外目标的生命并于命中后消失；容量及不补发回归通过。本轮仅记录验收，实机命中率和联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486417892) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486417902)
