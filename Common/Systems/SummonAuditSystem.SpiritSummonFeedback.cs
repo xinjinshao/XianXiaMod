@@ -133,9 +133,17 @@ public partial class SummonAuditSystem
                     output.Sent.Clear();
                     int identity = replacement.identity;
                     NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, replacement.whoAmI);
+                    NetMessage.SendData(MessageID.PlayerBuffs, -1, -1, null, actor.whoAmI);
                     NetMessage.SendData(MessageID.KillProjectile, -1, -1, null, identity, replacement.owner);
                     byte[] spawnPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncProjectile)[2..];
+                    byte[] buffPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.PlayerBuffs)[2..];
                     byte[] killPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile)[2..];
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    actor.ClearBuff(item.buffType);
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    output.Sent.Clear();
+                    NetMessage.SendData(MessageID.PlayerBuffs, -1, -1, null, actor.whoAmI);
+                    byte[] clearBuffPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.PlayerBuffs)[2..];
                     replacement.active = false;
                     Main.myPlayer = second.whoAmI;
                     int Decode(byte[] payload)
@@ -155,6 +163,16 @@ public partial class SummonAuditSystem
                             "native companion creation replay preserves one projectile identity without replacing the other owner");
                         replacement = received[0];
                     }
+                    var receivedSpirit = (SmallArtifactSpirit)replacement.ModProjectile;
+                    receivedSpirit.AI();
+                    check(replacement.active && !receivedSpirit.CanAct && !replacement.friendly && !actor.HasBuff(item.buffType),
+                        "native creation before buff sync leaves the observer companion harmless");
+                    check(Decode(buffPayload) == MessageID.PlayerBuffs && actor.HasBuff(item.buffType)
+                        && receivedSpirit.CanAct && second.HasBuff(secondItem.buffType),
+                        "native delayed buff sync activates the existing companion without replacing it");
+                    check(Decode(clearBuffPayload) == MessageID.PlayerBuffs && !actor.HasBuff(item.buffType)
+                        && !receivedSpirit.CanAct && secondSpirit.CanAct,
+                        "native buff removal sync suppresses only the correct owner's companion before destruction");
                     for (int replay = 0; replay < 2; replay++)
                     {
                         check(Decode(killPayload) == MessageID.KillProjectile && !replacement.active
