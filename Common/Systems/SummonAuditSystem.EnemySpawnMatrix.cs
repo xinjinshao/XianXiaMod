@@ -211,21 +211,42 @@ public partial class SummonAuditSystem
             right.Bottom = new Vector2(centerX + 360, floorY);
             right.dead = false;
             left.dead = true;
-            foreach (int type in types)
+            const int roofStart = stepColumn - 4, roofEnd = stepColumn + 5;
+            var ceiling = new Rectangle((x + roofStart) * 16, y * 16, (roofEnd - roofStart) * 16, 16);
+            var riser = new Rectangle((x + stepColumn) * 16, (y + 3) * 16, 16, 16);
+            for (int scenario = 0; scenario < 2; scenario++)
             {
-                var npc = new NPC();
-                npc.SetDefaults(type);
-                npc.whoAmI = npcSlot;
-                npc.active = true;
-                npc.target = Main.maxPlayers;
-                npc.Bottom = new Vector2(centerX, floorY);
-                npc.oldPosition = npc.position;
-                npc.collideY = true;
-                Main.npc[npcSlot] = npc;
-                for (int frame = 0; frame < 120 && npc.active && npc.position.X < stepRight; frame++)
-                    npc.UpdateNPC(npcSlot);
-                check(npc.active && npc.target == right.whoAmI && npc.position.X >= stepRight,
-                    $"native fighter clears a one-tile step while pursuing: {npc.ModNPC.Name}; position={npc.position}; velocity={npc.velocity}; target={npc.target}");
+                bool lowCeiling = scenario == 1;
+                for (int col = roofStart; col < roofEnd; col++)
+                {
+                    Tile roof = Main.tile[x + col, y];
+                    roof.HasTile = lowCeiling;
+                }
+
+                foreach (int type in types)
+                {
+                    var npc = new NPC();
+                    npc.SetDefaults(type);
+                    npc.whoAmI = npcSlot;
+                    npc.active = true;
+                    npc.target = Main.maxPlayers;
+                    npc.Bottom = new Vector2(centerX, floorY);
+                    npc.oldPosition = npc.position;
+                    npc.collideY = true;
+                    Main.npc[npcSlot] = npc;
+                    bool overlapsObstacle = false;
+                    for (int frame = 0; frame < 120 && npc.active && npc.position.X < stepRight; frame++)
+                    {
+                        npc.UpdateNPC(npcSlot);
+                        overlapsObstacle |= lowCeiling && (npc.Hitbox.Intersects(ceiling) || npc.Hitbox.Intersects(riser));
+                    }
+
+                    bool expectedPosition = lowCeiling
+                        ? npc.Hitbox.Right <= riser.Left && !overlapsObstacle
+                        : npc.position.X >= stepRight;
+                    check(npc.active && npc.target == right.whoAmI && expectedPosition,
+                        $"native fighter respects step clearance: {npc.ModNPC.Name}; lowCeiling={lowCeiling}; position={npc.position}; velocity={npc.velocity}; target={npc.target}; overlap={overlapsObstacle}");
+                }
             }
         }
         finally
