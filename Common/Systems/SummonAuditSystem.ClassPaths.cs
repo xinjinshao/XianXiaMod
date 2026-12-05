@@ -172,7 +172,7 @@ public partial class SummonAuditSystem
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             for (int path = 0; path < 4; path++)
             {
-                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = 1,
+                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = 1, statLife = 100,
                     Center = new Vector2((x + 2) * 16, (y + 3) * 16) };
                 Main.player[0] = actor;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1125);
@@ -196,6 +196,7 @@ public partial class SummonAuditSystem
                 int paidCost = weapon == null ? 0 : state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
                 int cadence = CombinedHooks.TotalUseTime(item.useTime, actor, item);
                 int manaCost = 0;
+                Projectile summoned = null;
                 if (weapon == null)
                 {
                     manaCost = actor.GetManaCost(item);
@@ -205,7 +206,8 @@ public partial class SummonAuditSystem
                     item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, actor.GetWeaponDamage(item), item.knockBack);
                     check(actor.HasBuff(item.buffType) && !item.ModItem.CanUseItem(actor),
                         "native starter summon starts its buff and refuses another instance");
-                    actor.ownedProjectileCounts[item.shoot] = 1;
+                    summoned = Main.projectile.Single(shot => shot.active && shot.owner == actor.whoAmI
+                        && shot.type == item.shoot && !existing.Contains(shot));
                 }
                 else
                     check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
@@ -221,13 +223,19 @@ public partial class SummonAuditSystem
                         if (fired) accepted++;
                         else refused++;
                     }
-                    if (weapon == null)
+                    if (summoned != null)
+                    {
+                        actor.ownedProjectileCounts[item.shoot] = summoned.active ? 1 : 0;
                         actor.UpdateBuffs(actor.whoAmI);
+                    }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
                     foreach (Projectile shot in Main.ActiveProjectiles)
                         if (shot.owner == actor.whoAmI && !existing.Contains(shot))
                             shot.Update(shot.whoAmI);
+                    if (summoned != null && (!summoned.active || !actor.HasBuff(item.buffType)))
+                        check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
+
 
                     int beforeRecovery = state.spiritualEnergy;
                     state.PostUpdate();
