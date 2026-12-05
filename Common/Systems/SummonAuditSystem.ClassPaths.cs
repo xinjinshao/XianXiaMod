@@ -292,15 +292,17 @@ public partial class SummonAuditSystem
     }
     private static void ObserveStarterSummonUpdates(Action<bool, string> check, Player owner, Item item, NPC target)
     {
-        bool previousPetFlag = Main.projPet[item.shoot];
+        float previousSlots = owner.slotsMinions;
         bool previousTarget = target.active;
         try
         {
-            foreach (var (hasTarget, petFlag) in new[] { (true, true), (false, true), (true, false) })
+            foreach (var (hasTarget, resetSlots) in new[] { (true, false), (true, true), (false, true) })
             {
                 target.active = hasTarget;
-                Main.projPet[item.shoot] = petFlag;
+                owner.slotsMinions = 0;
                 owner.ClearBuff(item.buffType);
+                check(item.ModItem.CanUseItem(owner),
+                    $"native summon observation can create a fresh spirit: target={hasTarget}; resetSlots={resetSlots}");
                 var source = new EntitySource_ItemUse_WithAmmo(owner, item, 0);
                 item.ModItem.Shoot(owner, source, owner.Center, Vector2.Zero, item.shoot, owner.GetWeaponDamage(item), item.knockBack);
                 var spirit = Main.projectile.Single(shot => shot.active && shot.owner == owner.whoAmI && shot.type == item.shoot);
@@ -309,19 +311,21 @@ public partial class SummonAuditSystem
                 {
                     owner.ownedProjectileCounts[item.shoot] = spirit.active ? 1 : 0;
                     owner.UpdateBuffs(owner.whoAmI);
+                    if (resetSlots)
+                        owner.slotsMinions = 0;
                     if (spirit.active)
                         spirit.Update(spirit.whoAmI);
-                    observations[frame] = $"{frame}:active={spirit.active},time={spirit.timeLeft},buff={owner.HasBuff(item.buffType)},friendly={spirit.friendly},position={spirit.Center}";
+                    observations[frame] = $"{frame}:active={spirit.active},time={spirit.timeLeft},buff={owner.HasBuff(item.buffType)},friendly={spirit.friendly},slots={owner.slotsMinions},position={spirit.Center}";
                 }
                 check(owner.active && !owner.dead,
-                    $"starter summon full-update observation; target={hasTarget}; petFlag={petFlag}; {string.Join(" | ", observations)}");
+                    $"starter summon full-update observation; target={hasTarget}; resetSlots={resetSlots}; {string.Join(" | ", observations)}");
                 spirit.active = false;
             }
         }
         finally
         {
             target.active = previousTarget;
-            Main.projPet[item.shoot] = previousPetFlag;
+            owner.slotsMinions = previousSlots;
         }
     }
 
