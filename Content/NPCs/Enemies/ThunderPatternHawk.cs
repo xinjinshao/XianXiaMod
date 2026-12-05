@@ -84,7 +84,8 @@ public class ThunderPatternHawk : ModNPC
         if (!Main.dedServ && NPC.velocity.LengthSquared() > 80f)
             Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, -NPC.velocity.X * 0.1f, -NPC.velocity.Y * 0.1f);
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             if (NPC.localAI[1] > 0f)
             {

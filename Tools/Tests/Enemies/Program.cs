@@ -91,8 +91,25 @@ using(var stream=new MemoryStream()){echo.NPC.localAI[2]=30;echo.SendExtraAI(new
 Console.WriteLine($"Enemy regression complete total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var hawk=new ThunderPatternHawk();hawk.SetDefaults();dust=Dust.Calls;
+hawk.NPC.localAI[0] = 139;
+Collision.LineBlocked = true;
+hawk.PostAI();
+Check(hawk.NPC.localAI[0] == 0 && hawk.NPC.localAI[1] == 0 && hawk.NPC.velocity.X == 0 && !hawk.NPC.netUpdate,
+    "A wall prevents a prepared hawk dive and resets its windup.");
+Collision.LineBlocked = false;
 for(int i=0;i<139;i++)hawk.PostAI();Check(hawk.NPC.localAI[1]==0&&!hawk.NPC.netUpdate,"Hawk waits full windup interval");hawk.PostAI();Check(hawk.NPC.velocity.X==15&&hawk.NPC.localAI[1]==1&&hawk.NPC.netUpdate,"Server starts aimed dive");
 for(int i=0;i<30;i++)hawk.PostAI();Check(Math.Abs(hawk.NPC.velocity.X-4.5f)<0.001f&&hawk.NPC.localAI[1]==0&&Dust.Calls==dust,"Server exits dive after 30 ticks without particles");
+hawk.NPC.localAI[0] = 139;
+hawk.PostAI();
+hawk.NPC.netUpdate = false;
+Collision.LineBlocked = true;
+hawk.PostAI();
+Check(hawk.NPC.localAI[0] == 0 && hawk.NPC.localAI[1] == 0 && Math.Abs(hawk.NPC.velocity.X - 4.5f) < 0.001f
+    && hawk.NPC.netUpdate, "A wall during a hawk dive brakes the attack and synchronizes its cancellation.");
+hawk.NPC.netUpdate = false;
+hawk.PostAI();
+Check(Math.Abs(hawk.NPC.velocity.X - 4.5f) < 0.001f && !hawk.NPC.netUpdate, "Continued obstruction does not repeatedly apply dive braking.");
+Collision.LineBlocked = false;
 hawk.NPC.localAI[0]=139;hawk.PostAI();Main.player[0].dead=true;hawk.NPC.netUpdate=false;hawk.PostAI();Check(hawk.NPC.localAI[0]==0&&hawk.NPC.localAI[1]==0&&hawk.NPC.netUpdate,"Losing target brakes and clears dive");
 Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;hawk.NPC.velocity=new(15,0);hawk.NPC.localAI[0]=139;hawk.NPC.netUpdate=false;hawk.PostAI();Check(hawk.NPC.localAI[0]==139&&hawk.NPC.velocity.X==15&&!hawk.NPC.netUpdate&&Dust.Calls==dust+1,"Client only renders trail and cannot transition dive");
 Console.WriteLine($"Enemy regression final count: {checks} assertions.");
