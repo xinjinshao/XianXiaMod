@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第894轮核验 R04。第893轮源码检查及三个 Windows 原生作业通过。源码专项确认星蚀修士第134帧遇遮挡时取消发射，恢复视线后重新计满135帧才发射；相邻原生试炼回归通过。本轮仅记录验收，星蚀修士实际地形战斗和客户端联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47500479067) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47500479108)
+
 第893轮推进 R04。星蚀修士视线被实心地形遮挡时清除远程蓄力，重新看见目标需完整135帧才发射；近身后退也要求视线，低生命定时退避保持原样。影响星蚀修士普通遭遇及复用该NPC的试炼。新增源码回归覆盖第134帧遮挡及恢复后正常发射；内容校验、57项本地工具测试及差异检查通过。本机无 .NET SDK，C# 回归待 CI，试炼实战与联机仍待实测。
 
 第892轮核验 R04。第891轮源码检查及三个 Windows 原生作业通过。官方 NPC 解码流程确认，同一个旁观副本先收到星渊幼体25帧飞扑预警，目标离开范围后再收包将计时归零。相邻减速和地形测试通过。本轮仅记录验收，真实网络延迟下的客户端显示待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499990178) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499990177)
