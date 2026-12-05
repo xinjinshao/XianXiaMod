@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第886轮核验 R04。第885轮源码检查及三个 Windows 原生作业均通过。星渊幼体原生回归确认40像素处不续期、距中心32像素但隔实心墙时不续期也不重发减速消息，无遮挡近身及正常续期仍通过。本轮仅记录验收，实际客户端战斗及联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47498451031) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47498451010)
+
 第885轮推进 R04。星渊幼体飞扑期间的近身减速还要求敌怪与玩家中心之间视线可达，实心地块阻止施加或续期，原40像素上限、飞扑及减速时长保持原样。源码和原生回归覆盖距离内遮挡、原生减速时长和消息次数，恢复墙体快照。内容校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，新增 C# 回归待 CI，真实战斗与联机仍待实测。
 
 第884轮核验 R04/R24。第883轮源码检查及三个 Windows 原生作业通过。原生末波瘴花蛾的NPC包在满血及受伤状态下均恢复正确第30帧预警计时，源码回归确认副本补画一次预警且不会施毒。本轮仅记录验收，真实客户端延迟及画面时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497959404) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497959347)
