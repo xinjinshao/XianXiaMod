@@ -780,7 +780,7 @@ try {
   foreach(string suffix in new[]{"Body","Tail"}){
    var segmentType=type.Assembly.GetType("XianXia.Content.NPCs.Bosses.ShatteredJadeWyrmMinion"+suffix,true);object segment=Activator.CreateInstance(segmentType),segmentNpc=npcTable.GetValue(5);
    segmentType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(segment,segmentNpc);nativeTargetNpcType.GetField("active").SetValue(segmentNpc,true);nativeTargetNpcType.GetField("life").SetValue(segmentNpc,70);nativeTargetNpcType.GetField("realLife").SetValue(segmentNpc,4);((float[])nativeTargetNpcType.GetField("ai").GetValue(segmentNpc))[1]=4;
-   nativeTargetMain.GetField("netMode").SetValue(null,0);nativeTargetNpcType.GetProperty("ModNPC").SetValue(segmentNpc,segment);((float[])nativeTargetNpcType.GetField("ai").GetValue(segmentNpc))[0]=4;
+   nativeTargetMain.GetField("netMode").SetValue(null,0);nativeTargetNpcType.GetProperty("ModNPC").SetValue(segmentNpc,segment);var directSegmentAi=(float[])nativeTargetNpcType.GetField("ai").GetValue(segmentNpc);directSegmentAi[0]=4;directSegmentAi[2]=1;
    segmentType.BaseType.GetMethod("Bind",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(segment,new[]{child,child});
    using(var linkBytes=new MemoryStream()){using var writer=new BinaryWriter(linkBytes);segmentType.GetMethod("SendExtraAI").Invoke(segment,new object[]{writer});Check(linkBytes.Length==24,"Compiled segment carries only twenty-four linkage bytes");}
    nativeTargetMain.GetField("netMode").SetValue(null,1);
@@ -830,7 +830,7 @@ try {
    foreach(var pair in new[]{(familyHead,0),(familyPrevious,1),(familySegment,2)}){
     var entity=npcTable.GetValue(pair.Item2);pair.Item1.GetType().GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(pair.Item1,entity);nativeTargetNpcType.GetProperty("ModNPC").SetValue(entity,pair.Item1);
     nativeTargetNpcType.GetField("active").SetValue(entity,true);nativeTargetNpcType.GetField("life").SetValue(entity,70);nativeTargetNpcType.GetField("whoAmI").SetValue(entity,pair.Item2);nativeTargetNpcType.GetField("type").SetValue(entity,pair.Item2==0?50:51);nativeTargetNpcType.GetField("target").SetValue(entity,0);nativeTargetNpcType.GetField("realLife").SetValue(entity,0);
-    var segmentAi=(float[])nativeTargetNpcType.GetField("ai").GetValue(entity);Array.Clear(segmentAi);segmentAi[0]=pair.Item2==2?1:0;
+    var segmentAi=(float[])nativeTargetNpcType.GetField("ai").GetValue(entity);Array.Clear(segmentAi);segmentAi[0]=pair.Item2==2?1:0;segmentAi[2]=pair.Item2;
    }
    if(family=="ShatteredJadeWyrmMinion")familyHeadType.GetMethod("OnSpawn").Invoke(familyHead,new[]{Activator.CreateInstance(nativeParentSourceType,new object[]{parentNpc,null})});
    compiledLinkType.GetMethod("Bind",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(familyPrevious,new[]{familyHead,familyHead});compiledLinkType.GetMethod("Bind",BindingFlags.Instance|BindingFlags.NonPublic).Invoke(familySegment,new[]{familyHead,familyPrevious});
