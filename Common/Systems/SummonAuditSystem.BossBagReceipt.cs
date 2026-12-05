@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.UI;
 using Terraria.Utilities;
 
 namespace XianXia.Common.Systems;
@@ -18,6 +19,10 @@ public partial class SummonAuditSystem
         var drops = (Item[])Main.item.Clone(); var clients = (RemoteClient[])Netplay.Clients.Clone(); var connection = Netplay.Connection;
         var broadcast = NetMessage.buffer.Take(2).Select(b => b.broadcast).ToArray();
         int mode = Main.netMode, local = Main.myPlayer, difficulty = Main.GameMode; bool text = Main.showItemText; var random = Main.rand;
+        int stackSplit = Main.stackSplit, recipeCount = Main.numAvailableRecipes, focusRecipe = Main.focusRecipe;
+        bool mouseRight = Main.mouseRight, mouseRightRelease = Main.mouseRightRelease;
+        Item mouseItem = Main.mouseItem;
+        var recipes = (int[])Main.availableRecipe.Clone();
         var npcs = Main.npc.Where(n => n.active).ToHashSet();
         var grab = typeof(Player).GetMethod("GrabItems",BindingFlags.Instance | BindingFlags.NonPublic)!;
         void EmptyWorldItems() { for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i }; }
@@ -64,6 +69,30 @@ public partial class SummonAuditSystem
                             check(receiver.inventory.Take(58).Where(item => item.type == bag).Sum(item => item.stack) == 1 && !Main.item[receivedSlot].active,
                                 "native decoded boss bag remains collectible after freeing inventory space");
                         }
+                        int bagSlot = Array.FindIndex(receiver.inventory, item => item.type == bag && item.stack == 1);
+                        check(bagSlot >= 0, "native decoded boss bag is available for opening after pickup");
+                        if (bagSlot < 0) continue;
+
+                        // Exercise the inventory hook in isolation after the client decode and pickup.
+                        Main.netMode = NetmodeID.SinglePlayer;
+                        Main.mouseItem = new Item();
+                        Main.mouseRight = Main.mouseRightRelease = true;
+                        Main.stackSplit = 0;
+                        ItemSlot.RightClick(receiver.inventory, ItemSlot.Context.InventoryItem, bagSlot);
+                        check(receiver.inventory[bagSlot].IsAir
+                            && Main.item.Take(Main.maxItems).Any(item => item.active && item.type != bag),
+                            "native inventory right click consumes the received boss bag and produces loot: " + name);
+
+                        string guaranteed = name switch {
+                            "SpiritVeinWyrm" => "LowGradeSpiritCore",
+                            "OldHeavenDaoCore" => "RouteMaterial",
+                            _ => null,
+                        };
+                        if (guaranteed != null) {
+                            int reward = mod.Find<ModItem>(guaranteed).Type;
+                            check(Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack) == 1,
+                                "native received boss bag opening grants exactly one guaranteed progression item: " + name);
+                        }
                     }
                 }
             }
@@ -72,6 +101,8 @@ public partial class SummonAuditSystem
             drops.CopyTo(Main.item,0); clients.CopyTo(Netplay.Clients,0); Netplay.Connection = connection;
             foreach (var npc in Main.npc.Where(n => n.active && !npcs.Contains(n))) npc.active = false;
             Main.netMode = mode; Main.myPlayer = local; Main.GameMode = difficulty; Main.showItemText = text; Main.rand = random;
+            Main.stackSplit = stackSplit; Main.mouseRight = mouseRight; Main.mouseRightRelease = mouseRightRelease; Main.mouseItem = mouseItem;
+            recipes.CopyTo(Main.availableRecipe, 0); Main.numAvailableRecipes = recipeCount; Main.focusRecipe = focusRecipe;
         }
         check(Main.player.Take(2).SequenceEqual(players) && Main.item.SequenceEqual(drops) && ReferenceEquals(Netplay.Connection,connection),
             "native bag receipt restores players complete item pool and connection");
