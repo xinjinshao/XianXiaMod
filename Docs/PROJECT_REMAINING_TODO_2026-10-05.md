@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第982轮核验 R07。第981轮源码检查及三个 Windows 原生作业均通过。宗门玉简对十二种 Boss 召唤物读取注册配方并显示背包进度；缺少可制作中间件时合计两步，直接消耗的试炼令保持单独计数。玄炉至旧天道核心的灵石需求和未取得试炼令的提示均通过。完整新档无调试通关与阶段耗时仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47521475129) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47521475140)
+
 第981轮推进 R07。宗门玉简的背包材料提示推广到十二种 Boss 召唤物，缺少单件可制作的中间材料时合计两步开销，直接消耗的试炼令仍单独计数。影响只读引导，继续读取注册配方。新增原生断言覆盖玄炉至旧天道核心的灵石需求及未取得试炼令。内容校验、57项本地工具测试和差异检查通过；新增原生结果待 Windows CI，完整新档通关及耗时待实测。
 
 第980轮核验 R07。第979轮源码及三个 Windows 原生作业通过。缺破钥时宗门玉简合计两步配方，10枚灵石显示10/13、2份青木根显示2/4；已有破钥时灵石显示10/10、破钥显示1/1，背包内容不变。本轮记录验收，完整新档无调试通关和阶段耗时仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47520814559) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47520814475)
