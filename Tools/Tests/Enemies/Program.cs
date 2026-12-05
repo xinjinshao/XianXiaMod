@@ -39,7 +39,13 @@ Collision.LineBlocked = false;
 moth.NPC.localAI[0] = 44;
 moth.PostAI();
 Check(Main.player[0].Buffs == 2, "Restored line of sight lets poison reach the exact range boundary.");
-Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;Main.player[0].Center=new(0,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==2&&Dust.Calls==dust+10,"Client poison pulse draws ring without applying buffs");
+Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;Main.player[0].Center=new(0,0);
+moth.NPC.localAI[0] = 29;
+moth.PostAI();
+Check(Main.player[0].Buffs == 2 && Dust.Calls == dust + 16
+    && Math.Abs(Microsoft.Xna.Framework.Vector2.Distance(Dust.LastPosition, moth.NPC.Center) - 128f) < 0.01f,
+    "The moth warns at the full poison radius fifteen frames before applying poison.");
+moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==2&&Dust.Calls==dust+32,"Client poison pulse draws ring without applying buffs");
 Console.WriteLine($"Enemy authority regression total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(50,0);

@@ -23,7 +23,7 @@ namespace XianXia.Content.Items.HandGenerated {public class BrokenHeavenJade {}}
 namespace XianXia.Content.Items.Materials {public class HeavenDaoFragment {}}
 
 namespace Microsoft.Xna.Framework {public static class MathHelper {public static float Lerp(float a,float b,float amount)=>a+(b-a)*amount;public static float ToRadians(float degrees)=>degrees*MathF.PI/180;public const float TwoPi=MathF.PI*2;}}
-namespace Terraria {public static class Dust {public static int Calls;public static void NewDust(Microsoft.Xna.Framework.Vector2 p,int width,int height,int type,float vx,float vy,int alpha=0,object color=null,float scale=1)=>Calls++;}}
+namespace Terraria {public static class Dust {public static int Calls;public static Microsoft.Xna.Framework.Vector2 LastPosition;public static void NewDust(Microsoft.Xna.Framework.Vector2 p,int width,int height,int type,float vx,float vy,int alpha=0,object color=null,float scale=1){Calls++;LastPosition=p;}}}
 namespace Terraria.ID {public static class BuffID {public const int Poisoned=20,Slow=32,OnFire3=323;}public static class DustID {public const int Grass=1,Poisoned=2,GoldCoin=3,Electric=4,Stone=5,Torch=6,MagicMirror=7;}}
 namespace XianXia.Content.Biomes {public class GreenwoodHerbGardenBiome {}}
 namespace XianXia.Content.Projectiles {public class SpiritBoltProjectile {}}

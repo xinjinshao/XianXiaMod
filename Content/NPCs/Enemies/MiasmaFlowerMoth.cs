@@ -17,6 +17,9 @@ namespace XianXia.Content.NPCs.Enemies;
 public class MiasmaFlowerMoth : ModNPC
 
 {
+    private const float PoisonRadius = 128f;
+    private const int PulseInterval = 45;
+    private const int WarningFrame = 30;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -82,20 +85,29 @@ public class MiasmaFlowerMoth : ModNPC
     public override void PostAI()
     {
         NPC.velocity *= 0.985f;
-        if (++NPC.localAI[0] < 45f) return;
+        NPC.localAI[0]++;
+        if (!Main.dedServ && NPC.localAI[0] == WarningFrame) DrawPoisonRing(warning: true);
+        if (NPC.localAI[0] < PulseInterval) return;
         NPC.localAI[0] = 0f;
         if (Main.netMode != NetmodeID.MultiplayerClient)
             foreach (Player player in Main.ActivePlayers)
-                if (!player.dead && Vector2.DistanceSquared(player.Center, NPC.Center) <= 128f * 128f
+                if (!player.dead && Vector2.DistanceSquared(player.Center, NPC.Center) <= PoisonRadius * PoisonRadius
                     && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, player.position, player.width, player.height))
                     global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(player, BuffID.Poisoned, 90);
-        if (!Main.dedServ)
-            for (int i = 0; i < 10; i++)
-            {
-                float angle = MathHelper.TwoPi * i / 10f;
-                Vector2 offset = new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 48f;
-                Dust.NewDust(NPC.Center + offset, 4, 4, DustID.Poisoned, offset.X * 0.03f, offset.Y * 0.03f, 100, default, 0.7f);
-            }
+        if (!Main.dedServ) DrawPoisonRing(warning: false);
+    }
+
+    private void DrawPoisonRing(bool warning)
+    {
+        const int particles = 16;
+        float speed = warning ? 0f : 0.01f;
+        for (int i = 0; i < particles; i++)
+        {
+            float angle = MathHelper.TwoPi * i / particles;
+            Vector2 offset = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * PoisonRadius;
+            Dust.NewDust(NPC.Center + offset, 4, 4, DustID.Poisoned,
+                offset.X * speed, offset.Y * speed, warning ? 150 : 100, default, warning ? 0.6f : 0.85f);
+        }
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)
