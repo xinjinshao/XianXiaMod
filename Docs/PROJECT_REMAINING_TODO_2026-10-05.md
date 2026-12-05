@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第837轮核验 R16。第836轮源码检查和三个 Windows 原生作业通过。三种远程器灵在单人和多人客户端模式下、零至三个空槽时均按可用容量发射，弹道围绕目标对称，已占用弹幕不被替换，释放槽位也不触发补发。本轮仅记录验收，实机命中率和真实联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485986220) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485986201)
+
 第836轮推进 R16。元婴分身和归档仙魂根据发射时的可用弹幕栏位安排扇形：仅一枚时直射，两枚时左右对称，满额仍沿用原扇形。伤害、间隔、单体星渊灵弹和生成失败后停止本轮剩余发射保持原样。扩展原生容量回归覆盖零至三个空槽、单人和多人客户端、方向对称、已占用槽保护及不补发。内容校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，新增 C# 断言待 Windows CI，实战及联机仍待实测。
 
 第835轮核验 R16。第834轮源码检查及三个 Windows 原生作业通过。小器灵使用原生NPC和地形视线判定时，会在700像素处选中首个同距目标；器灵偏移至与目标相距701像素时停止自动追踪，玩家指定同一目标后可重新追踪。本轮仅记录验收，实际战斗和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485490526) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485490489)
