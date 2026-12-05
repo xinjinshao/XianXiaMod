@@ -171,7 +171,11 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
-            foreach (bool moving in new[] { false, true })
+            // Defense values from Spirit Vein Wyrm, Black Furnace Iron Golem, Abyssal Star Womb,
+            // Formless Sword Soul, Heaven Tablet Guardian and Moonbone Immortal.
+            int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
+            var unarmoredMovingDamage = new int[ClassPathRealms.Length, 4];
+            foreach (var (moving, armored) in new[] { (false, false), (true, false), (true, true) })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
@@ -197,7 +201,8 @@ public partial class SummonAuditSystem
                 Vector2 targetOrigin = actor.Center + new Vector2(targetDistance, 0);
                 target.Center = targetOrigin;
                 target.life = target.lifeMax = 10000;
-                target.defense = 0;
+                int defense = armored ? bossDefenseByStage[stage] : 0;
+                target.defense = defense;
                 target.active = true;
                 Main.npc[npcSlot] = target;
                 var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -255,7 +260,7 @@ public partial class SummonAuditSystem
                                 actor.Center, aim * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         int cost = beforeShot - state.spiritualEnergy;
                         if (cost != (fired ? paidCost : 0))
-                            check(false, $"class path endurance shot cost mismatch; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
+                            check(false, $"class path endurance shot cost mismatch; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
                         spent += cost;
                         if (fired)
                         {
@@ -298,19 +303,24 @@ public partial class SummonAuditSystem
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
                         && actor.slotsMinions == ItemID.Sets.StaffMinionSlotsRequired[item.type]
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path summoning endurance; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
+                        $"class path summoning endurance; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else if (usesArrows)
                     check(accepted == initialArrows && refused > 0 && actor.inventory[54].IsAir && spent == 0
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"class path arrow endurance; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
+                        $"class path arrow endurance; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                        $"class path spirit endurance; moving={moving}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                        $"class path spirit endurance; moving={moving}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int targetDamage = 10000 - target.life;
+                if (moving && !armored)
+                    unarmoredMovingDamage[stage, path] = targetDamage;
+                if (armored)
+                    check(targetDamage <= unarmoredMovingDamage[stage, path],
+                        $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"class path target damage; moving={moving}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (summoned != null)
                 {
                     actor.ClearBuff(item.buffType);
