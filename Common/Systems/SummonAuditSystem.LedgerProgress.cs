@@ -93,6 +93,15 @@ public partial class SummonAuditSystem
                 check(progress.Contains(Lang.GetItemNameValue(gardenStone) + $" 10/{stoneCost}"),
                     "native ledger shows the remaining summon material progress through the final boss");
             }
+            int starSummon = ModContent.ItemType<SummonStarAbyssMembrane>();
+            int starCrystal = ModContent.ItemType<Content.Items.Materials.StarEclipseCrystal>();
+            string starEnemy = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.StarEclipsedCultivator>());
+            actor.inventory[5] = new Item(starCrystal, 3);
+            check(SectLedger.RecipeGuidance(starSummon, actor).Contains(starEnemy) && actor.inventory[5].stack == 3,
+                "native star ledger identifies a source when one crystal is missing without changing inventory");
+            actor.inventory[5].stack = 4;
+            check(!SectLedger.RecipeGuidance(starSummon, actor).Contains(starEnemy) && actor.inventory[5].stack == 4,
+                "native star ledger hides the source at the crystal requirement");
             int trialToken = ModContent.ItemType<Content.Items.Materials.SectTrialToken>();
             int swordSummonType = ModContent.ItemType<SummonSectTrialToken>();
             int archiveSellerType = ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>();

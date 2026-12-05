@@ -380,6 +380,9 @@ public class SectLedger : ModItem
                     result += "\n" + Guidance("FurnaceSlagSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.FurnaceAshGolem>()),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.IronShardSpirit>()));
+                else if (group.Key == ModContent.ItemType<StarEclipseCrystal>())
+                    result += "\n" + Guidance("StarCrystalSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.StarEclipsedCultivator>()));
             }
             int trialToken = ModContent.ItemType<SectTrialToken>();
             if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)
