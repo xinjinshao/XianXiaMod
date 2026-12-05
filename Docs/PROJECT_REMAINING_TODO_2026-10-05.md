@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1112轮核验 R18。第1111轮源码检查和三个 Windows 原生作业全部通过。对49、50、51及100支朱砂符箭，原生资格与转换入口验证不足一批不拆、整批每50支返还50木箭、2残符纸和1朱砂粉，保留余数且无额外产物。原生经济与材料回归通过。本轮仅记录验收；实际入池自动触发与其它配方、实战经济仍待验证。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47563863771) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47563863843)
+
 第1111轮推进 R18。第1110轮本地物品归属正确且已浸润，物品更新仍未启动转换。为验证返还阶段，审计保留49、50、51、100支四组守恒检查，先调用原生 CanShimmer，再对合格堆叠调用同版本引擎的 GetShimmered。影响仅及专服审计；内容校验、61项工具测试和差异检查通过，原生入口及返还数量待 Windows CI。自然入池触发问题独立保留，仍待实测。[第1110轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47563526201)
 
 第1110轮推进 R18。第1109轮原生日志确认50支朱砂符箭在池内已普通浸润和微光浸润，但未启动转换。测试改在隔离的单机物品更新上下文运行，显式设置靠近测试池的本地玩家及物品归属，并在结束恢复玩家和网络模式。保留液体碰撞、四组材料守恒和余数断言。内容校验、61项工具测试与差异检查通过，单机上下文的原生结果待 Windows CI。[第1109轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47563218405)
