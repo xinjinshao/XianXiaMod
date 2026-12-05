@@ -179,6 +179,10 @@ public partial class SummonAuditSystem
         Player previousPlayer = Main.player[0];
         var previousKills = (int[])NPC.killCount.Clone();
         var previousRandom = Main.rand;
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        bool previousItemText = Main.showItemText;
+        var previousRecipes = (int[])Main.availableRecipe.Clone();
+        int previousRecipeCount = Main.numAvailableRecipes, previousFocusRecipe = Main.focusRecipe;
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         try
         {
@@ -189,7 +193,8 @@ public partial class SummonAuditSystem
             npc.Center = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8, 400);
             npc.active = true;
             Main.npc[slot] = npc;
-            Main.player[0] = new Player { active = true, whoAmI = 0, Center = npc.Center };
+            var receiver = new Player { active = true, whoAmI = 0, statLife = 100, Center = npc.Center };
+            Main.player[0] = receiver;
             npc.lastInteraction = 0;
             npc.playerInteraction[0] = true;
 
@@ -207,6 +212,34 @@ public partial class SummonAuditSystem
 
             npc.StrikeNPC(new NPC.HitInfo { Damage = 100, HitDirection = 1 });
             check(GelDrops().SequenceEqual(drops), "native repeat strike on a dead slime does not spawn another gel stack");
+
+            var grab = typeof(Player).GetMethod("GrabItems",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            Item gel = drops[0];
+            int quantity = gel.stack;
+            int gelSlot = Array.IndexOf(Main.item, gel);
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.showItemText = false;
+            receiver.Center = gel.Center;
+            gel.noGrabDelay = 0;
+            for (int index = 0; index < 58; index++)
+                receiver.inventory[index] = new Item(ItemID.DirtBlock, 9999);
+
+            grab.Invoke(receiver, new object[] { 0 });
+            check(Main.item[gelSlot].active && Main.item[gelSlot].stack == quantity
+                && !receiver.inventory.Any(item => item.type == gelType),
+                "native full backpack leaves the actual slime gel drop in the world");
+
+            var gelStack = new Item(gelType);
+            gelStack.stack = gelStack.maxStack - quantity;
+            receiver.inventory[0] = gelStack;
+            grab.Invoke(receiver, new object[] { 0 });
+            check(receiver.inventory[0].stack == gelStack.maxStack && !Main.item[gelSlot].active,
+                "native gel pickup fills the existing stack with the exact remaining capacity");
+            grab.Invoke(receiver, new object[] { 0 });
+            check(receiver.inventory.Where(item => item.type == gelType).Sum(item => item.stack) == gelStack.maxStack,
+                "native repeated pickup after collecting the gel cannot duplicate its quantity");
         }
         finally
         {
@@ -216,6 +249,12 @@ public partial class SummonAuditSystem
             Main.npc[slot] = previousNpc;
             Main.player[0] = previousPlayer;
             Main.rand = previousRandom;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+            Main.showItemText = previousItemText;
+            previousRecipes.CopyTo(Main.availableRecipe, 0);
+            Main.numAvailableRecipes = previousRecipeCount;
+            Main.focusRecipe = previousFocusRecipe;
         }
     }
 }
