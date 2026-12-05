@@ -21,6 +21,30 @@ var warden=Setup(600);warden.NPC.ai[1]=109;warden.AI();Tick(warden,110);Check(wa
 Check(!warden.CanHitPlayer(Main.player[0],ref slot),"Dash warning never deals contact damage");Main.player[0].Center=new Vector2(-500,0);Tick(warden,35);Check(warden.NPC.ai[0]==3,"Full thirty-six-tick warning is preserved");warden.AI();
 Check(warden.NPC.ai[0]==4&&Math.Abs(warden.NPC.velocity.Length()-14)<.001f&&warden.NPC.ai[2]==lockedAim.X&&warden.NPC.velocity.X>0,"Dash uses locked point, not the player's new position");
 Check(warden.CanHitPlayer(Main.player[0],ref slot),"Only released dash has contact damage");Tick(warden,24);Check(warden.NPC.ai[0]==5&&!warden.CanHitPlayer(Main.player[0],ref slot),"Dash ends after twenty-four ticks with harmless recovery");Tick(warden,50);Check(warden.NPC.ai[0]==0,"Recovery returns to chase");
+var stationaryWarning = Setup(600);
+stationaryWarning.NPC.ai[0] = 2;
+stationaryWarning.NPC.ai[1] = GardenWarden.RecoveryTicks - 1;
+stationaryWarning.NPC.velocity = new Vector2(0, 8);
+Vector2 warningOrigin = stationaryWarning.NPC.Center;
+stationaryWarning.AI();
+stationaryWarning.NPC.Center += stationaryWarning.NPC.velocity;
+Check(stationaryWarning.NPC.ai[0] == 3 && stationaryWarning.NPC.Center == warningOrigin,
+    "Entering dash warning stops previous movement before the engine moves the NPC");
+Vector2 warningEnd = new(stationaryWarning.NPC.ai[2], stationaryWarning.NPC.ai[3]);
+Main.player[0].Center = new Vector2(300, 200);
+for (int frame = 1; frame < GardenWarden.DashWarningTicks; frame++) {
+    stationaryWarning.AI();
+    stationaryWarning.NPC.Center += stationaryWarning.NPC.velocity;
+}
+Check(stationaryWarning.NPC.Center == warningOrigin && stationaryWarning.NPC.velocity == Vector2.Zero,
+    "Dash warning holds its origin for the full windup");
+stationaryWarning.AI();
+Vector2 expectedDash = (warningEnd - warningOrigin).SafeNormalize(Vector2.UnitY) * 14f;
+Check(stationaryWarning.NPC.ai[0] == 4 && stationaryWarning.NPC.velocity == expectedDash,
+    "Dash launches along the original warning despite target movement");
+Tick(stationaryWarning, GardenWarden.DashTicks);
+Check(stationaryWarning.NPC.ai[0] == 5 && stationaryWarning.NPC.velocity == Vector2.Zero,
+    "Entering dash recovery ends dash movement immediately");
 var marker=Patch(warden);Check(marker.Projectile.width==80&&marker.Projectile.height==48&&marker.Projectile.hostile&&!marker.Projectile.friendly,"Native strip metadata matches its rectangular warning");
 for(int remaining=0;remaining<=150;remaining++){marker.Projectile.timeLeft=remaining;Check(marker.CanDamage()==(remaining>15&&remaining<=105),"Exact forty-five-tick warning and fifteen-tick harmless fade "+remaining);}
 marker.Projectile.timeLeft=100;marker.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buff==BuffID.Poisoned&&Main.player[0].Duration==120,"Native hit path applies bounded poison");

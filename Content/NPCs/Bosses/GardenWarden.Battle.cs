@@ -96,11 +96,12 @@ public partial class GardenWarden
                     if (!FinalPhase) { Enter(Chase); break; }
                     Vector2 aim = target.Center + target.velocity * 8f - NPC.Center;
                     Vector2 locked = NPC.Center + aim.SafeNormalize(Vector2.UnitY) * DashLineLength;
+                    NPC.velocity = Vector2.Zero;
                     NPC.ai[2] = locked.X; NPC.ai[3] = locked.Y; Enter(DashWarning);
                 }
                 break;
             case DashWarning:
-                NPC.velocity *= 0.8f;
+                NPC.velocity = Vector2.Zero;
                 if (server && NPC.ai[1] >= DashWarningTicks)
                 {
                     NPC.velocity = (new Vector2(NPC.ai[2], NPC.ai[3]) - NPC.Center).SafeNormalize(Vector2.UnitY) * 14f;
@@ -108,7 +109,11 @@ public partial class GardenWarden
                 }
                 break;
             case Dash:
-                if (server && NPC.ai[1] >= DashTicks) Enter(DashRecovery);
+                if (server && NPC.ai[1] >= DashTicks)
+                {
+                    NPC.velocity = Vector2.Zero;
+                    Enter(DashRecovery);
+                }
                 break;
             case DashRecovery:
                 NPC.velocity *= 0.9f;
