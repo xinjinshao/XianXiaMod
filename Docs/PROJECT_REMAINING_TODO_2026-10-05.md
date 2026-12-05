@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第896轮核验 R04。第895轮源码检查及三个 Windows 原生作业通过。星蚀修士原生测试确认第134帧遭遇实心墙会清空蓄力且不生成弹幕；移除后前134帧仍无弹幕，第135帧生成一枚指向玩家的敌对灵弹。本轮仅记录验收，实际战斗、弹道命中及联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47501000039) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47500999993)
+
 第895轮推进 R04。新增实心地形原生夹具：实际星蚀修士在134帧蓄力时遇墙不产生敌对灵弹，恢复原地形后再次蓄力，第135帧发射一枚朝玩家的敌对灵弹。影响仅限测试，清理弹幕并恢复地形及玩家坐标。内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，原生断言待 Windows CI，实际战斗联机待实测。
 
 第894轮核验 R04。第893轮源码检查及三个 Windows 原生作业通过。源码专项确认星蚀修士第134帧遇遮挡时取消发射，恢复视线后重新计满135帧才发射；相邻原生试炼回归通过。本轮仅记录验收，星蚀修士实际地形战斗和客户端联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47500479067) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47500479108)
