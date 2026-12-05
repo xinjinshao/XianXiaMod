@@ -50,16 +50,17 @@ public partial class SummonAuditSystem
             int stack = chest.item[1].stack; system.GenerateSupplies(lootRandom);
             check(chest.item[1].stack == stack && chest.item.Count(item => item != null && item.type == stone) == 1,
                 "native repeated generation hook cannot duplicate supply loot");
-            foreach (int gate in new[] { 0, 1, 2, 3, 4 }) {
+            foreach (int gate in new[] { 0, 1, 2, 3, 4, 5 }) {
                 chest = MakeChest(); Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true;
                 if (gate == 0) config.EnableWorldGeneration = false;
                 if (gate == 1) Main.netMode = NetmodeID.MultiplayerClient;
                 if (gate == 2) { Tile tile = Main.tile[x, y]; tile.TileFrameX = 72; }
                 if (gate == 3) for (int i = 0; i < chest.item.Length; i++) { chest.item[i] = new Item(); chest.item[i].SetDefaults(ItemID.Torch); }
                 if (gate == 4) { chest.item[1] = new Item(); chest.item[1].SetDefaults(stone); chest.item[1].stack = 5; }
+                if (gate == 5) { Tile tile = Main.tile[x + 1, y + 1]; tile.HasTile = false; }
                 new SpiritChestSuppliesSystem().GenerateSupplies(lootRandom);
                 check(chest.item.Count(item => item != null && item.type == stone) == (gate == 4 ? 1 : 0)
-                    && (gate != 4 || chest.item[1].stack == 5), "native supply guards disabled client locked full and pre-supplied chests");
+                    && (gate != 4 || chest.item[1].stack == 5), "native supply guards disabled, client, locked, full, pre-supplied and incomplete chests");
             }
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true;
             int limit = Math.Max(1, Main.maxTilesX / 420);
@@ -76,6 +77,13 @@ public partial class SummonAuditSystem
             new SpiritChestSuppliesSystem().GenerateSupplies(lootRandom);
             check(chest.item.Count(item => item != null && item.type == stone) == 1,
                 "native duplicate chest references cannot allocate duplicate supply stacks");
+            var alias = MakeChest();
+            Main.chest = new[] { chest, alias };
+            new SpiritChestSuppliesSystem().GenerateSupplies(lootRandom);
+            check(!ReferenceEquals(chest, alias) && alias.item.All(item => item == null || item.type != stone)
+                && chest.item.Count(item => item != null && item.type == stone) == 1,
+                "native distinct chest records for one tile origin cannot allocate another supply stack");
+            Main.chest = new[] { chest };
             Item carriedStone = chest.item.First(item => item != null && item.type == stone);
             AuditChestSlotTransfer(check, chest, stone);
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient, NetmodeID.Server }) {

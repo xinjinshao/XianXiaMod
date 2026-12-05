@@ -34,11 +34,11 @@ public class SpiritChestSuppliesSystem : ModSystem
         completed = true;
         int candidates = 0, limit = Math.Max(1, Main.maxTilesX / 420);
         var selected = new List<(Chest Chest, int Slot)>();
-        var visited = new HashSet<Chest>();
+        var visited = new HashSet<(int X, int Y)>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         foreach (Chest chest in Main.chest) {
             // Only intact, unlocked vanilla gold chests (style 1), including all four frames.
-            if (!IsEligibleGoldChest(chest) || !visited.Add(chest)) continue;
+            if (!IsEligibleGoldChest(chest) || !visited.Add((chest.x, chest.y))) continue;
             int free = -1; bool supplied = false;
             for (int slot = 0; slot < chest.item.Length; slot++) {
                 Item item = chest.item[slot];
