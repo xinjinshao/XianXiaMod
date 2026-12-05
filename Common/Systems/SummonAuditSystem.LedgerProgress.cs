@@ -307,6 +307,31 @@ public partial class SummonAuditSystem
     {
         var actor = new Player();
         var state = actor.GetModPlayer<XianXiaPlayer>();
+        foreach (var (stage, station, breakthroughPill) in new[]
+        {
+            (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), ModContent.ItemType<QiCondensingPill>()),
+            (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), ModContent.ItemType<FoundationPill>())
+        })
+        {
+            state.cultivationStage = stage;
+            string recipe = SectLedger.RecipeGuidance(station).Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
+            string place = ledger.GetLocalization("Guidance.PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station));
+            var stationItem = new Item(station);
+            actor.inventory[58] = stationItem;
+            string mouseSlotPreparation = SectLedger.GetPreparation(actor);
+            check(mouseSlotPreparation.Contains(recipe), "native mouse-slot station does not replace the crafting recipe");
+            actor.inventory[58] = new Item();
+            actor.inventory[5] = stationItem;
+            var snapshot = state.CaptureSnapshot();
+            string carriedStation = SectLedger.GetPreparation(actor);
+            check(carriedStation == mouseSlotPreparation.Replace(recipe, place, StringComparison.Ordinal)
+                && actor.inventory[5] == stationItem && stationItem.stack == 1 && state.CaptureSnapshot() == snapshot,
+                "native carried station changes only the station preparation hint");
+            actor.inventory[6] = new Item(breakthroughPill);
+            check(!SectLedger.GetPreparation(actor).Contains(place), "native carried pill takes priority over the station hint");
+            actor.inventory[5] = new Item();
+            actor.inventory[6] = new Item();
+        }
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         string stoneName = Lang.GetItemNameValue(stone);
         actor.inventory[0] = new Item(stone, 4);
