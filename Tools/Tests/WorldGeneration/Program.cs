@@ -17,6 +17,11 @@ Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
     "Shinies", "XianXia Cultivation Biomes", "Cleanup", "XianXia Cultivation Objects"
 }), "Without a vein pass, biome paint follows ore and object placement still follows cleanup");
 var veins = new SpiritVeinWorldGenSystem();
+var veinProgress = new Terraria.GameContent.Generation.GenerationProgress();
+typeof(SpiritVeinWorldGenSystem).GetMethod("GenerateShallowSpiritVeins", BindingFlags.NonPublic | BindingFlags.Instance)
+    .Invoke(veins, new object[] { veinProgress, new Terraria.IO.GameConfiguration() });
+Check(veinProgress.Message == "Mods.XianXia.WorldGeneration.ShallowSpiritVeins",
+    "Shallow vein generation reads progress text through localization.");
 foreach (bool veinsFirst in new[] { false, true })
 {
     passes = [new() { Name = "Shinies" }];

@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.GameContent.Generation;
 using Terraria.ID;
 using Terraria.IO;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.WorldBuilding;
 using XianXia.Content.Tiles;
@@ -34,7 +35,7 @@ public class SpiritVeinWorldGenSystem : ModSystem
     private void GenerateShallowSpiritVeins(GenerationProgress progress, GameConfiguration configuration)
     {
         Regions.Clear();
-        progress.Message = "Waking shallow spirit veins";
+        progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.ShallowSpiritVeins");
         int patches = Main.maxTilesX / 220;
         for (int i = 0; i < patches; i++)
         {

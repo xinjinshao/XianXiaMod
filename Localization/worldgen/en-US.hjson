@@ -2,6 +2,7 @@ Mods: {
  XianXia: {
   WorldGeneration: {
    CultivationDomains: Carving cultivation domains
+   ShallowSpiritVeins: Awakening shallow spirit veins
   }
  }
 }

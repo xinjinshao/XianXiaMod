@@ -2,6 +2,7 @@ Mods: {
  XianXia: {
   WorldGeneration: {
    CultivationDomains: 开辟修行秘境
+   ShallowSpiritVeins: 唤醒浅层灵脉
   }
  }
 }
