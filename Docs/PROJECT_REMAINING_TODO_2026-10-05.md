@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第884轮核验 R04/R24。第883轮源码检查及三个 Windows 原生作业通过。原生末波瘴花蛾的NPC包在满血及受伤状态下均恢复正确第30帧预警计时，源码回归确认副本补画一次预警且不会施毒。本轮仅记录验收，真实客户端延迟及画面时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497959404) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497959347)
+
 第883轮推进 R04/R24。瘴花蛾在普通 NPC 同步包的额外数据中携带一字节中毒计时，服务器进入预警阶段时请求同步；客户端收到预警阶段后只补画一次，施毒仍由权威执行。新增源码去重与专服测试，并将末波瘴花蛾纳入原生 NPC 收包验证。内容校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，新增 C# 回归待 CI，真实延迟下的预警时序待实测。
 
 第882轮核验 R04/R24。第881轮源码检查和三个 Windows 原生作业通过。源码专项确认预警粒子比中毒脉冲早15帧、位置为128像素半径且客户端不施毒；原生范围、遮挡和同步回归通过。本轮仅记录验收，真实粒子可读性和双客户端预警时序待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497436233) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497436288)
