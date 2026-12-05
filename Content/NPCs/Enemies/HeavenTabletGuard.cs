@@ -93,7 +93,8 @@ public class HeavenTabletGuard : ModNPC
         {
             NPC.localAI[1]--;
             NPC.velocity.X = Math.Sign(target.Center.X - NPC.Center.X) * 3f;
-            if (NPC.localAI[1] % 45f == 0f)
+            bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+            if (canSeeTarget && NPC.localAI[1] % 45f == 0f)
             {
                 Vector2 bolt = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 6f;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, bolt,
@@ -101,7 +102,7 @@ public class HeavenTabletGuard : ModNPC
                     Math.Max(1, NPC.damage / 3), 1f);
                 NPC.netUpdate = true;
             }
-            if (Vector2.Distance(NPC.Center, target.Center) < 48f)
+            if (canSeeTarget && Vector2.Distance(NPC.Center, target.Center) < 48f)
             {
                 target.velocity += (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 2f;
                 NPC.localAI[1] = 0f;

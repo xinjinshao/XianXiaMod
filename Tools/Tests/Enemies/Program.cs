@@ -245,6 +245,21 @@ Console.WriteLine($"Enemy behavior assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var guard=new HeavenTabletGuard();guard.SetDefaults();for(int i=0;i<160;i++)guard.PostAI();Check(guard.NPC.localAI[1]==180&&guard.NPC.defense==82&&guard.NPC.netUpdate,"Guard begins synchronized push after 160 ticks");projectiles=Projectile.Spawns;for(int i=0;i<180;i++)guard.PostAI();Check(Projectile.Spawns==projectiles+4&&guard.NPC.defense==54&&guard.NPC.localAI[1]==0,"Push fires four pulses and restores moving defense immediately");
 guard.NPC.localAI[1]=100;guard.NPC.defense=82;Main.player[0].dead=true;guard.PostAI();Check(guard.NPC.localAI[1]==0&&guard.NPC.localAI[0]==0&&guard.NPC.defense==54,"No target clears guarded state");
+Main.player[0].dead = false;
+Main.player[0].Center = new(30, 0);
+Main.player[0].velocity = new(0, 0);
+guard.NPC.localAI[1] = 136;
+projectiles = Projectile.Spawns;
+Collision.LineBlocked = true;
+guard.PostAI();
+Check(Projectile.Spawns == projectiles && Main.player[0].velocity.X == 0 && guard.NPC.localAI[1] == 135 && guard.NPC.defense == 82,
+    "A wall blocks the guard's scheduled pulse and close push while its guarded advance continues.");
+Collision.LineBlocked = false;
+Main.player[0].Center = new(100, 0);
+guard.PostAI();
+Check(Projectile.Spawns == projectiles, "The guard does not replay a skipped pulse when sight returns.");
+for (int frame = 0; frame < 44; frame++) guard.PostAI();
+Check(Projectile.Spawns == projectiles + 1 && guard.NPC.localAI[1] == 90, "The next scheduled visible guard pulse fires.");
 Main.player[0].dead=false;Main.player[0].Center=new(30,0);guard.NPC.localAI[1]=100;Main.player[0].velocity=new(0,0);guard.PostAI();Check(guard.NPC.localAI[1]==0&&guard.NPC.defense==54&&Main.player[0].velocity.X==2,"Close contact ends push in server simulation");
 using(var stream=new MemoryStream()){guard.NPC.localAI[1]=180;guard.NPC.defense=82;guard.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;var replica=new HeavenTabletGuard();replica.ReceiveExtraAI(new BinaryReader(stream));int before=Projectile.Spawns;replica.PostAI();Check(replica.NPC.localAI[1]==180&&replica.NPC.defense==82&&Projectile.Spawns==before,"Client receives defense and cannot independently execute push");}
 Console.WriteLine($"Enemy assertions total: {checks}.");
