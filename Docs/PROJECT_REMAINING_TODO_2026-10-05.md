@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第800轮核验 R01/R16。第799轮源码与三个 Windows 原生作业均通过。六种器灵均验证同一引擎中的两个玩家可各自召唤同类器灵；第一人解除与重召期间，第二人的器灵持续可行动，增益、魔力、契约和重复召唤限制均保持独立。本轮仅记录验收，真实双客户端传输及取消操作待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476819218) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476819239)
+
 第799轮推进 R01/R16。六种器灵的原生回归增加两个玩家槽位各自付费召唤同类器灵，再解除及重召第一人的器灵。检查每人独立拥有对应增益及同类上限，第二人器灵、魔力和契约不受第一人解除影响。影响范围仅为测试，通过在同一引擎中切换本地玩家执行，不包含真实双客户端传输。57项本地工具测试和差异检查通过，新增原生断言待 Windows CI。
 
 第798轮核验 R16。第797轮源码和三个 Windows 原生作业均通过。六种器灵的单机回归确认，取消对应增益会立即停止行动，下一次 AI 更新移除旧器灵；再次召唤准确扣除魔力，只恢复一只归属正确的器灵及其增益，保留原道具。本轮仅记录验收，实际客户端增益取消和多人同步仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476300490) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476300496)
