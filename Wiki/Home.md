@@ -34,7 +34,7 @@
 
 | 阶段 | Boss | 类型 | 分段 | 召唤方式 | 主要掉落 | 详细 |
 |---|---|---|---|---|---|---|
-| Pre-Boss | [<img src="../Assets/Final/spirit_vein_wyrm/spirit_vein_wyrm__boss_head__v01.png" width="28"><br>**灵脉蠕虫**](Content/Bosses/Entries/Spirit_Vein_Wyrm.md) | 穿墙蠕虫 | head+body+tail (8-10节) | 浅层灵脉使用灵脉香 | 下品灵核、灵脉鳞片 | [Boss页](Content/Bosses/Entries/Spirit_Vein_Wyrm.md) |
+| Pre-Boss | [<img src="../Assets/Final/spirit_vein_wyrm/spirit_vein_wyrm__boss_head__v01.png" width="28"><br>**灵脉蠕虫**](Content/Bosses/Entries/Spirit_Vein_Wyrm.md) | 穿墙蠕虫 | head+body+tail (8-10节) | 任意地点使用灵脉香 | 下品灵核、灵脉鳞片 | [Boss页](Content/Bosses/Entries/Spirit_Vein_Wyrm.md) |
 | Pre-Hardmode | [<img src="../Assets/Final/garden_warden/garden_warden__boss_head__v01.png" width="28"><br>**药宗守园人**](Content/Bosses/Entries/Garden_Warden.md) | 植物型 | 单体 | 青木药园采集足够灵草 | 青木丹炉、青木根 | [Boss页](Content/Bosses/Entries/Garden_Warden.md) |
 | Pre-Hardmode | [<img src="../Assets/Final/black_furnace_iron_golem/black_furnace_iron_golem__boss_head__v01.png" width="28"><br>**玄炉铁傀**](Content/Bosses/Entries/Black_Furnace_Iron_Golem.md) | 铁傀儡型 | 单体 | 沉炉矿脉修复旧炉 | 器胚碎片、旧炼器台 | [Boss页](Content/Bosses/Entries/Black_Furnace_Iron_Golem.md) |
 | WoF 前后 | [<img src="../Assets/Final/tribulation_cloud_avatar/tribulation_cloud_avatar__boss_head__v01.png" width="28"><br>**劫云化身**](Content/Bosses/Entries/Tribulation_Cloud_Avatar.md) | 云/风暴型 | 单体 | 筑基突破触发 | 筑基印、劫云露 | [Boss页](Content/Bosses/Entries/Tribulation_Cloud_Avatar.md) |

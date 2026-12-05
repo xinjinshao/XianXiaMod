@@ -1,7 +1,7 @@
 # Boss召唤物 | [返回](../Overview.md)
 | 召唤物 | 图标 | 目标Boss | 条件 | 场地 | 配方 |
 |--------|------|----------|------|------|------|
-| 灵脉香 | <img src="../../../../Assets/Final/spirit_vein_incense/spirit_vein_incense__item_icon__v01.png" width="32"> | 灵脉蠕虫 | 启灵 | 浅层灵脉 | 灵石x8+灵胶x6@工作台 |
+| 灵脉香 | <img src="../../../../Assets/Final/spirit_vein_incense/spirit_vein_incense__item_icon__v01.png" width="32"> | 灵脉蠕虫 | 场上无同类 Boss | 任意地点 | 灵石x8+灵胶x6@工作台 |
 | 守园残钥 | <img src="../../../../Assets/Final/garden_broken_key/garden_broken_key__item_icon__v01.png" width="32"> | 守园人 | 启灵+蠕虫 | 青木药园 | 残钥+灵石x10@工作台 |
 | 旧炉火种 | <img src="../../../../Assets/Final/old_furnace_ember/old_furnace_ember__item_icon__v01.png" width="32"> | 玄炉铁傀 | 启灵+蠕虫 | 沉炉矿脉 | 火种+灵石x13@工作台 |
 | 引雷玉 | <img src="../../../../Assets/Final/thunder_calling_jade/thunder_calling_jade__item_icon__v01.png" width="32"> | 劫云化身 | 凝气+守园人 | 雷泽云层 | 引雷玉+灵石x16@工作台 |
