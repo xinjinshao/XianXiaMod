@@ -17,6 +17,9 @@ public class HeavenDaoRouteHint : ModItem
             Language.GetTextValue(nameKey), Language.GetTextValue(nameKey + "Description"));
     }
 
+    private static string CurrentRouteText(DownedBossSystem.EndgameRoute route) =>
+        Language.GetTextValue("Mods.XianXia.RouteGuide.Current", Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
     {
@@ -31,16 +34,21 @@ public class HeavenDaoRouteHint : ModItem
         if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers || Main.LocalPlayer is not { active: true } player)
             return;
 
-        string readiness = SectLedger.RouteReadiness(player).TrimStart('\n');
-        if (readiness.Length != 0)
-            tooltips.Add(new TooltipLine(Mod, "RouteReadiness", readiness));
+        var route = DownedBossSystem.ChosenRoute;
+        if (route != DownedBossSystem.EndgameRoute.None)
+            tooltips.Add(new TooltipLine(Mod, "CurrentRoute", CurrentRouteText(route)));
+        else
+        {
+            string readiness = SectLedger.RouteReadiness(player).TrimStart('\n');
+            if (readiness.Length != 0)
+                tooltips.Add(new TooltipLine(Mod, "RouteReadiness", readiness));
+        }
     }
 
     public override bool? UseItem(Player player)
     {
         if (Main.dedServ || player.whoAmI != Main.myPlayer || !player.active || player.dead) return false;
-        string current = Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
-        Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Current", current), 220, 210, 120);
+        Main.NewText(CurrentRouteText(DownedBossSystem.ChosenRoute), 220, 210, 120);
         foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
             DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
             Main.NewText(DescribeRoute(route), 220, 210, 120);

@@ -636,12 +636,13 @@ public partial class SummonAuditSystem
         ModItem routeHint = new Item(ModContent.ItemType<HeavenDaoRouteHint>()).ModItem;
         int previousLocal = Main.myPlayer;
         Player previousLocalActor = Main.player[actor.whoAmI];
-        string RouteHintReadiness()
+        string RouteHintTooltip(string tooltipName)
         {
             var tooltips = new List<TooltipLine>();
             routeHint.ModifyTooltips(tooltips);
-            return tooltips.SingleOrDefault(line => line.Name == "RouteReadiness")?.Text ?? "";
+            return tooltips.SingleOrDefault(line => line.Name == tooltipName)?.Text ?? "";
         }
+        string RouteHintReadiness() => RouteHintTooltip("RouteReadiness");
         try
         {
             Main.myPlayer = actor.whoAmI;
@@ -721,10 +722,21 @@ public partial class SummonAuditSystem
                 && SectLedger.GetNextGuidance(actor).Contains(placement)
                 && actor.inventory[0] == carriedAltar && carriedAltar.stack == 1 && state.CaptureSnapshot() == routeSnapshot,
                 "native ledger explains how to place a carried altar without spending it or changing progression");
-            unselected["chosenRoute"] = 1;
+            foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
+                DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
+            {
+                unselected["chosenRoute"] = (int)route;
+                world.LoadWorldData(unselected);
+                string routeName = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
+                check(SectLedger.RouteReadiness(actor).Length == 0 && RouteHintReadiness().Length == 0,
+                    "native guides suppress readiness once the world route is chosen");
+                check(RouteHintTooltip("CurrentRoute") == Language.GetTextValue("Mods.XianXia.RouteGuide.Current", routeName),
+                    "native route guide tooltip reads the chosen route from the current world");
+            }
+            unselected["chosenRoute"] = 0;
             world.LoadWorldData(unselected);
-            check(SectLedger.RouteReadiness(actor).Length == 0, "native ledger suppresses readiness guidance once the world route is chosen");
-            check(RouteHintReadiness().Length == 0, "native route guide tooltip suppresses readiness once a route is chosen");
+            check(RouteHintTooltip("CurrentRoute").Length == 0 && RouteHintReadiness().Length != 0,
+                "native route guide restores readiness after loading an uncommitted world");
         }
         finally
         {
