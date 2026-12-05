@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第839轮核验 R16。第838轮源码检查与三个 Windows 原生作业通过。元婴分身和归档仙魂各使用唯一空槽发射后，生成的灵弹在原生逐帧更新中实际扣除300像素外目标的生命并于命中后消失；容量及不补发回归通过。本轮仅记录验收，实机命中率和联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486417892) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486417902)
+
 第838轮推进 R16。原生容量回归在单人模式下让元婴分身和归档仙魂各使用唯一空槽生成灵弹，再逐帧更新实际生成的弹体，检查命中300像素外的目标并消耗弹体。保留方向、容量和不补发回归；影响仅限测试。内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，新增断言待 Windows CI，实战与真实联机仍待实测。
 
 第837轮核验 R16。第836轮源码检查和三个 Windows 原生作业通过。三种远程器灵在单人和多人客户端模式下、零至三个空槽时均按可用容量发射，弹道围绕目标对称，已占用弹幕不被替换，释放槽位也不触发补发。本轮仅记录验收，实机命中率和真实联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485986220) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485986201)
