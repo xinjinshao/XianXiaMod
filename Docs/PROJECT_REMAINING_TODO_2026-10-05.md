@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第728轮核验 R06/R25。第727轮源码与 Windows 原生矩阵通过。真实箱体夹具确认同坐标的独立记录不会重复分发灵石，缺右下角的金箱被跳过，抽样上限和箱内原物品保持，后段候选仍可入选。三尺寸世界的生成及重载通过。本轮仅记录验收，实际客户端开箱待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47456102911) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47456102989)
+
 第727轮推进 R06/R25。金箱补给按实际宝箱左上角坐标去重，同一位置出现两个独立箱记录时只检查首条记录。影响范围为生成时补给抽样。原生回归新增重复坐标记录与缺失右下角箱体，保留上限、后段候选和原物品校验。56项本地工具测试、内容契约及差异检查通过，新增原生用例和三尺寸生成矩阵待CI，实际客户端开箱待实测。
 
 第726轮核验 R06/R25。第725轮源码与 Windows 原生矩阵通过。小、中、大世界生成和保存重载的检查确认地下金箱坐标符合实际地表与地狱边界，含灵石箱数和灵石总量重载后保持一致。禁用生成与旧世界相邻用例通过。本轮仅记录验收，实际客户端开箱仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47455535400) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47455535544)
