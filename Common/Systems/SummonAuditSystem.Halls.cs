@@ -69,6 +69,17 @@ public partial class SummonAuditSystem
             AuditHallSupplyChest(area, check);
             halls.Halls.Clear(); halls.Halls.Add(area); var tag = new TagCompound(); halls.SaveWorldData(tag); halls.ClearWorld(); halls.LoadWorldData(tag);
             check(halls.Halls.Count == 1 && halls.Halls[0] == area, "native hall bounds persist without regenerating terrain");
+            var adjacent = new Rectangle(area.Right, area.Y, area.Width, area.Height);
+            halls.Halls.Add(area);
+            halls.Halls.Add(new Rectangle(area.X + 1, area.Y, area.Width, area.Height));
+            halls.Halls.Add(new Rectangle(-1, area.Y, area.Width, area.Height));
+            halls.Halls.Add(adjacent);
+            halls.Halls.Add(new Rectangle(adjacent.Right, area.Y, area.Width, area.Height));
+            var mixedTag = new TagCompound();
+            halls.SaveWorldData(mixedTag);
+            halls.LoadWorldData(mixedTag);
+            check(halls.Halls.Count == 2 && halls.Halls[0] == area && halls.Halls[1] == adjacent,
+                "native hall load skips duplicate, overlapping and out-of-bounds records before applying capacity");
             check(Main.tile[area.X + 10,floor - 3].TileType == ModContent.TileType<SwordTabletTile>(), "native hall loading preserves existing decorations");
         } finally {
             foreach (var cell in saved) {

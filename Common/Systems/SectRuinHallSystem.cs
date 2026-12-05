@@ -24,7 +24,7 @@ public class SectRuinHallSystem : ModSystem
             var area = new Rectangle(entry.GetInt("x"), entry.GetInt("y"), Width, Height);
             if (Halls.Count < 2 && WorldGen.InWorld(area.X, area.Y, 10)
                 && area.X <= Main.maxTilesX - Width - 10 && area.Y <= Main.maxTilesY - Height - 10
-                && !Halls.Contains(area)) Halls.Add(area);
+                && !Halls.Exists(existing => existing.Intersects(area))) Halls.Add(area);
         }
     }
     internal List<Rectangle> Generate(List<Rectangle> regions)
