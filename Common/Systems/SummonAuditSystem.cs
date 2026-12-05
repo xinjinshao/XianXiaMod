@@ -616,6 +616,49 @@ public partial class SummonAuditSystem : ModSystem
                 int rewardWormIndex=NPC.NewNPC(new EntitySource_Misc("XianXiaWormRewardAudit"),x,y+48,rewardWormTypes.Item1);Check(rewardWormIndex>=0&&rewardWormIndex<Main.maxNPCs,"registered reward-test worm head created");NPC rewardWormHead=Main.npc[rewardWormIndex];owned.Add(rewardWormHead);rewardWormHead.target=0;var beforeRewardWorm=Main.npc.Where(npc=>npc.active).ToHashSet();
                 try{Check(SegmentedWormAI.TrySpawnChain(rewardWormHead,rewardWormTypes.Item2,rewardWormTypes.Item3,2),"registered reward-test worm chain created");}finally{owned.AddRange(Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)&&!owned.Contains(npc)));}
                 NPC[] rewardSegments=Main.npc.Where(npc=>npc.active&&!beforeRewardWorm.Contains(npc)).ToArray();Check(rewardSegments.Length==3&&rewardWormHead.ModNPC.PreKill()&&rewardSegments.All(npc=>!npc.ModNPC.PreKill()),"registered worm reward path belongs only to head");
+                if (rewardWormTypes.Item1 == ModContent.NPCType<ThunderMarshJiao>())
+                {
+                    NPC volleyTail = rewardSegments.Single(segment => segment.type == rewardWormTypes.Item3);
+                    Player previousVolleyGuest = Main.player[1];
+                    int previousVolleyLife = rewardWormHead.life;
+                    var previousTailBolts = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+                    int tailBoltType = ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>();
+                    Projectile[] TailBolts() => Main.projectile
+                        .Where(projectile => projectile.active && projectile.type == tailBoltType && !previousTailBolts.Contains(projectile)).ToArray();
+                    Player NewVolleyGuest()
+                    {
+                        var guest = new Player { whoAmI = 1, active = true, statLife = 100 };
+                        guest.Center = rewardWormHead.Center + new Vector2(160, 0);
+                        return guest;
+                    }
+                    try
+                    {
+                        rewardWormHead.life = rewardWormHead.lifeMax / 4;
+                        volleyTail.ModNPC.AI();
+                        volleyTail.localAI[0] = 119;
+                        Main.player[1] = NewVolleyGuest();
+                        rewardWormHead.target = 1;
+                        volleyTail.ModNPC.AI();
+                        Check(volleyTail.localAI[0] == 1 && TailBolts().Length == 0, "native jiao tail does not spend the old windup on a different target");
+                        volleyTail.localAI[0] = 119;
+                        Main.player[1] = NewVolleyGuest();
+                        volleyTail.ModNPC.AI();
+                        Check(volleyTail.localAI[0] == 1 && TailBolts().Length == 0, "native jiao tail resets windup when the same player slot is replaced");
+                        for (int frame = 1; frame < 119; frame++) volleyTail.ModNPC.AI();
+                        Check(volleyTail.localAI[0] == 119 && TailBolts().Length == 0, "native jiao replacement target receives the full windup");
+                        volleyTail.ModNPC.AI();
+                        Projectile[] tailBolts = TailBolts();
+                        Check(volleyTail.localAI[0] == 0 && tailBolts.Length == 1 && tailBolts[0].velocity.X > 0,
+                            "native jiao tail fires exactly one aimed bolt on frame 120");
+                    }
+                    finally
+                    {
+                        Main.player[1] = previousVolleyGuest;
+                        rewardWormHead.target = 0;
+                        rewardWormHead.life = previousVolleyLife;
+                        foreach (Projectile bolt in TailBolts()) { ownedProjectiles.Add(bolt); bolt.active = false; }
+                    }
+                }
                 NPC sharedHitSegment=rewardSegments[0];Check(sharedHitSegment.ModNPC.CanBeHitByItem(Main.player[0],new Item())==null,"registered valid segment accepts shared-health attacks");int beforeSharedHeadLife=rewardWormHead.life;Main.player[0].ApplyDamageToNPC(sharedHitSegment,100,0,1,false,DamageClass.Generic);Check(rewardWormHead.active&&rewardWormHead.life<beforeSharedHeadLife,"registered native player strike through segment damages living head");
                 int previousWormHitMode = Main.netMode, previousWormHitPlayer = Main.myPlayer;
                 var previousWormHitText = Main.combatText;

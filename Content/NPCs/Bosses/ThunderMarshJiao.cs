@@ -218,6 +218,8 @@ public class ThunderMarshJiaoBody : global::XianXia.Common.NPCs.LinkedWormNPC
 
 public class ThunderMarshJiaoTail : global::XianXia.Common.NPCs.LinkedWormNPC
 {
+    private Player volleyTarget;
+
     public override void SetStaticDefaults() => Main.npcFrameCount[Type] = 1;
 
     public override void SetDefaults()
@@ -240,29 +242,22 @@ public class ThunderMarshJiaoTail : global::XianXia.Common.NPCs.LinkedWormNPC
     public override void AI()
     {
         SegmentedWormAI.FollowPreviousSegment(NPC, ThunderMarshJiao.SegmentSpacing, 0.1f, 0.08f, 0.2f, ModContent.NPCType<ThunderMarshJiao>());
-        if (!SegmentedWormAI.HasValidLinks(NPC, out _)) { NPC.localAI[0] = 0f; return; }
-        int headIndex = (int)NPC.ai[1];
-        if (headIndex < 0 || headIndex >= Main.maxNPCs)
+        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (!SegmentedWormAI.HasValidLinks(NPC, out NPC head) || !BossTargeting.HasLivingTarget(head)
+            || head.ai[1] < 0f || head.life >= (int)(head.lifeMax * 0.35f))
         {
-            return;
-        }
-
-        NPC head = Main.npc[headIndex];
-        if (!BossTargeting.HasLivingTarget(head)) {
-            NPC.damage = 0;
             NPC.localAI[0] = 0f;
+            volleyTarget = null;
             return;
         }
-        if (head.ai[1] < 0f) { NPC.localAI[0] = 0f; return; }
-        bool brokenHorn = head.life < (int)(head.lifeMax * 0.35f);
-        NPC.localAI[0]++;
-        if (!brokenHorn || Main.netMode == NetmodeID.MultiplayerClient || NPC.localAI[0] < 120f)
-        {
-            return;
-        }
-
-        NPC.localAI[0] = 0f;
         Player target = Main.player[head.target];
+        if (target != volleyTarget)
+        {
+            volleyTarget = target;
+            NPC.localAI[0] = 0f;
+        }
+        if (++NPC.localAI[0] < 120f) return;
+        NPC.localAI[0] = 0f;
         Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 8f;
         Projectile.NewProjectile(
             NPC.GetSource_FromAI(),
