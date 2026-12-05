@@ -108,6 +108,17 @@ public partial class SummonAuditSystem
             check(SectRuinPathSystem.HasOpenExit(system.Paths[0],hall), "native saved connector retains its open natural cave exit");
             Tile changed = Main.tile[path.X + 1,path.Y + 2]; changed.HasTile = true;
             system.LoadWorldData(tag); check(changed.HasTile, "native connector loading does not repair or excavate player changes");
+            var overlapping = new Rectangle(path.X + 1, path.Y, path.Width, path.Height);
+            var adjacent = new Rectangle(path.Right, path.Y, path.Width, path.Height);
+            system.Paths.Add(path);
+            system.Paths.Add(overlapping);
+            system.Paths.Add(adjacent);
+            var mixedTag = new TagCompound();
+            system.SaveWorldData(mixedTag);
+            system.LoadWorldData(mixedTag);
+            check(system.Paths.Count == 2 && system.Paths[0] == path && system.Paths[1] == adjacent,
+                "native connector load skips duplicate and overlapping records without consuming capacity for a non-overlapping record");
+            check(changed.HasTile, "native connector load filtering leaves edited terrain untouched");
             Reset(); Cavity(-1,10,16,10); Cavity(1,6,16,10); Main.tile[hall.Right,floor - 3].TileType = TileID.Containers;
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out path) && path.Right == hall.Left && path.Width == 9
                 && Main.tile[hall.Right,floor - 3].TileType == TileID.Containers, "native blocked short approach falls back to safe other-side cave without touching object");

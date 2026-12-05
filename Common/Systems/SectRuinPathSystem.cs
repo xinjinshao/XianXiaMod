@@ -22,7 +22,8 @@ public class SectRuinPathSystem : ModSystem
         foreach (var entry in tag.GetList<TagCompound>("sectRuinPaths")) {
             var path = new Rectangle(entry.GetInt("x"), entry.GetInt("y"), entry.GetInt("width"), Height);
             if (Paths.Count < 2 && path.Width >= 5 && path.Width <= Limit && WorldGen.InWorld(path.X,path.Y,12)
-                && path.X <= Main.maxTilesX - path.Width - 12 && path.Y <= Main.maxTilesY - Height - 12 && !Paths.Contains(path)) Paths.Add(path);
+                && path.X <= Main.maxTilesX - path.Width - 12 && path.Y <= Main.maxTilesY - Height - 12
+                && !Paths.Exists(other => other.Intersects(path))) Paths.Add(path);
         }
     }
     internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)
