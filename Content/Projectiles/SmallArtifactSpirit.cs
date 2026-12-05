@@ -88,7 +88,7 @@ public class SmallArtifactSpirit : ModProjectile
         if (cancelled || !ValidAttackState || Projectile.width != 24 || Projectile.height != 24 || Projectile.timeLeft <= 0 || Projectile.timeLeft > 180
             || !Finite(Projectile.Center) || !Finite(Projectile.velocity) || !float.IsFinite(Projectile.rotation)) { Cancel(); return; }
         if (!TryOwner(out Player owner)) { Projectile.friendly = false; if (Main.netMode != NetmodeID.MultiplayerClient) Cancel(); return; }
-        if (owner.HasBuff(SpiritBuff)) Projectile.timeLeft = 2;
+        if (owner.HasBuff(SpiritBuff)) Projectile.timeLeft = 3;
         else { Projectile.friendly = false; if (Main.myPlayer == Projectile.owner) Cancel(); return; }
         Vector2 idle = owner.Center + new Vector2(-40 * owner.direction,-48);
         if (Vector2.DistanceSquared(Projectile.Center,owner.Center) > 1600*1600 && Main.myPlayer == Projectile.owner) {

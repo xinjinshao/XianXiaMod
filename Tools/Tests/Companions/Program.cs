@@ -223,7 +223,7 @@ Console.WriteLine($"Including spirit owner sessions: {assertions} assertions; na
 
 foreach(int mode in new[]{1,2}) {
  Setup();Game.netMode=mode;Game.myPlayer=mode==2?255:1;var lateSpirit=new StarAbyssSpirit();lateSpirit.SetDefaults();lateSpirit.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.player[0].Buff=false;lateSpirit.AI();
- Check(lateSpirit.Projectile.active&&!lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==180,"Observer/server missing first buff waits harmlessly without latching cancellation");Game.player[0].Buff=true;lateSpirit.AI();Check(lateSpirit.Projectile.active&&lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==2,"Late buff resumes same-session spirit on server and observer");
+ Check(lateSpirit.Projectile.active&&!lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==180,"Observer/server missing first buff waits harmlessly without latching cancellation");Game.player[0].Buff=true;lateSpirit.AI();Check(lateSpirit.Projectile.active&&lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==3,"Late buff resumes same-session spirit on server and observer");
 }
 Console.WriteLine($"Including delayed spirit buffs: {assertions} assertions.");
 

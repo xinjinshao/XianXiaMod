@@ -76,7 +76,7 @@ public partial class SummonAuditSystem {
                 int slot = Projectile.NewProjectile(actor.GetSource_FromThis(),actor.Center + new Vector2(100,0),Vector2.Zero,entry.Item1,60,1,0);
                 check(slot >= 0 && slot < Main.maxProjectiles,"native registered spirit creation succeeds"); var p = Main.projectile[slot]; var logic = (SmallArtifactSpirit)p.ModProjectile;
                 check(logic.CanAct && p.DamageType == DamageClass.Summon,"native fresh spirit binds owner and retains summon class");
-                logic.AI(); check(p.active && p.timeLeft == 2,"native healthy spirit buff renews two-frame lease");
+                logic.AI(); check(p.active && p.timeLeft == 3,"native healthy spirit buff renews the three-frame lifetime");
                 p.ai[0] = 89; p.ai[1] = 18;
                 switch(lifecycle) {
                     case 0: state.ResetNetworkSession(); check(state.TryInitializeNetwork(snapshot),"native spirit same-object reconnect imports session"); break;
