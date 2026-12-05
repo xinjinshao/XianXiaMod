@@ -59,15 +59,27 @@ public partial class SummonAuditSystem
                 check(!npc.playerInteraction[0] && !npc.playerInteraction[1],
                     "native bag fixture starts without recorded participants: " + name);
                 for (int peer = 0; peer < 2; peer++) {
+                    Main.netMode = NetmodeID.MultiplayerClient;
                     Main.myPlayer = peer;
+                    var outgoing = new AuditOutputSocket(true);
+                    Netplay.Connection = new RemoteServer { Socket = outgoing };
+                    NetMessage.SendStrikeNPC(npc, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
+                    var hits = outgoing.Sent.Where(packet => packet.Length >= 3 && packet[2] == MessageID.DamageNPC).ToArray();
+                    check(hits.Length == 1, "native client sends one nonlethal boss hit: " + name);
+
+                    Main.netMode = NetmodeID.Server;
+                    Main.myPlayer = Main.maxPlayers;
                     int beforeHit = npc.life;
-                    Main.player[peer].ApplyDamageToNPC(npc, 10, 0f, 1, false, DamageClass.Generic);
+                    byte[] payload = hits[0][2..];
+                    using var reader = new BinaryReader(new MemoryStream(payload));
+                    var buffer = new MessageBuffer { whoAmI = peer, readBuffer = payload, reader = reader };
+                    buffer.GetData(0, payload.Length, out int kind);
+                    check(kind == MessageID.DamageNPC, "official server decoder reads the participant hit: " + name);
                     check(npc.active && npc.life < beforeHit && npc.playerInteraction[peer],
                         $"native nonlethal player hit records boss participation: {name}/{gameMode}/{peer}");
                     if (peer == 0) check(!npc.playerInteraction[1],
                         "native first hit does not grant participation to the second player: " + name);
                 }
-                Main.myPlayer = Main.maxPlayers;
                 foreach (var output in outputs) output.Sent.Clear();
                 world.LoadWorldData(worldProgress);
                 DownedBossSystem.DownedBosses.Remove(progression);
