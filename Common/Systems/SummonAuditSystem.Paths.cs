@@ -86,6 +86,16 @@ public partial class SummonAuditSystem
             check(geometry, "native connector has flat floor roof and five clear interior rows");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed right connector still reaches an existing cave outside its footprint");
             check(SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native right connector has a clear dry hall doorway");
+            check(WorldGenerationAccess.HasPathClearance(path), "native right connector passes a full player-sized sweep");
+            Tile pathObstacle = Main.tile[path.Center.X, path.Bottom - 2];
+            AuditTileSnapshot savedPathObstacle = AuditTileSnapshot.Capture(pathObstacle);
+            try
+            {
+                pathObstacle.TileType = TileID.Stone;
+                pathObstacle.HasTile = true;
+                check(!WorldGenerationAccess.HasPathClearance(path), "native full path sweep detects a middle obstruction");
+            }
+            finally { savedPathObstacle.Restore(pathObstacle); }
             Tile doorway = Main.tile[hall.Right - 2,floor - 5];
             doorway.HasTile = true;
             try { check(!SectRuinPathSystem.HasOpenHallEntrance(path,hall) && SectRuinPathSystem.HasOpenExit(path,hall),

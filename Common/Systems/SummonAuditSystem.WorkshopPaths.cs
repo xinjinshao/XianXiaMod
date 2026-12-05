@@ -33,6 +33,7 @@ public partial class SummonAuditSystem {
             bool shape=true;for(int x=path.Left;x<path.Right;x++)for(int y=path.Top;y<path.Bottom;y++){Tile t=Main.tile[x,y];bool shell=y==path.Top||y==path.Bottom-1;shape&=t.HasTile==shell&&(!shell||(t.TileType==ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()&&t.Slope==SlopeType.Solid&&!t.IsHalfBlock));}
             check(shape&&FurnaceWorkshopPathSystem.HasOpenExit(path,room),"native path has four-cell walk space and real cave remains connected outside tunnel");
             check(FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room),"native workshop path retains an open dry inner doorway");
+            check(WorldGenerationAccess.HasPathClearance(path), "native workshop path passes a full player-sized sweep");
             Tile doorway = Main.tile[room.Right - 2,floor - 4];
             doorway.HasTile = true;
             try { check(!FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room) && FurnaceWorkshopPathSystem.HasOpenExit(path,room),

@@ -9,6 +9,7 @@ EXPECTED = {"SwordTabletTile": (3, 4), "SingingThunderStoneTile": (2, 3),
 
 APPROACH_FIELDS = ("LeftApproachOpen", "RightApproachOpen")
 APPROACH_STRUCTURES = {"SectRuinHalls", "FurnaceWorkshops", "ShallowSpiritChambers"}
+PATH_STRUCTURES = {"SectRuinPaths", "FurnaceWorkshopPaths"}
 SWEEP_FIELDS = ("LeftSweepClear", "RightSweepClear")
 
 
@@ -176,6 +177,8 @@ def verify_all_structures(report, *, require_approaches=False):
         assert isinstance(entries, list) and len(entries) <= limit, f"Missing or excessive registry: {name}"
         counts[name] = len(entries)
         for entry in entries:
+            if name in PATH_STRUCTURES and (require_approaches or "PathSweepClear" in entry):
+                assert type(entry.get("PathSweepClear")) is bool, f"Invalid or missing connector sweep: {entry}"
             if require_approaches and name in APPROACH_STRUCTURES:
                 verify_approaches(entry, required=True)
                 verify_sweeps(entry, required=True)

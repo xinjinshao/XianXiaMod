@@ -140,12 +140,16 @@ class AuditWaitTests(unittest.TestCase):
         self.assertEqual(runner.validate_generated_world(active_report, 2, ("GreenwoodGardens",))["GreenwoodGardens"], 1)
         runner.validate_reload(active_report, active_report, 2)
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
-                    Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
+                    Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True, PathSweepClear=True)
         hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,
                     EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True,
                     LeftApproachOpen=True, RightApproachOpen=True, LeftSweepClear=False, RightSweepClear=False)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Invalid or missing connector sweep"):
+            runner.validate_generated_world(dict(positive, SectRuinPaths=[dict(path, PathSweepClear=1)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):
+            runner.validate_reload(positive, dict(positive, SectRuinPaths=[dict(path, PathSweepClear=False)]), 2)
         from verify_saved_world_audit import verify_all_structures
         old_hall = {key: value for key, value in hall.items()
                     if key not in ("LeftApproachOpen", "RightApproachOpen", "LeftSweepClear", "RightSweepClear")}
