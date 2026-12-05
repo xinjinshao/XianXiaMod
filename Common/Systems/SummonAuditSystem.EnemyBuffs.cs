@@ -159,6 +159,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<StarEclipsedCultivator>(), windup: 135);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<MoonboneCultivator>(), windup: 70);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<HeavenTabletGuard>(), windup: 160);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -215,6 +217,7 @@ public partial class SummonAuditSystem
         NPC enemy = Main.npc[slot];
         owned.Add(enemy);
         Vector2 previousCenter = actor.Center;
+        Vector2 previousVelocity = actor.velocity;
         actor.Center = enemy.Center + new Vector2(160, 0);
         enemy.target = actor.whoAmI;
         int boltType = ModContent.ProjectileType<BossSpiritBoltProjectile>();
@@ -235,8 +238,46 @@ public partial class SummonAuditSystem
                 tile.HasTile = true;
             }
         }
+        void RestoreWall()
+        {
+            for (int i = 0; i < wall.Length; i++) wall[i].Restore(Main.tile[wallX, wallY + i]);
+        }
         try
         {
+            if (enemy.ModNPC is HeavenTabletGuard)
+            {
+                Vector2 originalGuardCenter = enemy.Center;
+                try
+                {
+                    PlaceWall();
+                    enemy.Center = new Vector2(wallX * 16 - 24, enemy.Center.Y);
+                    actor.Center = enemy.Center + new Vector2(47, 0);
+                    enemy.localAI[1] = 136;
+                    enemy.ModNPC.PostAI();
+                    check(NewBolts().Length == 0 && enemy.localAI[1] == 135 && enemy.defense == 82
+                        && actor.velocity == previousVelocity,
+                        "native stone wall blocks both a scheduled guard pulse and an in-range shove");
+                }
+                finally
+                {
+                    RestoreWall();
+                    enemy.Center = originalGuardCenter;
+                }
+                actor.Center = enemy.Center + new Vector2(160, 0);
+                for (int frame = 0; frame < 44; frame++) enemy.ModNPC.PostAI();
+                check(NewBolts().Length == 0 && enemy.localAI[1] == 91,
+                    "native guard does not replay the skipped pulse before the next scheduled frame");
+                enemy.ModNPC.PostAI();
+                Projectile[] guardBolts = NewBolts();
+                check(guardBolts.Length == 1 && guardBolts[0].hostile && enemy.localAI[1] == 90,
+                    "native guard fires one pulse on the next visible scheduled frame");
+                actor.Center = enemy.Center + new Vector2(47, 0);
+                enemy.ModNPC.PostAI();
+                check(Vector2.DistanceSquared(actor.velocity, previousVelocity + new Vector2(2, 0)) < 0.000001f
+                    && enemy.localAI[1] == 0,
+                    "native guard shoves a visible player in range and exits the advance");
+                return;
+            }
             bool attacksWithDash = enemy.ModNPC is MoonboneCultivator;
             if (enemy.ModNPC is StarEclipsedCultivator)
             {
@@ -271,7 +312,7 @@ public partial class SummonAuditSystem
             }
             finally
             {
-                for (int i = 0; i < wall.Length; i++) wall[i].Restore(Main.tile[wallX, wallY + i]);
+                RestoreWall();
             }
             for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
             check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 0,
@@ -291,6 +332,7 @@ public partial class SummonAuditSystem
             }
             enemy.active = false;
             actor.Center = previousCenter;
+            actor.velocity = previousVelocity;
         }
     }
 
