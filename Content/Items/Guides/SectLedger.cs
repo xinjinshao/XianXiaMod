@@ -108,7 +108,8 @@ public class SectLedger : ModItem
             CultivationStage.QiAwakening => FirstTalismanPreparation(player),
             CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _) + EarlyPillPreparation(player, target, item),
             CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _) + EarlyPillPreparation(player, target, item),
-            _ => ""
+            _ => CarriedCount(player, item, 1) > 0
+                ? "\n" + Guidance("CarriedBreakthroughItem").Format(Lang.GetItemNameValue(item)) : ""
         });
     }
 
@@ -132,7 +133,7 @@ public class SectLedger : ModItem
     {
         string name = Lang.GetItemNameValue(pill);
         if (CarriedCount(player, pill, 1) > 0)
-            return "\n" + Guidance("CarriedPill").Format(name);
+            return "\n" + Guidance("CarriedBreakthroughItem").Format(name);
 
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";

@@ -15,7 +15,7 @@ Mods: {
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
 					PillMaterials: "制作一枚{0}的背包材料：{1}。"
 					PillAlternativeMaterials: "灵核替代配方的背包材料：{0}。"
-					CarriedPill: "背包中已有{0}。满足突破条件后即可使用。"
+					CarriedBreakthroughItem: "背包中已有{0}。满足突破条件后即可使用。"
 					SpiritVeinWyrm: 在浅层灵脉击败敌怪，收集制作灵脉香的材料。可在任意地点使用灵脉香召唤{0}。
 					Foundation: 经脉已开，但根基未稳：炼制进阶丹药，突破至筑基。
 					GardenWarden: 在青木药园使用[i:XianXia/SummonGardenBrokenKey]，挑战{0}。

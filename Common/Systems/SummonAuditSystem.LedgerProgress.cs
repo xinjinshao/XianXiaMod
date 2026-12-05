@@ -16,6 +16,7 @@ using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
@@ -239,6 +240,7 @@ public partial class SummonAuditSystem
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
+                AuditCarriedLateBreakthroughItems(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
@@ -310,9 +312,35 @@ public partial class SummonAuditSystem
         int pill = ModContent.ItemType<FoundationPill>();
         actor.inventory[4] = new Item(pill);
         string carried = SectLedger.GetPreparation(actor);
-        check(carried.Contains(ledger.GetLocalization("Guidance.CarriedPill").Format(Lang.GetItemNameValue(pill)))
+        check(carried.Contains(ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill)))
             && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
             "native preparation prioritizes a carried pill without consuming it or updating progression");
+    }
+
+    private static void AuditCarriedLateBreakthroughItems(Action<bool, string> check, SectLedger ledger)
+    {
+        var actor = new Player();
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        foreach (var (stage, itemType) in new[]
+        {
+            (CultivationStage.Foundation, ModContent.ItemType<StarEclipseCrystal>()),
+            (CultivationStage.GoldenCore, ModContent.ItemType<OldHeavenDaoScroll>()),
+            (CultivationStage.NascentSoul, ModContent.ItemType<HeavenDaoFragment>()),
+            (CultivationStage.SpiritSevering, ModContent.ItemType<Moonbone>()),
+            (CultivationStage.Tribulation, ModContent.ItemType<DaoSeveringDust>())
+        })
+        {
+            state.cultivationStage = stage;
+            var before = state.CaptureSnapshot();
+            actor.inventory[0] = new Item();
+            actor.inventory[58] = new Item(itemType);
+            string baseline = SectLedger.GetPreparation(actor);
+            actor.inventory[0] = new Item(itemType);
+            string expected = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(itemType));
+            check(SectLedger.GetPreparation(actor) == baseline + "\n" + expected && !baseline.Contains(expected)
+                && state.CaptureSnapshot() == before && actor.inventory[0].stack == 1,
+                "native later breakthrough guidance appends carried item usage while retaining all requirement and source text");
+        }
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)
