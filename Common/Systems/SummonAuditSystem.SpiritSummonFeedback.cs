@@ -138,6 +138,24 @@ public partial class SummonAuditSystem
                     byte[] spawnPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncProjectile)[2..];
                     byte[] buffPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.PlayerBuffs)[2..];
                     byte[] killPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile)[2..];
+                    byte[] dashPayload = null;
+                    byte[] recallPayload = null;
+                    Vector2 recallCenter = actor.Center + new Vector2(-40 * actor.direction, -48);
+                    if (replacement.ModProjectile is CelestialPuppetSpirit puppet)
+                    {
+                        replacement.Center = actor.Center + new Vector2(1601, 0);
+                        replacement.ai[1] = 10;
+                        output.Sent.Clear();
+                        NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, replacement.whoAmI);
+                        dashPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncProjectile)[2..];
+                        replacement.netUpdate = false;
+                        puppet.AI();
+                        check(replacement.Center == recallCenter && replacement.netUpdate && replacement.ai[1] == 0,
+                            "native owner recall requests synchronization with the dash cleared");
+                        output.Sent.Clear();
+                        NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, replacement.whoAmI);
+                        recallPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncProjectile)[2..];
+                    }
                     Main.netMode = NetmodeID.SinglePlayer;
                     actor.ClearBuff(item.buffType);
                     Main.netMode = NetmodeID.MultiplayerClient;
@@ -170,6 +188,16 @@ public partial class SummonAuditSystem
                     check(Decode(buffPayload) == MessageID.PlayerBuffs && actor.HasBuff(item.buffType)
                         && receivedSpirit.CanAct && second.HasBuff(secondItem.buffType),
                         "native delayed buff sync activates the existing companion without replacing it");
+                    if (dashPayload != null)
+                    {
+                        check(Decode(dashPayload) == MessageID.SyncProjectile && replacement.ai[1] == 10
+                            && receivedSpirit.CanDamage() == null,
+                            "native observer accepts a dash update for the existing puppet");
+                        check(Decode(recallPayload) == MessageID.SyncProjectile && replacement.Center == recallCenter
+                            && replacement.identity == identity && replacement.ai[1] == 0
+                            && receivedSpirit.CanDamage() is false && secondShot.active && secondSpirit.CanAct,
+                            "native observer clears dash damage immediately on recall without affecting the other owner");
+                    }
                     check(Decode(clearBuffPayload) == MessageID.PlayerBuffs && !actor.HasBuff(item.buffType)
                         && !receivedSpirit.CanAct && secondSpirit.CanAct,
                         "native buff removal sync suppresses only the correct owner's companion before destruction");
