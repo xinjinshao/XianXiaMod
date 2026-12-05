@@ -97,20 +97,26 @@ internal static class SegmentedWormAI
     public static bool HasValidLinks(NPC segment, out NPC head)
     {
         head = null;
-        if (!segment.active || segment.life <= 0 || segment.ModNPC is not LinkedWormNPC link
-            || !Index(segment.ai[0], out int previousIndex) || !Index(segment.ai[1], out int headIndex)
-            || previousIndex == segment.whoAmI || headIndex == segment.whoAmI
-            || segment.realLife != headIndex || !Finite(segment)) return false;
-        NPC previous = Main.npc[previousIndex], candidate = Main.npc[headIndex];
-        if (candidate == null || previous == null || !candidate.active || candidate.life <= 0
-            || !previous.active || previous.life <= 0 || !Finite(candidate) || !Finite(previous)
-            || !float.IsFinite(Vector2.DistanceSquared(segment.Center, previous.Center))
-            || candidate.ModNPC is not LinkedWormNPC headLink || !headLink.IsWormHead
-            || previous.ModNPC is not LinkedWormNPC previousLink
-            || link.Instance <= 0 || link.HeadInstance <= 0 || link.PreviousInstance <= 0
-            || headLink.Instance != link.HeadInstance || previousLink.Instance != link.PreviousInstance
-            || (previousIndex != headIndex && (previous.realLife != headIndex
-                || previousLink.HeadInstance != link.HeadInstance))) return false;
+        if (!Index(segment.ai[1], out int headIndex) || !Index(segment.ai[2], out int order)
+            || order == 0 || headIndex == segment.whoAmI) return false;
+        NPC candidate = Main.npc[headIndex];
+        if (candidate == null || !candidate.active || candidate.life <= 0 || !Finite(candidate)
+            || candidate.ModNPC is not LinkedWormNPC headLink || !headLink.IsWormHead) return false;
+        long headInstance = headLink.Instance;
+        for (NPC current = segment; order > 0; order--)
+        {
+            if (!current.active || current.life <= 0 || !Finite(current)
+                || current.realLife != headIndex || current.ai[1] != headIndex || current.ai[2] != order
+                || current.ModNPC is not LinkedWormNPC link || link.IsWormHead || link.Instance <= 0
+                || headInstance <= 0 || link.HeadInstance != headInstance || link.PreviousInstance <= 0
+                || !Index(current.ai[0], out int previousIndex) || previousIndex == current.whoAmI
+                || (previousIndex == headIndex) != (order == 1)) return false;
+            NPC previous = Main.npc[previousIndex];
+            if (previous == null || previous.ModNPC is not LinkedWormNPC previousLink
+                || previousLink.Instance != link.PreviousInstance
+                || !float.IsFinite(Vector2.DistanceSquared(current.Center, previous.Center))) return false;
+            current = previous;
+        }
         head = candidate;
         return true;
     }

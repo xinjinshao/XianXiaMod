@@ -49,4 +49,21 @@ foreach(int mode in new[]{0,1,2})foreach(bool replaceSource in new[]{false,true}
  if(replaceSource){var reusedHead=new NPC{active=true,life=100,whoAmI=0,type=head.type};reusedHead.ModNPC=new TestHead{NPC=reusedHead};Main.npc[0]=reusedHead;}else head.active=false;
  Check(body.ModNPC.CanBeHitByItem(Main.player[0],new Item())==false&&body.ModNPC.CanBeHitByProjectile(new Projectile())==false,"invalid/reused parent segment rejects incoming hits before AI");
 }
+foreach (int mode in new[] { 0, NetmodeID.MultiplayerClient, NetmodeID.Server })
+{
+    head = Setup();
+    Check(SegmentedWormAI.TrySpawnChain(head, 11, 12, 3), "Four-segment chain is available for ancestor loss");
+    NPC tail = Main.npc[4];
+    Main.netMode = mode;
+    int cooldown = 0;
+    Check(tail.ModNPC.CanHitPlayer(Main.player[0], ref cooldown), "Complete chain allows tail contact");
+    Main.npc[1].active = false;
+    Check(!tail.ModNPC.CanHitPlayer(Main.player[0], ref cooldown)
+        && tail.ModNPC.CanBeHitByProjectile(new Projectile()) == false,
+        "Tail loses contact and shared-health hit eligibility before its immediate parent updates");
+    SegmentedWormAI.FollowPreviousSegment(tail, 16, 0, 0, 0, 10);
+    Check(tail.active == (mode == NetmodeID.MultiplayerClient) && tail.damage == 0
+        && NetMessage.Calls == (mode == NetmodeID.Server ? 1 : 0),
+        "Detached tail is harmless on clients and removed immediately by authority");
+}
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");
