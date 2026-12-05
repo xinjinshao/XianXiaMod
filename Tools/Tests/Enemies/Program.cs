@@ -368,7 +368,20 @@ Console.WriteLine($"Enemy assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var iron=new IronShardSpirit();iron.SetDefaults();iron.NPC.type=10;Main.npc=[iron.NPC];for(int i=0;i<74;i++)iron.PostAI();Check(iron.NPC.localAI[0]==74&&iron.NPC.velocity.X==0,"Iron spirit waits 75 ticks");iron.PostAI();Check(iron.NPC.velocity.X==11&&iron.NPC.netUpdate,"Solo iron dash has base speed and sync");
 Main.npc=[iron.NPC,new NPC{whoAmI=1,type=10,Center=new(100,0)},new NPC{whoAmI=2,type=99},new NPC{whoAmI=3,type=10,Center=new(200,0)},new NPC{whoAmI=4,type=10,active=false}];iron.NPC.localAI[0]=74;iron.PostAI();Check(iron.NPC.velocity.X==13.75f,"Only nearby active same-type neighbor contributes");
-Main.npc=Enumerable.Range(1,20).Select(i=>new NPC{whoAmI=i,type=10}).ToArray();iron.NPC.localAI[0]=74;iron.PostAI();Check(iron.NPC.velocity.X==22,"Dense swarm speed caps at double base");
+Main.npc = Enumerable.Range(1, 20).Select(i => new NPC { whoAmI = i, type = 10 }).ToArray();
+iron.NPC.localAI[0] = 74;
+iron.NPC.netUpdate = false;
+Collision.LineBlocked = true;
+iron.PostAI();
+Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 13.75f && !iron.NPC.netUpdate,
+    "Even a dense swarm cannot trigger a prepared iron spirit dash through a wall.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 74; frame++) iron.PostAI();
+Check(iron.NPC.localAI[0] == 74 && iron.NPC.velocity.X == 13.75f && !iron.NPC.netUpdate,
+    "The iron spirit needs a full fresh windup when sight returns.");
+iron.PostAI();
+Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 22 && iron.NPC.netUpdate,
+    "The visible dense swarm dashes at the capped speed on frame 75.");
 Main.netMode=NetmodeID.MultiplayerClient;iron.NPC.localAI[0]=74;iron.NPC.velocity=new(5,0);iron.NPC.netUpdate=false;iron.PostAI();Check(iron.NPC.localAI[0]==74&&iron.NPC.velocity.X==5&&!iron.NPC.netUpdate&&Math.Abs(iron.NPC.rotation-0.2f)<0.0001f,"Client updates rotation without independently dashing");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=true;iron.PostAI();Check(iron.NPC.localAI[0]==0,"No target clears iron attack timer");
 Console.WriteLine($"Enemy regression count now: {checks}.");

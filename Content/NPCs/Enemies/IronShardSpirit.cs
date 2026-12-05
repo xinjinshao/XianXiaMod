@@ -87,7 +87,8 @@ public partial class IronShardSpirit : ModNPC
         NPC.rotation = NPC.velocity.X * 0.04f;
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
         if (!SynchronizeSummonTarget() || !HasFinishedSummonWarning()) return;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
             return;
