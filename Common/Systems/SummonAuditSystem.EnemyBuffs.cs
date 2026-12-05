@@ -80,7 +80,9 @@ public partial class SummonAuditSystem
             int larvaIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaEnemyBuffAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<StarAbyssLarva>());
             check(larvaIndex >= 0 && larvaIndex < Main.maxNPCs, "native registered larva created for close slow");
             NPC larva = Main.npc[larvaIndex]; owned.Add(larva); larva.target = 0;
-            AuditLarvaWarningPackets(check, actor, larva, output);
+            actor.Center = larva.Center + new Vector2(32, 0);
+            AuditEnemyWarningPackets(check, actor, larva, output, windup: 64, warningFrames: 25,
+                interrupt: () => actor.Center = larva.Center + new Vector2(261, 0));
             larva.localAI[1] = 90;
             actor.Center = larva.Center + new Vector2(20, 0); larva.ModNPC.PostAI();
             check(actor.HasBuff(BuffID.Slow) && actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 30 && !distant.HasBuff(BuffID.Slow) && BuffPackets() == 1,
@@ -153,7 +155,7 @@ public partial class SummonAuditSystem
             Main.player[0] = actor; actor.Center = larva.Center + new Vector2(20, 0); larva.Center = new Vector2(float.NaN, 0);
             check(!EnemyTargeting.TryGetLivingTarget(larva, out _), "native malformed ordinary enemy cannot acquire target");
             Main.player[0] = actor; Main.player[1] = distant;
-            AuditStarEclipsedSight(check, actor, owned, ownedProjectiles);
+            AuditStarEclipsedSight(check, actor, owned, ownedProjectiles, output);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -200,7 +202,8 @@ public partial class SummonAuditSystem
             && Main.netMode == oldMode && Main.myPlayer == oldLocal && ReferenceEquals(Netplay.Connection, oldConnection), "native enemy buff audit restores player client and engine contexts");
     }
 
-    private static void AuditStarEclipsedSight(Action<bool, string> check, Player actor, List<NPC> owned, List<Projectile> ownedProjectiles)
+    private static void AuditStarEclipsedSight(Action<bool, string> check, Player actor, List<NPC> owned,
+        List<Projectile> ownedProjectiles, AuditOutputSocket output)
     {
         var source = new EntitySource_Misc("XianXiaStarEclipsedSightAudit");
         int slot = NPC.NewNPC(source, Main.maxTilesX * 8, 200, ModContent.NPCType<StarEclipsedCultivator>());
@@ -221,6 +224,18 @@ public partial class SummonAuditSystem
         for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
         try
         {
+            bool distantActive = Main.player[1].active;
+            try
+            {
+                Main.player[1].active = false;
+                AuditEnemyWarningPackets(check, actor, enemy, output, windup: 104, warningFrames: 30,
+                    interrupt: () => actor.dead = true);
+            }
+            finally
+            {
+                actor.dead = false;
+                Main.player[1].active = distantActive;
+            }
             try
             {
                 for (int i = 0; i < wall.Length; i++)
@@ -259,7 +274,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditLarvaWarningPackets(Action<bool, string> check, Player actor, NPC authority, AuditOutputSocket output)
+    private static void AuditEnemyWarningPackets(Action<bool, string> check, Player actor, NPC authority,
+        AuditOutputSocket output, int windup, byte warningFrames, Action interrupt)
     {
         int slot = authority.whoAmI;
         var replica = new NPC { whoAmI = slot };
@@ -269,14 +285,13 @@ public partial class SummonAuditSystem
         try
         {
             NpcEncounterIdentitySystem.ClientLastSeen[slot] = 0;
-            actor.Center = authority.Center + new Vector2(32, 0);
-            authority.localAI[0] = 64;
-            foreach (byte expected in new byte[] { 25, 0 })
+            authority.localAI[0] = windup;
+            foreach (byte expected in new byte[] { warningFrames, 0 })
             {
-                if (expected == 0) actor.Center = authority.Center + new Vector2(261, 0);
+                if (expected == 0) interrupt();
                 authority.netUpdate = false;
                 authority.ModNPC.PostAI();
-                check(authority.netUpdate, "native larva requests synchronization on warning start and cancellation");
+                check(authority.netUpdate, "native enemy requests synchronization on warning start and cancellation: " + authority.ModNPC.Name);
                 NetMessage.SendData(MessageID.SyncNPC, 0, -1, null, slot);
                 byte[] payload = output.Sent.Last(packet => packet.Length > 2 && packet[2] == MessageID.SyncNPC)[2..];
 
@@ -293,7 +308,7 @@ public partial class SummonAuditSystem
                     received.ModNPC.SendExtraAI(writer);
                 check(kind == MessageID.SyncNPC && received.active && received.type == authority.type
                     && ReferenceEquals(replica, received) && phase.ToArray().SequenceEqual(new[] { expected }),
-                    "native NPC decoder starts and clears the warning timer on the same larva replica");
+                    "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
                 Main.npc[slot] = authority;
                 Main.netMode = previousMode;
                 Main.myPlayer = previousLocal;
