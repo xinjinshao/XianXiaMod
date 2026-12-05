@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第974轮核验 R06。第973轮源码及三个 Windows 原生作业全部通过。20×42像素扫掠在原生厅堂夹具可从两侧到中央，在工坊夹具可辨识门内额外障碍。三种世界尺寸及现有种子保存重载后，厅堂、工坊和洞室两侧净空字段一致。本轮记录验收，真实角色移动和外围路线仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47518715916) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47518715951)
+
 第973轮推进 R06。万宗遗址厅堂和玄炉工坊复用洞室20×42像素原生横向碰撞检查，新生成和重载报告记录两侧到中央的净空，旧报告仍可验证原有字段。原生夹具覆盖空厅堂和工坊门内障碍，工具回归检查净空字段及重载差异。影响限于世界审计。内容校验、57项本地工具测试和差异检查通过，新增原生矩阵待 Windows CI，实机移动仍待实测。
 
 第972轮核验 R06。第971轮源码和三个 Windows 原生作业通过。采掘洞室原生20×42像素碰撞扫掠穿过干燥入口抵达中央，入口内侧仅增加一个障碍就能中断扫掠，即使门口仍畅通。三尺寸种子矩阵保存重载后双侧结果一致。本轮记录验收，外围通路和角色实机移动待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47518006570) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47518006590)
