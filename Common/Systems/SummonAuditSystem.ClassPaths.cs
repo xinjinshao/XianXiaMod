@@ -148,7 +148,7 @@ public partial class SummonAuditSystem
 
     private static void AuditClassPathEndurance(Action<bool, string> check)
     {
-        const int frames = 600, initialEnergy = 12;
+        const int frames = 600, starterEnergy = 12, initialArrows = 5;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
         int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
         check(npcSlot >= 0, "native starter combat fixture has a free target slot");
@@ -172,8 +172,11 @@ public partial class SummonAuditSystem
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
-            for (int path = stage == 0 ? 0 : 3; path < 4; path++)
+            for (int path = 0; path < 4; path++)
             {
+                if (stage > 0 && path != 1 && path != 3)
+                    continue;
+
                 Main.hardMode = stage >= 2;
                 NPC.downedPlantBoss = stage >= 3;
                 NPC.downedGolemBoss = stage >= 4;
@@ -189,7 +192,7 @@ public partial class SummonAuditSystem
                 target.SetDefaults(NPCID.Zombie);
                 target.whoAmI = npcSlot;
                 // The two-shot fan straddles the aim point at its steady attack distance.
-                if (stage == 3)
+                if (stage == 3 && path == 3)
                     target.height = 80;
                 target.Center = actor.Center + new Vector2(96, 0);
                 target.life = target.lifeMax = 10000;
@@ -200,15 +203,19 @@ public partial class SummonAuditSystem
                 state.discoveredSpiritualEnergy = true;
                 state.cultivationStage = ClassPathRealms[stage];
                 state.ResetEffects();
-                state.spiritualEnergy = initialEnergy;
                 actor.inventory[0] = item;
                 var weapon = item.ModItem as CultivationWeaponItem;
                 var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
                 int paidCost = weapon == null ? 0 : state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
+                int initialEnergy = Math.Max(starterEnergy, paidCost);
+                state.spiritualEnergy = initialEnergy;
+                bool usesArrows = item.useAmmo == AmmoID.Arrow;
+                if (usesArrows)
+                    actor.inventory[54] = new Item(ItemID.WoodenArrow, initialArrows);
                 int cadence = CombinedHooks.TotalUseTime(item.useTime, actor, item);
                 int manaCost = 0;
                 Projectile summoned = null;
-                if (weapon == null)
+                if (path == 3)
                 {
                     manaCost = actor.GetManaCost(item);
                     actor.statMana = manaCost;
@@ -220,16 +227,18 @@ public partial class SummonAuditSystem
                     summoned = Main.projectile.Single(shot => shot.active && shot.owner == actor.whoAmI
                         && shot.type == item.shoot && !existing.Contains(shot));
                 }
-                else
+                else if (!usesArrows)
                     check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
-                    if (weapon != null && frame % cadence == 0)
+                    if (path != 3 && frame % cadence == 0)
                     {
                         int beforeShot = state.spiritualEnergy;
-                        bool fired = weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
-                            actor.Center, Vector2.UnitX * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
+                        bool fired = usesArrows
+                            ? FireClassPathArrow(actor, item)
+                            : weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
+                                actor.Center, Vector2.UnitX * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         spent += beforeShot - state.spiritualEnergy;
                         if (fired) accepted++;
                         else refused++;
@@ -256,7 +265,7 @@ public partial class SummonAuditSystem
                     regenerated += state.spiritualEnergy - beforeRecovery;
                 }
 
-                if (weapon == null)
+                if (path == 3)
                 {
                     int activeSpirits = Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI
                         && shot.type == item.shoot && !existing.Contains(shot));
@@ -265,10 +274,14 @@ public partial class SummonAuditSystem
                         && state.spiritualEnergy == initialEnergy + regenerated,
                         $"class path summoning endurance; stage={stage}; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
+                else if (usesArrows)
+                    check(accepted == initialArrows && refused > 0 && actor.inventory[54].IsAir && spent == 0
+                        && state.spiritualEnergy == initialEnergy + regenerated,
+                        $"class path arrow endurance; stage={stage}; weapon={item.ModItem.Name}; fired={accepted}; refused={refused}");
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
-                        $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+                        $"class path spirit endurance; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int targetDamage = 10000 - target.life;
                 check(target.active && targetDamage > 0,
                     FormattableString.Invariant($"class path fixed target damage; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
@@ -319,6 +332,21 @@ public partial class SummonAuditSystem
             }
         }
     }
+    private static bool FireClassPathArrow(Player actor, Item item)
+    {
+        if (!item.ModItem.CanUseItem(actor)
+            || !actor.PickAmmo(item, out int type, out float speed, out int damage, out float knockback, out int ammo, false))
+            return false;
+
+        var source = new EntitySource_ItemUse_WithAmmo(actor, item, ammo);
+        Vector2 velocity = Vector2.UnitX * speed;
+        if (!item.ModItem.Shoot(actor, source, actor.Center, velocity, type, damage, knockback))
+            return false;
+
+        int index = Projectile.NewProjectile(source, actor.Center, velocity, type, damage, knockback, actor.whoAmI);
+        return index < Main.maxProjectiles;
+    }
+
     private static void ObserveStarterSummonUpdates(Action<bool, string> check, Player owner, Item item, NPC target)
     {
         float previousSlots = owner.slotsMinions;
