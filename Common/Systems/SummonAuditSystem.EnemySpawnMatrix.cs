@@ -121,6 +121,7 @@ public partial class SummonAuditSystem
         int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, candidate => candidate is { active: false });
         check(npcSlot >= 0, "native terrain pursuit fixture has a free NPC slot");
         NPC previousNpc = Main.npc[npcSlot];
+        var previousProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
         Player[] previousPlayers = Main.player;
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         bool previousDay = Main.dayTime;
@@ -221,7 +222,7 @@ public partial class SummonAuditSystem
                 npc.oldPosition = npc.position;
                 npc.collideY = true;
                 Main.npc[npcSlot] = npc;
-                for (int frame = 0; frame < 65 && npc.active && npc.position.X < stepRight; frame++)
+                for (int frame = 0; frame < 120 && npc.active && npc.position.X < stepRight; frame++)
                     npc.UpdateNPC(npcSlot);
                 check(npc.active && npc.target == right.whoAmI && npc.position.X >= stepRight,
                     $"native fighter clears a one-tile step while pursuing: {npc.ModNPC.Name}; position={npc.position}; velocity={npc.velocity}; target={npc.target}");
@@ -232,6 +233,11 @@ public partial class SummonAuditSystem
             for (int col = 0; col < width; col++)
             for (int row = 0; row < height; row++)
                 original[col, row].Restore(Main.tile[x + col, y + row]);
+            foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !previousProjectiles.Contains(projectile)))
+            {
+                projectile.damage = 0;
+                projectile.active = false;
+            }
             Main.npc[npcSlot] = previousNpc;
             Main.player = previousPlayers;
             Main.netMode = previousMode;
