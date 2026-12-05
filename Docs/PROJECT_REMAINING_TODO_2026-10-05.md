@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1118轮推进 R20。保持五个 NPC 和两名不同境界的模拟访客不变，依次载入未选路线、重建、斩断、接纳星渊及再次未选的世界状态。分别用中英文验证五位 NPC 的实际 GetChat 只显示当前结局、保留服务说明，坠天信使在核心已击败且无路线时恢复选择提示。检查阅读不改变修行快照、声望、路线或委托。影响仅及专服审计；内容校验、61项工具测试与差异检查通过，原生跨世界与相邻路线事务回归待 Windows CI。真实客户端对话和联网跨世界仍待实测。
+
 第1117轮核验 R19。第1116轮源码检查和三个 Windows 原生作业全部通过。tModLoader 的模组增益保存与加载配合 TagIO 往返，准确恢复玄炉护体与共享药滞的剩余时间，重载后仍阻止换丹，随后原生更新到期后踏风丹恢复可用。相邻丹药事务与同步回归通过。本轮仅记录验收；完整客户端角色文件和实战平衡仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47565753032) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47565752955)
 
 第1116轮推进 R19。第1115轮三个原生作业在无界面环境执行 Player.SavePlayer 时出现空引用。夹具改用 tModLoader 实际模组增益 SaveModBuffs / LoadModBuffs 和原生 TagIO 字节往返，将护体与药滞载入新角色，保持剩余时间、换丹门槛和到期回归。影响仅及专服审计；内容校验、61项工具测试和差异检查通过。原生增益数据往返待 Windows CI，完整客户端角色文件存读档仍待验收。[第1115轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47565444466)

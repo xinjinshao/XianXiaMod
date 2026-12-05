@@ -1231,6 +1231,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditForgeRequirements(Check);
             AuditDaoRequirements(Check);
             AuditRouteChoices(Check);
+            AuditRouteTownDialogue(Check);
             AuditCommissionCapacity(Check);
             AuditCommissionFeedbackTransport(Check);
             AuditCommissionOwners(Check);

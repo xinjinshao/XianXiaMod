@@ -116,4 +116,71 @@ public partial class SummonAuditSystem
         }
         check(Main.player.Take(2).SequenceEqual(originals)&&tile.HasTile==has&&tile.TileType==oldType,"native competing route audit restores both participants tile world and connections");
     }
+
+    private static void AuditRouteTownDialogue(Action<bool, string> check)
+    {
+        var system = ModContent.GetInstance<DownedBossSystem>();
+        var savedWorld = new TagCompound();
+        system.SaveWorldData(savedWorld);
+        var previousCulture = Language.ActiveCulture;
+        var previousPlayers = (Main.player[0], Main.player[1]);
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        var mod = ModLoader.GetMod("XianXia");
+        string[] sellers = { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver",
+            "ArchiveScrollSpirit", "FallenHeavenMessenger" };
+        string[] endings = { "RebuildEnding", "SeverEnding", "StarAbyssEnding" };
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.player[0] = new Player { active = true, whoAmI = 0 };
+            Main.player[1] = new Player { active = true, whoAmI = 1 };
+            Main.player[0].GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiAwakening;
+            Main.player[1].GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.DaoSevering;
+            var npcs = sellers.Select(name => {
+                var npc = new NPC();
+                npc.SetDefaults(mod.Find<ModNPC>(name).Type);
+                return npc.ModNPC;
+            }).ToArray();
+            foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                foreach (int route in new[] { 0, 1, 2, 3, 0 })
+                {
+                    system.LoadWorldData(new TagCompound { ["chosenRoute"] = route,
+                        ["downedBosses"] = new System.Collections.Generic.List<string> { "old_heaven_dao_core" } });
+                    int reputation = DownedBossSystem.SectReputation;
+                    for (int viewer = 0; viewer < 2; viewer++)
+                    {
+                        Main.myPlayer = viewer;
+                        var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
+                        var snapshot = state.CaptureSnapshot();
+                        foreach (var npc in npcs)
+                        {
+                            string prefix = $"Mods.XianXia.TownGuidance.Dialogue.{npc.Name}.";
+                            string[] localizedEndings = endings.Select(key => Language.GetTextValue(prefix + key)).ToArray();
+                            string chat = npc.GetChat();
+                            check(localizedEndings.Select((ending, index) => chat.StartsWith(ending, StringComparison.Ordinal) == (route == index + 1)).All(match => match)
+                                && chat.Contains(Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc.Name}"), StringComparison.Ordinal)
+                                && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal),
+                                $"native town dialogue follows the reloaded world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
+                            if (route == 0 && npc.Name == "FallenHeavenMessenger")
+                                check(chat.StartsWith(Language.GetTextValue(prefix + "CoreDefeated"), StringComparison.Ordinal),
+                                    "native messenger restores route-selection guidance in the world with no choice");
+                        }
+                        check(state.CaptureSnapshot() == snapshot && DownedBossSystem.SectReputation == reputation
+                            && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.ClaimedCommissions.Count == 0,
+                            "native route dialogue does not progress the viewer or alter the world route");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            (Main.player[0], Main.player[1]) = previousPlayers;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+            LanguageManager.Instance.SetLanguage(previousCulture);
+            system.LoadWorldData(savedWorld);
+        }
+    }
 }
