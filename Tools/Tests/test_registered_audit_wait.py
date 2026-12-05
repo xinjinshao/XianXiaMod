@@ -291,6 +291,22 @@ class AuditWaitTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "scope mismatch"):
                     runner.validate_scope({**self.valid, "scope": wrong}, scope)
 
+    def test_class_paths_validates_the_loaded_calamity_environment(self):
+        report = {**self.valid, "scope": "class-paths"}
+        runner.validate_scope({**report, "calamityVersion": None}, "class-paths")
+        runner.validate_scope(
+            {**report, "calamityVersion": "2.1.0"}, "class-paths", expect_calamity=True
+        )
+        for result, expect_calamity in (
+            (report, False),
+            ({**report, "calamityVersion": None}, True),
+            ({**report, "calamityVersion": ""}, True),
+            ({**report, "calamityVersion": "2.1.0"}, False),
+        ):
+            with self.subTest(result=result, expect_calamity=expect_calamity):
+                with self.assertRaisesRegex(RuntimeError, "environment mismatch"):
+                    runner.validate_scope(result, "class-paths", expect_calamity=expect_calamity)
+
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")
 

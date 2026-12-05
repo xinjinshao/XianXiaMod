@@ -82,9 +82,17 @@ def extra_mods(entries):
     return result
 
 
-def validate_scope(result, scope):
+def validate_scope(result, scope, *, expect_calamity=False):
     if result.get("scope") != scope:
         raise RuntimeError(f"Audit scope mismatch: requested {scope}, received {result.get('scope')}")
+
+    if scope == "class-paths":
+        version = result.get("calamityVersion")
+        if "calamityVersion" not in result or (
+            expect_calamity and (not isinstance(version, str) or not version.strip())
+        ) or (not expect_calamity and version is not None):
+            expected = "Calamity loaded" if expect_calamity else "Calamity absent"
+            raise RuntimeError(f"Class paths environment mismatch: expected {expected}, received {version!r}")
 
 
 def generation_settings(size, seed):
@@ -199,7 +207,7 @@ def main():
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
-    parser.add_argument("--scope", choices=("full", "calamity-recipes"), default="full")
+    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths"), default="full")
     args = parser.parse_args()
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
@@ -279,7 +287,7 @@ def main():
             result = wait_for_report(process, report, root / "server.log", args.timeout,
                                      world_report=world_report,
                                      required_saves=(world, world.with_suffix(".twld")) if args.generate_world else ())
-            validate_scope(result, args.scope)
+            validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
             if process.poll() is None:
