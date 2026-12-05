@@ -131,16 +131,33 @@ public partial class SummonAuditSystem
                         .Single(shot => shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot);
                     Main.netMode = NetmodeID.MultiplayerClient;
                     output.Sent.Clear();
-                    NetMessage.SendData(MessageID.KillProjectile, -1, -1, null, replacement.identity, replacement.owner);
-                    byte[] packet = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile);
-                    byte[] payload = packet[2..];
+                    int identity = replacement.identity;
+                    NetMessage.SendData(MessageID.SyncProjectile, -1, -1, null, replacement.whoAmI);
+                    NetMessage.SendData(MessageID.KillProjectile, -1, -1, null, identity, replacement.owner);
+                    byte[] spawnPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncProjectile)[2..];
+                    byte[] killPayload = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile)[2..];
+                    replacement.active = false;
                     Main.myPlayer = second.whoAmI;
-                    for (int replay = 0; replay < 2; replay++)
+                    int Decode(byte[] payload)
                     {
                         using var reader = new BinaryReader(new MemoryStream(payload));
                         var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
                         buffer.GetData(0, payload.Length, out int kind);
-                        check(kind == MessageID.KillProjectile && !replacement.active
+                        return kind;
+                    }
+
+                    for (int replay = 0; replay < 2; replay++)
+                    {
+                        check(Decode(spawnPayload) == MessageID.SyncProjectile, "native observer decodes the companion creation packet");
+                        var received = Main.projectile.Take(Main.maxProjectiles)
+                            .Where(shot => shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot).ToArray();
+                        check(received.Length == 1 && received[0].identity == identity && secondShot.active && secondSpirit.CanAct,
+                            "native companion creation replay preserves one projectile identity without replacing the other owner");
+                        replacement = received[0];
+                    }
+                    for (int replay = 0; replay < 2; replay++)
+                    {
+                        check(Decode(killPayload) == MessageID.KillProjectile && !replacement.active
                             && secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType),
                             "native observer decodes repeated destroy messages without removing the other owner's companion");
                     }
