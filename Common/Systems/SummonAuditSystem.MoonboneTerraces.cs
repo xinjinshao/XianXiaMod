@@ -17,7 +17,7 @@ public partial class SummonAuditSystem
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,47,23);
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
         bool dry = true;
-        for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
+        for (int x = area.Left - 28; x < area.Right + 28; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
                 && !tile.RedWire && !tile.BlueWire && !tile.GreenWire && !tile.YellowWire;
             saved.Add((x,y,tile.HasTile,tile.TileType,tile.TileFrameX,tile.TileFrameY,tile.Slope,tile.IsHalfBlock));
@@ -55,6 +55,11 @@ public partial class SummonAuditSystem
             try { check(!MoonboneTerraceSystem.TryBuild(area, new StructureMap()) && approachObstacle.BlueWire,
                 "native moonbone approach preserves wiring outside the terrace footprint"); }
             finally { approachObstacle.BlueWire = false; }
+            int connectorFloor = area.Top + MoonboneTerraceSystem.FloorRow;
+            var connector = new Rectangle(area.Right, connectorFloor - 4, 8, 5);
+            for (int x = connector.Right; x < connector.Right + 12; x++)
+            for (int y = connectorFloor - 8; y < connectorFloor; y++)
+                Main.tile[x, y].HasTile = false;
             var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map),"native moonbone terrace builds in approved natural terrain");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
@@ -80,6 +85,10 @@ public partial class SummonAuditSystem
                     && Main.tile[landingCenter - 1, floor].TileType == bone && Main.tile[landingCenter, floor].TileType == bone,
                     "native moonbone terrace exterior landing provides standing clearance and level bone support");
             }
+            check(WorldGenerationAccess.HasPathClearance(connector) && !map.CanPlace(connector, 0)
+                && Main.tile[connector.Right, connectorFloor].TileType == TileID.Stone
+                && Main.tile[area.Left - 3, connectorFloor - 2].HasTile,
+                "native moonbone terrace connects to the supported dry cave and leaves its closed side intact");
             check(!map.CanPlace(area,2),"native moonbone terrace reserves protected footprint");
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 23) * 16,(area.Y + 12) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.MoonboneAbyssBiome>().IsBiomeActive(visitor),"native moonbone terrace alone activates actual server lunar biome scan");
