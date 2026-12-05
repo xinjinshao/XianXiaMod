@@ -1,5 +1,7 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria.DataStructures;
 using Terraria;
 using Terraria.ID;
 using Terraria.GameContent;
@@ -58,6 +60,7 @@ public partial class SummonAuditSystem
             }
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathCombatBaseline(check);
+            AuditStarterSpiritEndurance(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
                 "native Four Paths invalid selection has no candidate");
         } finally {
@@ -138,6 +141,63 @@ public partial class SummonAuditSystem
                     && (path != 3 || slots > 0f) && cultivation.CaptureSnapshot() == snapshot
                     && viewer.inventory.All(entry => entry.IsAir),
                     FormattableString.Invariant($"four-path combat baseline [{environment}] stage={stage}; realm={realms[stage]}; path={path}; item={item.ModItem.Name}; damage={damage}; useTime={item.useTime}; useAnimation={item.useAnimation}; mana={mana}; spirit={spirits}; ammo={item.useAmmo}; minionSlots={slots}; deploysArray={weapon?.DeploysArray == true}"));
+            }
+        }
+    }
+
+    private static void AuditStarterSpiritEndurance(Action<bool, string> check)
+    {
+        const int frames = 600, initialEnergy = 12;
+        var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+        Main.netMode = NetmodeID.SinglePlayer;
+        Main.myPlayer = 0;
+        try
+        {
+            for (int path = 0; path < 3; path++)
+            {
+                var actor = new Player { active = true, whoAmI = 0, selectedItem = 0,
+                    Center = new Vector2(Main.maxTilesX * 8, 400) };
+                Main.player[0] = actor;
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.discoveredSpiritualEnergy = true;
+                state.cultivationStage = CultivationStage.QiAwakening;
+                state.ResetEffects();
+                state.spiritualEnergy = initialEnergy;
+                Item item = new(ClassPathManual.Candidate(0, path));
+                actor.inventory[0] = item;
+                var weapon = (CultivationWeaponItem)item.ModItem;
+                var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
+                int paidCost = state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
+                int cadence = CombinedHooks.TotalUseTime(item.useTime, actor, item);
+                check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
+                int accepted = 0, refused = 0, spent = 0, regenerated = 0;
+                for (int frame = 0; frame < frames; frame++)
+                {
+                    if (frame % cadence == 0)
+                    {
+                        int beforeShot = state.spiritualEnergy;
+                        bool fired = weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
+                            actor.Center, Vector2.UnitX * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
+                        spent += beforeShot - state.spiritualEnergy;
+                        if (fired) accepted++;
+                        else refused++;
+                    }
+                    int beforeRecovery = state.spiritualEnergy;
+                    state.PostUpdate();
+                    regenerated += state.spiritualEnergy - beforeRecovery;
+                }
+
+                check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
+                    && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
+                    $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
+            }
+        }
+        finally
+        {
+            foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
+            {
+                projectile.damage = 0;
+                projectile.active = false;
             }
         }
     }
