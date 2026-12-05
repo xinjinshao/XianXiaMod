@@ -3,6 +3,7 @@ Mods: {
   WorldGeneration: {
    CultivationDomains: 开辟修行秘境
    ShallowSpiritVeins: 唤醒浅层灵脉
+   CultivationStructures: 布置修行遗迹
   }
  }
 }

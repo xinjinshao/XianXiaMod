@@ -50,7 +50,7 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
 
     private void PlaceCultivationObjects(GenerationProgress progress, GameConfiguration configuration)
     {
-        progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationDomains");
+        progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationStructures");
         sect = ModContent.GetInstance<SectRuinHallSystem>().Generate(sect);
         PlaceObjects(ModContent.TileType<SwordTabletTile>(), 4, sect, ModContent.TileType<SectRuinBrickTile>(), 3);
         ModContent.GetInstance<ThunderCloudShrineSystem>().Generate(thunder);

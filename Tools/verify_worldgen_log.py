@@ -20,7 +20,7 @@ assert all(int(row[1]) == int(row[2]) and int(row[3]) > 0 for row in records), "
 assert "Server started" in log, "Generated world did not start"
 assert "Saving modded world data" in log, "Modded world was not saved"
 assert "/ERROR]" not in log, "Runtime error in generation log"
-for key in ("CultivationDomains", "ShallowSpiritVeins"):
+for key in ("CultivationDomains", "ShallowSpiritVeins", "CultivationStructures"):
     assert f"Mods.XianXia.WorldGeneration.{key}" not in log, f"Untranslated world-generation key: {key}"
 worlds = args.run / "save" / "Worlds"
 for suffix in ("wld", "twld"):

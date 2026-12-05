@@ -3,6 +3,7 @@ Mods: {
   WorldGeneration: {
    CultivationDomains: Carving cultivation domains
    ShallowSpiritVeins: Awakening shallow spirit veins
+   CultivationStructures: Placing cultivation structures
   }
  }
 }

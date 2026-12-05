@@ -22,6 +22,11 @@ typeof(SpiritVeinWorldGenSystem).GetMethod("GenerateShallowSpiritVeins", Binding
     .Invoke(veins, new object[] { veinProgress, new Terraria.IO.GameConfiguration() });
 Check(veinProgress.Message == "Mods.XianXia.WorldGeneration.ShallowSpiritVeins",
     "Shallow vein generation reads progress text through localization.");
+var structureProgress = new Terraria.GameContent.Generation.GenerationProgress();
+type.GetMethod("PlaceCultivationObjects", BindingFlags.NonPublic | BindingFlags.Instance)
+    .Invoke(new GeneratedBiomeWorldGenSystem(), new object[] { structureProgress, new Terraria.IO.GameConfiguration() });
+Check(structureProgress.Message == "Mods.XianXia.WorldGeneration.CultivationStructures",
+    "Structure placement reports its own localized stage after terrain is finished.");
 foreach (bool veinsFirst in new[] { false, true })
 {
     passes = [new() { Name = "Shinies" }];
