@@ -99,6 +99,9 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
         raise ValueError(f"Generated world size {size} has unexpected dimensions: {actual}")
     verify_objects(report, expect_empty=empty_world_generation_setting is not None)
     supplies = report["GoldChestSupplies"]
+    surface = report["Surface"]
+    if type(surface) not in (int, float) or not 0 <= surface < actual[1] - 200:
+        raise ValueError(f"Invalid generated world surface: {surface}")
     if require_gold_supplies and not supplies:
         raise ValueError("Required underground gold chest supplies did not generate")
     if len(supplies) > max(1, actual[0] // 420):
@@ -107,9 +110,18 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     for chest in supplies:
         position = (chest["X"], chest["Y"])
         stacks = chest["Stacks"]
-        if position in positions or len(stacks) != 1 or type(stacks[0]) is not int or not 4 <= stacks[0] <= 8:
+        x, y = position
+        if (type(x) is not int or type(y) is not int or not 0 <= x < actual[0] - 1
+                or not surface <= y < actual[1] - 200 or position in positions
+                or len(stacks) != 1 or type(stacks[0]) is not int or not 4 <= stacks[0] <= 8):
             raise ValueError(f"Invalid gold chest supply: {chest}")
         positions.add(position)
+    chest_count = report["ChestsWithSpiritStones"]
+    stone_count = report["ChestSpiritStoneTotal"]
+    gold_stone_count = sum(chest["Stacks"][0] for chest in supplies)
+    if (type(chest_count) is not int or type(stone_count) is not int or chest_count < len(supplies)
+            or stone_count < gold_stone_count + chest_count - len(supplies)):
+        raise ValueError("Chest spirit stone totals do not account for the reported supplies")
     counts = verify_all_structures(report)
     if empty_world_generation_setting is not None:
         if report["WorldGenerationEnabled"] is not empty_world_generation_setting:
@@ -133,7 +145,8 @@ def describe_gold_chest_budget(supplies):
 
 def validate_reload(generated, reloaded, size, *, empty_world_generation_setting=None):
     validate_generated_world(reloaded, size, empty_world_generation_setting=empty_world_generation_setting)
-    for field in ("Width", "Height", "Objects", "GoldChestSupplies", *verify_all_structures(generated)):
+    for field in ("Width", "Height", "Objects", "GoldChestSupplies", "ChestsWithSpiritStones", "ChestSpiritStoneTotal",
+                  *verify_all_structures(generated)):
         if generated[field] != reloaded[field]:
             raise ValueError(f"World audit changed after reload: {field}")
 

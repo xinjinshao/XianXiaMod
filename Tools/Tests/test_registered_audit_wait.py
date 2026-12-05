@@ -18,7 +18,7 @@ class AuditWaitTests(unittest.TestCase):
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
-        report.update(Width=4200, Height=1200, WorldGenerationEnabled=False, ModTiles=0, ModWalls=0,
+        report.update(Width=4200, Height=1200, Surface=250, WorldGenerationEnabled=False, ModTiles=0, ModWalls=0,
                       ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, GoldChestSupplies=[], Objects=[
                           dict(Name=name, Height=height, Origins=0, Complete=0, Supported=0, Cells=0)
                           for name, (height, _) in world.EXPECTED.items()
@@ -62,7 +62,8 @@ class AuditWaitTests(unittest.TestCase):
     def test_generated_world_checks_dimensions_objects_and_structure_registry(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
-        report.update(Width=6400, Height=1800, GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4]}], Objects=[
+        report.update(Width=6400, Height=1800, Surface=350.5, ChestsWithSpiritStones=2, ChestSpiritStoneTotal=8,
+                      GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4]}], Objects=[
             dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count, Cells=count * height * 2)
             for name, (height, count) in world.EXPECTED.items()
         ])
@@ -75,11 +76,16 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
         for bad in ([{"X": 60, "Y": 500, "Stacks": [9]}], report["GoldChestSupplies"] * 2,
-                    [{"X": x, "Y": 500, "Stacks": [4]} for x in range(16)]):
+                    [{"X": x, "Y": 500, "Stacks": [4]} for x in range(16)],
+                    *([{"X": x, "Y": y, "Stacks": [4]}] for x, y in [(-1, 500), (6399, 500), (60, 350), (60, 1600), (True, 500)])):
             with self.assertRaisesRegex(ValueError, "[Gg]old chest supply"):
                 runner.validate_generated_world(dict(report, GoldChestSupplies=bad), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: GoldChestSupplies"):
             runner.validate_reload(report, dict(report, GoldChestSupplies=[]), 2)
+        with self.assertRaisesRegex(ValueError, "totals do not account"):
+            runner.validate_generated_world(dict(report, ChestSpiritStoneTotal=4), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: ChestSpiritStoneTotal"):
+            runner.validate_reload(report, dict(report, ChestSpiritStoneTotal=7), 2)
         with self.assertRaisesRegex(ValueError, "Required structure did not generate: SectRuinPaths"):
             runner.validate_generated_world(report, 2, ("SectRuinPaths",))
         path = dict(X=100, Y=100, Width=12, Height=7, InteriorClear=True, ShellIntact=True,
