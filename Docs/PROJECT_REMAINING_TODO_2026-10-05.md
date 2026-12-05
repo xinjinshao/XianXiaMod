@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1050轮核验 R11。第1049轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。雷泽蛟首个发动帧前位移时取消冲刺、同步并保持该帧无接触伤害，随后重启冷却；正常冲刺通过完整时长、碰撞窗口和恢复回归。本轮仅记录验收，真实客户端画面与四职业应对仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47542951013) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47542951112)
+
 第1049轮推进 R11。雷泽蛟权威冲刺预警记录头部起点，若在预警期间或首个冲刺帧之前被移位，则取消冲刺、清除当帧接触伤害并重新计时。正常冲刺位移本身不触发取消。影响仅雷泽蛟冲刺状态，保留原同步字段。新增 BossAdds 发动边界位移及重启回归，保留原有完整时长、命中和目标替换检查。内容校验、57项本地工具测试与差异检查通过；C# 待 CI，联机画面及四职业应对待实测。
 
 第1048轮核验 R11。第1047轮源码检查（含 BossAdds）及三个 Windows 原生作业均通过。旧天道核心正常环弹在最后一帧位移时取消，完整等待并重新预警后发弹；专服注入的路线快照也走完各自的预警、发射和安全缺口检查。本轮仅补记录，真实客户端与四职业完整战斗仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47542315386) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47542315364)
