@@ -26,7 +26,7 @@ public class ModNPC {public Terraria.NPC NPC;public string Name=>GetType().Name;
 public class NPCShop {public NPCShop(int type){}public void Add<T>() where T:ModItem{}public void Register(){}}
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=100+ids.Count;return ids[t];}public static int ItemType<T>() where T:ModItem=>Id(typeof(T));public static string ItemName(int type)=>ids.Single(p=>p.Value==type).Key.Name;}
 }
-namespace XianXia.Common.Players {public class XianXiaPlayer {public CultivationStage cultivationStage;public int spiritPressure,tribulationTimer;}}
+namespace XianXia.Common.Players {public class XianXiaPlayer {public CultivationStage cultivationStage;public int spiritPressure,tribulationTimer; public bool CanRetryTribulation()=>cultivationStage>=CultivationStage.Foundation&&tribulationTimer==0;}}
 namespace XianXia.Common.Animation {public static class NpcFrameAnimator {public const int TownFrameCount=25;public static void Animate(Terraria.NPC npc,int h,int count,int ticks){}}}
 namespace XianXia.Content.Items.Stations {public class AlchemyCauldron : Terraria.ModLoader.ModItem{}}
 namespace XianXia.Content.Items.HandGenerated {public class ArchiveRemnantLight : Terraria.ModLoader.ModItem{}}

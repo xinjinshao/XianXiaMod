@@ -534,6 +534,25 @@ public partial class SummonAuditSystem
         state.cultivationStage = CultivationStage.Foundation;
         state.tribulationWeakness = 60;
         int token = ModContent.ItemType<TribulationTrainingToken>();
+        var observer = ModContent.GetInstance<Content.NPCs.Town.TribulationObserver>();
+        string ObserverChat()
+        {
+            int local = Main.myPlayer;
+            Player previous = Main.player[0];
+            try
+            {
+                Main.myPlayer = 0;
+                Main.player[0] = actor;
+                return observer.GetChat();
+            }
+            finally
+            {
+                Main.player[0] = previous;
+                Main.myPlayer = local;
+            }
+        }
+        const string dialogue = "Mods.XianXia.TownGuidance.Dialogue.TribulationObserver.";
+        string retryDialogue = Language.GetTextValue(dialogue + "Retry", Lang.GetItemNameValue(token));
         string recipe = SectLedger.RecipeGuidance(token);
         string use = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
         string withoutToken = SectLedger.GetNextGuidance(actor);
@@ -545,11 +564,16 @@ public partial class SummonAuditSystem
         check(withToken.Contains(use) && !withToken.Contains(recipe)
             && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
             "native failed trial guidance shows use of the carried token and preserves weakness and inventory");
+        check(ObserverChat().StartsWith(retryDialogue, StringComparison.Ordinal)
+            && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
+            "native observer offers the localized retry action without consuming the token");
         state.tribulationTimer = 60;
         string active = SectLedger.GetNextGuidance(actor);
         check(active.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !active.Contains(use) && !active.Contains(recipe),
             "native active trial guidance takes priority over a carried retry token");
+        check(ObserverChat().StartsWith(Language.GetTextValue(dialogue + "Active"), StringComparison.Ordinal),
+            "native observer gives survival advice while the trial is active");
 
         var gauge = ModContent.GetInstance<TribulationGauge>();
         state.tribulationTimer = 61;
@@ -589,6 +613,7 @@ public partial class SummonAuditSystem
         cleared["clearedTribulationStages"] = new List<int> { (int)CultivationStage.Foundation };
         state.LoadData(cleared);
         check(!TribulationGauge.GetStatus(actor).Contains(retry), "native gauge hides retry guidance after clearing the trial");
+        check(!ObserverChat().Contains(retryDialogue), "native observer hides retry instructions for a cleared trial");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)
