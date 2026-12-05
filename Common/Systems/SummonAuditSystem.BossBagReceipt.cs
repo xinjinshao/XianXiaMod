@@ -15,7 +15,20 @@ public partial class SummonAuditSystem
 {
     private static void AuditBossBagReceipt(Action<bool,string> check)
     {
-        string[] bosses = { "SpiritVeinWyrm","GardenWarden","BlackFurnaceIronGolem","TribulationCloudAvatar","ThunderMarshJiao","AbyssalStarWomb","FormlessSwordSoul","MoonboneImmortal","GreenwoodMedicineKingEcho","HeavenTabletGuardian","BrokenHeavenInspector","OldHeavenDaoCore" };
+        var bosses = new[] {
+            ("SpiritVeinWyrm", "spirit_vein_wyrm", "LowGradeSpiritCore", 1, 1),
+            ("GardenWarden", "garden_warden", "GreenwoodRoot", 24, 44),
+            ("BlackFurnaceIronGolem", "black_furnace_iron_golem", "FurnaceSlagIron", 16, 28),
+            ("TribulationCloudAvatar", "tribulation_cloud_avatar", "TribulationCloudDew", 24, 44),
+            ("ThunderMarshJiao", "thunder_marsh_jiao", "TribulationCloudDew", 16, 28),
+            ("AbyssalStarWomb", "abyssal_star_womb", "StarEclipseCrystal", 24, 44),
+            ("FormlessSwordSoul", "formless_sword_soul", "SectTrialToken", 16, 28),
+            ("MoonboneImmortal", "moonbone_immortal", "StarCalamityCore", 1, 1),
+            ("GreenwoodMedicineKingEcho", "greenwood_medicine_king_echo", "MedicineKingWoodHeart", 1, 1),
+            ("HeavenTabletGuardian", "heaven_tablet_guardian", "HeavenTabletSeal", 1, 1),
+            ("BrokenHeavenInspector", "broken_heaven_inspector", "ImperialDecreeItem", 1, 1),
+            ("OldHeavenDaoCore", "old_heaven_dao_core", "RouteMaterial", 1, 1),
+        };
         var mod = ModLoader.GetMod("XianXia"); var players = Main.player.Take(2).ToArray();
         var drops = (Item[])Main.item.Clone(); var clients = (RemoteClient[])Netplay.Clients.Clone(); var connection = Netplay.Connection;
         var broadcast = NetMessage.buffer.Take(2).Select(b => b.broadcast).ToArray();
@@ -35,7 +48,7 @@ public partial class SummonAuditSystem
             Main.showItemText = false; Main.rand = new UnifiedRandom(374);
             var outputs = new[] { new AuditOutputSocket(true),new AuditOutputSocket(true) };
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < 2 ? outputs[i] : new AuditOutputSocket(), State = i < 2 ? 10 : 0, IsActive = i < 2 };
-            foreach (int gameMode in new[] { 1,2 }) foreach (string name in bosses) {
+            foreach (int gameMode in new[] { 1,2 }) foreach (var (name, progression, rewardName, minReward, maxReward) in bosses) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.GameMode = gameMode; EmptyWorldItems();
                 for (int peer = 0; peer < 2; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
@@ -43,19 +56,16 @@ public partial class SummonAuditSystem
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("Missing boss bag receipt fixture slot");
                 var npc = Main.npc[slot]; Array.Clear(npc.playerInteraction); npc.playerInteraction[0] = npc.playerInteraction[1] = true;
                 foreach (var output in outputs) output.Sent.Clear();
-                if (name == "SpiritVeinWyrm") {
-                    DownedBossSystem.DownedBosses.Remove("spirit_vein_wyrm");
-                    DownedBossSystem.DownedSpiritVeinWyrm = false;
-                    npc.target = 0;
-                    int applied = npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
-                    check(applied > 0 && !npc.active && DownedBossSystem.DownedSpiritVeinWyrm,
-                        "native lethal wyrm strike triggers death and world progression: " + gameMode);
-                    int core = mod.Find<ModItem>("LowGradeSpiritCore").Type;
-                    check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == core),
-                        "native expert or master wyrm death excludes the classic direct spirit core drop: " + gameMode);
-                } else {
-                    Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo { npc = npc,player = Main.player[0],rng = Main.rand,IsExpertMode = true,IsMasterMode = gameMode == 2 });
-                }
+                world.LoadWorldData(worldProgress);
+                DownedBossSystem.DownedBosses.Remove(progression);
+                if (name == "SpiritVeinWyrm") DownedBossSystem.DownedSpiritVeinWyrm = false;
+                npc.target = 0;
+                int applied = npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
+                check(applied > 0 && !npc.active && DownedBossSystem.DownedBosses.Contains(progression),
+                    $"native lethal boss strike triggers death and progression: {name}/{gameMode}");
+                int reward = mod.Find<ModItem>(rewardName).Type;
+                check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == reward),
+                    $"native expert or master boss death excludes the classic direct progression reward: {name}/{gameMode}");
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
                 npc.active = false;
@@ -100,16 +110,9 @@ public partial class SummonAuditSystem
                             && Main.item.Take(Main.maxItems).Any(item => item.active && item.type != bag),
                             "native inventory right click consumes the received boss bag and produces loot: " + name);
 
-                        string guaranteed = name switch {
-                            "SpiritVeinWyrm" => "LowGradeSpiritCore",
-                            "OldHeavenDaoCore" => "RouteMaterial",
-                            _ => null,
-                        };
-                        if (guaranteed != null) {
-                            int reward = mod.Find<ModItem>(guaranteed).Type;
-                            check(Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack) == 1,
-                                "native received boss bag opening grants exactly one guaranteed progression item: " + name);
-                        }
+                        int rewardCount = Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack);
+                        check(rewardCount >= minReward && rewardCount <= maxReward,
+                            $"native received bag grants the expected progression reward: {name}/{gameMode}/{peer}/{full}/{rewardCount}");
                     }
                 }
             }
