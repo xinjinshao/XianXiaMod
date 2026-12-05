@@ -227,6 +227,8 @@ public partial class SummonAuditSystem
                     {
                         actor.ownedProjectileCounts[item.shoot] = summoned.active ? 1 : 0;
                         actor.UpdateBuffs(actor.whoAmI);
+                        // Rebuild occupied minion slots during each simulated player tick.
+                        actor.slotsMinions = 0;
                     }
                     if (target.immune[actor.whoAmI] > 0)
                         target.immune[actor.whoAmI]--;
@@ -237,14 +239,7 @@ public partial class SummonAuditSystem
                                 shot.Update(shot.whoAmI);
                     }
                     else if (summoned.active)
-                    {
-                        // Isolate summon targeting and damage from the pet lifetime handling of Update.
-                        summoned.AI();
-                        summoned.position += summoned.velocity;
-                        if (summoned.localNPCImmunity[npcSlot] > 0)
-                            summoned.localNPCImmunity[npcSlot]--;
-                        summoned.Damage();
-                    }
+                        summoned.Update(summoned.whoAmI);
                     if (summoned != null && (!summoned.active || !actor.HasBuff(item.buffType)))
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
@@ -259,8 +254,9 @@ public partial class SummonAuditSystem
                     int activeSpirits = Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI
                         && shot.type == item.shoot && !existing.Contains(shot));
                     check(activeSpirits == 1 && actor.HasBuff(item.buffType) && actor.statMana == 0
+                        && actor.slotsMinions == summoned.minionSlots
                         && state.spiritualEnergy == initialEnergy + regenerated,
-                        $"starter summoning endurance; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; regenerated={regenerated}");
+                        $"starter summoning endurance; weapon={item.ModItem.Name}; frames={frames}; manaSpent={manaCost}; activeSpirits={activeSpirits}; slots={actor.slotsMinions}; regenerated={regenerated}");
                 }
                 else
                     check(accepted > 0 && refused > 0 && spent == accepted * paidCost && regenerated > 0
@@ -268,7 +264,7 @@ public partial class SummonAuditSystem
                         $"starter spirit endurance; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int directDamage = 10000 - target.life;
                 check(target.active && directDamage > 0,
-                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update={(summoned == null ? "projectile" : "summon-ai-and-damage")}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                    FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update=projectile; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
                 if (summoned != null)
