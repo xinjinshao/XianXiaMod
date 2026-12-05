@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第798轮核验 R16。第797轮源码和三个 Windows 原生作业均通过。六种器灵的单机回归确认，取消对应增益会立即停止行动，下一次 AI 更新移除旧器灵；再次召唤准确扣除魔力，只恢复一只归属正确的器灵及其增益，保留原道具。本轮仅记录验收，实际客户端增益取消和多人同步仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476300490) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47476300496)
+
 第797轮推进 R16。六种器灵原生单机回归从付费召唤继续到取消对应增益、运行旧器灵 AI、再次付费召唤。检查取消后立即停止行动，AI 移除旧器灵，重召仅恢复一只归属正确的器灵和对应增益且保留契约。影响范围仅为测试。57项本地工具测试和差异检查通过；新增原生生命周期断言待 Windows CI，客户端真实取消操作及多人同步待实测。
 
 第796轮核验 R16。第795轮源码和三个 Windows 原生作业均通过。六类器灵均通过缺一点魔力时拒绝且不扣费、单机减免后准确扣费、创建一只归属正确的器灵、附加增益、保留契约及后续拒绝同类重复召唤的断言。本轮仅记录验收，自动补魔、真实客户端整帧和多人传输待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475839723) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475839735)
