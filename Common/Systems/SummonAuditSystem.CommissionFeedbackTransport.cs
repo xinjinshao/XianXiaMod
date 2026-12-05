@@ -39,11 +39,35 @@ public partial class SummonAuditSystem
         byte packetKind = ((MemoryStream)probe.BaseStream).ToArray()[2];
         var owner = new AuditOutputSocket(true);
         var bystander = new AuditOutputSocket(true);
-        byte[] request = { 1, (byte)slot, (byte)(slot >> 8) };
+        var previousConnection = Netplay.Connection;
+        var outbound = new AuditOutputSocket(true);
         bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == packetKind && packet[offset] == 2;
         void Request(int sender)
         {
-            using var reader = new BinaryReader(new MemoryStream(request));
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = sender;
+            Netplay.Connection = new RemoteServer { Socket = outbound };
+            outbound.Sent.Clear();
+            string shopName = null;
+            ModNPC service = Main.npc[slot].ModNPC;
+            service.OnChatButtonClicked(true, ref shopName);
+            check(shopName == "Shop" && outbound.Sent.Count == 0,
+                "native shop button opens the local shop without requesting a commission");
+
+            shopName = null;
+            string previousChat = Main.npcChatText;
+            service.OnChatButtonClicked(false, ref shopName);
+            check(outbound.Sent.Count == 1 && shopName == null && Main.npcChatText == previousChat,
+                "native commission button sends one request and waits for the server reply");
+            byte[] packet = outbound.Sent.Single();
+            check(packet.Length == offset + 3 && packet[2] == packetKind
+                && packet[offset] == 1 && BitConverter.ToInt16(packet, offset + 1) == slot,
+                "native commission button addresses the same NPC in the actual mod packet");
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Netplay.Connection = previousConnection;
+            using var reader = new BinaryReader(new MemoryStream(packet[offset..]));
             mod.HandlePacket(reader, sender);
         }
         try
@@ -191,6 +215,7 @@ public partial class SummonAuditSystem
             NPC.downedGolemBoss = golem;
             NPC.downedMoonlord = moonLord;
             world.LoadWorldData(saved);
+            Netplay.Connection = previousConnection;
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcast.Length; i++) NetMessage.buffer[i].broadcast = broadcast[i];
         }
