@@ -46,7 +46,7 @@ public partial class OldHeavenDaoCore
             CancelModule(); return true;
         }
         if (NPC.ai[1] > 0 && IsRingModule && Main.netMode != NetmodeID.MultiplayerClient
-            && NPC.Center != ringWarningOrigin) {
+            && moduleTarget >= 0 && NPC.Center != ringWarningOrigin) {
             CancelModule(); return true;
         }
         if (NPC.ai[2] < 0) {

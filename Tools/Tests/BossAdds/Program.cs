@@ -484,6 +484,17 @@ for (int frame = 0; frame < 210; frame++)
 for (int frame = 0; frame < OldHeavenDaoCore.ModuleWarningTicks; frame++)
     displacedCore.UpdateCoreModule(Main.player[0], false, false);
 Check(Projectile.Shots.Count == 9, "Core rewarns and releases the same ring module from its new position");
+Setup();
+Projectile.Shots.Clear();
+var restoredRing = new OldHeavenDaoCore { NPC = Main.npc[0] };
+restoredRing.NPC.Center = new Vector2(1000, 1000);
+restoredRing.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[] { 1, 1, 1, 0, 0 }))));
+restoredRing.NPC.ai[0] = 1200;
+restoredRing.NPC.ai[3] = 1000;
+restoredRing.NPC.ai[1] = 1;
+restoredRing.UpdateCoreModule(Main.player[0], false, false);
+Check(Projectile.Shots.Count == 9 && restoredRing.NPC.ai[2] == -OldHeavenDaoCore.ModuleRecoveryTicks,
+    "Core synchronized warning snapshot without an authority target binding still completes in the audit");
 Setup();var coreWire=new OldHeavenDaoCore{NPC=Main.npc[0]};coreWire.NPC.ai[2]=210;coreWire.UpdateCoreModule(Main.player[0],false,false);
 using(var fullCore=new MemoryStream()) {coreWire.SendExtraAI(new BinaryWriter(fullCore));for(int coreLength=0;coreLength<25;coreLength++){try{coreWire.ReceiveExtraAI(new BinaryReader(new MemoryStream(fullCore.ToArray()[..coreLength])));throw new Exception("truncated core packet accepted");}catch(EndOfStreamException){}using var afterCore=new MemoryStream();coreWire.SendExtraAI(new BinaryWriter(afterCore));Check(fullCore.ToArray().SequenceEqual(afterCore.ToArray()),"Core complete metadata read atomic");}}
 Main.netMode=1;Projectile.Shots.Clear();float coreClientClock=coreWire.NPC.ai[1];for(int coreFrame=0;coreFrame<100;coreFrame++)coreWire.UpdateCoreModule(Main.player[0],false,false);Check(coreWire.NPC.ai[1]==coreClientClock&&Projectile.Shots.Count==0,"Core client waits without advancing or casting");
