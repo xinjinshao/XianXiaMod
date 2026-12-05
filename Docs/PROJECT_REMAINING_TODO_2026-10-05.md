@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第835轮核验 R16。第834轮源码检查及三个 Windows 原生作业通过。小器灵使用原生NPC和地形视线判定时，会在700像素处选中首个同距目标；器灵偏移至与目标相距701像素时停止自动追踪，玩家指定同一目标后可重新追踪。本轮仅记录验收，实际战斗和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485490526) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47485490489)
+
 第834轮推进 R16。小器灵原生寻敌回归使用两只等距的真实NPC，调用共用AI和地形视线判定，检查700像素处选中首个有效目标、器灵偏移后自动扫描拒绝701像素目标、玩家指定同一目标时仍有效。影响限于测试，退出时恢复NPC列表及指定目标。本地内容校验、57项工具测试及差异检查通过；本机无 .NET SDK，原生断言待 Windows CI，实际战斗及联机待实测。
 
 第833轮核验 R16。第832轮源码检查及三个 Windows 原生作业通过。C# 寻敌回归确认自动搜索包含最大距离、同距保留先找到的有效目标、超出自动扫描距离仍跳过，而处于主人允许距离内的指定目标仍可接管。本轮仅记录验收，真实客户端战斗和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47484999201) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47484999410)
