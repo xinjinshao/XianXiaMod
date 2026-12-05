@@ -72,6 +72,7 @@ jobs:
           $dotnetExe = (Get-Command dotnet).Source
           $seeds = @(20261019 + [int]$env:WORLD_SIZE)
           if ($env:WORLD_SIZE -eq '2') { $seeds += 20261006 }
+          if ($env:WORLD_SIZE -eq '3') { $seeds += 20261024 }
           foreach ($seed in $seeds) {
             Write-Host "Checking world size $env:WORLD_SIZE, seed $seed"
             $requiredStructures = @()
