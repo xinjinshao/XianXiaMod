@@ -78,7 +78,9 @@ public partial class SummonAuditSystem
             output.Sent.Clear();
             int larvaIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaEnemyBuffAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<StarAbyssLarva>());
             check(larvaIndex >= 0 && larvaIndex < Main.maxNPCs, "native registered larva created for close slow");
-            NPC larva = Main.npc[larvaIndex]; owned.Add(larva); larva.target = 0; larva.localAI[1] = 90;
+            NPC larva = Main.npc[larvaIndex]; owned.Add(larva); larva.target = 0;
+            AuditLarvaWarningPackets(check, actor, larva, output);
+            larva.localAI[1] = 90;
             actor.Center = larva.Center + new Vector2(20, 0); larva.ModNPC.PostAI();
             check(actor.HasBuff(BuffID.Slow) && actor.buffTime[actor.FindBuffIndex(BuffID.Slow)] == 30 && !distant.HasBuff(BuffID.Slow) && BuffPackets() == 1,
                 "native larva close contact grants thirty-frame slow only to target owner");
@@ -194,5 +196,56 @@ public partial class SummonAuditSystem
         }
         check(Main.player.Take(2).SequenceEqual(oldPlayers) && Netplay.Clients.SequenceEqual(oldClients)
             && Main.netMode == oldMode && Main.myPlayer == oldLocal && ReferenceEquals(Netplay.Connection, oldConnection), "native enemy buff audit restores player client and engine contexts");
+    }
+
+    private static void AuditLarvaWarningPackets(Action<bool, string> check, Player actor, NPC authority, AuditOutputSocket output)
+    {
+        int slot = authority.whoAmI;
+        var replica = new NPC { whoAmI = slot };
+        var previousConnection = Netplay.Connection;
+        long previousIdentity = NpcEncounterIdentitySystem.ClientLastSeen[slot];
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        try
+        {
+            NpcEncounterIdentitySystem.ClientLastSeen[slot] = 0;
+            actor.Center = authority.Center + new Vector2(32, 0);
+            authority.localAI[0] = 64;
+            foreach (byte expected in new byte[] { 25, 0 })
+            {
+                if (expected == 0) actor.Center = authority.Center + new Vector2(261, 0);
+                authority.netUpdate = false;
+                authority.ModNPC.PostAI();
+                check(authority.netUpdate, "native larva requests synchronization on warning start and cancellation");
+                NetMessage.SendData(MessageID.SyncNPC, 0, -1, null, slot);
+                byte[] payload = output.Sent.Last(packet => packet.Length > 2 && packet[2] == MessageID.SyncNPC)[2..];
+
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = actor.whoAmI;
+                Netplay.Connection = new RemoteServer();
+                Main.npc[slot] = replica;
+                using var reader = new BinaryReader(new MemoryStream(payload));
+                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                buffer.GetData(0, payload.Length, out int kind);
+                NPC received = Main.npc[slot];
+                using var phase = new MemoryStream();
+                using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, leaveOpen: true))
+                    received.ModNPC.SendExtraAI(writer);
+                check(kind == MessageID.SyncNPC && received.active && received.type == authority.type
+                    && ReferenceEquals(replica, received) && phase.ToArray().SequenceEqual(new[] { expected }),
+                    "native NPC decoder starts and clears the warning timer on the same larva replica");
+                Main.npc[slot] = authority;
+                Main.netMode = previousMode;
+                Main.myPlayer = previousLocal;
+                Netplay.Connection = previousConnection;
+            }
+        }
+        finally
+        {
+            Main.npc[slot] = authority;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+            Netplay.Connection = previousConnection;
+            NpcEncounterIdentitySystem.ClientLastSeen[slot] = previousIdentity;
+        }
     }
 }
