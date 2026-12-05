@@ -345,6 +345,12 @@ public class SectLedger : ModItem
     {
         string result = FormatRecipe(itemType, out Recipe recipe);
         if (recipe == null) return result;
+        if (player != null && itemType == ModContent.ItemType<SpiritVeinIncense>())
+        {
+            string materials = string.Join(", ", recipe.requiredItem.Select(ingredient =>
+                $"{Lang.GetItemNameValue(ingredient.type)} {CarriedCount(player, ingredient.type, ingredient.stack)}/{ingredient.stack}"));
+            result += "\n" + Guidance("IncenseMaterials").Format(Lang.GetItemNameValue(itemType), materials);
+        }
         foreach (Item ingredient in recipe.requiredItem) {
             if (ingredient.type == ModContent.ItemType<GardenBrokenKey>() || ingredient.type == ModContent.ItemType<OldFurnaceEmber>()
                 || ingredient.type == ModContent.ItemType<ThunderCallingJade>() || ingredient.type == ModContent.ItemType<StarAbyssMembrane>()

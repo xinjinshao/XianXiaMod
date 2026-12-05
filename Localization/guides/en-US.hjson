@@ -13,6 +13,7 @@ Mods: {
 					AwakenQi: The ledger points to shallow spirit veins: craft or use a Qi-Drawing Talisman to awaken spiritual energy.
 					UseCarriedTalisman: "You already carry {0}. Select it in your hotbar and use it."
 					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
+					IncenseMaterials: "Materials in your inventory for one {0}: {1}."
 					PillMaterials: "Materials in your inventory for one {0}: {1}."
 					PillAlternativeMaterials: "Spirit Core recipe materials in your inventory: {0}."
 					CarriedBreakthroughItem: "You already carry {0}. Use it when the breakthrough requirements are met."

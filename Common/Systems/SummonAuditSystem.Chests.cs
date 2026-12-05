@@ -162,6 +162,16 @@ public partial class SummonAuditSystem
                 check(preparation.Split('\n')[2] == source && !source.Contains("{0}") && !source.Contains("{1}") && !source.Contains("{2}") && state.CaptureSnapshot() == beforeGuide,
                     "native ledger preparation uses formatted recipe sources without mutating player state");
             }
+            int firstIncenseType = ModContent.ItemType<global::XianXia.Content.Items.BossSummons.SpiritVeinIncense>();
+            int firstIncenseGel = ModContent.ItemType<SpiritGel>();
+            var incenseReader = new Player();
+            incenseReader.inventory[0] = new Item(stone, 5);
+            incenseReader.inventory[1] = new Item(firstIncenseGel, 99);
+            string firstIncenseGuide = global::XianXia.Content.Items.Guides.SectLedger.RecipeGuidance(firstIncenseType, incenseReader);
+            check(firstIncenseGuide.Contains($"{Lang.GetItemNameValue(stone)} 5/8")
+                && firstIncenseGuide.Contains($"{Lang.GetItemNameValue(firstIncenseGel)} 6/6")
+                && incenseReader.inventory[0].stack == 5 && incenseReader.inventory[1].stack == 99,
+                "native first incense guidance counts missing and surplus materials without changing inventory");
             foreach (var entry in new[] {
                 (CultivationStage.GoldenCore, new[] { "AbyssalStarWomb", "StarEclipsedCultivator" }), (CultivationStage.NascentSoul, new[] { "ArchiveScrollSpirit", "FormlessSwordSoul" }),
                 (CultivationStage.SpiritSevering, new[] { "HeavenTabletGuardian", "BrokenHeavenInspector", "CelestialPuppet" }),
