@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第871轮核验 R24/R27。第870轮源码检查与三个 Windows 原生作业通过。同一原生 NetworkText 公告经序列化后用两种语言分别解码，其他事件暂停、Boss暂停及恢复均包含正确原因和波次、击杀与目标数量，无原始本地化键。本轮仅记录验收，真实跨语言客户端聊天传输仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494642330) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494642279)
+
 第870轮推进 R24/R27。暂停和恢复公告共用原生 NetworkText 构造，新增原生回归序列化实际公告对象，再以中英文分别解码，检查冲突、Boss和恢复消息都包含对应波次与击杀。影响限于公告构造及测试，世界同步包不变。键校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，序列化断言待 Windows CI，真实聊天传输仍待实测。
 
 第869轮核验 R24。第868轮源码检查及三个 Windows 原生作业通过。源码专项确认服务端对血月暂停、Boss暂停和解除冲突使用对应公告，附可本地化的波次进度，重复更新同一状态不会重发。相邻原生三波和奖励回归通过。本轮仅记录验收，尚未验证真实跨语言客户端聊天接收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494147561) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494147592)
