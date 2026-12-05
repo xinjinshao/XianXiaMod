@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第873轮核验 R24。第872轮源码检查及三个 Windows 原生作业通过。源码回归确认首波排除铁屑灵、二三波权重分别为0.3和0.65；原生三波回归确认后两波生成的铁屑灵获得强化并计入击杀，最终门槛和奖励保持原样。本轮仅记录验收，实际刷怪节奏与材料收益待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495166306) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495166188)
+
 第872轮推进 R24。第二、三波加入低权重铁屑灵，第三波提高其出现权重；首波不加入也不计该怪击杀。复用现有冲刺行为、掉落和潮怪强化，后两波因此多一个地表材料来源，整体波次门槛及完成奖励不变。源码回归覆盖出现边界、权重、强化与计数，原生三波回归纳入该敌怪。内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，C# 回归待 CI，刷怪节奏与材料收益待实测。
 
 第871轮核验 R24/R27。第870轮源码检查与三个 Windows 原生作业通过。同一原生 NetworkText 公告经序列化后用两种语言分别解码，其他事件暂停、Boss暂停及恢复均包含正确原因和波次、击杀与目标数量，无原始本地化键。本轮仅记录验收，真实跨语言客户端聊天传输仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494642330) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47494642279)
