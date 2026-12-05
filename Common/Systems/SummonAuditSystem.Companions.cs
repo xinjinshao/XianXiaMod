@@ -44,6 +44,20 @@ public partial class SummonAuditSystem
                     }
                 }
                 check(spirit.CanHitNPC(target) == (contact ? (bool?)null : false), "native terrain restoration preserves original companion eligibility");
+                if (spirit is CelestialPuppetSpirit)
+                {
+                    Main.myPlayer = owner.whoAmI;
+                    projectile.ai[0] = 89;
+                    projectile.ai[1] = 0;
+                    spirit.AI();
+                    check(projectile.ai[1] == 18 && projectile.friendly && spirit.CanHitNPC(target) == null,
+                        "native celestial puppet enables contact on the first dash frame");
+                    projectile.ai[1] = 1;
+                    spirit.AI();
+                    check(projectile.ai[1] == 0 && !projectile.friendly && spirit.CanHitNPC(target) is false,
+                        "native celestial puppet clears contact on the frame its dash expires");
+                    Main.myPlayer = Main.maxPlayers;
+                }
                 owner.ClearBuff(buff);
                 check(spirit.CanHitNPC(target) is false, "native canceled buff blocks hit before next companion AI");
                 owner.AddBuff(buff, 18000); owner.dead = true;

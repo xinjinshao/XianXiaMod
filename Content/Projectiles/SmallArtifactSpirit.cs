@@ -101,10 +101,10 @@ public class SmallArtifactSpirit : ModProjectile
                 if (distance < nearest && Reachable(owner, npc)) { nearest = distance; target = npc; }
             }
         }
-        Projectile.friendly = target != null && MinionContactDamage();
         Vector2 delta = (target != null ? AimPosition(owner, target) : idle) - Projectile.Center;
         if (!Finite(delta)) { Cancel(); return; }
         AttackTarget(owner, target);
+        Projectile.friendly = target != null && MinionContactDamage();
         float speed = target != null ? CombatSpeed : delta.LengthSquared() > 400*400 ? 14 : 6;
         Vector2 desired = delta.LengthSquared() > 16*16 ? delta.SafeNormalize(Vector2.Zero)*speed : Vector2.Zero;
         Projectile.velocity = (Projectile.velocity*11+desired)/12;

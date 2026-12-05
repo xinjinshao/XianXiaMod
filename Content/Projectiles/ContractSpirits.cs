@@ -98,11 +98,6 @@ public class CelestialPuppetSpirit : SmallArtifactSpirit
     protected override bool ValidAttackState => Counter(Projectile.ai[0],89) && Counter(Projectile.ai[1],18);
     protected override float CombatSpeed => Projectile.ai[1] > 0 ? 24f : 7f;
     public override bool MinionContactDamage() => Projectile.ai[1] > 0;
-    public override void AI()
-    {
-        base.AI();
-        if (Projectile.ai[1] <= 0) Projectile.friendly = false;
-    }
     protected override void AttackTarget(Player owner, NPC target)
     {
         if (Main.myPlayer != Projectile.owner)
