@@ -1,8 +1,10 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Items.Guides;
 
 namespace XianXia.Content.Items.HandGenerated;
 
@@ -23,6 +25,17 @@ public class HeavenDaoRouteHint : ModItem
         Item.useStyle = ItemUseStyleID.HoldUp; Item.useTime = Item.useAnimation = 30;
         Item.UseSound = SoundID.Item4; Item.consumable = false;
     }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers || Main.LocalPlayer is not { active: true } player)
+            return;
+
+        string readiness = SectLedger.RouteReadiness(player).TrimStart('\n');
+        if (readiness.Length != 0)
+            tooltips.Add(new TooltipLine(Mod, "RouteReadiness", readiness));
+    }
+
     public override bool? UseItem(Player player)
     {
         if (Main.dedServ || player.whoAmI != Main.myPlayer || !player.active || player.dead) return false;

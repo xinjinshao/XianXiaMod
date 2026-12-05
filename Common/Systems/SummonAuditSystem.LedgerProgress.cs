@@ -631,8 +631,19 @@ public partial class SummonAuditSystem
         var previousMouseSlot = actor.inventory[58];
         int furnaceTile = ModContent.TileType<Content.Tiles.Stations.HeavenFireFurnaceTile>();
         bool previousFurnaceAdjacency = actor.adjTile[furnaceTile];
+        ModItem routeHint = new Item(ModContent.ItemType<HeavenDaoRouteHint>()).ModItem;
+        int previousLocal = Main.myPlayer;
+        Player previousLocalActor = Main.player[actor.whoAmI];
+        string RouteHintReadiness()
+        {
+            var tooltips = new List<TooltipLine>();
+            routeHint.ModifyTooltips(tooltips);
+            return tooltips.SingleOrDefault(line => line.Name == "RouteReadiness")?.Text ?? "";
+        }
         try
         {
+            Main.myPlayer = actor.whoAmI;
+            Main.player[actor.whoAmI] = actor;
             var unselected = new TagCompound();
             world.SaveWorldData(unselected);
             unselected["chosenRoute"] = 0;
@@ -643,12 +654,16 @@ public partial class SummonAuditSystem
             state.cultivationStage = CultivationStage.NascentSoul;
             check(SectLedger.RouteReadiness(actor) == "\n" + Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
                 "native ledger route readiness reuses the live realm requirement");
+            check(RouteHintReadiness() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
+                "native route guide tooltip displays the first unmet requirement");
             state.cultivationStage = CultivationStage.Tribulation;
             int material = ModContent.ItemType<RouteMaterial>();
             string name = Lang.GetItemNameValue(material);
             actor.inventory[0] = new Item();
             check(SectLedger.RouteReadiness(actor) == "\n" + ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
                 "native ledger gives localized material guidance near the altar when the bag is empty");
+            check(RouteHintReadiness() == ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
+                "native route guide tooltip names the missing material");
             string guideWithoutMaterial = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
             actor.inventory[58] = new Item(material);
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
@@ -656,6 +671,8 @@ public partial class SummonAuditSystem
             actor.inventory[58].TurnToAir();
             actor.inventory[0] = new Item(material);
             string ready = "\n" + ledger.GetLocalization("Guidance.RouteReady").Format(name);
+            check(RouteHintReadiness() == ready.TrimStart('\n'),
+                "native route guide tooltip displays the hotbar instruction when ready");
             check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
                 && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
@@ -694,6 +711,7 @@ public partial class SummonAuditSystem
             unselected["chosenRoute"] = 1;
             world.LoadWorldData(unselected);
             check(SectLedger.RouteReadiness(actor).Length == 0, "native ledger suppresses readiness guidance once the world route is chosen");
+            check(RouteHintReadiness().Length == 0, "native route guide tooltip suppresses readiness once a route is chosen");
         }
         finally
         {
@@ -704,6 +722,8 @@ public partial class SummonAuditSystem
             actor.inventory[58] = previousMouseSlot;
             actor.adjTile[furnaceTile] = previousFurnaceAdjacency;
             state.cultivationStage = stage;
+            Main.player[actor.whoAmI] = previousLocalActor;
+            Main.myPlayer = previousLocal;
         }
     }
 }
