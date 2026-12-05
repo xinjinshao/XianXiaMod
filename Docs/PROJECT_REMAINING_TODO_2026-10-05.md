@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第900轮核验 R04。第899轮源码检查及三个 Windows 原生作业通过。星蚀修士的原生 NPC 编解码在同一旁观副本上先设置30帧预警，目标失效后将预警归零；相邻星渊幼体收包和实心墙发射回归通过。本轮仅记录验收，客户端画面及真实网络时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47501966042) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47501966039)
+
 第899轮推进 R04。复用星渊幼体的原生NPC收包夹具，检查星蚀修士的同一旁观副本收到30帧发射预警，目标失效后收包归零，再运行实心墙发射回归。影响限于测试，恢复玩家活动状态与网络上下文。内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，新增原生断言待 Windows CI，真实联机画面与时序待实测。
 
 第898轮核验 R04。第897轮源码检查及三个 Windows 原生作业通过。源码专项确认星蚀修士发射前30帧同步预警、旁观端只显示粒子、地形遮挡后同步撤销；原生墙体与灵弹生成相邻回归通过。本轮仅记录验收，客户端画面和真实网络时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47501485238) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47501485145)
