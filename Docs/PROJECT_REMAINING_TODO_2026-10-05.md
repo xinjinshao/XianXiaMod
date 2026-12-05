@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第882轮核验 R04/R24。第881轮源码检查和三个 Windows 原生作业通过。源码专项确认预警粒子比中毒脉冲早15帧、位置为128像素半径且客户端不施毒；原生范围、遮挡和同步回归通过。本轮仅记录验收，真实粒子可读性和双客户端预警时序待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497436233) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497436288)
+
 第881轮推进 R04/R24。瘴花蛾中毒前15帧绘制预警环，预警和施毒粒子环共用128像素半径，专服不绘制粒子，伤害判定与遮挡规则不变。影响普通生态和灵潮夜末波的攻击可读性。源码回归检查预警帧、粒子半径及客户端不施毒。内容校验、57项工具测试及差异检查通过；本机无 .NET SDK，C# 回归待 CI，实际可读性和联机时序仍待实测。
 
 第880轮核验 R04/R24。第879轮源码检查及三个 Windows 原生作业均通过。修正后的测试夹具通过边界和遮挡回归，原生测试确认128像素处可施毒、129像素处无毒，实心墙阻断中毒及其消息，移除后下一次脉冲恢复同步。本轮仅记录验收，实战及真实联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497006887) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47497006956)
