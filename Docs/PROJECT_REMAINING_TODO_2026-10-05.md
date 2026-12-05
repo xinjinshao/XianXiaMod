@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1045轮核验 R11。第1044轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。旧天道核心纵向审判和斩道横刃在亚像素锁点用例中，预警中心与实弹中心逐条一致；相邻环弹、压缩场、路线快照和时序回归通过。本轮仅记录验收，真实客户端图形与四职业战斗仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47541332266) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47541332243)
+
 第1044轮推进 R11。旧天道核心的纵向审判柱和斩道横刃在整数像素锁点上共享预警与发射坐标；环弹与压缩场继续保留原有目标精度。新增 BossAdds 回归在亚像素目标、三档纵柱及斩道路线场景逐条对比预警中心和实弹中心，保留路线快照、计时及安全通道检查。内容校验、57项本地工具测试与差异检查通过；C# 待 CI，实际客户端图形及四职业实战待验收。
 
 第1043轮核验 R11。第1042轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。破天监察使三阶段、两套法旨均通过亚像素目标的预警列与光柱中心逐一比对，玩家预警中移动仍保留原锁点。相邻裁决刃、援军配额、目标替换和时序回归通过。本轮仅记录验收，真实客户端预警及四职业躲避仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47540550568) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47540550504)
