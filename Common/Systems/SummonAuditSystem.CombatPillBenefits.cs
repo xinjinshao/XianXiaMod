@@ -53,6 +53,37 @@ public partial class SummonAuditSystem
                 Main.player[0]=actor;Main.netMode=NetmodeID.Server;Main.myPlayer=Main.maxPlayers;int sent=output.Sent.Count;int stack=pill.stack;CultivationItemTransactions.HandleRequest(actor,0,entry.Item1);
                 check(pill.stack==stack&&output.Sent.Count==sent,"native combat pill duplicate request cannot repeat fatigue or quality bonuses");
             }
+            var lifetime = Fixture(NetmodeID.SinglePlayer, cases[0].Item1, cases[0].Item2, cases[0].Item3, PillQuality.Standard, 0);
+            Player lifetimePlayer = lifetime.Actor;
+            Main.myPlayer = lifetimePlayer.whoAmI;
+            int guard = cases[0].Item2;
+            var windPill = new Item(cases[1].Item1);
+            check(ItemLoader.UseItem(lifetime.Pill, lifetimePlayer) == true
+                && lifetimePlayer.HasBuff(guard) && lifetimePlayer.HasBuff(fatigue),
+                "native furnace pill starts the combat effect and shared fatigue");
+            check(!Main.buffNoSave[guard] && !Main.buffNoSave[fatigue] && BuffID.Sets.NurseCannotRemoveDebuff[fatigue],
+                "native combat effect and fatigue are saveable and the nurse cannot remove fatigue");
+
+            lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)] = 2;
+            lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(fatigue)] = 6;
+            lifetimePlayer.UpdateBuffs(lifetimePlayer.whoAmI);
+            check(lifetimePlayer.HasBuff(guard) && lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)] == 1
+                && !windPill.ModItem.CanUseItem(lifetimePlayer),
+                "native last active combat buff frame still rejects switching pills");
+
+            for (int frame = 0; frame < 2; frame++)
+                lifetimePlayer.UpdateBuffs(lifetimePlayer.whoAmI);
+            check(!lifetimePlayer.HasBuff(guard) && lifetimePlayer.HasBuff(fatigue)
+                && !windPill.ModItem.CanUseItem(lifetimePlayer),
+                "native expired combat effect leaves shared fatigue blocking the next pill");
+
+            for (int frame = 0; frame < 4; frame++)
+                lifetimePlayer.UpdateBuffs(lifetimePlayer.whoAmI);
+            check(!lifetimePlayer.HasBuff(fatigue) && windPill.ModItem.CanUseItem(lifetimePlayer),
+                "native expiration of shared fatigue reopens combat pill use");
+            check(ItemLoader.UseItem(windPill, lifetimePlayer) == true
+                && lifetimePlayer.HasBuff(cases[1].Item2) && lifetimePlayer.HasBuff(fatigue) && !lifetimePlayer.HasBuff(guard),
+                "native wind pill reapplies shared fatigue without resurrecting the expired furnace effect");
         } finally {Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;clients.CopyTo(Netplay.Clients,0);Netplay.Connection=connection;Main.rand=random;NetMessage.buffer[0].broadcast=broadcast;}
         check(ReferenceEquals(Main.player[0],previous)&&ReferenceEquals(Netplay.Connection,connection),"native combat pill audit restores owner connection and engine context");
     }
