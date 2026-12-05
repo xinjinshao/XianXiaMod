@@ -132,6 +132,31 @@ public partial class SummonAuditSystem
                     check(actor.buffTime[actorBuffIndex] == 18000 && second.buffTime[secondBuffIndex] == 18000
                         && spawned[0].timeLeft == 2 && secondShot.timeLeft == 2,
                         "native summon buffs refresh dedicated owners and both projectiles renew their lifetime");
+
+                    Projectile firstShot = spawned[0];
+                    Vector2 firstHome = firstShot.Center;
+                    Vector2 secondHome = secondShot.Center;
+                    Vector2 exactBoundary = actor.Center + new Vector2(1600, 0);
+                    firstShot.Center = exactBoundary;
+                    spirit.AI();
+                    check(firstShot.Center == exactBoundary && firstShot.active,
+                        "native spirit remains in place at exactly the owner recall radius");
+
+                    Vector2 outsideBoundary = exactBoundary + Vector2.UnitX;
+                    firstShot.Center = outsideBoundary;
+                    Main.myPlayer = second.whoAmI;
+                    spirit.AI();
+                    check(firstShot.Center == outsideBoundary && firstShot.active,
+                        "native nonowner AI cannot teleport another player's spirit beyond recall range");
+
+                    Main.myPlayer = actor.whoAmI;
+                    firstShot.netUpdate = false;
+                    spirit.AI();
+                    Vector2 returnPoint = actor.Center + new Vector2(-40 * actor.direction, -48);
+                    check(firstShot.Center == returnPoint && firstShot.netUpdate && spirit.CanAct
+                        && secondShot.Center == secondHome && secondSpirit.CanAct,
+                        "native owner recall one pixel beyond the boundary synchronizes only its own spirit");
+                    firstShot.Center = firstHome;
                     actor.ClearBuff(item.buffType);
                     check(!spirit.CanAct, "native canceling the buff stops companion actions before the next AI update");
                     int lifetimeBeforeDismissal = spawned[0].timeLeft;
