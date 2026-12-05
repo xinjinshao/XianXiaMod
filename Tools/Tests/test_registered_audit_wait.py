@@ -100,6 +100,13 @@ class AuditWaitTests(unittest.TestCase):
                     EntrancesOpen=True, Dry=True, SupplyChests=[])
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Overlapping structures"):
+            runner.validate_generated_world(dict(positive, SectRuinPaths=[path, dict(path)]), 2)
+        with self.assertRaisesRegex(AssertionError, "Multiple access paths"):
+            runner.validate_generated_world(dict(positive, SectRuinPaths=[path, dict(path, X=153)]), 2)
+        two_halls = dict(positive, SectRuinHalls=[hall, dict(hall, X=312)],
+                         SectRuinPaths=[path, dict(path, X=300)])
+        self.assertEqual(runner.validate_generated_world(two_halls, 2)["SectRuinPaths"], 2)
         for invalid_halls in ([], [dict(hall, Y=89)], [hall, dict(hall, X=59)]):
             with self.subTest(halls=invalid_halls), self.assertRaisesRegex(AssertionError, "Expected one room"):
                 runner.validate_generated_world(dict(positive, SectRuinHalls=invalid_halls), 2)
@@ -113,6 +120,8 @@ class AuditWaitTests(unittest.TestCase):
                     FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True)
         with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Multiple access paths"):
+            runner.validate_generated_world(dict(with_workshop, FurnaceWorkshopPaths=[workshop, dict(workshop, X=53)]), 2)
         with self.assertRaisesRegex(AssertionError, "Expected one room"):
             runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, X=64)]), 2)
         workshop["OpenWorkshopEntrance"] = False

@@ -26,29 +26,34 @@ def verify_workshops(report):
 def verify_workshop_paths(report):
     paths = report.get("FurnaceWorkshopPaths")
     assert isinstance(paths, list) and 0 < len(paths) <= 3, "No saved workshop access paths"
+    verify_path_attachments(paths, report["FurnaceWorkshops"])
     for path in paths:
         assert path["Height"] == 6 and 5 <= path["Width"] <= 40
-        verify_path_attachment(path, report["FurnaceWorkshops"])
         assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "OpenWorkshopEntrance", "OpenCavityExit")), path
 
 
 def verify_sect_paths(report):
     paths = report.get("SectRuinPaths")
     assert isinstance(paths, list) and 0 < len(paths) <= 2, "No saved sect hall access paths"
+    verify_path_attachments(paths, report["SectRuinHalls"])
     for path in paths:
         assert path["Height"] == 7 and 5 <= path["Width"] <= 48
-        verify_path_attachment(path, report["SectRuinHalls"])
         assert all(path.get(flag) is True for flag in ("InteriorClear", "ShellIntact", "Dry", "AttachedHall", "OpenHallEntrance", "OpenCavityExit")), path
 
 
-def verify_path_attachment(path, rooms):
+def verify_path_attachments(paths, rooms):
     # Both generated corridor layouts meet the room boundary nine tiles above its bottom.
-    attached = [
-        room for room in rooms
-        if path["Y"] == room["Y"] + room["Height"] - 9
-        and (path["X"] + path["Width"] == room["X"] or path["X"] == room["X"] + room["Width"])
-    ]
-    assert len(attached) == 1, f"Expected one room at the path entrance: {path}, matches: {attached}"
+    connected_rooms = set()
+    for path in paths:
+        attached = [
+            room for room in rooms
+            if path["Y"] == room["Y"] + room["Height"] - 9
+            and (path["X"] + path["Width"] == room["X"] or path["X"] == room["X"] + room["Width"])
+        ]
+        assert len(attached) == 1, f"Expected one room at the path entrance: {path}, matches: {attached}"
+        room = attached[0]["X"], attached[0]["Y"]
+        assert room not in connected_rooms, f"Multiple access paths for room at {room}"
+        connected_rooms.add(room)
 
 
 def verify_gardens(report):
