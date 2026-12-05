@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第890轮核验 R04。第889轮源码检查及三个 Windows 原生作业通过。源码专项确认星渊幼体飞扑前25帧开始同步预警，客户端播放提示而不飞扑，地形遮挡取消后客户端停止绘制；相邻原生飞扑遮挡与减速回归通过。本轮仅记录验收，客户端真实画面与网络时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499559199) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499559174)
+
 第889轮推进 R04。星渊幼体预计飞扑前25帧开始粒子预警，客户端按一字节剩余帧数显示，失去视线或目标时服务器同步取消。影响限于飞扑提示与 NPC 额外同步，原有起跳与减速条件保持原样。源码回归覆盖预警起点、旁观端显示与取消后的停止；内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，C# 回归待 CI，真实画面及延迟仍待实测。
 
 第888轮核验 R04。第887轮源码检查和三个 Windows 原生作业通过。原生实心地形确认星渊幼体在第89帧失去视线时清除蓄力而未起跳；源码回归确认260像素边界不蓄力，重新看见目标后第90帧起跳。相邻近身减速及同步回归通过。本轮仅记录验收，客户端实战与联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499020783) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47499020827)
