@@ -564,9 +564,9 @@ public partial class SummonAuditSystem : ModSystem
                     {
                         int parentSlot = NPC.NewNPC(chainSource, x, y + 48, ModContent.NPCType<SpiritVeinWyrm>());
                         Check(parentSlot >= 0 && parentSlot < Main.maxNPCs, "registered audit minion parent created");
-                        NPC parent = Main.npc[parentSlot];
-                        parent.target = 0;
-                        chainSource = parent.GetSource_FromAI();
+                        NPC ancestorAuditParent = Main.npc[parentSlot];
+                        ancestorAuditParent.target = 0;
+                        chainSource = ancestorAuditParent.GetSource_FromAI();
                     }
                     int wormSlot = NPC.NewNPC(chainSource, x, y + 48, headType);
                     Check(wormSlot >= 0 && wormSlot < Main.maxNPCs, "registered ancestor audit head created");

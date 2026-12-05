@@ -54,7 +54,9 @@ foreach (int mode in new[] { 0, NetmodeID.MultiplayerClient, NetmodeID.Server })
     head = Setup();
     Check(SegmentedWormAI.TrySpawnChain(head, 11, 12, 3), "Four-segment chain is available for ancestor loss");
     NPC tail = Main.npc[4];
+    byte[] tailIdentity = Save(tail.ModNPC);
     Main.netMode = mode;
+    Read(tail.ModNPC, tailIdentity);
     int cooldown = 0;
     Check(tail.ModNPC.CanHitPlayer(Main.player[0], ref cooldown), "Complete chain allows tail contact");
     Main.npc[1].active = false;
