@@ -265,6 +265,32 @@ public partial class SummonAuditSystem
                 int directDamage = 10000 - target.life;
                 check(target.active && directDamage > 0,
                     FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update=projectile; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
+                if (summoned != null)
+                {
+                    actor.ClearBuff(item.buffType);
+                    int lifeBeforeCancellation = target.life;
+                    summoned.Center = target.Center;
+                    summoned.localNPCImmunity[npcSlot] = 0;
+                    target.immune[actor.whoAmI] = 0;
+                    actor.slotsMinions = 0;
+                    summoned.Update(summoned.whoAmI);
+                    check(!summoned.active && !actor.HasBuff(item.buffType) && target.life == lifeBeforeCancellation,
+                        "native starter summon expires without contact damage when its buff is cancelled after endurance");
+
+                    actor.slotsMinions = 0;
+                    actor.ownedProjectileCounts[item.shoot] = 0;
+                    check(!actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == 0,
+                        "native starter summon cannot pay for another cast from its depleted mana pool");
+
+                    actor.statMana = manaCost;
+                    check(item.ModItem.CanUseItem(actor) && actor.CheckMana(item, pay: true, blockQuickMana: true),
+                        "native starter summon can pay for another cast at exact mana capacity after cancellation");
+                    item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, actor.GetWeaponDamage(item), item.knockBack);
+                    check(actor.statMana == 0 && actor.HasBuff(item.buffType)
+                        && Main.ActiveProjectiles.Count(shot => shot.owner == actor.whoAmI && shot.type == item.shoot) == 1,
+                        "native starter summon restores exactly one spirit and consumes its recast mana");
+                }
+
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
                 if (summoned != null)
