@@ -301,10 +301,11 @@ public partial class SummonAuditSystem
         int arrow = ModContent.ItemType<global::XianXia.Content.Items.Weapons.CinnabarTalismanArrow>();
         int paper = ModContent.ItemType<TornTalismanPaper>();
         int powder = ModContent.ItemType<CinnabarPowder>();
-        int x = Main.maxTilesX / 2, y = 20;
-        var savedTiles = new AuditTileSnapshot[3, 3];
-        for (int row = 0; row < 3; row++)
-        for (int col = 0; col < 3; col++)
+        const int poolSize = 7;
+        int x = Main.maxTilesX / 2, y = (int)Main.worldSurface + 20;
+        var savedTiles = new AuditTileSnapshot[poolSize, poolSize];
+        for (int row = 0; row < poolSize; row++)
+        for (int col = 0; col < poolSize; col++)
             savedTiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
 
         var previousItems = (Item[])Main.item.Clone();
@@ -313,8 +314,8 @@ public partial class SummonAuditSystem
         try
         {
             Main.rand = new Terraria.Utilities.UnifiedRandom(1168);
-            for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 3; col++)
+            for (int row = 0; row < poolSize; row++)
+            for (int col = 0; col < poolSize; col++)
             {
                 Tile tile = Main.tile[x + col, y + row];
                 tile.ClearEverything();
@@ -329,9 +330,12 @@ public partial class SummonAuditSystem
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                 Main.item[0] = new Item(arrow, count) {
                     active = true, whoAmI = 0,
-                    Center = new Microsoft.Xna.Framework.Vector2((x + 1.5f) * 16, (y + 1.5f) * 16),
+                    Center = new Microsoft.Xna.Framework.Vector2((x + poolSize / 2f) * 16, (y + 1.5f) * 16),
                 };
-                for (int frame = 0; frame < 12 && Main.item[0].active && Main.item[0].type == arrow; frame++)
+                Item input = Main.item[0];
+                check(Collision.WetCollision(input.position, input.width, input.height),
+                    $"native arrow starts submerged in the isolated liquid fixture: {count}");
+                for (int frame = 0; frame < 90 && Main.item[0].active && Main.item[0].type == arrow; frame++)
                     Main.item[0].UpdateItem(0);
 
                 var totals = Main.item.Take(Main.maxItems).Where(item => item.active)
@@ -342,7 +346,7 @@ public partial class SummonAuditSystem
                     && totals.GetValueOrDefault(paper) == batches * 2
                     && totals.GetValueOrDefault(powder) == batches
                     && totals.Keys.All(type => type == arrow || type == ItemID.WoodenArrow || type == paper || type == powder),
-                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}");
+                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}; pos={input.position}; wet={input.wet}; shimmerWet={input.shimmerWet}; shimmered={input.shimmered}");
             }
         }
         finally
@@ -350,8 +354,8 @@ public partial class SummonAuditSystem
             previousItems.CopyTo(Main.item, 0);
             previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             Main.rand = previousRandom;
-            for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 3; col++)
+            for (int row = 0; row < poolSize; row++)
+            for (int col = 0; col < poolSize; col++)
                 savedTiles[col, row].Restore(Main.tile[x + col, y + row]);
         }
     }
