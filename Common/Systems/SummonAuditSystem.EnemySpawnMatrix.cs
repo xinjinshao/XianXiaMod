@@ -214,14 +214,19 @@ public partial class SummonAuditSystem
             const int roofStart = stepColumn - 4, roofEnd = stepColumn + 5;
             var ceiling = new Rectangle((x + roofStart) * 16, y * 16, (roofEnd - roofStart) * 16, 16);
             var riser = new Rectangle((x + stepColumn) * 16, (y + 3) * 16, 16, 16);
-            for (int scenario = 0; scenario < 2; scenario++)
+            void SetRoof(bool present)
             {
-                bool lowCeiling = scenario == 1;
                 for (int col = roofStart; col < roofEnd; col++)
                 {
                     Tile roof = Main.tile[x + col, y];
-                    roof.HasTile = lowCeiling;
+                    roof.HasTile = present;
                 }
+            }
+
+            for (int scenario = 0; scenario < 2; scenario++)
+            {
+                bool lowCeiling = scenario == 1;
+                SetRoof(lowCeiling);
 
                 foreach (int type in types)
                 {
@@ -246,6 +251,16 @@ public partial class SummonAuditSystem
                         : npc.position.X >= stepRight;
                     check(npc.active && npc.target == right.whoAmI && expectedPosition,
                         $"native fighter respects step clearance: {npc.ModNPC.Name}; lowCeiling={lowCeiling}; position={npc.position}; velocity={npc.velocity}; target={npc.target}; overlap={overlapsObstacle}");
+
+                    if (lowCeiling)
+                    {
+                        SetRoof(false);
+                        for (int frame = 0; frame < 120 && npc.active && npc.position.X < stepRight; frame++)
+                            npc.UpdateNPC(npcSlot);
+                        check(npc.active && npc.target == right.whoAmI && npc.position.X >= stepRight,
+                            $"native fighter resumes pursuit after the ceiling is removed: {npc.ModNPC.Name}; position={npc.position}; velocity={npc.velocity}; target={npc.target}");
+                        SetRoof(true);
+                    }
                 }
             }
         }
