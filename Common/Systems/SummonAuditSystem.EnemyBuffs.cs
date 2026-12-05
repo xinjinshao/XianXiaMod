@@ -155,7 +155,10 @@ public partial class SummonAuditSystem
             Main.player[0] = actor; actor.Center = larva.Center + new Vector2(20, 0); larva.Center = new Vector2(float.NaN, 0);
             check(!EnemyTargeting.TryGetLivingTarget(larva, out _), "native malformed ordinary enemy cannot acquire target");
             Main.player[0] = actor; Main.player[1] = distant;
-            AuditStarEclipsedSight(check, actor, owned, ownedProjectiles, output);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<StarEclipsedCultivator>(), windup: 135);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<MoonboneCultivator>(), windup: 70);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -202,12 +205,12 @@ public partial class SummonAuditSystem
             && Main.netMode == oldMode && Main.myPlayer == oldLocal && ReferenceEquals(Netplay.Connection, oldConnection), "native enemy buff audit restores player client and engine contexts");
     }
 
-    private static void AuditStarEclipsedSight(Action<bool, string> check, Player actor, List<NPC> owned,
-        List<Projectile> ownedProjectiles, AuditOutputSocket output)
+    private static void AuditRangedEnemySight(Action<bool, string> check, Player actor, List<NPC> owned,
+        List<Projectile> ownedProjectiles, AuditOutputSocket output, int type, int windup)
     {
-        var source = new EntitySource_Misc("XianXiaStarEclipsedSightAudit");
-        int slot = NPC.NewNPC(source, Main.maxTilesX * 8, 200, ModContent.NPCType<StarEclipsedCultivator>());
-        check(slot >= 0 && slot < Main.maxNPCs, "native Star Eclipsed Cultivator sight fixture allocated");
+        var source = new EntitySource_Misc("XianXiaRangedEnemySightAudit");
+        int slot = NPC.NewNPC(source, Main.maxTilesX * 8, 200, type);
+        check(slot >= 0 && slot < Main.maxNPCs, "native ranged enemy sight fixture allocated");
         if (slot < 0 || slot >= Main.maxNPCs) return;
         NPC enemy = Main.npc[slot];
         owned.Add(enemy);
@@ -224,17 +227,21 @@ public partial class SummonAuditSystem
         for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
         try
         {
-            bool distantActive = Main.player[1].active;
-            try
+            bool attacksWithDash = enemy.ModNPC is MoonboneCultivator;
+            if (enemy.ModNPC is StarEclipsedCultivator)
             {
-                Main.player[1].active = false;
-                AuditEnemyWarningPackets(check, actor, enemy, output, windup: 104, warningFrames: 30,
-                    interrupt: () => actor.dead = true);
-            }
-            finally
-            {
-                actor.dead = false;
-                Main.player[1].active = distantActive;
+                bool distantActive = Main.player[1].active;
+                try
+                {
+                    Main.player[1].active = false;
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 104, warningFrames: 30,
+                        interrupt: () => actor.dead = true);
+                }
+                finally
+                {
+                    actor.dead = false;
+                    Main.player[1].active = distantActive;
+                }
             }
             try
             {
@@ -245,21 +252,23 @@ public partial class SummonAuditSystem
                     tile.TileType = TileID.Stone;
                     tile.HasTile = true;
                 }
-                enemy.localAI[0] = 134;
+                enemy.localAI[0] = windup - 1;
+                Vector2 priorVelocity = enemy.velocity;
                 enemy.ModNPC.PostAI();
-                check(enemy.localAI[0] == 0 && NewBolts().Length == 0,
-                    "native wall cancels a fully prepared Star Eclipsed Cultivator shot before spawning");
+                check(enemy.localAI[0] == 0 && NewBolts().Length == 0 && (!attacksWithDash || enemy.velocity == priorVelocity),
+                    "native wall cancels the prepared attack before it fires or dashes: " + enemy.ModNPC.Name);
             }
             finally
             {
                 for (int i = 0; i < wall.Length; i++) wall[i].Restore(Main.tile[wallX, wallY + i]);
             }
-            for (int frame = 0; frame < 134; frame++) enemy.ModNPC.PostAI();
-            check(enemy.localAI[0] == 134 && NewBolts().Length == 0,
+            for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+            check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 0,
                 "native restored sight still requires the complete subsequent shot windup");
             enemy.ModNPC.PostAI();
             Projectile[] bolts = NewBolts();
-            check(bolts.Length == 1 && bolts[0].hostile && bolts[0].velocity.X > 0 && enemy.localAI[0] == 0,
+            check(bolts.Length == 1 && bolts[0].hostile && bolts[0].velocity.X > 0 && enemy.localAI[0] == 0
+                && (!attacksWithDash || System.Math.Abs(enemy.velocity.X - 12f) < 0.001f),
                 "native cleared wall allows exactly one hostile bolt aimed toward the player on the firing frame");
         }
         finally

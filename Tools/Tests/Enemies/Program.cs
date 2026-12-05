@@ -201,7 +201,14 @@ larva.PostAI();
 Check(Main.player[0].Buffs == buffs + 1, "Larva slow does not cross an obstruction within range.");
 Collision.LineBlocked = false;
 Main.player[0].dead=true;larva.PostAI();Check(larva.NPC.localAI[0]==0&&larva.NPC.localAI[1]==0,"Missing target clears larva attack phase");Main.netMode=NetmodeID.MultiplayerClient;larva.NPC.localAI[0]=89;larva.PostAI();Check(larva.NPC.localAI[0]==89&&Main.player[0].Buffs==buffs+1,"Client cannot leap or apply slow");
-Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var moon=new MoonboneCultivator();moon.SetDefaults();projectiles=Projectile.Spawns;for(int i=0;i<69;i++)moon.PostAI();Check(Projectile.Spawns==projectiles,"Moon attack waits full interval");moon.PostAI();Check(Projectile.Spawns==projectiles+1&&moon.NPC.velocity.X==12&&moon.NPC.netUpdate&&Lighting.Calls==0,"Server moon attack shoots and dashes without lighting");Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;moon.NPC.localAI[0]=69;moon.NPC.velocity=new(0,0);moon.PostAI();Check(moon.NPC.velocity.X==0&&moon.NPC.localAI[0]==69&&Lighting.Calls==1,"Client draws moon light without attack transition");
+Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var moon=new MoonboneCultivator();moon.SetDefaults();projectiles=Projectile.Spawns;
+moon.NPC.localAI[0] = 69;
+Collision.LineBlocked = true;
+moon.PostAI();
+Check(moon.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles && moon.NPC.velocity.X == 0,
+    "Blocked sight prevents both the Moonbone Cultivator shot and its dash.");
+Collision.LineBlocked = false;
+for(int i=0;i<69;i++)moon.PostAI();Check(Projectile.Spawns==projectiles,"Moon attack waits full interval after sight returns");moon.PostAI();Check(Projectile.Spawns==projectiles+1&&moon.NPC.velocity.X==12&&moon.NPC.netUpdate&&Lighting.Calls==0,"Server moon attack shoots and dashes without lighting");Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;moon.NPC.localAI[0]=69;moon.NPC.velocity=new(0,0);moon.PostAI();Check(moon.NPC.velocity.X==0&&moon.NPC.localAI[0]==69&&Lighting.Calls==1,"Client draws moon light without attack transition");
 Console.WriteLine($"Enemy behavior assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var guard=new HeavenTabletGuard();guard.SetDefaults();for(int i=0;i<160;i++)guard.PostAI();Check(guard.NPC.localAI[1]==180&&guard.NPC.defense==82&&guard.NPC.netUpdate,"Guard begins synchronized push after 160 ticks");projectiles=Projectile.Spawns;for(int i=0;i<180;i++)guard.PostAI();Check(Projectile.Spawns==projectiles+4&&guard.NPC.defense==54&&guard.NPC.localAI[1]==0,"Push fires four pulses and restores moving defense immediately");
