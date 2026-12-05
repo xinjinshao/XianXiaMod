@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第804轮核验 R01/R16。第803轮源码与三个 Windows 原生作业均通过。六种器灵的销毁消息由引擎编码并经旁观方收包入口重复解码，只移除匹配主人及弹体标识的实例，另一玩家的同类器灵和增益仍有效。本轮仅记录验收，测试使用内存套接字，真实两客户端传输及异步到达顺序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477832867) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477832879)
+
 第803轮推进 R01/R16。器灵原生测试用引擎发送器编码销毁消息，再由官方收包入口以另一名玩家身份重复解码，检查只移除匹配主人和弹体标识的器灵，另一人的同类器灵及其增益保留。影响范围仅为测试。57项本地工具测试和差异检查通过；新增编解码断言待 Windows CI。测试使用内存套接字，真实两客户端连接及传输仍待实测。
 
 第802轮核验 R01/R16。第801轮源码与三个 Windows 原生作业均通过。六种器灵在模拟旁观客户端与专服先看到增益消失的分支中，旧器灵停止行动和造成伤害、不刷新寿命，第二人的同类器灵仍可行动。原主人的单机解除与重召回归继续通过。本轮仅记录验收，真实网络传输及包到达顺序待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477315865) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47477315799)
