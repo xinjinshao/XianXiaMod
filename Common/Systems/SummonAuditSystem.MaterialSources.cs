@@ -221,7 +221,8 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
             Main.showItemText = false;
-            receiver.Center = gel.Center;
+            gel.position = receiver.position;
+            gel.velocity = Microsoft.Xna.Framework.Vector2.Zero;
             gel.noGrabDelay = 0;
             for (int index = 0; index < 58; index++)
                 receiver.inventory[index] = new Item(ItemID.DirtBlock, 9999);
@@ -234,9 +235,10 @@ public partial class SummonAuditSystem
             var gelStack = new Item(gelType);
             gelStack.stack = gelStack.maxStack - quantity;
             receiver.inventory[0] = gelStack;
+            gel.FindOwner(gelSlot);
             grab.Invoke(receiver, new object[] { 0 });
             check(receiver.inventory[0].stack == gelStack.maxStack && !Main.item[gelSlot].active,
-                "native gel pickup fills the existing stack with the exact remaining capacity");
+                $"native gel pickup fills exact capacity: inventory={receiver.inventory[0].stack}/{gelStack.maxStack}; active={Main.item[gelSlot].active}; remaining={Main.item[gelSlot].stack}; owner={gel.playerIndexTheItemIsReservedFor}; delay={gel.noGrabDelay}");
             grab.Invoke(receiver, new object[] { 0 });
             check(receiver.inventory.Where(item => item.type == gelType).Sum(item => item.stack) == gelStack.maxStack,
                 "native repeated pickup after collecting the gel cannot duplicate its quantity");
