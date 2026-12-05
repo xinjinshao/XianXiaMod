@@ -55,12 +55,13 @@ public partial class SummonAuditSystem
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
                 Tile tile = Main.tile[area.X + dx,area.Y + dy];
                 bool expected = dy >= 19 || (dx >= 17 && dx <= 29 && dy >= 15) || (dx >= 13 && dx <= 33 && dy >= 17)
+                    || (dy == 18 && (dx is 11 or 12 or 34 or 35)) || (dy == 16 && (dx is 15 or 16 or 30 or 31))
                     || (dy < 2 && (dx < 10 || dx >= 37)) || (dy >= 2 && dy <= 6 && (dx == 2 || dx == 3 || dx == 43 || dx == 44));
                 shape &= tile.HasTile == expected && (!expected || (tile.TileType == bone && tile.Slope == SlopeType.Solid && !tile.IsHalfBlock));
                 if (tile.HasTile && tile.TileType == bone) count++;
             }
-            check(shape && count == 316,"native moonbone terrace has 316 bone tiles raised center two-step shoulders and broken ribs");
-            foreach (var stand in new[] { (X:0,Y:19),(X:8,Y:19),(X:14,Y:17),(X:23,Y:15),(X:31,Y:17),(X:38,Y:19),(X:45,Y:19) }) {
+            check(shape && count == 324,"native moonbone terrace has 324 bone tiles with one-tile risers on both shoulders and broken ribs");
+            foreach (var stand in new[] { (X:0,Y:19),(X:8,Y:19),(X:11,Y:18),(X:13,Y:17),(X:15,Y:16),(X:23,Y:15),(X:30,Y:16),(X:32,Y:17),(X:34,Y:18),(X:38,Y:19),(X:45,Y:19) }) {
                 var feet = new Vector2((area.X + stand.X) * 16,(area.Y + stand.Y) * 16);
                 check(!Collision.SolidCollision(feet - new Vector2(0,42),20,42,true) && Collision.SolidCollision(feet,20,16,true),
                     "native moonbone terrace fits a standing player with physical support on each level and approach");

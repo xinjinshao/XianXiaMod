@@ -119,7 +119,8 @@ def verify_moonbone_terraces(report):
     terraces = report.get("MoonboneTerraces")
     assert isinstance(terraces, list) and 0 < len(terraces) <= 2, "No saved moonbone terraces"
     for terrace in terraces:
-        assert (terrace["Width"], terrace["Height"], terrace["BoneTiles"]) == (47, 23, 316)
+        assert (terrace["Width"], terrace["Height"]) == (47, 23)
+        assert terrace["BoneTiles"] in (316, 324)
         assert all(terrace.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry")), terrace
         assert terrace.get("BiomeActive") is True, f"Biome inactive at terrace: {terrace}"
 

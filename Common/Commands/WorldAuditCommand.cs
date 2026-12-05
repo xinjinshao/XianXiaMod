@@ -227,16 +227,18 @@ public class WorldAuditCommand : ModCommand
         }
         var terraceReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.MoonboneTerraceSystem>().Terraces) {
-            int bones = 0; bool geometry = true, clear = true, dry = true;
+            int bones = 0; bool geometry = true, clear = true, legacyGeometry = true, legacyClear = true, dry = true;
             for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) {
                 Tile tile = Main.tile[area.X + x,area.Y + y]; dry &= tile.LiquidAmount == 0;
                 bool bone = tile.HasTile && tile.TileType == ModContent.TileType<MoonboneTile>();
                 if (bone) bones++;
                 if (global::XianXia.Common.Systems.MoonboneTerraceSystem.IsBone(x,y)) geometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile;
+                if (global::XianXia.Common.Systems.MoonboneTerraceSystem.IsLegacyBone(x,y)) legacyGeometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
+                else legacyClear &= !tile.HasTile;
             }
             bool biomeActive = IsBiomeActiveAt<MoonboneAbyssBiome>(new Point(area.Center.X, area.Y + 12));
-            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry,InteriorClear = clear,Dry = dry });
+            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry || legacyGeometry,InteriorClear = geometry ? clear : legacyGeometry && legacyClear,Dry = dry });
         }
         var chamberReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ShallowSpiritChamberSystem>().Chambers) {

@@ -51,6 +51,18 @@ class AuditWaitTests(unittest.TestCase):
                 with self.assertRaisesRegex(AssertionError, "Biome inactive"):
                     world.verify_all_structures(report)
 
+    def test_moonbone_terrace_accepts_both_complete_layouts(self):
+        import verify_saved_world_audit as world
+        terrace = dict(Width=47, Height=23, BoneTiles=316, GeometryIntact=True,
+                       InteriorClear=True, Dry=True, BiomeActive=True)
+        report = {"MoonboneTerraces": [terrace]}
+        for count in (316, 324):
+            terrace["BoneTiles"] = count
+            world.verify_moonbone_terraces(report)
+        terrace["BoneTiles"] = 323
+        with self.assertRaises(AssertionError):
+            world.verify_moonbone_terraces(report)
+
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])

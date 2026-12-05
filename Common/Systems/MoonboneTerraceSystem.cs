@@ -45,7 +45,11 @@ public class MoonboneTerraceSystem : ModSystem
         Mod.Logger.Info($"Moonbone terraces: {Terraces.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Moonbone terrace rejected {refusal.Key}: {refusal.Value}");
     }
-    internal static bool IsBone(int x,int y) => y >= 19
+    internal static bool IsBone(int x, int y) => IsLegacyBone(x, y)
+        || (y == 18 && (x is 11 or 12 or 34 or 35))
+        || (y == 16 && (x is 15 or 16 or 30 or 31));
+
+    internal static bool IsLegacyBone(int x,int y) => y >= 19
         || (x >= 17 && x <= 29 && y >= 15)
         || (x >= 13 && x <= 33 && y >= 17)
         || (y < 2 && (x < 10 || x >= 37))
