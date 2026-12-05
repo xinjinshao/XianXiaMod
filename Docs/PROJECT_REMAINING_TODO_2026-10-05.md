@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第863轮核验 R24。第862轮源码检查和三个 Windows 原生作业通过。源码专项确认血月在灵潮夜中途开始后原刷怪池得以保留，既有潮怪死亡及新刷敌怪不增加进度，冲突解除后恢复刷怪与普通进度提示。原生事件相邻回归通过。本轮仅记录验收，真实重叠事件刷怪和双客户端显示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47492532253) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47492532241)
+
 第862轮推进 R24。灵潮夜途中出现月亮事件或入侵时，暂停替换刷怪池、强化新怪和计入击杀，保留已完成进度。冲突结束且仍是夜间时自动恢复，黎明继续结算未完成事件。进度条和玉简共用双语暂停提示。新增回归覆盖夜间冲突、已有敌怪死亡、刷怪池保留和恢复刷怪。内容及键校验、57项本地工具测试和差异检查通过，本机无 .NET SDK，C# 回归待 CI，真实刷怪与双客户端显示待实测。
 
 第861轮核验 R20/R26。第860轮源码检查和三个 Windows 原生作业通过。锁定面板文本包含当前已选路线收益，滚动逻辑通过上边界、步长及冲突输入检查，选路锁定回归通过。本轮仅记录验收，真实客户端键盘、手柄输入及画面仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491990813) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491990850)
