@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1027轮核验 R11。第1026轮源码检查（含 BossAdds）及三个 Windows 原生作业全部通过。玄炉铁傀40帧预警起点固定，24帧冲刺行进336像素，首个护甲暴露恢复帧速度归零；相邻接触伤害窗口、遮挡及援军回归通过。本轮仅记录验收，图形提示与四职业实战仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535147511) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47535147540)
+
 第1026轮推进 R11。玄炉铁傀冲刺前摇期间停止原速度，固定橙红通道的起点；24帧冲刺结束后在首个破甲恢复帧停止移动。影响为玄炉铁傀终阶段冲刺速度，保留阶段计时、暴露护甲及联机字段。新增 BossAdds 逐帧位移回归覆盖40帧前摇、336像素冲刺与恢复首帧，保留接触和撞墙检查。内容校验、57项本地工具测试及差异检查通过；C# 专项待 CI，真实客户端通道显示和四职业实战待验收。
 
 第1025轮核验 R11。修正测试隔离后，源码套件与三个 Windows 原生审计步骤通过。守园人36帧冲刺预警固定起点，目标移动后仍沿锁定方向释放，进入恢复时终止位移；重新初始化的荆棘用例通过伤害窗口、遮挡、换人和计时同步检查。本轮仅补记录，真实客户端预警显示与四职业躲避仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47534540602) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47534540672)
