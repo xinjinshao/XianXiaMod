@@ -137,6 +137,14 @@ class AuditWaitTests(unittest.TestCase):
                     LeftApproachOpen=True, RightApproachOpen=True)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        from verify_saved_world_audit import verify_all_structures
+        old_hall = {key: value for key, value in hall.items() if key not in ("LeftApproachOpen", "RightApproachOpen")}
+        old_report = dict(positive, SectRuinHalls=[old_hall])
+        self.assertEqual(verify_all_structures(old_report)["SectRuinPaths"], 1)
+        with self.assertRaisesRegex(AssertionError, "Invalid or missing entrance approaches"):
+            runner.validate_generated_world(old_report, 2)
+        with self.assertRaisesRegex(AssertionError, "Invalid or missing entrance approaches"):
+            verify_all_structures(dict(positive, SectRuinHalls=[dict(old_hall, LeftApproachOpen=True)]))
         with self.assertRaisesRegex(AssertionError, "obstructed entrance approach"):
             runner.validate_generated_world(dict(positive, SectRuinHalls=[dict(hall, LeftApproachOpen=False)]), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinHalls"):

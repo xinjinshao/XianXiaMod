@@ -124,7 +124,7 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     if (type(chest_count) is not int or type(stone_count) is not int or chest_count < len(supplies)
             or stone_count < gold_stone_count + chest_count - len(supplies)):
         raise ValueError("Chest spirit stone totals do not account for the reported supplies")
-    counts = verify_all_structures(report)
+    counts = verify_all_structures(report, require_approaches=True)
     if empty_world_generation_setting is not None:
         if report["WorldGenerationEnabled"] is not empty_world_generation_setting:
             raise ValueError("Running mod did not load the expected world generation setting")

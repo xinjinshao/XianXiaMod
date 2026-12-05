@@ -7,6 +7,15 @@ EXPECTED = {"SwordTabletTile": (3, 4), "SingingThunderStoneTile": (2, 3),
             "RiftMembraneTile": (2, 3), "BrokenHeavenTabletTile": (4, 2),
             "ArchiveLightPillarTile": (6, 2)}
 
+APPROACH_FIELDS = ("LeftApproachOpen", "RightApproachOpen")
+APPROACH_STRUCTURES = {"SectRuinHalls", "FurnaceWorkshops", "ShallowSpiritChambers"}
+
+
+def verify_approaches(structure, *, required=False):
+    if required or any(field in structure for field in APPROACH_FIELDS):
+        assert all(type(structure.get(field)) is bool for field in APPROACH_FIELDS), f"Invalid or missing entrance approaches: {structure}"
+
+
 def verify_workshops(report):
     rooms = report.get("FurnaceWorkshops")
     assert isinstance(rooms, list) and 0 < len(rooms) <= 3, "Missing or excessive furnace workshops"
@@ -18,7 +27,7 @@ def verify_workshops(report):
         assert room.get("StationsIntact") is True, f"Workshop station frames: {room}"
         assert room.get("BiomeActive") is True, f"Furnace biome inactive at workshop center: {room}"
         assert room["BlockedInterior"] == 0 and room["Dry"] is True, f"Workshop interior: {room}"
-        assert all(type(room.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Workshop approach results: {room}"
+        verify_approaches(room)
         point = (room["X"], room["Y"])
         assert point not in positions, "Duplicate workshop bounds"
         assert 12 <= point[0] <= report["Width"] - 47 and 12 <= point[1] <= report["Height"] - 29
@@ -114,7 +123,7 @@ def verify_shallow_chambers(report):
         assert (chamber["Width"], chamber["Height"]) == (29, 15)
         assert 1 <= chamber["OreTiles"] <= 64 and chamber["OreTiles"] + chamber["MossTiles"] == 119
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
-        assert all(type(chamber.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Shallow chamber approach results: {chamber}"
+        verify_approaches(chamber)
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
         assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 
@@ -123,7 +132,7 @@ def verify_sect_halls(report):
     for hall in report["SectRuinHalls"]:
         assert hall["Bricks"] == 278 and hall["BlockedInterior"] == 0 and hall["SwordTablets"] >= 2, hall
         assert hall["EntrancesOpen"] is True and hall["Dry"] is True, hall
-        assert all(type(hall.get(side)) is bool for side in ("LeftApproachOpen", "RightApproachOpen")), f"Sect hall approach results: {hall}"
+        verify_approaches(hall)
         assert hall.get("BiomeActive") is True, f"Sect biome inactive at hall center: {hall}"
         chests = hall.get("SupplyChests")
         assert isinstance(chests, list) and len(chests) <= 1
@@ -145,7 +154,7 @@ STRUCTURES = {
 }
 
 
-def verify_all_structures(report):
+def verify_all_structures(report, *, require_approaches=False):
     """Check every recorded fresh structure, including cross-system rectangle conflicts.
 
     A safe placement may be skipped; empty lists are reported rather than treated as coverage.
@@ -158,6 +167,8 @@ def verify_all_structures(report):
         assert isinstance(entries, list) and len(entries) <= limit, f"Missing or excessive registry: {name}"
         counts[name] = len(entries)
         for entry in entries:
+            if require_approaches and name in APPROACH_STRUCTURES:
+                verify_approaches(entry, required=True)
             x, y, w, h = (entry[key] for key in ("X", "Y", "Width", "Height"))
             assert all(type(value) is int for value in (x, y, w, h)), f"Noninteger bounds: {name}"
             assert min_width <= w <= max_width and h == height, f"Invalid dimensions: {name}: {entry}"
