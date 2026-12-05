@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第912轮核验 R04。第911轮的源码检查及三个 Windows 原生作业通过。雷纹鹰同一旁观副本经原生 NPC 收包先获得30帧俯冲预警，再于实心墙阻断后归零；相邻第140帧俯冲和遇墙减速回归通过。本轮仅记录验收，真实客户端画面和网络时序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47504138267) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47504138241)
+
 第911轮推进 R04。雷纹鹰在俯冲前30帧显示电光预警，服务器同步预警开始与清除，遇墙或失去目标时撤销。影响使用该 NPC 的遭遇。源码回归覆盖预警边界、旁观端显示、同一副本取消、恢复后俯冲及原有拖尾；原生用例补实心墙触发的 NPC 收包撤销。内容校验、57项本地工具测试及差异检查通过。本机无 .NET SDK，C# 和原生用例待 GitHub CI，实际可读性及联机时序待实测。
 
 第910轮核验 R04。第909轮累计提交的源码检查及三个 Windows 原生作业全部通过。归档仙魂遇实心墙清空蓄力、恢复视线后第95帧发射；雷纹鹰第139帧遇墙重置、移墙后第140帧俯冲，俯冲中遇墙减速并标记同步。本轮仅记录验收，实际战斗和双端网络时序待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47503648350) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47503648288)
