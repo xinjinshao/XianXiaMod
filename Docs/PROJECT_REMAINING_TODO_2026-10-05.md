@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第758轮核验 R07/R26。第757轮源码和 Windows 原生矩阵均通过。双语原生回归实际放置两种炼丹站，再由引擎扫描制作邻接，确认玉简在放置后提示就地制作，移除后恢复配方。相邻炼丹与突破用例随注册集成通过。本轮仅记录验收，真实客户端制作操作和无调试首通仍待游戏内测试。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47465551326) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47465551339)
+
 第757轮推进 R07/R26。双语原生验收在隔离地形上用引擎放置地火炉与炼丹鼎，执行玩家制作邻接扫描，并检查玉简提示在放置与移除后切换。影响范围仅为原生测试，结束时恢复地形与玩家上下文。57项本地工具测试及差异检查通过；本机缺少可运行的 .NET SDK 与 tModLoader，新原生断言和相邻首通场景待 Windows CI。玩家实际制作和无调试首通待游戏内验收。
 
 第756轮核验 R07/R26。第755轮源码及 Windows 原生矩阵均通过。两种炼丹站的双语回归确认，制作邻接标志有效时提示打开制作栏，优先于背包中的同类站点，保留材料进度；已有丹药优先提示用丹，移除邻接且背包无站点时恢复配方。查询保留库存、邻接标志和角色快照。本轮仅记录验收，真实客户端邻接切换、实际制作和无调试首通待游戏内测试。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47464942682) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47464942588)
