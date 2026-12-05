@@ -170,4 +170,52 @@ public partial class SummonAuditSystem
             Main.rand = previousRandom;
         }
     }
+
+    private static void AuditOrdinaryEnemyFatalLoot(Action<bool, string> check)
+    {
+        int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
+        check(slot >= 0, "native fatal enemy audit has an NPC slot");
+        NPC previousNpc = Main.npc[slot];
+        Player previousPlayer = Main.player[0];
+        var previousKills = (int[])NPC.killCount.Clone();
+        var previousRandom = Main.rand;
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(512);
+            var npc = new NPC();
+            npc.SetDefaults(ModContent.NPCType<WanderingSpiritSlime>());
+            npc.whoAmI = slot;
+            npc.Center = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8, 400);
+            npc.active = true;
+            Main.npc[slot] = npc;
+            Main.player[0] = new Player { active = true, whoAmI = 0, Center = npc.Center };
+            npc.lastInteraction = 0;
+            npc.playerInteraction[0] = true;
+
+            int gelType = ModContent.ItemType<SpiritGel>();
+            Item[] GelDrops() => Main.item.Where(item => item.active && item.type == gelType && !existingItems.Contains(item)).ToArray();
+            int previousLife = npc.life;
+            npc.StrikeNPC(new NPC.HitInfo { Damage = 1, HitDirection = 1 });
+            check(npc.active && npc.life == previousLife - 1 && GelDrops().Length == 0,
+                "native ordinary enemy survives a nonfatal strike without producing gel");
+
+            npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 1, HitDirection = 1 });
+            var drops = GelDrops();
+            check(!npc.active && drops.Length == 1 && drops[0].stack is >= 1 and <= 3,
+                "native fatal slime strike produces one guaranteed gel stack in its registered range");
+
+            npc.StrikeNPC(new NPC.HitInfo { Damage = 100, HitDirection = 1 });
+            check(GelDrops().SequenceEqual(drops), "native repeat strike on a dead slime does not spawn another gel stack");
+        }
+        finally
+        {
+            foreach (Item item in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                item.active = false;
+            Array.Copy(previousKills, NPC.killCount, previousKills.Length);
+            Main.npc[slot] = previousNpc;
+            Main.player[0] = previousPlayer;
+            Main.rand = previousRandom;
+        }
+    }
 }
