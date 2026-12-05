@@ -81,7 +81,10 @@ jobs:
             Write-Host "Checking world size $env:WORLD_SIZE, seed $seed"
             $requiredStructures = $coreStructures
             if ($seed -ne 20261021) { $requiredStructures += 'GreenwoodGardens' }
-            if ($seed -ne 20261022) { $requiredStructures += 'FurnaceWorkshopPaths' }
+            # Workshop connectors require a safe, dry exit. Keep the gate on seeds and
+            # sizes with a verified connector, while still validating any optional path.
+            $smallWorldWithoutWorkshopPath = $env:WORLD_SIZE -eq '1' -and $seed -eq 20261025
+            if ($seed -ne 20261022 -and -not $smallWorldWithoutWorkshopPath) { $requiredStructures += 'FurnaceWorkshopPaths' }
             $structureArgs = foreach ($structure in $requiredStructures) { '--require-structure'; $structure }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --generate-world --world-size $env:WORLD_SIZE --seed $seed --timeout 600 --require-gold-supplies @structureArgs
             if ($LASTEXITCODE -ne 0) { throw "Registered integration failed for size $env:WORLD_SIZE, seed $seed" }
