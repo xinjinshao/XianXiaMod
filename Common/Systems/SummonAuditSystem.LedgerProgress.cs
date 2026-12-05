@@ -162,7 +162,8 @@ public partial class SummonAuditSystem
                     }
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
                         && !entry.Disabled && entry.HasTile(TileID.WorkBenches));
-                    check(lines.Length == 4 && lines[3].Contains(Lang.GetItemNameValue(station))
+                    int expectedPillLines = stage == CultivationStage.QiAwakening ? 5 : 6;
+                    check(lines.Length == expectedPillLines && lines[3].Contains(Lang.GetItemNameValue(station))
                         && lines[3].Contains(ledger.GetLocalization("Guidance.WorkBench").Value)
                         && recipe.requiredItem.All(ingredient => {
                             string name = recipe.ProcessGroupsForText(ingredient.type, out string group)
@@ -237,6 +238,7 @@ public partial class SummonAuditSystem
                 }
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 AuditFirstTalismanPreparation(check, ledger);
+                AuditEarlyPillPreparation(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
                     state.cultivationStage = branch.Item1;
@@ -282,6 +284,35 @@ public partial class SummonAuditSystem
             && !carried.Contains(Materials(2, 2)) && state.CaptureSnapshot() == before
             && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
             "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
+    }
+
+    private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
+    {
+        var actor = new Player();
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        string stoneName = Lang.GetItemNameValue(stone);
+        actor.inventory[0] = new Item(stone, 4);
+        actor.inventory[1] = new Item(stone, 3);
+        actor.inventory[2] = new Item(ModContent.ItemType<GreenwoodRoot>(), 2);
+        state.cultivationStage = CultivationStage.QiAwakening;
+        string condensation = SectLedger.GetPreparation(actor);
+        check(condensation.Contains(stoneName + " 5/5")
+            && condensation.Contains(Lang.GetItemNameValue(ModContent.ItemType<GreenwoodRoot>()) + " 2/3"),
+            "native condensation guidance reports capped stone progress and the missing root");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        actor.inventory[3] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
+        var before = state.CaptureSnapshot();
+        string foundation = SectLedger.GetPreparation(actor);
+        check(foundation.Contains(stoneName + " 7/10") && foundation.Contains(stoneName + " 6/6")
+            && foundation.Contains(Lang.GetItemNameValue(actor.inventory[3].type) + " 1/1"),
+            "native foundation guidance distinguishes regular and core recipe progress");
+        int pill = ModContent.ItemType<FoundationPill>();
+        actor.inventory[4] = new Item(pill);
+        string carried = SectLedger.GetPreparation(actor);
+        check(carried.Contains(ledger.GetLocalization("Guidance.CarriedPill").Format(Lang.GetItemNameValue(pill)))
+            && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
+            "native preparation prioritizes a carried pill without consuming it or updating progression");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)

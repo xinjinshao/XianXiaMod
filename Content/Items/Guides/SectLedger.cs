@@ -106,26 +106,44 @@ public class SectLedger : ModItem
         return source + (target switch
         {
             CultivationStage.QiAwakening => FirstTalismanPreparation(player),
-            CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _),
-            CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _),
+            CultivationStage.QiCondensation => FormatRecipe(ModContent.ItemType<EarthClayFurnace>(), out _) + EarlyPillPreparation(player, target, item),
+            CultivationStage.Foundation => FormatRecipe(ModContent.ItemType<AlchemyCauldron>(), out _) + EarlyPillPreparation(player, target, item),
             _ => ""
         });
     }
 
     private static string FirstTalismanPreparation(Player player)
     {
-        var items = player.inventory.Take(58);
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
-        if (items.Any(item => item.type == talisman && item.stack > 0))
+        if (CarriedCount(player, talisman, 1) > 0)
             return "\n" + Guidance("UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman));
 
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         int gel = ModContent.ItemType<SpiritGel>();
-        int Count(int type, int required) => System.Math.Min(required,
-            items.Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
         return "\n" + Guidance("TalismanMaterials").Format(
-            Lang.GetItemNameValue(stone), Count(stone, QiDrawingTalisman.SpiritStoneCost), QiDrawingTalisman.SpiritStoneCost,
-            Lang.GetItemNameValue(gel), Count(gel, QiDrawingTalisman.SpiritGelCost), QiDrawingTalisman.SpiritGelCost);
+            Lang.GetItemNameValue(stone), CarriedCount(player, stone, QiDrawingTalisman.SpiritStoneCost), QiDrawingTalisman.SpiritStoneCost,
+            Lang.GetItemNameValue(gel), CarriedCount(player, gel, QiDrawingTalisman.SpiritGelCost), QiDrawingTalisman.SpiritGelCost);
+    }
+
+    private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,
+        player.inventory.Take(58).Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
+
+    private static string EarlyPillPreparation(Player player, CultivationStage target, int pill)
+    {
+        string name = Lang.GetItemNameValue(pill);
+        if (CarriedCount(player, pill, 1) > 0)
+            return "\n" + Guidance("CarriedPill").Format(name);
+
+        int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
+        string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
+        if (target == CultivationStage.QiCondensation)
+            return "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
+                Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)));
+        string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
+            Ingredient(ModContent.ItemType<FurnaceSlagIron>(), FoundationPill.FurnaceSlagCost));
+        return "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
+            + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
+                + ", " + Ingredient(ModContent.ItemType<LowGradeSpiritCore>(), 1));
     }
 
     internal static string GetNextGuidance(Player player)
