@@ -30,7 +30,16 @@ Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;vine.NPC.life=1;vine
 Main.netMode=NetmodeID.Server;Main.dedServ=true;vine.NPC.life=0;vine.NPC.localAI[0]=89;vine.PostAI();Check(vine.NPC.life==0,"Healing does not resurrect zero-life enemy");
 var moth=new MiasmaFlowerMoth();moth.SetDefaults();Main.player[1].active=true;Main.player[1].dead=true;Main.player[1].Center=new(0,0);moth.NPC.localAI[0]=44;int dust=Dust.Calls;moth.PostAI();Check(Main.player[0].Buffs==1&&Main.player[1].Buffs==0&&Dust.Calls==dust,"Server poison affects nearby living players and no particles");
 Main.player[0].Center=new(129,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==1,"Outside radius no poison");
-Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;Main.player[0].Center=new(0,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==1&&Dust.Calls==dust+10,"Client poison pulse draws ring without applying buffs");
+Main.player[0].Center = new(128, 0);
+Collision.LineBlocked = true;
+moth.NPC.localAI[0] = 44;
+moth.PostAI();
+Check(Main.player[0].Buffs == 1, "Obstructed player within range does not receive poison.");
+Collision.LineBlocked = false;
+moth.NPC.localAI[0] = 44;
+moth.PostAI();
+Check(Main.player[0].Buffs == 2, "Restored line of sight lets poison reach the exact range boundary.");
+Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;Main.player[0].Center=new(0,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==2&&Dust.Calls==dust+10,"Client poison pulse draws ring without applying buffs");
 Console.WriteLine($"Enemy authority regression total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(50,0);

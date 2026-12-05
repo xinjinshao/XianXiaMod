@@ -4,6 +4,8 @@ public struct Vector2(float x,float y) { public float X=x,Y=y; public float ToRo
 namespace Terraria {
 public static class Main {public static int maxTilesX=1000,maxTilesY=500;public static NPC[] npc=Array.Empty<NPC>();public static IEnumerable<NPC> ActiveNPCs=>npc.Where(n=>n.active);public static RandomStub rand=new();public static bool dedServ;public static IEnumerable<Player> ActivePlayers=>player.Where(p=>p.active);public static int netMode,maxPlayers=2;public static Player[] player=[new(),new()];public static bool hardMode;public static int[] npcFrameCount=new int[100];}
 public class Player {public struct HurtInfo {}public Microsoft.Xna.Framework.Vector2 velocity;public int Buffs,whoAmI;public int[] buffType=new int[400],buffTime=new int[400];
+public int width=20,height=42;
+public Microsoft.Xna.Framework.Vector2 position=>Center-new Microsoft.Xna.Framework.Vector2(width/2f,height/2f);
 public int FindBuffIndex(int type)=>buffTime[type]>0?type:-1;
 public void AddBuff(int type,int time){Buffs++;buffType[type]=type;buffTime[type]=Math.Max(buffTime[type],time);}public bool active=true,dead;public Microsoft.Xna.Framework.Vector2 Center;public bool InModBiome<T>()=>true;}
 public class NPC {public bool active=true;public int whoAmI,type;public bool justHit;public struct HitInfo {public int HitDirection;} public int defDamage;public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;public bool noGravity;public int life=1;public int width,height,lifeMax,damage,defense,aiStyle,target;public float value,knockBackResist;public object HitSound,DeathSound;public bool netUpdate;public float rotation;public float[] ai=new float[4];public float[] localAI=new float[4];public Microsoft.Xna.Framework.Vector2 velocity,Center,position;public object GetSource_FromAI()=>null;public int TargetCalls;public void TargetClosest(bool face){TargetCalls++;target=255;for(int i=0;i<Main.maxPlayers;i++)if(Main.player[i].active&&!Main.player[i].dead){target=i;break;}}}
@@ -61,7 +63,8 @@ namespace XianXia.Content.Projectiles {public class EnemySpiritBoltProjectile {}
 namespace XianXia.Content.Items.Materials {public class DaoSeveringDust {}}
 namespace XianXia.Content.Items.HandGenerated {public class ArchiveRemnantLight {}}
 
-namespace Terraria {public static class Collision {public static bool Blocked;public static int Calls;public static Microsoft.Xna.Framework.Vector2 LastPosition;public static bool SolidCollision(Microsoft.Xna.Framework.Vector2 position,int width,int height){Calls++;LastPosition=position;return Blocked;}}}
+namespace Terraria {public static class Collision {public static bool Blocked,LineBlocked;public static int Calls;public static Microsoft.Xna.Framework.Vector2 LastPosition;public static bool SolidCollision(Microsoft.Xna.Framework.Vector2 position,int width,int height){Calls++;LastPosition=position;return Blocked;}
+public static bool CanHitLine(Microsoft.Xna.Framework.Vector2 position,int width,int height,Microsoft.Xna.Framework.Vector2 targetPosition,int targetWidth,int targetHeight)=>!LineBlocked;}}
 namespace XianXia.Content.Projectiles {public class TribulationWarningLineProjectile {}}
 namespace XianXia.Content.Items.HandGenerated {public class SingingThunderStoneItem {}}
 
