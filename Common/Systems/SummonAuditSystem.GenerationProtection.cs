@@ -39,12 +39,14 @@ public partial class SummonAuditSystem
             Tile wired = Main.tile[cx + 4,cy]; wired.BlueWire = true;
             Tile actuated = Main.tile[cx + 4,cy + 1]; actuated.HasActuator = true;
             Tile housing = Main.tile[cx + 4,cy + 2]; housing.WallType = WallID.Stone;
+            wired.TileFrameX = actuated.TileFrameX = housing.TileFrameX = 162;
         }
         bool InfrastructureIntact(bool solid) {
             Tile wired = Main.tile[cx + 4,cy], actuated = Main.tile[cx + 4,cy + 1], housing = Main.tile[cx + 4,cy + 2];
             return wired.BlueWire && wired.HasTile == solid && wired.TileType == TileID.Stone && wired.WallType == WallID.DirtUnsafe
                 && actuated.HasActuator && actuated.HasTile == solid && actuated.TileType == TileID.Stone && actuated.WallType == WallID.DirtUnsafe
-                && housing.HasTile == solid && housing.TileType == TileID.Stone && housing.WallType == WallID.Stone;
+                && housing.HasTile == solid && housing.TileType == TileID.Stone && housing.WallType == WallID.Stone
+                && wired.TileFrameX == 162 && actuated.TileFrameX == 162 && housing.TileFrameX == 162;
         }
         try {
             Reset(true); MarkInfrastructure();

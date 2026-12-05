@@ -13,7 +13,11 @@ internal static class WorldGenerationProtection
     internal static bool CanChange(int x, int y, StructureMap structures)
     {
         if (structures == null || !WorldGen.InWorld(x,y,10)) return false;
-        if (HasInfrastructure(Main.tile[x, y])) return false;
+        // SquareTileFrame also rewrites neighboring tiles. Protect their infrastructure
+        // even when it was not registered in the structure map.
+        for (int offsetX = -1; offsetX <= 1; offsetX++)
+        for (int offsetY = -1; offsetY <= 1; offsetY++)
+            if (HasInfrastructure(Main.tile[x + offsetX, y + offsetY])) return false;
         if (allTypes == null || allTypes.Length != TileLoader.TileCount) {
             allTypes = new bool[TileLoader.TileCount]; Array.Fill(allTypes,true);
         }

@@ -69,6 +69,13 @@ Check(!WorldGenerationProtection.CanChange(-1,20,new()),"Out of world cell rejec
 var full=new Terraria.WorldBuilding.StructureMap();full.AddProtectedStructure(new Rectangle(10,10,20,20));
 Check(GeneratedBiomeWorldGenSystem.PaintCloudEllipse(20,20,7,7,42,full)==0,"Fully protected clouds report zero placed cells");
 Check(!WorldGenerationProtection.CanChange(18,20,reserved)&&WorldGenerationProtection.CanChange(17,20,reserved),"One-cell framing buffer respected");
+Main.tile[20, 20].YellowWire = true;
+var unreserved = new Terraria.WorldBuilding.StructureMap();
+Check(!WorldGenerationProtection.CanChange(20, 20, unreserved)
+    && !WorldGenerationProtection.CanChange(19, 20, unreserved)
+    && !WorldGenerationProtection.CanChange(21, 21, unreserved),
+    "Unregistered infrastructure is protected from both direct writes and neighbor framing.");
+Check(WorldGenerationProtection.CanChange(22, 20, unreserved), "Natural terrain beyond the infrastructure buffer remains eligible.");
 Main.wallHouse[7] = true;
 Action<Tile>[] infrastructure = [
     tile => tile.RedWire = true, tile => tile.BlueWire = true,
