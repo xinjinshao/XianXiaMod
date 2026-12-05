@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第867轮核验 R24。第866轮源码检查与三个 Windows 原生作业通过。原生回归确认场上出现活跃克苏鲁之眼后暂停灵潮夜，Boss离场后同一编号与已有波次继续；源码专项同时覆盖刷怪池及暂停提示。相邻三波和奖励回归通过。本轮仅记录验收，实际客户端暂停提示与联机性能仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493594728) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493595031)
+
 第866轮推进 R24。灵潮夜进行中有活跃Boss时，暂停潮怪刷怪池替换、强化和击杀计数，进度条及玉简显示双语暂停原因；Boss离场且没有其它冲突时恢复原波次。共用Boss判定，同步包与存档格式不变。源码和原生回归覆盖活动Boss与离场，相邻原生测试隔离已有Boss。内容与键校验、57项本地工具测试及差异检查通过；本机无 .NET SDK，C# 回归待 CI，真实联机观察及性能待实测。
 
 第865轮核验 R24。第864轮源码检查及三个 Windows 原生作业通过。原生验收确认血月期间实际生成的敌怪保持普通属性，暂停期间死亡不计数，已积累击杀与事件编号保留；血月结束后同一场灵潮夜完成三波和奖励回归。本轮仅记录验收，自然刷怪和真实双客户端仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493006719) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47493006696)
