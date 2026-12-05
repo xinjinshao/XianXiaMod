@@ -94,6 +94,11 @@ public class ScriptureArchiveEcho : ModNPC
             return;
         }
         UpdateDefense();
+        if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+        {
+            NPC.localAI[0] = 0f;
+            return;
+        }
         if (++NPC.localAI[0] < 105f) return;
         NPC.localAI[0] = 0f;
         if (++NPC.localAI[1] >= 3f)

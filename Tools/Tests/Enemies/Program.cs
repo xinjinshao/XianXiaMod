@@ -141,8 +141,23 @@ using(var memory=new MemoryStream()){sword.NPC.damage=93;sword.NPC.localAI[2]=30
 Console.WriteLine($"Enemy regression final total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;var echo=new ScriptureArchiveEcho();echo.SetDefaults();echo.NPC.life=echo.NPC.lifeMax;int beforeSpawns=Projectile.Spawns;dust=Dust.Calls;
-for(int i=0;i<315;i++)echo.PostAI();Check(echo.NPC.defense==72&&echo.NPC.localAI[2]==30&&Projectile.Spawns==beforeSpawns+9,"Third volley grants timed shield and three server bolts per volley");Check(Dust.Calls==dust,"Dedicated shield never emits particles");
+for (int frame = 0; frame < 314; frame++) echo.PostAI();
+Collision.LineBlocked = true;
+echo.PostAI();
+Check(echo.NPC.localAI[0] == 0 && echo.NPC.localAI[1] == 2 && echo.NPC.localAI[2] == 0
+    && Projectile.Spawns == beforeSpawns + 6 && echo.NPC.defense == 28,
+    "A wall cancels the prepared third volley without granting a shield or resetting the completed volleys.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 104; frame++) echo.PostAI();
+Check(echo.NPC.localAI[0] == 104 && echo.NPC.localAI[2] == 0 && Projectile.Spawns == beforeSpawns + 6,
+    "Restoring sight requires a full new windup before the third volley.");
+echo.PostAI();
+Check(echo.NPC.defense == 72 && echo.NPC.localAI[2] == 30 && Projectile.Spawns == beforeSpawns + 9,
+    "Third visible volley grants the timed shield and fires three server bolts.");
+Check(Dust.Calls == dust, "Dedicated shield never emits particles.");
+Collision.LineBlocked = true;
 for(int i=0;i<30;i++)echo.PostAI();Check(echo.NPC.defense==28&&echo.NPC.netUpdate,"Shield expiration restores base defense and synchronizes");
+Collision.LineBlocked = false;
 echo.NPC.localAI[2]=20;Main.player[0].dead=true;echo.PostAI();Check(echo.NPC.defense==28&&echo.NPC.localAI[2]==0,"Losing target cannot freeze boosted defense");
 Main.player[0].dead=false;echo.NPC.life=echo.NPC.lifeMax/2-1;echo.PostAI();Check(echo.NPC.defense==36,"Unshielded low-life defense updates independently of volley");
 using(var stream=new MemoryStream()){echo.NPC.localAI[2]=30;echo.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var client=new ScriptureArchiveEcho();client.SetDefaults();client.NPC.life=client.NPC.lifeMax;client.ReceiveExtraAI(new BinaryReader(stream));Check(client.NPC.defense==72&&Dust.Calls==dust+12,"Client receives shield duration and draws its activation");int count=Projectile.Spawns;for(int i=0;i<30;i++)client.PostAI();Check(client.NPC.defense==28&&Projectile.Spawns==count,"Client shield expires without attack execution");}
