@@ -86,7 +86,8 @@ public class StarEclipsedCultivator : ModNPC
             return;
         }
         Vector2 away = (NPC.Center - target.Center).SafeNormalize(Vector2.Zero);
-        if (Vector2.Distance(target.Center, NPC.Center) < 240f)
+        bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+        if (canSeeTarget && Vector2.DistanceSquared(target.Center, NPC.Center) < 240f * 240f)
         {
             NPC.velocity += away * 0.12f;
             if (NPC.localAI[0] % 30f == 0f) NPC.netUpdate = true;
@@ -101,6 +102,11 @@ public class StarEclipsedCultivator : ModNPC
             }
         }
         else NPC.localAI[1] = 0f;
+        if (!canSeeTarget)
+        {
+            NPC.localAI[0] = 0f;
+            return;
+        }
         if (++NPC.localAI[0] < 135f) return;
         NPC.localAI[0] = 0f;
         Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7.5f;
