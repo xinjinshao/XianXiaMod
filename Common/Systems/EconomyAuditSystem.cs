@@ -24,6 +24,10 @@ public class EconomyAuditSystem : ModSystem
                 value = item.value, stack = item.maxStack, research = item.ResearchUnlockCount,
                 tile = item.createTile, consumable = item.consumable, material = item.material };
         }).ToArray();
+        var shimmer = samples.Where(pair => pair.Key < ItemID.Sets.ShimmerTransformToItem.Length
+                && ItemID.Sets.ShimmerTransformToItem[pair.Key] > ItemID.None)
+            .Select(pair => new { input = pair.Key, output = ItemID.Sets.ShimmerTransformToItem[pair.Key] })
+            .ToArray();
         var recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled)
             .Select(recipe => new { id = recipe.RecipeIndex, output = recipe.createItem.type, quantity = recipe.createItem.stack,
                 ingredients = recipe.requiredItem.Where(item => !item.IsAir).Select(item => new { id = item.type, quantity = item.stack }).ToArray(),
@@ -54,8 +58,8 @@ public class EconomyAuditSystem : ModSystem
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "economy-audit.json"), JsonSerializer.Serialize(new {
             schema = 1, modVersion = Mod.Version.ToString(), engineVersion = BuildInfo.tMLVersion.ToString(),
-            items, recipes, shops, prices,
-            limitations = "Registrations only. Conditions and ModifyActiveShop callbacks are not evaluated; no drops, harvesting, shimmer, player inventory or actual transactions are simulated."
+            items, recipes, shops, prices, shimmer,
+            limitations = "Registrations only. Conditions and ModifyActiveShop callbacks are not evaluated; Direct shimmer registrations are listed; no shimmer execution, decrafting, drops, harvesting, player inventory or actual transactions are simulated."
         }, new JsonSerializerOptions { WriteIndented = true }));
         Mod.Logger.Info($"Economy audit exported {items.Length} items, {recipes.Length} recipes and {shops.Length} shops.");
     }

@@ -103,6 +103,28 @@ class EconomyAuditTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(ValueError):
                 audit.analyze(data)
 
+    def test_shimmer_reports_incoming_and_outgoing_mod_mappings(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test")
+        self.assertIsNone(audit.analyze(data)["shimmer"])
+        data["shimmer"] = []
+        self.assertEqual(audit.analyze(data)["shimmer"], [])
+        data["shimmer"] = [{"input": 3, "output": 1}, {"input": 2, "output": 3}]
+        result = audit.analyze(data)
+        self.assertEqual(result["shimmer"], data["shimmer"])
+        report = audit.report(data, result)
+        self.assertIn("| Terraria/Substitute | XianXia/Material |", report)
+        self.assertIn("| XianXia/Product | Terraria/Substitute |", report)
+        self.assertEqual(result["scenarios"], audit.analyze(fixture())["scenarios"])
+
+    def test_unknown_or_duplicate_shimmer_edges_are_rejected(self):
+        data = fixture()
+        for edges in ([{"input": 1, "output": 999}],
+                      [{"input": 1, "output": 2}, {"input": 1, "output": 3}]):
+            data["shimmer"] = edges
+            with self.assertRaisesRegex(ValueError, "shimmer mapping"):
+                audit.analyze(data)
+
     def test_material_usage_and_shop_sources_are_recorded(self):
         usage = audit.analyze(fixture())["usage"][1]
         self.assertEqual(usage["consumers"], ["XianXia/Product"])

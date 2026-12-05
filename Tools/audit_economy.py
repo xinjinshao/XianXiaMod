@@ -41,6 +41,15 @@ def analyze(snapshot: dict) -> dict:
     mod_items = {key: item for key, item in items.items() if item["name"].startswith("XianXia/")}
     if not mod_items or not snapshot.get("prices"):
         raise ValueError("Missing mod items or native price scenarios")
+    shimmer = snapshot.get("shimmer")
+    if shimmer is not None:
+        seen_inputs = set()
+        for edge in shimmer:
+            source, target = edge["input"], edge["output"]
+            if source not in items or target not in items or source in seen_inputs:
+                raise ValueError("Unknown or duplicate registered shimmer mapping")
+            seen_inputs.add(source)
+        shimmer = [edge for edge in shimmer if edge["input"] in mod_items or edge["output"] in mod_items]
     mod_recipes = [r for r in recipes if r["output"] in mod_items]
     mod_shops = [s for s in snapshot["shops"] if s["name"].startswith("XianXia/")]
     if {s["name"] for s in snapshot["prices"]} != {"neutral", "happy", "happy_discount"} or len(snapshot["prices"]) != 3:
@@ -103,7 +112,7 @@ def analyze(snapshot: dict) -> dict:
         stocked = sorted({s["name"] for s in mod_shops if any(e["id"] == key for e in s["entries"])})
         usage[key] = {"consumers": sorted(consumers), "recipes": producers, "shops": stocked}
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
-        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage}
+        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer}
 
 
 def report(snapshot: dict, result: dict) -> str:
@@ -136,6 +145,18 @@ def report(snapshot: dict, result: dict) -> str:
     for recipe in sorted(result["mod_recipes"], key=lambda r: (result["items"][r["output"]]["name"], r["id"])):
         ingredients = ', '.join(f"{result['items'][i['id']]['name']} ×{i['quantity']}" for i in recipe['ingredients'])
         lines.append(f"| {result['items'][recipe['output']]['name']} | {recipe['quantity']} | {ingredients} | {', '.join(map(str, recipe['stations'])) or '无'} | {', '.join(recipe['conditions']) or '无'} |")
+    lines += ["", "## 直接微光转换注册", ""]
+    if result["shimmer"] is None:
+        lines.append("此快照未导出直接微光映射。")
+    elif not result["shimmer"]:
+        lines.append("没有发现涉及本模组物品的直接微光映射。")
+    else:
+        lines += ["| 输入 | 输出 |", "| --- | --- |"]
+        for edge in result["shimmer"]:
+            source = result["items"][edge["input"]]["name"]
+            target = result["items"][edge["output"]]["name"]
+            lines.append(f"| {source} | {target} |")
+    lines.append("此表记录直接映射。运行时解锁、拆解和特殊转换仍待核对。")
     return '\n'.join(lines) + '\n'
 
 
