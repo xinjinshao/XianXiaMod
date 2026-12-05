@@ -39,6 +39,7 @@ Mods: {
 					OldHeavenCore: At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss to challenge the {0}.
 					Endgame: "The core has fallen and your final tribulation is complete. Your cultivation path has reached Dao Severing."
 					ChooseRoute: "Get {0} from {2} in Classic mode or from {3} in Expert and Master modes. Use {0} near a {1} to review the route effects and costs. Your choice is permanent for this world."
+					PlaceCarriedRouteAltar: "You carry {0}. Place it nearby to review the world routes."
 					CurrentRoute: "This world's endgame route is {0}."
 					RouteNeedMaterial: "Put {0} in your inventory before choosing an endgame route."
 					RouteReady: "Select {0} in your hotbar and use it to preview the routes."

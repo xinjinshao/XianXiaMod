@@ -39,6 +39,7 @@ Mods: {
 					OldHeavenCore: 夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]，挑战{0}。
 					Endgame: "核心已被击败，最后的天劫已渡过，你已走到斩道境。"
 					ChooseRoute: "经典模式下击败{2}可获得{0}，专家和大师模式下则从{3}获得。在{1}附近手持使用{0}，可预览路线效果和费用。确认后，本世界不能更改路线。"
+					PlaceCarriedRouteAltar: "背包中已有{0}。在附近放置后即可预览世界路线。"
 					CurrentRoute: "本世界的终局路线为{0}。"
 					RouteNeedMaterial: "选择终局路线前，请先将{0}放入背包。"
 					RouteReady: "在快捷栏选中并使用{0}，即可预览终局路线。"

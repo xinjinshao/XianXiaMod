@@ -626,6 +626,23 @@ public partial class SummonAuditSystem
             check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
                 && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
+            string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
+            string nearbyGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            check(fullGuidance.StartsWith(nearbyGuidance + "\n", StringComparison.Ordinal)
+                && SectLedger.GetNextGuidance(actor).Contains(nearbyGuidance)
+                && !SectLedger.GetNextGuidance(actor).Contains(fullGuidance),
+                "native ledger omits altar construction recipes when the player is already beside an altar");
+            tile.HasTile = false;
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == fullGuidance,
+                "native ledger retains both construction recipes away from an altar with an empty bag");
+            var carriedAltar = new Item(ModContent.ItemType<DaoSeveringAltar>());
+            actor.inventory[0] = carriedAltar;
+            var routeSnapshot = state.CaptureSnapshot();
+            string placement = "\n" + ledger.GetLocalization("Guidance.PlaceCarriedRouteAltar").Format(Lang.GetItemNameValue(carriedAltar.type));
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == nearbyGuidance + placement
+                && SectLedger.GetNextGuidance(actor).Contains(placement)
+                && actor.inventory[0] == carriedAltar && carriedAltar.stack == 1 && state.CaptureSnapshot() == routeSnapshot,
+                "native ledger explains how to place a carried altar without spending it or changing progression");
             unselected["chosenRoute"] = 1;
             world.LoadWorldData(unselected);
             check(SectLedger.RouteReadiness(actor).Length == 0, "native ledger suppresses readiness guidance once the world route is chosen");

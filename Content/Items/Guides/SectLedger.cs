@@ -281,7 +281,7 @@ public class SectLedger : ModItem
         }
 
         string objective = GuidanceValue(cultivation.cultivationStage < CultivationStage.DaoSevering ? "DaoSevering" : "Endgame");
-        return WithCommission(player, $"{reputation} {objective}{RouteReadiness(player)}{RouteGuidance(DownedBossSystem.ChosenRoute)}");
+        return WithCommission(player, $"{reputation} {objective}{RouteReadiness(player)}{RouteGuidance(DownedBossSystem.ChosenRoute, player)}");
     }
 
     internal static string RouteReadiness(Player player)
@@ -295,15 +295,22 @@ public class SectLedger : ModItem
         return "\n" + Guidance(hasMaterial ? "RouteReady" : "RouteNeedMaterial").Format(Lang.GetItemNameValue(material));
     }
 
-    internal static string RouteGuidance(DownedBossSystem.EndgameRoute route)
+    internal static string RouteGuidance(DownedBossSystem.EndgameRoute route, Player player = null)
     {
         if (route != DownedBossSystem.EndgameRoute.None)
             return "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
+        string altarName = Lang.GetItemNameValue(altar);
+        string guidance = "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()), altarName,
+            Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()), Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()));
+        if (player != null && EndgameRouteTransactions.NearAltar(player))
+            return guidance;
+        if (player != null && CarriedCount(player, altar, 1) > 0)
+            return guidance + "\n" + Guidance("PlaceCarriedRouteAltar").Format(altarName);
+
         int furnace = ModContent.ItemType<HeavenFireFurnace>();
-        return "\n" + Guidance("ChooseRoute").Format(Lang.GetItemNameValue(ModContent.ItemType<RouteMaterial>()), Lang.GetItemNameValue(altar),
-                Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()), Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()))
+        return guidance
             + FormatRecipe(altar, out _, stationOverride: (ModContent.TileType<HeavenFireFurnaceTile>(), Lang.GetItemNameValue(furnace)))
             + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
     }
