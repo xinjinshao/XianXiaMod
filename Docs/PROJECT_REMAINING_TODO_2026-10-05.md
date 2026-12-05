@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第851轮核验 R20/R26。第850轮源码检查及三个 Windows 原生作业通过。同一天庭路线指南在加载三条已选路线的数据后分别显示对应正式名称，加载未选路数据后恢复准备提示。相邻快捷栏和选路回归通过。本轮仅记录验收，实际客户端换世界与界面排版待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489516336) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489516349)
+
 第850轮推进 R20/R26。天庭路线指南悬浮时在已选路世界显示正式路线名称，与手持阅读共用当前路线文本。未选路时仍显示当前选路条件。影响限于只读提示；原生回归覆盖依次加载三个已选路线及再加载未选世界，确认同一物品按当前世界更新。键校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，原生断言待 Windows CI，实际客户端换世界显示待实测。
 
 第849轮核验 R20/R26。第848轮源码检查和三个 Windows 原生作业通过。最后一个快捷栏格已有路线材料时，玉简及天庭路线指南均提示选中使用；同一材料移至第一个普通背包格时均提示移回快捷栏。原生取得材料、放置斩道台及选路回归通过。本轮仅记录验收，客户端实际界面和输入仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489009426) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47489009658)
