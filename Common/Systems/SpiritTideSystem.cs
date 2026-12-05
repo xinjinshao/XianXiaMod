@@ -27,12 +27,13 @@ public class SpiritTideSystem : ModSystem
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
     private static bool ConflictingEvent => Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0;
-    internal static bool CanProgress => Active && !Main.dayTime && !ConflictingEvent;
+    internal static bool CanProgress => Active && !Main.dayTime && !ConflictingEvent && !HasActiveBoss();
     internal static string ProgressText()
     {
         string progress = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills);
-        return !Main.dayTime && ConflictingEvent
-            ? Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", progress) : progress;
+        if (Main.dayTime) return progress;
+        if (ConflictingEvent) return Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", progress);
+        return HasActiveBoss() ? Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByBoss", progress) : progress;
     }
     public static string GetGuidance()
     {
@@ -52,12 +53,17 @@ public class SpiritTideSystem : ModSystem
         if (!Main.hardMode) return "NeedHardmode";
         if (ConflictingEvent) return "ConflictingEvent";
         if (!checkActors) return null;
-        foreach (var npc in Main.ActiveNPCs)
-            if (npc.boss) return "BossPresent";
+        if (HasActiveBoss()) return "BossPresent";
         foreach (var player in Main.ActivePlayers)
             if (!player.dead && player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage >= Players.CultivationStage.Foundation)
                 return null;
         return "NeedEligiblePlayer";
+    }
+    private static bool HasActiveBoss()
+    {
+        foreach (var npc in Main.ActiveNPCs)
+            if (npc.boss) return true;
+        return false;
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
     public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; }

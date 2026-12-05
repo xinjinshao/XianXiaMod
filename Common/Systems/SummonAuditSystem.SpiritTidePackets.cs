@@ -17,12 +17,14 @@ public partial class SummonAuditSystem
     {
         int slot = Enumerable.Range(0,Main.maxNPCs).First(i => !Main.npc[i].active);
         NPC original = Main.npc[slot]; int mode = Main.netMode, local = Main.myPlayer; bool day = Main.dayTime;
+        var bosses = Main.npc.Where(npc => npc.active && npc.boss).ToArray();
         var clients = (RemoteClient[])Netplay.Clients.Clone(); var connection = Netplay.Connection;
         var history = (long[])NpcEncounterIdentitySystem.ClientLastSeen.Clone();
         var eventFields = typeof(SpiritTideSystem).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(f => !f.IsLiteral && !f.IsInitOnly).Select(f => (Field:f,Value:f.GetValue(null))).ToArray();
         var system = ModContent.GetInstance<SpiritTideSystem>(); var output = new AuditOutputSocket(true);
         try {
             Main.dayTime = false;
+            foreach (var boss in bosses) boss.active = false;
             for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>() }) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
                 for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id=i,Socket=i == 0 ? output : new AuditOutputSocket(),State=i == 0 ? 10 : 0,IsActive=i == 0 };
@@ -45,6 +47,7 @@ public partial class SummonAuditSystem
                 }
             }
         } finally {
+            foreach (var boss in bosses) boss.active = true;
             Main.npc[slot]=original; clients.CopyTo(Netplay.Clients,0); Netplay.Connection=connection; Main.netMode=mode;Main.myPlayer=local;Main.dayTime=day;
             history.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0); foreach (var field in eventFields) field.Field.SetValue(null,field.Value);
         }

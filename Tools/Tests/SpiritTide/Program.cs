@@ -31,6 +31,18 @@ Main.bloodMoon = false;
 hook.EditSpawnPool(pausedPool, new());
 Check(pausedPool.Count == 3 && !SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
     "Tide spawning and normal guidance resume when the conflict ends.");
+var boss = new NPC { boss = true };
+Main.npc = new[] { boss };
+var bossPool = new Dictionary<int, float> { [0] = 1 };
+hook.EditSpawnPool(bossPool, new());
+Kill();
+Check(SpiritTideSystem.Active && SpiritTideSystem.Kills == 0 && bossPool.Count == 1 && bossPool.ContainsKey(0)
+    && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByBoss"),
+    "A boss summoned mid-tide pauses progress and leaves normal spawns alone.");
+boss.active = false;
+hook.EditSpawnPool(bossPool, new());
+Check(SpiritTideSystem.CanProgress && bossPool.Count == 3, "An inactive boss does not block the tide from resuming.");
+Main.npc = Array.Empty<NPC>();
 var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defDamage==13&&boosted.defense==3&&boosted.netUpdate,"Wave one updates both current and default damage");
 boosted.damage = 0; // Temporary AI state must not lower the next replica's default damage.
 using(var memory=new MemoryStream()) {

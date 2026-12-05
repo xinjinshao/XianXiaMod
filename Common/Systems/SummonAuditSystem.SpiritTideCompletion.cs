@@ -75,6 +75,7 @@ public partial class SummonAuditSystem
             Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.dayTime=false; Main.hardMode=true; Main.rand=new Terraria.Utilities.UnifiedRandom(313);
             Main.bloodMoon = Main.pumpkinMoon = Main.snowMoon = false;
             Main.invasionType = 0;
+            foreach (var boss in bosses) boss.active = false;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
             foreach(bool underground in new[]{false,true}) {
@@ -109,6 +110,16 @@ public partial class SummonAuditSystem
                     system.PostUpdateWorld();
                     check(SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1 && SpiritTideSystem.RunId == firstRun,
                         "native event resumes without resetting after the conflict clears");
+
+                    var summonedBoss = new NPC { whoAmI = slot };
+                    summonedBoss.SetDefaults(NPCID.EyeofCthulhu);
+                    summonedBoss.active = true;
+                    Main.npc[slot] = summonedBoss;
+                    check(!SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1,
+                        "native active boss pauses an already-running tide");
+                    summonedBoss.active = false;
+                    check(SpiritTideSystem.CanProgress && SpiritTideSystem.RunId == firstRun,
+                        "native defeated or despawned boss leaves the original tide free to resume");
                 }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 int type=types[(kill-1)%types.Length]; var baseline=new NPC(); baseline.SetDefaults(type);
@@ -131,7 +142,6 @@ public partial class SummonAuditSystem
             Main.player[0]=new Player { whoAmI=0,active=true,statLife=100 };
             Main.player[0].GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().cultivationStage=global::XianXia.Common.Players.CultivationStage.Foundation;
             Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false; Main.invasionType=0;
-            foreach(var boss in bosses) boss.active=false;
             Main.dayTime=true; system.PostUpdateWorld();
             int duskSeed=Enumerable.Range(0,1000).First(seed => new Terraria.Utilities.UnifiedRandom(seed).NextBool(SpiritTideSystem.StartChance));
             Main.rand=new Terraria.Utilities.UnifiedRandom(duskSeed); Main.dayTime=false; system.PostUpdateWorld();
