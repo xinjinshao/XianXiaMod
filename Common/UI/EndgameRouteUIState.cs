@@ -188,6 +188,15 @@ public class EndgameRouteUIState : UIState
         selected = DownedBossSystem.EndgameRoute.None;
         return true;
     }
+    internal static string LockedRouteSummary(DownedBossSystem.EndgameRoute route) =>
+        Text("AlreadyChosen") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route);
+
+    internal static float ScrollPosition(float position, CultivationPanelFocus.NavigationAction action) => action switch
+    {
+        CultivationPanelFocus.NavigationAction.ScrollUp => Math.Max(0, position - 60),
+        CultivationPanelFocus.NavigationAction.ScrollDown => position + 60,
+        _ => position
+    };
     private bool ValidSelection()
     {
         Player player = Main.LocalPlayer;
@@ -206,16 +215,20 @@ public class EndgameRouteUIState : UIState
         }
         if (Math.Abs(content.GetInnerDimensions().Width - lastLayoutWidth) > .01f) LayoutContent();
         if (panel.ContainsPoint(Main.MouseScreen / scale)) Main.LocalPlayer.mouseInterface = true;
+        bool scrollUp = ArtifactKeybindSystem.RouteScrollUpKey?.JustPressed == true;
+        bool scrollDown = ArtifactKeybindSystem.RouteScrollDownKey?.JustPressed == true;
         var worldRoute = DownedBossSystem.ChosenRoute;
         if (worldRoute != DownedBossSystem.EndgameRoute.None) {
             if (ApplyWorldRouteLock(worldRoute)) {
-                summary.SetText(Text("AlreadyChosen") + "\n" + Text(worldRoute.ToString()));
+                summary.SetText(LockedRouteSummary(worldRoute));
                 confirm.SetFullText(Text("AlreadyChosen"));
                 confirm.BackgroundColor = new Color(45, 45, 50);
                 foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
                 LayoutContent();
                 scrollbar.ViewPosition = 0;
             }
+            var scrollAction = CultivationPanelFocus.ResolveNavigation(false, false, scrollUp, scrollDown, false);
+            scrollbar.ViewPosition = ScrollPosition(scrollbar.ViewPosition, scrollAction);
             base.Update(gameTime); return;
         }
         AdvanceConfirmationWait();
@@ -230,8 +243,8 @@ public class EndgameRouteUIState : UIState
         var action = CultivationPanelFocus.ResolveNavigation(
             ArtifactKeybindSystem.RouteNextKey?.JustPressed == true,
             ArtifactKeybindSystem.RoutePreviousKey?.JustPressed == true,
-            ArtifactKeybindSystem.RouteScrollUpKey?.JustPressed == true,
-            ArtifactKeybindSystem.RouteScrollDownKey?.JustPressed == true,
+            scrollUp,
+            scrollDown,
             ArtifactKeybindSystem.RouteConfirmKey?.JustPressed == true);
         switch (action)
         {
@@ -243,8 +256,7 @@ public class EndgameRouteUIState : UIState
                 return;
             case CultivationPanelFocus.NavigationAction.ScrollUp:
             case CultivationPanelFocus.NavigationAction.ScrollDown:
-                scrollbar.ViewPosition = Math.Max(0, scrollbar.ViewPosition +
-                    (action == CultivationPanelFocus.NavigationAction.ScrollDown ? 60 : -60));
+                scrollbar.ViewPosition = ScrollPosition(scrollbar.ViewPosition, action);
                 return;
             case CultivationPanelFocus.NavigationAction.Confirm:
                 ConfirmSelection();

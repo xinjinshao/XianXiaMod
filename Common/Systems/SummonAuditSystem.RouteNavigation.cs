@@ -80,6 +80,14 @@ public partial class SummonAuditSystem
             world.LoadWorldData(locked);
             check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
                 "native route panel refreshes for a different committed world route");
+            string lockedSummary = EndgameRouteUIState.LockedRouteSummary(DownedBossSystem.ChosenRoute);
+            check(lockedSummary.Contains(HeavenDaoRouteHint.DescribeRoute(DownedBossSystem.ChosenRoute))
+                && lockedSummary.Contains(Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen")),
+                "native locked route summary retains the committed route's reward description");
+            check(EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollUp) == 0
+                && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollDown) == 80
+                && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.Ignore) == 20,
+                "native route scroll steps clamp at the top and ignore conflicting input");
         } finally { world.LoadWorldData(saved); Main.player[0] = previous; Main.myPlayer = local; Main.gameMenu = menu; Main.blockInput = blocked; Main.drawingPlayerChat = chat; Main.playerInventory = inventory; Main.mouseItem = mouse; }
         check(ReferenceEquals(Main.player[0],previous) && ReferenceEquals(Main.mouseItem,mouse),"native route navigation fixture restores player and cursor context");
     }
