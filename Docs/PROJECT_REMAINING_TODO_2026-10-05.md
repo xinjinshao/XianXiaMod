@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第771轮核验 R07/R26。第770轮源码及 Windows 原生矩阵均通过。双语回归确认天劫进行中及可重试时，观劫仪将61 tick 的虚弱显示为2秒；虚弱清零后隐藏倒计时，仍符合资格时保留重试提示。角色快照检查通过。本轮仅记录验收，真实客户端展示与无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469256846) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47469257002)
+
 第770轮推进 R07/R26。观劫仪在角色仍受天劫虚弱影响时显示剩余时间，与玉简摘要使用相同双语文本和秒数取整；虚弱结束后观劫仪隐藏该行，重试提示仍按资格显示。影响范围为只读状态展示。57项本地工具测试、本地化键和差异检查通过；新增原生断言覆盖进行中、可重试、61 tick 向上取整及虚弱清零，待 Windows CI。真实客户端展示和首通待实测。
 
 第769轮核验 R07/R26。第768轮源码及三个 Windows 原生集成均通过。双语回归确认观劫仪在灵压49、50、80时同时显示对应灵压提示及训练令重试说明，查看不改变库存和角色快照；加载已完成当前天劫的角色后，重试提示消失。本轮仅记录验收，真实客户端展示与无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47468704724) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47468704675)
