@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -17,6 +18,10 @@ namespace XianXia.Content.NPCs.Enemies;
 public class MoonboneCultivator : ModNPC
 
 {
+    private const int AttackInterval = 70;
+    private const int WarningDuration = 25;
+    private int attackWarning;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -80,15 +85,28 @@ public class MoonboneCultivator : ModNPC
     public override void PostAI()
     {
         if (!Main.dedServ) Lighting.AddLight(NPC.Center, 0.08f, 0.18f, 0.24f);
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawAttackWarning();
+            if (attackWarning > 0) attackWarning--;
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
+            SetAttackWarning(0);
             return;
         }
-        if (++NPC.localAI[0] < 70f) return;
+        if (++NPC.localAI[0] < AttackInterval)
+        {
+            int remaining = AttackInterval - (int)NPC.localAI[0];
+            SetAttackWarning(remaining <= WarningDuration ? remaining : 0);
+            DrawAttackWarning();
+            return;
+        }
         NPC.localAI[0] = 0f;
+        SetAttackWarning(0);
         Vector2 predicted = target.Center + target.velocity * 18f;
         Vector2 velocity = (predicted - NPC.Center).SafeNormalize(Vector2.UnitY) * 9f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
@@ -96,6 +114,26 @@ public class MoonboneCultivator : ModNPC
             Math.Max(1, NPC.damage / 2), 1f);
         NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 12f;
         NPC.netUpdate = true;
+    }
+
+    private void SetAttackWarning(int remaining)
+    {
+        if ((remaining > 0) != (attackWarning > 0)) NPC.netUpdate = true;
+        attackWarning = remaining;
+    }
+
+    private void DrawAttackWarning()
+    {
+        if (!Main.dedServ && attackWarning > 0 && attackWarning % 5 == 0)
+            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+    }
+
+    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)attackWarning);
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        byte remaining = reader.ReadByte();
+        if (remaining <= WarningDuration) attackWarning = remaining;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

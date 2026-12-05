@@ -202,11 +202,43 @@ Check(Main.player[0].Buffs == buffs + 1, "Larva slow does not cross an obstructi
 Collision.LineBlocked = false;
 Main.player[0].dead=true;larva.PostAI();Check(larva.NPC.localAI[0]==0&&larva.NPC.localAI[1]==0,"Missing target clears larva attack phase");Main.netMode=NetmodeID.MultiplayerClient;larva.NPC.localAI[0]=89;larva.PostAI();Check(larva.NPC.localAI[0]==89&&Main.player[0].Buffs==buffs+1,"Client cannot leap or apply slow");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var moon=new MoonboneCultivator();moon.SetDefaults();projectiles=Projectile.Spawns;
+var moonObserver = new MoonboneCultivator();
+byte CopyMoonWarning()
+{
+    using var stream = new MemoryStream();
+    moon.SendExtraAI(new BinaryWriter(stream));
+    stream.Position = 0;
+    moonObserver.ReceiveExtraAI(new BinaryReader(stream));
+    return stream.ToArray()[0];
+}
+moon.NPC.localAI[0] = 43;
+moon.PostAI();
+Check(CopyMoonWarning() == 0 && !moon.NPC.netUpdate, "Moonbone warning waits until 25 frames remain.");
+moon.PostAI();
+Check(CopyMoonWarning() == 25 && moon.NPC.netUpdate, "Moonbone sends a 25-frame combo warning.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+int moonWarningDust = Dust.Calls;
+moonObserver.PostAI();
+Check(Dust.Calls == moonWarningDust + 1 && Projectile.Spawns == projectiles && moonObserver.NPC.velocity.X == 0,
+    "Moonbone replica draws the warning without executing either attack.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Lighting.Calls = 0;
+moon.NPC.netUpdate = false;
 moon.NPC.localAI[0] = 69;
 Collision.LineBlocked = true;
 moon.PostAI();
 Check(moon.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles && moon.NPC.velocity.X == 0,
     "Blocked sight prevents both the Moonbone Cultivator shot and its dash.");
+Check(CopyMoonWarning() == 0 && moon.NPC.netUpdate, "A wall clears the warning on the same Moonbone replica.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+for (int i = 0; i < 5; i++) moonObserver.PostAI();
+Check(Dust.Calls == moonWarningDust + 1, "Cancelled Moonbone warning stops emitting particles.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Lighting.Calls = 0;
 Collision.LineBlocked = false;
 for(int i=0;i<69;i++)moon.PostAI();Check(Projectile.Spawns==projectiles,"Moon attack waits full interval after sight returns");moon.PostAI();Check(Projectile.Spawns==projectiles+1&&moon.NPC.velocity.X==12&&moon.NPC.netUpdate&&Lighting.Calls==0,"Server moon attack shoots and dashes without lighting");Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;moon.NPC.localAI[0]=69;moon.NPC.velocity=new(0,0);moon.PostAI();Check(moon.NPC.velocity.X==0&&moon.NPC.localAI[0]==69&&Lighting.Calls==1,"Client draws moon light without attack transition");
 Console.WriteLine($"Enemy behavior assertions: {checks}.");
