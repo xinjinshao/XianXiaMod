@@ -63,19 +63,7 @@ public class ShallowSpiritChamberSystem : ModSystem
     }
 
     internal static bool HasClearEntranceSweep(Rectangle area, bool left)
-    {
-        if (!HasOpenEntranceApproach(area, left)) return false;
-        const int playerWidth = 20, playerHeight = 42;
-        int outside = (left ? area.Left - 1 : area.Right + 1) * 16;
-        int inside = area.Center.X * 16;
-        int top = (area.Top + FloorRow) * 16 - playerHeight;
-        for (int centerX = System.Math.Min(outside, inside); centerX <= System.Math.Max(outside, inside); centerX++)
-        {
-            if (Collision.SolidCollision(new Vector2(centerX - playerWidth / 2, top), playerWidth, playerHeight, true))
-                return false;
-        }
-        return true;
-    }
+        => HasOpenEntranceApproach(area, left) && WorldGenerationAccess.HasHorizontalClearance(area, area.Top + FloorRow, left);
 
     internal static bool TryBuild(Rectangle area,StructureMap structures)
     {

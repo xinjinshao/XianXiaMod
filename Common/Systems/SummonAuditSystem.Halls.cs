@@ -53,6 +53,8 @@ public partial class SummonAuditSystem
             check(geometry && bricks >= 180, "native hall has complete shell flat floor open interior and both entrances with biome tile threshold");
             check(SectRuinPathSystem.HasOpenEntranceApproach(area, left: true)
                 && SectRuinPathSystem.HasOpenEntranceApproach(area, left: false), "native sect hall has two clear immediate approaches");
+            check(SectRuinPathSystem.HasClearEntranceSweep(area, left: true)
+                && SectRuinPathSystem.HasClearEntranceSweep(area, left: false), "native hall clearance reaches its center from both sides");
             Tile outerApproach = Main.tile[area.Right + 1, area.Bottom - 4];
             outerApproach.LiquidAmount = 1;
             try

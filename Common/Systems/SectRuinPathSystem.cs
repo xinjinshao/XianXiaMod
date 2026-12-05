@@ -104,6 +104,9 @@ public class SectRuinPathSystem : ModSystem
         return true;
     }
 
+    internal static bool HasClearEntranceSweep(Rectangle hall, bool left)
+        => HasOpenEntranceApproach(hall, left) && WorldGenerationAccess.HasHorizontalClearance(hall, hall.Bottom - 3, left);
+
     internal static bool HasOpenExit(Rectangle path, Rectangle hall)
     {
         if (path.Width < 5 || path.Width > Limit || path.Height != Height

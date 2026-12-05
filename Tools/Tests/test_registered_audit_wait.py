@@ -41,7 +41,7 @@ class AuditWaitTests(unittest.TestCase):
                     with self.assertRaisesRegex(AssertionError, "Clear sweep through a blocked approach"):
                         world.verify_all_structures(report, require_approaches=True)
                     del entry["RightSweepClear"]
-                    with self.assertRaisesRegex(AssertionError, "Invalid or missing chamber sweeps"):
+                    with self.assertRaisesRegex(AssertionError, "Invalid or missing entrance sweeps"):
                         world.verify_all_structures(report, require_approaches=True)
                     entry["RightSweepClear"] = False
                 del entry["BiomeActive"]
@@ -143,11 +143,12 @@ class AuditWaitTests(unittest.TestCase):
                     Dry=True, AttachedHall=True, OpenHallEntrance=True, OpenCavityExit=True)
         hall = dict(X=112, Y=90, Width=41, Height=19, Bricks=278, BlockedInterior=0, SwordTablets=2,
                     EntrancesOpen=True, Dry=True, SupplyChests=[], BiomeActive=True,
-                    LeftApproachOpen=True, RightApproachOpen=True)
+                    LeftApproachOpen=True, RightApproachOpen=True, LeftSweepClear=False, RightSweepClear=False)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
         from verify_saved_world_audit import verify_all_structures
-        old_hall = {key: value for key, value in hall.items() if key not in ("LeftApproachOpen", "RightApproachOpen")}
+        old_hall = {key: value for key, value in hall.items()
+                    if key not in ("LeftApproachOpen", "RightApproachOpen", "LeftSweepClear", "RightSweepClear")}
         old_report = dict(positive, SectRuinHalls=[old_hall])
         self.assertEqual(verify_all_structures(old_report)["SectRuinPaths"], 1)
         with self.assertRaisesRegex(AssertionError, "Invalid or missing entrance approaches"):
@@ -183,7 +184,7 @@ class AuditWaitTests(unittest.TestCase):
         workshop = dict(path, Height=6, OpenWorkshopEntrance=True, OpenCavityExit=True)
         room = dict(X=65, Y=92, Width=35, Height=17, SlagTiles=238, ShellIntact=True,
                     FurnaceCells=6, AnvilCells=2, StationsIntact=True, BlockedInterior=0, Dry=True, BiomeActive=True,
-                    LeftApproachOpen=True, RightApproachOpen=True)
+                    LeftApproachOpen=True, RightApproachOpen=True, LeftSweepClear=False, RightSweepClear=False)
         with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
         with self.assertRaisesRegex(AssertionError, "obstructed entrance approach"):

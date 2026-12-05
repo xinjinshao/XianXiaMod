@@ -9,18 +9,18 @@ EXPECTED = {"SwordTabletTile": (3, 4), "SingingThunderStoneTile": (2, 3),
 
 APPROACH_FIELDS = ("LeftApproachOpen", "RightApproachOpen")
 APPROACH_STRUCTURES = {"SectRuinHalls", "FurnaceWorkshops", "ShallowSpiritChambers"}
-CHAMBER_SWEEP_FIELDS = ("LeftSweepClear", "RightSweepClear")
+SWEEP_FIELDS = ("LeftSweepClear", "RightSweepClear")
 
 
 def verify_approaches(structure, *, required=False):
     if required or any(field in structure for field in APPROACH_FIELDS):
         assert all(type(structure.get(field)) is bool for field in APPROACH_FIELDS), f"Invalid or missing entrance approaches: {structure}"
 
-def verify_chamber_sweeps(chamber, *, required=False):
-    if required or any(field in chamber for field in CHAMBER_SWEEP_FIELDS):
-        assert all(type(chamber.get(field)) is bool for field in CHAMBER_SWEEP_FIELDS), f"Invalid or missing chamber sweeps: {chamber}"
-        for sweep, approach in zip(CHAMBER_SWEEP_FIELDS, APPROACH_FIELDS):
-            assert not chamber[sweep] or chamber.get(approach) is True, f"Clear sweep through a blocked approach: {chamber}"
+def verify_sweeps(structure, *, required=False):
+    if required or any(field in structure for field in SWEEP_FIELDS):
+        assert all(type(structure.get(field)) is bool for field in SWEEP_FIELDS), f"Invalid or missing entrance sweeps: {structure}"
+        for sweep, approach in zip(SWEEP_FIELDS, APPROACH_FIELDS):
+            assert not structure[sweep] or structure.get(approach) is True, f"Clear sweep through a blocked approach: {structure}"
 
 def verify_workshops(report):
     rooms = report.get("FurnaceWorkshops")
@@ -34,6 +34,7 @@ def verify_workshops(report):
         assert room.get("BiomeActive") is True, f"Furnace biome inactive at workshop center: {room}"
         assert room["BlockedInterior"] == 0 and room["Dry"] is True, f"Workshop interior: {room}"
         verify_approaches(room)
+        verify_sweeps(room)
         point = (room["X"], room["Y"])
         assert point not in positions, "Duplicate workshop bounds"
         assert 12 <= point[0] <= report["Width"] - 47 and 12 <= point[1] <= report["Height"] - 29
@@ -130,7 +131,7 @@ def verify_shallow_chambers(report):
         assert 1 <= chamber["OreTiles"] <= 64 and chamber["OreTiles"] + chamber["MossTiles"] == 119
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
         verify_approaches(chamber)
-        verify_chamber_sweeps(chamber)
+        verify_sweeps(chamber)
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
         assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 
@@ -140,6 +141,7 @@ def verify_sect_halls(report):
         assert hall["Bricks"] == 278 and hall["BlockedInterior"] == 0 and hall["SwordTablets"] >= 2, hall
         assert hall["EntrancesOpen"] is True and hall["Dry"] is True, hall
         verify_approaches(hall)
+        verify_sweeps(hall)
         assert hall.get("BiomeActive") is True, f"Sect biome inactive at hall center: {hall}"
         chests = hall.get("SupplyChests")
         assert isinstance(chests, list) and len(chests) <= 1
@@ -176,8 +178,7 @@ def verify_all_structures(report, *, require_approaches=False):
         for entry in entries:
             if require_approaches and name in APPROACH_STRUCTURES:
                 verify_approaches(entry, required=True)
-                if name == "ShallowSpiritChambers":
-                    verify_chamber_sweeps(entry, required=True)
+                verify_sweeps(entry, required=True)
             x, y, w, h = (entry[key] for key in ("X", "Y", "Width", "Height"))
             assert all(type(value) is int for value in (x, y, w, h)), f"Noninteger bounds: {name}"
             assert min_width <= w <= max_width and h == height, f"Invalid dimensions: {name}: {entry}"

@@ -67,6 +67,9 @@ public class FurnaceWorkshopSystem : ModSystem {
         return true;
     }
 
+    internal static bool HasClearEntranceSweep(Rectangle area, bool left)
+        => HasOpenEntranceApproach(area, left) && WorldGenerationAccess.HasHorizontalClearance(area, area.Bottom - 4, left);
+
     internal static bool IsSlag(int x,int y) => y < 2 || y >= Height - 4 || ((x < 2 || x >= Width - 2) && y < Height - 8);
     internal static bool TryBuild(Rectangle area,StructureMap structures,bool registerProtection = true) {
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration

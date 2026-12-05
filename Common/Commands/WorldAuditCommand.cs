@@ -109,7 +109,9 @@ public class WorldAuditCommand : ModCommand
             bool biomeActive = IsBiomeActiveAt<TenThousandSectsRuinsBiome>(area.Center);
             hallReports.Add(new { area.X, area.Y, area.Width, area.Height, Bricks = bricks, BlockedInterior = blockedInterior, EntrancesOpen = entrances, Dry = dry, SwordTablets = tablets, SupplyChests = hallChests, BiomeActive = biomeActive,
                 LeftApproachOpen = global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenEntranceApproach(area, left: true),
-                RightApproachOpen = global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenEntranceApproach(area, left: false) });
+                RightApproachOpen = global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenEntranceApproach(area, left: false),
+                LeftSweepClear = global::XianXia.Common.Systems.SectRuinPathSystem.HasClearEntranceSweep(area, left: true),
+                RightSweepClear = global::XianXia.Common.Systems.SectRuinPathSystem.HasClearEntranceSweep(area, left: false) });
         }
         var pathReports = new List<object>();
         var halls = ModContent.GetInstance<global::XianXia.Common.Systems.SectRuinHallSystem>().Halls;
@@ -153,7 +155,9 @@ public class WorldAuditCommand : ModCommand
             bool biomeActive = IsBiomeActiveAt<SunkenFurnaceVeinBiome>(room.Center);
             workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room), BiomeActive = biomeActive,
                 LeftApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: true),
-                RightApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: false) });
+                RightApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: false),
+                LeftSweepClear = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasClearEntranceSweep(room, left: true),
+                RightSweepClear = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasClearEntranceSweep(room, left: false) });
         }
         var workshopPaths = new List<object>();
         foreach (var path in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopPathSystem>().Paths) {

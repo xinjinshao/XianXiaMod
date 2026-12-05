@@ -42,6 +42,17 @@ public partial class SummonAuditSystem {
             check(FurnaceWorkshopSystem.StationsIntact(area),"native furnace and anvil exact vanilla multi-tile frames intact");
             check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
                 && FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: false), "native dry workshop has two clear immediate approaches");
+            Tile sweepObstacle = Main.tile[area.Left + 4, area.Bottom - 6];
+            AuditTileSnapshot sweepSnapshot = AuditTileSnapshot.Capture(sweepObstacle);
+            try
+            {
+                sweepObstacle.TileType = TileID.Stone;
+                sweepObstacle.HasTile = true;
+                check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
+                    && !FurnaceWorkshopSystem.HasClearEntranceSweep(area, left: true),
+                    "native workshop sweep detects a solid obstruction beyond the entrance mouth");
+            }
+            finally { sweepSnapshot.Restore(sweepObstacle); }
             Tile approach = Main.tile[area.Left - 2, area.Bottom - 5];
             approach.LiquidAmount = 1;
             try
