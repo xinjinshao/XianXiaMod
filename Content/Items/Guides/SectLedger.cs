@@ -310,8 +310,15 @@ public class SectLedger : ModItem
             return guidance + "\n" + Guidance("PlaceCarriedRouteAltar").Format(altarName);
 
         int furnace = ModContent.ItemType<HeavenFireFurnace>();
+        int furnaceTile = ModContent.TileType<HeavenFireFurnaceTile>();
+        string furnaceName = Lang.GetItemNameValue(furnace);
+        guidance += FormatRecipe(altar, out _, stationOverride: (furnaceTile, furnaceName));
+        if (player != null && player.adjTile[furnaceTile])
+            return guidance;
+        if (player != null && CarriedCount(player, furnace, 1) > 0)
+            return guidance + "\n" + Guidance("PlaceCarriedRouteFurnace").Format(furnaceName, altarName);
+
         return guidance
-            + FormatRecipe(altar, out _, stationOverride: (ModContent.TileType<HeavenFireFurnaceTile>(), Lang.GetItemNameValue(furnace)))
             + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
     }
 

@@ -603,6 +603,8 @@ public partial class SummonAuditSystem
         var state = actor.GetModPlayer<XianXiaPlayer>();
         var stage = state.cultivationStage;
         var previousItem = actor.inventory[0];
+        int furnaceTile = ModContent.TileType<Content.Tiles.Stations.HeavenFireFurnaceTile>();
+        bool previousFurnaceAdjacency = actor.adjTile[furnaceTile];
         try
         {
             var unselected = new TagCompound();
@@ -633,8 +635,21 @@ public partial class SummonAuditSystem
                 && !SectLedger.GetNextGuidance(actor).Contains(fullGuidance),
                 "native ledger omits altar construction recipes when the player is already beside an altar");
             tile.HasTile = false;
+            actor.adjTile[furnaceTile] = false;
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == fullGuidance,
                 "native ledger retains both construction recipes away from an altar with an empty bag");
+            string altarRecipe = fullGuidance[..fullGuidance.LastIndexOf('\n')];
+            var carriedFurnace = new Item(ModContent.ItemType<HeavenFireFurnace>());
+            actor.inventory[0] = carriedFurnace;
+            var furnaceSnapshot = state.CaptureSnapshot();
+            string furnacePlacement = ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace").Format(
+                Lang.GetItemNameValue(carriedFurnace.type), Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>()));
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == altarRecipe + "\n" + furnacePlacement,
+                "native ledger retains the altar recipe and explains how to place a carried furnace");
+            actor.adjTile[furnaceTile] = true;
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == altarRecipe
+                && actor.inventory[0] == carriedFurnace && carriedFurnace.stack == 1 && state.CaptureSnapshot() == furnaceSnapshot,
+                "native nearby furnace suppresses both its recipe and the carried furnace hint without changing state");
             var carriedAltar = new Item(ModContent.ItemType<DaoSeveringAltar>());
             actor.inventory[0] = carriedAltar;
             var routeSnapshot = state.CaptureSnapshot();
@@ -653,6 +668,7 @@ public partial class SummonAuditSystem
             original.Restore(tile);
             actor.Center = center;
             actor.inventory[0] = previousItem;
+            actor.adjTile[furnaceTile] = previousFurnaceAdjacency;
             state.cultivationStage = stage;
         }
     }
