@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第978轮核验 R07。第977轮源码及三个 Windows 原生作业通过。宗门玉简的灵脉香提示读取实际注册配方，原生夹具确认5枚灵石显示5/8、超量灵胶显示6/6，查看后背包内容未变化。本轮记录开局引导验收，完整新档无调试通关与分阶段耗时待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47520148926) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47520148881)
+
 第977轮推进 R07。宗门玉简在提示制作首只 Boss 的灵脉香时，从注册配方读取材料需求并显示背包已有量，方便无调试开局判断还缺多少灵石或灵胶。计数不含银行，超过需求按已备齐显示；配方与召唤条件保持由现有检查提供。新增双语文本和原生回归，验证灵石不足、灵胶超额和背包未被修改。内容校验、57项本地工具测试和差异检查通过。新增原生用例待 Windows CI，完整无调试通关与耗时仍待实测。
 
 第976轮核验 R06。第975轮源码及三个 Windows 原生作业全部通过。万宗遗址和玄炉工坊短通道的原生夹具通过20×42像素全段扫描，通道中段障碍可被识别；现有小、中、大世界种子矩阵的生成/保存重载报告净空字段一致。本轮记录验收，实际玩家路线和移动仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47519421305) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47519421324)
