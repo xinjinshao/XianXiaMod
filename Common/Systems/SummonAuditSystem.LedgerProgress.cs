@@ -396,6 +396,7 @@ public partial class SummonAuditSystem
         Player oldPlayer = Main.player[0];
         Item oldMouse = Main.mouseItem;
         bool oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
+        bool oldShowItemText = Main.showItemText;
         int oldRecipeCount = Main.numAvailableRecipes;
         int[] oldRecipes = (int[])Main.availableRecipe.Clone();
         var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
@@ -405,6 +406,7 @@ public partial class SummonAuditSystem
             Main.myPlayer = 0;
             Main.player[0] = actor;
             Main.mouseItem = new Item();
+            Main.showItemText = false;
             foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost) in new[]
             {
                 (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), 3, 3, ModContent.ItemType<QiCondensingPill>(),
@@ -464,6 +466,7 @@ public partial class SummonAuditSystem
             Main.mouseItem = oldMouse;
             Main.mouseLeft = oldLeft;
             Main.mouseLeftRelease = oldRelease;
+            Main.showItemText = oldShowItemText;
             Main.numAvailableRecipes = oldRecipeCount;
             Array.Copy(oldRecipes, Main.availableRecipe, oldRecipes.Length);
         }
