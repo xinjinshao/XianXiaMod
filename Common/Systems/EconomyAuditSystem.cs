@@ -33,7 +33,11 @@ public class EconomyAuditSystem : ModSystem
                 ingredients = recipe.requiredItem.Where(item => !item.IsAir).Select(item => new { id = item.type, quantity = item.stack }).ToArray(),
                 groups = recipe.acceptedGroups.Select(id => new { id, items = RecipeGroup.recipeGroups[id].ValidItems.OrderBy(type => type).ToArray() }).ToArray(),
                 stations = recipe.requiredTile.Where(tile => tile >= 0).ToArray(),
-                conditions = recipe.Conditions.Select(condition => condition.Description.Key).ToArray() }).ToArray();
+                conditions = recipe.Conditions.Select(condition => condition.Description.Key).ToArray(),
+                decraft = new { disabled = recipe.DecraftDisabled,
+                    conditions = recipe.DecraftConditions.Select(condition => condition.Description.Key).ToArray(),
+                    customReturns = recipe.customShimmerResults?.Where(item => !item.IsAir)
+                        .Select(item => new { id = item.type, quantity = item.stack }).ToArray() } }).ToArray();
         var shops = NPCShopDatabase.AllShops.OfType<NPCShop>().OrderBy(shop => shop.FullName)
             .Select(shop => new { name = shop.FullName, entries = shop.Entries.Where(entry => !entry.Disabled)
                 .Select(entry => new { id = entry.Item.type, price = entry.Item.shopCustomPrice ?? entry.Item.value,
@@ -59,7 +63,7 @@ public class EconomyAuditSystem : ModSystem
         File.WriteAllText(Path.Combine(directory, "economy-audit.json"), JsonSerializer.Serialize(new {
             schema = 1, modVersion = Mod.Version.ToString(), engineVersion = BuildInfo.tMLVersion.ToString(),
             items, recipes, shops, prices, shimmer,
-            limitations = "Registrations only. Conditions and ModifyActiveShop callbacks are not evaluated; Direct shimmer registrations are listed; no shimmer execution, decrafting, drops, harvesting, player inventory or actual transactions are simulated."
+            limitations = "Registrations only. Conditions and ModifyActiveShop callbacks are not evaluated; Direct shimmer and recipe decraft registrations are listed; no shimmer execution, drops, harvesting, player inventory or actual transactions are simulated."
         }, new JsonSerializerOptions { WriteIndented = true }));
         Mod.Logger.Info($"Economy audit exported {items.Length} items, {recipes.Length} recipes and {shops.Length} shops.");
     }

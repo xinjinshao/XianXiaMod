@@ -125,6 +125,32 @@ class EconomyAuditTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "shimmer mapping"):
                 audit.analyze(data)
 
+    def test_decraft_reports_default_and_custom_returns_and_conditions(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test")
+        self.assertIsNone(audit.analyze(data)["decraft"])
+        registration = {"disabled": False, "conditions": ["MoonLord"], "customReturns": None}
+        data["recipes"][0]["decraft"] = registration
+        result = audit.analyze(data)
+        self.assertEqual(result["decraft"][0]["returns"], [{"id": 1, "quantity": 1}])
+        registration.update(disabled=True, customReturns=[{"id": 3, "quantity": 2}])
+        result = audit.analyze(data)
+        self.assertIn("| 1 | XianXia/Product ×1 | Terraria/Substitute ×2 | 是 | MoonLord |",
+                      audit.report(data, result))
+        self.assertEqual(result["scenarios"], audit.analyze(fixture())["scenarios"])
+
+    def test_invalid_decraft_returns_and_partial_metadata_are_rejected(self):
+        data = fixture()
+        data["recipes"][0]["decraft"] = {"disabled": False, "conditions": [],
+                                         "customReturns": [{"id": 999, "quantity": 1}]}
+        with self.assertRaisesRegex(ValueError, "decraft return"):
+            audit.analyze(data)
+        data["recipes"][0]["decraft"]["customReturns"] = []
+        self.assertEqual(audit.analyze(data)["decraft"][0]["returns"], [])
+        data["recipes"].extend(fixture()["recipes"])
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            audit.analyze(data)
+
     def test_material_usage_and_shop_sources_are_recorded(self):
         usage = audit.analyze(fixture())["usage"][1]
         self.assertEqual(usage["consumers"], ["XianXia/Product"])

@@ -50,6 +50,18 @@ def analyze(snapshot: dict) -> dict:
                 raise ValueError("Unknown or duplicate registered shimmer mapping")
             seen_inputs.add(source)
         shimmer = [edge for edge in shimmer if edge["input"] in mod_items or edge["output"] in mod_items]
+    decraft = None if not any("decraft" in recipe for recipe in recipes) else []
+    if decraft is not None:
+        for recipe in recipes:
+            registration = recipe.get("decraft")
+            if registration is None:
+                raise ValueError("Incomplete recipe decraft metadata")
+            custom = registration["customReturns"]
+            returns = recipe["ingredients"] if custom is None else custom
+            if any(entry["id"] not in items or entry["quantity"] <= 0 for entry in returns):
+                raise ValueError("Invalid recipe decraft return")
+            if recipe["output"] in mod_items or any(entry["id"] in mod_items for entry in returns):
+                decraft.append({"recipe": recipe, "registration": registration, "returns": returns})
     mod_recipes = [r for r in recipes if r["output"] in mod_items]
     mod_shops = [s for s in snapshot["shops"] if s["name"].startswith("XianXia/")]
     if {s["name"] for s in snapshot["prices"]} != {"neutral", "happy", "happy_discount"} or len(snapshot["prices"]) != 3:
@@ -112,7 +124,7 @@ def analyze(snapshot: dict) -> dict:
         stocked = sorted({s["name"] for s in mod_shops if any(e["id"] == key for e in s["entries"])})
         usage[key] = {"consumers": sorted(consumers), "recipes": producers, "shops": stocked}
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
-        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer}
+        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer, "decraft": decraft}
 
 
 def report(snapshot: dict, result: dict) -> str:
@@ -156,7 +168,20 @@ def report(snapshot: dict, result: dict) -> str:
             source = result["items"][edge["input"]]["name"]
             target = result["items"][edge["output"]]["name"]
             lines.append(f"| {source} | {target} |")
-    lines.append("此表记录直接映射。运行时解锁、拆解和特殊转换仍待核对。")
+    lines.append("此表记录直接映射。运行时解锁和特殊转换仍待核对。")
+    lines += ["", "## 配方微光拆解注册", ""]
+    if result["decraft"] is None:
+        lines.append("此快照未导出配方拆解注册。")
+    else:
+        lines += ["| 配方 | 输入 | 注册返还 | 禁止拆解 | 额外拆解条件 |", "| --- | --- | --- | --- | --- |"]
+        for entry in result["decraft"]:
+            recipe, registration = entry["recipe"], entry["registration"]
+            source = result["items"][recipe["output"]]["name"]
+            materials = ", ".join(f"{result['items'][item['id']]['name']} ×{item['quantity']}" for item in entry["returns"])
+            disabled = "是" if registration["disabled"] else "否"
+            conditions = ", ".join(registration["conditions"]) or "无"
+            lines.append(f"| {recipe['id']} | {source} ×{recipe['quantity']} | {materials or '无'} | {disabled} | {conditions} |")
+        lines.append("此表列出注册候选；实际配方选择、阶段条件和返还数量仍待实测。")
     return '\n'.join(lines) + '\n'
 
 
