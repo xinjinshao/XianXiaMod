@@ -148,7 +148,7 @@ public partial class SummonAuditSystem
 
     private static void AuditClassPathEndurance(Action<bool, string> check)
     {
-        const int frames = 600, starterEnergy = 12, initialArrows = 5, fixtureWidth = 24, fixtureHeight = 6;
+        const int frames = 600, starterEnergy = 12, initialArrows = 5, fixtureWidth = 24, fixtureHeight = 12;
         var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
         int npcSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => npc is { active: false });
         check(npcSlot >= 0, "native starter combat fixture has a free target slot");
@@ -171,6 +171,8 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            var movingHitsByPath = new int[4];
+            foreach (bool moving in new[] { false, true })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
@@ -182,7 +184,7 @@ public partial class SummonAuditSystem
                 Item item = new(ClassPathManual.Candidate(stage, path));
                 int minionCapacity = Math.Max(1, (int)ItemID.Sets.StaffMinionSlotsRequired[item.type]);
                 var actor = new Player { active = true, whoAmI = 0, selectedItem = 0, maxMinions = minionCapacity, statLife = 100,
-                    Center = new Vector2((x + 2) * 16, (y + 3) * 16) };
+                    Center = new Vector2((x + 2) * 16, (y + fixtureHeight / 2) * 16) };
                 Main.player[0] = actor;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1125);
                 var target = new NPC();
@@ -193,7 +195,8 @@ public partial class SummonAuditSystem
                     target.height = 80;
                 bool archiveOrb = stage == 5 && path == 2;
                 int targetDistance = archiveOrb ? 200 : path == 2 && item.shootSpeed == 0f ? 16 : 96;
-                target.Center = actor.Center + new Vector2(targetDistance, 0);
+                Vector2 targetOrigin = actor.Center + new Vector2(targetDistance, 0);
+                target.Center = targetOrigin;
                 target.life = target.lifeMax = 10000;
                 target.defense = 0;
                 target.active = true;
@@ -232,16 +235,25 @@ public partial class SummonAuditSystem
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
+                    if (moving)
+                    {
+                        float offset = 48f * MathF.Sin(frame * MathHelper.TwoPi / 120f);
+                        Vector2 center = targetOrigin + new Vector2(0, offset);
+                        target.velocity = center - target.Center;
+                        target.Center = center;
+                    }
+
                     if (path != 3 && frame % cadence == 0)
                     {
                         if (deploysArray)
                             actor.ownedProjectileCounts[item.shoot] = Main.projectile.Count(shot =>
                                 shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot);
                         int beforeShot = state.spiritualEnergy;
+                        Vector2 aim = (target.Center - actor.Center).SafeNormalize(Vector2.UnitX);
                         bool fired = usesArrows
-                            ? FireClassPathArrow(actor, item)
+                            ? FireClassPathArrow(actor, item, aim)
                             : weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
-                                actor.Center, Vector2.UnitX * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
+                                actor.Center, aim * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
                         int cost = beforeShot - state.spiritualEnergy;
                         if (cost != (fired ? paidCost : 0))
                             check(false, $"class path endurance shot cost mismatch; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
@@ -273,7 +285,7 @@ public partial class SummonAuditSystem
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
 
 
-                    if (archiveOrb && frame == 16)
+                    if (!moving && archiveOrb && frame == 16)
                         check(target.life == target.lifeMax, "native Archive Star Codex deals no damage before its orb arms");
 
                     state.PostUpdate();
@@ -298,8 +310,10 @@ public partial class SummonAuditSystem
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
                         $"class path spirit endurance; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; accepted={accepted}; refused={refused}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
                 int targetDamage = 10000 - target.life;
-                check(target.active && targetDamage > 0,
-                    FormattableString.Invariant($"class path fixed target damage; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                if (moving && targetDamage > 0)
+                    movingHitsByPath[path]++;
+                check(target.active && (moving ? targetDamage >= 0 : targetDamage > 0),
+                    FormattableString.Invariant($"class path target damage; moving={moving}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
                 if (summoned != null)
                 {
                     actor.ClearBuff(item.buffType);
@@ -328,9 +342,11 @@ public partial class SummonAuditSystem
 
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
-                if (stage == 0 && summoned != null)
+                if (!moving && stage == 0 && summoned != null)
                     ObserveStarterSummonUpdates(check, actor, item, target);
             }
+            check(movingHitsByPath.All(hits => hits > 0),
+                $"native moving target takes damage in every class path; hitting stages={string.Join(",", movingHitsByPath)}");
         }
         finally
         {
@@ -347,14 +363,14 @@ public partial class SummonAuditSystem
             }
         }
     }
-    private static bool FireClassPathArrow(Player actor, Item item)
+    private static bool FireClassPathArrow(Player actor, Item item, Vector2 aim)
     {
         if (!item.ModItem.CanUseItem(actor)
             || !actor.PickAmmo(item, out int type, out float speed, out int damage, out float knockback, out int ammo, false))
             return false;
 
         var source = new EntitySource_ItemUse_WithAmmo(actor, item, ammo);
-        Vector2 velocity = Vector2.UnitX * speed;
+        Vector2 velocity = aim * speed;
         if (!item.ModItem.Shoot(actor, source, actor.Center, velocity, type, damage, knockback))
             return false;
 
