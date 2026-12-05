@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第767轮核验 R07/R26。第766轮源码和三个 Windows 原生作业均通过。双语原生回归确认观劫仪对四类天劫及通用状态显示与宗门玉简相同的名称和倒计时，同时显示强度；无天劫时仍显示灵压提示，读取不改变角色快照。本轮仅记录验收，真实客户端展示和无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47468242621) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47468242744)
+
 第766轮推进 R07/R26。观劫仪复用修行摘要的双语天劫名称与生存倒计时，并保留强度、灵压和领悟收益。影响范围为两处试炼状态的只读格式化。57项本地工具测试、本地化键及差异检查通过；原生测试新增四类试炼、通用回退、空闲分支及快照不变，待 Windows CI。本机未执行 .NET 原生验证，客户端展示与首通待实测。
 
 第765轮核验 R07/R26。第764轮源码和 Windows 原生矩阵均通过。修行摘要的双语源码回归通过122项断言，覆盖四类天劫名称、未知类型回退、秒数向上取整和只读状态。注册集成确认原生制作并使用筑基丹后，玉简状态摘要显示小天劫。本轮仅记录验收，真实客户端排版和无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47467728685) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47467728655)
