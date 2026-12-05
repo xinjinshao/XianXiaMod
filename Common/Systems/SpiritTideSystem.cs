@@ -12,6 +12,7 @@ using Terraria.DataStructures;
 namespace XianXia.Common.Systems;
 public class SpiritTideSystem : ModSystem
 {
+    private static readonly Color AnnouncementColor = new(120, 245, 220);
     public static bool Active { get; private set; }
     public static int Wave { get; private set; }
     public static int Kills { get; private set; }
@@ -113,7 +114,7 @@ public class SpiritTideSystem : ModSystem
     }
     private static void Announce(string key, params object[] args)
     {
-        if(Main.netMode==NetmodeID.Server) ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Mods.XianXia.SpiritTide."+key,args),new Color(120,245,220));
+        if(Main.netMode==NetmodeID.Server) ChatHelper.BroadcastChatMessage(NetworkText.FromKey("Mods.XianXia.SpiritTide."+key,args),AnnouncementColor);
         else Main.NewText(Language.GetTextValue("Mods.XianXia.SpiritTide."+key,args),120,245,220);
     }
     private void Sync()
@@ -163,12 +164,14 @@ public class SpiritTideSystem : ModSystem
         string pause = PauseReason;
         if (pause == announcedPause) return;
         announcedPause = pause;
-        const string progressKey = "Mods.XianXia.SpiritTide.Progress";
-        object progress = Main.netMode == NetmodeID.Server
-            ? NetworkText.FromKey(progressKey, Wave, Kills, RequiredKills)
-            : Language.GetTextValue(progressKey, Wave, Kills, RequiredKills);
-        Announce(pause ?? "Resumed", progress);
+        NetworkText announcement = CreatePauseAnnouncement(pause);
+        if (Main.netMode == NetmodeID.Server) ChatHelper.BroadcastChatMessage(announcement, AnnouncementColor);
+        else Main.NewText(announcement.ToString(), 120, 245, 220);
     }
+
+    internal static NetworkText CreatePauseAnnouncement(string pause) =>
+        NetworkText.FromKey("Mods.XianXia.SpiritTide." + (pause ?? "Resumed"),
+            NetworkText.FromKey("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills));
     public static void RegisterKill(NPC npc)
     {
         if (!CanProgress || Main.netMode == NetmodeID.MultiplayerClient) return;

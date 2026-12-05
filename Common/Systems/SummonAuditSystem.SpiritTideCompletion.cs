@@ -78,6 +78,7 @@ public partial class SummonAuditSystem
             foreach (var boss in bosses) boss.active = false;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
+            AuditSpiritTidePauseText(check);
             foreach(bool underground in new[]{false,true}) {
                 NPC excluded=Spawn(types[0],underground ? new EntitySource_SpawnNPC() : new EntitySource_Misc("TideArtificialAudit"),underground ? (int)(Main.worldSurface * 16 + 100) : 100);
                 excluded.GetGlobalNPC<SpiritTideEnemies>().OnKill(excluded); excluded.active=false;
@@ -203,5 +204,31 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditSpiritTidePauseText(Action<bool, string> check)
+    {
+        GameCulture previous = Language.ActiveCulture;
+        try
+        {
+            foreach (string pause in new[] { "PausedByEvent", "PausedByBoss", null })
+            {
+                using var payload = new MemoryStream();
+                using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, leaveOpen: true))
+                    SpiritTideSystem.CreatePauseAnnouncement(pause).Serialize(writer);
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    payload.Position = 0;
+                    using var reader = new BinaryReader(payload, System.Text.Encoding.UTF8, leaveOpen: true);
+                    NetworkText decoded = NetworkText.Deserialize(reader);
+                    string progress = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", 1, 0, 12);
+                    string expected = Language.GetTextValue("Mods.XianXia.SpiritTide." + (pause ?? "Resumed"), progress);
+                    check(decoded.ToString() == expected && !expected.Contains("Mods.XianXia.") && expected.Contains(progress),
+                        "native Spirit Tide announcement preserves pause or resume text and progress through serialization in each culture");
+                }
+            }
+        }
+        finally { LanguageManager.Instance.SetLanguage(previous); }
     }
 }
