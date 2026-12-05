@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -29,6 +30,30 @@ public partial class SummonAuditSystem
             int bodyType = ModContent.NPCType<SpiritVeinWyrmBody>(), tailType = ModContent.NPCType<SpiritVeinWyrmTail>();
             check(segments.Count(npc => npc.type == bodyType) == 7 && segments.Count(npc => npc.type == tailType) == 1,
                 "native AI of the incense-summoned wyrm creates its complete seven-body chain and tail");
+
+            Vector2 actorCenter = actor.Center;
+            try
+            {
+                actor.Center = head.Center + new Vector2(200f, 0f);
+                head.ai[0] = 239f;
+                head.velocity = new Vector2(0f, 6f);
+                head.ModNPC.AI();
+                check(head.ai[1] == -SpiritVeinWyrm.DashWarningTicks && head.velocity == Vector2.Zero,
+                    "native starter wyrm holds still at the start of its dash warning");
+                int shotTimer = (int)head.ai[2];
+                actor.Center = head.Center + new Vector2(0f, 200f);
+                for (int tick = 1; tick < SpiritVeinWyrm.DashWarningTicks; tick++)
+                {
+                    head.ModNPC.AI();
+                    check(head.ai[1] < 0f && head.velocity == Vector2.Zero,
+                        "native starter wyrm waits for the full warning before advancing");
+                }
+                head.ModNPC.AI();
+                check(head.ai[1] == 41f && head.velocity.X > 0f && Math.Abs(head.velocity.Y) < .001f
+                    && head.ai[2] == shotTimer,
+                    "native starter wyrm launches along the warned direction without advancing the bolt timer");
+            }
+            finally { actor.Center = actorCenter; }
 
             actor.ApplyDamageToNPC(head, 1, 0f, 1, false, DamageClass.Generic);
             head.life = 1;

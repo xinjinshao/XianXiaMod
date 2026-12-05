@@ -1,6 +1,8 @@
 using System;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.GameContent.Bestiary;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
@@ -15,6 +17,7 @@ namespace XianXia.Content.NPCs.Bosses;
 public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
 {
     private const int BodySegments = 7;
+    internal const int DashWarningTicks = 30;
     internal override bool IsWormHead => true;
     internal const float SegmentSpacing = 34f;
 
@@ -62,7 +65,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
             NPC.velocity = new Vector2(0f, -2f);
             if (Main.netMode != NetmodeID.MultiplayerClient) {
                 bool changed = NPC.ai[0] != 0f || NPC.ai[1] != 0f || NPC.ai[2] != 0f || NPC.timeLeft > 30;
-                NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = 0f;
+                NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
                 if (changed) NPC.netUpdate = true;
                 NPC.EncourageDespawn(30);
             }
@@ -76,19 +79,25 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         AnnouncePhases(phaseTwo, finalPhase);
         SpawnSplitMinions(phaseTwo);
 
-        NPC.ai[0]++;
-        if (NPC.ai[1] > 0f)
-        {
-            NPC.ai[1]--;
-        }
-        else if (NPC.ai[0] >= (finalPhase ? 180f : phaseTwo ? 210f : 240f))
+        bool authority = Main.netMode != NetmodeID.MultiplayerClient;
+        Vector2 toTarget = target.Center - NPC.Center;
+        if (NPC.ai[1] == 0f && authority && ++NPC.ai[0] >= (finalPhase ? 180f : phaseTwo ? 210f : 240f))
         {
             NPC.ai[0] = 0f;
+            NPC.ai[1] = -DashWarningTicks;
+            NPC.ai[3] = toTarget.SafeNormalize(Vector2.UnitY).ToRotation();
+            NPC.netUpdate = true;
+            NPC.velocity = Vector2.Zero;
+            return;
+        }
+        if (NPC.ai[1] < 0f)
+        {
+            NPC.velocity = Vector2.Zero;
+            if (!authority || ++NPC.ai[1] < 0f) return;
             NPC.ai[1] = finalPhase ? 54f : 42f;
             NPC.netUpdate = true;
         }
 
-        Vector2 toTarget = target.Center - NPC.Center;
         bool dashing = NPC.ai[1] > 0f;
         float baseSpeed = finalPhase ? 6.8f : phaseTwo ? 5.9f : 4.8f;
         if (dashing)
@@ -96,7 +105,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
             baseSpeed *= 1.5f;
         }
 
-        Vector2 aim = toTarget.SafeNormalize(Vector2.UnitY);
+        Vector2 aim = dashing ? new Vector2(1f, 0f).RotatedBy(NPC.ai[3]) : toTarget.SafeNormalize(Vector2.UnitY);
         if (!dashing)
         {
             Vector2 wave = aim.RotatedBy(MathHelper.PiOver2) * (float)Math.Sin(NPC.ai[0] * 0.06f) * 120f;
@@ -106,8 +115,20 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         NPC.velocity = Vector2.Lerp(NPC.velocity, aim * baseSpeed, dashing ? 0.11f : 0.045f);
         NPC.rotation = NPC.velocity.ToRotation();
 
-        FireSpiritBolts(target, phaseTwo, finalPhase);
+        if (dashing)
+        {
+            if (authority && --NPC.ai[1] == 0f) NPC.netUpdate = true;
+        }
+        else FireSpiritBolts(target, phaseTwo, finalPhase);
         if (!Main.dedServ) Lighting.AddLight(NPC.Center, 0.05f, 0.28f, 0.2f);
+    }
+
+    public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
+    {
+        if (!Main.dedServ && NPC.ai[1] is < 0f and >= -DashWarningTicks && float.IsFinite(NPC.ai[3]))
+            spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos, null, Color.OrangeRed * 0.75f,
+                NPC.ai[3], new Vector2(0f, 0.5f), new Vector2(180f, 5f), SpriteEffects.None, 0f);
+        return true;
     }
 
     public override void OnKill()
