@@ -49,6 +49,23 @@ public partial class SummonAuditSystem {
                         check(children.All(p => p.type == ModContent.ProjectileType<ContractSpiritBolt>() && p.owner == 0 && p.DamageType == DamageClass.Summon && p.damage == (kind == 2 ? 120 : 90)),"native spirit capacity preserves registered summon child class and damage");
                         foreach (var p in borrowed) p.active = false;
                         parent.ModProjectile.AI(); check(free.Count(p => p.active) == count && parent.ai[0] == 1,"native released slots do not trigger immediate makeup volley");
+                        if (netMode == NetmodeID.SinglePlayer && capacity == 1 && kind != 2)
+                        {
+                            Projectile bolt = children.Single();
+                            target.life = target.lifeMax = 1000;
+                            target.defense = 0;
+                            Array.Clear(target.immune);
+                            var flightRandom = Main.rand;
+                            try
+                            {
+                                Main.rand = new Terraria.Utilities.UnifiedRandom(838);
+                                for (int frame = 0; frame < 32 && bolt.active; frame++)
+                                    bolt.Update(bolt.whoAmI);
+                            }
+                            finally { Main.rand = flightRandom; }
+                            check(target.active && target.life < 1000 && !bolt.active && bolt.penetrate == 0,
+                                "native capacity-limited fan bolt reaches and damages its intended target during flight");
+                        }
                     } finally { foreach (var p in borrowed) p.active = false; }
                 } finally { target.active = false; }
             }
