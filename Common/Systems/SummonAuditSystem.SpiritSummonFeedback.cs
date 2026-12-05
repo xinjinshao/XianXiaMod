@@ -14,7 +14,9 @@ public partial class SummonAuditSystem
 {
     private static void AuditSpiritSummonFeedback(Action<bool, string> check)
     {
-        var previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer;
+        var previous = Main.player[0];
+        var previousSecond = Main.player[1];
+        int mode = Main.netMode, local = Main.myPlayer;
         bool hard = Main.hardMode, plant = NPC.downedPlantBoss, golem = NPC.downedGolemBoss, moon = NPC.downedMoonlord;
         var shots = (Projectile[])Main.projectile.Clone();
         try {
@@ -73,6 +75,22 @@ public partial class SummonAuditSystem
                     check(!item.ModItem.CanUseItem(actor) && actor.statMana == manaBefore,
                         "native duplicate companion is rejected before another mana charge");
 
+                    var second = new Player { whoAmI = 1, active = true, maxMinions = 2, Center = actor.Center + new Vector2(48, 0) };
+                    var secondItem = new Item(type);
+                    second.inventory[0] = secondItem;
+                    second.statMana = second.GetManaCost(secondItem);
+                    Main.player[1] = second;
+                    Main.myPlayer = 1;
+                    check(secondItem.ModItem.CanUseItem(second) && second.CheckMana(secondItem, pay: true, blockQuickMana: true),
+                        "native same-type summon limit is independent for each owner");
+                    var secondSource = new EntitySource_ItemUse_WithAmmo(second, secondItem, 0);
+                    secondItem.ModItem.Shoot(second, secondSource, second.Center, Vector2.Zero, secondItem.shoot, secondItem.damage, secondItem.knockBack);
+                    var secondShot = Main.projectile.Take(Main.maxProjectiles).Single(shot => shot.active && shot.owner == second.whoAmI);
+                    var secondSpirit = (SmallArtifactSpirit)secondShot.ModProjectile;
+                    check(secondShot.type == item.shoot && secondSpirit.CanAct && second.HasBuff(secondItem.buffType),
+                        "native second owner has an independent companion and matching buff");
+                    Main.myPlayer = 0;
+
                     var spirit = (SmallArtifactSpirit)spawned[0].ModProjectile;
                     check(spirit.CanAct, "native summoned companion can act while its matching buff is active");
                     actor.ClearBuff(item.buffType);
@@ -80,17 +98,21 @@ public partial class SummonAuditSystem
                     spirit.AI();
                     check(!spawned[0].active && !actor.HasBuff(item.buffType) && item.ModItem.CanUseItem(actor),
                         "native owner AI removes the dismissed companion and allows summoning the same type again");
+                    check(secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType)
+                        && second.statMana == 0 && !secondItem.ModItem.CanUseItem(second),
+                        "native dismissal changes only the requesting owner and leaves the second owner's limit intact");
 
                     check(actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == 0,
                         "native replacement summon pays the adjusted mana cost once");
                     item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
                     check(Main.projectile.Take(Main.maxProjectiles).Count(shot => shot.active && shot.owner == actor.whoAmI
-                        && shot.type == item.shoot) == 1 && actor.HasBuff(item.buffType) && item.stack == 1,
+                        && shot.type == item.shoot) == 1 && actor.HasBuff(item.buffType) && item.stack == 1
+                        && secondShot.active && secondSpirit.CanAct && secondItem.stack == 1,
                         "native replacement restores one owned companion and its buff");
                 }
             }
         } finally {
-            Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local;
+            Main.player[0] = previous; Main.player[1] = previousSecond; Main.netMode = mode; Main.myPlayer = local;
             Main.hardMode = hard; NPC.downedPlantBoss = plant; NPC.downedGolemBoss = golem; NPC.downedMoonlord = moon;
             shots.CopyTo(Main.projectile, 0);
         }
