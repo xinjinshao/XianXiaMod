@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第843轮核验 R27。第842轮源码检查及三个 Windows 原生作业通过。C# 回归执行遗迹布置回调并验证使用独立本地化键，原生作业通过本地化加载和隔离世界生成。本轮仅记录验收；独立日志校验器未在该 CI 执行，客户端双语进度条仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487426521) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47487426670)
+
 第842轮推进 R27。后置遗迹布置阶段使用独立双语进度提示，玩家可区分地形生成与遗迹放置。原有任务名称、顺序和布置算法保持原样；新增放置回调文本回归，独立日志校验包含新键。本地化键校验、57项工具测试及差异检查通过，本机无 .NET SDK，C# 和原生世界生成待 CI，客户端显示待实测。
 
 第841轮核验 R27。第840轮源码检查及三个 Windows 原生作业通过，源码回归执行浅层灵脉进度回调，原生作业覆盖本地化文件加载与隔离世界生成。原生日志未直接采集客户端进度条渲染，独立世界生成日志校验器未在该工作流执行。本轮仅记录验收，客户端中英进度条仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486931055) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47486931008)
