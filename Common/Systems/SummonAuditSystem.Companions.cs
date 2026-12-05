@@ -54,8 +54,6 @@ public partial class SummonAuditSystem
                     check(projectile.ai[1] == 18 && projectile.friendly && spirit.CanHitNPC(target) == null,
                         "native celestial puppet enables contact on the first dash frame");
                     AuditPuppetDashDamage(check, projectile, spirit, target, owner, buff);
-                    check(projectile.ai[1] == 0 && !projectile.friendly && spirit.CanHitNPC(target) is false,
-                        "native celestial puppet clears contact on the frame its dash expires");
                     Main.myPlayer = Main.maxPlayers;
                 }
                 owner.ClearBuff(buff);
@@ -130,9 +128,24 @@ public partial class SummonAuditSystem
 
             projectile.ai[1] = 1;
             spirit.AI();
+            check(projectile.ai[1] == 0 && !projectile.friendly && spirit.CanHitNPC(target) is false,
+                "native celestial puppet clears contact on the frame its dash expires");
             projectile.Damage();
             check(target.life == lifeAfterDashHit && secondTarget.life == secondLifeAfterDashHit,
                 "native overlapping NPCs take no contact damage on the dash expiration frame");
+
+            Vector2 recallCenter = owner.Center + new Vector2(-40 * owner.direction, -48);
+            target.Center = secondTarget.Center = recallCenter;
+            projectile.Center = owner.Center + new Vector2(1601, 0);
+            projectile.ai[1] = 10;
+            projectile.netUpdate = false;
+            spirit.AI();
+            check(projectile.Center == recallCenter && projectile.netUpdate && projectile.ai[1] == 0
+                && projectile.ai[0] == 1 && !projectile.friendly,
+                "native owner recall synchronizes the new position and restarts windup with a target in range");
+            projectile.Damage();
+            check(target.life == lifeAfterDashHit && secondTarget.life == secondLifeAfterDashHit,
+                "native recall delivers no stale dash damage to either overlapping target");
         }
         finally
         {
