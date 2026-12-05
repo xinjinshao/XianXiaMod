@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第941轮核验 R04。第940轮累计源码检查和三个 Windows 原生作业均通过。游灵史莱姆及炉灰石傀在实心墙夹具内的服务端、客户端接触入口均拒绝隔墙命中，移墙后允许原版继续命中判定，冷却槽保持原值。本轮仅记录验收，实际战斗和双客户端联机待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47509555749) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47509555742)
+
 第940轮推进 R04。游灵史莱姆接入实心地形接触限制，以避免隔墙造成接触伤害，通视后仍由原命中和冷却规则处理。影响浅层灵脉史莱姆，跳跃和掉落沿用现有行为。新增服务端和客户端源码用例，原生墙体夹具按碰撞箱宽度覆盖史莱姆并继续抽测炉灰石傀。内容校验、57项本地工具测试和差异检查通过。本机无 .NET SDK，C# 与原生结果待 GitHub CI，完整战斗和联机待实测。
 
 第939轮核验 R04。第938轮累计源码检查与三个 Windows 原生作业通过。炉灰石傀在47像素实心墙场景中，服务端与客户端的原生命中入口均拒绝隔墙接触，移墙恢复判定且保留命中冷却槽。本轮仅记录验收，真实联机的接触伤害和燃烧仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47509033533) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47509033525)
