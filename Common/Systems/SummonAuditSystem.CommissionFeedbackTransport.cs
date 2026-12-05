@@ -164,7 +164,10 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
             NPC.downedMoonlord = true;
-            DownedBossSystem.DownedBosses.Add(boss);
+            DownedBossSystem.MarkDowned(boss);
+            int eligibleReputation = DownedBossSystem.SectReputation;
+            check(eligibleReputation == reputation + 60,
+                "native moonbone boss clear contributes its registered reputation before claiming the commission");
             for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i };
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             var second = new Player { whoAmI = 1, active = true, statLife = 100 };
@@ -179,11 +182,11 @@ public partial class SummonAuditSystem
             owner.Sent.Clear();
             bystander.Sent.Clear();
             Request(0);
-            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, reputation + rewardReputation).ToString()
+            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, eligibleReputation + rewardReputation).ToString()
                 && !bystander.Sent.Any(IsReply),
                 "native winning commission packet returns a formatted acknowledgement only to its claimant");
             Item[] rewards = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
-            check(DownedBossSystem.ClaimedCommissions.Contains(followup) && DownedBossSystem.SectReputation == reputation + rewardReputation
+            check(DownedBossSystem.ClaimedCommissions.Contains(followup) && DownedBossSystem.SectReputation == eligibleReputation + rewardReputation
                 && rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == actor.whoAmI)
                 && rewards.Any(item => item.type == ModContent.ItemType<ArchiveRemnantLight>() && item.stack == 4)
                 && rewards.Any(item => item.type == ModContent.ItemType<ColdMoonDust>() && item.stack == 6),
@@ -195,7 +198,7 @@ public partial class SummonAuditSystem
             check(Reply(bystander) == NetworkText.FromKey(quest + "Completed").ToString()
                 && !owner.Sent.Any(IsReply),
                 "native second eligible claimant alone receives the already-claimed reply");
-            check(DownedBossSystem.SectReputation == reputation + rewardReputation
+            check(DownedBossSystem.SectReputation == eligibleReputation + rewardReputation
                 && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
                 "native competing commission request never duplicates rewards or reputation");
             check(!SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
@@ -213,7 +216,7 @@ public partial class SummonAuditSystem
                 world.LoadWorldData(TagIO.FromStream(stream, true));
             }
             check(DownedBossSystem.ClaimedCommissions.Contains(prior) && DownedBossSystem.ClaimedCommissions.Contains(followup)
-                && DownedBossSystem.SectReputation == reputation + rewardReputation,
+                && DownedBossSystem.SectReputation == eligibleReputation + rewardReputation,
                 "native world save round trip retains both commission claims and exact reputation");
 
             var reconnected = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
@@ -234,7 +237,7 @@ public partial class SummonAuditSystem
                 check(Reply(reconnected[peer]) == NetworkText.FromKey(quest + "Completed").ToString()
                     && !reconnected[1 - peer].Sent.Any(IsReply),
                     $"native reconnected commission requester alone receives the persisted completion reply: {peer}");
-                check(DownedBossSystem.SectReputation == reputation + rewardReputation
+                check(DownedBossSystem.SectReputation == eligibleReputation + rewardReputation
                     && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
                     $"native reconnected commission request cannot duplicate saved rewards or reputation: {peer}");
             }
