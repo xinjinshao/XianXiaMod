@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -52,8 +53,7 @@ public partial class SummonAuditSystem
                     spirit.AI();
                     check(projectile.ai[1] == 18 && projectile.friendly && spirit.CanHitNPC(target) == null,
                         "native celestial puppet enables contact on the first dash frame");
-                    projectile.ai[1] = 1;
-                    spirit.AI();
+                    AuditPuppetDashDamage(check, projectile, spirit, target);
                     check(projectile.ai[1] == 0 && !projectile.friendly && spirit.CanHitNPC(target) is false,
                         "native celestial puppet clears contact on the frame its dash expires");
                     Main.myPlayer = Main.maxPlayers;
@@ -71,5 +71,45 @@ public partial class SummonAuditSystem
             }
         } finally { Main.player[0] = previous; Main.myPlayer = local; }
         check(ReferenceEquals(Main.player[0], previous) && Main.myPlayer == local, "native companion audit restores owner and local-player context");
+    }
+
+    private static void AuditPuppetDashDamage(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, NPC target)
+    {
+        int slot = Enumerable.Range(0, Main.maxNPCs).First(index => !Main.npc[index].active);
+        NPC previousNpc = Main.npc[slot];
+        var previousText = Main.combatText;
+        var previousRandom = Main.rand;
+        var previousCenter = target.Center;
+        int oldMode = Main.netMode;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            Main.rand = new Terraria.Utilities.UnifiedRandom(813);
+            target.whoAmI = slot;
+            target.Center = projectile.Center;
+            target.life = target.lifeMax = 1000;
+            target.defense = 0;
+            Main.npc[slot] = target;
+            projectile.damage = projectile.originalDamage = 50;
+            projectile.Damage();
+            check(target.life < 1000 && target.active, "native dash first frame applies actual contact damage to the overlapping NPC");
+
+            int lifeAfterDashHit = target.life;
+            Array.Clear(target.immune);
+            Array.Clear(projectile.localNPCImmunity);
+            projectile.ai[1] = 1;
+            spirit.AI();
+            projectile.Damage();
+            check(target.life == lifeAfterDashHit, "native overlapping NPC takes no contact damage on the dash expiration frame");
+        }
+        finally
+        {
+            target.Center = previousCenter;
+            Main.npc[slot] = previousNpc;
+            Main.combatText = previousText;
+            Main.rand = previousRandom;
+            Main.netMode = oldMode;
+        }
     }
 }
