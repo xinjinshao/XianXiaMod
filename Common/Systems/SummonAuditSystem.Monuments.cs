@@ -10,9 +10,12 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditMasterMonuments(Action<bool,string> check)
+    private static void AuditBossDecorations(Action<bool,string> check)
     {
         string[] names = { "SpiritVeinWyrm","GardenWarden","BlackFurnaceIronGolem","TribulationCloudAvatar","ThunderMarshJiao","AbyssalStarWomb","FormlessSwordSoul","MoonboneImmortal","GreenwoodMedicineKingEcho","HeavenTabletGuardian","BrokenHeavenInspector","OldHeavenDaoCore" };
+        string[] decorations = { "SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration" };
+        var placeables = names.Select(name => (Name: name + "Monument", Master: true))
+            .Concat(decorations.Select(name => (Name: name, Master: false)));
         int x = Main.maxTilesX / 2, y = 12, mode = Main.netMode;
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,byte Liquid,SlopeType Slope,bool Half,bool Actuated)>();
         var existing = Main.item.Where(i => i.active).ToHashSet();
@@ -35,10 +38,11 @@ public partial class SummonAuditSystem
         try {
             Main.netMode = NetmodeID.SinglePlayer;
             var mod = ModContent.GetInstance<global::XianXia.XianXia>();
-            foreach (string name in names) {
-                int item = mod.Find<ModItem>(name + "Monument").Type, type = mod.Find<ModTile>(name + "MonumentTile").Type;
+            foreach (var (name, master) in placeables) {
+                int item = mod.Find<ModItem>(name).Type, type = mod.Find<ModTile>(name + "Tile").Type;
                 var data = TileObjectData.GetTileData(type,0); var prototype = new Item(item);
-                check(prototype.createTile == type && prototype.master && prototype.consumable && data.Width == 2 && data.Height == 3,"native master monument item targets registered two by three object: " + name);
+                check(prototype.createTile == type && prototype.master == master && prototype.consumable && data.Width == 2 && data.Height == 3,
+                    "native reward item targets its registered two by three object with the expected master flag: " + name);
                 Clear(); WorldGen.PlaceObject(x,y,type);
                 check(!Complete(type) && !Main.tile[x,y].HasTile,"native master monument refuses placement without foundation: " + name);
                 for (int side = 0; side < 2; side++) {
@@ -50,6 +54,12 @@ public partial class SummonAuditSystem
                     SetSupport(side);
                     WorldGen.PlaceObject(x, y, type);
                     check(Complete(type), $"native monument is complete before support removal: {name}/{side}");
+                    if (name == "AbyssalStarWombLamp" && side == 0) {
+                        float red = 0, green = 0, blue = 0;
+                        mod.Find<ModTile>(name + "Tile").ModifyLight(x, y, ref red, ref green, ref blue);
+                        check(Main.tileLighted[type] && red > 0 && green > 0 && blue > red,
+                            "native star womb lamp registers and emits purple light");
+                    }
                     WorldGen.KillTile(x + side, y + 1);
                     check(FootprintEmpty() && Main.tile[x + 1 - side, y + 1].HasTile,
                         $"native breaking either support removes all monument cells and preserves the other support: {name}/{side}");
