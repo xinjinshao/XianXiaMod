@@ -45,6 +45,18 @@ public partial class SummonAuditSystem
                         check(chat.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
                             $"native apprentice service identifies the registered alchemy item {item}");
                 }
+                else
+                {
+                    var mod = ModLoader.GetMod("XianXia");
+                    foreach (string item in new[] { "SmallArtifactPendant", "ArtifactForge", "ArchivedImmortalSoulContract" })
+                        check(chat.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
+                            $"native archive service identifies the registered spirit item {item}");
+                    int pendant = mod.Find<ModItem>("SmallArtifactPendant").Type;
+                    int soul = mod.Find<ModItem>("ArchivedImmortalSoulContract").Type;
+                    check(Terraria.ID.ItemID.Sets.StaffMinionSlotsRequired[pendant] == 1f
+                        && Terraria.ID.ItemID.Sets.StaffMinionSlotsRequired[soul] == 2f,
+                        "native archive service slot counts agree with pendant and archived soul registration");
+                }
                 check(state.CaptureSnapshot() == before && Main.LocalPlayer.inventory.All(i => i.IsAir),
                     "native Four Paths service dialogue grants no item and changes no cultivation state");
             }
