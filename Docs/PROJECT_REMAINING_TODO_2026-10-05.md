@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第814轮核验 R16。第813轮源码与三个 Windows 原生作业均通过。天庭仙傀与测试敌怪重叠时，原生伤害调用在冲刺首帧实际扣除生命，清除命中免疫后在冲刺到期帧再次调用仍无伤。相邻器灵测试通过。本轮仅记录验收，真实客户端战斗和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480329252) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47480329257)
+
 第813轮推进 R16。天庭仙傀回归在实际重叠的原生 NPC 上执行引擎伤害流程，检查冲刺首帧扣除生命；清除两类命中免疫后再检查冲刺结束当帧无伤。影响范围仅为测试，恢复目标槽位、随机数与战斗文本上下文。57项本地工具测试和差异检查通过；新增原生命中断言待 Windows CI。真实客户端战斗及联机仍待实测。
 
 第812轮核验 R16。第811轮源码及三个 Windows 原生作业均通过。天庭仙傀的源码和原生回归确认冲刺首帧开启接触伤害，到期同帧关闭。相邻器灵的目标筛选、地形遮挡及增益取消回归通过。本轮仅记录验收，真实客户端战斗和联机冲刺表现待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479882540) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47479882548)
