@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1084轮核验 R13。第1083轮源码检查和三个 Windows 原生作业全部通过。五位服务 NPC 的16件商品在同一 NPC 上按 A→B→A 交替生成货架，修为按查看者判定，声望与 Boss 前置按共享世界判定，先前货架未随查看者切换而改变。基础商品、注册模板、购买与双语服务说明回归通过。本轮仅记录验收；真实双客户端界面与费用提示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47554355680) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47554355609)
+
 第1083轮推进 R13。复用五位服务 NPC 的16件商品门槛矩阵，在同一个 NPC 实例上依次切换玩家 A、B、A 并重新生成活动商店。验证修为仅取当前查看者，共享声望和 Boss 前置对双方持续生效，重新打开与已生成的货架均保持各自结果。影响仅及专服审计；内容校验、57项工具测试和差异检查通过，新增交错货架和既有购买回归待 Windows CI。真实双客户端画面与费用反馈仍待实测。
 
 第1082轮核验 R13。第1081轮源码检查和三个 Windows 原生作业全部通过。五位服务 NPC 的中英文对话包含各自服务说明，并显示可区分的商店和委托按钮，20项断言通过。从实际商店按钮取得商店入口后，84组原生购买回归通过，覆盖零余额、差一铜币、精确付款及找零。本轮仅记录验收；真实客户端对话排版、双客户端服务条件及费用反馈仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47553714407) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47553714366)
