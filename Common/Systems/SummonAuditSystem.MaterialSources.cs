@@ -106,4 +106,68 @@ public partial class SummonAuditSystem
             catalog.OnWorldLoad(); check(catalog.ForItem(stone).SequenceEqual(before),"native source cache rebuilds after world load");
         } finally { Main.hardMode = hard; NPC.downedPlantBoss = plant; NPC.downedGolemBoss = golem; NPC.downedMoonlord = moon; }
     }
+
+    private static void AuditOrdinaryEnemyLoot(Action<bool, string> check)
+    {
+        const int samples = 128;
+        var mod = ModLoader.GetMod("XianXia");
+        var enemies = mod.GetContent<ModNPC>().Where(enemy => EnemySpawnRules.RequiredTier(enemy.Name) >= 0).ToArray();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        int previousMode = Main.GameMode;
+        var previousRandom = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(2841);
+            var player = new Player { active = true };
+            for (int mode = 0; mode < 3; mode++)
+            {
+                Main.GameMode = mode;
+                foreach (var enemy in enemies)
+                {
+                    var npc = new NPC();
+                    npc.SetDefaults(enemy.Type);
+                    npc.Center = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8, 400);
+                    var rates = new List<DropRateInfo>();
+                    foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(enemy.Type, false))
+                        rule.ReportDroprates(rates, new DropRateInfoChainFeed(1f));
+                    var registered = rates.ToDictionary(rate => rate.itemId);
+                    var observed = rates.ToDictionary(rate => rate.itemId, _ => 0);
+                    var seen = new HashSet<int>();
+                    for (int sample = 0; sample < samples; sample++)
+                    {
+                        Main.ItemDropSolver.TryDropping(new DropAttemptInfo {
+                            npc = npc, player = player, rng = Main.rand,
+                            IsExpertMode = mode > 0, IsMasterMode = mode == 2,
+                        });
+                        seen.Clear();
+                        foreach (Item item in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                        {
+                            if (item.ModItem?.Mod == mod)
+                            {
+                                check(registered.TryGetValue(item.type, out var rate) && seen.Add(item.type)
+                                    && item.stack >= rate.stackMin && item.stack <= rate.stackMax,
+                                    $"native ordinary drop has registered type and stack: {enemy.Name}/{mode}/{item.type}/{item.stack}");
+                                observed[item.type]++;
+                            }
+                            item.active = false;
+                        }
+                    }
+
+                    foreach (var rate in rates)
+                    {
+                        float frequency = observed[rate.itemId] / (float)samples;
+                        check(frequency > 0f && (rate.dropRate == 1f ? frequency == 1f : Math.Abs(frequency - rate.dropRate) <= 0.17f),
+                            $"native ordinary material frequency follows registered loot: {enemy.Name}/{mode}/{rate.itemId}; observed={frequency}; expected={rate.dropRate}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            foreach (Item item in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                item.active = false;
+            Main.GameMode = previousMode;
+            Main.rand = previousRandom;
+        }
+    }
 }
