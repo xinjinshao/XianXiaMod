@@ -577,6 +577,30 @@ public partial class SummonAuditSystem : ModSystem
                     NPC previous = Main.npc[(int)tail.ai[0]];
                     NPC ancestor = Main.npc[(int)previous.ai[0]];
                     Check(tail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null, "complete registered tail shares head health");
+                    NPC[] participants = { wormHead, ancestor, previous, tail };
+                    Player wormTarget = Main.player[0];
+                    Player wormGuest = Main.player[1];
+                    bool targetWasDead = wormTarget.dead, guestWasDead = wormGuest.dead;
+                    try
+                    {
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                        wormTarget.dead = wormGuest.dead = true;
+                        Check(participants.All(npc => !npc.ModNPC.CanHitPlayer(wormTarget, ref cooldownSlot)),
+                            "registered worm head, bodies and tail reject contact when all players die");
+                        foreach (NPC segment in participants.Skip(1)) segment.ModNPC.AI();
+                        Check(participants.Skip(1).All(segment => segment.active && segment.damage == 0)
+                            && tail.ModNPC.CanBeHitByProjectile(new Projectile()) == false,
+                            "registered client worm segments stay intact but harmless while waiting for a living target");
+                        wormTarget.dead = targetWasDead;
+                        Check(tail.ModNPC.CanBeHitByProjectile(new Projectile()) == null,
+                            "registered worm tail restores shared-health eligibility when its target returns");
+                    }
+                    finally
+                    {
+                        wormTarget.dead = targetWasDead;
+                        wormGuest.dead = guestWasDead;
+                        Main.netMode = previousMode;
+                    }
                     ancestor.active = false;
                     Main.netMode = NetmodeID.MultiplayerClient;
                     Check(previous.active && !tail.ModNPC.CanHitPlayer(Main.player[0], ref cooldownSlot)
