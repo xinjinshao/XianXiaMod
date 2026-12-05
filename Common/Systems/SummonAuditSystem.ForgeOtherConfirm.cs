@@ -34,7 +34,7 @@ public partial class SummonAuditSystem
             for (int route = 1; route <= 3; route++) ops.Add(("DaoTransformationSeal",weapon,3,InscriptionKind.Greenwood,36,route,10));
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         try {
-            foreach (var op in ops) foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) for (int scenario = 0; scenario < op.States; scenario++) {
+            foreach (var op in ops) foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient }) for (int scenario = 0; scenario < op.States + (op.Cost > 0 ? 2 : 0); scenario++) {
                 Main.netMode = netMode; Main.myPlayer = 0; Main.gameMenu = Main.blockInput = Main.drawingPlayerChat = false; Main.playerInventory = true; Main.mouseItem = new Item();
                 var output = new AuditOutputSocket(true); Netplay.Connection = new RemoteServer { Socket = output };
                 world.LoadWorldData(new TagCompound { ["chosenRoute"] = op.Route });
@@ -67,6 +67,14 @@ public partial class SummonAuditSystem
                         case 6: growth.SetLevel(3); break;
                     }
                 } else if (scenario == 2) target.GetGlobalItem<InscribedEquipment>().SetKind(tool.TargetKind);
+                bool exactSplitPayment = scenario == op.States;
+                bool shortSplitPayment = scenario == op.States + 1;
+                if (exactSplitPayment || shortSplitPayment)
+                {
+                    actor.inventory[2].stack = 1;
+                    actor.inventory[57] = new Item(Type("LowGradeSpiritStone"), op.Cost - (exactSplitPayment ? 1 : 2));
+                }
+
                 var ui = new InscriptionUIState();
                 void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags)!.SetValue(ui,value);
                 Set("toolSlot",0); Set("toolType",actor.inventory[0].type); Set("targetSlot",1); Set("targetType",target.type); Set("targetPrefix",target.prefix);
@@ -75,7 +83,7 @@ public partial class SummonAuditSystem
                 byte[] before = Inventory(actor); var resources = state.CaptureSnapshot();
                 typeof(InscriptionUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                 string context = op.Tool + "/" + op.Weapon + "/" + op.Level + "/" + op.Route + "/" + netMode + "/" + scenario;
-                if (scenario > 0) {
+                if (scenario > 0 && !exactSplitPayment) {
                     check(output.Sent.Count == 0 && Inventory(actor).SequenceEqual(before) && state.CaptureSnapshot().Equals(resources),
                         "native inscription refinement Dao UI confirm refuses unmet requirements without packet or inventory changes: " + context);
                     check((bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure",flags)!.GetValue(ui)!
@@ -83,7 +91,8 @@ public partial class SummonAuditSystem
                         "native blocked non-awakening forge confirm retains selection and schedules feedback");
                 } else if (netMode == NetmodeID.MultiplayerClient) check(output.Sent.Count == 1 && Inventory(actor).SequenceEqual(before),
                     "native ready non-awakening forge client confirm sends one request without speculative item changes");
-                else check(actor.inventory[0].stack == 1 && actor.inventory[2].stack == 2
+                else check(actor.inventory[0].stack == 1
+                    && (exactSplitPayment ? actor.inventory[2].IsAir && actor.inventory[57].IsAir : actor.inventory[2].stack == 2)
                     && (op.Route > 0 ? RefinedArtifact.GetDaoRoute(target) == (DownedBossSystem.EndgameRoute)op.Route
                         : tool.RefinesArtifact ? RefinedArtifact.GetLevel(target) == op.Level + 1 : InscribedEquipment.GetKind(target) == tool.TargetKind),
                     "native ready inscription refinement Dao UI confirm applies exact local materials and intended result");
