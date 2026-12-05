@@ -92,8 +92,12 @@ public partial class SummonAuditSystem
                 check(applied > 0 && !npc.active && DownedBossSystem.DownedBosses.Contains(progression),
                     $"native lethal boss strike triggers death and progression: {name}/{gameMode}");
                 int reward = mod.Find<ModItem>(rewardName).Type;
+                int monument = mod.Find<ModItem>(name + "Monument").Type;
                 var deathDrops = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
                 int directRewardCount = deathDrops.Where(item => item.type == reward).Sum(item => item.stack);
+                int monumentCount = deathDrops.Where(item => item.type == monument).Sum(item => item.stack);
+                check(monumentCount == (gameMode == 2 ? 1 : 0),
+                    $"native boss death drops one monument only in master mode: {name}/{gameMode}/{monumentCount}");
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
                 if (gameMode == 0) {
@@ -152,6 +156,8 @@ public partial class SummonAuditSystem
                         int rewardCount = Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack);
                         check(rewardCount >= minReward && rewardCount <= maxReward,
                             $"native received bag grants the expected progression reward: {name}/{gameMode}/{peer}/{full}/{rewardCount}");
+                        check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == monument),
+                            $"native bag opening does not duplicate the direct master monument: {name}/{gameMode}/{peer}/{full}");
                     }
                 }
             }
