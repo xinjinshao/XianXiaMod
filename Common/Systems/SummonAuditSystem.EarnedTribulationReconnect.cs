@@ -288,8 +288,7 @@ public partial class SummonAuditSystem
         int altar = ModContent.ItemType<DaoSeveringAltar>();
         var ledger = ModContent.GetInstance<SectLedger>();
         var unchosen = DownedBossSystem.EndgameRoute.None;
-        string fullGuidance = SectLedger.RouteGuidance(unchosen);
-        string altarRecipeGuidance = fullGuidance[..fullGuidance.LastIndexOf('\n')];
+        string altarRecipe = SectLedger.RouteGuidance(unchosen).Split('\n', StringSplitOptions.RemoveEmptyEntries)[1];
         bool left = Main.mouseLeft, release = Main.mouseLeftRelease;
         Item mouse = Main.mouseItem;
         int Amount(int type) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
@@ -312,14 +311,15 @@ public partial class SummonAuditSystem
             check(!player.adjTile[furnace], "native cleared altar construction site lacks a Heaven Fire Furnace");
             string placeFurnace = ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace").Format(
                 Lang.GetItemNameValue(player.inventory[9].type), Lang.GetItemNameValue(altar));
-            check(SectLedger.RouteGuidance(unchosen, player) == altarRecipeGuidance + "\n" + placeFurnace,
+            string carriedFurnaceGuidance = SectLedger.RouteGuidance(unchosen, player);
+            check(carriedFurnaceGuidance.EndsWith("\n" + altarRecipe + "\n" + placeFurnace, StringComparison.Ordinal),
                 "native route guidance recommends placing the legitimately crafted furnace before building the altar");
             WorldGen.PlaceObject(x, y, player.inventory[9].createTile);
             player.AdjTiles();
             check(player.adjTile[furnace] && Main.tile[x + 3, y - 3].HasTile && Main.tile[x + 3, y - 3].TileType == furnace,
                 "native placed Heaven Fire Furnace registers real recipe adjacency");
             player.inventory[9].TurnToAir();
-            check(SectLedger.RouteGuidance(unchosen, player) == altarRecipeGuidance,
+            check(SectLedger.RouteGuidance(unchosen, player) == carriedFurnaceGuidance[..carriedFurnaceGuidance.LastIndexOf('\n')],
                 "native real furnace placement leaves only the altar recipe in route guidance");
             int altarSlot = CraftProgressionAuditItem(check, player, altar);
             check(Amount(dust) == dustBefore - 12 && Amount(moonbone) == moonboneBefore - 8,
@@ -340,7 +340,7 @@ public partial class SummonAuditSystem
             player.inventory[altarSlot].TurnToAir();
             string ready = ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material));
             check(SectLedger.RouteReadiness(player) == "\n" + ready
-                && altarRecipeGuidance.StartsWith(SectLedger.RouteGuidance(unchosen, player) + "\n", StringComparison.Ordinal),
+                && SectLedger.RouteGuidance(unchosen, player).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 1,
                 "native crafted altar placement clears construction guidance and enables the route material hint");
 
             Main.netMode = mode;

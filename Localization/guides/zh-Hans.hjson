@@ -38,7 +38,8 @@ Mods: {
 					DaoSevering: "旧天道核心已被击败。使用斩道尘突破，再完成最后一次突破天劫。"
 					OldHeavenCore: 夜晚在月骸天渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]，挑战{0}。
 					Endgame: "核心已被击败，最后的天劫已渡过，你已走到斩道境。"
-					ChooseRoute: "经典模式下击败{2}可获得{0}，专家和大师模式下则从{3}获得。在{1}附近手持使用{0}，可预览路线效果和费用。确认后，本世界不能更改路线。"
+					RouteMaterialSource: "经典模式下击败{1}可获得{0}，专家和大师模式下则从{2}获得。"
+					ChooseRoute: "在{1}附近手持使用{0}，可预览路线效果和费用。确认后，本世界不能更改路线。"
 					PlaceCarriedRouteAltar: "背包中已有{0}。在附近放置后即可预览世界路线。"
 					PlaceCarriedRouteFurnace: "背包中已有{0}。放置并靠近它即可制作{1}。"
 					CurrentRoute: "本世界的终局路线为{0}。"

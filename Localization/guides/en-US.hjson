@@ -38,7 +38,8 @@ Mods: {
 					DaoSevering: "The Old Heaven Dao Core has fallen. Use Dao Severing Dust, then survive your final breakthrough tribulation."
 					OldHeavenCore: At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss to challenge the {0}.
 					Endgame: "The core has fallen and your final tribulation is complete. Your cultivation path has reached Dao Severing."
-					ChooseRoute: "Get {0} from {2} in Classic mode or from {3} in Expert and Master modes. Use {0} near a {1} to review the route effects and costs. Your choice is permanent for this world."
+					RouteMaterialSource: "Get {0} from {1} in Classic mode or from {2} in Expert and Master modes."
+					ChooseRoute: "Use {0} near a {1} to review the route effects and costs. Your choice is permanent for this world."
 					PlaceCarriedRouteAltar: "You carry {0}. Place it nearby to review the world routes."
 					PlaceCarriedRouteFurnace: "You carry {0}. Place it and stand nearby to craft {1}."
 					CurrentRoute: "This world's endgame route is {0}."

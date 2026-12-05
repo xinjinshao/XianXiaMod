@@ -603,6 +603,7 @@ public partial class SummonAuditSystem
         var state = actor.GetModPlayer<XianXiaPlayer>();
         var stage = state.cultivationStage;
         var previousItem = actor.inventory[0];
+        var previousMouseSlot = actor.inventory[58];
         int furnaceTile = ModContent.TileType<Content.Tiles.Stations.HeavenFireFurnaceTile>();
         bool previousFurnaceAdjacency = actor.adjTile[furnaceTile];
         try
@@ -623,17 +624,24 @@ public partial class SummonAuditSystem
             actor.inventory[0] = new Item();
             check(SectLedger.RouteReadiness(actor) == "\n" + ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
                 "native ledger gives localized material guidance near the altar when the bag is empty");
+            string guideWithoutMaterial = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            actor.inventory[58] = new Item(material);
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
+                "native route material in the mouse slot still shows acquisition sources");
+            actor.inventory[58].TurnToAir();
             actor.inventory[0] = new Item(material);
             string ready = "\n" + ledger.GetLocalization("Guidance.RouteReady").Format(name);
             check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
                 && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
             string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
-            string nearbyGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
-            check(fullGuidance.StartsWith(nearbyGuidance + "\n", StringComparison.Ordinal)
-                && SectLedger.GetNextGuidance(actor).Contains(nearbyGuidance)
+            string carriedGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            check(guideWithoutMaterial.EndsWith(carriedGuidance.TrimStart('\n'), StringComparison.Ordinal)
+                && guideWithoutMaterial.Length > carriedGuidance.Length
+                && SectLedger.GetNextGuidance(actor).Contains(carriedGuidance)
                 && !SectLedger.GetNextGuidance(actor).Contains(fullGuidance),
-                "native ledger omits altar construction recipes when the player is already beside an altar");
+                "native ledger beside an altar retains preview instructions without repeating material sources or recipes");
+            actor.inventory[0].TurnToAir();
             tile.HasTile = false;
             actor.adjTile[furnaceTile] = false;
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == fullGuidance,
@@ -654,7 +662,7 @@ public partial class SummonAuditSystem
             actor.inventory[0] = carriedAltar;
             var routeSnapshot = state.CaptureSnapshot();
             string placement = "\n" + ledger.GetLocalization("Guidance.PlaceCarriedRouteAltar").Format(Lang.GetItemNameValue(carriedAltar.type));
-            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == nearbyGuidance + placement
+            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial + placement
                 && SectLedger.GetNextGuidance(actor).Contains(placement)
                 && actor.inventory[0] == carriedAltar && carriedAltar.stack == 1 && state.CaptureSnapshot() == routeSnapshot,
                 "native ledger explains how to place a carried altar without spending it or changing progression");
@@ -668,6 +676,7 @@ public partial class SummonAuditSystem
             original.Restore(tile);
             actor.Center = center;
             actor.inventory[0] = previousItem;
+            actor.inventory[58] = previousMouseSlot;
             actor.adjTile[furnaceTile] = previousFurnaceAdjacency;
             state.cultivationStage = stage;
         }
