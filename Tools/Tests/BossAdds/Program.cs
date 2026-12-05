@@ -272,6 +272,24 @@ foreach(int mode in new[]{0,2}) {
 }
 foreach(int mode in new[]{0,1,2})foreach(float badSummon in new[]{float.NaN,float.PositiveInfinity,-31f,46f,0.5f}){Setup();Main.netMode=mode;var badVines=new GreenwoodMedicineKingEcho{NPC=Main.npc[0]};badVines.NPC.ai[3]=badSummon;int badVineSlot=0;Check(badVines.UpdateVineSummon(Main.player[0])&&NPC.Calls==0&&!badVines.CanHitPlayer(Main.player[0],ref badVineSlot),"Bad vine summon clock harmless and creates nothing");Check(mode==1||badVines.NPC.ai[3]==-30,"Authority recovers bad summon clock");}
 Setup();var remoteVines=new GreenwoodMedicineKingEcho{NPC=Main.npc[0]};remoteVines.NPC.ai[3]=20;Main.netMode=1;remoteVines.UpdateVineSummon(Main.player[0]);Check(remoteVines.NPC.ai[3]==20&&NPC.Calls==0,"Vine summon client never advances clock or creates NPC");var vineBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;remoteVines.PreDraw(vineBatch,default,default);Check(vineBatch.Calls==0,"Vine summon dedicated server skips preview");Main.dedServ=false;remoteVines.PreDraw(vineBatch,default,default);Check(vineBatch.Calls==4,"Vine summon preview outlines four spawn-area edges");
+VineArena();
+var displacedVines = new GreenwoodMedicineKingEcho { NPC = Main.npc[0] };
+displacedVines.NPC.Center = new Vector2(1000.75f, 1000.75f);
+Check(displacedVines.BeginVineSummon(Main.player[0]), "Vine warning starts at a fractional boss position");
+displacedVines.NPC.Center = new Vector2(1000.25f, 1000.25f);
+displacedVines.UpdateVineSummon(Main.player[0]);
+Check(displacedVines.NPC.ai[3] == 43 && NPC.Calls == 0, "Subpixel motion inside the warned anchor keeps the warning");
+displacedVines.NPC.Center = new Vector2(1001.25f, 1000.25f);
+displacedVines.UpdateVineSummon(Main.player[0]);
+Check(displacedVines.NPC.ai[3] == -GreenwoodMedicineKingEcho.SummonRecoveryTicks && NPC.Calls == 0,
+    "Moving the warned spawn region cancels the summon without using quota");
+for (int frame = 0; frame < GreenwoodMedicineKingEcho.SummonRecoveryTicks; frame++)
+    displacedVines.UpdateVineSummon(Main.player[0]);
+Check(displacedVines.BeginVineSummon(Main.player[0]), "Displaced summoner can warn again after recovery");
+for (int frame = 1; frame < GreenwoodMedicineKingEcho.SummonWarningTicks; frame++)
+    displacedVines.UpdateVineSummon(Main.player[0]);
+Check(NPC.Calls == 3 && Main.ActiveNPCs.Where(n => n.type == 7).All(n => n.Center.Y == 940),
+    "New warning releases the full surviving vine quota at the new anchor");
 foreach(bool lavaSite in new[]{false,true}) {
  VineArena();var terrainVines=new GreenwoodMedicineKingEcho{NPC=Main.npc[0]};Collision.SpawnBlocked=!lavaSite;Collision.SpawnLava=lavaSite;Collision.SolidCalls=Collision.LavaCalls=0;
  terrainVines.SpawnVineAdds();Check(NPC.Calls==0&&Main.rand.Calls==12&&Collision.SolidCalls==12,"Blocked vine body searches at most twelve candidates without creating NPC");Check(Collision.LavaCalls==(lavaSite?12:0),"Vine lava test follows solid-body rejection");Collision.SpawnBlocked=Collision.SpawnLava=false;terrainVines.SpawnVineAdds();Check(NPC.Calls==3,"Terrain failure preserves all successful quota for later retry");Check(Collision.LastBody==new Vector2(976,892)&&Collision.LastWidth==48&&Collision.LastHeight==48,"Vine validates native center/bottom spawn body rather than only a point");

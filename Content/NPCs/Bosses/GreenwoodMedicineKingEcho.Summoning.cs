@@ -14,6 +14,7 @@ public partial class GreenwoodMedicineKingEcho
     private bool summonFrame;
     private int summonTarget = -1;
     private Player summonPlayer;
+    private Vector2 summonAnchor;
     private bool ValidVineSummonState() => float.IsFinite(NPC.ai[3]) && NPC.ai[3] >= -SummonRecoveryTicks
         && NPC.ai[3] <= SummonWarningTicks && NPC.ai[3] == MathF.Truncate(NPC.ai[3]);
     internal bool BeginVineSummon(Player target)
@@ -21,7 +22,7 @@ public partial class GreenwoodMedicineKingEcho
         if (Main.netMode == NetmodeID.MultiplayerClient || vineSummonsCreated >= VineSummonQuota
             || NPC.ai[3] != 0f || !BossTargeting.HasLivingTarget(NPC)
             || !ReferenceEquals(Main.player[NPC.target], target)) return false;
-        summonTarget = NPC.target; summonPlayer = target;
+        summonTarget = NPC.target; summonPlayer = target; summonAnchor = VineSpawnAnchor;
         NPC.ai[0] = NPC.ai[2] = 0f;
         NPC.ai[3] = SummonWarningTicks; NPC.netUpdate = true;
         return UpdateVineSummon(target);
@@ -43,7 +44,8 @@ public partial class GreenwoodMedicineKingEcho
         summonFrame = true; NPC.velocity = Vector2.Zero;
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         if (NPC.ai[3] < 0f) { if (++NPC.ai[3] == 0f) NPC.netUpdate = true; return true; }
-        if (summonTarget >= 0 && (NPC.target != summonTarget || !ReferenceEquals(target, summonPlayer))) {
+        if (summonTarget >= 0 && (NPC.target != summonTarget || !ReferenceEquals(target, summonPlayer)
+            || VineSpawnAnchor != summonAnchor)) {
             RecoverVineSummon(); return true;
         }
         if (--NPC.ai[3] > 0f) {
@@ -56,12 +58,13 @@ public partial class GreenwoodMedicineKingEcho
     {
         if (Main.dedServ || !ValidVineSummonState() || NPC.ai[3] <= 0f
             || !float.IsFinite(NPC.Center.X) || !float.IsFinite(NPC.Center.Y)) return;
-        Vector2 start = NPC.Center - screenPos + new Vector2(-144f, -108f);
+        float width = VineSpawnRadius * 2 + VineBodySize;
+        Vector2 start = VineSpawnAnchor - screenPos + new Vector2(-width / 2f, -VineBodySize);
         var pixel = TextureAssets.MagicPixel.Value;
         // Outline the boss-side area where the followers will appear.
-        spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(288f, 2f), SpriteEffects.None, 0f);
-        spriteBatch.Draw(pixel, start + new Vector2(0f, 48f), null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(288f, 2f), SpriteEffects.None, 0f);
-        spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(2f, 48f), SpriteEffects.None, 0f);
-        spriteBatch.Draw(pixel, start + new Vector2(288f, 0f), null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(2f, 48f), SpriteEffects.None, 0f);
+        spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(width, 2f), SpriteEffects.None, 0f);
+        spriteBatch.Draw(pixel, start + new Vector2(0f, VineBodySize), null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(width, 2f), SpriteEffects.None, 0f);
+        spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(2f, VineBodySize), SpriteEffects.None, 0f);
+        spriteBatch.Draw(pixel, start + new Vector2(width, 0f), null, Color.Cyan * 0.75f, 0f, Vector2.Zero, new Vector2(2f, VineBodySize), SpriteEffects.None, 0f);
     }
 }

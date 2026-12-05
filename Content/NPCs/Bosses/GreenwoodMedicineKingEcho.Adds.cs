@@ -9,6 +9,8 @@ namespace XianXia.Content.NPCs.Bosses;
 public partial class GreenwoodMedicineKingEcho
 {
     public const int VineSummonQuota = 3;
+    private const int VineSpawnRadius = 120, VineBodySize = 48, VineSpawnLift = 60;
+    private Vector2 VineSpawnAnchor => new((int)NPC.Center.X, (int)(NPC.Center.Y - VineSpawnLift));
     private int vineSummonsCreated;
     internal void SpawnVineAdds()
     {
@@ -30,16 +32,18 @@ public partial class GreenwoodMedicineKingEcho
     {
         x = y = 0;
         if (!float.IsFinite(NPC.Center.X) || !float.IsFinite(NPC.Center.Y)) return false;
-        float bottom = NPC.Center.Y - 60f;
+        float bottom = NPC.Center.Y - VineSpawnLift;
         if (bottom < 64f || bottom > Main.maxTilesY * 16f - 16f) return false;
         int candidateY = (int)bottom;
+        int anchorX = (int)VineSpawnAnchor.X;
         for (int attempt = 0; attempt < 12; attempt++) {
-            float candidate = NPC.Center.X + Main.rand.Next(-120, 121);
+            int candidate = anchorX + Main.rand.Next(-VineSpawnRadius, VineSpawnRadius + 1);
             if (candidate < 40f || candidate > Main.maxTilesX * 16f - 40f) continue;
-            int candidateX = (int)candidate;
+            int candidateX = candidate;
             // NewNPC takes horizontal center and bottom: validate the full 48x48 body.
-            Vector2 topLeft = new(candidateX - 24f, candidateY - 48f);
-            if (Collision.SolidCollision(topLeft, 48, 48, acceptTopSurfaces: true) || Collision.LavaCollision(topLeft, 48, 48)) continue;
+            Vector2 topLeft = new(candidateX - VineBodySize / 2f, candidateY - VineBodySize);
+            if (Collision.SolidCollision(topLeft, VineBodySize, VineBodySize, acceptTopSurfaces: true)
+                || Collision.LavaCollision(topLeft, VineBodySize, VineBodySize)) continue;
             x = candidateX; y = candidateY; return true;
         }
         return false; // Stay inside the telegraphed area; a later pattern can retry elsewhere.
