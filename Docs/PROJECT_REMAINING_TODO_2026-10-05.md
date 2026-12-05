@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第808轮核验 R01/R16。第807轮源码和三个 Windows 原生作业均通过。六种器灵在旁观端先收到创建消息、后收到主人增益时均保持先无伤再激活同一实例；增益先移除时，在销毁前即停止行动，第二名主人的器灵保持有效。本轮仅记录引擎编解码和内存套接字验收，实际双客户端传输待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478861428) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478861517)
+
 第807轮推进 R01/R16。六种器灵的原生收包测试增加增益名单消息，旁观者先解码器灵创建，再解码主人增益的添加和移除，最后解码销毁。新增断言覆盖创建先到时无伤、增益到达后原实例激活、移除增益后在销毁前停止行动及第二位主人不受影响。57项本地工具测试和差异检查通过，新增原生断言待 Windows CI，实际双客户端异步传输仍待实测。[tModLoader 消息定义](https://docs.tmodloader.net/docs/stable/class_message_i_d.html)
 
 第806轮核验 R01/R16。第805轮源码和三个 Windows 原生作业均通过。六种器灵的旁观端收到原生创建消息及重放后均只保留一个正确主人、类型和标识的实例；后续重复销毁只移除该实例，第二人的同类器灵及增益保持有效。本轮仅记录内存套接字验收，真实双客户端传输及异步到达顺序仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478353505) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47478353494)
