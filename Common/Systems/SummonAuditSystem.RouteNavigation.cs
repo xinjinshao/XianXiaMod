@@ -51,6 +51,23 @@ public partial class SummonAuditSystem
             check(material.stack == 2 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven
                 && (DownedBossSystem.EndgameRoute)typeof(EndgameRouteUIState).GetField("selected",flags).GetValue(ui) == DownedBossSystem.EndgameRoute.SeverHeaven,
                 "native locked world cannot change route preview or submit old confirmation");
+            Set("confirmationWait", 120);
+            Set("confirmationId", 7u);
+            Set("confirmationFeedback", "Previous rejection");
+            Set("revealRequirement", true);
+            object Read(string field) => typeof(EndgameRouteUIState).GetField(field, flags).GetValue(ui);
+            check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute)
+                && (int)Read("confirmationWait") == 0 && (uint)Read("confirmationId") == 0
+                && Read("confirmationFeedback") == null && !(bool)Read("revealRequirement")
+                && (DownedBossSystem.EndgameRoute)Read("selected") == DownedBossSystem.EndgameRoute.None
+                && !ui.ReceiveRejection(7u, "Late rejection"),
+                "native route lock replaces the pending preview and ignores a late rejection");
+            check(!ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
+                "native repeated route lock does not reset the panel again");
+            locked["chosenRoute"] = 3;
+            world.LoadWorldData(locked);
+            check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
+                "native route panel refreshes for a different committed world route");
         } finally { world.LoadWorldData(saved); Main.player[0] = previous; Main.myPlayer = local; Main.gameMenu = menu; Main.blockInput = blocked; Main.drawingPlayerChat = chat; Main.playerInventory = inventory; Main.mouseItem = mouse; }
         check(ReferenceEquals(Main.player[0],previous) && ReferenceEquals(Main.mouseItem,mouse),"native route navigation fixture restores player and cursor context");
     }

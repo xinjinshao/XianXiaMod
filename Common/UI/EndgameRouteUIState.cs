@@ -21,7 +21,7 @@ public class EndgameRouteUIState : UIState
     private UIElement content;
     private ResponsiveTextButton cancel;
     private float lastLayoutWidth = -1;
-    private bool worldLocked;
+    private DownedBossSystem.EndgameRoute displayedWorldRoute;
     private string lastRequirement;
     private int requirementRefreshTimer;
     private bool revealRequirement;
@@ -48,7 +48,8 @@ public class EndgameRouteUIState : UIState
     public bool SelectMaterial(int inventorySlot)
     {
         if (!HasSelectedMaterial(Main.LocalPlayer,inventorySlot)) return false;
-        slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None; worldLocked = false;
+        slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None;
+        displayedWorldRoute = DownedBossSystem.EndgameRoute.None;
         requirementRefreshTimer = 0;
         revealRequirement = false;
         confirmationWait = 0;
@@ -88,7 +89,7 @@ public class EndgameRouteUIState : UIState
         confirmationId = 0;
         confirmationFeedback = null;
         foreach (var entry in routeButtons) entry.Value.BorderColor = entry.Key == route ? Color.Gold : Color.Black;
-        worldLocked = false; RefreshSummary(true); scrollbar.ViewPosition = 0;
+        RefreshSummary(true); scrollbar.ViewPosition = 0;
     }
     private void RefreshSummary(bool force = false)
     {
@@ -167,6 +168,17 @@ public class EndgameRouteUIState : UIState
         confirmationFeedback = Text("ConfirmTimedOut");
         revealRequirement = true;
     }
+    internal bool ApplyWorldRouteLock(DownedBossSystem.EndgameRoute route)
+    {
+        if (route == displayedWorldRoute || route == DownedBossSystem.EndgameRoute.None) return false;
+        displayedWorldRoute = route;
+        confirmationWait = 0;
+        confirmationId = 0;
+        confirmationFeedback = null;
+        revealRequirement = false;
+        selected = DownedBossSystem.EndgameRoute.None;
+        return true;
+    }
     private bool ValidSelection()
     {
         Player player = Main.LocalPlayer;
@@ -185,15 +197,15 @@ public class EndgameRouteUIState : UIState
         }
         if (Math.Abs(content.GetInnerDimensions().Width - lastLayoutWidth) > .01f) LayoutContent();
         if (panel.ContainsPoint(Main.MouseScreen / scale)) Main.LocalPlayer.mouseInterface = true;
-        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) {
-            if (!worldLocked) {
-                confirmationWait = 0;
-                confirmationId = 0;
-                summary.SetText(Text("AlreadyChosen") + "\n" + Text(DownedBossSystem.ChosenRoute.ToString()));
-                selected = DownedBossSystem.EndgameRoute.None; confirm.SetFullText(Text("AlreadyChosen"));
+        var worldRoute = DownedBossSystem.ChosenRoute;
+        if (worldRoute != DownedBossSystem.EndgameRoute.None) {
+            if (ApplyWorldRouteLock(worldRoute)) {
+                summary.SetText(Text("AlreadyChosen") + "\n" + Text(worldRoute.ToString()));
+                confirm.SetFullText(Text("AlreadyChosen"));
                 confirm.BackgroundColor = new Color(45, 45, 50);
                 foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
-                worldLocked = true; LayoutContent();
+                LayoutContent();
+                scrollbar.ViewPosition = 0;
             }
             base.Update(gameTime); return;
         }
