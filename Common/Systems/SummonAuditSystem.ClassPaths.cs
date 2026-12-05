@@ -287,7 +287,7 @@ public partial class SummonAuditSystem
                         "native starter summon can pay for another cast at exact mana capacity after cancellation");
                     item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, actor.GetWeaponDamage(item), item.knockBack);
                     check(actor.statMana == 0 && actor.HasBuff(item.buffType)
-                        && Main.ActiveProjectiles.Count(shot => shot.owner == actor.whoAmI && shot.type == item.shoot) == 1,
+                        && Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI && shot.type == item.shoot) == 1,
                         "native starter summon restores exactly one spirit and consumes its recast mana");
                 }
 
