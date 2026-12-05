@@ -188,6 +188,9 @@ public partial class SummonAuditSystem
                 var target = new NPC();
                 target.SetDefaults(NPCID.Zombie);
                 target.whoAmI = npcSlot;
+                // The two-shot fan straddles the aim point at its steady attack distance.
+                if (stage == 3)
+                    target.height = 80;
                 target.Center = actor.Center + new Vector2(96, 0);
                 target.life = target.lifeMax = 10000;
                 target.defense = 0;
