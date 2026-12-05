@@ -271,6 +271,8 @@ public partial class SummonAuditSystem
                     FormattableString.Invariant($"starter fixed target damage; weapon={item.ModItem.Name}; update={(summoned == null ? "projectile" : "summon-ai-and-damage")}; frames={frames}; directDamage={directDamage}; directDps={directDamage * 60d / frames:F2}"));
                 foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)))
                     projectile.active = false;
+                if (summoned != null)
+                    ObserveStarterSummonUpdates(check, actor, item, target);
             }
         }
         finally
@@ -288,4 +290,39 @@ public partial class SummonAuditSystem
             }
         }
     }
+    private static void ObserveStarterSummonUpdates(Action<bool, string> check, Player owner, Item item, NPC target)
+    {
+        bool previousPetFlag = Main.projPet[item.shoot];
+        bool previousTarget = target.active;
+        try
+        {
+            foreach (var (hasTarget, petFlag) in new[] { (true, true), (false, true), (true, false) })
+            {
+                target.active = hasTarget;
+                Main.projPet[item.shoot] = petFlag;
+                owner.ClearBuff(item.buffType);
+                var source = new EntitySource_ItemUse_WithAmmo(owner, item, 0);
+                item.ModItem.Shoot(owner, source, owner.Center, Vector2.Zero, item.shoot, owner.GetWeaponDamage(item), item.knockBack);
+                var spirit = Main.projectile.Single(shot => shot.active && shot.owner == owner.whoAmI && shot.type == item.shoot);
+                var observations = new string[4];
+                for (int frame = 0; frame < observations.Length; frame++)
+                {
+                    owner.ownedProjectileCounts[item.shoot] = spirit.active ? 1 : 0;
+                    owner.UpdateBuffs(owner.whoAmI);
+                    if (spirit.active)
+                        spirit.Update(spirit.whoAmI);
+                    observations[frame] = $"{frame}:active={spirit.active},time={spirit.timeLeft},buff={owner.HasBuff(item.buffType)},friendly={spirit.friendly},position={spirit.Center}";
+                }
+                check(owner.active && !owner.dead,
+                    $"starter summon full-update observation; target={hasTarget}; petFlag={petFlag}; {string.Join(" | ", observations)}");
+                spirit.active = false;
+            }
+        }
+        finally
+        {
+            target.active = previousTarget;
+            Main.projPet[item.shoot] = previousPetFlag;
+        }
+    }
+
 }
