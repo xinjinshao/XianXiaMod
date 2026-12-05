@@ -373,7 +373,12 @@ public class SectLedger : ModItem
             {
                 int required = group.Sum(ingredient => ingredient.stack);
                 if (CarriedCount(player, group.Key, required) == required) continue;
-                if (group.Key == ModContent.ItemType<GreenwoodRoot>())
+                if (group.Key == ModContent.ItemType<SpiritGel>())
+                    result += "\n" + Guidance("SpiritGelSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
+                else if (group.Key == ItemID.Cloud)
+                    result += "\n" + Guidance("CloudSource").Format(Lang.GetItemNameValue(group.Key));
+                else if (group.Key == ModContent.ItemType<GreenwoodRoot>())
                     result += "\n" + Guidance("GreenwoodRootSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.HerbGardenVineSpirit>()));
                 else if (group.Key == ModContent.ItemType<FurnaceSlagIron>())

@@ -17,6 +17,8 @@ Mods: {
 					GreenwoodRootSource: "缺少{0}时，可在青木药园击败{1}获取。"
 					FurnaceSlagSource: "缺少{0}时，可在沉炉矿脉击败{1}或{2}获取。"
 					StarCrystalSource: "缺少{0}时，可在星渊裂隙挖掘天然晶块，或在困难模式下于当地击败{1}。"
+					SpiritGelSource: "缺少{0}时，可在浅灵脉击败{1}获取。"
+					CloudSource: "可前往空岛采集{0}。"
 					HeavenFragmentSource: "缺少{0}时，可在坠天宫阙挖掘坠天玉，或在击败石巨人后于当地击败{1}。"
 					MoonboneSource: "缺少{0}时，可在月骸天渊挖掘月骸地块，或在击败月亮领主后于当地击败{1}。"
 					TrialTokenSources: "缺少{0}时，可向{1}购买。备好空房，有玩家达到{2}或持有{0}时，{1}便可入住。击败世纪之花后，万宗遗址的{3}和{4}也会掉落{0}。"

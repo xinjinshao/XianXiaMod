@@ -50,6 +50,23 @@ public partial class SummonAuditSystem
             check(gardenRecipe.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>()) + " ×4"),
                 "native ledger also shows the preceding craftable garden key recipe");
             var actor = new Player { active = true };
+            int incense = ModContent.ItemType<SpiritVeinIncense>();
+            int spiritGel = ModContent.ItemType<Content.Items.Materials.SpiritGel>();
+            string slimeName = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>());
+            actor.inventory[6] = new Item(spiritGel, 5);
+            check(SectLedger.RecipeGuidance(incense, actor).Contains(slimeName) && actor.inventory[6].stack == 5,
+                "native incense ledger names the gel source when one gel is missing");
+            actor.inventory[6].stack = 6;
+            check(!SectLedger.RecipeGuidance(incense, actor).Contains(slimeName) && actor.inventory[6].stack == 6,
+                "native incense ledger hides the gel source when enough is carried");
+            int thunderSummon = ModContent.ItemType<SummonThunderCallingJade>();
+            string cloudSource = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.CloudSource", Lang.GetItemNameValue(ItemID.Cloud));
+            actor.inventory[6] = new Item(ItemID.Cloud, 7);
+            check(SectLedger.RecipeGuidance(thunderSummon, actor).Contains(cloudSource) && actor.inventory[6].stack == 7,
+                "native thunder ledger shows where clouds can be gathered");
+            actor.inventory[6].stack = 8;
+            check(!SectLedger.RecipeGuidance(thunderSummon, actor).Contains(cloudSource) && actor.inventory[6].stack == 8,
+                "native thunder ledger hides the cloud source when enough are carried");
             int gardenSummon = ModContent.ItemType<SummonGardenBrokenKey>();
             int gardenKey = ModContent.ItemType<Content.Items.Materials.GardenBrokenKey>();
             int gardenRoot = ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>();
