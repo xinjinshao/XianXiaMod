@@ -54,7 +54,20 @@ public partial class SummonAuditSystem
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
                 int slot = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("BossBagReceiptAudit"),Main.maxTilesX * 8,400,mod.Find<ModNPC>(name).Type);
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("Missing boss bag receipt fixture slot");
-                var npc = Main.npc[slot]; Array.Clear(npc.playerInteraction); npc.playerInteraction[0] = npc.playerInteraction[1] = true;
+                var npc = Main.npc[slot];
+                Array.Clear(npc.playerInteraction);
+                check(!npc.playerInteraction[0] && !npc.playerInteraction[1],
+                    "native bag fixture starts without recorded participants: " + name);
+                for (int peer = 0; peer < 2; peer++) {
+                    Main.myPlayer = peer;
+                    int beforeHit = npc.life;
+                    Main.player[peer].ApplyDamageToNPC(npc, 10, 0f, 1, false, DamageClass.Generic);
+                    check(npc.active && npc.life < beforeHit && npc.playerInteraction[peer],
+                        $"native nonlethal player hit records boss participation: {name}/{gameMode}/{peer}");
+                    if (peer == 0) check(!npc.playerInteraction[1],
+                        "native first hit does not grant participation to the second player: " + name);
+                }
+                Main.myPlayer = Main.maxPlayers;
                 foreach (var output in outputs) output.Sent.Clear();
                 world.LoadWorldData(worldProgress);
                 DownedBossSystem.DownedBosses.Remove(progression);
