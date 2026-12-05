@@ -37,6 +37,13 @@ public partial class SummonAuditSystem
                         check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(station).Type), StringComparison.Ordinal),
                             $"native artificer identifies the registered refining station {station}");
                 }
+                if (seller.Item1 == "FallenHeavenMessenger" && wallet == 0 && profile.Adjustment == 1.0)
+                {
+                    string dialogue = npc.ModNPC.GetChat();
+                    foreach (string item in new[] { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag", "DaoSeveringAltar" })
+                        check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
+                            $"native messenger route dialogue identifies the registered item {item}");
+                }
                 actor.currentShoppingSettings=new ShoppingSettings { PriceAdjustment=profile.Adjustment };actor.discountEquipped=actor.discountAvailable=profile.Discount;Main.shopSellbackHelper=new ItemShopSellbackHelper();
                 var rows=new List<Item>();shop.FillShop(rows,npc);var chest=new Chest();rows.CopyTo(chest.item,0);NPCLoader.ModifyActiveShop(npc,"Shop",chest.item);Main.instance.shop[1]=chest;
                 int product=mod.Find<ModItem>(seller.Item2).Type,index=Array.FindIndex(chest.item,i=>i!=null&&i.type==product);Item item=chest.item[index];actor.GetItemExpectedPrice(item,out _,out long buying);
