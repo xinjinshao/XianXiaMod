@@ -50,6 +50,23 @@ public partial class SummonAuditSystem
             check(gardenRecipe.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>()) + " ×4"),
                 "native ledger also shows the preceding craftable garden key recipe");
             var actor = new Player { active = true };
+            int gardenSummon = ModContent.ItemType<SummonGardenBrokenKey>();
+            int gardenKey = ModContent.ItemType<Content.Items.Materials.GardenBrokenKey>();
+            int gardenRoot = ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>();
+            int gardenStone = ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>();
+            actor.inventory[0] = new Item(gardenStone, 10);
+            actor.inventory[1] = new Item(gardenRoot, 2);
+            string withoutKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            check(withoutKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/13")
+                && withoutKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4"),
+                "native garden ledger combines both recipes' stone costs when the key is missing");
+            actor.inventory[2] = new Item(gardenKey);
+            string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            check(withKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/10")
+                && withKey.Contains(Lang.GetItemNameValue(gardenKey) + " 1/1")
+                && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4")
+                && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
+                "native garden ledger counts only the remaining craft once the key is carried");
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
                 ["cultivationStage"] = (int)CultivationStage.DaoSevering,
                 ["clearedTribulationStages"] = new List<int> { 3, 4, 5, 6, 7, 8 }

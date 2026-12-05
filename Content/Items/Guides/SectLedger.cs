@@ -345,19 +345,27 @@ public class SectLedger : ModItem
     {
         string result = FormatRecipe(itemType, out Recipe recipe);
         if (recipe == null) return result;
-        if (player != null && itemType == ModContent.ItemType<SpiritVeinIncense>())
-        {
-            string materials = string.Join(", ", recipe.requiredItem.Select(ingredient =>
-                $"{Lang.GetItemNameValue(ingredient.type)} {CarriedCount(player, ingredient.type, ingredient.stack)}/{ingredient.stack}"));
-            result += "\n" + Guidance("IncenseMaterials").Format(Lang.GetItemNameValue(itemType), materials);
-        }
+        var materials = recipe.requiredItem.AsEnumerable();
         foreach (Item ingredient in recipe.requiredItem) {
             if (ingredient.type == ModContent.ItemType<GardenBrokenKey>() || ingredient.type == ModContent.ItemType<OldFurnaceEmber>()
                 || ingredient.type == ModContent.ItemType<ThunderCallingJade>() || ingredient.type == ModContent.ItemType<StarAbyssMembrane>()
                 || ingredient.type == ModContent.ItemType<HeavenTabletRubbing>() || ingredient.type == ModContent.ItemType<MoonboneRitualTalisman>()) {
-                result += FormatRecipe(ingredient.type, out _);
+                result += FormatRecipe(ingredient.type, out Recipe componentRecipe);
+                if (player != null && itemType == ModContent.ItemType<SummonGardenBrokenKey>()
+                    && componentRecipe != null && CarriedCount(player, ingredient.type, ingredient.stack) == 0)
+                    materials = materials.Where(material => material.type != ingredient.type).Concat(componentRecipe.requiredItem);
                 break;
             }
+        }
+        if (player != null && (itemType == ModContent.ItemType<SpiritVeinIncense>() || itemType == ModContent.ItemType<SummonGardenBrokenKey>()))
+        {
+            string IngredientCount(IGrouping<int, Item> group)
+            {
+                int required = group.Sum(ingredient => ingredient.stack);
+                return $"{Lang.GetItemNameValue(group.Key)} {CarriedCount(player, group.Key, required)}/{required}";
+            }
+            string progress = string.Join(", ", materials.GroupBy(ingredient => ingredient.type).Select(IngredientCount));
+            result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
         }
         return result + ArenaRecipeGuidance(itemType, player);
     }
