@@ -92,12 +92,19 @@ foreach(Action<TribulationCloudAvatar> invalidate in new Action<TribulationCloud
 foreach(int mode in new[]{0,2}) {
  Setup();Main.netMode=mode;var cloudCharge=new TribulationCloudAvatar{NPC=Main.npc[0]};int cooldown=0;
  for(int tick=1;tick<210;tick++)Check(!cloudCharge.UpdateCloudCharge(Main.player[0],true),"Cloud waits full 210 tick cooldown");
+ Vector2 cloudOrigin = cloudCharge.NPC.Center;
+ cloudCharge.NPC.velocity = new Vector2(0f, 8f);
  Check(cloudCharge.UpdateCloudCharge(Main.player[0],true)&&cloudCharge.NPC.netUpdate,"Cloud starts synchronized warning at cooldown boundary");float cloudLocked=cloudCharge.NPC.ai[3];Main.player[0].Center=new(0,100);
  for(int frame=1;frame<=108;frame++) {
   if(frame>1)cloudCharge.UpdateCloudCharge(Main.player[0],true);
   Check(cloudCharge.CanHitPlayer(Main.player[0],ref cooldown)==(frame>45&&frame<=63),"Cloud contact only during eighteen dash frames");
   Check(cloudCharge.NPC.ai[3]==cloudLocked,"Cloud keeps warning aim through recovery");
   if(frame>45&&frame<=63)Check(cloudCharge.NPC.velocity==new Vector2(15,0),"Cloud dash follows locked direction despite movement");
+  else Check(cloudCharge.NPC.velocity == Vector2.Zero, "Cloud warning and recovery remain stationary");
+  cloudCharge.NPC.Center += cloudCharge.NPC.velocity;
+  int dashFrames = Math.Clamp(frame - TribulationCloudAvatar.ChargeWarningTicks, 0, TribulationCloudAvatar.ChargeDashTicks);
+  Check(cloudCharge.NPC.Center == cloudOrigin + new Vector2(dashFrames * 15f, 0f),
+      "Cloud stays on the warned corridor and stops at the predicted endpoint");
  }
  Check(cloudCharge.NPC.ai[0]==0&&cloudCharge.NPC.ai[1]==0&&cloudCharge.NPC.ai[2]==0,"Cloud finishes full recovery and clears other attack timers");cloudCharge.UpdateCloudCharge(Main.player[0],true);Check(cloudCharge.CanHitPlayer(Main.player[0],ref cooldown),"Cloud normal contact resumes after recovery");
  foreach(int phase in new[]{-10,-50,-80})foreach(bool replace in new[]{false,true}) {
