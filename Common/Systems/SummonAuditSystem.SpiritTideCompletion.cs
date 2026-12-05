@@ -73,6 +73,8 @@ public partial class SummonAuditSystem
         }
         try {
             Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.dayTime=false; Main.hardMode=true; Main.rand=new Terraria.Utilities.UnifiedRandom(313);
+            Main.bloodMoon = Main.pumpkinMoon = Main.snowMoon = false;
+            Main.invasionType = 0;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
             foreach(bool underground in new[]{false,true}) {
@@ -85,6 +87,29 @@ public partial class SummonAuditSystem
             if(heldIndex!=heldSlot) throw new InvalidOperationException("Old-run tide fixture used unexpected slot");
             NPC held=Main.npc[heldSlot]; uint firstRun=SpiritTideSystem.RunId;
             for(int kill=1;kill<=54;kill++) {
+                if (kill == 2)
+                {
+                    NPC existingTideEnemy = Spawn(types[0], new EntitySource_SpawnNPC());
+                    Main.bloodMoon = true;
+                    system.PostUpdateWorld();
+                    existingTideEnemy.GetGlobalNPC<SpiritTideEnemies>().OnKill(existingTideEnemy);
+                    existingTideEnemy.active = false;
+                    var baselineDuringPause = new NPC();
+                    baselineDuringPause.SetDefaults(types[0]);
+                    NPC pausedSpawn = Spawn(types[0], new EntitySource_SpawnNPC());
+                    check(pausedSpawn.lifeMax == baselineDuringPause.lifeMax && pausedSpawn.damage == baselineDuringPause.damage
+                        && pausedSpawn.defense == baselineDuringPause.defense,
+                        "native natural spawn during a conflicting blood moon keeps its ordinary combat stats");
+                    pausedSpawn.GetGlobalNPC<SpiritTideEnemies>().OnKill(pausedSpawn);
+                    pausedSpawn.active = false;
+                    check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 1 && SpiritTideSystem.Kills == 1
+                        && SpiritTideSystem.RunId == firstRun && !SpiritTideSystem.CanProgress,
+                        "native overlapping blood moon preserves the active run and its previous credited kill");
+                    Main.bloodMoon = false;
+                    system.PostUpdateWorld();
+                    check(SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1 && SpiritTideSystem.RunId == firstRun,
+                        "native event resumes without resetting after the conflict clears");
+                }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 int type=types[(kill-1)%types.Length]; var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
