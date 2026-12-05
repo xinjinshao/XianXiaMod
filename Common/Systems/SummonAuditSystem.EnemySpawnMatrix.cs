@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -103,4 +104,63 @@ public partial class SummonAuditSystem
             Main.myPlayer = local;
         }
     }
+    private static void AuditOrdinaryGroundEnemyCollision(Action<bool, string> check)
+    {
+        int[] types = {
+            ModContent.NPCType<FurnaceAshGolem>(),
+            ModContent.NPCType<CelestialPuppet>(),
+            ModContent.NPCType<HeavenTabletGuard>(),
+            ModContent.NPCType<MoonboneCultivator>(),
+            ModContent.NPCType<ObsessedSwordCultivator>(),
+            ModContent.NPCType<StarAbyssLarva>(),
+            ModContent.NPCType<StarEclipsedCultivator>(),
+        };
+        const int width = 20, height = 20, wallColumn = 10;
+        int x = Main.maxTilesX / 2 - wallColumn, y = 20;
+        var original = new AuditTileSnapshot[width, height];
+        for (int col = 0; col < width; col++)
+        for (int row = 0; row < height; row++)
+            original[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
+
+        try
+        {
+            for (int col = 0; col < width; col++)
+            for (int row = 0; row < height; row++)
+            {
+                Tile tile = Main.tile[x + col, y + row];
+                tile.ClearEverything();
+                tile.TileType = TileID.Stone;
+                tile.HasTile = col == wallColumn && row >= height / 2;
+            }
+
+            foreach (int type in types)
+            {
+                var npc = new NPC();
+                npc.SetDefaults(type);
+                string name = npc.ModNPC.Name;
+                check(npc.aiStyle == NPCAIStyleID.Fighter && npc.ModNPC.AIType == NPCID.Zombie
+                    && !npc.noGravity && !npc.noTileCollide, $"native ground enemy uses fighter AI and terrain collision: {name}");
+
+                int wallX = (x + wallColumn) * 16;
+                foreach (int direction in new[] { -1, 1 })
+                {
+                    var velocity = new Vector2(direction * 8, 0);
+                    float startX = direction > 0 ? wallX - npc.width - 2 : wallX + 18;
+                    var blocked = new Vector2(startX, (y + height / 2 + 1) * 16);
+                    var clear = new Vector2(startX, (y + 1) * 16);
+                    var blockedVelocity = Collision.TileCollision(blocked, velocity, npc.width, npc.height);
+                    var clearVelocity = Collision.TileCollision(clear, velocity, npc.width, npc.height);
+                    check(Math.Abs(blockedVelocity.X) <= 2f && clearVelocity.X == velocity.X,
+                        $"native tile collision blocks a solid wall and permits the open passage: {name}/{direction}");
+                }
+            }
+        }
+        finally
+        {
+            for (int col = 0; col < width; col++)
+            for (int row = 0; row < height; row++)
+                original[col, row].Restore(Main.tile[x + col, y + row]);
+        }
+    }
+
 }
