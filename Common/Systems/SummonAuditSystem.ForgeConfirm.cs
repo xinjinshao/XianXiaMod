@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
             foreach (var prototype in ModLoader.GetMod("XianXia").GetContent<ModItem>()) {
                 var probe = new Item(prototype.Type); if (!RefinedArtifact.SupportsAwakening(probe)) continue;
                 foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient })
-                foreach (int scenario in Enumerable.Range(0,8)) {
+                foreach (int scenario in Enumerable.Range(0,10)) {
                     Main.netMode = netMode; Main.myPlayer = 0;
                     Main.gameMenu = Main.blockInput = Main.drawingPlayerChat = false; Main.playerInventory = true; Main.mouseItem = new Item();
                     var output = new AuditOutputSocket(true); Netplay.Connection = new RemoteServer { Socket = output };
@@ -48,24 +48,49 @@ public partial class SummonAuditSystem
                     if (scenario == 5) actor.inventory[2].stack = 23;
                     if (scenario == 6) tile.HasTile = false;
                     if (scenario == 7) target.GetGlobalItem<RefinedArtifact>().TryAwaken();
+                    bool splitPayment = scenario >= 8;
+                    bool payable = scenario is 0 or 8;
+                    if (splitPayment)
+                    {
+                        actor.inventory[2].stack = 1;
+                        actor.inventory[57] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), payable ? 23 : 22);
+                    }
+
                     var ui = new InscriptionUIState();
                     void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags)!.SetValue(ui,value);
                     Set("toolSlot",0); Set("toolType",actor.inventory[0].type); Set("targetSlot",1); Set("targetType",target.type); Set("targetPrefix",target.prefix);
                     Set("previousKind",(byte)InscribedEquipment.GetKind(target)); Set("previousLevel",RefinedArtifact.GetLevel(target)); Set("previousAwakened",RefinedArtifact.IsAwakened(target));
                     Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)0);
-                    var before = state.CaptureSnapshot(); int stones = actor.inventory[2].stack; bool awake = RefinedArtifact.IsAwakened(target);
-                    typeof(InscriptionUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
-                    if (scenario != 0) {
-                        check(output.Sent.Count == 0 && actor.inventory[0].stack == 2 && actor.inventory[2].stack == stones
+                    var before = state.CaptureSnapshot();
+                    int firstStack = actor.inventory[2].stack, lastStack = actor.inventory[57].stack;
+                    bool awake = RefinedArtifact.IsAwakened(target);
+                    var confirm = typeof(InscriptionUIState).GetMethod("ConfirmSelection", flags)!;
+                    confirm.Invoke(ui, null);
+                    if (!payable)
+                    {
+                        check(output.Sent.Count == 0 && actor.inventory[0].stack == 2
+                            && actor.inventory[2].stack == firstStack && actor.inventory[57].stack == lastStack
                             && RefinedArtifact.IsAwakened(target) == awake && state.CaptureSnapshot().Equals(before),
-                            "native nineteen-weapon forge confirm refuses changed requirements without request or cost: " + prototype.Name + "/" + netMode + "/" + scenario);
-                        check((bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure",flags)!.GetValue(ui)!
-                            && (int)typeof(InscriptionUIState).GetField("targetSlot",flags)!.GetValue(ui)! == 1,
+                            $"native forge confirm refuses unmet awakening requirements: {prototype.Name}/{netMode}/{scenario}");
+                        check((bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure", flags)!.GetValue(ui)!
+                            && (int)typeof(InscriptionUIState).GetField("targetSlot", flags)!.GetValue(ui)! == 1,
                             "native blocked forge confirm retains selection and schedules next-frame requirement feedback");
-                    } else check(netMode == NetmodeID.SinglePlayer
-                        ? RefinedArtifact.IsAwakened(target) && actor.inventory[0].stack == 1 && actor.inventory[2].IsAir
-                        : output.Sent.Count == 1 && !RefinedArtifact.IsAwakened(target) && actor.inventory[0].stack == 2 && actor.inventory[2].stack == 24,
-                        "native valid forge confirmation still applies locally or sends exactly one client request");
+                        continue;
+                    }
+
+                    bool localPayment = netMode == NetmodeID.SinglePlayer;
+                    for (int attempt = 0; attempt < (localPayment ? 2 : 1); attempt++)
+                    {
+                        check(localPayment
+                            ? RefinedArtifact.IsAwakened(target) && actor.inventory[0].stack == 1
+                                && actor.inventory[2].IsAir && actor.inventory[57].IsAir
+                            : output.Sent.Count == 1 && !RefinedArtifact.IsAwakened(target)
+                                && actor.inventory[0].stack == 2 && actor.inventory[2].stack == firstStack
+                                && actor.inventory[57].stack == lastStack,
+                            $"native awakening confirmation pays or sends exactly once: {prototype.Name}/{netMode}/{scenario}/{attempt}");
+                        if (localPayment && attempt == 0)
+                            confirm.Invoke(ui, null);
+                    }
                 }
             }
         } finally {
