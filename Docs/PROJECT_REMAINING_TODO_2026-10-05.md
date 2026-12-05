@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第795轮修正 R16 原生回归。第794轮 Windows 编译发现引擎 ActiveProjectiles 枚举不能直接用于 LINQ Any/ToArray。测试改用已验证的弹幕槽位扫描，保留魔力不足时零生成和成功时只生成一只器灵的断言。57项本地工具测试和差异检查通过，修复后的原生矩阵重新运行。[上轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475682754)
+
 第794轮推进 R16。六种器灵的原生测试新增引擎检查：少一点魔力时拒绝且不扣费；单机下减免后刚好足够时扣除实际费用，再执行物品发射钩子检查只产生一只归属正确的器灵、附加对应增益、保留契约，并在重复尝试时先拒绝。影响范围仅为测试。57项本地工具测试与差异检查通过，新增原生付费和召唤断言待 Windows CI。真实客户端整帧、自动补魔和多人传输仍待实测。
 
 第793轮核验 R16/R26。第792轮源码和三个 Windows 原生作业均通过。六种器灵在单机与客户端模式下均通过魔力少一点和减免后恰好足够的提示回归，读取前后魔力、物品和角色快照保持一致。客户端实机与自动补魔交互仍待验证。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475222987) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47475222997)

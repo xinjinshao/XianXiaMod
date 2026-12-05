@@ -54,7 +54,7 @@ public partial class SummonAuditSystem
                     && actor.statMana == manaBefore && item.stack == 1, "native spirit eligibility preview does not spend mana, items or cultivation resources");
                 if (scenario == 9)
                     check(!actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == manaBefore
-                        && !Main.ActiveProjectiles.Any(),
+                        && !Main.projectile.Take(Main.maxProjectiles).Any(shot => shot.active),
                         "native engine mana check rejects a summon with insufficient mana without a partial charge");
                 if (scenario == 10 && clientMode == NetmodeID.SinglePlayer)
                 {
@@ -64,7 +64,7 @@ public partial class SummonAuditSystem
                         "native engine charges precisely the adjusted summon cost");
                     var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
                     bool spawnDefault = item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
-                    var spawned = Main.ActiveProjectiles.ToArray();
+                    var spawned = Main.projectile.Take(Main.maxProjectiles).Where(shot => shot.active).ToArray();
                     check(!spawnDefault && spawned.Length == 1 && spawned[0].type == item.shoot
                         && spawned[0].owner == actor.whoAmI && actor.HasBuff(item.buffType) && item.stack == 1,
                         "native paid summon creates one owned spirit and its matching buff without consuming the contract");
