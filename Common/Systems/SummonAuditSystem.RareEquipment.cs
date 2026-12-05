@@ -27,6 +27,21 @@ public partial class SummonAuditSystem
                 actor.armor[3] = new Item(); actor.ResetEffects(); actor.UpdateEquips(0);
                 check(actor.wingsLogic == 0,"native removing rare wings clears functional flight slot: " + spec.Item1.ModItem.Name);
             }
+            foreach (var (functional, vanity, flightTime) in new[] { (jiao, moon, 120), (moon, jiao, 180) }) {
+                actor.armor[3] = Terraria.ModLoader.IO.ItemIO.Load(Terraria.ModLoader.IO.ItemIO.Save(functional));
+                actor.armor[13] = vanity.Clone();
+                actor.ResetEffects();
+                actor.UpdateEquips(0);
+                check(actor.wingsLogic == functional.wingSlot && actor.GetWingStats(actor.wingsLogic).FlyTime == flightTime,
+                    "native reloaded rare wings retain functional flight time while the other wings are in vanity: " + functional.ModItem.Name);
+
+                actor.armor[3] = new Item();
+                actor.ResetEffects();
+                actor.UpdateEquips(0);
+                check(actor.wingsLogic == 0,
+                    "native vanity-only rare wings supply no functional flight when the equipped pair is removed: " + vanity.ModItem.Name);
+                actor.armor[13] = new Item();
+            }
             actor.ResetEffects(); actor.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>()); actor.UpdateEquips(0);
             check(actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && actor.buffImmune[BuffID.Electrified],"native actual cloud bottle equipment enables cloud jump and electrified immunity");
             actor.armor[3] = new Item(); actor.ResetEffects(); actor.buffImmune[BuffID.Electrified] = false; typeof(ExtraJumpLoader).GetMethod("ResetEnableFlags",System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null,new object[] { actor }); actor.UpdateEquips(0);
