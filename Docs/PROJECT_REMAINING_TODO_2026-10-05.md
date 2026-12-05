@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1101轮核验 R18。第1100轮源码检查及三个 Windows 原生作业全部通过。五位服务 NPC 在门槛与交替查看场景中执行实际商店回调，保留的货架商品逐格核对类型、基础价值、自定义价格、币种和堆叠数量均通过。既有购买边界与注册经济导出回归通过。本轮仅记录验收；完整获得链、随机品质、微光与实战经济仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47560029157) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47560029070)
+
 第1100轮推进 R18。经济注册导出不执行动态商店回调，因此在原生五位 NPC 门槛矩阵中记录 FillShop 结果，再逐格比对 ModifyActiveShop 后仍可购的商品。验证保留商品的类型、基础价值、自定义价格、币种与堆叠数量未被回调改变，既有修为、声望、Boss 条件和余额回归保留。影响仅及专服审计。内容校验、57项工具测试和差异检查通过；原生回调对照待 Windows CI。完整制作获得链、品质/微光及实战经济仍待验收。
 
 第1099轮核验 R17。第1098轮源码检查及三个 Windows 原生作业全部通过。四艺兵录覆盖六阶段、四职业的24件候选，中英文每件候选均有生效注册配方，配方行包含正确的材料图标、本地化名称或配方组名、对应数量及制作站。职业和只读引导回归通过。本轮仅记录验收，完整材料取得链、客户端引导显示和四职业实战仍待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47559351492) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47559351503)
