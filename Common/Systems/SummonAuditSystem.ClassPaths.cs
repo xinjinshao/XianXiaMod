@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.GameContent;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -54,6 +55,7 @@ public partial class SummonAuditSystem
                     && actor.statLife == health && Main.projectile.Count(p => p.active) == active && actor.inventory.All(i => i.IsAir),
                     "native Four Paths guidance is read-only and does not claim candidate readiness");
             }
+            AuditClassPathRecipeText(check, Main.player[0]);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
                 "native Four Paths invalid selection has no candidate");
         } finally {
@@ -61,4 +63,46 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedSpiritVeinWyrm = wyrm; Main.netMode = mode; Main.myPlayer = local; Main.player[0] = previous;
         }
     }
+    private static void AuditClassPathRecipeText(Action<bool, string> check, Player viewer)
+    {
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                var culture = GameCulture.FromCultureName(language);
+                LanguageManager.Instance.SetLanguage(culture);
+                check(Language.ActiveCulture == culture, $"native Four Paths uses requested recipe culture: {language}");
+                for (int stage = 0; stage < 6; stage++)
+                for (int path = 0; path < 4; path++)
+                {
+                    int candidate = ClassPathManual.Candidate(stage, path);
+                    var recipes = Main.recipe.Take(Recipe.numRecipes)
+                        .Where(recipe => !recipe.Disabled && recipe.createItem.type == candidate).ToArray();
+                    string[] lines = ClassPathManual.Guidance(viewer, stage, path).ToArray();
+                    check(recipes.Length > 0, $"native Four Paths candidate has a registered crafting source: {stage}/{path}");
+                    foreach (Recipe recipe in recipes)
+                    {
+                        var ingredients = recipe.requiredItem.Where(ingredient => !ingredient.IsAir).Select(ingredient => {
+                            int group = recipe.acceptedGroups.FirstOrDefault(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type), -1);
+                            string name = group < 0 ? Lang.GetItemNameValue(ingredient.type) : RecipeGroup.recipeGroups[group].GetText();
+                            return $"[i:{ingredient.type}] {name} ×{ingredient.stack}";
+                        }).ToArray();
+                        var stations = recipe.requiredTile.Select(tile => ContentSamples.ItemsByType.Values
+                            .Where(item => item.createTile == tile).Select(item => Lang.GetItemNameValue(item.type)).ToArray()).ToArray();
+                        check(lines.Any(line => ingredients.All(ingredient => line.Contains(ingredient, StringComparison.Ordinal))
+                            && (stations.Length == 0
+                                ? line.Contains(Language.GetTextValue("Mods.XianXia.ClassPaths.ByHand"), StringComparison.Ordinal)
+                                : stations.All(names => names.Any(name => line.Contains(name, StringComparison.Ordinal))))),
+                            $"native Four Paths recipe shows each named ingredient with its own quantity and every crafting station: {stage}/{path}/{language}");
+                    }
+                }
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
 }
