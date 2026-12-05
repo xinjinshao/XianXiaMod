@@ -174,7 +174,7 @@ public partial class SummonAuditSystem
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
-                if (stage > 0 && path != 1 && path != 3)
+                if (stage > 0 && path == 2)
                     continue;
 
                 Main.hardMode = stage >= 2;
@@ -228,7 +228,7 @@ public partial class SummonAuditSystem
                         && shot.type == item.shoot && !existing.Contains(shot));
                 }
                 else if (!usesArrows)
-                    check(cadence > 0 && paidCost > 0, $"native starter endurance has a positive cadence and spirit cost: {weapon.Name}");
+                    check(cadence > 0 && paidCost > 0, $"native class path endurance has a positive cadence and spirit cost: stage={stage}; weapon={weapon.Name}");
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
@@ -239,7 +239,10 @@ public partial class SummonAuditSystem
                             ? FireClassPathArrow(actor, item)
                             : weapon.CanUseItem(actor) && WeaponShotTransactions.FirePrepared(actor, weapon, source,
                                 actor.Center, Vector2.UnitX * item.shootSpeed, item.shoot, actor.GetWeaponDamage(item), item.knockBack, false);
-                        spent += beforeShot - state.spiritualEnergy;
+                        int cost = beforeShot - state.spiritualEnergy;
+                        if (cost != (fired ? paidCost : 0))
+                            check(false, $"class path endurance shot cost mismatch; stage={stage}; weapon={item.ModItem.Name}; frame={frame}; fired={fired}; cost={cost}; expected={paidCost}");
+                        spent += cost;
                         if (fired) accepted++;
                         else refused++;
                     }
