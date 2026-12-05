@@ -180,6 +180,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<ObsessedSwordCultivator>(), windup: 120);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<TribulationCloudling>(), windup: 150);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<ScriptureArchiveEcho>(), windup: 105);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -269,6 +271,41 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is ScriptureArchiveEcho)
+            {
+                try
+                {
+                    for (int frame = 0; frame < 3 * windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 2
+                        && enemy.localAI[2] == 0 && NewBolts().Length == 6,
+                        "native archive echo has fired two volleys and is one frame from the third");
+                    PlaceWall();
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.localAI[1] == 2 && enemy.defense == 28
+                        && enemy.localAI[2] == 0 && NewBolts().Length == 6,
+                        "native wall cancels the third archive volley and prevents its shield");
+                    RestoreWall();
+
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.localAI[2] == 0 && NewBolts().Length == 6,
+                        "native archive echo waits its full volley windup after sight returns");
+                    enemy.ModNPC.PostAI();
+                    Projectile[] volleys = NewBolts();
+                    check(enemy.localAI[1] == 0 && enemy.localAI[2] == 30 && enemy.defense == 72
+                        && volleys.Length == 9 && volleys.All(projectile => projectile.hostile),
+                        "native third visible volley fires three hostile bolts and grants the archive shield");
+
+                    PlaceWall();
+                    for (int frame = 0; frame < 30; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[2] == 0 && enemy.defense == 28 && NewBolts().Length == 9,
+                        "native archive shield expires even while a solid wall blocks line of sight");
+                }
+                finally
+                {
+                    RestoreWall();
+                }
+                return;
+            }
             if (enemy.ModNPC is TribulationCloudling)
             {
                 Vector2 initialCenter = enemy.Center;
