@@ -12,6 +12,7 @@ public partial class ThunderMarshJiao
     private bool chargeDashing, chargeFrame, chargeStarted;
     private int chargeTarget = -1;
     private Player chargePlayer;
+    private Vector2 chargeWarningOrigin;
     internal bool DiveContactEnabled => float.IsFinite(NPC.ai[1]) && NPC.ai[1] == System.MathF.Truncate(NPC.ai[1])
         && ((!chargeFrame && NPC.ai[1] >= 0f && NPC.ai[1] <= 240f)
             || (chargeDashing && NPC.ai[1] <= -ChargeWarningTicks - 1f
@@ -34,7 +35,8 @@ public partial class ThunderMarshJiao
             return true;
         }
         if (NPC.ai[1] < 0f && Main.netMode != NetmodeID.MultiplayerClient && chargeTarget >= 0
-            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer))) {
+            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer)
+                || (NPC.ai[1] >= -ChargeWarningTicks - 1f && NPC.Center != chargeWarningOrigin))) {
             NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
             NPC.velocity = Vector2.Zero;
             chargeTarget = -1;
@@ -49,6 +51,7 @@ public partial class ThunderMarshJiao
             chargeStarted = true;
             chargeTarget = NPC.target;
             chargePlayer = target;
+            chargeWarningOrigin = NPC.Center;
             NPC.ai[1] = -1f;
             NPC.ai[3] = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;

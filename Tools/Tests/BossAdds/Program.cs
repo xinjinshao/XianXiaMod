@@ -561,6 +561,20 @@ foreach(int interval in new[]{150,190,240}) {
  Check(jiao.NPC.ai.All(v=>v==0),"jiao recovery clears ordinary attack clocks");
  jiao.UpdateJiaoCharge(Main.player[0],interval);Check(jiao.CanHitPlayer(Main.player[0],ref jiaoSlot),"jiao normal contact returns");
 }
+Setup();
+var displacedJiao = new ThunderMarshJiao { NPC = Main.npc[0] };
+displacedJiao.NPC.ai[1] = 239;
+for (int frame = 0; frame < ThunderMarshJiao.ChargeWarningTicks; frame++)
+    displacedJiao.UpdateJiaoCharge(Main.player[0], 240);
+displacedJiao.NPC.Center += new Vector2(0f, 30f);
+displacedJiao.NPC.netUpdate = false;
+int displacedJiaoSlot = 0;
+Check(displacedJiao.UpdateJiaoCharge(Main.player[0], 240) && displacedJiao.NPC.ai[1] == 0f
+    && displacedJiao.NPC.velocity == Vector2.Zero && displacedJiao.NPC.netUpdate
+    && !displacedJiao.CanHitPlayer(Main.player[0], ref displacedJiaoSlot),
+    "Jiao displacement before launch cancels the shifted corridor without contact damage");
+Check(!displacedJiao.UpdateJiaoCharge(Main.player[0], 240) && displacedJiao.NPC.ai[1] == 1f,
+    "Jiao starts a fresh cooldown after the displaced warning");
 foreach(int phase in new[]{-10,-70,-120})foreach(bool replace in new[]{false,true}) {
  Setup();var jiao=new ThunderMarshJiao{NPC=Main.npc[0]};jiao.NPC.ai[1]=239;jiao.UpdateJiaoCharge(Main.player[0],240);jiao.NPC.ai[1]=phase;
  if(replace)Main.player[0]=new(){Center=new(200,100)};else jiao.NPC.target=1;
