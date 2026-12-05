@@ -553,7 +553,9 @@ public partial class SummonAuditSystem
 
         var gauge = ModContent.GetInstance<TribulationGauge>();
         state.tribulationTimer = 61;
+        state.tribulationWeakness = 61;
         state.tribulationIntensity = 4;
+        string weakness = Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness", 2);
         foreach (var kind in Enum.GetValues<XianXiaPlayer.TribulationKind>())
         {
             state.tribulationKind = kind;
@@ -561,6 +563,7 @@ public partial class SummonAuditSystem
             string status = TribulationGauge.GetStatus(actor);
             check(status.Contains(CultivationStatusText.Summary(state).Split('\n')[1])
                 && status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
+                && status.Contains(weakness)
                 && state.CaptureSnapshot() == snapshot,
                 "native gauge shares the ledger timer and trial name while retaining intensity");
         }
@@ -572,10 +575,15 @@ public partial class SummonAuditSystem
             var snapshot = state.CaptureSnapshot();
             string status = TribulationGauge.GetStatus(actor);
             check(status.Contains(gauge.GetLocalization($"Gauge.{warning}").Value)
-                && status.Contains(retry) && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
+                && status.Contains(retry) && status.Contains(weakness)
+                && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native gauge shows retry guidance alongside each pressure warning without changing state");
         }
+        state.tribulationWeakness = 0;
+        string recovered = TribulationGauge.GetStatus(actor);
+        check(recovered.Contains(retry) && !recovered.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness", 0)),
+            "native gauge keeps retry guidance and omits the weakness countdown after recovery");
         var cleared = new TagCompound();
         state.SaveData(cleared);
         cleared["clearedTribulationStages"] = new List<int> { (int)CultivationStage.Foundation };

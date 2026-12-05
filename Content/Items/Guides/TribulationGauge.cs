@@ -53,11 +53,14 @@ public class TribulationGauge : ModItem
         XianXiaPlayer cultivation = player.GetModPlayer<XianXiaPlayer>();
         string pressure = Gauge("Pressure").Format(cultivation.spiritPressure);
         string comprehension = Gauge("Comprehension").Format(cultivation.tribulationComprehension * 5);
+        string effects = cultivation.tribulationWeakness > 0
+            ? $"{comprehension} {CultivationStatusText.WeaknessText(cultivation)}"
+            : comprehension;
 
         if (cultivation.tribulationTimer > 0)
         {
             string trial = CultivationStatusText.ActiveTrialText(cultivation);
-            return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {comprehension}";
+            return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {effects}";
         }
 
         string warning = GaugeValue(cultivation.spiritPressure switch
@@ -66,7 +69,7 @@ public class TribulationGauge : ModItem
             >= 50 => "Warning",
             _ => "Stable"
         });
-        string status = $"{pressure} {warning} {comprehension}";
+        string status = $"{pressure} {warning} {effects}";
         return cultivation.CanRetryTribulation()
             ? $"{status} {CultivationStatusText.RetryTrialText()}"
             : status;

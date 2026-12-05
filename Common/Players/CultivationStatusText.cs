@@ -22,8 +22,7 @@ public static class CultivationStatusText
             trial = RetryTrialText();
         else
             trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial");
-        string summary = resource + "\n" + trial + "\n" + Language.GetTextValue(
-            "Mods.XianXia.CultivationStatus.Weakness", Seconds(player.tribulationWeakness));
+        string summary = resource + "\n" + trial + "\n" + WeaknessText(player);
         if (player.cultivationStage == CultivationStage.None)
             summary += "\n" + (player.discoveredSpiritualEnergy
                 ? Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", StageName(CultivationStage.QiAwakening),
@@ -46,6 +45,9 @@ public static class CultivationStatusText
 
     internal static string RetryTrialText() =>
         Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
+
+    internal static string WeaknessText(XianXiaPlayer player) =>
+        Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness", Seconds(player.tribulationWeakness));
 
     internal static string BreakthroughSource(CultivationStage target)
     {
