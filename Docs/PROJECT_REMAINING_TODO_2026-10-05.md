@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1086轮核验 R14。第1085轮源码检查和三个 Windows 原生作业全部通过。经阁卷灵商店按钮只进入本地商店，委托按钮对当前 NPC 发送一份请求并等待服务端。实际按钮请求通过服务器三种拒绝、定向反馈、中英文提示、首次发奖和第二名玩家争领不重复发奖的检查。本轮仅记录验收；真实双客户端显示、并发重连和奖励经济平衡仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47555016822) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47555016811)
+
 第1085轮推进 R14。经阁卷灵后续委托的原生传输审计改由实际客户端 OnChatButtonClicked 生成请求。验证商店按钮只打开本地商店，委托按钮只发送一份指向当前 NPC 的真实 ModPacket 并等待回复；将其交给原生服务端处理，保留三类拒绝、双语反馈、首次领取和双玩家竞争不重复发奖检查。影响仅及专服审计。内容校验、57项工具测试和差异检查通过，新增按钮到反馈用例与委托回归待 Windows CI。真实客户端显示、并发重连和经济平衡仍待验收。
 
 第1084轮核验 R13。第1083轮源码检查和三个 Windows 原生作业全部通过。五位服务 NPC 的16件商品在同一 NPC 上按 A→B→A 交替生成货架，修为按查看者判定，声望与 Boss 前置按共享世界判定，先前货架未随查看者切换而改变。基础商品、注册模板、购买与双语服务说明回归通过。本轮仅记录验收；真实双客户端界面与费用提示仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47554355680) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47554355609)
