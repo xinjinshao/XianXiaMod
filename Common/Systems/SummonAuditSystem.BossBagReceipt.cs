@@ -29,9 +29,12 @@ public partial class SummonAuditSystem
             ("BrokenHeavenInspector", "broken_heaven_inspector", "ImperialDecreeItem", 1, 1),
             ("OldHeavenDaoCore", "old_heaven_dao_core", "RouteMaterial", 1, 1),
         };
-        var mod = ModLoader.GetMod("XianXia"); var players = Main.player.Take(2).ToArray();
+        const int participantCount = 2;
+        const int spectator = participantCount;
+        const int peerCount = participantCount + 1;
+        var mod = ModLoader.GetMod("XianXia"); var players = Main.player.Take(peerCount).ToArray();
         var drops = (Item[])Main.item.Clone(); var clients = (RemoteClient[])Netplay.Clients.Clone(); var connection = Netplay.Connection;
-        var broadcast = NetMessage.buffer.Take(2).Select(b => b.broadcast).ToArray();
+        var broadcast = NetMessage.buffer.Take(peerCount).Select(b => b.broadcast).ToArray();
         int mode = Main.netMode, local = Main.myPlayer, difficulty = Main.GameMode; bool text = Main.showItemText; var random = Main.rand;
         int stackSplit = Main.stackSplit, recipeCount = Main.numAvailableRecipes, focusRecipe = Main.focusRecipe;
         bool mouseRight = Main.mouseRight, mouseRightRelease = Main.mouseRightRelease;
@@ -46,19 +49,19 @@ public partial class SummonAuditSystem
         void EmptyWorldItems() { for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i }; }
         try {
             Main.showItemText = false; Main.rand = new UnifiedRandom(374);
-            var outputs = new[] { new AuditOutputSocket(true),new AuditOutputSocket(true) };
-            for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < 2 ? outputs[i] : new AuditOutputSocket(), State = i < 2 ? 10 : 0, IsActive = i < 2 };
+            var outputs = Enumerable.Range(0, peerCount).Select(_ => new AuditOutputSocket(true)).ToArray();
+            for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peerCount ? outputs[i] : new AuditOutputSocket(), State = i < peerCount ? 10 : 0, IsActive = i < peerCount };
             foreach (int gameMode in new[] { 1,2 }) foreach (var (name, progression, rewardName, minReward, maxReward) in bosses) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.GameMode = gameMode; EmptyWorldItems();
-                for (int peer = 0; peer < 2; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
+                for (int peer = 0; peer < peerCount; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
                 int slot = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("BossBagReceiptAudit"),Main.maxTilesX * 8,400,mod.Find<ModNPC>(name).Type);
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("Missing boss bag receipt fixture slot");
                 var npc = Main.npc[slot];
                 Array.Clear(npc.playerInteraction);
-                check(!npc.playerInteraction[0] && !npc.playerInteraction[1],
+                check(!npc.playerInteraction.Take(peerCount).Any(interacted => interacted),
                     "native bag fixture starts without recorded participants: " + name);
-                for (int peer = 0; peer < 2; peer++) {
+                for (int peer = 0; peer < participantCount; peer++) {
                     Main.netMode = NetmodeID.MultiplayerClient;
                     Main.myPlayer = peer;
                     var outgoing = new AuditOutputSocket(true);
@@ -93,8 +96,10 @@ public partial class SummonAuditSystem
                     $"native expert or master boss death excludes the classic direct progression reward: {name}/{gameMode}");
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
+                check(!npc.playerInteraction[spectator] && packets[spectator].Length == 0,
+                    $"native lethal boss strike does not give an instanced bag to the nearby spectator: {name}/{gameMode}");
                 npc.active = false;
-                for (int peer = 0; peer < 2; peer++) {
+                for (int peer = 0; peer < participantCount; peer++) {
                     check(packets[peer].Length == 1,"native boss bag receipt captures one actual instanced packet for each participant");
                     foreach (bool full in new[] { false,true }) {
                         Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = peer; Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) }; EmptyWorldItems();
@@ -142,7 +147,7 @@ public partial class SummonAuditSystem
                 }
             }
         } finally {
-            for (int i = 0; i < 2; i++) { Main.player[i] = players[i]; NetMessage.buffer[i].broadcast = broadcast[i]; }
+            for (int i = 0; i < peerCount; i++) { Main.player[i] = players[i]; NetMessage.buffer[i].broadcast = broadcast[i]; }
             drops.CopyTo(Main.item,0); clients.CopyTo(Netplay.Clients,0); Netplay.Connection = connection;
             foreach (var npc in Main.npc.Where(n => n.active && !npcs.Contains(n))) npc.active = false;
             Main.netMode = mode; Main.myPlayer = local; Main.GameMode = difficulty; Main.showItemText = text; Main.rand = random;
@@ -151,7 +156,7 @@ public partial class SummonAuditSystem
             killCounts.CopyTo(NPC.killCount, 0);
             world.LoadWorldData(worldProgress);
         }
-        check(Main.player.Take(2).SequenceEqual(players) && Main.item.SequenceEqual(drops) && ReferenceEquals(Netplay.Connection,connection),
+        check(Main.player.Take(peerCount).SequenceEqual(players) && Main.item.SequenceEqual(drops) && ReferenceEquals(Netplay.Connection,connection),
             "native bag receipt restores players complete item pool and connection");
     }
 }
