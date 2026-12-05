@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第828轮核验 R16/R26。第827轮源码检查及三个 Windows 原生作业通过。六种器灵在单人和多人客户端模式下验证所需一栏或两栏、半栏空余、满位与超额占用归零。相邻同类优先提示及资源无变动检查通过。本轮仅记录验收，实际客户端排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47483810280) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47483810233)
+
 第827轮推进 R16/R26。六种器灵的双语栏位不足提示显示所需栏位和当前空余，支持半栏位，超额占用时空余显示为零。影响限于提示，召唤门槛及同类器灵提示的优先级保持原样。原生回归覆盖一栏和两栏需求、零空余、半栏空余和超额占用。57项本地工具测试及差异检查通过，本机无 .NET SDK，原生用例待 Windows CI，客户端排版待实测。
 
 第826轮核验 R16/R26。第825轮源码检查及三个 Windows 原生作业通过。六种器灵在单人和多人客户端模式下，栏位满且自己已有同类时提示取消增益，只有其他玩家拥有同类时仍提示栏位不足。两种情况均拒绝使用，生成提示未扣除魔力、物品或修行资源。本轮仅记录验收，实际悬浮提示排版和联机操作仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47483341139) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47483341213)
