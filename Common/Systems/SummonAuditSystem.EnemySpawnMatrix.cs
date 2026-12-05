@@ -115,7 +115,7 @@ public partial class SummonAuditSystem
             ModContent.NPCType<StarAbyssLarva>(),
             ModContent.NPCType<StarEclipsedCultivator>(),
         };
-        const int width = 20, height = 20, wallColumn = 10;
+        const int width = 48, height = 20, wallColumn = width / 2;
         int x = Main.maxTilesX / 2 - wallColumn, y = 20;
         var original = new AuditTileSnapshot[width, height];
         Player[] previousPlayers = Main.player;
@@ -135,8 +135,8 @@ public partial class SummonAuditSystem
             right.active = left.active = true;
             int floorY = (y + 4) * 16;
             float centerX = (x + wallColumn) * 16;
-            right.Bottom = new Vector2(centerX + 112, floorY);
-            left.Bottom = new Vector2(centerX - 112, floorY);
+            right.Bottom = new Vector2(centerX + 320, floorY);
+            left.Bottom = new Vector2(centerX - 320, floorY);
 
             for (int col = 0; col < width; col++)
             for (int row = 0; row < height; row++)
@@ -185,6 +185,18 @@ public partial class SummonAuditSystem
                 AdvanceGroundEnemy(npc, 36);
                 check(npc.target == left.whoAmI && npc.Center.X < turnX && npc.velocity.X < 0f,
                     $"native fighter reverses and advances toward the living player after target death: {name}; slot={npc.target}; direction={npc.direction}; position={npc.Center}; velocity={npc.velocity}");
+                if (npc.ModNPC is StarEclipsedCultivator)
+                {
+                    // A nearby visible player should trigger this enemy's ranged retreat.
+                    left.Bottom = new Vector2(centerX - 112, floorY);
+                    npc.velocity = Vector2.Zero;
+                    npc.Bottom = new Vector2(centerX, floorY - 1);
+                    npc.oldPosition = npc.position;
+                    AdvanceGroundEnemy(npc, 12);
+                    check(npc.target == left.whoAmI && npc.Center.X > centerX && npc.velocity.X > 0f,
+                        "native Star Eclipsed Cultivator retreats from a nearby visible target");
+                    left.Bottom = new Vector2(centerX - 320, floorY);
+                }
             }
         }
         finally
