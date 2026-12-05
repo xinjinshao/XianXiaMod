@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第722轮核验 R07/R26。第721轮源码与 Windows 原生矩阵通过。十二个首领进度节点的双语用例确认，背包有对应召唤物时显示快捷栏用法并保留未满足的条件，缺少物品时显示配方，查询不消耗物品或改变角色状态。相邻人工生态和召唤回归通过。本轮仅记录验收，完整无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47454311141) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47454311130)
+
 第721轮推进 R07/R26。玉简推荐十二种首领召唤物时，背包已有对应物品就用快捷栏指引替换道具配方，保留未满足条件及仍有需要的人工生态方案。影响范围为只读引导。新增双语原生回归在十二个进度节点对照有无物品、配方与门槛，并检查库存与角色快照。56项本地工具测试、本地化键、内容契约及差异检查通过，原生用例及相邻召唤待Windows CI，完整首通待实测。
 
 第720轮核验 R07/R26。第719轮源码与 Windows 原生矩阵通过。双语原生回归确认金丹至斩道五阶段只在背包持有对应突破物时追加使用提示，保留原有门槛及来源，查询不改变角色或物品。相邻早期突破回归通过。本轮仅记录验收，完整无调试首通待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47453692244) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47453692151)
