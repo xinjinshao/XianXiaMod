@@ -368,6 +368,16 @@ public class SectLedger : ModItem
             }
             string progress = string.Join(", ", materials.GroupBy(ingredient => ingredient.type).Select(IngredientCount));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
+            int trialToken = ModContent.ItemType<SectTrialToken>();
+            if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)
+            {
+                result += "\n" + Guidance("TrialTokenSources").Format(
+                    Lang.GetItemNameValue(trialToken),
+                    Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Town.ArchiveScrollSpirit>()),
+                    CultivationStatusText.StageName(CultivationStage.GoldenCore),
+                    Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.ScriptureArchiveEcho>()),
+                    Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.ObsessedSwordCultivator>()));
+            }
         }
         return result + ArenaRecipeGuidance(itemType, player);
     }

@@ -14,6 +14,7 @@ Mods: {
 					UseCarriedTalisman: "You already carry {0}. Select it in your hotbar and use it."
 					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
+					TrialTokenSources: "Buy a missing {0} from the {1}. Provide vacant housing when a player reaches {2} or holds a {0}. After Plantera, {3} and {4} can also drop it in the Ten Thousand Sects Ruins."
 					PillMaterials: "Materials in your inventory for one {0}: {1}."
 					PillAlternativeMaterials: "Spirit Core recipe materials in your inventory: {0}."
 					CarriedBreakthroughItem: "You already carry {0}. Use it when the breakthrough requirements are met."

@@ -14,6 +14,7 @@ Mods: {
 					UseCarriedTalisman: "背包中已有{0}。请在快捷栏选中并使用。"
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
 					SummonMaterials: "备齐一份{0}所需的背包材料：{1}。"
+					TrialTokenSources: "缺少{0}时，可向{1}购买。备好空房，有玩家达到{2}或持有{0}时，{1}便可入住。击败世纪之花后，万宗遗址的{3}和{4}也会掉落{0}。"
 					PillMaterials: "制作一枚{0}的背包材料：{1}。"
 					PillAlternativeMaterials: "灵核替代配方的背包材料：{0}。"
 					CarriedBreakthroughItem: "背包中已有{0}。满足突破条件后即可使用。"

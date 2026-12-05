@@ -87,8 +87,19 @@ public partial class SummonAuditSystem
                     "native ledger shows the remaining summon material progress through the final boss");
             }
             int trialToken = ModContent.ItemType<Content.Items.Materials.SectTrialToken>();
-            check(SectLedger.RecipeGuidance(ModContent.ItemType<SummonSectTrialToken>(), actor)
-                .Contains(Lang.GetItemNameValue(trialToken) + " 0/1"), "native ledger shows a missing direct trial token");
+            int swordSummonType = ModContent.ItemType<SummonSectTrialToken>();
+            int archiveSellerType = ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>();
+            string missingToken = SectLedger.RecipeGuidance(swordSummonType, actor);
+            check(missingToken.Contains(Lang.GetItemNameValue(trialToken) + " 0/1")
+                && missingToken.Contains(Lang.GetNPCNameValue(archiveSellerType))
+                && missingToken.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore))
+                && missingToken.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.ScriptureArchiveEcho>())),
+                "native ledger names the pre-Plantera trial token seller and the later enemy source");
+            actor.inventory[3] = new Item(trialToken);
+            string carriedToken = SectLedger.RecipeGuidance(swordSummonType, actor);
+            check(carriedToken.Contains(Lang.GetItemNameValue(trialToken) + " 1/1")
+                && !carriedToken.Contains(Lang.GetNPCNameValue(archiveSellerType)) && actor.inventory[3].stack == 1,
+                "native ledger suppresses token sourcing advice once the material is carried");
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
                 ["cultivationStage"] = (int)CultivationStage.DaoSevering,
                 ["clearedTribulationStages"] = new List<int> { 3, 4, 5, 6, 7, 8 }
