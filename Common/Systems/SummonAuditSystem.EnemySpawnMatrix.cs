@@ -120,6 +120,7 @@ public partial class SummonAuditSystem
         var original = new AuditTileSnapshot[width, height];
         Player[] previousPlayers = Main.player;
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        bool previousDay = Main.dayTime;
         for (int col = 0; col < width; col++)
         for (int row = 0; row < height; row++)
             original[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
@@ -128,6 +129,7 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
+            Main.dayTime = false;
             Main.player = Enumerable.Range(0, previousPlayers.Length).Select(slot => new Player { whoAmI = slot }).ToArray();
             Player right = Main.player[0], left = Main.player[1];
             right.active = left.active = true;
@@ -167,20 +169,22 @@ public partial class SummonAuditSystem
                 }
 
                 npc.active = true;
-                npc.Bottom = new Vector2(centerX, floorY);
+                npc.target = Main.maxPlayers;
+                npc.collideY = true;
+                npc.Bottom = new Vector2(centerX, floorY - 1);
                 npc.oldPosition = npc.position;
                 right.dead = false;
                 left.dead = true;
                 AdvanceGroundEnemy(npc, 12);
                 check(npc.target == right.whoAmI && npc.Center.X > centerX && npc.velocity.X > 0f,
-                    $"native fighter advances toward the living player on the right: {name}");
+                    $"native fighter advances toward the living player on the right: {name}; slot={npc.target}; direction={npc.direction}; position={npc.Center}; velocity={npc.velocity}");
 
                 float turnX = npc.Center.X;
                 right.dead = true;
                 left.dead = false;
                 AdvanceGroundEnemy(npc, 36);
                 check(npc.target == left.whoAmI && npc.Center.X < turnX && npc.velocity.X < 0f,
-                    $"native fighter reverses and advances toward the living player after target death: {name}");
+                    $"native fighter reverses and advances toward the living player after target death: {name}; slot={npc.target}; direction={npc.direction}; position={npc.Center}; velocity={npc.velocity}");
             }
         }
         finally
@@ -191,6 +195,7 @@ public partial class SummonAuditSystem
             Main.player = previousPlayers;
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
+            Main.dayTime = previousDay;
         }
     }
     private static void AdvanceGroundEnemy(NPC npc, int frames)
