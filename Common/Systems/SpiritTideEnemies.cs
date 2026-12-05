@@ -10,6 +10,7 @@ using XianXia.Content.NPCs.Enemies;
 namespace XianXia.Common.Systems;
 public class SpiritTideEnemies : GlobalNPC
 {
+    internal const int FirstShardWave = 2;
     public override bool InstancePerEntity=>true;
     private bool tideEnemy;
     private uint tideRun;
@@ -26,13 +27,13 @@ public class SpiritTideEnemies : GlobalNPC
     {
         if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
-        if (SpiritTideSystem.Wave >= 2) pool[Shard] = SpiritTideSystem.Wave == 2 ? 0.3f : 0.65f;
+        if (SpiritTideSystem.Wave >= FirstShardWave) pool[Shard] = SpiritTideSystem.Wave == FirstShardWave ? 0.3f : 0.65f;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
         if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
             ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
-        bool laterWaveShard = npc.type == Shard && SpiritTideSystem.Wave >= 2;
+        bool laterWaveShard = npc.type == Shard && SpiritTideSystem.Wave >= FirstShardWave;
         if (npc.type != Slime && npc.type != Worm && npc.type != Bat && !laterWaveShard) return;
         tideEnemy=true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
