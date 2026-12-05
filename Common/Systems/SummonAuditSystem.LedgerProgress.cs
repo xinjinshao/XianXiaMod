@@ -394,16 +394,23 @@ public partial class SummonAuditSystem
 
         int oldMode = Main.netMode, oldLocal = Main.myPlayer;
         Player oldPlayer = Main.player[0];
+        Item oldMouse = Main.mouseItem;
+        bool oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
+        int oldRecipeCount = Main.numAvailableRecipes;
+        int[] oldRecipes = (int[])Main.availableRecipe.Clone();
         var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
             Main.player[0] = actor;
-            foreach (var (stage, station, width, height) in new[]
+            Main.mouseItem = new Item();
+            foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost) in new[]
             {
-                (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), 3, 3),
-                (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), 2, 2)
+                (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), 3, 3, ModContent.ItemType<QiCondensingPill>(),
+                    QiCondensingPill.GreenwoodRootCost, QiCondensingPill.SpiritStoneCost, 0),
+                (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), 2, 2, ModContent.ItemType<FoundationPill>(),
+                    FoundationPill.GreenwoodRootCost, FoundationPill.SpiritStoneCost, FoundationPill.FurnaceSlagCost)
             })
             {
                 for (int dx = -5; dx <= 5; dx++)
@@ -427,6 +434,17 @@ public partial class SummonAuditSystem
                 string nearby = ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(Lang.GetItemNameValue(station));
                 check(actor.adjTile[tileType] && SectLedger.GetPreparation(actor).Contains(nearby),
                     "native placed alchemy station activates nearby guidance through the engine scan");
+                actor.inventory[10] = new Item(ModContent.ItemType<GreenwoodRoot>(), rootCost);
+                actor.inventory[11] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), stoneCost);
+                if (slagCost > 0)
+                    actor.inventory[12] = new Item(ModContent.ItemType<FurnaceSlagIron>(), slagCost);
+                int pillSlot = CraftProgressionAuditItem(check, actor, pill);
+                string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill));
+                string crafted = SectLedger.GetPreparation(actor);
+                check(crafted.Contains(use) && !crafted.Contains(nearby)
+                    && actor.inventory.Skip(10).Take(3).All(item => item.IsAir),
+                    "native crafting consumes the displayed materials and switches the ledger to the crafted pill");
+                actor.inventory[pillSlot].TurnToAir();
                 for (int dx = 0; dx < width; dx++)
                     for (int dy = 0; dy < height; dy++)
                         Main.tile[x + dx, y - dy].ClearEverything();
@@ -443,6 +461,11 @@ public partial class SummonAuditSystem
             Main.player[0] = oldPlayer;
             Main.myPlayer = oldLocal;
             Main.netMode = oldMode;
+            Main.mouseItem = oldMouse;
+            Main.mouseLeft = oldLeft;
+            Main.mouseLeftRelease = oldRelease;
+            Main.numAvailableRecipes = oldRecipeCount;
+            Array.Copy(oldRecipes, Main.availableRecipe, oldRecipes.Length);
         }
     }
 
