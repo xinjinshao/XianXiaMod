@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
@@ -50,6 +52,26 @@ public partial class SummonAuditSystem
                     "native six-spirit tooltip resolves actual local eligibility reason");
                 check(actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot().Equals(before)
                     && actor.statMana == manaBefore && item.stack == 1, "native spirit eligibility preview does not spend mana, items or cultivation resources");
+                if (scenario == 9)
+                    check(!actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == manaBefore
+                        && !Main.ActiveProjectiles.Any(),
+                        "native engine mana check rejects a summon with insufficient mana without a partial charge");
+                if (scenario == 10 && clientMode == NetmodeID.SinglePlayer)
+                {
+                    actor.Center = new Vector2(Main.maxTilesX * 8, 480);
+                    actor.inventory[0] = item;
+                    check(actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == 0,
+                        "native engine charges precisely the adjusted summon cost");
+                    var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
+                    bool spawnDefault = item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
+                    var spawned = Main.ActiveProjectiles.ToArray();
+                    check(!spawnDefault && spawned.Length == 1 && spawned[0].type == item.shoot
+                        && spawned[0].owner == actor.whoAmI && actor.HasBuff(item.buffType) && item.stack == 1,
+                        "native paid summon creates one owned spirit and its matching buff without consuming the contract");
+                    actor.statMana = manaBefore;
+                    check(!item.ModItem.CanUseItem(actor) && actor.statMana == manaBefore,
+                        "native duplicate companion is rejected before another mana charge");
+                }
             }
         } finally {
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local;
