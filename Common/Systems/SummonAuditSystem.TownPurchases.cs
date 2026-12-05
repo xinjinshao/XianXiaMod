@@ -40,9 +40,9 @@ public partial class SummonAuditSystem
                 if (seller.Item1 == "FallenHeavenMessenger" && wallet == 0 && profile.Adjustment == 1.0)
                 {
                     string dialogue = npc.ModNPC.GetChat();
-                    foreach (string item in new[] { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag", "DaoSeveringAltar" })
-                        check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
-                            $"native messenger route dialogue identifies the registered item {item}");
+                    foreach (string itemName in new[] { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag", "DaoSeveringAltar" })
+                        check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(itemName).Type), StringComparison.Ordinal),
+                            $"native messenger route dialogue identifies the registered item {itemName}");
                 }
                 actor.currentShoppingSettings=new ShoppingSettings { PriceAdjustment=profile.Adjustment };actor.discountEquipped=actor.discountAvailable=profile.Discount;Main.shopSellbackHelper=new ItemShopSellbackHelper();
                 var rows=new List<Item>();shop.FillShop(rows,npc);var chest=new Chest();rows.CopyTo(chest.item,0);NPCLoader.ModifyActiveShop(npc,"Shop",chest.item);Main.instance.shop[1]=chest;
