@@ -84,9 +84,12 @@ foreach(bool recovery in new[]{false,true}) {
  Check(waitingMoon.NPC.ai.SequenceEqual(before)&&!waitingMoon.NPC.netUpdate&&Projectile.Shots.Count==shots,"Moon client waits for authority cancellation instead of restarting timers");
 }
 foreach((int life,int spokes) in new[]{(100,6),(70,6),(69,8),(60,8),(35,8),(34,12),(30,12),(1,12)}) {
- Setup();Main.dedServ=false;var visualMoon=new MoonboneImmortal{NPC=Main.npc[0]};visualMoon.NPC.life=life;visualMoon.NPC.lifeMax=100;visualMoon.NPC.ai[1]=20;
+ Setup();Main.dedServ=false;var visualMoon=new MoonboneImmortal{NPC=Main.npc[0]};visualMoon.NPC.life=life;visualMoon.NPC.lifeMax=100;
+ visualMoon.NPC.ai[2]=(spokes==12?150:spokes==8?210:270)-MoonboneImmortal.RingWarningTicks;
+ visualMoon.UpdateMoonRing(Main.player[0], life < 70, life < 35);
+ visualMoon.NPC.life = 1;
  var visualBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();visualMoon.PreDraw(visualBatch,new(0,0),default);
- Check(visualBatch.Calls==2&&Math.Abs(visualBatch.LastAngle-MathF.PI/spokes)<.0001f,"Moon safe-gap drawing follows actual seventy/thirty-five percent phase boundary");
+ Check(visualBatch.Calls==2&&Math.Abs(visualBatch.LastAngle-MathF.PI/spokes)<.0001f,"Moon safe-gap drawing keeps the phase announced before the health change");
 }
 foreach(int cloudMode in new[]{0,2}) {
  Setup();Main.netMode=cloudMode;var cloud=new TribulationCloudAvatar{NPC=Main.npc[0]};cloud.NPC.target=1;
