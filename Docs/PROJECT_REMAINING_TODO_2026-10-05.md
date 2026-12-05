@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第824轮核验 R01/R16。第823轮源码检查及三个 Windows 原生作业通过。内存套接字测试中，旁观端解码冲刺包后同一仙傀具备伤害资格，随后解码传回包更新位置并在下一次 AI 更新前关闭伤害，另一名主人的器灵继续可用。本轮仅记录验收，真实双客户端传输仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482829827) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482829800)
+
 第823轮推进 R01/R16。复用器灵内存套接字测试，用原生弹幕编码依次发送冲刺状态和主人传回后的状态，再由旁观端解码，检查同一仙傀实例的位置及伤害资格更新，另一名主人的器灵继续可用。影响限于测试，57项本地工具测试及差异检查通过。本机无 .NET SDK，新增收包断言待 Windows CI，真实双客户端仍待实测。
 
 第822轮核验 R16。第821轮源码检查与三个 Windows 原生作业均通过。原生测试确认仙傀传回时请求同步并重新蓄力，两只重叠敌怪在命中免疫清除后仍无扣血；相邻首击、独立冷却、主人状态及冲刺到期回归通过。本轮仅记录验收，真实客户端和联机仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482287792) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47482287811)
