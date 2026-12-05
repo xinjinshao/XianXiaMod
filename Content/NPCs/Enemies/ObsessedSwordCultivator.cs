@@ -98,6 +98,11 @@ public partial class ObsessedSwordCultivator : ModNPC
             NPC.damage = NPC.defDamage;
             return;
         }
+        if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+        {
+            NPC.localAI[0] = NPC.localAI[1] = 0f;
+            return;
+        }
         bool guarding = Math.Abs(target.Center.X - NPC.Center.X) < 96f;
         // Player-owned hit callbacks can run only on that client. Native
         // damage received by the server still exposes justHit during AI.
@@ -124,7 +129,8 @@ public partial class ObsessedSwordCultivator : ModNPC
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || projectile.owner < 0 || projectile.owner >= Main.maxPlayers) return;
         Player attacker = Main.player[projectile.owner];
-        if (attacker.active && !attacker.dead && Math.Abs(attacker.Center.X - NPC.Center.X) < 96f)
+        if (attacker.active && !attacker.dead && Math.Abs(attacker.Center.X - NPC.Center.X) < 96f
+            && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, attacker.position, attacker.width, attacker.height))
             NPC.localAI[1] = 1f;
     }
 

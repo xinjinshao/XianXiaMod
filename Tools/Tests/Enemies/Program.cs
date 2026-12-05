@@ -115,6 +115,21 @@ Console.WriteLine($"Enemy authority regression total: {checks} assertions.");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(50,0);
 var sword=new ObsessedSwordCultivator();sword.SetDefaults();sword.NPC.defDamage=72;
 sword.OnHitByProjectile(new Projectile{owner=255},default,1);Check(sword.NPC.localAI[1]==0,"Unowned projectile does not arm counter or access player sentinel");
+sword.OnHitByProjectile(new Projectile { owner = 0 }, default, 1);
+sword.NPC.localAI[0] = 119;
+Collision.LineBlocked = true;
+sword.NPC.justHit = true;
+sword.PostAI();
+Check(sword.NPC.localAI[0] == 0 && sword.NPC.localAI[1] == 0 && sword.NPC.localAI[2] == 0
+    && sword.NPC.damage == 72 && sword.NPC.defense == 34 && sword.NPC.velocity.X == 0,
+    "Blocked sight cancels a prepared counter without defaulting to a normal dash or arming from justHit.");
+sword.NPC.justHit = false;
+sword.OnHitByProjectile(new Projectile { owner = 0 }, default, 1);
+Check(sword.NPC.localAI[1] == 0, "An obstructed attack owner cannot arm a counter from a projectile hit.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 119; frame++) sword.PostAI();
+Check(sword.NPC.localAI[0] == 119 && sword.NPC.localAI[1] == 0 && sword.NPC.velocity.X == 0,
+    "Restored sight starts a fresh windup without retaining the cancelled counter.");
 sword.OnHitByProjectile(new Projectile{owner=0},default,1);sword.NPC.localAI[0]=119;sword.PostAI();Check(sword.NPC.damage==93&&sword.NPC.localAI[2]==30,"Counter uses baseline damage for bounded window");
 for(int i=0;i<30;i++)sword.PostAI();Check(sword.NPC.damage==72,"Counter restores base damage after 30 ticks");
 sword.OnHitByProjectile(new Projectile{owner=0},default,1);sword.NPC.localAI[0]=119;sword.PostAI();Check(sword.NPC.damage==93,"Repeated counter never compounds damage");
