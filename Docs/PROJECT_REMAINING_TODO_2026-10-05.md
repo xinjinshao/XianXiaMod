@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第790轮核验 R13/R16/R26。第789轮源码和三个 Windows 原生作业均通过。经阁卷灵的服务说明通过小器灵坠、器胚炉及归档仙魂契注册名称检查，并验证小器灵坠与归档仙魂契分别登记为一格和两格仆从位。相邻商店与器灵原生回归通过。本轮仅记录验收，实际客户端召唤与解除及对话排版待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47474496621) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47474496671)
+
 第789轮推进 R13/R16/R26。经阁卷灵的中英文服务说明补充首件小器灵坠在器胚炉制作、每人同类器灵上限、归档仙魂契占两格及通过取消增益解除。影响范围为 NPC 服务文本。57项本地工具测试、本地化键及差异检查通过；原生 NPC 矩阵新增注册物品名称和两件装备的仆从位核对，待 Windows CI。真实客户端召唤、解除和对话排版仍待实测。
 
 第788轮核验 R13/R20/R26。第787轮源码和三个 Windows 原生作业均通过，坠天信使对话中的天庭路线提示、路线材料、旧天道核心宝藏袋和斩道台均通过注册名称检查，相邻商店购买回归通过。本轮仅记录验收，真实客户端对话及路线交互仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47473995631) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47473995678)
