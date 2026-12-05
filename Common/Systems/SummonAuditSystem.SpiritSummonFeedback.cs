@@ -95,6 +95,19 @@ public partial class SummonAuditSystem
                     check(spirit.CanAct, "native summoned companion can act while its matching buff is active");
                     actor.ClearBuff(item.buffType);
                     check(!spirit.CanAct, "native canceling the buff stops companion actions before the next AI update");
+                    int lifetimeBeforeDismissal = spawned[0].timeLeft;
+                    foreach (var (authority, viewer) in new[] { (NetmodeID.MultiplayerClient, 1), (NetmodeID.Server, Main.maxPlayers) })
+                    {
+                        Main.netMode = authority;
+                        Main.myPlayer = viewer;
+                        spirit.AI();
+                        check(spawned[0].active && !spawned[0].friendly && !spirit.CanAct
+                            && spawned[0].timeLeft == lifetimeBeforeDismissal
+                            && secondShot.active && secondSpirit.CanAct,
+                            "native observer and server keep the dismissed spirit harmless while awaiting engine removal");
+                    }
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = 0;
                     spirit.AI();
                     check(!spawned[0].active && !actor.HasBuff(item.buffType) && item.ModItem.CanUseItem(actor),
                         "native owner AI removes the dismissed companion and allows summoning the same type again");
