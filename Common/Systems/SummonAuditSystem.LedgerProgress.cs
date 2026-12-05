@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader.IO;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Fishing;
@@ -185,7 +186,8 @@ public partial class SummonAuditSystem
                         "native bilingual ledger gives the artificial arena threshold, batch count and actual materials");
                 }
                 DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = false;
-                foreach (var target in targets) {
+                for (int targetIndex = 0; targetIndex < targets.Length; targetIndex++) {
+                    var target = targets[targetIndex];
                     var snapshot = actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
                     string current = SectLedger.GetNextGuidance(actor);
                     int npcType = ModLoader.GetMod("XianXia").Find<ModNPC>(target.Item2).Type;
@@ -197,7 +199,19 @@ public partial class SummonAuditSystem
                             && current.Contains(culture == GameCulture.CultureName.Chinese ? "任意地点" : "anywhere"),
                             "native first-trial guidance offers a material farming biome without suggesting a summon location gate");
                     }
-                    check(snapshot == actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot(),"native localized ledger target remains read-only");
+                    int summonType = items[targetIndex];
+                    Item previous = actor.inventory[0];
+                    var carriedSummon = new Item(summonType);
+                    actor.inventory[0] = carriedSummon;
+                    string carried = SectLedger.GetNextGuidance(actor);
+                    string use = ledger.GetLocalization("Guidance.CarriedSummon").Format(Lang.GetItemNameValue(summonType));
+                    string recipe = SectLedger.RecipeGuidance(summonType, actor).Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
+                    var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, (CultivationBossSummonItem)carriedSummon.ModItem);
+                    check(current.Contains(recipe) && !current.Contains(use) && carried.Contains(use) && !carried.Contains(recipe)
+                        && (failure == null || carried.Contains(failure.ToString()))
+                        && carriedSummon.stack == 1 && snapshot == actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot(),
+                        "native localized ledger replaces the summon crafting recipe with a carried-item hint and retains summon gates");
+                    actor.inventory[0] = previous;
                     DownedBossSystem.DownedBosses.Add(target.Item1);
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;
                 }

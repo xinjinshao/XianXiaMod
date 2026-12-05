@@ -16,6 +16,7 @@ Mods: {
 					PillMaterials: "Materials in your inventory for one {0}: {1}."
 					PillAlternativeMaterials: "Spirit Core recipe materials in your inventory: {0}."
 					CarriedBreakthroughItem: "You already carry {0}. Use it when the breakthrough requirements are met."
+					CarriedSummon: "You already carry {0}. Select it in your hotbar and use it when the summon requirements are met."
 					SpiritVeinWyrm: Hunt enemies in the Shallow Spirit Veins for incense materials. Use Spirit Vein Incense anywhere to summon the {0}.
 					Foundation: Your meridians are open, but your base is loose: refine advancement pills and reach Foundation.
 					GardenWarden: Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden to challenge the {0}.

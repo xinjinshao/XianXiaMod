@@ -299,7 +299,11 @@ public class SectLedger : ModItem
     {
         var summon = ModContent.GetInstance<T>();
         var failure = BossSummonTransactions.PreviewEligibilityFailure(player, summon);
-        return (failure == null ? "" : "\n" + failure) + RecipeGuidance(summon.Type, player);
+        string requirement = failure == null ? "" : "\n" + failure;
+        if (CarriedCount(player, summon.Type, 1) == 0)
+            return requirement + RecipeGuidance(summon.Type, player);
+        return requirement + "\n" + Guidance("CarriedSummon").Format(Lang.GetItemNameValue(summon.Type))
+            + (failure == null ? "" : ArenaRecipeGuidance(summon.Type, player));
     }
 
     internal static string RecipeGuidance(int itemType, Player player = null)
