@@ -11,6 +11,7 @@ namespace XianXia.Common.Systems;
 public class SpiritTideEnemies : GlobalNPC
 {
     internal const int FirstShardWave = 2;
+    internal const int FirstMothWave = 3;
     public override bool InstancePerEntity=>true;
     private bool tideEnemy;
     private uint tideRun;
@@ -18,6 +19,8 @@ public class SpiritTideEnemies : GlobalNPC
     private static int Worm=>ModContent.NPCType<ShatteredJadeWorm>();
     private static int Bat=>ModContent.NPCType<TalismanBat>();
     private static int Shard=>ModContent.NPCType<IronShardSpirit>();
+    private static int Moth=>ModContent.NPCType<MiasmaFlowerMoth>();
+    internal static int FirstReinforcementWave(int type) => type == Shard ? FirstShardWave : type == Moth ? FirstMothWave : 0;
     public override void SetDefaults(NPC npc)
     {
         tideEnemy = false;
@@ -28,13 +31,15 @@ public class SpiritTideEnemies : GlobalNPC
         if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
         if (SpiritTideSystem.Wave >= FirstShardWave) pool[Shard] = SpiritTideSystem.Wave == FirstShardWave ? 0.3f : 0.65f;
+        if (SpiritTideSystem.Wave >= FirstMothWave) pool[Moth] = 0.25f;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
         if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
             ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
-        bool laterWaveShard = npc.type == Shard && SpiritTideSystem.Wave >= FirstShardWave;
-        if (npc.type != Slime && npc.type != Worm && npc.type != Bat && !laterWaveShard) return;
+        int reinforcementWave = FirstReinforcementWave(npc.type);
+        if (npc.type != Slime && npc.type != Worm && npc.type != Bat
+            && (reinforcementWave == 0 || SpiritTideSystem.Wave < reinforcementWave)) return;
         tideEnemy=true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
         npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));

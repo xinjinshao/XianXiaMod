@@ -98,13 +98,24 @@ Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper
  "Wave two announcement sends the new wave and its target.");
 hook.EditSpawnPool(pool, new());
 Check(pool.Count == 4 && pool[shardType] == 0.3f, "Iron Shard Spirits join the second wave at low weight.");
+int mothType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.MiasmaFlowerMoth>();
+var earlyMoth = new NPC { type = mothType };
+var mothHook = new SpiritTideEnemies();
+mothHook.OnSpawn(earlyMoth, new EntitySource_SpawnNPC());
+mothHook.OnKill(earlyMoth);
+Check(!pool.ContainsKey(mothType) && earlyMoth.lifeMax == 40 && SpiritTideSystem.Kills == 0,
+    "Miasma Flower Moths do not participate in wave two.");
 var waveTwoShard = new NPC { type = shardType };
 shardHook.OnSpawn(waveTwoShard, new EntitySource_SpawnNPC());
 shardHook.OnKill(waveTwoShard);
 Check(waveTwoShard.lifeMax == 120 && SpiritTideSystem.Kills == 1, "The second-wave shard is strengthened and counts once.");
 for(int i=1;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
 hook.EditSpawnPool(pool, new());
-Check(pool.Count == 4 && pool[shardType] == 0.65f, "Iron Shard Spirits become more common in the final wave.");
+Check(pool.Count == 5 && pool[shardType] == 0.65f && pool[mothType] == 0.25f,
+    "The final wave introduces low-weight Miasma Flower Moths alongside more Iron Shard Spirits.");
+var finalMoth = new NPC { type = mothType };
+mothHook.OnSpawn(finalMoth, new EntitySource_SpawnNPC());
+Check(finalMoth.lifeMax == 160 && finalMoth.netUpdate, "The final-wave moth receives synchronized combat enhancement.");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {3,24}),
  "Wave three announcement sends the new wave and its target.");
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==0,"Saved wave progress restored");

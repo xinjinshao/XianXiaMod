@@ -5,7 +5,6 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 using XianXia.Content.Items.Materials;
-using XianXia.Content.NPCs.Enemies;
 
 namespace XianXia.Common.Items;
 
@@ -18,10 +17,13 @@ public class MaterialSourceHelp : GlobalItem
         if (sources.Count > 0)
             tooltips.Add(new TooltipLine(Mod,"EnemySourceScope",Language.GetTextValue("Mods.XianXia.MaterialSources.Scope")));
         foreach (var source in sources) tooltips.Add(new TooltipLine(Mod,"EnemySource" + source.NpcType,catalog.Description(source)));
-        int shard = ModContent.NPCType<IronShardSpirit>();
-        if (sources.Any(source => source.NpcType == shard))
-            tooltips.Add(new TooltipLine(Mod, "SpiritTideEnemySource",
-                Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(shard), SpiritTideEnemies.FirstShardWave)));
+        foreach (var source in sources)
+        {
+            int wave = SpiritTideEnemies.FirstReinforcementWave(source.NpcType);
+            if (wave > 0)
+                tooltips.Add(new TooltipLine(Mod, "SpiritTideEnemySource" + source.NpcType,
+                    Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(source.NpcType), wave)));
+        }
         var fishing = catalog.FishingForItem(item.type);
         if (item.type == ModContent.ItemType<LowGradeSpiritStone>())
         {

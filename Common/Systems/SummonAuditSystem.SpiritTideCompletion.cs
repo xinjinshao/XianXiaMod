@@ -124,6 +124,7 @@ public partial class SummonAuditSystem
                 }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 int type = wave >= 2 && before % 4 == 0 ? ModContent.NPCType<IronShardSpirit>() : types[(kill-1)%types.Length];
+                if (wave == 3 && before % 4 == 1) type = ModContent.NPCType<MiasmaFlowerMoth>();
                 var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
                 check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defDamage==npc.damage && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement to current and default damage");
