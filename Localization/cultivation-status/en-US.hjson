@@ -15,6 +15,13 @@
         },
         "Resources": "Realm: {0} | Energy: {1}/{2} | Pressure: {3}",
         "ActiveTrial": "Trial active: {0}s remaining (survival timer)",
+        "ActiveTypedTrial": "{0} active: {1}s remaining (survival timer)",
+        "TrialKinds": {
+          "Minor": "Minor tribulation",
+          "HeartDemon": "Heart demon tribulation",
+          "HeavenTablet": "Heaven tablet tribulation",
+          "DaoSevering": "Dao severing tribulation"
+        },
         "RetryTrial": "Current realm trial unfinished: use a Training Token to retry",
         "NoActiveTrial": "No trial currently active",
         "Weakness": "Tribulation weakness: {0}s remaining",

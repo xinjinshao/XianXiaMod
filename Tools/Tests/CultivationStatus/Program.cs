@@ -11,6 +11,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  var p=new XianXiaPlayer{cultivationStage=CultivationStage.Foundation,spiritualEnergy=12,maxSpiritualEnergy=90,spiritPressure=37,tribulationTimer=61,tribulationWeakness=1};
  var text=CultivationStatusText.Summary(p);Check(text.Contains("12/90")&&text.Contains("37"),"Current resources");
  Check(text.Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial",2),"Rounds partial seconds up");
+ foreach (var kind in Enum.GetValues<XianXiaPlayer.TribulationKind>().Where(kind => kind != XianXiaPlayer.TribulationKind.None)) {
+  p.tribulationKind=kind;
+  string name=Language.GetTextValue($"Mods.XianXia.CultivationStatus.TrialKinds.{kind}");
+  Check(CultivationStatusText.Summary(p).Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTypedTrial",name,2)
+    && p.tribulationKind==kind && p.tribulationTimer==61,"Active trial names the replicated kind and rounds time without mutation");
+ }
+ p.tribulationKind=(XianXiaPlayer.TribulationKind)99;
+ Check(CultivationStatusText.Summary(p).Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial",2),"Unknown trial kind falls back to a generic timer");
  Check(text.Split('\n')[2]==Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness",1),"Weakness rounds up");
  p.tribulationTimer=0;p.tribulationWeakness=-1;Check(CultivationStatusText.Summary(p).Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial")),"Failed trial retry guidance");
  p.Cleared=true;text=CultivationStatusText.Summary(p);Check(text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial")),"Cleared trial idle");

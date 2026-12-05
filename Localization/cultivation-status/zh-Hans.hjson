@@ -15,6 +15,13 @@
         },
         "Resources": "境界：{0} | 灵气：{1}/{2} | 灵压：{3}",
         "ActiveTrial": "天劫进行中：剩余{0}秒（存活倒计时）",
+        "ActiveTypedTrial": "{0}进行中：剩余{1}秒（存活倒计时）",
+        "TrialKinds": {
+          "Minor": "小天劫",
+          "HeartDemon": "心魔劫",
+          "HeavenTablet": "天碑劫",
+          "DaoSevering": "斩道劫"
+        },
         "RetryTrial": "当前境界天劫未完成：使用天劫训练令重试",
         "NoActiveTrial": "当前没有进行中的天劫",
         "Weakness": "天劫虚弱：剩余{0}秒",

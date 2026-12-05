@@ -478,7 +478,8 @@ public partial class SummonAuditSystem
                     && state.cultivationStage == target,
                     "native item hook advances cultivation with the same pill produced at the placed station");
                 if (target == CultivationStage.Foundation)
-                    check(state.tribulationTimer > 0 && SectLedger.GetNextGuidance(actor).Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value),
+                    check(state.tribulationTimer > 0 && SectLedger.GetNextGuidance(actor).Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
+                        && CultivationStatusText.Summary(state).Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.TrialKinds.Minor")),
                         "native Foundation breakthrough immediately changes the ledger to the active tribulation");
                 craftedPill.TurnToAir();
             }

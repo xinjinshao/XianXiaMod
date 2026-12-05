@@ -1,5 +1,5 @@
 namespace XianXia.Common.Players {
- public class XianXiaPlayer { public CultivationStage cultivationStage; public int spiritualEnergy,maxSpiritualEnergy,spiritPressure,tribulationTimer,tribulationWeakness; public bool Cleared,discoveredSpiritualEnergy; public bool CanRetryTribulation()=>CultivationRules.CanRetry(cultivationStage,tribulationTimer,Cleared); }
+ public class XianXiaPlayer { public enum TribulationKind { None, Minor, HeartDemon, HeavenTablet, DaoSevering } public TribulationKind tribulationKind; public CultivationStage cultivationStage; public int spiritualEnergy,maxSpiritualEnergy,spiritPressure,tribulationTimer,tribulationWeakness; public bool Cleared,discoveredSpiritualEnergy; public bool CanRetryTribulation()=>CultivationRules.CanRetry(cultivationStage,tribulationTimer,Cleared); }
 }
 namespace Terraria.Localization {
  public static class Language {

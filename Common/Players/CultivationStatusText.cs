@@ -17,7 +17,14 @@ public static class CultivationStatusText
             StageName(player.cultivationStage), player.spiritualEnergy, player.maxSpiritualEnergy, player.spiritPressure);
         string trial;
         if (player.tribulationTimer > 0)
-            trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", Seconds(player.tribulationTimer));
+        {
+            int seconds = Seconds(player.tribulationTimer);
+            var kind = player.tribulationKind;
+            trial = kind is >= XianXiaPlayer.TribulationKind.Minor and <= XianXiaPlayer.TribulationKind.DaoSevering
+                ? Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTypedTrial",
+                    Language.GetTextValue($"Mods.XianXia.CultivationStatus.TrialKinds.{kind}"), seconds)
+                : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
+        }
         else if (player.CanRetryTribulation())
             trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
         else
