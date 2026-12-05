@@ -295,4 +295,64 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousWorld;
         }
     }
+
+    private static void AuditShimmerArrowReturns(Action<bool, string> check)
+    {
+        int arrow = ModContent.ItemType<global::XianXia.Content.Items.Weapons.CinnabarTalismanArrow>();
+        int paper = ModContent.ItemType<TornTalismanPaper>();
+        int powder = ModContent.ItemType<CinnabarPowder>();
+        int x = Main.maxTilesX / 2, y = 20;
+        var savedTiles = new AuditTileSnapshot[3, 3];
+        for (int row = 0; row < 3; row++)
+        for (int col = 0; col < 3; col++)
+            savedTiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
+
+        var previousItems = (Item[])Main.item.Clone();
+        var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var previousRandom = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1168);
+            for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 3; col++)
+            {
+                Tile tile = Main.tile[x + col, y + row];
+                tile.ClearEverything();
+                tile.LiquidType = LiquidID.Shimmer;
+                tile.LiquidAmount = byte.MaxValue;
+            }
+
+            foreach (int count in new[] { 49, 50, 51, 100 })
+            {
+                for (int slot = 0; slot < Main.item.Length; slot++)
+                    Main.item[slot] = new Item { whoAmI = slot };
+                Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+                Main.item[0] = new Item(arrow, count) {
+                    active = true, whoAmI = 0,
+                    Center = new Microsoft.Xna.Framework.Vector2((x + 1.5f) * 16, (y + 1.5f) * 16),
+                };
+                for (int frame = 0; frame < 12 && Main.item[0].active && Main.item[0].type == arrow; frame++)
+                    Main.item[0].UpdateItem(0);
+
+                var totals = Main.item.Take(Main.maxItems).Where(item => item.active)
+                    .GroupBy(item => item.type).ToDictionary(group => group.Key, group => group.Sum(item => item.stack));
+                int batches = count / 50;
+                check(totals.GetValueOrDefault(arrow) == count % 50
+                    && totals.GetValueOrDefault(ItemID.WoodenArrow) == batches * 50
+                    && totals.GetValueOrDefault(paper) == batches * 2
+                    && totals.GetValueOrDefault(powder) == batches
+                    && totals.Keys.All(type => type == arrow || type == ItemID.WoodenArrow || type == paper || type == powder),
+                    $"native shimmer pool returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}");
+            }
+        }
+        finally
+        {
+            previousItems.CopyTo(Main.item, 0);
+            previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            Main.rand = previousRandom;
+            for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 3; col++)
+                savedTiles[col, row].Restore(Main.tile[x + col, y + row]);
+        }
+    }
 }

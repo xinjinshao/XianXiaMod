@@ -1266,6 +1266,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditClassPathShops(Check);
             AuditMaterialSources(Check);
             AuditShimmerBatchEligibility(Check);
+            AuditShimmerArrowReturns(Check);
             AuditOrdinaryEnemyLoot(Check);
             AuditOrdinaryEnemyFatalLoot(Check);
             AuditEnemySpawnMatrix(Check);
