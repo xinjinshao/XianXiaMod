@@ -163,6 +163,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<HeavenTabletGuard>(), windup: 160);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<ArchivedImmortalSoul>(), windup: 95);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<ThunderPatternHawk>(), windup: 140);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -246,6 +248,38 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is ThunderPatternHawk)
+            {
+                try
+                {
+                    PlaceWall();
+                    enemy.localAI[0] = windup - 1;
+                    Vector2 priorVelocity = enemy.velocity;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0 && enemy.velocity == priorVelocity,
+                        "native stone wall prevents a prepared hawk dive");
+                    RestoreWall();
+
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 0,
+                        "native hawk restarts the full dive windup after the wall is removed");
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == 1 && Math.Abs(enemy.velocity.X - 15f) < 0.001f,
+                        "native hawk dives toward its target on the scheduled frame");
+
+                    PlaceWall();
+                    enemy.netUpdate = false;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0
+                        && Math.Abs(enemy.velocity.X - 4.5f) < 0.001f && enemy.netUpdate,
+                        "native stone wall brakes and synchronizes an active hawk dive");
+                }
+                finally
+                {
+                    RestoreWall();
+                }
+                return;
+            }
             if (enemy.ModNPC is HeavenTabletGuard)
             {
                 Vector2 originalGuardCenter = enemy.Center;
