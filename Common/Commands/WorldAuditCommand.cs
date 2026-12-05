@@ -176,7 +176,8 @@ public class WorldAuditCommand : ModCommand
                 else clear &= !tile.HasTile || (tile.TileType == ModContent.TileType<SingingThunderStoneTile>()
                     && x >= area.X + 24 && x < area.X + 26 && y >= floor - 2);
             }
-            shrineReports.Add(new { area.X,area.Y,area.Width,area.Height,CloudTiles = clouds,PlatformIntact = platform,AirspaceClear = clear,Dry = dry,
+            bool biomeActive = IsBiomeActiveAt<ThunderMarshCloudsBiome>(new Point(area.Center.X, floor - 3));
+            shrineReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CloudTiles = clouds,PlatformIntact = platform,AirspaceClear = clear,Dry = dry,
                 StoneIntact = global::XianXia.Common.Systems.ThunderCloudShrineSystem.StoneIntact(area) });
         }
         var courtReports = new List<object>();
@@ -195,7 +196,8 @@ public class WorldAuditCommand : ModCommand
                     if (x < 2 || x >= area.Width - 2) entrances &= !tile.HasTile;
                 }
             }
-            courtReports.Add(new { area.X,area.Y,area.Width,area.Height,JadeTiles = jade,ShellIntact = shell,InteriorClear = clear,EntrancesOpen = entrances,Dry = dry,
+            bool biomeActive = IsBiomeActiveAt<FallenHeavenPalaceBiome>(new Point(area.Center.X, floor - 3));
+            courtReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,JadeTiles = jade,ShellIntact = shell,InteriorClear = clear,EntrancesOpen = entrances,Dry = dry,
                 TabletIntact = global::XianXia.Common.Systems.FallenHeavenCourtSystem.ObjectIntact(area,false),
                 PillarIntact = global::XianXia.Common.Systems.FallenHeavenCourtSystem.ObjectIntact(area,true) });
         }
@@ -209,7 +211,8 @@ public class WorldAuditCommand : ModCommand
                 if (global::XianXia.Common.Systems.StarAbyssBridgeSystem.IsCrystal(x,y)) geometry &= crystal && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile || (x >= 21 && x < 23 && y >= 13 && y < 15 && tile.TileType == ModContent.TileType<RiftMembraneTile>());
             }
-            bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+            bool biomeActive = IsBiomeActiveAt<StarAbyssRiftBiome>(new Point(area.Center.X, area.Y + 12));
+            bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 MembraneIntact = global::XianXia.Common.Systems.StarAbyssBridgeSystem.MembraneIntact(area) });
         }
         var terraceReports = new List<object>();
@@ -222,7 +225,8 @@ public class WorldAuditCommand : ModCommand
                 if (global::XianXia.Common.Systems.MoonboneTerraceSystem.IsBone(x,y)) geometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile;
             }
-            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BoneTiles = bones,GeometryIntact = geometry,InteriorClear = clear,Dry = dry });
+            bool biomeActive = IsBiomeActiveAt<MoonboneAbyssBiome>(new Point(area.Center.X, area.Y + 12));
+            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry,InteriorClear = clear,Dry = dry });
         }
         var chamberReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ShallowSpiritChamberSystem>().Chambers) {
@@ -237,7 +241,8 @@ public class WorldAuditCommand : ModCommand
                     geometry &= (moss || (ore && seam)) && tile.Slope == 0 && !tile.IsHalfBlock;
                 } else clear &= !tile.HasTile;
             }
-            chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+            bool biomeActive = IsBiomeActiveAt<ShallowSpiritVeinsBiome>(new Point(area.Center.X, area.Y + 9));
+            chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area) });
         }
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Surface = Main.worldSurface, Objects = objects.Values,

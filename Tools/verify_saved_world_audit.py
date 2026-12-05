@@ -73,6 +73,7 @@ def verify_thunder_shrines(report):
     for shrine in shrines:
         assert (shrine["Width"], shrine["Height"], shrine["CloudTiles"]) == (51, 13, 153)
         assert all(shrine.get(flag) is True for flag in ("PlatformIntact", "AirspaceClear", "Dry", "StoneIntact")), shrine
+        assert shrine.get("BiomeActive") is True, f"Biome inactive at shrine: {shrine}"
 
 
 def verify_heaven_courts(report):
@@ -81,6 +82,7 @@ def verify_heaven_courts(report):
     for court in courts:
         assert (court["Width"], court["Height"], court["JadeTiles"]) == (49, 23, 247)
         assert all(court.get(flag) is True for flag in ("ShellIntact", "InteriorClear", "EntrancesOpen", "Dry", "TabletIntact", "PillarIntact")), court
+        assert court.get("BiomeActive") is True, f"Biome inactive at court: {court}"
 
 
 def verify_star_bridges(report):
@@ -89,6 +91,7 @@ def verify_star_bridges(report):
     for bridge in bridges:
         assert (bridge["Width"], bridge["Height"], bridge["CrystalTiles"]) == (45, 27, 252)
         assert all(bridge.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "MembraneIntact")), bridge
+        assert bridge.get("BiomeActive") is True, f"Biome inactive at bridge: {bridge}"
 
 
 def verify_moonbone_terraces(report):
@@ -97,6 +100,7 @@ def verify_moonbone_terraces(report):
     for terrace in terraces:
         assert (terrace["Width"], terrace["Height"], terrace["BoneTiles"]) == (47, 23, 316)
         assert all(terrace.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry")), terrace
+        assert terrace.get("BiomeActive") is True, f"Biome inactive at terrace: {terrace}"
 
 
 def verify_shallow_chambers(report):
@@ -107,6 +111,7 @@ def verify_shallow_chambers(report):
         assert 1 <= chamber["OreTiles"] <= 64 and chamber["OreTiles"] + chamber["MossTiles"] == 119
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
+        assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 
 
 def verify_sect_halls(report):

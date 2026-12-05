@@ -15,6 +15,32 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_generated_landmarks_require_active_biomes(self):
+        import verify_saved_world_audit as world
+        cases = {
+            "ThunderCloudShrines": dict(CloudTiles=153, PlatformIntact=True, AirspaceClear=True, StoneIntact=True),
+            "FallenHeavenCourts": dict(JadeTiles=247, ShellIntact=True, InteriorClear=True,
+                                       EntrancesOpen=True, TabletIntact=True, PillarIntact=True),
+            "StarAbyssBridges": dict(CrystalTiles=252, GeometryIntact=True, InteriorClear=True, MembraneIntact=True),
+            "MoonboneTerraces": dict(BoneTiles=316, GeometryIntact=True, InteriorClear=True),
+            "ShallowSpiritChambers": dict(OreTiles=6, MossTiles=113, ExposedOreTiles=6,
+                                         GeometryIntact=True, InteriorClear=True, OreSeamIntact=True),
+        }
+        for name, geometry in cases.items():
+            _, width, _, height, _ = world.STRUCTURES[name]
+            entry = dict(geometry, X=100, Y=100, Width=width, Height=height, Dry=True, BiomeActive=True)
+            report = dict.fromkeys(world.STRUCTURES, [])
+            report.update(Width=4200, Height=1200)
+            report[name] = [entry]
+            with self.subTest(structure=name):
+                self.assertEqual(world.verify_all_structures(report)[name], 1)
+                del entry["BiomeActive"]
+                with self.assertRaisesRegex(AssertionError, "Biome inactive"):
+                    world.verify_all_structures(report)
+                entry["BiomeActive"] = False
+                with self.assertRaisesRegex(AssertionError, "Biome inactive"):
+                    world.verify_all_structures(report)
+
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
