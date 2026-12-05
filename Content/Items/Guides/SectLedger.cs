@@ -134,10 +134,12 @@ public class SectLedger : ModItem
         if (CarriedCount(player, pill, 1) > 0)
             return "\n" + Guidance("CarriedBreakthroughItem").Format(name);
 
-        int station = target == CultivationStage.QiCondensation
-            ? ModContent.ItemType<EarthClayFurnace>()
-            : ModContent.ItemType<AlchemyCauldron>();
-        string stationPreparation = CarriedCount(player, station, 1) > 0
+        var (station, stationTile) = target == CultivationStage.QiCondensation
+            ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
+            : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
+        string stationPreparation = player.adjTile[stationTile]
+            ? "\n" + Guidance("NearbyAlchemyStation").Format(Lang.GetItemNameValue(station))
+            : CarriedCount(player, station, 1) > 0
             ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
             : FormatRecipe(station, out _);
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();

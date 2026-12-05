@@ -327,10 +327,21 @@ public partial class SummonAuditSystem
             check(carriedStation == mouseSlotPreparation.Replace(recipe, place, StringComparison.Ordinal)
                 && actor.inventory[5] == stationItem && stationItem.stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native carried station changes only the station preparation hint");
+            string nearby = ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(Lang.GetItemNameValue(station));
+            int stationTile = stationItem.createTile;
+            actor.adjTile[stationTile] = true;
+            check(SectLedger.GetPreparation(actor) == mouseSlotPreparation.Replace(recipe, nearby, StringComparison.Ordinal)
+                && actor.adjTile[stationTile] && actor.inventory[5] == stationItem && state.CaptureSnapshot() == snapshot,
+                "native crafting adjacency takes priority over a carried station and preserves material guidance");
             actor.inventory[6] = new Item(breakthroughPill);
-            check(!SectLedger.GetPreparation(actor).Contains(place), "native carried pill takes priority over the station hint");
+            string carriedPill = SectLedger.GetPreparation(actor);
+            check(!carriedPill.Contains(place) && !carriedPill.Contains(nearby),
+                "native carried pill takes priority over both station hints");
             actor.inventory[5] = new Item();
             actor.inventory[6] = new Item();
+            actor.adjTile[stationTile] = false;
+            check(SectLedger.GetPreparation(actor) == mouseSlotPreparation,
+                "native crafting recipe returns when the player leaves the station");
         }
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         string stoneName = Lang.GetItemNameValue(stone);
