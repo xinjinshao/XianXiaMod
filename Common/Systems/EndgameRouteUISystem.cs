@@ -16,7 +16,7 @@ public class EndgameRouteUISystem : ModSystem
     public void Open(int slot)
     {
         if (Main.dedServ || userInterface == null || Main.gameMenu) return;
-        if (!state.SelectMaterial(slot)) return;
+        if (!state.SelectMaterial(slot, IsOpen)) return;
         CultivationPanelFocus.CloseOtherMaterialPanel(openingRoutePanel: true);
         userInterface.SetState(state); Main.playerInventory = true;
     }

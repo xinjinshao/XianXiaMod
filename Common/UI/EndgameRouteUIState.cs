@@ -45,9 +45,11 @@ public class EndgameRouteUIState : UIState
         return item != null && item.type == ModContent.ItemType<RouteMaterial>() && item.stack > 0;
     }
 
-    public bool SelectMaterial(int inventorySlot)
+    public bool SelectMaterial(int inventorySlot, bool panelAlreadyOpen = false)
     {
         if (!HasSelectedMaterial(Main.LocalPlayer,inventorySlot)) return false;
+        if (panelAlreadyOpen && slot == inventorySlot && ReferenceEquals(Main.LocalPlayer.inventory[inventorySlot], selectedItem))
+            return false;
         slot = inventorySlot; selectedItem = Main.LocalPlayer.inventory[slot]; selected = DownedBossSystem.EndgameRoute.None;
         displayedWorldRoute = DownedBossSystem.EndgameRoute.None;
         requirementRefreshTimer = 0;

@@ -88,6 +88,11 @@ public partial class SummonAuditSystem
                     typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                     check((int)waiting.GetValue(ui)! > 0 && output.Sent.Count == 1,
                         "native client does not submit another route confirmation while waiting");
+                    int remainingWait = (int)waiting.GetValue(ui)!;
+                    check(!ui.SelectMaterial(0, panelAlreadyOpen: true) && (int)waiting.GetValue(ui)! == remainingWait
+                        && (uint)typeof(EndgameRouteUIState).GetField("confirmationId", flags)!.GetValue(ui)! == BitConverter.ToUInt32(payload, 7)
+                        && ReferenceEquals(actor.inventory[0], item) && output.Sent.Count == 1,
+                        "native repeated use of the same held material leaves the open preview and pending request intact");
                     var feedback = typeof(EndgameRouteUIState).GetField("confirmationFeedback",flags)!;
                     var reveal = typeof(EndgameRouteUIState).GetField("revealRequirement",flags)!;
                     reveal.SetValue(ui,false);
