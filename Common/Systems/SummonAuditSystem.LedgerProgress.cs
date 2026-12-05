@@ -102,6 +102,29 @@ public partial class SummonAuditSystem
             actor.inventory[5].stack = 4;
             check(!SectLedger.RecipeGuidance(starSummon, actor).Contains(starEnemy) && actor.inventory[5].stack == 4,
                 "native star ledger hides the source at the crystal requirement");
+            var lateSources = new[]
+            {
+                (ModContent.ItemType<SummonHeavenTabletRubbing>(), ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>(),
+                    ModContent.ItemType<Content.Items.Materials.HeavenDaoFragment>(), ModContent.ItemType<Content.Items.Materials.HeavenTabletRubbing>(),
+                    ModContent.NPCType<Content.NPCs.Enemies.CelestialPuppet>()),
+                (ModContent.ItemType<SummonMoonboneRitualTalisman>(), ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>(),
+                    ModContent.ItemType<Content.Items.Materials.Moonbone>(), ModContent.ItemType<Content.Items.Materials.MoonboneRitualTalisman>(),
+                    ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()),
+            };
+            foreach (var (firstSummon, secondSummon, rawMaterial, component, enemy) in lateSources)
+            {
+                string enemyName = Lang.GetNPCNameValue(enemy);
+                actor.inventory[5] = new Item(rawMaterial, 3);
+                check(SectLedger.RecipeGuidance(firstSummon, actor).Contains(enemyName)
+                    && SectLedger.RecipeGuidance(secondSummon, actor).Contains(enemyName) && actor.inventory[5].stack == 3,
+                    "native late summon pair identifies the shared material source when one is missing");
+                actor.inventory[5].stack = 4;
+                check(!SectLedger.RecipeGuidance(firstSummon, actor).Contains(enemyName) && actor.inventory[5].stack == 4,
+                    "native late summon ledger hides the source once the raw requirement is met");
+                actor.inventory[5] = new Item(component);
+                check(!SectLedger.RecipeGuidance(secondSummon, actor).Contains(enemyName) && actor.inventory[5].stack == 1,
+                    "native late summon ledger hides the raw source when the component is carried");
+            }
             int trialToken = ModContent.ItemType<Content.Items.Materials.SectTrialToken>();
             int swordSummonType = ModContent.ItemType<SummonSectTrialToken>();
             int archiveSellerType = ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>();

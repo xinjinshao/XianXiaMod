@@ -383,6 +383,12 @@ public class SectLedger : ModItem
                 else if (group.Key == ModContent.ItemType<StarEclipseCrystal>())
                     result += "\n" + Guidance("StarCrystalSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.StarEclipsedCultivator>()));
+                else if (group.Key == ModContent.ItemType<HeavenDaoFragment>())
+                    result += "\n" + Guidance("HeavenFragmentSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.CelestialPuppet>()));
+                else if (group.Key == ModContent.ItemType<Moonbone>())
+                    result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()));
             }
             int trialToken = ModContent.ItemType<SectTrialToken>();
             if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)
