@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1131轮核验 R21。第1130轮源码检查和三个 Windows 原生作业全部通过。小世界四份实际报告一致：小器灵一次消耗10法力，独立 AI 与伤害测量600帧后仍有一只，累计直击228、22.80 DPS。夹具推进位置及局部免疫，此数值适用于固定靶的独立 AI 与命中结算；完整投射物更新提前终止、实战表现和灾厄环境仍待检查。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47570131757) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47570131806)
+
 第1130轮推进 R21。第1129轮原生测试在三帧续期下仍于第1帧失去小器灵，故撤回玩法续期及对应预期修改。固定靶增加单独的器灵寻敌和直击测量：逐帧执行原生 AI 与 Damage，夹具推进位置及局部命中免疫，报告标出与普通弹体完整 Update 的区别。保留600帧伤害窗口及原生法力检查，不将该测量算作完整寿命验证。内容校验、61项工具测试和差异检查通过；固定靶回归待 Windows CI，完整 Update 在夹具中提前终止的原因仍待诊断。[第1129轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47569932416)
 
 第1129轮推进 R16/R21。第1128轮原生日志定位小器灵在第1帧耗尽寿命，此时主人仍存活并有增益。将小器灵及继承它的五种契约在有效增益下的续期由2增加至3帧，同步更新六类器灵续期、延迟增益及原生600帧持续伤害断言。内容校验、61项工具测试和差异检查通过；本机未找到 dotnet，编译型器灵测试和实际续期结果待 Windows CI。此次改动的效果待原生验证。[第1128轮 Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47569656108)
