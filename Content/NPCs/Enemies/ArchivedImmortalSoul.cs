@@ -86,7 +86,8 @@ public partial class ArchivedImmortalSoul : ModNPC
     {
         if (!NPC.active || Main.netMode == NetmodeID.MultiplayerClient) return;
         if (!SynchronizeSummonTarget()) return;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             ResetHistory();
             return;

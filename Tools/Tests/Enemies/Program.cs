@@ -280,6 +280,18 @@ Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.rand.Value=0.5f;Mai
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(0,0);Main.player[1].active=true;Main.player[1].dead=false;var soul=new ArchivedImmortalSoul();soul.SetDefaults();projectiles=Projectile.Spawns;for(int i=0;i<94;i++)soul.PostAI();Check(Projectile.Spawns==projectiles,"Soul waits 95 ticks");soul.PostAI();Check(Projectile.Spawns==projectiles+1,"Valid world-zero position is not mistaken for missing history");
 soul.NPC.target=1;soul.PostAI();var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;var countField=typeof(ArchivedImmortalSoul).GetField("positionCount",flags);var indexField=typeof(ArchivedImmortalSoul).GetField("positionIndex",flags);Check((int)countField.GetValue(soul)==1&&soul.NPC.localAI[0]==1,"Changing target resets all history and attack wait");
+projectiles = Projectile.Spawns;
+for (int frame = 1; frame < 94; frame++) soul.PostAI();
+Check(soul.NPC.localAI[0] == 94 && Projectile.Spawns == projectiles, "Archive soul completes 94 visible tracking frames before firing.");
+Collision.LineBlocked = true;
+soul.PostAI();
+Check(soul.NPC.localAI[0] == 0 && (int)countField.GetValue(soul) == 0 && Projectile.Spawns == projectiles,
+    "An obstruction clears both the prepared archive shot and its recorded target path.");
+Collision.LineBlocked = false;
+for (int frame = 0; frame < 94; frame++) soul.PostAI();
+Check(soul.NPC.localAI[0] == 94 && Projectile.Spawns == projectiles, "Restoring sight requires a full new archive windup.");
+soul.PostAI();
+Check(Projectile.Spawns == projectiles + 1 && soul.NPC.localAI[0] == 0, "The archive soul fires on frame 95 after restoring sight.");
 for(int i=0;i<10000;i++)soul.PostAI();Check((int)indexField.GetValue(soul)>=0&&(int)indexField.GetValue(soul)<20&&(int)countField.GetValue(soul)==20,"Ring index remains bounded under prolonged update");
 Main.player[0].dead=true;Main.player[1].dead=true;soul.PostAI();Check((int)countField.GetValue(soul)==0&&soul.NPC.localAI[0]==0,"Losing all targets clears samples");
 Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=false;projectiles=Projectile.Spawns;for(int i=0;i<100;i++)soul.PostAI();Check((int)countField.GetValue(soul)==0&&Projectile.Spawns==projectiles,"Client never records or fires trajectory attack");

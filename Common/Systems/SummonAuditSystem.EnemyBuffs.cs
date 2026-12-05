@@ -161,6 +161,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<MoonboneCultivator>(), windup: 70);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<HeavenTabletGuard>(), windup: 160);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<ArchivedImmortalSoul>(), windup: 95);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -319,9 +321,10 @@ public partial class SummonAuditSystem
                 "native restored sight still requires the complete subsequent shot windup");
             enemy.ModNPC.PostAI();
             Projectile[] bolts = NewBolts();
-            check(bolts.Length == 1 && bolts[0].hostile && bolts[0].velocity.X > 0 && enemy.localAI[0] == 0
+            check(bolts.Length == 1 && bolts[0].hostile && enemy.localAI[0] == 0
+                && (enemy.ModNPC is ArchivedImmortalSoul ? bolts[0].velocity.Y > 0 : bolts[0].velocity.X > 0)
                 && (!attacksWithDash || System.Math.Abs(enemy.velocity.X - 12f) < 0.001f),
-                "native cleared wall allows exactly one hostile bolt aimed toward the player on the firing frame");
+                "native cleared wall allows exactly one hostile bolt with the expected direction on the firing frame");
         }
         finally
         {
