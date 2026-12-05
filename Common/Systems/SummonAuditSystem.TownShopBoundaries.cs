@@ -57,7 +57,19 @@ public partial class SummonAuditSystem
                         shop.FillShop(filled, npc);
                         Item[] stock = Enumerable.Range(0, 40).Select(_ => new Item()).ToArray();
                         filled.CopyTo(stock, 0);
+                        var registeredOffers = stock.Select(entry => (
+                            Type: entry?.type ?? 0, Value: entry?.value, CustomPrice: entry?.shopCustomPrice,
+                            Currency: entry?.shopSpecialCurrency, Stack: entry?.stack)).ToArray();
                         NPCLoader.ModifyActiveShop(npc, "Shop", stock);
+                        for (int index = 0; index < stock.Length; index++)
+                        {
+                            Item offer = stock[index];
+                            if (offer == null || offer.IsAir)
+                                continue;
+                            check(registeredOffers[index] == (offer.type, (int?)offer.value, offer.shopCustomPrice,
+                                (int?)offer.shopSpecialCurrency, (int?)offer.stack),
+                                $"native active shop preserves registered offer type, value, currency and quantity: {rule.Seller}/{scenario.Name}/{peer}/{index}");
+                        }
                         return stock;
                     }
 
