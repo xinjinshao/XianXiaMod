@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第1060轮核验 R12。第1059轮源码检查和三个 Windows 原生作业全部通过。七种地面敌怪的21项断言验证注册的 Fighter/Zombie 配置、重力与地形碰撞开关，以及从左右靠近实体石墙与穿过墙上方空通道时的原生水平位移裁剪。既有多人刷怪矩阵和目标切换回归通过。本轮仅记录验收，连续追击寻路、客户端联机、自然刷怪密度和实战资源产量仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47546610658) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47546610637)
+
 第1059轮推进 R12。专服审计从注册类型加载七种地面普通敌怪的实际尺寸和移动配置，检查 Fighter/Zombie 默认 AI、重力和地形碰撞开关，并用原生 TileCollision 验证从左右接近实体石墙时截断水平移动、经过墙上方的空通道时保持速度。使用五结构快照恢复测试地块。影响范围仅为专服审计；内容校验、57项工具测试及差异检查通过。新增21项断言、既有多人刷怪矩阵与目标切换回归待 Windows CI。连续 AI 寻路、真实客户端联机及自然刷怪和产量仍待验收。
 
 第1058轮核验 R12。第1057轮源码检查和三个 Windows 原生作业均通过。两个模拟专服玩家分别通过八种生态、16组世界进度和十七种普通敌怪的刷怪权重矩阵，共4352项断言，相邻注册掉落审计通过。本轮仅补记验证结果，真实客户端联机、寻路、自然刷怪密度和实战资源产量仍待验收。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47545888798) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47545889503)
