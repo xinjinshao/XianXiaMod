@@ -176,6 +176,8 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<IronShardSpirit>(), windup: 75);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<ShatteredJadeWorm>(), windup: 120);
+            AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
+                ModContent.NPCType<ObsessedSwordCultivator>(), windup: 120);
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
@@ -242,7 +244,8 @@ public partial class SummonAuditSystem
             .Where(projectile => projectile.active && projectile.type == boltType).ToHashSet();
         Projectile[] NewBolts() => Main.projectile.Take(Main.maxProjectiles)
             .Where(projectile => projectile.active && projectile.type == boltType && !oldBolts.Contains(projectile)).ToArray();
-        int wallX = (int)(enemy.Center.X + 80) / 16, wallY = (int)enemy.Center.Y / 16 - 3;
+        int wallOffset = enemy.ModNPC is ObsessedSwordCultivator ? 48 : 80;
+        int wallX = (int)(enemy.Center.X + wallOffset) / 16, wallY = (int)enemy.Center.Y / 16 - 3;
         var wall = new AuditTileSnapshot[7];
         for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
         void PlaceWall()
@@ -261,6 +264,40 @@ public partial class SummonAuditSystem
         }
         try
         {
+            if (enemy.ModNPC is ObsessedSwordCultivator sword)
+            {
+                actor.Center = enemy.Center + new Vector2(80, 0);
+                var hit = new Projectile { owner = actor.whoAmI };
+                sword.OnHitByProjectile(hit, default, 1);
+                check(enemy.localAI[1] == 1, "native visible projectile owner arms the sword counter");
+                try
+                {
+                    PlaceWall();
+                    enemy.localAI[0] = windup - 1;
+                    enemy.justHit = true;
+                    Vector2 priorVelocity = enemy.velocity;
+                    sword.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0 && enemy.localAI[2] == 0
+                        && enemy.velocity == priorVelocity && enemy.damage == enemy.defDamage,
+                        "native stone wall cancels the prepared sword counter even on a hit frame");
+                    sword.OnHitByProjectile(hit, default, 1);
+                    check(enemy.localAI[1] == 0, "native obstructed projectile owner cannot rearm the sword counter");
+                }
+                finally
+                {
+                    enemy.justHit = false;
+                    RestoreWall();
+                }
+                for (int frame = 0; frame < windup - 1; frame++) sword.PostAI();
+                check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 0 && enemy.localAI[2] == 0,
+                    "native sword windup restarts without the cancelled counter");
+                sword.OnHitByProjectile(hit, default, 1);
+                sword.PostAI();
+                check(enemy.localAI[0] == 0 && enemy.localAI[2] == 30 && Math.Abs(enemy.velocity.X - 12f) < 0.001f
+                    && enemy.damage == (int)(enemy.defDamage * 1.3f),
+                    "native sword counter fires on frame 120 after a new visible hit");
+                return;
+            }
             if (enemy.ModNPC is ShatteredJadeWorm worm)
             {
                 using var packet = new MemoryStream();
