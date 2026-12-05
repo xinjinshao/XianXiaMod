@@ -366,8 +366,21 @@ public class SectLedger : ModItem
                 int required = group.Sum(ingredient => ingredient.stack);
                 return $"{Lang.GetItemNameValue(group.Key)} {CarriedCount(player, group.Key, required)}/{required}";
             }
-            string progress = string.Join(", ", materials.GroupBy(ingredient => ingredient.type).Select(IngredientCount));
+            var requirements = materials.GroupBy(ingredient => ingredient.type).ToArray();
+            string progress = string.Join(", ", requirements.Select(IngredientCount));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
+            foreach (var group in requirements)
+            {
+                int required = group.Sum(ingredient => ingredient.stack);
+                if (CarriedCount(player, group.Key, required) == required) continue;
+                if (group.Key == ModContent.ItemType<GreenwoodRoot>())
+                    result += "\n" + Guidance("GreenwoodRootSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.HerbGardenVineSpirit>()));
+                else if (group.Key == ModContent.ItemType<FurnaceSlagIron>())
+                    result += "\n" + Guidance("FurnaceSlagSource").Format(Lang.GetItemNameValue(group.Key),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.FurnaceAshGolem>()),
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.IronShardSpirit>()));
+            }
             int trialToken = ModContent.ItemType<SectTrialToken>();
             if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)
             {

@@ -57,16 +57,23 @@ public partial class SummonAuditSystem
             actor.inventory[0] = new Item(gardenStone, 10);
             actor.inventory[1] = new Item(gardenRoot, 2);
             string withoutKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            string vineName = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.HerbGardenVineSpirit>());
             check(withoutKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/13")
-                && withoutKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4"),
-                "native garden ledger combines both recipes' stone costs when the key is missing");
+                && withoutKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4") && withoutKey.Contains(vineName),
+                "native garden ledger combines both recipes and identifies the enemy that drops missing roots");
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
             check(withKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/10")
                 && withKey.Contains(Lang.GetItemNameValue(gardenKey) + " 1/1")
-                && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4")
+                && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4") && !withKey.Contains(vineName)
                 && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
                 "native garden ledger counts only the remaining craft once the key is carried");
+            int furnaceSummon = ModContent.ItemType<SummonOldFurnaceEmber>();
+            string ashName = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.FurnaceAshGolem>());
+            check(SectLedger.RecipeGuidance(furnaceSummon, actor).Contains(ashName), "native furnace ledger names a source for missing slag iron");
+            actor.inventory[4] = new Item(ModContent.ItemType<Content.Items.Materials.FurnaceSlagIron>(), 4);
+            check(!SectLedger.RecipeGuidance(furnaceSummon, actor).Contains(ashName) && actor.inventory[4].stack == 4,
+                "native furnace ledger hides the source once enough slag iron is carried without consuming it");
             var remainingSummons = new[]
             {
                 (ModContent.ItemType<SummonOldFurnaceEmber>(), 16),
