@@ -44,7 +44,24 @@ public partial class SummonAuditSystem
             }
             actor.ResetEffects(); actor.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>()); actor.UpdateEquips(0);
             check(actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && actor.buffImmune[BuffID.Electrified],"native actual cloud bottle equipment enables cloud jump and electrified immunity");
-            actor.armor[3] = new Item(); actor.ResetEffects(); actor.buffImmune[BuffID.Electrified] = false; typeof(ExtraJumpLoader).GetMethod("ResetEnableFlags",System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!.Invoke(null,new object[] { actor }); actor.UpdateEquips(0);
+            var resetJumpFlags = typeof(ExtraJumpLoader).GetMethod("ResetEnableFlags",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!;
+            void RefreshAccessories() {
+                actor.ResetEffects();
+                actor.buffImmune[BuffID.Electrified] = false;
+                resetJumpFlags.Invoke(null, new object[] { actor });
+                actor.UpdateEquips(0);
+            }
+            actor.armor[4] = new Item(ItemID.CloudinaBottle);
+            RefreshAccessories();
+            check(actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && actor.buffImmune[BuffID.Electrified],
+                "native vanilla and tribulation bottles share the cloud jump while retaining tribulation immunity");
+            actor.armor[3] = new Item();
+            RefreshAccessories();
+            check(actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && !actor.buffImmune[BuffID.Electrified],
+                "native removing tribulation bottle preserves vanilla cloud jump but clears electrified immunity");
+            actor.armor[4] = new Item();
+            RefreshAccessories();
             check(!actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && !actor.buffImmune[BuffID.Electrified],"native unequipped cloud bottle does not regrant jump or immunity after prepared frame resets");
             foreach (int type in new[] { ModContent.ItemType<GardenWardenMask>(),ModContent.ItemType<InspectorMask>() }) {
                 var item = new Item(type); actor.ApplyEquipVanity(item);
