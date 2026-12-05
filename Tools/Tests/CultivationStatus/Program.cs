@@ -42,10 +42,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
  string discovery = CultivationStatusText.Summary(beginner).Split('\n')[3];
- Check(discovery == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",30,80)
+ string earlyCrate = Language.NpcPrefix + "SpiritVeinFishingCrate";
+ Check(discovery == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",30,80,earlyCrate)
   && discovery.Contains(culture == "zh-Hans" ? "至少80块" : "at least 80"),"Undiscovered novice sees independent recipe and biome threshold quantities");
+ Check(discovery.Contains(earlyCrate) && discovery.Contains(culture == "zh-Hans" ? "钓取" : "fish for")
+  && !discovery.Contains("{2}"),"Both discovery languages name the fishing crate and how to obtain it.");
  beginner.discoveredSpiritualEnergy=true;
  Check(CultivationStatusText.Summary(beginner).EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound",CultivationStatusText.StageName(CultivationStage.QiAwakening),3,2)),"Discovered novice sees localized awakening action and realm");
+ Check(!CultivationStatusText.Summary(beginner).Contains(earlyCrate),"Once energy is discovered the starter source prompt gives way to the talisman recipe.");
  Check(beginner.cultivationStage==CultivationStage.None&&beginner.spiritualEnergy==0&&beginner.spiritPressure==0&&beginner.discoveredSpiritualEnergy,"Reading discovery guidance grants no progression or resources");
  foreach(CultivationStage advanced in Enum.GetValues<CultivationStage>().Where(stage=>stage!=CultivationStage.None)) {
   beginner.cultivationStage=advanced;Check(CultivationStatusText.Summary(beginner).Split('\n').Length==3,"Starter guidance disappears in advanced realms");

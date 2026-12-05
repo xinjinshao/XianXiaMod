@@ -30,7 +30,7 @@ public static class CultivationStatusText
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost)
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
-                    SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles));
+                    SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinFishingCrate")));
         return summary;
     }
 

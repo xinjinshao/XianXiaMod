@@ -89,7 +89,8 @@ public partial class SummonAuditSystem
                 string expectedHint = authority
                     ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", CultivationStatusText.StageName(CultivationStage.QiAwakening),
                         global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost, global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost)
-                    : Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek", 40, 40);
+                    : Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek", 40, 40,
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()));
                 check(summary.EndsWith(expectedHint) && state.CaptureSnapshot() == after,
                     "native starter status follows replicated discovery state and remains read-only");
                 check(after == (before with { Discovered = authority, Revision = before.Revision + (authority ? 1u : 0u) }),

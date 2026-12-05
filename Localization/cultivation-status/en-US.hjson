@@ -19,7 +19,7 @@
         "NoActiveTrial": "No trial currently active",
         "Weakness": "Tribulation weakness: {0}s remaining",
         "DragHint": "Hold Shift and drag with the left mouse button for this world session. Save a position through client settings.",
-        "DiscoverySeek": "Find and carry a Low-Grade Spirit Stone to discover energy (spirit-vein enemies or some new-world underground gold chests). At a Work Bench, {0} Stone Blocks and 1 Fallen Star make {0} Spirit Vein Moss Bricks. Place at least {1} nearby and defeat the spirit-vein enemies that spawn.",
+        "DiscoverySeek": "Find and carry a Low-Grade Spirit Stone to discover energy. Try spirit-vein enemies, an underground Gold Chest in a world created with XianXia world generation enabled, or fish for {2} in Shallow Spirit Vein waters. At a Work Bench, {0} Stone Blocks and 1 Fallen Star make {0} Spirit Vein Moss Bricks. Place at least {1} nearby to create a spirit-vein habitat.",
         "DiscoveryFound": "Energy discovered. Craft and use a Qi-Drawing Talisman for {0} (Work Bench: {1} Low-Grade Spirit Stones + {2} Spirit Gel)."
       }
     }
