@@ -16,6 +16,7 @@ public partial class MoonboneImmortal
     private bool MoonPhaseTwo => NPC.life < (int)(NPC.lifeMax * 0.7f);
     private bool MoonFinalPhase => NPC.life < (int)(NPC.lifeMax * 0.35f);
     public const int RingWarningTicks = 45, RingRecoveryTicks = 30;
+    private int LockedRingSpokes => NPC.ai[2] switch { 105f => 12, 165f => 8, _ => 6 };
     private bool ValidRingState() => float.IsFinite(NPC.ai[1]) && NPC.ai[1] >= 0f && NPC.ai[1] <= RingWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1])
         && float.IsFinite(NPC.ai[2]) && NPC.ai[2] >= -RingRecoveryTicks && NPC.ai[2] <= 270f
@@ -58,25 +59,28 @@ public partial class MoonboneImmortal
         }
         if (NPC.ai[1] == 0f && Main.netMode != NetmodeID.MultiplayerClient) {
             ringTarget = NPC.target; ringPlayer = target;
+            // Keep the starting interval in the synced cooldown slot until release.
+            NPC.ai[2] = interval - RingWarningTicks;
             NPC.ai[1] = RingWarningTicks;
             NPC.ai[3] = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;
         }
         NPC.rotation = NPC.ai[3];
-        NPC.velocity *= 0.9f;
+        NPC.velocity = Vector2.Zero;
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         if (--NPC.ai[1] > 0f) return true;
-        SpawnMoonRing(target, phaseTwo, finalPhase);
+        SpawnMoonRing(target);
         NPC.ai[2] = -RingRecoveryTicks;
         NPC.netUpdate = true;
         return true;
     }
-    private void SpawnMoonRing(Player target, bool phaseTwo, bool finalPhase)
+    private void SpawnMoonRing(Player target)
     {
+        int spokes = LockedRingSpokes;
+        bool phaseTwo = spokes >= 8, finalPhase = spokes == 12;
         int ringDmg = Math.Max(18, NPC.damage / 4);
         if (phaseTwo) SpawnMoonAdds();
 
-        int spokes = finalPhase ? 12 : phaseTwo ? 8 : 6;
         // Leave the locked direction empty; adjacent spokes bound the escape opening.
         for (int i = 1; i < spokes; i++) {
             Vector2 velocity = new Vector2(1f, 0f).RotatedBy(MathHelper.TwoPi * i / spokes + NPC.ai[3]) * (finalPhase ? 8f : 6f);
@@ -96,7 +100,7 @@ public partial class MoonboneImmortal
     {
         if (Main.dedServ || !ValidRingState() || NPC.ai[1] <= 0f
             || !float.IsFinite(NPC.Center.X) || !float.IsFinite(NPC.Center.Y)) return true;
-        int spokes = MoonFinalPhase ? 12 : MoonPhaseTwo ? 8 : 6;
+        int spokes = LockedRingSpokes;
         foreach (float sign in new[] { -1f, 1f }) {
             float angle = NPC.ai[3] + sign * MathHelper.TwoPi / (2 * spokes);
             spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos, null, Color.LightGreen * 0.7f,
