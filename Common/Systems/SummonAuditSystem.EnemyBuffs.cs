@@ -252,7 +252,8 @@ public partial class SummonAuditSystem
             {
                 try
                 {
-                    PlaceWall();
+                    AuditEnemyWarningPackets(check, actor, enemy, output, windup: 109, warningFrames: 30,
+                        interrupt: PlaceWall);
                     enemy.localAI[0] = windup - 1;
                     Vector2 priorVelocity = enemy.velocity;
                     enemy.ModNPC.PostAI();

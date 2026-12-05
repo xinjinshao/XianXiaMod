@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -17,6 +18,10 @@ namespace XianXia.Content.NPCs.Enemies;
 public class ThunderPatternHawk : ModNPC
 
 {
+    private const int DiveInterval = 140;
+    private const int WarningDuration = 30;
+    private int diveWarning;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -83,7 +88,12 @@ public class ThunderPatternHawk : ModNPC
     {
         if (!Main.dedServ && NPC.velocity.LengthSquared() > 80f)
             Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, -NPC.velocity.X * 0.1f, -NPC.velocity.Y * 0.1f);
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawDiveWarning();
+            if (diveWarning > 0) diveWarning--;
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
@@ -93,10 +103,20 @@ public class ThunderPatternHawk : ModNPC
                 NPC.netUpdate = true;
             }
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            SetDiveWarning(0);
             return;
         }
         bool diving = NPC.localAI[1] > 0f;
-        if (++NPC.localAI[0] < (diving ? 30f : 140f)) return;
+        if (++NPC.localAI[0] < (diving ? 30 : DiveInterval))
+        {
+            if (!diving)
+            {
+                int remaining = DiveInterval - (int)NPC.localAI[0];
+                SetDiveWarning(remaining <= WarningDuration ? remaining : 0);
+                DrawDiveWarning();
+            }
+            return;
+        }
         NPC.localAI[0] = 0f;
         if (diving)
         {
@@ -105,10 +125,31 @@ public class ThunderPatternHawk : ModNPC
         }
         else
         {
+            SetDiveWarning(0);
             NPC.localAI[1] = 1f;
             NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 15f;
         }
         NPC.netUpdate = true;
+    }
+
+    private void SetDiveWarning(int remaining)
+    {
+        if ((remaining > 0) != (diveWarning > 0)) NPC.netUpdate = true;
+        diveWarning = remaining;
+    }
+
+    private void DrawDiveWarning()
+    {
+        if (!Main.dedServ && diveWarning > 0 && diveWarning % 5 == 0)
+            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+    }
+
+    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)diveWarning);
+
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        byte remaining = reader.ReadByte();
+        if (remaining <= WarningDuration) diveWarning = remaining;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

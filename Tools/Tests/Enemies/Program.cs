@@ -97,7 +97,44 @@ hawk.PostAI();
 Check(hawk.NPC.localAI[0] == 0 && hawk.NPC.localAI[1] == 0 && hawk.NPC.velocity.X == 0 && !hawk.NPC.netUpdate,
     "A wall prevents a prepared hawk dive and resets its windup.");
 Collision.LineBlocked = false;
-for(int i=0;i<139;i++)hawk.PostAI();Check(hawk.NPC.localAI[1]==0&&!hawk.NPC.netUpdate,"Hawk waits full windup interval");hawk.PostAI();Check(hawk.NPC.velocity.X==15&&hawk.NPC.localAI[1]==1&&hawk.NPC.netUpdate,"Server starts aimed dive");
+var hawkObserver = new ThunderPatternHawk();
+byte CopyHawkWarning()
+{
+    using var stream = new MemoryStream();
+    hawk.SendExtraAI(new BinaryWriter(stream));
+    stream.Position = 0;
+    hawkObserver.ReceiveExtraAI(new BinaryReader(stream));
+    return stream.ToArray()[0];
+}
+for (int frame = 0; frame < 109; frame++) hawk.PostAI();
+Check(CopyHawkWarning() == 0 && !hawk.NPC.netUpdate, "Hawk does not warn before the final 30 frames.");
+hawk.PostAI();
+Check(CopyHawkWarning() == 30 && hawk.NPC.netUpdate, "Hawk starts a synchronized 30-frame warning.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+hawkObserver.PostAI();
+Check(Dust.Calls == dust + 1 && hawkObserver.NPC.localAI[0] == 0 && hawkObserver.NPC.velocity.X == 0,
+    "Observer renders the warning without starting a dive.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+hawk.NPC.netUpdate = false;
+Collision.LineBlocked = true;
+hawk.PostAI();
+Check(CopyHawkWarning() == 0 && hawk.NPC.netUpdate && hawk.NPC.localAI[0] == 0,
+    "A wall cancels the warning on the same observer.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+for (int frame = 0; frame < 5; frame++) hawkObserver.PostAI();
+Check(Dust.Calls == dust + 1, "The cancelled warning stops rendering.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Collision.LineBlocked = false;
+dust = Dust.Calls;
+for (int frame = 0; frame < 139; frame++) hawk.PostAI();
+Check(hawk.NPC.localAI[1] == 0 && CopyHawkWarning() == 1, "Hawk waits until its last warning frame before diving.");
+hawk.PostAI();
+Check(hawk.NPC.velocity.X == 15 && hawk.NPC.localAI[1] == 1 && hawk.NPC.netUpdate && CopyHawkWarning() == 0,
+    "Server starts the aimed dive and clears the warning.");
 for(int i=0;i<30;i++)hawk.PostAI();Check(Math.Abs(hawk.NPC.velocity.X-4.5f)<0.001f&&hawk.NPC.localAI[1]==0&&Dust.Calls==dust,"Server exits dive after 30 ticks without particles");
 hawk.NPC.localAI[0] = 139;
 hawk.PostAI();
