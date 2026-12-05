@@ -76,7 +76,9 @@ public partial class SummonAuditSystem
     private static void AuditPuppetDashDamage(Action<bool, string> check, Projectile projectile, SmallArtifactSpirit spirit, NPC target)
     {
         int slot = Enumerable.Range(0, Main.maxNPCs).First(index => !Main.npc[index].active);
+        int secondSlot = Enumerable.Range(0, Main.maxNPCs).First(index => index != slot && !Main.npc[index].active);
         NPC previousNpc = Main.npc[slot];
+        NPC previousSecondNpc = Main.npc[secondSlot];
         var previousText = Main.combatText;
         var previousRandom = Main.rand;
         var previousCenter = target.Center;
@@ -96,17 +98,36 @@ public partial class SummonAuditSystem
             check(target.life < 1000 && target.active, "native dash first frame applies actual contact damage to the overlapping NPC");
 
             int lifeAfterDashHit = target.life;
+            check(projectile.localNPCImmunity[slot] == projectile.localNPCHitCooldown,
+                "native puppet contact installs the configured per-target cooldown");
+            var secondTarget = new NPC();
+            secondTarget.SetDefaults(NPCID.Zombie);
+            secondTarget.whoAmI = secondSlot;
+            secondTarget.active = true;
+            secondTarget.Center = projectile.Center;
+            secondTarget.life = secondTarget.lifeMax = 1000;
+            secondTarget.defense = 0;
+            Main.npc[secondSlot] = secondTarget;
             Array.Clear(target.immune);
+            projectile.Damage();
+            check(target.life == lifeAfterDashHit && secondTarget.life < 1000 && secondTarget.active,
+                "native puppet contact cooldown blocks a repeat hit but allows damage to a different overlapping NPC");
+
+            int secondLifeAfterDashHit = secondTarget.life;
+            Array.Clear(target.immune);
+            Array.Clear(secondTarget.immune);
             Array.Clear(projectile.localNPCImmunity);
             projectile.ai[1] = 1;
             spirit.AI();
             projectile.Damage();
-            check(target.life == lifeAfterDashHit, "native overlapping NPC takes no contact damage on the dash expiration frame");
+            check(target.life == lifeAfterDashHit && secondTarget.life == secondLifeAfterDashHit,
+                "native overlapping NPCs take no contact damage on the dash expiration frame");
         }
         finally
         {
             target.Center = previousCenter;
             Main.npc[slot] = previousNpc;
+            Main.npc[secondSlot] = previousSecondNpc;
             Main.combatText = previousText;
             Main.rand = previousRandom;
             Main.netMode = oldMode;
