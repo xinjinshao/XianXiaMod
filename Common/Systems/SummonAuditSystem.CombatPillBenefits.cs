@@ -3,6 +3,7 @@ using System.IO;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.IO;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
@@ -64,6 +65,17 @@ public partial class SummonAuditSystem
             check(!Main.buffNoSave[guard] && !Main.buffNoSave[fatigue] && BuffID.Sets.NurseCannotRemoveDebuff[fatigue],
                 "native combat effect and fatigue are saveable and the nurse cannot remove fatigue");
 
+            int savedGuard = lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)];
+            int savedFatigue = lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(fatigue)];
+            lifetimePlayer = ReloadPillAuditPlayer(lifetimePlayer);
+            lifetimePlayer.whoAmI = 0;
+            lifetimePlayer.active = true;
+            Main.player[0] = lifetimePlayer;
+            int guardSlot = lifetimePlayer.FindBuffIndex(guard), fatigueSlot = lifetimePlayer.FindBuffIndex(fatigue);
+            check(guardSlot >= 0 && fatigueSlot >= 0 && lifetimePlayer.buffTime[guardSlot] == savedGuard
+                && lifetimePlayer.buffTime[fatigueSlot] == savedFatigue && !windPill.ModItem.CanUseItem(lifetimePlayer),
+                "native character save and reload preserves exact combat effect and fatigue durations");
+
             lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(guard)] = 2;
             lifetimePlayer.buffTime[lifetimePlayer.FindBuffIndex(fatigue)] = 6;
             lifetimePlayer.UpdateBuffs(lifetimePlayer.whoAmI);
@@ -86,5 +98,25 @@ public partial class SummonAuditSystem
                 "native wind pill reapplies shared fatigue without resurrecting the expired furnace effect");
         } finally {Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;clients.CopyTo(Netplay.Clients,0);Netplay.Connection=connection;Main.rand=random;NetMessage.buffer[0].broadcast=broadcast;}
         check(ReferenceEquals(Main.player[0],previous)&&ReferenceEquals(Netplay.Connection,connection),"native combat pill audit restores owner connection and engine context");
+    }
+
+    private static Player ReloadPillAuditPlayer(Player player)
+    {
+        string path = Path.Combine(Main.SavePath, $"XianXia-PillAudit-{Guid.NewGuid():N}.plr");
+        try
+        {
+            player.name = "XianXia Pill Audit";
+            var file = new PlayerFileData(path, false) {
+                Player = player,
+                Metadata = FileMetadata.FromCurrentSettings(FileType.Player),
+            };
+            Player.SavePlayer(file, skipMapSave: true);
+            return Player.LoadPlayer(path, false).Player;
+        }
+        finally
+        {
+            File.Delete(path);
+            File.Delete(Path.ChangeExtension(path, ".tplr"));
+        }
     }
 }
