@@ -17,14 +17,7 @@ public static class CultivationStatusText
             StageName(player.cultivationStage), player.spiritualEnergy, player.maxSpiritualEnergy, player.spiritPressure);
         string trial;
         if (player.tribulationTimer > 0)
-        {
-            int seconds = Seconds(player.tribulationTimer);
-            var kind = player.tribulationKind;
-            trial = kind is >= XianXiaPlayer.TribulationKind.Minor and <= XianXiaPlayer.TribulationKind.DaoSevering
-                ? Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTypedTrial",
-                    Language.GetTextValue($"Mods.XianXia.CultivationStatus.TrialKinds.{kind}"), seconds)
-                : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
-        }
+            trial = ActiveTrialText(player);
         else if (player.CanRetryTribulation())
             trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
         else
@@ -39,6 +32,16 @@ public static class CultivationStatusText
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
                     SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinFishingCrate")));
         return summary;
+    }
+
+    internal static string ActiveTrialText(XianXiaPlayer player)
+    {
+        int seconds = Seconds(player.tribulationTimer);
+        var kind = player.tribulationKind;
+        return kind is >= XianXiaPlayer.TribulationKind.Minor and <= XianXiaPlayer.TribulationKind.DaoSevering
+            ? Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTypedTrial",
+                Language.GetTextValue($"Mods.XianXia.CultivationStatus.TrialKinds.{kind}"), seconds)
+            : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
     }
 
     internal static string BreakthroughSource(CultivationStage target)

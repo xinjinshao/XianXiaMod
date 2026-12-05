@@ -1,5 +1,3 @@
-using System;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -50,7 +48,7 @@ public class TribulationGauge : ModItem
             .Register();
     }
 
-    private static string GetStatus(Player player)
+    internal static string GetStatus(Player player)
     {
         XianXiaPlayer cultivation = player.GetModPlayer<XianXiaPlayer>();
         string pressure = Gauge("Pressure").Format(cultivation.spiritPressure);
@@ -58,8 +56,8 @@ public class TribulationGauge : ModItem
 
         if (cultivation.tribulationTimer > 0)
         {
-            int seconds = (int)MathF.Ceiling(cultivation.tribulationTimer / 60f);
-            return $"{pressure} {Gauge("Active").Format(seconds, cultivation.tribulationIntensity)} {comprehension}";
+            string trial = CultivationStatusText.ActiveTrialText(cultivation);
+            return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {comprehension}";
         }
 
         if (cultivation.spiritPressure >= 80)

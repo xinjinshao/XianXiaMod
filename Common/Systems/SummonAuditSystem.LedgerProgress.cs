@@ -550,6 +550,24 @@ public partial class SummonAuditSystem
         check(active.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !active.Contains(use) && !active.Contains(recipe),
             "native active trial guidance takes priority over a carried retry token");
+
+        var gauge = ModContent.GetInstance<TribulationGauge>();
+        state.tribulationTimer = 61;
+        state.tribulationIntensity = 4;
+        foreach (var kind in Enum.GetValues<XianXiaPlayer.TribulationKind>())
+        {
+            state.tribulationKind = kind;
+            var snapshot = state.CaptureSnapshot();
+            string status = TribulationGauge.GetStatus(actor);
+            check(status.Contains(CultivationStatusText.Summary(state).Split('\n')[1])
+                && status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
+                && state.CaptureSnapshot() == snapshot,
+                "native gauge shares the ledger timer and trial name while retaining intensity");
+        }
+        state.tribulationTimer = 0;
+        check(TribulationGauge.GetStatus(actor).Contains(gauge.GetLocalization("Gauge.Stable").Value)
+            && !TribulationGauge.GetStatus(actor).Contains(gauge.GetLocalization("Gauge.Intensity").Format(4)),
+            "native idle gauge retains its pressure warning without a trial intensity");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)
