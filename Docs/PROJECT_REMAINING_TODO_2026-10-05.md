@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第859轮核验 R20/R26。第858轮源码检查及三个 Windows 原生作业通过。三条路线的收发回归均确认，面板打开且等待回复时重复使用同一个材料会保留物品引用、请求编号和剩余等待时间，不额外发送请求；相邻超时、重试和迟到反馈回归通过。本轮仅记录验收，真实客户端输入和双客户端传输仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491496556) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491496573)
+
 第858轮推进 R20/R26。选路面板已打开且再次使用同一栏位的同一个路线材料时，保留当前预览和等待请求，避免重复使用重置确认状态。换材料和关闭后再开仍走原流程。影响为客户端面板，原生回归在三个路线的模拟收发中检查等待时长、请求编号、物品引用和发送次数。内容校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，C# 回归待 Windows CI，客户端真实输入待实测。
 
 第857轮核验 R20/R26。第856轮源码检查和三个 Windows 原生作业通过。面板状态回归确认重复读取相同条件时保留反馈，恢复选路资格时清除过时反馈，同时保持待处理请求编号与计时。相邻锁定和确认回归通过。本轮仅记录验收，真实客户端输入及画面仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491027777) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47491027757)
