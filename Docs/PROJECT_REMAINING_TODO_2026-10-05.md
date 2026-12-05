@@ -1,5 +1,7 @@
 # 当前项目剩余待办清单
 
+第875轮核验 R24/R26。第874轮源码检查及三个 Windows 原生作业通过。材料提示回归确认器胚碎片与炉渣铁显示铁屑灵自第二波起在地表出现，其他材料未增加无关来源提示。原生态及钓鱼来源回归通过。本轮仅记录验收，客户端物品提示排版仍待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495682360) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495682333)
+
 第874轮推进 R24/R26。器胚碎片和炉渣铁的物品提示根据铁屑灵实际掉落规则补充困难模式灵潮夜第二波起的地表来源；与刷怪系统共用波次值，保留原生态来源提示。影响限于指引，原生回归覆盖两件材料的提示及其他材料无额外行。内容与键校验、57项本地工具测试及差异检查通过，本机无 .NET SDK，原生提示断言待 Windows CI，实机排版待实测。
 
 第873轮核验 R24。第872轮源码检查及三个 Windows 原生作业通过。源码回归确认首波排除铁屑灵、二三波权重分别为0.3和0.65；原生三波回归确认后两波生成的铁屑灵获得强化并计入击杀，最终门槛和奖励保持原样。本轮仅记录验收，实际刷怪节奏与材料收益待实测。[源码 CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495166306) · [Windows CI](https://github.com/xinjinshao/XianXiaMod/actions/runs/47495166188)
