@@ -55,6 +55,7 @@ class BiomeLocalizationTests(unittest.TestCase):
             ))
             resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
+            self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("012345"))
             for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")
                            if culture == "en-US" else ("原版匣判定", "木匣", "金匣")):
                 self.assertIn(phrase, guide["Guide"])

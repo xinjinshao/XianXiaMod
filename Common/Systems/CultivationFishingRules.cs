@@ -1,4 +1,7 @@
+using Terraria;
 using Terraria.Localization;
+using Terraria.ModLoader;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
@@ -12,7 +15,8 @@ public static class CultivationFishingRules
         string guide = Language.GetTextValue(prefix + "Guide",
             Language.GetTextValue(prefix + "Tier" + tier),
             Items.CultivationFishingCrate.StoneMin, Items.CultivationFishingCrate.StoneMax,
-            Items.CultivationFishingCrate.MaterialMin, Items.CultivationFishingCrate.MaterialMax);
+            Items.CultivationFishingCrate.MaterialMin, Items.CultivationFishingCrate.MaterialMax,
+            Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()));
         if (tier == 4) return guide;
 
         string failure = OpeningFailure(tier + 1, hardmode, plantera, golem, moonLord);

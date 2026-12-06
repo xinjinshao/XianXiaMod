@@ -88,6 +88,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   var before=(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
   string text=CultivationFishingRules.GetGuidance(tier>=1,tier>=2,tier>=3,tier>=4);
   Check(text.Contains(Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide.Tier"+tier])&&text.Contains("4–8")&&text.Contains("2–4")&&!text.Contains("{0}")&&!text.Contains("Mods.XianXia."),"Bilingual fishing guide reports the unlocked tier and shared crate quantities");
+  Check(text.Contains(Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>())),
+   "Bilingual fishing guide names the registered spirit stone reward at every tier");
   Check(before==(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord),"Reading fishing guide cannot change world progression");
  }
  for(int flags=0;flags<16;flags++) {
