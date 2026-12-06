@@ -16,7 +16,7 @@ def section(text, name):
 
 
 class BiomeLocalizationTests(unittest.TestCase):
-    def test_crate_static_tooltips_describe_the_registered_biome_without_duplicating_loot(self):
+    def test_crate_static_tooltips_leave_location_and_loot_to_dynamic_lines(self):
         localization = ROOT / "Localization"
         hook = (ROOT / "Common/Systems/CultivationFishingRules.cs").read_text(encoding="utf-8")
         crate_biomes = {
@@ -34,11 +34,11 @@ class BiomeLocalizationTests(unittest.TestCase):
             for crate, biome in crate_biomes.items():
                 with self.subTest(culture=culture, crate=crate):
                     lines = entries[crate]["Tooltip"].splitlines()
-                    self.assertEqual(len(lines), 3)
-                    self.assertIn(names[biome], lines[0])
+                    self.assertEqual(len(lines), 2)
+                    self.assertNotIn(names[biome], entries[crate]["Tooltip"])
                     for phrase in (("eligible vanilla crate rolls", "in water", "Golden Crates", "enemy catches")
                                    if culture == "en-US" else ("符合条件", "水中原版匣", "金匣", "敌怪钓获")):
-                        self.assertIn(phrase, lines[2])
+                        self.assertIn(phrase, lines[1])
                     self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
 
     def test_fishing_guide_localizes_the_separator_without_copying_ecology_names(self):
@@ -47,6 +47,7 @@ class BiomeLocalizationTests(unittest.TestCase):
             resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
             self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("012345"))
+            self.assertEqual(re.findall(r"\{(\d+)\}", guide["CrateCatchSite"]), ["0"])
             self.assertEqual(guide["BiomeSeparator"], separator)
             self.assertFalse(any(re.fullmatch(r"(?:Next)?Tier\d+", key) for key in guide))
             for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")
@@ -57,7 +58,7 @@ class BiomeLocalizationTests(unittest.TestCase):
         localization = ROOT / "Localization"
         expected = {
             "MoonboneAbyssBiome": ("月骨深渊", "月骸天渊", (
-                "boss-checklist", "breakthrough-guide", "fishing", "generated",
+                "boss-checklist", "breakthrough-guide", "generated",
                 "generated_bestiary", "guides", "missing-materials",
             )),
             "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides",)),

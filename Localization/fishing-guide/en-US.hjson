@@ -9,6 +9,7 @@
         "LockedLocalCrate": "Locked crate at your location: {0}.",
         "NoLocalCrate": "There is no unlocked cultivation crate for your current biome.",
         "Ready": "Current world: ready to open.",
+        "CrateCatchSite": "Caught in water in {0}; right-click to open.",
         "CrateContents": "Contains {1}–{2} × {0} and {4}–{5} × {3}.",
         "RequiresHardmode": "Current world: requires Hardmode.",
         "RequiresPlantera": "Current world: defeat Plantera first.",

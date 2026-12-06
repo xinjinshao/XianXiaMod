@@ -34,6 +34,15 @@ public abstract class CultivationFishingCrate : ModItem
     {
         tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", OpeningStatusText()));
         tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
+        foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
+        {
+            if (crate.Type != Type)
+                continue;
+
+            tooltips.Add(new TooltipLine(Mod, "CrateCatchSite", Terraria.Localization.Language.GetTextValue(
+                "Mods.XianXia.FishingGuide.CrateCatchSite", biome.DisplayName.Value)));
+            break;
+        }
     }
 
     internal string OpeningStatusText()

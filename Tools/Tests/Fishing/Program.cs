@@ -117,7 +117,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
      + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected)),
     "The local guide names the locked crate and first unmet requirement for every biome");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
-   Check(lines.Count==2&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
+   Check(lines.Count==3&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");
    var loot = new ItemLoot();
    entry.Crate.ModifyItemLoot(loot);
@@ -125,6 +125,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(lines[1].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
      Lang.GetItemNameValue(stones.Item), stones.Min, stones.Max, Lang.GetItemNameValue(material.Item), material.Min, material.Max),
      "Bilingual crate contents match the actual loot rules even when the world gate is locked");
+   Check(lines[2].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateCatchSite",
+     Terraria.Localization.Language.GetTextValue("Biome." + entry.Biome.Name)),
+     "Bilingual crate tooltip uses its registered catch biome even when locked");
   }
  }
 }
