@@ -79,7 +79,7 @@ Mods: {
 			}
 			MoonboneRitualTalisman: {
 				DisplayName: "月骨祭符"
-				Tooltip: "工作台用4月骸和3下品灵石制作；与灵石合成月骸仙君或旧天道核心召唤符。"
+				Tooltip: "工作台用4月骸和3下品灵石制作；与灵石合成月骨仙君或旧天道核心召唤符。"
 			}
 			NascentSoulJadeBox: {
 				DisplayName: "元婴玉匣"
@@ -91,7 +91,7 @@ Mods: {
 			}
 			OldHeavenDaoScroll: {
 				DisplayName: "旧天道残卷"
-				Tooltip: "元婴突破消耗品。金丹境并完成当前天劫，击败世纪之花与无相剑魄后使用。没有攻击功能。"
+				Tooltip: "元婴突破消耗品。金丹境并完成当前天劫，击败世纪之花与无相剑魂后使用。没有攻击功能。"
 			}
 			QiCondensingPill: {
 				DisplayName: "凝气丹"

@@ -145,7 +145,7 @@ ITEM_TOOLTIPS_ZH = {
     "thunder_calling_jade": "工作台用8云块、3灵胶和3下品灵石制作；与灵石合成劫云或雷泽蛟召唤符。",
     "star_abyss_membrane": "工作台用4星蚀晶和3下品灵石制作，也可从星渊钓鱼匣取得；与灵石合成召唤符。",
     "heaven_tablet_rubbing": "工作台用4天道碎片和3下品灵石制作，也可从坠天钓鱼匣取得；与灵石合成召唤符。",
-    "moonbone_ritual_talisman": "工作台用4月骸和3下品灵石制作；与灵石合成月骸仙君或旧天道核心召唤符。",
+    "moonbone_ritual_talisman": "工作台用4月骸和3下品灵石制作；与灵石合成月骨仙君或旧天道核心召唤符。",
     "cloudpiercer_flying_sword": "穿云而过的飞剑。撞击后释放次级云气弹。",
     "thunder_pattern_sword_case": "刻有雷纹的剑匣。释放穿透剑刃，命中后有概率召唤天雷。",
     "formless_sword_wheel": "无形无相的旋转剑阵。可穿透多个敌人，拥有局部无敌帧。",
@@ -154,7 +154,7 @@ ITEM_TOOLTIPS_ZH = {
     "greenwood_array_plate": "部署5秒青木领域；主人站在领域内时，每秒回复1生命和1灵气，同一玩家不叠加\n主人死亡、离开或距离超过1600像素时消散",
     "thunder_talisman_array_plate": "部署4秒雷电领域，按45tick间隔释放半伤害落雷\n主人死亡、离开或距离超过1600像素时消散",
     "broken_heaven_decree": "仍带有审判之力的天庭法令。释放可穿透方块的裁决光束。",
-    "old_heaven_dao_scroll": "元婴突破消耗品。金丹境并完成当前天劫，击败世纪之花与无相剑魄后使用。没有攻击功能。",
+    "old_heaven_dao_scroll": "元婴突破消耗品。金丹境并完成当前天劫，击败世纪之花与无相剑魂后使用。没有攻击功能。",
     "star_eclipse_arbalest": "发射星蚀裂弹的弩机。首次命中敌人后分裂为两枚灵弹。",
     "qi_gathering_pendant": "汇聚周围灵气的吊坠。提升灵气恢复速度，灵气消耗上限降至90%。",
     "spiritwood_charm": "以灵木雕刻的护符。提升生命恢复速度。",
@@ -320,16 +320,16 @@ DISPLAY = {
 
 
 BOSS_DATA = {
-    "garden_warden": ("药宗守园人", "Garden Warden", 2800, 28, 10, "garden_broken_key", "greenwood_root", "greenwood_root"),
+    "garden_warden": ("药园守园人", "Garden Warden", 2800, 28, 10, "garden_broken_key", "greenwood_root", "greenwood_root"),
     "black_furnace_iron_golem": ("玄炉铁傀", "Black Furnace Iron Golem", 3200, 34, 18, "old_furnace_ember", "furnace_slag_iron", "artifact_blank_shard"),
     "tribulation_cloud_avatar": ("劫云化身", "Tribulation Cloud Avatar", 4200, 30, 12, "thunder_calling_jade", "tribulation_cloud_dew", "tribulation_cloud_dew"),
     "thunder_marsh_jiao": ("雷泽蛟", "Thunder Marsh Jiao", 18000, 58, 26, "thunder_calling_jade", "tribulation_cloud_dew", "tribulation_cloud_dew"),
     "abyssal_star_womb": ("星渊胎主", "Abyssal Star Womb", 21000, 54, 30, "star_abyss_membrane", "star_eclipse_crystal", "star_eclipse_crystal"),
-    "formless_sword_soul": ("无相剑魄", "Formless Sword Soul", 48000, 72, 38, "sect_trial_token", "sect_trial_token", "artifact_blank_shard"),
+    "formless_sword_soul": ("无相剑魂", "Formless Sword Soul", 48000, 72, 38, "sect_trial_token", "sect_trial_token", "artifact_blank_shard"),
     "greenwood_medicine_king_echo": ("青木药王残影", "Greenwood Medicine King Echo", 52000, 66, 34, "sect_trial_token", "greenwood_root", "spring_return_pill"),
     "heaven_tablet_guardian": ("天碑守御", "Heaven Tablet Guardian", 86000, 82, 48, "heaven_tablet_rubbing", "heaven_dao_fragment", "heaven_dao_fragment"),
     "broken_heaven_inspector": ("残天监察使", "Broken Heaven Inspector", 96000, 92, 42, "heaven_tablet_rubbing", "heaven_dao_fragment", "heaven_dao_fragment"),
-    "moonbone_immortal": ("月骸仙君", "Moonbone Immortal", 420000, 180, 80, "moonbone_ritual_talisman", "moonbone", "dao_severing_dust"),
+    "moonbone_immortal": ("月骨仙君", "Moonbone Immortal", 420000, 180, 80, "moonbone_ritual_talisman", "moonbone", "dao_severing_dust"),
     "old_heaven_dao_core": ("旧天道核心", "Old Heaven Dao Core", 650000, 220, 100, "moonbone_ritual_talisman", "dao_severing_dust", "dao_severing_dust"),
 }
 

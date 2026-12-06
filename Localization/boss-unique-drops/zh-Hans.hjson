@@ -11,7 +11,7 @@ Mods: {
 			}
 			StarCalamityCore: {
 			 DisplayName: "星灾灵核"
-			 Tooltip: "月骸仙君必掉；斩道台：1灵核、6月骸、6下品灵石制作月骸法剑。"
+			 Tooltip: "月骨仙君必掉；斩道台：1灵核、6月骸、6下品灵石制作月骸法剑。"
 			}
 			ImperialDecreeItem: {
 			 DisplayName: "天庭法旨"

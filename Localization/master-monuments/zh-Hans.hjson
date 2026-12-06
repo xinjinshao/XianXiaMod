@@ -7,7 +7,7 @@
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "GardenWardenMonument": {
-          "DisplayName": "药宗守园人大师纪念碑",
+          "DisplayName": "药园守园人大师纪念碑",
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "BlackFurnaceIronGolemMonument": {
@@ -27,7 +27,7 @@
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "FormlessSwordSoulMonument": {
-          "DisplayName": "无相剑魄大师纪念碑",
+          "DisplayName": "无相剑魂大师纪念碑",
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "GreenwoodMedicineKingEchoMonument": {
@@ -43,7 +43,7 @@
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "MoonboneImmortalMonument": {
-          "DisplayName": "月骸仙君大师纪念碑",
+          "DisplayName": "月骨仙君大师纪念碑",
           "Tooltip": "可放置\n大师模式击败对应首领的纪念物\n纯装饰，不提供战斗加成"
         },
         "OldHeavenDaoCoreMonument": {
@@ -56,7 +56,7 @@
           "MapEntry": "灵脉蠕虫大师纪念碑"
         },
         "GardenWardenMonumentTile": {
-          "MapEntry": "药宗守园人大师纪念碑"
+          "MapEntry": "药园守园人大师纪念碑"
         },
         "BlackFurnaceIronGolemMonumentTile": {
           "MapEntry": "玄炉铁傀大师纪念碑"
@@ -71,7 +71,7 @@
           "MapEntry": "星渊胎主大师纪念碑"
         },
         "FormlessSwordSoulMonumentTile": {
-          "MapEntry": "无相剑魄大师纪念碑"
+          "MapEntry": "无相剑魂大师纪念碑"
         },
         "GreenwoodMedicineKingEchoMonumentTile": {
           "MapEntry": "青木药王残影大师纪念碑"
@@ -83,7 +83,7 @@
           "MapEntry": "残天监察使大师纪念碑"
         },
         "MoonboneImmortalMonumentTile": {
-          "MapEntry": "月骸仙君大师纪念碑"
+          "MapEntry": "月骨仙君大师纪念碑"
         },
         "OldHeavenDaoCoreMonumentTile": {
           "MapEntry": "旧天道核心大师纪念碑"

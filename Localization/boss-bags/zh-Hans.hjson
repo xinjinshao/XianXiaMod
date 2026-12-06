@@ -10,7 +10,7 @@
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "GardenWardenBag": {
-          "DisplayName": "药宗守园人宝藏袋",
+          "DisplayName": "药园守园人宝藏袋",
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "BlackFurnaceIronGolemBag": {
@@ -30,7 +30,7 @@
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "FormlessSwordSoulBag": {
-          "DisplayName": "无相剑魄宝藏袋",
+          "DisplayName": "无相剑魂宝藏袋",
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "GreenwoodMedicineKingEchoBag": {
@@ -46,7 +46,7 @@
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "MoonboneImmortalBag": {
-          "DisplayName": "月骸仙君宝藏袋",
+          "DisplayName": "月骨仙君宝藏袋",
           "Tooltip": "右键打开，获得对应首领的材料与奖励"
         },
         "OldHeavenDaoCoreBag": {

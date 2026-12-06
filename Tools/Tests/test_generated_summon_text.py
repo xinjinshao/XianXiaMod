@@ -22,12 +22,19 @@ class SummonTextTests(unittest.TestCase):
             self.assertEqual(set(names), {*generator.BOSS_STAGE_REQUIREMENTS, "spirit_vein_wyrm"})
             generated = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
             base = (localization / f"{culture}.hjson").read_text(encoding="utf-8")
+            bags = json.loads((localization / "boss-bags" / f"{culture}.hjson").read_text(encoding="utf-8"))["Mods"]["XianXia"]["Items"]
+            monuments = json.loads((localization / "master-monuments" / f"{culture}.hjson").read_text(encoding="utf-8"))["Mods"]["XianXia"]
+            bag_suffix, monument_suffix = ("宝藏袋", "大师纪念碑") if culture == "zh-Hans" else (" Treasure Bag", " Master Monument")
             for boss_id, name in names.items():
                 with self.subTest(culture=culture, boss=boss_id):
+                    boss = generator.pascal(boss_id)
                     if boss_id == "spirit_vein_wyrm":
                         self.assertIn(f"SpiritVeinWyrm.DisplayName: {name}\n", base)
                     else:
-                        self.assertIn(f'{generator.pascal(boss_id)}: {{\n\t\t\t\tDisplayName: "{name}"', generated)
+                        self.assertIn(f'{boss}: {{\n\t\t\t\tDisplayName: "{name}"', generated)
+                    self.assertEqual(bags[f"{boss}Bag"]["DisplayName"], name + bag_suffix)
+                    self.assertEqual(monuments["Items"][f"{boss}Monument"]["DisplayName"], name + monument_suffix)
+                    self.assertEqual(monuments["Tiles"][f"{boss}MonumentTile"]["MapEntry"], name + monument_suffix)
         for folder in ("boss-checklist", "refinement"):
             text = (localization / folder / "zh-Hans.hjson").read_text(encoding="utf-8")
             self.assertIn("月骨仙君", text)
