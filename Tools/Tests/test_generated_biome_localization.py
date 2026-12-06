@@ -16,6 +16,24 @@ def section(text, name):
 
 
 class BiomeLocalizationTests(unittest.TestCase):
+    def test_chinese_location_references_match_ecology_display_names(self):
+        localization = ROOT / "Localization"
+        expected = {
+            "MoonboneAbyssBiome": ("月骨深渊", "月骸天渊", (
+                "boss-checklist", "breakthrough-guide", "fishing-guide", "fishing", "generated",
+                "generated_bestiary", "guides", "missing-materials", "progression",
+            )),
+            "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides",)),
+        }
+        generated = (localization / "generated/zh-Hans.hjson").read_text(encoding="utf-8")
+        for biome, (name, previous, folders) in expected.items():
+            self.assertIn(f'{biome}: {{\n\t\t\t\tDisplayName: "{name}"', section(generated, "Biomes"))
+            for folder in folders:
+                with self.subTest(biome=biome, resource=folder):
+                    text = (localization / folder / "zh-Hans.hjson").read_text(encoding="utf-8")
+                    self.assertIn(name, text)
+                    self.assertNotIn(previous, text)
+
     def test_existing_map_labels_have_one_owner_per_culture(self):
         groups = {
             "": "SpiritOreTile SpiritMossTile",

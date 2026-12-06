@@ -71,7 +71,7 @@ Mods: {
 			}
 			Moonbone: {
 				DisplayName: "月骨"
-				Tooltip: "月骸天渊中的骨片。用于尝试突破至渡劫境。"
+				Tooltip: "月骨深渊中的骨片。用于尝试突破至渡劫境。"
 			}
 			MoonboneDharmaSword: {
 				DisplayName: "月骨法剑"

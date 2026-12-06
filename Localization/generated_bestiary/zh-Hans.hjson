@@ -5,7 +5,7 @@ Mods: {
 				Text: "星渊胎主是旧宗门进度中的主要试炼，击败后会提升宗门声望，并掉落星蚀晶。"
 			}
 			ArchivedImmortalSoul: {
-				Text: "封卷仙魂徘徊在月骸天渊，会掉落斩道尘。"
+				Text: "封卷仙魂徘徊在月骨深渊，会掉落斩道尘。"
 			}
 			BlackFurnaceIronGolem: {
 				Text: "玄炉铁傀是旧宗门进度中的主要试炼，击败后会提升宗门声望，并掉落炉渣铁。"
@@ -45,7 +45,7 @@ Mods: {
 				Text: "瘴花蛾徘徊在青木药园，会掉落HerbDew。"
 			}
 			MoonboneCultivator: {
-				Text: "月骨修士徘徊在月骸天渊，会掉落月骨。"
+				Text: "月骨修士徘徊在月骨深渊，会掉落月骨。"
 			}
 			MoonboneImmortal: {
 				Text: "月骨仙君是旧宗门进度中的主要试炼，击败后会提升宗门声望，并掉落月骨。"

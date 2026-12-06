@@ -133,7 +133,7 @@ ITEM_TOOLTIPS_ZH = {
     "star_eclipse_crystal": "星蚀中凝结的晶体。用于尝试突破至金丹境。",
     "sect_trial_token": "进入宗门试炼的令牌。与灵石合成可铸造Boss召唤物。",
     "heaven_dao_fragment": "旧天道的碎片。用于尝试突破至斩灵境。",
-    "moonbone": "月骸天渊中的骨片。用于尝试突破至渡劫境。",
+    "moonbone": "月骨深渊中的骨片。用于尝试突破至渡劫境。",
     "dao_severing_dust": "大道被切断后留下的细尘。用于尝试最终突破至斩道境。",
     "spring_return_pill": "让身体重回春天的丹药。提升生命与灵气恢复，基础持续60秒（随丹药品质变化），并降低灵压。",
     "qi_condensing_pill": "帮助凝聚灵气的丹药。用于尝试突破至凝气境。",
@@ -481,7 +481,7 @@ BIOMES = [
     ("StarAbyssRiftBiome", "星渊裂隙", "Star Abyss Rift", ("StarAbyssCrystalTile",), 140),
     ("TenThousandSectsRuinsBiome", "万宗遗址", "Ten Thousand Sects Ruins", ("SectRuinBrickTile",), 180),
     ("FallenHeavenPalaceBiome", "坠天宫阙", "Fallen Heaven Palace", ("FallenHeavenJadeTile",), 160),
-    ("MoonboneAbyssBiome", "月骸天渊", "Moonbone Abyss", ("MoonboneTile",), 200),
+    ("MoonboneAbyssBiome", "月骨深渊", "Moonbone Abyss", ("MoonboneTile",), 200),
 ]
 
 TOWN_NPCS = {
@@ -2449,13 +2449,7 @@ def generate_localization() -> None:
 
     biome_names = {
         "ShallowSpiritVeinsBiome": ("浅层灵脉", "Shallow Spirit Veins"),
-        "GreenwoodHerbGardenBiome": ("青木药园", "Greenwood Herb Garden"),
-        "SunkenFurnaceVeinBiome": ("沉炉矿脉", "Sunken Furnace Vein"),
-        "ThunderMarshCloudsBiome": ("雷泽云层", "Thunder Marsh Clouds"),
-        "StarAbyssRiftBiome": ("星渊裂隙", "Star Abyss Rift"),
-        "TenThousandSectsRuinsBiome": ("万宗遗址", "Ten Thousand Sects Ruins"),
-        "FallenHeavenPalaceBiome": ("坠天宫阙", "Fallen Heaven Palace"),
-        "MoonboneAbyssBiome": ("月骨深渊", "Moonbone Abyss"),
+        **{class_name: (zh, en) for class_name, zh, en, _, _ in BIOMES},
     }
     biome_zh = {key: {"DisplayName": zh, "TownNPCDialogueName": zh} for key, (zh, _) in biome_names.items()}
     biome_en = {key: {"DisplayName": en, "TownNPCDialogueName": f"the {en} Biome"} for key, (_, en) in biome_names.items()}
