@@ -633,16 +633,16 @@ Mods: {
 				// DisplayName: Archive Scroll Spirit
 
 				TownNPCMood: {
-					// Content: I am content.
-					// NoHome: I hate not having a home.
-					// FarFromHome: I am too far from home.
-					// LoveSpace: I love having so much space.
-					// DislikeCrowded: I dislike how crowded I am.
-					// HateCrowded: I hate how crowded I am.
-					// LikeBiome: I like {BiomeName}.
-					// DislikeBiome: I dislike {BiomeName}.
-					// LikeNPC_Princess: I like {NPCName}.
-					// Princess_LovesNPC: I like {NPCName}.
+					Content: 眼下的日子挺舒心。
+					NoHome: 没有个安身之处，实在不好过。
+					FarFromHome: 我离住处太远了。
+					LoveSpace: 这里宽敞得很，我很喜欢。
+					DislikeCrowded: 这儿有些挤，我不太习惯。
+					HateCrowded: 这儿实在太挤了，我受不了。
+					LikeBiome: 我喜欢{BiomeName}。
+					DislikeBiome: 我不太喜欢{BiomeName}。
+					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
+					Princess_LovesNPC: 我喜欢和{NPCName}做邻居。
 				}
 			}
 
@@ -650,16 +650,16 @@ Mods: {
 				// DisplayName: Fallen Heaven Messenger
 
 				TownNPCMood: {
-					// Content: I am content.
-					// NoHome: I hate not having a home.
-					// FarFromHome: I am too far from home.
-					// LoveSpace: I love having so much space.
-					// DislikeCrowded: I dislike how crowded I am.
-					// HateCrowded: I hate how crowded I am.
-					// LoveBiome: I love {BiomeName}.
-					// DislikeBiome: I dislike {BiomeName}.
-					// LikeNPC_Princess: I like {NPCName}.
-					// Princess_LovesNPC: I like {NPCName}.
+					Content: 眼下的日子挺舒心。
+					NoHome: 没有个安身之处，实在不好过。
+					FarFromHome: 我离住处太远了。
+					LoveSpace: 这里宽敞得很，我很喜欢。
+					DislikeCrowded: 这儿有些挤，我不太习惯。
+					HateCrowded: 这儿实在太挤了，我受不了。
+					LoveBiome: 我特别喜欢{BiomeName}。
+					DislikeBiome: 我不太喜欢{BiomeName}。
+					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
+					Princess_LovesNPC: 我喜欢和{NPCName}做邻居。
 				}
 			}
 
@@ -667,17 +667,17 @@ Mods: {
 				// DisplayName: Herb Sect Apprentice
 
 				TownNPCMood: {
-					// Content: I am content.
-					// NoHome: I hate not having a home.
-					// FarFromHome: I am too far from home.
-					// LoveSpace: I love having so much space.
-					// DislikeCrowded: I dislike how crowded I am.
-					// HateCrowded: I hate how crowded I am.
-					// LoveBiome: I love {BiomeName}.
-					// LikeBiome: I like {BiomeName}.
-					// DislikeBiome: I dislike {BiomeName}.
-					// LikeNPC_Princess: I like {NPCName}.
-					// Princess_LovesNPC: I like {NPCName}.
+					Content: 眼下的日子挺舒心。
+					NoHome: 没有个安身之处，实在不好过。
+					FarFromHome: 我离住处太远了。
+					LoveSpace: 这里宽敞得很，我很喜欢。
+					DislikeCrowded: 这儿有些挤，我不太习惯。
+					HateCrowded: 这儿实在太挤了，我受不了。
+					LoveBiome: 我特别喜欢{BiomeName}。
+					LikeBiome: 我喜欢{BiomeName}。
+					DislikeBiome: 我不太喜欢{BiomeName}。
+					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
+					Princess_LovesNPC: 我喜欢和{NPCName}做邻居。
 				}
 			}
 
@@ -685,16 +685,16 @@ Mods: {
 				// DisplayName: Tribulation Observer
 
 				TownNPCMood: {
-					// Content: I am content.
-					// NoHome: I hate not having a home.
-					// FarFromHome: I am too far from home.
-					// LoveSpace: I love having so much space.
-					// DislikeCrowded: I dislike how crowded I am.
-					// HateCrowded: I hate how crowded I am.
-					// LikeBiome: I like {BiomeName}.
-					// DislikeBiome: I dislike {BiomeName}.
-					// LikeNPC_Princess: I like {NPCName}.
-					// Princess_LovesNPC: I like {NPCName}.
+					Content: 眼下的日子挺舒心。
+					NoHome: 没有个安身之处，实在不好过。
+					FarFromHome: 我离住处太远了。
+					LoveSpace: 这里宽敞得很，我很喜欢。
+					DislikeCrowded: 这儿有些挤，我不太习惯。
+					HateCrowded: 这儿实在太挤了，我受不了。
+					LikeBiome: 我喜欢{BiomeName}。
+					DislikeBiome: 我不太喜欢{BiomeName}。
+					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
+					Princess_LovesNPC: 我喜欢和{NPCName}做邻居。
 				}
 			}
 
@@ -702,17 +702,17 @@ Mods: {
 				// DisplayName: Wandering Artificer
 
 				TownNPCMood: {
-					// Content: I am content.
-					// NoHome: I hate not having a home.
-					// FarFromHome: I am too far from home.
-					// LoveSpace: I love having so much space.
-					// DislikeCrowded: I dislike how crowded I am.
-					// HateCrowded: I hate how crowded I am.
-					// LoveBiome: I love {BiomeName}.
-					// LikeBiome: I like {BiomeName}.
-					// DislikeBiome: I dislike {BiomeName}.
-					// LikeNPC_Princess: I like {NPCName}.
-					// Princess_LovesNPC: I like {NPCName}.
+					Content: 眼下的日子挺舒心。
+					NoHome: 没有个安身之处，实在不好过。
+					FarFromHome: 我离住处太远了。
+					LoveSpace: 这里宽敞得很，我很喜欢。
+					DislikeCrowded: 这儿有些挤，我不太习惯。
+					HateCrowded: 这儿实在太挤了，我受不了。
+					LoveBiome: 我特别喜欢{BiomeName}。
+					LikeBiome: 我喜欢{BiomeName}。
+					DislikeBiome: 我不太喜欢{BiomeName}。
+					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
+					Princess_LovesNPC: 我喜欢和{NPCName}做邻居。
 				}
 			}
 		}
