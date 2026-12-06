@@ -32,61 +32,6 @@ Mods: {
 				Tooltip: 召唤灵脉蠕虫。这是第一场修行试炼。
 			}
 
-			SummonGardenBrokenKey: {
-				// DisplayName: Summon Garden Broken Key
-				// Tooltip: ""
-			}
-
-			SummonHeavenTabletRubbing: {
-				// DisplayName: Summon Heaven Tablet Rubbing
-				// Tooltip: ""
-			}
-
-			SummonHeavenTabletRubbingBrokenHeavenInspector: {
-				// DisplayName: Summon Heaven Tablet Rubbing Broken Heaven Inspector
-				// Tooltip: ""
-			}
-
-			SummonMoonboneRitualTalisman: {
-				// DisplayName: Summon Moonbone Ritual Talisman
-				// Tooltip: ""
-			}
-
-			SummonMoonboneRitualTalismanOldHeavenDaoCore: {
-				// DisplayName: Summon Moonbone Ritual Talisman Old Heaven Dao Core
-				// Tooltip: ""
-			}
-
-			SummonOldFurnaceEmber: {
-				// DisplayName: Summon Old Furnace Ember
-				// Tooltip: ""
-			}
-
-			SummonSectTrialToken: {
-				// DisplayName: Summon Sect Trial Token
-				// Tooltip: ""
-			}
-
-			SummonSectTrialTokenGreenwoodMedicineKingEcho: {
-				// DisplayName: Summon Sect Trial Token Greenwood Medicine King Echo
-				// Tooltip: ""
-			}
-
-			SummonStarAbyssMembrane: {
-				// DisplayName: Summon Star Abyss Membrane
-				// Tooltip: ""
-			}
-
-			SummonThunderCallingJade: {
-				// DisplayName: Summon Thunder Calling Jade
-				// Tooltip: ""
-			}
-
-			SummonThunderCallingJadeThunderMarshJiao: {
-				// DisplayName: Summon Thunder Calling Jade Thunder Marsh Jiao
-				// Tooltip: ""
-			}
-
 			ArtifactBlankShard: {
 				// DisplayName: Artifact Blank Shard
 				// Tooltip: ""

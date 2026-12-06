@@ -32,61 +32,6 @@ Mods: {
 				Tooltip: Summons the Spirit Vein Wyrm. This is the first cultivation trial.
 			}
 
-			SummonGardenBrokenKey: {
-				DisplayName: Summon Garden Broken Key
-				Tooltip: ""
-			}
-
-			SummonHeavenTabletRubbing: {
-				DisplayName: Summon Heaven Tablet Rubbing
-				Tooltip: ""
-			}
-
-			SummonHeavenTabletRubbingBrokenHeavenInspector: {
-				DisplayName: Summon Heaven Tablet Rubbing Broken Heaven Inspector
-				Tooltip: ""
-			}
-
-			SummonMoonboneRitualTalisman: {
-				DisplayName: Summon Moonbone Ritual Talisman
-				Tooltip: ""
-			}
-
-			SummonMoonboneRitualTalismanOldHeavenDaoCore: {
-				DisplayName: Summon Moonbone Ritual Talisman Old Heaven Dao Core
-				Tooltip: ""
-			}
-
-			SummonOldFurnaceEmber: {
-				DisplayName: Summon Old Furnace Ember
-				Tooltip: ""
-			}
-
-			SummonSectTrialToken: {
-				DisplayName: Summon Sect Trial Token
-				Tooltip: ""
-			}
-
-			SummonSectTrialTokenGreenwoodMedicineKingEcho: {
-				DisplayName: Summon Sect Trial Token Greenwood Medicine King Echo
-				Tooltip: ""
-			}
-
-			SummonStarAbyssMembrane: {
-				DisplayName: Summon Star Abyss Membrane
-				Tooltip: ""
-			}
-
-			SummonThunderCallingJade: {
-				DisplayName: Summon Thunder Calling Jade
-				Tooltip: ""
-			}
-
-			SummonThunderCallingJadeThunderMarshJiao: {
-				DisplayName: Summon Thunder Calling Jade Thunder Marsh Jiao
-				Tooltip: ""
-			}
-
 			ArtifactBlankShard: {
 				DisplayName: Artifact Blank Shard
 				Tooltip: ""

@@ -12,6 +12,23 @@ import generate_tmod_content as generator
 ROOT = generator.ROOT
 
 class SummonTextTests(unittest.TestCase):
+    def test_generated_summon_names_and_tooltips_have_one_owner(self):
+        names = {path.stem for path in (ROOT / "Content/Items/BossSummons").glob("Summon*.cs")}
+        self.assertEqual(len(names), 11)
+        for culture in ("en-US", "zh-Hans"):
+            localization = ROOT / "Localization"
+            files = {path: path.read_text(encoding="utf-8") for path in localization.rglob(f"{culture}.hjson")}
+            for name in names:
+                with self.subTest(culture=culture, summon=name):
+                    pattern = rf"(?m)^\t{{3}}{name}: \{{\n\t{{4}}DisplayName: (.+)\n\t{{4}}Tooltip: (.+)$"
+                    matches = [(path, display, tooltip) for path, text in files.items()
+                               for display, tooltip in re.findall(pattern, text)]
+                    self.assertEqual([path for path, _, _ in matches], [localization / "generated" / f"{culture}.hjson"])
+                    _, display, tooltip = matches[0]
+                    self.assertTrue(json.loads(display).strip())
+                    self.assertTrue(json.loads(tooltip).strip())
+            self.assertRegex(files[localization / f"{culture}.hjson"], r"(?m)^\t{3}SpiritVeinIncense: \{")
+
     def capture(self):
         output = {}
         with patch.object(generator, "write", side_effect=lambda path, text: output.update({path.name + "/" + path.parent.name: text})):
