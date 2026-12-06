@@ -1226,6 +1226,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditTownShopBoundaries(Check);
             AuditTownPurchases(Check);
             AuditTownMoodLocalization(Check);
+            AuditProjectileNames(Check);
             AuditHeartDemonPackets(Check);
             AuditHeartDemonLifecycle(Check);
             AuditHeartDemonRemoval(Check);
