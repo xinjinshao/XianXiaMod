@@ -30,6 +30,7 @@ public partial class SummonAuditSystem
             Main.netMode=NetmodeID.SinglePlayer;Main.myPlayer=0;Main.rand=new Terraria.Utilities.UnifiedRandom(314);
             var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8,100);Main.player[0]=actor;
             int stone=mod.Find<ModItem>("LowGradeSpiritStone").Type;
+            AuditFishingGuideText(check, stone);
             foreach(var spec in specs) {
                 int type=mod.Find<ModItem>(spec.Item1).Type,material=mod.Find<ModItem>(spec.Item3).Type;var original=new Item(type);
                 check(ItemID.Sets.IsFishingCrate[type] && ItemID.Sets.IsFishingCrateHardmode[type]==(spec.Item2>0) && original.consumable,"native registered fishing crate has actual crate tier and consumable flags: "+spec.Item1);
@@ -62,6 +63,44 @@ public partial class SummonAuditSystem
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
         }
         check(ReferenceEquals(Main.player[0],previous)&&Main.item.Where(i => i.active).ToHashSet().SetEquals(existing)&&Main.hardMode==hard&&NPC.downedPlantBoss==plant&&NPC.downedGolemBoss==golem&&NPC.downedMoonlord==moon,"native fishing crate audit restores player rewards randomness and world progression");
+    }
+
+    private static void AuditFishingGuideText(Action<bool, string> check, int stone)
+    {
+        const string prefix = "Mods.XianXia.FishingGuide.";
+        string[] gates = { "RequiresHardmode", "RequiresPlantera", "RequiresGolem", "RequiresMoonLord" };
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                string stoneName = Lang.GetItemNameValue(stone);
+                for (int flags = 0; flags < 16; flags++)
+                {
+                    bool hardmode = (flags & 1) != 0, plantera = (flags & 2) != 0;
+                    bool golem = (flags & 4) != 0, moonLord = (flags & 8) != 0;
+                    int tier = !hardmode ? 0 : !plantera ? 1 : !golem ? 2 : !moonLord ? 3 : 4;
+                    string[] lines = CultivationFishingRules.GetGuidance(hardmode, plantera, golem, moonLord).Split('\n');
+                    check(lines.Length == (tier == 4 ? 1 : 2) &&
+                        lines[0].Contains(Language.GetTextValue(prefix + "Tier" + tier)) &&
+                        lines[0].Contains(stoneName) && lines[0].Contains("4–8") && lines[0].Contains("2–4") &&
+                        lines.All(line => !line.Contains("Mods.XianXia.") && !line.Contains('{')),
+                        $"native {culture} fishing guide resolves the current biome list and registered reward at flags {flags}");
+                    if (tier == 4 || lines.Length != 2)
+                        continue;
+
+                    string nextBiomes = Language.GetTextValue(prefix + "NextTier" + (tier + 1));
+                    string gate = Language.GetTextValue(prefix + gates[tier]);
+                    check(lines[1] == Language.GetTextValue(prefix + "NextUnlock", nextBiomes, gate),
+                        $"native {culture} fishing guide reports the next biomes and first unmet gate at flags {flags}");
+                }
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
     }
 
     private static void AuditProtectedFishingCatches(Action<bool, string> check, Player actor)
