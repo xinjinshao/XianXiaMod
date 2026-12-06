@@ -16,6 +16,36 @@ def section(text, name):
 
 
 class BiomeLocalizationTests(unittest.TestCase):
+    def test_existing_map_labels_have_one_owner_per_culture(self):
+        groups = {
+            "": "SpiritOreTile SpiritMossTile",
+            "generated": (
+                "FallenHeavenJadeTile FurnaceSlagTile GreenwoodSoilTile MoonboneTile SectRuinBrickTile "
+                "SpiritHerbTile StarAbyssCrystalTile ThunderCloudTile"
+            ),
+            "stations": (
+                "AlchemyCauldronTile ArtifactForgeTile DaoSeveringAltarTile EarthClayFurnaceTile "
+                "HeavenFireFurnaceTile SectTrialAltarTile SimpleTalismanTableTile StarPatternCauldronTile ThunderPatternForgeTile"
+            ),
+            "p4-items": "ArchiveLightPillarTile BrokenHeavenTabletTile RiftMembraneTile SingingThunderStoneTile SwordTabletTile",
+        }
+        localization = ROOT / "Localization"
+        for culture in ("en-US", "zh-Hans"):
+            files = {path: path.read_text(encoding="utf-8") for path in localization.rglob(f"{culture}.hjson")}
+            for group, tiles in groups.items():
+                for tile in tiles.split():
+                    with self.subTest(culture=culture, tile=tile):
+                        pattern = rf"^\s*{tile}(?:\.MapEntry:\s*|:\s*\{{\s+MapEntry:\s*)([^\n]+)"
+                        owners = [
+                            (path, value) for path, text in files.items()
+                            for value in re.findall(pattern, text, re.MULTILINE)
+                        ]
+                        self.assertEqual([path for path, _ in owners], [localization / group / f"{culture}.hjson"])
+                        label = owners[0][1].strip().strip('"')
+                        self.assertTrue(label)
+                        if culture == "zh-Hans":
+                            self.assertRegex(label, r"[\u4e00-\u9fff]")
+
     def test_every_registered_biome_has_localized_town_dialogue(self):
         expected = {path.stem for path in (ROOT / "Content/Biomes").glob("*Biome.cs")}
         self.assertEqual(len(expected), 8)

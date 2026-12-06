@@ -775,28 +775,6 @@ Mods: {
 		Tiles: {
 			SpiritOreTile.MapEntry: 灵石矿
 			SpiritMossTile.MapEntry: 灵苔
-			// FallenHeavenJadeTile.MapEntry: Fallen Heaven Jade Tile
-			// FurnaceSlagTile.MapEntry: Furnace Slag Tile
-			// GreenwoodSoilTile.MapEntry: Greenwood Soil Tile
-			// MoonboneTile.MapEntry: Moonbone Tile
-			// SectRuinBrickTile.MapEntry: Sect Ruin Brick Tile
-			// SpiritHerbTile.MapEntry: Spirit Herb Tile
-			// StarAbyssCrystalTile.MapEntry: Star Abyss Crystal Tile
-			// ThunderCloudTile.MapEntry: Thunder Cloud Tile
-			// AlchemyCauldronTile.MapEntry: Alchemy Cauldron Tile
-			// ArtifactForgeTile.MapEntry: Artifact Forge Tile
-			// ArchiveLightPillarTile.MapEntry: Archive Light Pillar Tile
-			// BrokenHeavenTabletTile.MapEntry: Broken Heaven Tablet Tile
-			// RiftMembraneTile.MapEntry: Rift Membrane Tile
-			// SingingThunderStoneTile.MapEntry: Singing Thunder Stone Tile
-			// DaoSeveringAltarTile.MapEntry: Dao Severing Altar Tile
-			// EarthClayFurnaceTile.MapEntry: Earth Clay Furnace Tile
-			// HeavenFireFurnaceTile.MapEntry: Heaven Fire Furnace Tile
-			// SectTrialAltarTile.MapEntry: Sect Trial Altar Tile
-			// SimpleTalismanTableTile.MapEntry: Simple Talisman Table Tile
-			// StarPatternCauldronTile.MapEntry: Star Pattern Cauldron Tile
-			// ThunderPatternForgeTile.MapEntry: Thunder Pattern Forge Tile
-			// SwordTabletTile.MapEntry: Sword Tablet Tile
 		}
 	}
 }
