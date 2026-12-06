@@ -81,6 +81,14 @@ public partial class SummonAuditSystem
             var surface = new Player { active = true, ZoneOverworldHeight = true };
             var town = new Player { active = true, ZoneOverworldHeight = true, townNPCs = 1 };
             var undergroundViewer = new Player { active = true, ZoneOverworldHeight = false };
+            (int Rate, int Cap) NativeSpawnPressure(Player player)
+            {
+                int rate = 600, cap = 5;
+                NPCLoader.EditSpawnRate(player, ref rate, ref cap);
+                return (rate, cap);
+            }
+            check(NativeSpawnPressure(town) == (600, 5) && NativeSpawnPressure(undergroundViewer) == (600, 5),
+                "native registered Spirit Tide spawn-rate hook leaves a concurrent town or underground player unchanged");
             var previousCulture = Language.ActiveCulture;
             try
             {
@@ -117,6 +125,8 @@ public partial class SummonAuditSystem
                     NPC existingTideEnemy = Spawn(types[0], new EntitySource_SpawnNPC());
                     Main.bloodMoon = true;
                     system.PostUpdateWorld();
+                    check(NativeSpawnPressure(surface) == (600, 5),
+                        "native registered Spirit Tide spawn-rate hook yields to an overlapping blood moon");
                     existingTideEnemy.GetGlobalNPC<SpiritTideEnemies>().OnKill(existingTideEnemy);
                     existingTideEnemy.active = false;
                     var baselineDuringPause = new NPC();
@@ -146,6 +156,36 @@ public partial class SummonAuditSystem
                         "native defeated or despawned boss leaves the original tide free to resume");
                 }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
+                if (before == 0)
+                {
+                    check(NativeSpawnPressure(surface) == (510 - 60 * wave, 5 + wave),
+                        $"native registered Spirit Tide spawn-rate hook applies the wave {wave} interval and cap");
+                    var expected = types.ToHashSet();
+                    if (wave >= 2) expected.Add(ModContent.NPCType<IronShardSpirit>());
+                    if (wave == 3) expected.Add(ModContent.NPCType<MiasmaFlowerMoth>());
+                    var spawnInfo = new NPCSpawnInfo
+                    {
+                        Player = surface,
+                        SpawnTileX = Main.maxTilesX / 2,
+                        SpawnTileY = (int)Main.worldSurface - 5,
+                        SpawnTileType = TileID.Dirt,
+                        PlayerFloorX = Main.maxTilesX / 2,
+                        PlayerFloorY = (int)Main.worldSurface - 5
+                    };
+                    var spawnRandom = Main.rand;
+                    try
+                    {
+                        Main.rand = new Terraria.Utilities.UnifiedRandom(500 + wave);
+                        var chosen = Enumerable.Range(0, 256)
+                            .Select(_ => NPCLoader.ChooseSpawn(spawnInfo) ?? -1).ToHashSet();
+                        check(chosen.SetEquals(expected),
+                            $"native registered Spirit Tide spawn selector samples only all intended wave {wave} enemies");
+                    }
+                    finally
+                    {
+                        Main.rand = spawnRandom;
+                    }
+                }
                 int type = wave >= 2 && before % 4 == 0 ? ModContent.NPCType<IronShardSpirit>() : types[(kill-1)%types.Length];
                 if (wave == 3 && before % 4 == 1) type = ModContent.NPCType<MiasmaFlowerMoth>();
                 var baseline=new NPC(); baseline.SetDefaults(type);
