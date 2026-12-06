@@ -171,7 +171,7 @@ public partial class SummonAuditSystem
                 NPC.downedMoonlord = moon;
                 player.Center = new Vector2(Main.maxTilesX * 8, 12 * 16);
                 UpdateSite();
-                Expect("BossSummonSiteRequired", prefix + "SummonSites.MoonboneAbyss");
+                Expect("BossSummonSiteRequired", ModContent.GetInstance<MoonboneAbyssBiome>().DisplayName.Key);
                 string outside = SectLedger.ArenaRecipeGuidance(summon.Type, player);
                 player.Center = originalCenter;
                 UpdateSite();

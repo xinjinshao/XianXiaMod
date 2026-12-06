@@ -21,7 +21,7 @@ class BiomeLocalizationTests(unittest.TestCase):
         expected = {
             "MoonboneAbyssBiome": ("月骨深渊", "月骸天渊", (
                 "boss-checklist", "breakthrough-guide", "fishing-guide", "fishing", "generated",
-                "generated_bestiary", "guides", "missing-materials", "progression",
+                "generated_bestiary", "guides", "missing-materials",
             )),
             "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides",)),
         }

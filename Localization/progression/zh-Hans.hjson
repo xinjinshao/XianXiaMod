@@ -32,15 +32,6 @@ Mods: {
 				SpiritVeinTremor: 灵脉震荡
 				ShatteredJadeRampage: 碎玉暴走
 			}
-			SummonSites: {
-				GreenwoodHerbGarden: 青木药园
-				SunkenFurnaceVein: 沉炉矿脉
-				ThunderMarshClouds: 雷泽云层
-				StarAbyssRift: 星渊裂隙
-				TenThousandSectsRuins: 万宗遗址
-				FallenHeavenPalace: 坠天宫阙
-				MoonboneAbyss: 月骨深渊
-			}
 		}
 	}
 }

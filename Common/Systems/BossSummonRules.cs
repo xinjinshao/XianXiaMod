@@ -1,6 +1,7 @@
 using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Content.Biomes;
 
 namespace XianXia.Common.Systems;
 
@@ -16,10 +17,11 @@ public static class BossSummonRules
             BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey($"Mods.XianXia.Progression.{worldFailure}"));
             return false;
         }
-        if (!IsAtRequiredSite(player, bossId, out string siteKey))
+        var site = RequiredSite(bossId);
+        if (site != null && !player.InModBiome(site))
         {
             BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey("Mods.XianXia.Progression.BossSummonSiteRequired",
-                NetworkText.FromKey($"Mods.XianXia.Progression.SummonSites.{siteKey}")));
+                NetworkText.FromKey(site.DisplayName.Key)));
 
             return false;
         }
@@ -33,32 +35,18 @@ public static class BossSummonRules
         return true;
     }
 
-    private static bool IsAtRequiredSite(Player player, string bossId, out string siteKey)
-    {
-        siteKey = bossId switch
+    private static ModBiome RequiredSite(string bossId) =>
+        bossId switch
         {
-            "garden_warden" or "greenwood_medicine_king_echo" => "GreenwoodHerbGarden",
-            "black_furnace_iron_golem" => "SunkenFurnaceVein",
-            "tribulation_cloud_avatar" or "thunder_marsh_jiao" => "ThunderMarshClouds",
-            "abyssal_star_womb" => "StarAbyssRift",
-            "formless_sword_soul" => "TenThousandSectsRuins",
-            "heaven_tablet_guardian" or "broken_heaven_inspector" => "FallenHeavenPalace",
-            "moonbone_immortal" or "old_heaven_dao_core" => "MoonboneAbyss",
-            _ => "",
+            "garden_warden" or "greenwood_medicine_king_echo" => ModContent.GetInstance<GreenwoodHerbGardenBiome>(),
+            "black_furnace_iron_golem" => ModContent.GetInstance<SunkenFurnaceVeinBiome>(),
+            "tribulation_cloud_avatar" or "thunder_marsh_jiao" => ModContent.GetInstance<ThunderMarshCloudsBiome>(),
+            "abyssal_star_womb" => ModContent.GetInstance<StarAbyssRiftBiome>(),
+            "formless_sword_soul" => ModContent.GetInstance<TenThousandSectsRuinsBiome>(),
+            "heaven_tablet_guardian" or "broken_heaven_inspector" => ModContent.GetInstance<FallenHeavenPalaceBiome>(),
+            "moonbone_immortal" or "old_heaven_dao_core" => ModContent.GetInstance<MoonboneAbyssBiome>(),
+            _ => null,
         };
-
-        return bossId switch
-        {
-            "garden_warden" or "greenwood_medicine_king_echo" => player.InModBiome<Content.Biomes.GreenwoodHerbGardenBiome>(),
-            "black_furnace_iron_golem" => player.InModBiome<Content.Biomes.SunkenFurnaceVeinBiome>(),
-            "tribulation_cloud_avatar" or "thunder_marsh_jiao" => player.InModBiome<Content.Biomes.ThunderMarshCloudsBiome>(),
-            "abyssal_star_womb" => player.InModBiome<Content.Biomes.StarAbyssRiftBiome>(),
-            "formless_sword_soul" => player.InModBiome<Content.Biomes.TenThousandSectsRuinsBiome>(),
-            "heaven_tablet_guardian" or "broken_heaven_inspector" => player.InModBiome<Content.Biomes.FallenHeavenPalaceBiome>(),
-            "moonbone_immortal" or "old_heaven_dao_core" => player.InModBiome<Content.Biomes.MoonboneAbyssBiome>(),
-            _ => true,
-        };
-    }
 
     private static bool RequiresNight(string bossId)
     {

@@ -32,15 +32,6 @@ Mods: {
 				SpiritVeinTremor: Spirit Vein Tremor
 				ShatteredJadeRampage: Shattered Jade Rampage
 			}
-			SummonSites: {
-				GreenwoodHerbGarden: Greenwood Herb Garden
-				SunkenFurnaceVein: Sunken Furnace Vein
-				ThunderMarshClouds: Thunder Marsh Clouds
-				StarAbyssRift: Star Abyss Rift
-				TenThousandSectsRuins: Ten Thousand Sects Ruins
-				FallenHeavenPalace: Fallen Heaven Palace
-				MoonboneAbyss: Moonbone Abyss
-			}
 		}
 	}
 }

@@ -177,7 +177,7 @@ public partial class SummonAuditSystem
                 DownedBossSystem.DownedBosses.Add("spirit_vein_wyrm");
                 string missingSite = SectLedger.GetNextGuidance(actor);
                 check(missingSite.Contains(Language.GetTextValue("Mods.XianXia.Progression.BossSummonSiteRequired",
-                    Language.GetTextValue("Mods.XianXia.Progression.SummonSites.GreenwoodHerbGarden"))),
+                    ModContent.GetInstance<global::XianXia.Content.Biomes.GreenwoodHerbGardenBiome>().DisplayName.Value)),
                     "native ledger advances to the garden location once the required boss is recorded: " + missingSite);
             }
             finally {
