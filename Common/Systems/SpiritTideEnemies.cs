@@ -26,6 +26,19 @@ public class SpiritTideEnemies : GlobalNPC
         tideEnemy = false;
         tideRun = 0;
     }
+    public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.CanProgress
+            || !player.active || player.dead || !player.ZoneOverworldHeight || player.townNPCs > 0f
+            || spawnRate <= 0 || maxSpawns <= 0)
+            return;
+
+        int wave = SpiritTideSystem.Wave;
+        int intervalPercent = 85 - 10 * wave;
+        spawnRate = Math.Max(1, (int)((long)spawnRate * intervalPercent / 100));
+        maxSpawns = (int)Math.Min(int.MaxValue, (long)maxSpawns + wave);
+    }
+
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
         if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;

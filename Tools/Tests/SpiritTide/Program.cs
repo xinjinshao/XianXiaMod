@@ -12,6 +12,21 @@ Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk s
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Started" && ChatHelper.LastArgs.SequenceEqual(new object[] {12}),
  "Dusk announcement sends the first wave target.");
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
+(int Interval, int Cap) SpawnPressure(Player player, int interval = 600, int cap = 5)
+{
+    hook.EditSpawnRate(player, ref interval, ref cap);
+    return (interval, cap);
+}
+Check(SpawnPressure(Main.player[0]) == (450, 6), "The first tide wave applies modest surface spawn pressure.");
+foreach (var excludedPlayer in new[] { new Player { townNPCs = 1 }, new Player { ZoneOverworldHeight = false },
+    new Player { dead = true }, new Player { active = false } })
+    Check(SpawnPressure(excludedPlayer) == (600, 5), "Tide pressure leaves town, underground, dead and inactive players alone.");
+Check(SpawnPressure(Main.player[0], 1, int.MaxValue) == (1, int.MaxValue)
+    && SpawnPressure(Main.player[0], 600, 0) == (600, 0)
+    && SpawnPressure(Main.player[0], 0) == (0, 5), "Tide pressure preserves disabled spawning and caps integer boundaries.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Check(SpawnPressure(Main.player[0]) == (600, 5), "Clients never change spawn pressure.");
+Main.netMode = NetmodeID.Server;
 int shardType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.IronShardSpirit>();
 var earlyShard = new NPC { type = shardType };
 var shardHook = new SpiritTideEnemies();
@@ -32,6 +47,7 @@ Check(ChatHelper.Messages == beforePauseMessages + 1 && ChatHelper.LastKey == "M
     && ChatHelper.LastArgs.Single() is Terraria.Localization.NetworkText pauseProgress
     && pauseProgress.Key == "Mods.XianXia.SpiritTide.Progress" && pauseProgress.Args.SequenceEqual(new object[] { 1, 0, 12 }),
     "The server announces the pause once with a localized progress argument.");
+Check(SpawnPressure(Main.player[0]) == (600, 5), "A paused tide restores the ordinary spawn rate and cap.");
 var pausedPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(pausedPool, new());
 existingHook.OnKill(existingEnemy);
@@ -97,6 +113,7 @@ for(int i=1;i<12;i++)Kill();Check(SpiritTideSystem.Wave==2&&SpiritTideSystem.Kil
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {2,18}),
  "Wave two announcement sends the new wave and its target.");
 hook.EditSpawnPool(pool, new());
+Check(SpawnPressure(Main.player[0]) == (390, 7), "The second tide wave increases spawn pressure.");
 Check(pool.Count == 4 && pool[shardType] == 0.3f, "Iron Shard Spirits join the second wave at low weight.");
 int mothType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.MiasmaFlowerMoth>();
 var earlyMoth = new NPC { type = mothType };
@@ -111,6 +128,7 @@ shardHook.OnKill(waveTwoShard);
 Check(waveTwoShard.lifeMax == 120 && SpiritTideSystem.Kills == 1, "The second-wave shard is strengthened and counts once.");
 for(int i=1;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
 hook.EditSpawnPool(pool, new());
+Check(SpawnPressure(Main.player[0]) == (330, 8), "The last tide wave uses the shortest interval and highest cap.");
 Check(pool.Count == 5 && pool[shardType] == 0.65f && pool[mothType] == 0.25f,
     "The final wave introduces low-weight Miasma Flower Moths alongside more Iron Shard Spirits.");
 var finalMoth = new NPC { type = mothType };
@@ -122,6 +140,7 @@ var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
 Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==0,"Clients cannot progress event");Main.netMode=2;
 Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");
+Check(SpawnPressure(Main.player[0]) == (600, 5), "Completion restores ordinary spawn pressure.");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Completed", "Immediate rewards use the original completion announcement");
 Kill();Check(Item.Drops.Count==4,"Post-completion deaths cannot reward twice");
 Start();
