@@ -36,8 +36,8 @@ class BiomeLocalizationTests(unittest.TestCase):
                     lines = entries[crate]["Tooltip"].splitlines()
                     self.assertEqual(len(lines), 3)
                     self.assertIn(names[biome], lines[0])
-                    for phrase in (("eligible ordinary", "in water", "top-tier vanilla crates", "enemy catches")
-                                   if culture == "en-US" else ("符合条件", "水中", "最高级原版匣", "敌怪钓获")):
+                    for phrase in (("eligible vanilla crate rolls", "in water", "Golden Crates", "enemy catches")
+                                   if culture == "en-US" else ("符合条件", "水中原版匣", "金匣", "敌怪钓获")):
                         self.assertIn(phrase, lines[2])
                     self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
 
@@ -55,6 +55,9 @@ class BiomeLocalizationTests(unittest.TestCase):
             ))
             resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
+            for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")
+                           if culture == "en-US" else ("原版匣判定", "木匣", "金匣")):
+                self.assertIn(phrase, guide["Guide"])
             unlocked = []
             for tier, ids in enumerate(tiers):
                 with self.subTest(culture=culture, tier=tier):
