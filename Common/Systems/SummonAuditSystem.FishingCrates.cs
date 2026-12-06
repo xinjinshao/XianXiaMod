@@ -68,6 +68,7 @@ public partial class SummonAuditSystem
     {
         int x = Main.maxTilesX / 2, y = 12;
         const int width = 18, height = 10;
+        bool previousHardmode = Main.hardMode;
         var original = new AuditTileSnapshot[width, height];
         for (int dx = 0; dx < width; dx++)
             for (int dy = 0; dy < height; dy++)
@@ -117,13 +118,25 @@ public partial class SummonAuditSystem
             foreach (int item in new[] { ItemID.Bass, ItemID.GoldenCrate, ItemID.GoldenCrateHard, modCrate, int.MaxValue })
                 check(Catch(item) == item, "native crate attempt flags cannot replace a non-crate, golden crate or modded catch");
             check(Catch(ItemID.WoodenCrate) == modCrate, "native eligible vanilla crate is replaced on the winning roll without prior excluded rolls consuming RNG");
+            var importedStarCrate = new Item(starCrate);
+            check(!ItemLoader.CanRightClick(importedStarCrate),
+                "native imported Star Abyss crate cannot open in the pre-Hardmode overlap");
             Main.hardMode = true;
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
             string starGuidance = hook.GetLocalCrateGuidance();
             check(starGuidance.Contains(Lang.GetItemNameValue(starCrate))
                 && starGuidance.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarAbyssMembrane>()))
-                && Catch(ItemID.WoodenCrate) == starCrate,
-                "native Hardmode unlock switches both fishing guidance and catch to Star Abyss without changing the winning roll");
+                && Catch(ItemID.WoodenCrate) == starCrate && ItemLoader.CanRightClick(importedStarCrate),
+                "native Hardmode unlock switches guidance, catch and the imported crate's opening gate together");
+
+            Main.hardMode = false;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+            string relockedGuidance = hook.GetLocalCrateGuidance();
+            check(actor.InModBiome<StarAbyssRiftBiome>() && actor.InModBiome<ShallowSpiritVeinsBiome>()
+                && relockedGuidance.Contains(Lang.GetItemNameValue(modCrate))
+                && !relockedGuidance.Contains(Lang.GetItemNameValue(starCrate))
+                && Catch(ItemID.WoodenCrate) == modCrate && !ItemLoader.CanRightClick(importedStarCrate),
+                "native return to pre-Hardmode rechecks fishing and opening without refreshing overlapping biome flags");
 
             int Catch(int item)
             {
@@ -136,6 +149,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            Main.hardMode = previousHardmode;
             for (int dx = 0; dx < width; dx++)
                 for (int dy = 0; dy < height; dy++)
                     original[dx, dy].Restore(Main.tile[x + dx, y + dy]);
