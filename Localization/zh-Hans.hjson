@@ -544,6 +544,31 @@ Mods: {
 		}
 
 		Projectiles: {
+			ArchiveStarOrb.DisplayName: 经阁星珠
+			ArchivedSoulSpirit.DisplayName: 归档魂灵
+			CelestialPuppetSpirit.DisplayName: 天工傀灵
+			CinnabarArrowProjectile.DisplayName: 朱砂符箭
+			ContractSpiritBolt.DisplayName: 契灵弹
+			CoreArchiveCompressionProjectile.DisplayName: 天道归档压缩
+			CoreSeveranceBladeProjectile.DisplayName: 天道斩断刃
+			EnemySpiritBoltProjectile.DisplayName: 敌方灵镖
+			FurnaceAshSpirit.DisplayName: 炉灰灵
+			FurnaceHammerProjectile.DisplayName: 玄炉锤
+			FurnaceImpactBurst.DisplayName: 玄炉震爆
+			GardenBriarPatch.DisplayName: 药园荆棘
+			HeavenLawBolt.DisplayName: 天律机关弹
+			HeavenTabletWardProjectile.DisplayName: 天碑护阵
+			InspectorDecreeBeamProjectile.DisplayName: 监察敕令光束
+			InspectorVerdictBladeProjectile.DisplayName: 监察裁决刃
+			MedicineCauldronField.DisplayName: 药王鼎阵
+			MedicineSpiritBolt.DisplayName: 药灵弹
+			NascentSoulSpirit.DisplayName: 元婴契灵
+			SectMechanismBolt.DisplayName: 宗门机关弹
+			SmallArtifactSpirit.DisplayName: 小器灵
+			StarAbyssSpirit.DisplayName: 星渊灵
+			StarCalamityMechanismBolt.DisplayName: 星灾机关弹
+			TabletJudgmentBeamProjectile.DisplayName: 天碑裁决光束
+			ThunderCaseStrikeProjectile.DisplayName: 雷匣雷击
 			WoodgrainSwordProjectile.DisplayName: 木纹飞剑
 			SpiritBoltProjectile.DisplayName: 灵气弹
 			SpiritBolt.DisplayName: 分裂灵矢

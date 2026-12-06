@@ -544,6 +544,31 @@ Mods: {
 		}
 
 		Projectiles: {
+			ArchiveStarOrb.DisplayName: Archive Star Orb
+			ArchivedSoulSpirit.DisplayName: Archived Soul Spirit
+			CelestialPuppetSpirit.DisplayName: Celestial Puppet Spirit
+			CinnabarArrowProjectile.DisplayName: Cinnabar Arrow
+			ContractSpiritBolt.DisplayName: Contract Spirit Bolt
+			CoreArchiveCompressionProjectile.DisplayName: Core Archive Compression
+			CoreSeveranceBladeProjectile.DisplayName: Core Severance Blade
+			EnemySpiritBoltProjectile.DisplayName: Enemy Spirit Dart
+			FurnaceAshSpirit.DisplayName: Furnace Ash Spirit
+			FurnaceHammerProjectile.DisplayName: Furnace Hammer
+			FurnaceImpactBurst.DisplayName: Furnace Impact Burst
+			GardenBriarPatch.DisplayName: Garden Briars
+			HeavenLawBolt.DisplayName: Heaven Law Bolt
+			HeavenTabletWardProjectile.DisplayName: Heaven Tablet Ward
+			InspectorDecreeBeamProjectile.DisplayName: Inspector Decree Beam
+			InspectorVerdictBladeProjectile.DisplayName: Inspector Verdict Blade
+			MedicineCauldronField.DisplayName: Medicine Cauldron Field
+			MedicineSpiritBolt.DisplayName: Medicine Spirit Bolt
+			NascentSoulSpirit.DisplayName: Nascent Soul Spirit
+			SectMechanismBolt.DisplayName: Sect Mechanism Bolt
+			SmallArtifactSpirit.DisplayName: Small Artifact Spirit
+			StarAbyssSpirit.DisplayName: Star Abyss Spirit
+			StarCalamityMechanismBolt.DisplayName: Star Calamity Mechanism Bolt
+			TabletJudgmentBeamProjectile.DisplayName: Tablet Judgment Beam
+			ThunderCaseStrikeProjectile.DisplayName: Thunder Case Strike
 			WoodgrainSwordProjectile.DisplayName: Woodgrain Flying Sword
 			SpiritBoltProjectile.DisplayName: Spirit Bolt
 			SpiritBolt.DisplayName: Split Spirit Bolt
