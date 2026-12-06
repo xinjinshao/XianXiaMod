@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -14,6 +15,39 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditBiomeLocalization(Action<bool, string> check)
+    {
+        var wall = ModContent.GetInstance<BlackFurnaceWall>();
+        var biomes = wall.Mod.GetContent<ModBiome>().ToArray();
+        check(biomes.Length == 8, "native biome dialogue localization covers all eight registered biomes");
+
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                bool chinese = culture == GameCulture.CultureName.Chinese;
+                foreach (var biome in biomes)
+                {
+                    string display = biome.DisplayName.Value;
+                    string dialogue = Language.GetTextValue(((IShoppingBiome)biome).NameKey);
+                    check(!display.Contains("Mods.XianXia.") &&
+                        (chinese ? display.Any(character => character >= '\u4e00' && character <= '\u9fff') : display.Length > 0) &&
+                        dialogue == (chinese ? display : $"the {display} Biome"),
+                        $"native shopping biome {biome.Name} resolves its {culture} dialogue name ({dialogue})");
+                }
+                string mapName = Language.GetTextValue($"Mods.{wall.Mod.Name}.Walls.{wall.Name}.MapEntry");
+                check(mapName == (chinese ? "玄炉墙" : "Black Furnace Wall"),
+                    $"native black furnace wall resolves its {culture} map name ({mapName})");
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
     private static void AuditConstructionTooltips(Action<bool, string> check)
     {
         var blocks = new (int Type, int Threshold)[] {
@@ -68,6 +102,7 @@ public partial class SummonAuditSystem
 
     private static void AuditBiomeScans(Action<bool, string> check)
     {
+        AuditBiomeLocalization(check);
         AuditConstructionTooltips(check);
         Player[] previousPlayers = Main.player.Take(3).ToArray();
         RemoteClient[] previousClients = (RemoteClient[])Netplay.Clients.Clone();
