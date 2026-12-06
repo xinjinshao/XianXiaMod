@@ -12,7 +12,7 @@ namespace XianXia.Common.Systems;
 // Raised lunar landing with two-step shoulders and broken overhead ribs in new worlds.
 public class MoonboneTerraceSystem : ModSystem
 {
-    internal const int Width = 47, Height = 23, FloorRow = 19;
+    internal const int Width = 47, Height = 23, FloorRow = 19, SupplyChestOffset = 40;
     private const int LandingWidth = 2, ProtectionPadding = LandingWidth + 1, ConnectorLimit = 24;
     internal readonly List<Rectangle> Terraces = new();
     internal readonly Dictionary<Rectangle, Rectangle> Connectors = new();
@@ -74,6 +74,7 @@ public class MoonboneTerraceSystem : ModSystem
                         Terraces.Add(area);
                         if (connector.Width > 0)
                             Connectors.Add(area, connector);
+                        TryPlaceSupplyChest(area);
                         built = true;
                     }
                     else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
@@ -82,6 +83,44 @@ public class MoonboneTerraceSystem : ModSystem
         Mod.Logger.Info($"Moonbone terraces: {Terraces.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Moonbone terrace rejected {refusal.Key}: {refusal.Value}");
     }
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12)
+            return -1;
+
+        int x = area.Left + SupplyChestOffset, floor = area.Top + FloorRow;
+        if (Chest.FindChest(x, floor - 2) >= 0)
+            return -1;
+
+        for (int column = x; column < x + 2; column++)
+        {
+            Tile support = Main.tile[column, floor];
+            if (!support.HasTile || support.TileType != ModContent.TileType<MoonboneTile>()
+                || support.IsHalfBlock || support.Slope != SlopeType.Solid || WorldGenerationProtection.HasInfrastructure(support)
+                || support.LiquidAmount > 0)
+                return -1;
+
+            for (int row = floor - 2; row < floor; row++)
+            {
+                Tile cell = Main.tile[column, row];
+                if (cell.HasTile || cell.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(cell))
+                    return -1;
+            }
+        }
+
+        int index = WorldGen.PlaceChest(x, floor - 1, TileID.Containers, false, 0);
+        if (index < 0)
+            return -1;
+
+        Item[] supplies = Main.chest[index].item;
+        supplies[0] = new Item(ItemID.RecallPotion, 2);
+        supplies[1] = new Item(ItemID.Glowstick, 12);
+        supplies[2] = new Item(ItemID.Rope, 30);
+        return index;
+    }
+
     internal static bool IsBone(int x, int y) => IsLegacyBone(x, y)
         || (y == 18 && (x is 11 or 12 or 34 or 35))
         || (y == 16 && (x is 15 or 16 or 30 or 31));

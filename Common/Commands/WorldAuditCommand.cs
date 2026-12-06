@@ -228,15 +228,29 @@ public class WorldAuditCommand : ModCommand
         var terraceReports = new List<object>();
         var moonbone = ModContent.GetInstance<MoonboneTerraceSystem>();
         foreach (var area in moonbone.Terraces) {
+            int chestOffsetX = MoonboneTerraceSystem.SupplyChestOffset;
+            int chestOffsetY = MoonboneTerraceSystem.FloorRow - 2;
+            int chestIndex = Chest.FindChest(area.X + chestOffsetX, area.Y + chestOffsetY);
+            bool chestIntact = chestIndex >= 0;
+            if (chestIntact)
+                for (int dx = 0; dx < 2; dx++)
+                for (int dy = 0; dy < 2; dy++)
+                {
+                    Tile chestTile = Main.tile[area.X + chestOffsetX + dx, area.Y + chestOffsetY + dy];
+                    chestIntact &= chestTile.HasTile && chestTile.TileType == TileID.Containers
+                        && chestTile.TileFrameX == dx * 18 && chestTile.TileFrameY == dy * 18;
+                }
             int bones = 0; bool geometry = true, clear = true, legacyGeometry = true, legacyClear = true, dry = true;
             for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) {
                 Tile tile = Main.tile[area.X + x,area.Y + y]; dry &= tile.LiquidAmount == 0;
                 bool bone = tile.HasTile && tile.TileType == ModContent.TileType<MoonboneTile>();
                 if (bone) bones++;
-                if (global::XianXia.Common.Systems.MoonboneTerraceSystem.IsBone(x,y)) geometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
-                else clear &= !tile.HasTile;
-                if (global::XianXia.Common.Systems.MoonboneTerraceSystem.IsLegacyBone(x,y)) legacyGeometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
-                else legacyClear &= !tile.HasTile;
+                bool furniture = chestIntact && x >= chestOffsetX && x < chestOffsetX + 2
+                    && y >= chestOffsetY && y < chestOffsetY + 2;
+                if (MoonboneTerraceSystem.IsBone(x,y)) geometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
+                else clear &= !tile.HasTile || furniture;
+                if (MoonboneTerraceSystem.IsLegacyBone(x,y)) legacyGeometry &= bone && tile.Slope == 0 && !tile.IsHalfBlock;
+                else legacyClear &= !tile.HasTile || furniture;
             }
             bool biomeActive = IsBiomeActiveAt<MoonboneAbyssBiome>(new Point(area.Center.X, area.Y + 12));
             object connectorReport = null;
@@ -254,7 +268,7 @@ public class WorldAuditCommand : ModCommand
                 connectorReport = new { path.X, path.Y, path.Width, path.Height,
                     Supported = supported, Dry = pathDry, Clear = WorldGenerationAccess.HasPathClearance(path) };
             }
-            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry || legacyGeometry,InteriorClear = geometry ? clear : legacyGeometry && legacyClear,Dry = dry, Connector = connectorReport });
+            terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry || legacyGeometry,InteriorClear = geometry ? clear : legacyGeometry && legacyClear,Dry = dry, Connector = connectorReport, SupplyChest = chestIntact ? Main.chest[chestIndex].item.Where(item => !item.IsAir).Select(item => new { item.type, item.stack }).ToArray() : null });
         }
         var chamberReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ShallowSpiritChamberSystem>().Chambers) {

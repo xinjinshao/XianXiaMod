@@ -16,6 +16,7 @@ public partial class SummonAuditSystem
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,47,23);
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
+        var previousChests = (Chest[])Main.chest.Clone();
         bool dry = true;
         for (int x = area.Left - 28; x < area.Right + 28; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
@@ -95,6 +96,27 @@ public partial class SummonAuditSystem
             check(!map.CanPlace(area,2),"native moonbone terrace reserves protected footprint");
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 23) * 16,(area.Y + 12) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.MoonboneAbyssBiome>().IsBiomeActive(visitor),"native moonbone terrace alone activates actual server lunar biome scan");
+            int chestX = area.Left + MoonboneTerraceSystem.SupplyChestOffset;
+            int chestY = connectorFloor - 2;
+            Tile chestCell = Main.tile[chestX, chestY];
+            chestCell.RedWire = true;
+            try { check(MoonboneTerraceSystem.TryPlaceSupplyChest(area) < 0 && chestCell.RedWire,
+                "native moonbone exploration chest refuses a wired cell"); }
+            finally { chestCell.RedWire = false; }
+            int chestIndex = MoonboneTerraceSystem.TryPlaceSupplyChest(area);
+            check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex,
+                "native moonbone exploration chest uses actual engine placement");
+            Chest supplyChest = Main.chest[chestIndex];
+            check(supplyChest.item[0].type == ItemID.RecallPotion && supplyChest.item[0].stack == 2
+                && supplyChest.item[1].type == ItemID.Glowstick && supplyChest.item[1].stack == 12
+                && supplyChest.item[2].type == ItemID.Rope && supplyChest.item[2].stack == 30,
+                "native moonbone chest contains bounded travel supplies");
+            for (int slot = 3; slot < supplyChest.item.Length; slot++)
+                check(supplyChest.item[slot].IsAir, "native moonbone chest contains no progression-gated loot");
+            foreach (Item stack in supplyChest.item)
+                stack.TurnToAir();
+            check(MoonboneTerraceSystem.TryPlaceSupplyChest(area) < 0 && supplyChest.item[0].IsAir,
+                "native moonbone looted chest cannot be refilled by placement");
             system.Terraces.Add(area); system.Connectors.Add(area, generatedConnector); var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Terraces.Count == 1 && system.Terraces[0] == area,"native moonbone terrace bounds survive world data roundtrip");
             check(system.Connectors.TryGetValue(area, out var loadedConnector) && loadedConnector == connector,
@@ -112,6 +134,7 @@ public partial class SummonAuditSystem
             check(system.Terraces.Count == 1 && system.Terraces[0] == area && system.Connectors.Count == 0,
                 "native moonbone terrace load rejects overlapping records and invalid connector widths");
         } finally {
+            previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
                 tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
