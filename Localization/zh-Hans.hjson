@@ -546,22 +546,22 @@ Mods: {
 		Projectiles: {
 			WoodgrainSwordProjectile.DisplayName: 木纹飞剑
 			SpiritBoltProjectile.DisplayName: 灵气弹
-			// SpiritBolt.DisplayName: Spirit Bolt
-			// BossArrayFieldProjectile.DisplayName: Boss Array Field Projectile
-			// BossSpiritBoltProjectile.DisplayName: Boss Spirit Bolt Projectile
-			// CinnabarTalismanFlame.DisplayName: Cinnabar Talisman Flame
-			// CloudpiercerSwordProjectile.DisplayName: Cloudpiercer Sword Projectile
-			// CloudWispProjectile.DisplayName: Cloud Wisp Projectile
-			// DecreeJudgementBeam.DisplayName: Decree Judgement Beam
-			// FormlessSwordWheelProjectile.DisplayName: Formless Sword Wheel Projectile
-			// GreenwoodArrayField.DisplayName: Greenwood Array Field
-			// MinorThunderboltProjectile.DisplayName: Minor Thunderbolt Projectile
-			// MoonboneShardProjectile.DisplayName: Moonbone Shard Projectile
-			// StarEclipseSplitBolt.DisplayName: Star Eclipse Split Bolt
-			// ThunderSwordProjectile.DisplayName: Thunder Sword Projectile
-			// ThunderTalismanArray.DisplayName: Thunder Talisman Array
-			// TribulationLightningProjectile.DisplayName: Tribulation Lightning Projectile
-			// TribulationWarningLineProjectile.DisplayName: Tribulation Warning Line Projectile
+			SpiritBolt.DisplayName: 分裂灵矢
+			BossArrayFieldProjectile.DisplayName: 敌方法阵
+			BossSpiritBoltProjectile.DisplayName: 敌方灵气弹
+			CinnabarTalismanFlame.DisplayName: 朱砂符火
+			CloudpiercerSwordProjectile.DisplayName: 穿云剑
+			CloudWispProjectile.DisplayName: 云灵
+			DecreeJudgementBeam.DisplayName: 天令裁决光束
+			FormlessSwordWheelProjectile.DisplayName: 无相剑轮
+			GreenwoodArrayField.DisplayName: 青木法阵
+			MinorThunderboltProjectile.DisplayName: 小雷击
+			MoonboneShardProjectile.DisplayName: 月骨碎片
+			StarEclipseSplitBolt.DisplayName: 蚀星分裂弹
+			ThunderSwordProjectile.DisplayName: 雷剑
+			ThunderTalismanArray.DisplayName: 雷符法阵
+			TribulationLightningProjectile.DisplayName: 天劫落雷
+			TribulationWarningLineProjectile.DisplayName: 天劫预警线
 		}
 
 		NPCs: {

@@ -546,22 +546,22 @@ Mods: {
 		Projectiles: {
 			WoodgrainSwordProjectile.DisplayName: Woodgrain Flying Sword
 			SpiritBoltProjectile.DisplayName: Spirit Bolt
-			SpiritBolt.DisplayName: Spirit Bolt
-			BossArrayFieldProjectile.DisplayName: Boss Array Field Projectile
-			BossSpiritBoltProjectile.DisplayName: Boss Spirit Bolt Projectile
+			SpiritBolt.DisplayName: Split Spirit Bolt
+			BossArrayFieldProjectile.DisplayName: Hostile Array
+			BossSpiritBoltProjectile.DisplayName: Hostile Spirit Bolt
 			CinnabarTalismanFlame.DisplayName: Cinnabar Talisman Flame
-			CloudpiercerSwordProjectile.DisplayName: Cloudpiercer Sword Projectile
-			CloudWispProjectile.DisplayName: Cloud Wisp Projectile
+			CloudpiercerSwordProjectile.DisplayName: Cloudpiercer Sword
+			CloudWispProjectile.DisplayName: Cloud Wisp
 			DecreeJudgementBeam.DisplayName: Decree Judgement Beam
-			FormlessSwordWheelProjectile.DisplayName: Formless Sword Wheel Projectile
-			GreenwoodArrayField.DisplayName: Greenwood Array Field
-			MinorThunderboltProjectile.DisplayName: Minor Thunderbolt Projectile
-			MoonboneShardProjectile.DisplayName: Moonbone Shard Projectile
+			FormlessSwordWheelProjectile.DisplayName: Formless Sword Wheel
+			GreenwoodArrayField.DisplayName: Greenwood Array
+			MinorThunderboltProjectile.DisplayName: Minor Thunderbolt
+			MoonboneShardProjectile.DisplayName: Moonbone Shard
 			StarEclipseSplitBolt.DisplayName: Star Eclipse Split Bolt
-			ThunderSwordProjectile.DisplayName: Thunder Sword Projectile
+			ThunderSwordProjectile.DisplayName: Thunder Sword
 			ThunderTalismanArray.DisplayName: Thunder Talisman Array
-			TribulationLightningProjectile.DisplayName: Tribulation Lightning Projectile
-			TribulationWarningLineProjectile.DisplayName: Tribulation Warning Line Projectile
+			TribulationLightningProjectile.DisplayName: Tribulation Lightning
+			TribulationWarningLineProjectile.DisplayName: Tribulation Warning Line
 		}
 
 		NPCs: {
