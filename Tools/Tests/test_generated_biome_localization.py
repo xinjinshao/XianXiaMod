@@ -21,7 +21,7 @@ class BiomeLocalizationTests(unittest.TestCase):
         hook = (ROOT / "Common/Players/CultivationFishingPlayer.cs").read_text(encoding="utf-8")
         crate_biomes = {
             crate: biome for biome, crate in re.findall(
-                r"InModBiome<(\w+)>\(\)\) return ModContent\.GetInstance<(\w+)>", hook,
+                r"LocalCrate<(\w+), (\w+)>\(includeLocked\)", hook,
             )
         }
         self.assertEqual(len(crate_biomes), 8)

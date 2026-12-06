@@ -18,7 +18,18 @@ public class ModItem {public object Mod; public virtual void ModifyTooltips(List
 public class ItemLoot {public List<Terraria.GameContent.ItemDropRules.Rule> Rules=new();public void Add(Terraria.GameContent.ItemDropRules.Rule r)=>Rules.Add(r);}
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=Terraria.ID.ItemID.Count+ids.Count;return ids[t];}public static int ItemType<T>()=>Id(typeof(T));public static T GetInstance<T>() where T:new()=>Instance<T>.Value;private static class Instance<T> where T:new(){public static readonly T Value=new();}}
 }
-namespace XianXia.Content.Biomes {public class ShallowSpiritVeinsBiome{}public class GreenwoodHerbGardenBiome{}public class SunkenFurnaceVeinBiome{}public class StarAbyssRiftBiome{}public class ThunderMarshCloudsBiome{}public class TenThousandSectsRuinsBiome{}public class FallenHeavenPalaceBiome{}public class MoonboneAbyssBiome{}}
+namespace Terraria.ModLoader { public abstract class ModBiome {} }
+namespace XianXia.Content.Biomes
+{
+    public class ShallowSpiritVeinsBiome : Terraria.ModLoader.ModBiome {}
+    public class GreenwoodHerbGardenBiome : Terraria.ModLoader.ModBiome {}
+    public class SunkenFurnaceVeinBiome : Terraria.ModLoader.ModBiome {}
+    public class StarAbyssRiftBiome : Terraria.ModLoader.ModBiome {}
+    public class ThunderMarshCloudsBiome : Terraria.ModLoader.ModBiome {}
+    public class TenThousandSectsRuinsBiome : Terraria.ModLoader.ModBiome {}
+    public class FallenHeavenPalaceBiome : Terraria.ModLoader.ModBiome {}
+    public class MoonboneAbyssBiome : Terraria.ModLoader.ModBiome {}
+}
 namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone{}public class SpiritGel{}public class GreenwoodRoot{}public class FurnaceSlagIron{}public class StarAbyssMembrane{}public class SectTrialToken{}public class HeavenTabletRubbing{}}
 namespace XianXia.Content.Items.HandGenerated {public class ThunderPatternFeather{}public class ColdMoonDust{}}
 

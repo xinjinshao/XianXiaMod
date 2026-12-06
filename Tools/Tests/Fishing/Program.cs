@@ -31,6 +31,9 @@ for(int flags=0;flags<16;flags++) {
   Check(entry.Crate.CanRightClick()==expected,"World transfer opening gate");hook.Player.Biomes.Clear();hook.Player.Biomes.Add(entry.Biome);
   Check(Catch(normal)==(expected?entry.Crate.Type:ItemID.WoodenCrate),"Biome and current world catch gate");
  }
+ foreach (var entry in entries) hook.Player.Biomes.Add(entry.Biome);
+ var highest = entries.Last(entry => entry.Crate.CanRightClick()).Crate;
+ Check(Catch(normal) == highest.Type, "Overlapping biomes choose the highest crate that can actually be opened");
 }
 Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
 foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDefaults();var loot=new ItemLoot();entry.Crate.ModifyItemLoot(loot);
