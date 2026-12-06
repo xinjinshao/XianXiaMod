@@ -2,18 +2,10 @@
   "Mods": {
     "XianXia": {
       "FishingGuide": {
-        "Tier0": "Shallow Spirit Veins, Greenwood Herb Garden, Sunken Furnace Vein",
-        "Tier1": "Shallow Spirit Veins, Greenwood Herb Garden, Sunken Furnace Vein, Star Abyss Rift, Thunder Marsh Clouds",
-        "Tier2": "Shallow Spirit Veins, Greenwood Herb Garden, Sunken Furnace Vein, Star Abyss Rift, Thunder Marsh Clouds, Ten Thousand Sects Ruins",
-        "Tier3": "Shallow Spirit Veins, Greenwood Herb Garden, Sunken Furnace Vein, Star Abyss Rift, Thunder Marsh Clouds, Ten Thousand Sects Ruins, Fallen Heaven Palace",
-        "Tier4": "Shallow Spirit Veins, Greenwood Herb Garden, Sunken Furnace Vein, Star Abyss Rift, Thunder Marsh Clouds, Ten Thousand Sects Ruins, Fallen Heaven Palace, Moonbone Abyss",
+        "BiomeSeparator": ", ",
         "Guide": "Fishing supplies | Biome crates available to catch and open in this world: {0}. Fish in water in the corresponding biome. Half of eligible vanilla crate rolls, including eligible Wooden Crate rolls, become cultivation crates; this is not a 50% chance per cast. Artificial biomes work too. Honey, lava, Golden Crates and enemy catches are preserved. Right-click a crate for {5} ×{1}–{2} and {3}–{4} corresponding common materials. Imported crates still require the current world's progression.",
         "LocalCrate": "Eligible crate at your location: {0}.",
         "NextUnlock": "Next crate biomes: {0}. {1}",
-        "NextTier1": "Star Abyss Rift, Thunder Marsh Clouds",
-        "NextTier2": "Ten Thousand Sects Ruins",
-        "NextTier3": "Fallen Heaven Palace",
-        "NextTier4": "Moonbone Abyss",
         "LockedLocalCrate": "Locked crate at your location: {0}.",
         "NoLocalCrate": "There is no unlocked cultivation crate for your current biome.",
         "Ready": "Current world: ready to open.",

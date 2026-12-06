@@ -3,7 +3,7 @@ namespace Terraria.DataStructures {public struct FishingAttempt {public bool inL
 namespace Terraria {
 public static class Lang {public static string GetItemNameValue(int type)=>$"Item {type}";}
 public struct AdvancedPopupRequest {}
-public class Player {public bool active=true,dead;public HashSet<Type> Biomes=new();public bool InModBiome<T>()=>Biomes.Contains(typeof(T));}
+public class Player {public bool active=true,dead;public HashSet<Type> Biomes=new();public bool InModBiome(Terraria.ModLoader.ModBiome biome)=>Biomes.Contains(biome.GetType());}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;}
 public class RandomStub {public bool Result=true;public int Calls;public bool NextBool(){Calls++;return Result;}}
 public static class Main {public static bool hardMode;public static RandomStub rand=new();}
@@ -18,7 +18,7 @@ public class ModItem {public object Mod; public virtual void ModifyTooltips(List
 public class ItemLoot {public List<Terraria.GameContent.ItemDropRules.Rule> Rules=new();public void Add(Terraria.GameContent.ItemDropRules.Rule r)=>Rules.Add(r);}
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=Terraria.ID.ItemID.Count+ids.Count;return ids[t];}public static int ItemType<T>()=>Id(typeof(T));public static T GetInstance<T>() where T:new()=>Instance<T>.Value;private static class Instance<T> where T:new(){public static readonly T Value=new();}}
 }
-namespace Terraria.ModLoader { public abstract class ModBiome {} }
+namespace Terraria.ModLoader { public abstract class ModBiome { public Terraria.Localization.LocalizedText DisplayName => new(Terraria.Localization.Language.GetTextValue("Biome." + GetType().Name)); } }
 namespace XianXia.Content.Biomes
 {
     public class ShallowSpiritVeinsBiome : Terraria.ModLoader.ModBiome {}
@@ -33,4 +33,4 @@ namespace XianXia.Content.Biomes
 namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone{}public class SpiritGel{}public class GreenwoodRoot{}public class FurnaceSlagIron{}public class StarAbyssMembrane{}public class SectTrialToken{}public class HeavenTabletRubbing{}}
 namespace XianXia.Content.Items.HandGenerated {public class ThunderPatternFeather{}public class ColdMoonDust{}}
 
-namespace Terraria.Localization {public static class Language {public static Dictionary<string,string> Text=new(); public static string GetTextValue(string key,params object[] args)=>string.Format(Text[key],args);}}
+namespace Terraria.Localization {public record LocalizedText(string Value); public static class Language {public static Dictionary<string,string> Text=new(); public static string GetTextValue(string key,params object[] args)=>string.Format(Text[key],args);}}

@@ -59,6 +59,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing-guide",culture+".hjson")));
  foreach(var text in guide.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FishingGuide").EnumerateObject())
   Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+text.Name]=text.Value.GetString();
+ foreach (var entry in entries)
+  Terraria.Localization.Language.Text["Biome." + entry.Biome.Name] = culture + " " + entry.Biome.Name;
+ string Biomes(IEnumerable<(CultivationFishingCrate Crate, Type Biome, int Material)> sites) =>
+  string.Join(Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.BiomeSeparator"),
+      sites.Select(site => Terraria.Localization.Language.GetTextValue("Biome." + site.Biome.Name)));
  string ExpectedLocal(int crate, int material) =>
   Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(crate)) + " "
   + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
@@ -87,7 +92,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  for(int tier=0;tier<=4;tier++) {
   var before=(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
   string text=CultivationFishingRules.GetGuidance(tier>=1,tier>=2,tier>=3,tier>=4);
-  Check(text.Contains(Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide.Tier"+tier])&&text.Contains("4–8")&&text.Contains("2–4")&&!text.Contains("{0}")&&!text.Contains("Mods.XianXia."),"Bilingual fishing guide reports the unlocked tier and shared crate quantities");
+  Check(text.Contains(Biomes(entries.Where(entry => entry.Crate.ProgressionTier <= tier)))&&text.Contains("4–8")&&text.Contains("2–4")&&!text.Contains("{0}")&&!text.Contains("Mods.XianXia."),"Bilingual fishing guide reports the unlocked tier and shared crate quantities");
   Check(text.Contains(Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>())),
    "Bilingual fishing guide names the registered spirit stone reward at every tier");
   Check(before==(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord),"Reading fishing guide cannot change world progression");
@@ -100,7 +105,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   string[] guidance=CultivationFishingRules.GetGuidance(before.Item1,before.Item2,before.Item3,before.Item4).Split('\n');
   string[] gates={"","RequiresHardmode","RequiresPlantera","RequiresGolem","RequiresMoonLord"};
   Check(next==0 ? guidance.Length==1 : guidance.Length==2 && guidance[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextUnlock",
-   Terraria.Localization.Language.GetTextValue(prefix+"NextTier"+next),Terraria.Localization.Language.GetTextValue(prefix+gates[next])),
+   Biomes(entries.Where(entry => entry.Crate.ProgressionTier == next)),Terraria.Localization.Language.GetTextValue(prefix+gates[next])),
    "Bilingual world guide reports exactly the next lock and its biomes, including nonsequential world flags");
   foreach(var entry in entries) {
    int tier=entry.Crate.ProgressionTier;

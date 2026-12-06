@@ -69,6 +69,12 @@ public partial class SummonAuditSystem
     {
         const string prefix = "Mods.XianXia.FishingGuide.";
         string[] gates = { "RequiresHardmode", "RequiresPlantera", "RequiresGolem", "RequiresMoonLord" };
+        var expectedSites = new (string Name, int Tier)[]
+        {
+            (nameof(ShallowSpiritVeinsBiome), 0), (nameof(GreenwoodHerbGardenBiome), 0), (nameof(SunkenFurnaceVeinBiome), 0),
+            (nameof(StarAbyssRiftBiome), 1), (nameof(ThunderMarshCloudsBiome), 1), (nameof(TenThousandSectsRuinsBiome), 2),
+            (nameof(FallenHeavenPalaceBiome), 3), (nameof(MoonboneAbyssBiome), 4)
+        };
         var previousCulture = Language.ActiveCulture;
         try
         {
@@ -76,6 +82,9 @@ public partial class SummonAuditSystem
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                 string stoneName = Lang.GetItemNameValue(stone);
+                string separator = Language.GetTextValue(prefix + "BiomeSeparator");
+                string BiomeList(Func<int, bool> include) => string.Join(separator, expectedSites.Where(site => include(site.Tier))
+                    .Select(site => Language.GetTextValue($"Mods.XianXia.Biomes.{site.Name}.DisplayName")));
                 for (int flags = 0; flags < 16; flags++)
                 {
                     bool hardmode = (flags & 1) != 0, plantera = (flags & 2) != 0;
@@ -83,14 +92,14 @@ public partial class SummonAuditSystem
                     int tier = !hardmode ? 0 : !plantera ? 1 : !golem ? 2 : !moonLord ? 3 : 4;
                     string[] lines = CultivationFishingRules.GetGuidance(hardmode, plantera, golem, moonLord).Split('\n');
                     check(lines.Length == (tier == 4 ? 1 : 2) &&
-                        lines[0].Contains(Language.GetTextValue(prefix + "Tier" + tier)) &&
+                        lines[0].Contains(BiomeList(siteTier => siteTier <= tier)) &&
                         lines[0].Contains(stoneName) && lines[0].Contains("4–8") && lines[0].Contains("2–4") &&
                         lines.All(line => !line.Contains("Mods.XianXia.") && !line.Contains('{')),
                         $"native {culture} fishing guide resolves the current biome list and registered reward at flags {flags}");
                     if (tier == 4 || lines.Length != 2)
                         continue;
 
-                    string nextBiomes = Language.GetTextValue(prefix + "NextTier" + (tier + 1));
+                    string nextBiomes = BiomeList(siteTier => siteTier == tier + 1);
                     string gate = Language.GetTextValue(prefix + gates[tier]);
                     check(lines[1] == Language.GetTextValue(prefix + "NextUnlock", nextBiomes, gate),
                         $"native {culture} fishing guide reports the next biomes and first unmet gate at flags {flags}");

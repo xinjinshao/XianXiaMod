@@ -18,10 +18,10 @@ def section(text, name):
 class BiomeLocalizationTests(unittest.TestCase):
     def test_crate_static_tooltips_describe_the_registered_biome_without_duplicating_loot(self):
         localization = ROOT / "Localization"
-        hook = (ROOT / "Common/Players/CultivationFishingPlayer.cs").read_text(encoding="utf-8")
+        hook = (ROOT / "Common/Systems/CultivationFishingRules.cs").read_text(encoding="utf-8")
         crate_biomes = {
             crate: biome for biome, crate in re.findall(
-                r"LocalCrate<(\w+), (\w+)>\(includeLocked\)", hook,
+                r"yield return \(ModContent\.GetInstance<(\w+)>\(\), ModContent\.GetInstance<(\w+)>\(\)\)", hook,
             )
         }
         self.assertEqual(len(crate_biomes), 8)
@@ -41,38 +41,23 @@ class BiomeLocalizationTests(unittest.TestCase):
                         self.assertIn(phrase, lines[2])
                     self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
 
-    def test_fishing_guide_lists_formal_biome_names_for_each_world_gate(self):
-        tiers = (
-            ("ShallowSpiritVeins", "GreenwoodHerbGarden", "SunkenFurnaceVein"),
-            ("StarAbyssRift", "ThunderMarshClouds"), ("TenThousandSectsRuins",),
-            ("FallenHeavenPalace",), ("MoonboneAbyss",),
-        )
+    def test_fishing_guide_localizes_the_separator_without_copying_ecology_names(self):
         localization = ROOT / "Localization"
         for culture, separator in (("en-US", ", "), ("zh-Hans", "、")):
-            generated = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
-            names = dict(re.findall(
-                r'(?m)^\t{3}(\w+)Biome: \{\n\t{4}DisplayName: "([^"]+)"', section(generated, "Biomes"),
-            ))
             resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
             self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("012345"))
+            self.assertEqual(guide["BiomeSeparator"], separator)
+            self.assertFalse(any(re.fullmatch(r"(?:Next)?Tier\d+", key) for key in guide))
             for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")
                            if culture == "en-US" else ("原版匣判定", "木匣", "金匣")):
                 self.assertIn(phrase, guide["Guide"])
-            unlocked = []
-            for tier, ids in enumerate(tiers):
-                with self.subTest(culture=culture, tier=tier):
-                    next_names = [names[biome] for biome in ids]
-                    unlocked.extend(next_names)
-                    self.assertEqual(guide[f"Tier{tier}"], separator.join(unlocked))
-                    if tier:
-                        self.assertEqual(guide[f"NextTier{tier}"], separator.join(next_names))
 
     def test_chinese_location_references_match_ecology_display_names(self):
         localization = ROOT / "Localization"
         expected = {
             "MoonboneAbyssBiome": ("月骨深渊", "月骸天渊", (
-                "boss-checklist", "breakthrough-guide", "fishing-guide", "fishing", "generated",
+                "boss-checklist", "breakthrough-guide", "fishing", "generated",
                 "generated_bestiary", "guides", "missing-materials",
             )),
             "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides",)),

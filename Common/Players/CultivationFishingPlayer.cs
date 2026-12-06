@@ -5,8 +5,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
-using XianXia.Content.Biomes;
-using XianXia.Content.Items.Fishing;
+using XianXia.Common.Systems;
 
 namespace XianXia.Common.Players;
 
@@ -39,24 +38,9 @@ public class CultivationFishingPlayer : ModPlayer
     private CultivationFishingCrate GetLocalCrate(bool includeLocked = false)
     {
         // Prefer the highest unlocked crate when biomes overlap.
-        return LocalCrate<MoonboneAbyssBiome, MoonboneFishingCrate>(includeLocked)
-            ?? LocalCrate<FallenHeavenPalaceBiome, HeavenFishingCrate>(includeLocked)
-            ?? LocalCrate<TenThousandSectsRuinsBiome, SectFishingCrate>(includeLocked)
-            ?? LocalCrate<ThunderMarshCloudsBiome, ThunderFishingCrate>(includeLocked)
-            ?? LocalCrate<StarAbyssRiftBiome, StarAbyssFishingCrate>(includeLocked)
-            ?? LocalCrate<SunkenFurnaceVeinBiome, FurnaceFishingCrate>(includeLocked)
-            ?? LocalCrate<GreenwoodHerbGardenBiome, GreenwoodFishingCrate>(includeLocked)
-            ?? LocalCrate<ShallowSpiritVeinsBiome, SpiritVeinFishingCrate>(includeLocked);
-    }
-
-    private CultivationFishingCrate LocalCrate<TBiome, TCrate>(bool includeLocked)
-        where TBiome : ModBiome
-        where TCrate : CultivationFishingCrate, new()
-    {
-        if (!Player.InModBiome<TBiome>())
-            return null;
-
-        var crate = ModContent.GetInstance<TCrate>();
-        return includeLocked || crate.CanRightClick() ? crate : null;
+        foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
+            if (Player.InModBiome(biome) && (includeLocked || crate.CanRightClick()))
+                return crate;
+        return null;
     }
 }
