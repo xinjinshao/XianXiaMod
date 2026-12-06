@@ -2416,14 +2416,25 @@ def generate_localization() -> None:
     bestiary_en: dict[str, dict[str, str]] = {}
     biome_label_zh = {class_name: zh for class_name, zh, _, _, _ in BIOMES}
     biome_label_en = {class_name: en for class_name, _, en, _, _ in BIOMES}
+    manual_drop_names = {}
+    for culture in ("zh-Hans", "en-US"):
+        source = (ROOT / "Localization" / "missing-materials" / f"{culture}.hjson").read_text(encoding="utf-8")
+        manual_drop_names[culture] = {
+            name: json.loads(label) for name, label in re.findall(
+                r'^\s*(\w+): \{ DisplayName: ("(?:\\.|[^"\\])*") Tooltip:', source, re.MULTILINE
+            )
+        }
     for asset_id, (_, _, _, drop, _, _) in ENEMY_DATA.items():
         class_name = pascal(asset_id)
         biome_class = BIOME_BY_ENEMY[asset_id]
+        drop_class = pascal(drop)
+        drop_zh = ZH_NAMES.get(drop) or manual_drop_names["zh-Hans"][drop_class]
+        drop_en = EN_NAMES.get(drop) or manual_drop_names["en-US"][drop_class]
         bestiary_zh[class_name] = {
-            "Text": f"{ZH_NAMES.get(asset_id, class_name)}徘徊在{biome_label_zh.get(biome_class, biome_class)}，会掉落{ZH_NAMES.get(drop, pascal(drop))}。"
+            "Text": f"{ZH_NAMES.get(asset_id, class_name)}徘徊在{biome_label_zh.get(biome_class, biome_class)}，会掉落{drop_zh}。"
         }
         bestiary_en[class_name] = {
-            "Text": f"{EN_NAMES.get(asset_id, class_name)} wanders the {biome_label_en.get(biome_class, biome_class)} and drops {EN_NAMES.get(drop, pascal(drop))}."
+            "Text": f"{EN_NAMES.get(asset_id, class_name)} wanders the {biome_label_en.get(biome_class, biome_class)} and drops {drop_en}."
         }
     for asset_id, (_, _, _, _, _, _, drop, _) in BOSS_DATA.items():
         class_name = pascal(asset_id)

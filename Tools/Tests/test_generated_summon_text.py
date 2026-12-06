@@ -109,10 +109,18 @@ class SummonTextTests(unittest.TestCase):
                 data["Mods"]["XianXia"]["CultivationStatus"]["Realms"]["QiAwakening"] = "Updated readable realm " + culture
                 path.write_text(json.dumps(data), encoding="utf-8")
                 before[path] = path.read_bytes()
+                material = root / "Localization/missing-materials" / f"{culture}.hjson"
+                material.parent.mkdir(parents=True, exist_ok=True)
+                text = (ROOT / "Localization/missing-materials" / material.name).read_text(encoding="utf-8")
+                text = re.sub(r'(HerbDew: \{ DisplayName: )"[^"]+"', r'\1"Updated Dew"', text)
+                material.write_text(text, encoding="utf-8")
+                before[material] = material.read_bytes()
             with patch.object(generator, "ROOT", root), patch.object(generator, "manifest_rows", return_value=[]):
                 output = self.capture()
             for culture in ("zh-Hans", "en-US"):
                 self.assertIn("Updated readable realm " + culture, output[f"{culture}.hjson/generated"])
+                self.assertIn("Updated Dew", output[f"{culture}.hjson/generated_bestiary"])
+                self.assertNotIn("HerbDew", output[f"{culture}.hjson/generated_bestiary"])
             self.assertEqual({path: path.read_bytes() for path in before}, before)
 
 if __name__ == "__main__": unittest.main()
