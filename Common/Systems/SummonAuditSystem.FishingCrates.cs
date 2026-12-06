@@ -264,16 +264,8 @@ public partial class SummonAuditSystem
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         Vector2 previousCenter = actor.Center;
         int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
-        Projectile RollCrate(bool wet)
-        {
-            var bobber = new Projectile();
-            bobber.SetDefaults(actor.HeldItem.shoot);
-            bobber.owner = actor.whoAmI;
-            bobber.Center = new Vector2((x + 22) * 16 + 8, (y + 3) * 16 + 8);
-            bobber.wet = wet;
-            bobber.FishingCheck();
-            return bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType) ? bobber : null;
-        }
+        bool RolledCrate(Projectile bobber) =>
+            bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType);
 
         try
         {
@@ -301,7 +293,12 @@ public partial class SummonAuditSystem
             check(actor.accFishingLine, "native fishing fixture equips the line that prevents an ordinary snap");
             actor.cratePotion = true;
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            check(RollCrate(false) == null, "native bobber cannot catch a Spirit Vein crate in the empty pond");
+            var dryBobber = new Projectile();
+            dryBobber.SetDefaults(actor.HeldItem.shoot);
+            dryBobber.owner = actor.whoAmI;
+            dryBobber.Center = new Vector2((x + 22) * 16 + 8, (y + 3) * 16 + 8);
+            dryBobber.FishingCheck();
+            check(!RolledCrate(dryBobber), "native bobber cannot catch a Spirit Vein crate in the empty pond");
 
             for (int dx = 12; dx < 36; dx++)
             for (int dy = 3; dy < 19; dy++)
@@ -310,32 +307,49 @@ public partial class SummonAuditSystem
                 tile.LiquidType = LiquidID.Water;
                 tile.LiquidAmount = byte.MaxValue;
             }
-            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            int rolls = 0;
-            Projectile caught = null;
-            while (rolls < attempts && caught == null)
-            {
-                rolls++;
-                caught = RollCrate(true);
-            }
-            check(caught != null, $"native bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
-            string BobberState() =>
-                $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
-            string beforeInput = BobberState();
-            caught.whoAmI = caught.identity = projectileSlot;
-            caught.active = true;
-            Main.projectile[projectileSlot] = caught;
-            actor.ownedProjectileCounts[caught.type] = 1;
             Main.showItemText = Main.gameMenu = Main.playerInventory = false;
             Main.mouseItem = new Item();
             Main.screenPosition = actor.Center - new Vector2(400, 300);
-            Main.mouseX = (int)(caught.Center.X - Main.screenPosition.X);
-            Main.mouseY = (int)(caught.Center.Y - Main.screenPosition.Y);
+            var aim = new Vector2((x + 18) * 16, (y + 8) * 16);
+            Main.mouseX = (int)(aim.X - Main.screenPosition.X);
+            Main.mouseY = (int)(aim.Y - Main.screenPosition.Y);
             var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
             using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
                 (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
-            actor.controlUseItem = actor.releaseUseItem = true;
-            actor.ItemCheck();
+
+            void UseRod()
+            {
+                actor.itemAnimation = actor.itemTime = 0;
+                actor.controlUseItem = actor.releaseUseItem = true;
+                actor.ItemCheck();
+                actor.controlUseItem = false;
+            }
+
+            Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
+            UseRod();
+            Projectile caught = Main.projectile[projectileSlot];
+            check(caught.active && caught.owner == actor.whoAmI && caught.type == actor.HeldItem.shoot && caught.bobber,
+                "native fishing rod input creates the registered bobber");
+            actor.ownedProjectileCounts[caught.type] = 1;
+            for (int frame = 0; frame < 120 && caught.active && !caught.wet; frame++)
+                caught.Update(projectileSlot);
+
+            Point landing = caught.Center.ToTileCoordinates();
+            check(caught.active && caught.wet && new Rectangle(x + 12, y + 3, 24, 16).Contains(landing),
+                $"native cast bobber enters the water pond; active={caught.active}; position={caught.Center}; velocity={caught.velocity}");
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            int rolls = 0;
+            while (rolls < attempts && !RolledCrate(caught))
+            {
+                rolls++;
+                caught.ai[1] = caught.localAI[1] = 0;
+                caught.FishingCheck();
+            }
+            check(RolledCrate(caught), $"native cast bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+            string BobberState() =>
+                $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
+            string beforeInput = BobberState();
+            UseRod();
             string afterInput = BobberState();
             actor.controlUseItem = false;
 
