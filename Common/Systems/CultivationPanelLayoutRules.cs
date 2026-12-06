@@ -8,4 +8,23 @@ public static class CultivationPanelLayoutRules
         float viewport = System.Math.Max(1,pixels / safeScale);
         return System.Math.Min(maximum,System.Math.Max(1,viewport - 20));
     }
+
+    internal static (int X, int Y, int Width, int BarOffset, int Fill, float TextScale) SpiritTideHud(
+        int pixelsWide, int pixelsHigh, float uiScale, float labelWidth, float labelHeight, int kills, int requiredKills)
+    {
+        float availableWidth = FitExtent(pixelsWide, uiScale, int.MaxValue);
+        float availableHeight = System.MathF.Floor(FitExtent(pixelsHigh, uiScale, int.MaxValue));
+        if (availableWidth < 40 || availableHeight < 28 || !float.IsFinite(labelWidth) || !float.IsFinite(labelHeight))
+            return default;
+
+        int width = (int)System.Math.Min(300f, availableWidth);
+        const int barHeight = 8, gap = 6;
+        float scale = System.Math.Min(0.8f, width / System.Math.Max(1f, labelWidth));
+        scale = System.Math.Min(scale, (availableHeight - gap - barHeight) / System.Math.Max(1f, labelHeight));
+        int barOffset = (int)System.Math.Ceiling(System.Math.Max(0, labelHeight) * scale) + gap;
+        int x = 10 + (int)((availableWidth - width) * 0.5f);
+        int y = (int)System.Math.Clamp(240f, 10f, 10f + availableHeight - barOffset - barHeight);
+        float progress = requiredKills > 0 ? (float)System.Math.Clamp(kills, 0, requiredKills) / requiredKills : 0f;
+        return (x, y, width, barOffset, (int)(width * progress), scale);
+    }
 }

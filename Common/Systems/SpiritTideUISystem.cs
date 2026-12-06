@@ -9,18 +9,28 @@ public class SpiritTideUISystem : ModSystem
 {
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
     {
-        if(Main.dedServ)return;
-        int index=layers.FindIndex(layer=>layer.Name=="Vanilla: Mouse Text");if(index<0)return;
-        layers.Insert(index,new LegacyGameInterfaceLayer("XianXia: Spirit Tide",()=>{
-            if(!SpiritTideSystem.Active||Main.gameMenu)return true;
-            float x=Main.screenWidth/System.Math.Max(.01f,Main.UIScale)/2f-150;
-            var position=new Vector2(x,240);
-            string label=SpiritTideSystem.ProgressText();
-            Utils.DrawBorderString(Main.spriteBatch,label,position,new Color(120,245,220),.8f);
-            Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value,new Rectangle((int)x,266,300,8),Color.Black);
-            int fill=(int)(300f*SpiritTideSystem.Kills/SpiritTideSystem.RequiredKills);
-            Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value,new Rectangle((int)x,266,fill,8),new Color(120,245,220));
+        if (Main.dedServ) return;
+        int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
+        if (index < 0) return;
+
+        layers.Insert(index, new LegacyGameInterfaceLayer("XianXia: Spirit Tide", () =>
+        {
+            if (!SpiritTideSystem.Active || Main.gameMenu) return true;
+
+            string label = SpiritTideSystem.ProgressText();
+            Vector2 size = FontAssets.MouseText.Value.MeasureString(label);
+            var layout = CultivationPanelLayoutRules.SpiritTideHud(Main.screenWidth, Main.screenHeight, Main.UIScale,
+                size.X, size.Y, SpiritTideSystem.Kills, SpiritTideSystem.RequiredKills);
+            if (layout.Width == 0) return true;
+
+            var color = new Color(120, 245, 220);
+            float labelX = layout.X + (layout.Width - size.X * layout.TextScale) * 0.5f;
+            Utils.DrawBorderString(Main.spriteBatch, label, new Vector2(labelX, layout.Y), color, layout.TextScale);
+            int barY = layout.Y + layout.BarOffset;
+            Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(layout.X, barY, layout.Width, 8), Color.Black);
+            if (layout.Fill > 0)
+                Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, new Rectangle(layout.X, barY, layout.Fill, 8), color);
             return true;
-        },InterfaceScaleType.UI));
+        }, InterfaceScaleType.UI));
     }
 }

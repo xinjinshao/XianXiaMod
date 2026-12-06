@@ -1857,6 +1857,24 @@ foreach(float scale in new[]{.75f,.8f,.85f}) {
 foreach(int pixels in new[]{320,480,720,1080,1920})foreach(float scale in new[]{.75f,1f,1.5f,2f})foreach(int maximum in new[]{410,680}) {
  float extent=CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);Check(extent>0&&extent<=maximum&&extent<=pixels/scale-20+.001f,"World route shell fits scaled viewport without a forced overflowing minimum");
 }
+foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
+{
+    float safeZoom = float.IsFinite(zoom) ? zoom : 1f;
+    var hud = CultivationPanelLayoutRules.SpiritTideHud(width, height, zoom, 620, 28, 9, 18);
+    Check(hud.Width > 0 && hud.Width <= 300 && hud.TextScale > 0 && hud.TextScale <= .8f
+        && hud.X >= 10 && hud.X + hud.Width <= width / safeZoom - 10
+        && hud.Y >= 10 && hud.Y + hud.BarOffset + 8 <= height / safeZoom - 10
+        && hud.TextScale * 620 <= hud.Width + .001f && hud.BarOffset >= hud.TextScale * 28 + 6
+        && hud.Fill == hud.Width / 2,
+        "The Spirit Tide HUD fits long localized labels, the progress bar, and its margins at every supported test size");
+}
+var ordinaryTideHud = CultivationPanelLayoutRules.SpiritTideHud(1280, 720, 1, 100, 20, 50, 24);
+Check(ordinaryTideHud.Width == 300 && ordinaryTideHud.Y == 240 && ordinaryTideHud.Fill == ordinaryTideHud.Width,
+    "Normal-sized Spirit Tide HUD stays at its existing height and caps over-complete progress");
+Check(CultivationPanelLayoutRules.SpiritTideHud(40, 40, 2, 100, 20, 8, 12).Width == 0
+    && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, -1, 12).Fill == 0
+    && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, 4, 0).Fill == 0,
+    "Unusable Spirit Tide viewports are suppressed and malformed progress never draws a negative or infinite width");
 // Route browsing is a reversible preview operation, independent of authority world mutation.
 foreach(var route in new[]{DownedBossSystem.EndgameRoute.RebuildHeaven,DownedBossSystem.EndgameRoute.SeverHeaven,DownedBossSystem.EndgameRoute.AcceptStarAbyss})foreach(bool previous in new[]{false,true}){
  var chosen=DownedBossSystem.ChosenRoute;int sent=ModPacket.Sent.Count;var next=EndgameRouteTransactions.AdjacentPreview(route,previous);
