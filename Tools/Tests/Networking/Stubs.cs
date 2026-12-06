@@ -107,6 +107,7 @@ namespace Terraria
         }
         public HashSet<Type> Biomes = new();
         public bool InModBiome<T>() => Biomes.Contains(typeof(T));
+        public bool InModBiome(Terraria.ModLoader.ModBiome biome) => Biomes.Contains(biome.GetType());
     }
     public class Item
     {
@@ -277,6 +278,10 @@ namespace Terraria.ModLoader
         public virtual void UpdateLifeRegen() { }
         public virtual void UpdateDead() { }
     }
+    public class ModBiome
+    {
+        public Terraria.Localization.LocalizedText DisplayName => new($"Mods.XianXia.Biomes.{GetType().Name}.DisplayName");
+    }
     public static class ModContent {
         public static int TileType<T>() => typeof(T).Name switch { "ArtifactForgeTile"=>1,"ThunderPatternForgeTile"=>2,"HeavenFireFurnaceTile"=>3,_=>4 };
         public static int ItemType<T>()=>200;
@@ -324,6 +329,7 @@ namespace Terraria.ModLoader.IO
 
 namespace Terraria.Localization
 {
+    public record LocalizedText(string Key);
     public static class Language { public static object GetText(string key)=>key; public static string GetTextValue(string key, params object[] values) => key; }
     public class NetworkText
     {
@@ -415,13 +421,13 @@ namespace XianXia.Content.NPCs.Town
 
 namespace XianXia.Content.Biomes
 {
-    public class GreenwoodHerbGardenBiome { }
-    public class SunkenFurnaceVeinBiome { }
-    public class ThunderMarshCloudsBiome { }
-    public class StarAbyssRiftBiome { }
-    public class TenThousandSectsRuinsBiome { }
-    public class FallenHeavenPalaceBiome { }
-    public class MoonboneAbyssBiome { }
+    public class GreenwoodHerbGardenBiome : Terraria.ModLoader.ModBiome { }
+    public class SunkenFurnaceVeinBiome : Terraria.ModLoader.ModBiome { }
+    public class ThunderMarshCloudsBiome : Terraria.ModLoader.ModBiome { }
+    public class StarAbyssRiftBiome : Terraria.ModLoader.ModBiome { }
+    public class TenThousandSectsRuinsBiome : Terraria.ModLoader.ModBiome { }
+    public class FallenHeavenPalaceBiome : Terraria.ModLoader.ModBiome { }
+    public class MoonboneAbyssBiome : Terraria.ModLoader.ModBiome { }
 }
 
 namespace Terraria.DataStructures
