@@ -245,11 +245,15 @@ public partial class SummonAuditSystem
 
         int previousMode = Main.netMode;
         var previousRandom = Main.rand;
-        Item previousRod = actor.inventory[0], previousBait = actor.inventory[1];
+        Item[] previousInventory = actor.inventory.Select(item => item.Clone()).ToArray();
+        int projectileSlot = Array.FindIndex(Main.projectile, 0, Main.maxProjectiles, shot => !shot.active);
+        check(projectileSlot >= 0, "native fishing fixture has a free bobber slot");
+        Projectile previousProjectile = Main.projectile[projectileSlot];
+        var existingProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
         bool previousCratePotion = actor.cratePotion;
         Vector2 previousCenter = actor.Center;
         int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
-        bool RollCrate(bool wet)
+        Projectile RollCrate(bool wet)
         {
             var bobber = new Projectile();
             bobber.SetDefaults(actor.HeldItem.shoot);
@@ -257,7 +261,7 @@ public partial class SummonAuditSystem
             bobber.Center = new Vector2((x + 22) * 16 + 8, (y + 3) * 16 + 8);
             bobber.wet = wet;
             bobber.FishingCheck();
-            return bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType);
+            return bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType) ? bobber : null;
         }
 
         try
@@ -283,7 +287,7 @@ public partial class SummonAuditSystem
             actor.inventory[1] = new Item(ItemID.MasterBait, 99);
             actor.cratePotion = true;
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            check(!RollCrate(false), "native bobber cannot catch a Spirit Vein crate in the empty pond");
+            check(RollCrate(false) == null, "native bobber cannot catch a Spirit Vein crate in the empty pond");
 
             for (int dx = 12; dx < 36; dx++)
             for (int dy = 3; dy < 19; dy++)
@@ -294,13 +298,27 @@ public partial class SummonAuditSystem
             }
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             int rolls = 0;
-            bool caught = false;
-            while (rolls < attempts && !caught)
+            Projectile caught = null;
+            while (rolls < attempts && caught == null)
             {
                 rolls++;
                 caught = RollCrate(true);
             }
-            check(caught, $"native bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+            check(caught != null, $"native bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+            caught.whoAmI = caught.identity = projectileSlot;
+            caught.active = true;
+            Main.projectile[projectileSlot] = caught;
+            actor.ownedProjectileCounts[caught.type] = 1;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            actor.ItemCheck();
+            actor.controlUseItem = false;
+
+            int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
+            for (int frame = 0; frame < 180 && caught.active; frame++)
+                caught.Update(projectileSlot);
+
+            check(!caught.active && CountCrates() == 1,
+                $"native fishing rod retraction delivers exactly one Spirit Vein crate to inventory; active={caught.active}; ai={string.Join(",", caught.ai)}; localAI={string.Join(",", caught.localAI)}; crates={CountCrates()}");
         }
         finally
         {
@@ -308,8 +326,11 @@ public partial class SummonAuditSystem
             for (int dy = 0; dy < height; dy++)
                 tiles[dx, dy].Restore(Main.tile[x + dx, y + dy]);
             actor.Center = previousCenter;
-            actor.inventory[0] = previousRod;
-            actor.inventory[1] = previousBait;
+            foreach (Projectile shot in Main.ActiveProjectiles)
+                if (shot.owner == actor.whoAmI && !existingProjectiles.Contains(shot))
+                    shot.active = false;
+            Main.projectile[projectileSlot] = previousProjectile;
+            previousInventory.CopyTo(actor.inventory, 0);
             actor.cratePotion = previousCratePotion;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             Main.netMode = previousMode;
