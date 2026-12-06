@@ -251,7 +251,8 @@ public partial class SummonAuditSystem
         check(projectileSlot >= 0, "native fishing fixture has a free bobber slot");
         Projectile previousProjectile = Main.projectile[projectileSlot];
         var existingProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
-        bool previousCratePotion = actor.cratePotion;
+        Item previousAccessory = actor.armor[3];
+        bool previousCratePotion = actor.cratePotion, previousFishingLine = actor.accFishingLine;
         bool previousItemText = Main.showItemText, previousMenu = Main.gameMenu, previousInventoryUI = Main.playerInventory;
         Item previousMouseItem = Main.mouseItem;
         Vector2 previousScreen = Main.screenPosition;
@@ -290,6 +291,9 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             actor.inventory[0] = new Item(ItemID.GoldenFishingRod);
             actor.inventory[1] = new Item(ItemID.MasterBait, 99);
+            actor.armor[3] = new Item(ItemID.HighTestFishingLine);
+            actor.UpdateEquips(0);
+            check(actor.accFishingLine, "native fishing fixture equips the line that prevents an ordinary snap");
             actor.cratePotion = true;
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             check(RollCrate(false) == null, "native bobber cannot catch a Spirit Vein crate in the empty pond");
@@ -339,8 +343,8 @@ public partial class SummonAuditSystem
             }
 
             int delivered = CountCrates();
-            check(!caught.active && delivered <= 1,
-                $"native fishing retraction observation; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
+            check(!caught.active && delivered == 1,
+                $"native fishing retraction delivers exactly one Spirit Vein crate; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
         }
         finally
         {
@@ -353,6 +357,8 @@ public partial class SummonAuditSystem
                     shot.active = false;
             Main.projectile[projectileSlot] = previousProjectile;
             previousInventory.CopyTo(actor.inventory, 0);
+            actor.armor[3] = previousAccessory;
+            actor.accFishingLine = previousFishingLine;
             actor.cratePotion = previousCratePotion;
             Main.showItemText = previousItemText;
             Main.gameMenu = previousMenu;
