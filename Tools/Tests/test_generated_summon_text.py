@@ -12,6 +12,21 @@ import generate_tmod_content as generator
 ROOT = generator.ROOT
 
 class SummonTextTests(unittest.TestCase):
+    def test_generated_npc_names_do_not_compete_with_base_defaults(self):
+        localization = ROOT / "Localization"
+        for culture in ("en-US", "zh-Hans"):
+            generated = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
+            base = (localization / f"{culture}.hjson").read_text(encoding="utf-8")
+            npc_block = re.search(r"(?ms)^\t{2}NPCs: \{\n(.*?)^\t{2}\}", generated)
+            self.assertIsNotNone(npc_block)
+            names = re.findall(r'(?m)^\t{3}(\w+): \{\n\t{4}DisplayName: "[^"]+"', npc_block[1])
+            self.assertEqual(len(set(names)), 30)
+            for npc in names:
+                with self.subTest(culture=culture, npc=npc):
+                    self.assertNotRegex(base, rf"(?m)^\t{{3}}(?:{npc}\.DisplayName:|{npc}: \{{\n\s*DisplayName:)")
+            for npc in ("SpiritVeinWyrm", "WanderingSpiritSlime", "TalismanBat"):
+                self.assertRegex(base, rf"(?m)^\t{{3}}{npc}\.DisplayName: \S")
+
     def test_trial_feedback_names_match_boss_display_names(self):
         localization = ROOT / "Localization"
         for culture in ("en-US", "zh-Hans"):

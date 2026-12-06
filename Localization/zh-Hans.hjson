@@ -628,35 +628,8 @@ Mods: {
 				}
 			}
 
-			// AbyssalStarWomb.DisplayName: Abyssal Star Womb
-			// BlackFurnaceIronGolem.DisplayName: Black Furnace Iron Golem
-			// BrokenHeavenInspector.DisplayName: Broken Heaven Inspector
-			// FormlessSwordSoul.DisplayName: Formless Sword Soul
-			// GardenWarden.DisplayName: Garden Warden
-			// GreenwoodMedicineKingEcho.DisplayName: Greenwood Medicine King Echo
-			// HeavenTabletGuardian.DisplayName: Heaven Tablet Guardian
-			// HeavenTabletGuard.DisplayName: Heaven Tablet Guard
-			// MoonboneImmortal.DisplayName: Moonbone Immortal
-			// OldHeavenDaoCore.DisplayName: Old Heaven Dao Core
-			// ThunderMarshJiao.DisplayName: Thunder Marsh Jiao
-			// TribulationCloudAvatar.DisplayName: Tribulation Cloud Avatar
-			// ArchivedImmortalSoul.DisplayName: Archived Immortal Soul
-			// CelestialPuppet.DisplayName: Celestial Puppet
-			// FurnaceAshGolem.DisplayName: Furnace Ash Golem
-			// HerbGardenVineSpirit.DisplayName: Herb Garden Vine Spirit
-			// IronShardSpirit.DisplayName: Iron Shard Spirit
-			// MiasmaFlowerMoth.DisplayName: Miasma Flower Moth
-			// MoonboneCultivator.DisplayName: Moonbone Cultivator
-			// ObsessedSwordCultivator.DisplayName: Obsessed Sword Cultivator
-			// ScriptureArchiveEcho.DisplayName: Scripture Archive Echo
-			// StarAbyssLarva.DisplayName: Star Abyss Larva
-			// StarEclipsedCultivator.DisplayName: Star Eclipsed Cultivator
-			// ThunderPatternHawk.DisplayName: Thunder Pattern Hawk
-			// TribulationCloudling.DisplayName: Tribulation Cloudling
 
 			ArchiveScrollSpirit: {
-				// DisplayName: Archive Scroll Spirit
-
 				TownNPCMood: {
 					Content: 眼下的日子挺舒心。
 					NoHome: 没有个安身之处，实在不好过。
@@ -672,8 +645,6 @@ Mods: {
 			}
 
 			FallenHeavenMessenger: {
-				// DisplayName: Fallen Heaven Messenger
-
 				TownNPCMood: {
 					Content: 眼下的日子挺舒心。
 					NoHome: 没有个安身之处，实在不好过。
@@ -689,8 +660,6 @@ Mods: {
 			}
 
 			HerbSectApprentice: {
-				// DisplayName: Herb Sect Apprentice
-
 				TownNPCMood: {
 					Content: 眼下的日子挺舒心。
 					NoHome: 没有个安身之处，实在不好过。
@@ -707,8 +676,6 @@ Mods: {
 			}
 
 			TribulationObserver: {
-				// DisplayName: Tribulation Observer
-
 				TownNPCMood: {
 					Content: 眼下的日子挺舒心。
 					NoHome: 没有个安身之处，实在不好过。
@@ -724,8 +691,6 @@ Mods: {
 			}
 
 			WanderingArtificer: {
-				// DisplayName: Wandering Artificer
-
 				TownNPCMood: {
 					Content: 眼下的日子挺舒心。
 					NoHome: 没有个安身之处，实在不好过。

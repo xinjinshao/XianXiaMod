@@ -11,7 +11,7 @@ LOCALIZATION = Path(__file__).resolve().parents[2] / "Localization"
 def mood_text(culture):
     text = (LOCALIZATION / f"{culture}.hjson").read_text(encoding="utf-8")
     blocks = re.findall(
-        r"(?m)^\t{3}(\w+): \{\n\t{4}(?:// )?DisplayName: [^\n]+\n\n"
+        r"(?m)^\t{3}(\w+): \{\n"
         r"\t{4}TownNPCMood: \{\n((?:\t{5}[^\n]+\n)+)\t{4}\}",
         text,
     )
