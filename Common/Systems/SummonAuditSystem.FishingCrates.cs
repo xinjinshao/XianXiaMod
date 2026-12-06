@@ -53,6 +53,7 @@ public partial class SummonAuditSystem
             }
             AuditProtectedFishingCatches(check, actor);
             AuditConstructedBiomeCrateCatches(check, actor);
+            AuditSpiritVeinFishingPond(check, actor);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
@@ -230,6 +231,89 @@ public partial class SummonAuditSystem
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             config.EnableWorldGeneration = generationEnabled;
             Main.rand = random;
+        }
+    }
+
+    private static void AuditSpiritVeinFishingPond(Action<bool, string> check, Player actor)
+    {
+        const int width = 38, height = 20, attempts = 2048;
+        int x = Main.maxTilesX / 2, y = 60;
+        var tiles = new AuditTileSnapshot[width, height];
+        for (int dx = 0; dx < width; dx++)
+        for (int dy = 0; dy < height; dy++)
+            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+
+        int previousMode = Main.netMode;
+        var previousRandom = Main.rand;
+        Item previousRod = actor.inventory[0], previousBait = actor.inventory[1];
+        bool previousCratePotion = actor.cratePotion;
+        Vector2 previousCenter = actor.Center;
+        int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
+        bool RollCrate(bool wet)
+        {
+            var bobber = new Projectile();
+            bobber.SetDefaults(actor.HeldItem.shoot);
+            bobber.owner = actor.whoAmI;
+            bobber.Center = new Vector2((x + 22) * 16 + 8, (y + 3) * 16 + 8);
+            bobber.wet = wet;
+            bobber.FishingCheck();
+            return bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType);
+        }
+
+        try
+        {
+            for (int dx = 0; dx < width; dx++)
+            for (int dy = 0; dy < height; dy++)
+            {
+                Tile tile = Main.tile[x + dx, y + dy];
+                tile.ClearEverything();
+                if (dx < 10 && dy < 4)
+                {
+                    tile.HasTile = true;
+                    tile.TileType = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
+                }
+            }
+            actor.Center = new Vector2((x + 10) * 16, (y + 2) * 16);
+            Main.netMode = NetmodeID.Server;
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            check(actor.InModBiome<ShallowSpiritVeinsBiome>(), "native pond fixture activates the constructed Spirit Vein biome");
+            Main.netMode = NetmodeID.SinglePlayer;
+            actor.inventory[0] = new Item(ItemID.GoldenFishingRod);
+            actor.inventory[1] = new Item(ItemID.MasterBait, 99);
+            actor.cratePotion = true;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            check(!RollCrate(false), "native bobber cannot catch a Spirit Vein crate in the empty pond");
+
+            for (int dx = 12; dx < 36; dx++)
+            for (int dy = 3; dy < 19; dy++)
+            {
+                Tile tile = Main.tile[x + dx, y + dy];
+                tile.LiquidType = LiquidID.Water;
+                tile.LiquidAmount = byte.MaxValue;
+            }
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            int rolls = 0;
+            bool caught = false;
+            while (rolls < attempts && !caught)
+            {
+                rolls++;
+                caught = RollCrate(true);
+            }
+            check(caught, $"native bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+        }
+        finally
+        {
+            for (int dx = 0; dx < width; dx++)
+            for (int dy = 0; dy < height; dy++)
+                tiles[dx, dy].Restore(Main.tile[x + dx, y + dy]);
+            actor.Center = previousCenter;
+            actor.inventory[0] = previousRod;
+            actor.inventory[1] = previousBait;
+            actor.cratePotion = previousCratePotion;
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            Main.netMode = previousMode;
+            Main.rand = previousRandom;
         }
     }
 }
