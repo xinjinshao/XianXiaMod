@@ -4,35 +4,35 @@
       "Items": {
         "SpiritVeinFishingCrate": {
           "DisplayName": "灵脉匣",
-          "Tooltip": "获取和开启：无额外阶段限制\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "GreenwoodFishingCrate": {
           "DisplayName": "青木匣",
-          "Tooltip": "获取和开启：无额外阶段限制\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "FurnaceFishingCrate": {
           "DisplayName": "沉炉匣",
-          "Tooltip": "获取和开启：无额外阶段限制\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "StarAbyssFishingCrate": {
           "DisplayName": "星渊匣",
-          "Tooltip": "获取和开启：需困难模式世界\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "ThunderFishingCrate": {
           "DisplayName": "雷泽匣",
-          "Tooltip": "获取和开启：需困难模式世界\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "SectFishingCrate": {
           "DisplayName": "宗门匣",
-          "Tooltip": "获取和开启：需困难模式并击败世纪之花\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "HeavenFishingCrate": {
           "DisplayName": "天庭匣",
-          "Tooltip": "获取和开启：需困难模式并击败世纪之花、石巨人\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "MoonboneFishingCrate": {
           "DisplayName": "月骸匣",
-          "Tooltip": "获取和开启：需困难模式并击败世纪之花、石巨人、月亮领主\n仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
+          "Tooltip": "仅有一半符合条件的水中原版匣判定会被替换，保留金匣和敌怪钓获"
         }
       }
     }

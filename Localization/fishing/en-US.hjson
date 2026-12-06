@@ -4,35 +4,35 @@
       "Items": {
         "SpiritVeinFishingCrate": {
           "DisplayName": "Spirit Vein Crate",
-          "Tooltip": "Catch and open: No additional progression requirement\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "GreenwoodFishingCrate": {
           "DisplayName": "Greenwood Crate",
-          "Tooltip": "Catch and open: No additional progression requirement\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "FurnaceFishingCrate": {
           "DisplayName": "Sunken Furnace Crate",
-          "Tooltip": "Catch and open: No additional progression requirement\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "StarAbyssFishingCrate": {
           "DisplayName": "Star Abyss Crate",
-          "Tooltip": "Catch and open: Requires a Hardmode world\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "ThunderFishingCrate": {
           "DisplayName": "Thunder Marsh Crate",
-          "Tooltip": "Catch and open: Requires a Hardmode world\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "SectFishingCrate": {
           "DisplayName": "Sect Ruins Crate",
-          "Tooltip": "Catch and open: Requires Hardmode and Plantera defeated\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "HeavenFishingCrate": {
           "DisplayName": "Fallen Heaven Crate",
-          "Tooltip": "Catch and open: Requires Hardmode, Plantera and Golem defeated\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         },
         "MoonboneFishingCrate": {
           "DisplayName": "Moonbone Crate",
-          "Tooltip": "Catch and open: Requires Hardmode, Plantera, Golem and Moon Lord defeated\nReplaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
         }
       }
     }

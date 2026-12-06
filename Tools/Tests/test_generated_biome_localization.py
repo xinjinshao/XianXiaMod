@@ -34,11 +34,11 @@ class BiomeLocalizationTests(unittest.TestCase):
             for crate, biome in crate_biomes.items():
                 with self.subTest(culture=culture, crate=crate):
                     lines = entries[crate]["Tooltip"].splitlines()
-                    self.assertEqual(len(lines), 2)
+                    self.assertEqual(len(lines), 1)
                     self.assertNotIn(names[biome], entries[crate]["Tooltip"])
                     for phrase in (("eligible vanilla crate rolls", "in water", "Golden Crates", "enemy catches")
                                    if culture == "en-US" else ("符合条件", "水中原版匣", "金匣", "敌怪钓获")):
-                        self.assertIn(phrase, lines[1])
+                        self.assertIn(phrase, lines[0])
                     self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
 
     def test_fishing_guide_localizes_the_separator_without_copying_ecology_names(self):
@@ -48,6 +48,13 @@ class BiomeLocalizationTests(unittest.TestCase):
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
             self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("012345"))
             self.assertEqual(re.findall(r"\{(\d+)\}", guide["CrateCatchSite"]), ["0"])
+            requirements = [guide[f"CrateRequirements{tier}"] for tier in range(5)]
+            self.assertEqual(len(set(requirements)), 5)
+            for tier, phrase in enumerate(
+                ("No additional", "Hardmode", "Plantera", "Golem", "Moon Lord")
+                if culture == "en-US" else ("无额外", "困难模式", "世纪之花", "石巨人", "月亮领主")
+            ):
+                self.assertIn(phrase, requirements[tier])
             self.assertEqual(guide["BiomeSeparator"], separator)
             self.assertFalse(any(re.fullmatch(r"(?:Next)?Tier\d+", key) for key in guide))
             for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")

@@ -34,6 +34,9 @@ public abstract class CultivationFishingCrate : ModItem
     {
         tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", OpeningStatusText()));
         tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
+        if (ProgressionTier is >= 0 and <= 4)
+            tooltips.Add(new TooltipLine(Mod, "CrateRequirements", Terraria.Localization.Language.GetTextValue(
+                $"Mods.XianXia.FishingGuide.CrateRequirements{ProgressionTier}")));
         foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
         {
             if (crate.Type != Type)
