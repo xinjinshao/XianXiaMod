@@ -27,6 +27,17 @@ Check(SpawnPressure(Main.player[0], 1, int.MaxValue) == (1, int.MaxValue)
 Main.netMode = NetmodeID.MultiplayerClient;
 Check(SpawnPressure(Main.player[0]) == (600, 5), "Clients never change spawn pressure.");
 Main.netMode = NetmodeID.Server;
+const string SurfaceHint = "Mods.XianXia.SpiritTide.MoveToSurface";
+const string TownHint = "Mods.XianXia.SpiritTide.LeaveTown";
+Check(SpiritTideSystem.GetGuidance(new Player { ZoneOverworldHeight = false }).Contains(SurfaceHint)
+    && SpiritTideSystem.GetGuidance(new Player { townNPCs = 1 }).Contains(TownHint)
+    && !SpiritTideSystem.GetGuidance(new Player()).Contains(SurfaceHint)
+    && !SpiritTideSystem.GetGuidance(new Player()).Contains(TownHint),
+    "The ledger directs a living player to the valid fight location.");
+var townAdjacentPool = new Dictionary<int, float> { [0] = 1 };
+hook.EditSpawnPool(townAdjacentPool, new NPCSpawnInfo { Player = new Player { townNPCs = 1 } });
+Check(townAdjacentPool.Count == 1 && townAdjacentPool.ContainsKey(0),
+    "Town-adjacent players get neither accelerated spawns nor a replacement tide pool.");
 int shardType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.IronShardSpirit>();
 var earlyShard = new NPC { type = shardType };
 var shardHook = new SpiritTideEnemies();
@@ -48,6 +59,8 @@ Check(ChatHelper.Messages == beforePauseMessages + 1 && ChatHelper.LastKey == "M
     && pauseProgress.Key == "Mods.XianXia.SpiritTide.Progress" && pauseProgress.Args.SequenceEqual(new object[] { 1, 0, 12 }),
     "The server announces the pause once with a localized progress argument.");
 Check(SpawnPressure(Main.player[0]) == (600, 5), "A paused tide restores the ordinary spawn rate and cap.");
+Check(!SpiritTideSystem.GetGuidance(new Player { ZoneOverworldHeight = false }).Contains(SurfaceHint),
+    "A paused tide explains the pause before asking players to travel.");
 var pausedPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(pausedPool, new());
 existingHook.OnKill(existingEnemy);

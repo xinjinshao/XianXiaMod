@@ -78,6 +78,29 @@ public partial class SummonAuditSystem
             foreach (var boss in bosses) boss.active = false;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
+            var surface = new Player { active = true, ZoneOverworldHeight = true };
+            var town = new Player { active = true, ZoneOverworldHeight = true, townNPCs = 1 };
+            var undergroundViewer = new Player { active = true, ZoneOverworldHeight = false };
+            var previousCulture = Language.ActiveCulture;
+            try
+            {
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    string surfaceHint = Language.GetTextValue("Mods.XianXia.SpiritTide.MoveToSurface");
+                    string townHint = Language.GetTextValue("Mods.XianXia.SpiritTide.LeaveTown");
+                    check(!surfaceHint.StartsWith("Mods.", StringComparison.Ordinal) && !townHint.StartsWith("Mods.", StringComparison.Ordinal)
+                        && SpiritTideSystem.GetGuidance(undergroundViewer).Contains(surfaceHint, StringComparison.Ordinal)
+                        && SpiritTideSystem.GetGuidance(town).Contains(townHint, StringComparison.Ordinal)
+                        && !SpiritTideSystem.GetGuidance(surface).Contains(surfaceHint, StringComparison.Ordinal)
+                        && !SpiritTideSystem.GetGuidance(surface).Contains(townHint, StringComparison.Ordinal),
+                        "native Spirit Tide ledger resolves location guidance for underground and town viewers in both languages");
+                }
+            }
+            finally
+            {
+                LanguageManager.Instance.SetLanguage(previousCulture);
+            }
             AuditSpiritTidePauseText(check);
             foreach(bool underground in new[]{false,true}) {
                 NPC excluded=Spawn(types[0],underground ? new EntitySource_SpawnNPC() : new EntitySource_Misc("TideArtificialAudit"),underground ? (int)(Main.worldSurface * 16 + 100) : 100);

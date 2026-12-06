@@ -29,7 +29,7 @@ public class SpiritTideEnemies : GlobalNPC
     public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.CanProgress
-            || !player.active || player.dead || !player.ZoneOverworldHeight || player.townNPCs > 0f
+            || !player.active || player.dead || SpiritTideSystem.LocationBlocker(player) != null
             || spawnRate <= 0 || maxSpawns <= 0)
             return;
 
@@ -41,7 +41,7 @@ public class SpiritTideEnemies : GlobalNPC
 
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
-        if(!SpiritTideSystem.CanProgress||!info.Player.ZoneOverworldHeight||info.PlayerInTown)return;
+        if (!SpiritTideSystem.CanProgress || SpiritTideSystem.LocationBlocker(info.Player) != null || info.PlayerInTown) return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
         if (SpiritTideSystem.Wave >= FirstShardWave) pool[Shard] = SpiritTideSystem.Wave == FirstShardWave ? 0.3f : 0.65f;
         if (SpiritTideSystem.Wave >= FirstMothWave) pool[Moth] = 0.25f;

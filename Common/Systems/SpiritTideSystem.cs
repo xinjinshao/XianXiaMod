@@ -37,12 +37,14 @@ public class SpiritTideSystem : ModSystem
         string pause = Main.dayTime ? null : PauseReason;
         return pause == null ? progress : Language.GetTextValue("Mods.XianXia.SpiritTide." + pause, progress);
     }
-    public static string GetGuidance()
+    public static string GetGuidance(Player player = null)
     {
         bool pending = ModContent.GetInstance<SpiritTideSystem>().HasPendingReward;
         string status = Active ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
+        if (CanProgress && player is { active: true, dead: false } && LocationBlocker(player) is string location)
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
         if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
@@ -50,6 +52,12 @@ public class SpiritTideSystem : ModSystem
             foundation, StartChance,
             KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
     }
+    internal static string LocationBlocker(Player player)
+    {
+        if (!player.ZoneOverworldHeight) return "MoveToSurface";
+        return player.townNPCs > 0f ? "LeaveTown" : null;
+    }
+
     private static string StartBlocker(bool checkActors)
     {
         if (!Main.hardMode) return "NeedHardmode";
