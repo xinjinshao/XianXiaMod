@@ -16,6 +16,29 @@ def section(text, name):
 
 
 class BiomeLocalizationTests(unittest.TestCase):
+    def test_fishing_guide_lists_formal_biome_names_for_each_world_gate(self):
+        tiers = (
+            ("ShallowSpiritVeins", "GreenwoodHerbGarden", "SunkenFurnaceVein"),
+            ("StarAbyssRift", "ThunderMarshClouds"), ("TenThousandSectsRuins",),
+            ("FallenHeavenPalace",), ("MoonboneAbyss",),
+        )
+        localization = ROOT / "Localization"
+        for culture, separator in (("en-US", ", "), ("zh-Hans", "、")):
+            generated = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
+            names = dict(re.findall(
+                r'(?m)^\t{3}(\w+)Biome: \{\n\t{4}DisplayName: "([^"]+)"', section(generated, "Biomes"),
+            ))
+            resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
+            guide = resource["Mods"]["XianXia"]["FishingGuide"]
+            unlocked = []
+            for tier, ids in enumerate(tiers):
+                with self.subTest(culture=culture, tier=tier):
+                    next_names = [names[biome] for biome in ids]
+                    unlocked.extend(next_names)
+                    self.assertEqual(guide[f"Tier{tier}"], separator.join(unlocked))
+                    if tier:
+                        self.assertEqual(guide[f"NextTier{tier}"], separator.join(next_names))
+
     def test_chinese_location_references_match_ecology_display_names(self):
         localization = ROOT / "Localization"
         expected = {
