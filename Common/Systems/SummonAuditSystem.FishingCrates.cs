@@ -8,6 +8,8 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.UI;
+using XianXia.Content.Items.Materials;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Fishing;
@@ -257,6 +259,9 @@ public partial class SummonAuditSystem
         Item previousMouseItem = Main.mouseItem;
         Vector2 previousScreen = Main.screenPosition;
         int previousMouseX = Main.mouseX, previousMouseY = Main.mouseY;
+        int previousStackSplit = Main.stackSplit, previousRecipeCount = Main.numAvailableRecipes, previousFocusRecipe = Main.focusRecipe;
+        bool previousMouseRight = Main.mouseRight, previousMouseRightRelease = Main.mouseRightRelease;
+        int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         Vector2 previousCenter = actor.Center;
         int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
         Projectile RollCrate(bool wet)
@@ -345,6 +350,28 @@ public partial class SummonAuditSystem
             int delivered = CountCrates();
             check(!caught.active && delivered == 1,
                 $"native fishing retraction delivers exactly one Spirit Vein crate; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
+            int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
+            check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
+            var existingItems = Main.item.Where(item => item.active).ToHashSet();
+            Main.mouseItem = new Item();
+            Main.mouseRight = Main.mouseRightRelease = true;
+            Main.stackSplit = 0;
+            ItemSlot.RightClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+            Item[] Rewards() => Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+            Item[] rewards = Rewards();
+            int SpiritStones() => rewards.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
+            int Gel() => rewards.Where(item => item.type == ModContent.ItemType<SpiritGel>()).Sum(item => item.stack);
+            check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && rewards.Length == 2
+                && SpiritStones() is >= 4 and <= 8 && Gel() is >= 2 and <= 4,
+                $"native landed Spirit Vein crate opens once for its two intended rewards; stones={SpiritStones()}; gel={Gel()}");
+
+            Main.mouseRightRelease = true;
+            Main.stackSplit = 0;
+            ItemSlot.RightClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+            check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
+                "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
+            foreach (Item reward in rewards)
+                reward.active = false;
         }
         finally
         {
@@ -367,6 +394,12 @@ public partial class SummonAuditSystem
             Main.screenPosition = previousScreen;
             Main.mouseX = previousMouseX;
             Main.mouseY = previousMouseY;
+            Main.mouseRight = previousMouseRight;
+            Main.mouseRightRelease = previousMouseRightRelease;
+            Main.stackSplit = previousStackSplit;
+            previousRecipes.CopyTo(Main.availableRecipe, 0);
+            Main.numAvailableRecipes = previousRecipeCount;
+            Main.focusRecipe = previousFocusRecipe;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             Main.netMode = previousMode;
             Main.rand = previousRandom;
