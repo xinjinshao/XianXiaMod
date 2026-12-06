@@ -799,50 +799,6 @@ Mods: {
 			// SwordTabletTile.MapEntry: Sword Tablet Tile
 		}
 
-		Biomes: {
-			ShallowSpiritVeinsBiome: {
-				DisplayName: 浅层灵脉
-				// TownNPCDialogueName: the Shallow Spirit Veins Biome
-			}
-
-			FallenHeavenPalaceBiome: {
-				// DisplayName: Fallen Heaven Palace Biome
-				// TownNPCDialogueName: the Fallen Heaven Palace Biome
-			}
-
-			GreenwoodHerbGardenBiome: {
-				// DisplayName: Greenwood Herb Garden Biome
-				// TownNPCDialogueName: the Greenwood Herb Garden Biome
-			}
-
-			MoonboneAbyssBiome: {
-				// DisplayName: Moonbone Abyss Biome
-				// TownNPCDialogueName: the Moonbone Abyss Biome
-			}
-
-			StarAbyssRiftBiome: {
-				// DisplayName: Star Abyss Rift Biome
-				// TownNPCDialogueName: the Star Abyss Rift Biome
-			}
-
-			SunkenFurnaceVeinBiome: {
-				// DisplayName: Sunken Furnace Vein Biome
-				// TownNPCDialogueName: the Sunken Furnace Vein Biome
-			}
-
-			TenThousandSectsRuinsBiome: {
-				// DisplayName: Ten Thousand Sects Ruins Biome
-				// TownNPCDialogueName: the Ten Thousand Sects Ruins Biome
-			}
-
-			ThunderMarshCloudsBiome: {
-				// DisplayName: Thunder Marsh Clouds Biome
-				// TownNPCDialogueName: the Thunder Marsh Clouds Biome
-			}
-		}
-
-		// Walls.BlackFurnaceWall.MapEntry: Black Furnace Wall
-
 		Buffs: {
 			AlchemyInsightBuff: {
 				// DisplayName: Alchemy Insight Buff

@@ -291,9 +291,6 @@ Mods: {
 			}
 		}
 		Tiles: {
-			BlackFurnaceWall: {
-				MapEntry: "Black Furnace Wall"
-			}
 			FallenHeavenJadeTile: {
 				MapEntry: "Fallen Heaven Jade"
 			}
@@ -319,27 +316,43 @@ Mods: {
 				MapEntry: "Thunder Cloud"
 			}
 		}
+		Walls: {
+			BlackFurnaceWall: {
+				MapEntry: "Black Furnace Wall"
+			}
+		}
 		Biomes: {
 			FallenHeavenPalaceBiome: {
 				DisplayName: "Fallen Heaven Palace"
+				TownNPCDialogueName: "the Fallen Heaven Palace Biome"
 			}
 			GreenwoodHerbGardenBiome: {
 				DisplayName: "Greenwood Herb Garden"
+				TownNPCDialogueName: "the Greenwood Herb Garden Biome"
 			}
 			MoonboneAbyssBiome: {
 				DisplayName: "Moonbone Abyss"
+				TownNPCDialogueName: "the Moonbone Abyss Biome"
+			}
+			ShallowSpiritVeinsBiome: {
+				DisplayName: "Shallow Spirit Veins"
+				TownNPCDialogueName: "the Shallow Spirit Veins Biome"
 			}
 			StarAbyssRiftBiome: {
 				DisplayName: "Star Abyss Rift"
+				TownNPCDialogueName: "the Star Abyss Rift Biome"
 			}
 			SunkenFurnaceVeinBiome: {
 				DisplayName: "Sunken Furnace Vein"
+				TownNPCDialogueName: "the Sunken Furnace Vein Biome"
 			}
 			TenThousandSectsRuinsBiome: {
 				DisplayName: "Ten Thousand Sects Ruins"
+				TownNPCDialogueName: "the Ten Thousand Sects Ruins Biome"
 			}
 			ThunderMarshCloudsBiome: {
 				DisplayName: "Thunder Marsh Clouds"
+				TownNPCDialogueName: "the Thunder Marsh Clouds Biome"
 			}
 		}
 		Buffs: {

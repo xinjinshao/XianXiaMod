@@ -2438,7 +2438,6 @@ def generate_localization() -> None:
         "GreenwoodSoilTile": ("青木土", "Greenwood Soil"),
         "SpiritHerbTile": ("灵草", "Spirit Herb"),
         "FurnaceSlagTile": ("炉渣石", "Furnace Slag"),
-        "BlackFurnaceWall": ("玄炉墙", "Black Furnace Wall"),
         "ThunderCloudTile": ("雷云块", "Thunder Cloud"),
         "StarAbyssCrystalTile": ("星渊晶岩", "Star Abyss Crystal"),
         "SectRuinBrickTile": ("宗门石砖", "Sect Ruin Brick"),
@@ -2449,6 +2448,7 @@ def generate_localization() -> None:
     tile_en = {key: {"MapEntry": value[1]} for key, value in tile_names.items()}
 
     biome_names = {
+        "ShallowSpiritVeinsBiome": ("浅层灵脉", "Shallow Spirit Veins"),
         "GreenwoodHerbGardenBiome": ("青木药园", "Greenwood Herb Garden"),
         "SunkenFurnaceVeinBiome": ("沉炉矿脉", "Sunken Furnace Vein"),
         "ThunderMarshCloudsBiome": ("雷泽云层", "Thunder Marsh Clouds"),
@@ -2457,8 +2457,8 @@ def generate_localization() -> None:
         "FallenHeavenPalaceBiome": ("坠天宫阙", "Fallen Heaven Palace"),
         "MoonboneAbyssBiome": ("月骨深渊", "Moonbone Abyss"),
     }
-    biome_zh = {key: {"DisplayName": value[0]} for key, value in biome_names.items()}
-    biome_en = {key: {"DisplayName": value[1]} for key, value in biome_names.items()}
+    biome_zh = {key: {"DisplayName": zh, "TownNPCDialogueName": zh} for key, (zh, _) in biome_names.items()}
+    biome_en = {key: {"DisplayName": en, "TownNPCDialogueName": f"the {en} Biome"} for key, (_, en) in biome_names.items()}
 
     buff_zh = {
         "AlchemyInsightBuff": {"DisplayName": "丹炉温养", "Description": "在炼丹炉附近，感受草木温养。灵气恢复速度提升。"},
@@ -2490,6 +2490,9 @@ def generate_localization() -> None:
 \t\tTiles: {{
 {tiles}
 \t\t}}
+\t\tWalls: {{
+{walls}
+\t\t}}
 \t\tBiomes: {{
 {biomes}
 \t\t}}
@@ -2503,6 +2506,7 @@ def generate_localization() -> None:
         items=hjson_block(item_zh),
         npcs=hjson_block(npc_zh),
         tiles=hjson_block(tile_zh),
+        walls=hjson_block({"BlackFurnaceWall": {"MapEntry": "玄炉墙"}}),
         biomes=hjson_block(biome_zh),
         buffs=hjson_block(buff_zh),
     ))
@@ -2510,6 +2514,7 @@ def generate_localization() -> None:
         items=hjson_block(item_en),
         npcs=hjson_block(npc_en),
         tiles=hjson_block(tile_en),
+        walls=hjson_block({"BlackFurnaceWall": {"MapEntry": "Black Furnace Wall"}}),
         biomes=hjson_block(biome_en),
         buffs=hjson_block(buff_en),
     ))

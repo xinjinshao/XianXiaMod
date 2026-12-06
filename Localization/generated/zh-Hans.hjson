@@ -291,9 +291,6 @@ Mods: {
 			}
 		}
 		Tiles: {
-			BlackFurnaceWall: {
-				MapEntry: "玄炉墙"
-			}
 			FallenHeavenJadeTile: {
 				MapEntry: "坠天玉砖"
 			}
@@ -319,27 +316,43 @@ Mods: {
 				MapEntry: "雷云块"
 			}
 		}
+		Walls: {
+			BlackFurnaceWall: {
+				MapEntry: "玄炉墙"
+			}
+		}
 		Biomes: {
 			FallenHeavenPalaceBiome: {
 				DisplayName: "坠天宫阙"
+				TownNPCDialogueName: "坠天宫阙"
 			}
 			GreenwoodHerbGardenBiome: {
 				DisplayName: "青木药园"
+				TownNPCDialogueName: "青木药园"
 			}
 			MoonboneAbyssBiome: {
 				DisplayName: "月骨深渊"
+				TownNPCDialogueName: "月骨深渊"
+			}
+			ShallowSpiritVeinsBiome: {
+				DisplayName: "浅层灵脉"
+				TownNPCDialogueName: "浅层灵脉"
 			}
 			StarAbyssRiftBiome: {
 				DisplayName: "星渊裂隙"
+				TownNPCDialogueName: "星渊裂隙"
 			}
 			SunkenFurnaceVeinBiome: {
 				DisplayName: "沉炉矿脉"
+				TownNPCDialogueName: "沉炉矿脉"
 			}
 			TenThousandSectsRuinsBiome: {
 				DisplayName: "万宗遗址"
+				TownNPCDialogueName: "万宗遗址"
 			}
 			ThunderMarshCloudsBiome: {
 				DisplayName: "雷泽云层"
+				TownNPCDialogueName: "雷泽云层"
 			}
 		}
 		Buffs: {
