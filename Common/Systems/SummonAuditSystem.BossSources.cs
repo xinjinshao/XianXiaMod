@@ -27,6 +27,12 @@ public partial class SummonAuditSystem
                     check(catalog.ForItem(type).Any(s => s.BossType == boss.Type && s.BagType == 0),"native reward source preserves actual direct boss drops");
                 var bags = drops.Select(d => d.itemId).Distinct().Where(type => ContentSamples.ItemsByType.TryGetValue(type,out var item) && item.ModItem is CultivationBossBag).ToArray();
                 check(bags.Length == 1,"native reward source links exactly one actual treasure bag to each boss");
+                var monuments = drops.Select(d => d.itemId).Distinct()
+                    .Where(type => ContentSamples.ItemsByType.TryGetValue(type, out var item) && item.ModItem is MasterBossMonument)
+                    .ToArray();
+                check(monuments.Length == 1, $"native boss {boss.Name} has exactly one master monument");
+                if (bags.Length == 1 && monuments.Length == 1)
+                    AuditBossRewardLocalization(check, boss, bags[0], monuments[0]);
                 foreach (int bag in bags) {
                     var contents = new List<DropRateInfo>();
                     foreach (var rule in Main.ItemDropsDB.GetRulesForItemID(bag)) rule.ReportDroprates(contents,new DropRateInfoChainFeed(1f));
@@ -62,5 +68,35 @@ public partial class SummonAuditSystem
             check(Main.item.Where(i => i.active).ToHashSet().SetEquals(items) && Main.projectile.Where(p => p.active).ToHashSet().SetEquals(shots),
                 "native boss source reporting creates no loot or projectiles");
         } finally { Main.GameMode = difficulty; Main.keyState = keys; }
+    }
+
+    private static void AuditBossRewardLocalization(Action<bool, string> check, ModNPC boss, int bag, int monument)
+    {
+        int tileType = ContentSamples.ItemsByType[monument].createTile;
+        var tile = boss.Mod.GetContent<MasterBossMonumentTile>().SingleOrDefault(entry => entry.Type == tileType);
+        check(tile != null, $"native boss {boss.Name} monument places the registered monument tile");
+        if (tile == null)
+            return;
+
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                bool chinese = culture == GameCulture.CultureName.Chinese;
+                string bossName = Lang.GetNPCNameValue(boss.Type);
+                string expectedBag = bossName + (chinese ? "宝藏袋" : " Treasure Bag");
+                string expectedMonument = bossName + (chinese ? "大师纪念碑" : " Master Monument");
+                string mapName = Language.GetTextValue($"Mods.{boss.Mod.Name}.Tiles.{tile.Name}.MapEntry");
+                check(Lang.GetItemNameValue(bag) == expectedBag &&
+                    Lang.GetItemNameValue(monument) == expectedMonument && mapName == expectedMonument,
+                    $"native {culture} reward labels match the actual {boss.Name} display name");
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
     }
 }
