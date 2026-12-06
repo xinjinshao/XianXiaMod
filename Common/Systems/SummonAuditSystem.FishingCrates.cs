@@ -239,7 +239,7 @@ public partial class SummonAuditSystem
 
     private static void AuditSpiritVeinFishingPond(Action<bool, string> check, Player actor)
     {
-        const int width = 38, height = 20, attempts = 2048;
+        const int width = 38, height = 20, fishingFrameLimit = 120000;
         int x = Main.maxTilesX / 2, y = 60;
         var tiles = new AuditTileSnapshot[width, height];
         for (int dx = 0; dx < width; dx++)
@@ -338,14 +338,19 @@ public partial class SummonAuditSystem
             check(caught.active && caught.wet && new Rectangle(x + 12, y + 3, 24, 16).Contains(landing),
                 $"native cast bobber enters the water pond; active={caught.active}; position={caught.Center}; velocity={caught.velocity}");
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            int rolls = 0;
-            while (rolls < attempts && !RolledCrate(caught))
+            int elapsedFrames = 0, bites = 0;
+            bool biting = false;
+            while (elapsedFrames < fishingFrameLimit && caught.active && !(biting && RolledCrate(caught)))
             {
-                rolls++;
-                caught.ai[1] = caught.localAI[1] = 0;
-                caught.FishingCheck();
+                elapsedFrames++;
+                caught.Update(projectileSlot);
+                bool nowBiting = caught.ai[1] < 0;
+                if (nowBiting && !biting)
+                    bites++;
+                biting = nowBiting;
             }
-            check(RolledCrate(caught), $"native cast bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+            check(caught.active && caught.wet && biting && RolledCrate(caught),
+                $"native cast bobber hooks a Spirit Vein crate on its own update; frames={elapsedFrames}; bites={bites}; active={caught.active}; wet={caught.wet}");
             string BobberState() =>
                 $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
             string beforeInput = BobberState();
