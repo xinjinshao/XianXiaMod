@@ -36,6 +36,9 @@ class BiomeLocalizationTests(unittest.TestCase):
                     lines = entries[crate]["Tooltip"].splitlines()
                     self.assertEqual(len(lines), 3)
                     self.assertIn(names[biome], lines[0])
+                    for phrase in (("eligible ordinary", "in water", "top-tier vanilla crates", "enemy catches")
+                                   if culture == "en-US" else ("符合条件", "水中", "最高级原版匣", "敌怪钓获")):
+                        self.assertIn(phrase, lines[2])
                     self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
 
     def test_fishing_guide_lists_formal_biome_names_for_each_world_gate(self):
