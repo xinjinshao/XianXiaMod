@@ -52,6 +52,7 @@ public partial class SummonAuditSystem
                 }
             }
             AuditProtectedFishingCatches(check, actor);
+            AuditConstructedBiomeCrateCatches(check, actor);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
@@ -135,6 +136,100 @@ public partial class SummonAuditSystem
                 for (int dy = 0; dy < height; dy++)
                     original[dx, dy].Restore(Main.tile[x + dx, y + dy]);
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+        }
+    }
+
+    private static void AuditConstructedBiomeCrateCatches(Action<bool, string> check, Player actor)
+    {
+        const int width = 20, height = 10, samples = 256, seed = 468;
+        var cases = new[]
+        {
+            (ModContent.TileType<SpiritVeinConstructedTile>(), ModContent.ItemType<SpiritVeinFishingCrate>(), 0),
+            (ModContent.TileType<GreenwoodConstructedTile>(), ModContent.ItemType<GreenwoodFishingCrate>(), 0),
+            (ModContent.TileType<FurnaceConstructedTile>(), ModContent.ItemType<FurnaceFishingCrate>(), 0),
+            (ModContent.TileType<ThunderConstructedTile>(), ModContent.ItemType<ThunderFishingCrate>(), 1),
+            (ModContent.TileType<StarAbyssConstructedTile>(), ModContent.ItemType<StarAbyssFishingCrate>(), 1),
+            (ModContent.TileType<SectRuinConstructedTile>(), ModContent.ItemType<SectFishingCrate>(), 2),
+            (ModContent.TileType<FallenHeavenConstructedTile>(), ModContent.ItemType<HeavenFishingCrate>(), 3),
+            (ModContent.TileType<MoonboneConstructedTile>(), ModContent.ItemType<MoonboneFishingCrate>(), 4)
+        };
+        int x = Main.maxTilesX / 2, y = 12;
+        var original = new AuditTileSnapshot[width, height];
+        for (int dx = 0; dx < width; dx++)
+        for (int dy = 0; dy < height; dy++)
+            original[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+
+        var config = ModContent.GetInstance<XianXiaConfig>();
+        bool generationEnabled = config.EnableWorldGeneration;
+        var random = Main.rand;
+        var hook = actor.GetModPlayer<CultivationFishingPlayer>();
+        var attempt = new FishingAttempt { crate = true, rare = true };
+        int Catch(int originalItem)
+        {
+            int npc = 0;
+            AdvancedPopupRequest sonar = default;
+            Vector2 position = default;
+            PlayerLoader.CatchFish(actor, attempt, ref originalItem, ref npc, ref sonar, ref position);
+            return originalItem;
+        }
+
+        void SetTier(int tier)
+        {
+            Main.hardMode = tier >= 1;
+            NPC.downedPlantBoss = tier >= 2;
+            NPC.downedGolemBoss = tier >= 3;
+            NPC.downedMoonlord = tier >= 4;
+        }
+
+        try
+        {
+            config.EnableWorldGeneration = false;
+            foreach (var (tileType, crateType, tier) in cases)
+            {
+                for (int dx = 0; dx < width; dx++)
+                for (int dy = 0; dy < height; dy++)
+                {
+                    Tile tile = Main.tile[x + dx, y + dy];
+                    tile.ClearEverything();
+                    tile.HasTile = true;
+                    tile.TileType = (ushort)tileType;
+                }
+                actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+                if (tier > 0)
+                {
+                    SetTier(tier - 1);
+                    Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                    check(Catch(ItemID.WoodenCrate) == ItemID.WoodenCrate
+                        && Main.rand.Next() == new Terraria.Utilities.UnifiedRandom(seed).Next(),
+                        $"native constructed biome crate {crateType} leaves a locked catch and its random roll untouched");
+                }
+
+                SetTier(tier);
+                Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                var expectedRandom = new Terraria.Utilities.UnifiedRandom(seed);
+                int replacements = 0;
+                bool matches = true;
+                for (int sample = 0; sample < samples; sample++)
+                {
+                    bool expectedReplacement = expectedRandom.NextBool();
+                    int caught = Catch(ItemID.WoodenCrate);
+                    matches &= caught == (expectedReplacement ? crateType : ItemID.WoodenCrate);
+                    if (caught == crateType) replacements++;
+                }
+                check(matches && replacements > 0 && replacements < samples
+                    && hook.GetLocalCrateGuidance().Contains(Lang.GetItemNameValue(crateType), StringComparison.Ordinal),
+                    $"native constructed biome crate matches registered half-roll and guide; crate={crateType}; tier={tier}; replaced={replacements}/{samples}");
+            }
+        }
+        finally
+        {
+            for (int dx = 0; dx < width; dx++)
+            for (int dy = 0; dy < height; dy++)
+                original[dx, dy].Restore(Main.tile[x + dx, y + dy]);
+            actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+            config.EnableWorldGeneration = generationEnabled;
+            Main.rand = random;
         }
     }
 }
