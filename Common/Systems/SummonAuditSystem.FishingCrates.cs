@@ -325,32 +325,46 @@ public partial class SummonAuditSystem
                 actor.controlUseItem = false;
             }
 
-            Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
-            UseRod();
-            Projectile caught = Main.projectile[projectileSlot];
-            check(caught.active && caught.owner == actor.whoAmI && caught.type == actor.HeldItem.shoot && caught.bobber,
-                "native fishing rod input creates the registered bobber");
-            actor.ownedProjectileCounts[caught.type] = 1;
-            for (int frame = 0; frame < 120 && caught.active && !caught.wet; frame++)
-                caught.Update(projectileSlot);
-
-            Point landing = caught.Center.ToTileCoordinates();
-            check(caught.active && caught.wet && new Rectangle(x + 12, y + 3, 24, 16).Contains(landing),
-                $"native cast bobber enters the water pond; active={caught.active}; position={caught.Center}; velocity={caught.velocity}");
-            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            int elapsedFrames = 0, bites = 0;
-            bool biting = false;
-            while (elapsedFrames < fishingFrameLimit && caught.active && !(biting && RolledCrate(caught)))
+            Projectile CastIntoPond()
             {
+                int bobberType = actor.HeldItem.shoot;
+                actor.ownedProjectileCounts[bobberType] = 0;
+                UseRod();
+                Projectile bobber = Main.projectile[projectileSlot];
+                check(bobber.active && bobber.owner == actor.whoAmI && bobber.type == bobberType && bobber.bobber,
+                    "native fishing rod input creates the registered bobber");
+                actor.ownedProjectileCounts[bobberType] = 1;
+                for (int frame = 0; frame < 120 && bobber.active && !bobber.wet; frame++)
+                    bobber.Update(projectileSlot);
+
+                Point landing = bobber.Center.ToTileCoordinates();
+                check(bobber.active && bobber.wet && new Rectangle(x + 12, y + 3, 24, 16).Contains(landing),
+                    $"native cast bobber enters the water pond; active={bobber.active}; position={bobber.Center}; velocity={bobber.velocity}");
+                return bobber;
+            }
+
+            Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            Projectile caught = CastIntoPond();
+            int elapsedFrames = 0, bites = 0, casts = 1;
+            bool biting = false;
+            while (elapsedFrames < fishingFrameLimit && !(biting && RolledCrate(caught)))
+            {
+                if (!caught.active)
+                {
+                    caught = CastIntoPond();
+                    biting = false;
+                    casts++;
+                }
                 elapsedFrames++;
                 caught.Update(projectileSlot);
-                bool nowBiting = caught.ai[1] < 0;
+                bool nowBiting = caught.active && caught.ai[1] < 0;
                 if (nowBiting && !biting)
                     bites++;
                 biting = nowBiting;
             }
             check(caught.active && caught.wet && biting && RolledCrate(caught),
-                $"native cast bobber hooks a Spirit Vein crate on its own update; frames={elapsedFrames}; bites={bites}; active={caught.active}; wet={caught.wet}");
+                $"native cast bobber hooks a Spirit Vein crate on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; active={caught.active}; wet={caught.wet}");
             string BobberState() =>
                 $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
             string beforeInput = BobberState();
