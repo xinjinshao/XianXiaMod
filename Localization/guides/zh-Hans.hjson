@@ -13,6 +13,7 @@ Mods: {
 					AwakenQi: 玉简指向浅层灵脉：制作或使用引气符，唤醒灵气感知。
 					UseCarriedTalisman: "背包中已有{0}。请在快捷栏选中并使用。"
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
+					TalismanFishingSource: "在{1}的水中钓鱼，有机会获得{0}，开匣可得这两种材料。旧世界也可使用人工生态。"
 					SummonMaterials: "备齐一份{0}所需的背包材料：{1}。"
 					GreenwoodRootSource: "缺少{0}时，可在青木药园击败{1}获取。"
 					FurnaceSlagSource: "缺少{0}时，可在沉炉矿脉击败{1}或{2}获取。"

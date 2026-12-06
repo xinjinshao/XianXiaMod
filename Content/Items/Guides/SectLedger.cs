@@ -14,6 +14,7 @@ using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Bosses;
@@ -120,9 +121,17 @@ public class SectLedger : ModItem
 
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         int gel = ModContent.ItemType<SpiritGel>();
-        return "\n" + Guidance("TalismanMaterials").Format(
-            Lang.GetItemNameValue(stone), CarriedCount(player, stone, QiDrawingTalisman.SpiritStoneCost), QiDrawingTalisman.SpiritStoneCost,
-            Lang.GetItemNameValue(gel), CarriedCount(player, gel, QiDrawingTalisman.SpiritGelCost), QiDrawingTalisman.SpiritGelCost);
+        int stones = CarriedCount(player, stone, QiDrawingTalisman.SpiritStoneCost);
+        int gels = CarriedCount(player, gel, QiDrawingTalisman.SpiritGelCost);
+        string materials = "\n" + Guidance("TalismanMaterials").Format(
+            Lang.GetItemNameValue(stone), stones, QiDrawingTalisman.SpiritStoneCost,
+            Lang.GetItemNameValue(gel), gels, QiDrawingTalisman.SpiritGelCost);
+        if (stones == QiDrawingTalisman.SpiritStoneCost && gels == QiDrawingTalisman.SpiritGelCost)
+            return materials;
+
+        return materials + "\n" + Guidance("TalismanFishingSource").Format(
+            Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
+            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,

@@ -395,18 +395,26 @@ public partial class SummonAuditSystem
         string Materials(int stones, int gels) => ledger.GetLocalization("Guidance.TalismanMaterials").Format(
             Lang.GetItemNameValue(stone), stones, QiDrawingTalisman.SpiritStoneCost,
             Lang.GetItemNameValue(gel), gels, QiDrawingTalisman.SpiritGelCost);
-        check(SectLedger.GetPreparation(beginner).Contains(Materials(0, 0)),
-            "native beginner ledger shows zero progress with an empty inventory");
+        string fishing = ledger.GetLocalization("Guidance.TalismanFishingSource").Format(
+            Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
+            ModContent.GetInstance<global::XianXia.Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
+        string empty = SectLedger.GetPreparation(beginner);
+        check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && !fishing.Contains("Mods.XianXia."),
+            "native beginner ledger shows the localized fishing route when materials are missing");
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);
         beginner.inventory[1] = new Item(gel, 5);
         beginner.inventory[58] = new Item(talisman);
         check(SectLedger.GetPreparation(beginner).Contains(Materials(2, 2)),
             "native beginner ledger counts split stacks, caps surplus, and excludes the mouse slot");
+        beginner.inventory[3] = new Item(stone, 1);
+        string ready = SectLedger.GetPreparation(beginner);
+        check(ready.Contains(Materials(3, 2)) && !ready.Contains(fishing),
+            "native beginner ledger omits the fishing route when the talisman materials are ready");
         beginner.inventory[2] = new Item(talisman);
         string carried = SectLedger.GetPreparation(beginner);
         check(carried.Contains(ledger.GetLocalization("Guidance.UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman)))
-            && !carried.Contains(Materials(2, 2)) && state.CaptureSnapshot() == before
+            && !carried.Contains(Materials(3, 2)) && !carried.Contains(fishing) && state.CaptureSnapshot() == before
             && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
             "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
     }
