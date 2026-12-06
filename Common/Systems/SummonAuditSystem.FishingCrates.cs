@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
@@ -251,6 +252,10 @@ public partial class SummonAuditSystem
         Projectile previousProjectile = Main.projectile[projectileSlot];
         var existingProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
         bool previousCratePotion = actor.cratePotion;
+        bool previousItemText = Main.showItemText, previousMenu = Main.gameMenu, previousInventoryUI = Main.playerInventory;
+        Item previousMouseItem = Main.mouseItem;
+        Vector2 previousScreen = Main.screenPosition;
+        int previousMouseX = Main.mouseX, previousMouseY = Main.mouseY;
         Vector2 previousCenter = actor.Center;
         int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
         Projectile RollCrate(bool wet)
@@ -309,6 +314,14 @@ public partial class SummonAuditSystem
             caught.active = true;
             Main.projectile[projectileSlot] = caught;
             actor.ownedProjectileCounts[caught.type] = 1;
+            Main.showItemText = Main.gameMenu = Main.playerInventory = false;
+            Main.mouseItem = new Item();
+            Main.screenPosition = actor.Center - new Vector2(400, 300);
+            Main.mouseX = (int)(caught.Center.X - Main.screenPosition.X);
+            Main.mouseY = (int)(caught.Center.Y - Main.screenPosition.Y);
+            var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
+                (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
             actor.controlUseItem = actor.releaseUseItem = true;
             actor.ItemCheck();
             actor.controlUseItem = false;
@@ -332,6 +345,13 @@ public partial class SummonAuditSystem
             Main.projectile[projectileSlot] = previousProjectile;
             previousInventory.CopyTo(actor.inventory, 0);
             actor.cratePotion = previousCratePotion;
+            Main.showItemText = previousItemText;
+            Main.gameMenu = previousMenu;
+            Main.playerInventory = previousInventoryUI;
+            Main.mouseItem = previousMouseItem;
+            Main.screenPosition = previousScreen;
+            Main.mouseX = previousMouseX;
+            Main.mouseY = previousMouseY;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             Main.netMode = previousMode;
             Main.rand = previousRandom;
