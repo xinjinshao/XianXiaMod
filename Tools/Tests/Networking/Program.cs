@@ -1875,6 +1875,18 @@ Check(CultivationPanelLayoutRules.SpiritTideHud(40, 40, 2, 100, 20, 8, 12).Width
     && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, -1, 12).Fill == 0
     && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, 4, 0).Fill == 0,
     "Unusable Spirit Tide viewports are suppressed and malformed progress never draws a negative or infinite width");
+foreach (var (scroll, viewport, content, top, row, expected) in new[]
+{
+    (140f, 120f, 500f, 180f, 30f, 140f),
+    (0f, 120f, 500f, 200f, 30f, 110f),
+    (260f, 120f, 500f, 100f, 30f, 100f),
+    (380f, 120f, 500f, 490f, 30f, 380f),
+    (20f, 18f, 500f, 100f, 30f, 100f),
+    (50f, 500f, 400f, 300f, 30f, 0f),
+    (100f, 0f, 400f, 300f, 30f, 0f)
+})
+    Check(CultivationPanelLayoutRules.RevealRow(scroll, viewport, content, top, row) == expected,
+        "Forging target navigation reveals the row without unnecessarily moving a visible selection");
 // Route browsing is a reversible preview operation, independent of authority world mutation.
 foreach(var route in new[]{DownedBossSystem.EndgameRoute.RebuildHeaven,DownedBossSystem.EndgameRoute.SeverHeaven,DownedBossSystem.EndgameRoute.AcceptStarAbyss})foreach(bool previous in new[]{false,true}){
  var chosen=DownedBossSystem.ChosenRoute;int sent=ModPacket.Sent.Count;var next=EndgameRouteTransactions.AdjacentPreview(route,previous);

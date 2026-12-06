@@ -15,6 +15,7 @@ namespace XianXia.Common.UI;
 
 public class InscriptionUIState : UIState
 {
+    private const int TargetRowSpacing = 35, ButtonHeight = 30;
     private UIPanel panel;
     private UIElement rows, content;
     private UIList viewport;
@@ -59,7 +60,7 @@ public class InscriptionUIState : UIState
     private static ResponsiveTextButton Button(UIElement parent, string text, float x, float y, float width, Action action)
     {
         var button = new ResponsiveTextButton(text); button.Left.Set(x, 0); button.Top.Set(y, 0);
-        button.Width.Set(width, 0); button.Height.Set(30, 0);
+        button.Width.Set(width, 0); button.Height.Set(ButtonHeight, 0);
         button.OnLeftClick += (_, _) => action(); parent.Append(button); return button;
     }
     public void SelectTool(int slot)
@@ -136,7 +137,7 @@ public class InscriptionUIState : UIState
                 previousWorldRoute = (byte)DownedBossSystem.ChosenRoute; targetName = shownName; Refresh();
             };
             selectTargetActions[slot] = choose;
-            var button = Button(rows,label,0,row * 35,508,choose);
+            var button = Button(rows,label,0,row * TargetRowSpacing,508,choose);
             button.Width.Set(0,1);
             if (slot == targetSlot) button.BorderColor = Color.Gold;
         }
@@ -194,9 +195,16 @@ public class InscriptionUIState : UIState
         Refresh();
         int slot = InscriptionRules.AdjacentTarget(eligibleSlots,targetSlot,previous);
         if (slot < 0) return;
-        page = eligibleSlots.IndexOf(slot) / 6; Refresh();
-        if (selectTargetActions.TryGetValue(slot,out var choose)) choose();
-        scrollbar.ViewPosition = 0;
+        page = eligibleSlots.IndexOf(slot) / 6;
+        Refresh();
+        if (!selectTargetActions.TryGetValue(slot, out var choose)) return;
+        choose();
+        if (targetSlot != slot) return;
+
+        int row = eligibleSlots.IndexOf(slot) - page * 6;
+        float rowTop = rows.Top.Pixels + row * TargetRowSpacing;
+        scrollbar.ViewPosition = CultivationPanelLayoutRules.RevealRow(scrollbar.ViewPosition,
+            viewport.GetInnerDimensions().Height, content.Height.Pixels, rowTop, ButtonHeight);
     }
     private bool TargetStillMatches(Player player)
     {

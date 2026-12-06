@@ -9,6 +9,19 @@ public static class CultivationPanelLayoutRules
         return System.Math.Min(maximum,System.Math.Max(1,viewport - 20));
     }
 
+    internal static float RevealRow(float scroll, float viewHeight, float contentHeight, float rowTop, float rowHeight)
+    {
+        if (viewHeight <= 0 || contentHeight <= viewHeight)
+            return 0;
+
+        float bottom = rowTop + rowHeight;
+        if (rowTop < scroll || rowHeight >= viewHeight)
+            scroll = rowTop;
+        else if (bottom > scroll + viewHeight)
+            scroll = bottom - viewHeight;
+        return System.Math.Clamp(scroll, 0f, contentHeight - viewHeight);
+    }
+
     internal static (int X, int Y, int Width, int BarOffset, int Fill, float TextScale) SpiritTideHud(
         int pixelsWide, int pixelsHigh, float uiScale, float labelWidth, float labelHeight, int kills, int requiredKills)
     {
