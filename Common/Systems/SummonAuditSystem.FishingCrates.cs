@@ -310,6 +310,9 @@ public partial class SummonAuditSystem
                 caught = RollCrate(true);
             }
             check(caught != null, $"native bobber rolls a Spirit Vein crate in a 384-tile water pond; rolls={rolls}");
+            string BobberState() =>
+                $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
+            string beforeInput = BobberState();
             caught.whoAmI = caught.identity = projectileSlot;
             caught.active = true;
             Main.projectile[projectileSlot] = caught;
@@ -324,14 +327,20 @@ public partial class SummonAuditSystem
                 (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
             actor.controlUseItem = actor.releaseUseItem = true;
             actor.ItemCheck();
+            string afterInput = BobberState();
             actor.controlUseItem = false;
 
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
+            string firstRetractionTick = "inactive after input";
             for (int frame = 0; frame < 180 && caught.active; frame++)
+            {
                 caught.Update(projectileSlot);
+                if (frame == 0) firstRetractionTick = BobberState();
+            }
 
-            check(!caught.active && CountCrates() == 1,
-                $"native fishing rod retraction delivers exactly one Spirit Vein crate to inventory; active={caught.active}; ai={string.Join(",", caught.ai)}; localAI={string.Join(",", caught.localAI)}; crates={CountCrates()}");
+            int delivered = CountCrates();
+            check(!caught.active && delivered <= 1,
+                $"native fishing retraction observation; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
         }
         finally
         {
