@@ -16,6 +16,28 @@ def section(text, name):
 
 
 class BiomeLocalizationTests(unittest.TestCase):
+    def test_crate_static_tooltips_describe_the_registered_biome_without_duplicating_loot(self):
+        localization = ROOT / "Localization"
+        hook = (ROOT / "Common/Players/CultivationFishingPlayer.cs").read_text(encoding="utf-8")
+        crate_biomes = {
+            crate: biome for biome, crate in re.findall(
+                r"InModBiome<(\w+)>\(\)\) return ModContent\.GetInstance<(\w+)>", hook,
+            )
+        }
+        self.assertEqual(len(crate_biomes), 8)
+        for culture in ("en-US", "zh-Hans"):
+            source = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
+            names = dict(re.findall(r'(?m)^\t{3}(\w+): \{\n\t{4}DisplayName: "([^"]+)"', section(source, "Biomes")))
+            resource = json.loads((localization / "fishing" / f"{culture}.hjson").read_text(encoding="utf-8"))
+            entries = resource["Mods"]["XianXia"]["Items"]
+            self.assertEqual(entries.keys(), crate_biomes.keys())
+            for crate, biome in crate_biomes.items():
+                with self.subTest(culture=culture, crate=crate):
+                    lines = entries[crate]["Tooltip"].splitlines()
+                    self.assertEqual(len(lines), 3)
+                    self.assertIn(names[biome], lines[0])
+                    self.assertNotRegex(entries[crate]["Tooltip"], r"\d")
+
     def test_fishing_guide_lists_formal_biome_names_for_each_world_gate(self):
         tiers = (
             ("ShallowSpiritVeins", "GreenwoodHerbGarden", "SunkenFurnaceVein"),
