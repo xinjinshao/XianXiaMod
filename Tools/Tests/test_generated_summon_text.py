@@ -12,6 +12,27 @@ import generate_tmod_content as generator
 ROOT = generator.ROOT
 
 class SummonTextTests(unittest.TestCase):
+    def test_trial_feedback_names_match_boss_display_names(self):
+        localization = ROOT / "Localization"
+        for culture in ("en-US", "zh-Hans"):
+            rules = (localization / "cultivation-rules" / f"{culture}.hjson").read_text(encoding="utf-8")
+            block = re.search(r"(?s)TrialNames: \{(.*?)\}", rules)
+            self.assertIsNotNone(block)
+            names = dict(re.findall(r'(\w+): "([^"]+)"', block[1]))
+            self.assertEqual(set(names), {*generator.BOSS_STAGE_REQUIREMENTS, "spirit_vein_wyrm"})
+            generated = (localization / "generated" / f"{culture}.hjson").read_text(encoding="utf-8")
+            base = (localization / f"{culture}.hjson").read_text(encoding="utf-8")
+            for boss_id, name in names.items():
+                with self.subTest(culture=culture, boss=boss_id):
+                    if boss_id == "spirit_vein_wyrm":
+                        self.assertIn(f"SpiritVeinWyrm.DisplayName: {name}\n", base)
+                    else:
+                        self.assertIn(f'{generator.pascal(boss_id)}: {{\n\t\t\t\tDisplayName: "{name}"', generated)
+        for folder in ("boss-checklist", "refinement"):
+            text = (localization / folder / "zh-Hans.hjson").read_text(encoding="utf-8")
+            self.assertIn("月骨仙君", text)
+            self.assertNotIn("月骸仙人", text)
+
     def test_generated_summon_names_and_tooltips_have_one_owner(self):
         names = {path.stem for path in (ROOT / "Content/Items/BossSummons").glob("Summon*.cs")}
         self.assertEqual(len(names), 11)
