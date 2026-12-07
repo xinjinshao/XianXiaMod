@@ -9,6 +9,7 @@ Mods: {
 					ArtificialArena: "To build this biome from scratch, place at least {1} nearby {0} blocks. Craft {2} × {3} blocks."
 					ArtificialArenaPartial: "To build this biome from scratch, place at least {1} nearby {0} blocks. You carry {2}; craft {3} more batches of {4}."
 					ArtificialArenaCarried: "You carry enough {0} blocks to build this biome from scratch. Place at least {1} nearby."
+					ArtificialArenaMaterials: "Total materials for these batches: {0}."
 					WorkBench: Work Bench
 					DemonAltar: Demon or Crimson Altar
 					SectReputation: "Sect reputation: {0}."

@@ -456,7 +456,11 @@ public class SectLedger : ModItem
         string hint = carried == 0
             ? Guidance("ArtificialArena").Format(name, tiles, batches, amount)
             : Guidance("ArtificialArenaPartial").Format(name, tiles, carried, batches, amount);
-        return "\n" + hint + recipe;
+        string total = batches > 1
+            ? "\n" + Guidance("ArtificialArenaMaterials").Format(string.Join(", ",
+                found.requiredItem.Select(item => FormatIngredient(found, item, batches))))
+            : "";
+        return "\n" + hint + recipe + total;
     }
 
     private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false,
@@ -476,15 +480,17 @@ public class SectLedger : ModItem
             else if (recipe.HasTile(TileID.DemonAltar)) station = GuidanceValue("DemonAltar");
             else continue;
             found = recipe;
-            var ingredients = new System.Collections.Generic.List<string>();
-            foreach (Item item in recipe.requiredItem) {
-                string name = recipe.ProcessGroupsForText(item.type, out string groupName)
-                    ? groupName : Lang.GetItemNameValue(item.type);
-                ingredients.Add($"{name} ×{item.stack}");
-            }
+            var ingredients = recipe.requiredItem.Select(item => FormatIngredient(recipe, item, 1));
             return "\n" + Guidance("Recipe").Format(Lang.GetItemNameValue(itemType), string.Join(", ", ingredients), station);
         }
         return "";
+    }
+
+    private static string FormatIngredient(Recipe recipe, Item item, int batches)
+    {
+        string name = recipe.ProcessGroupsForText(item.type, out string groupName)
+            ? groupName : Lang.GetItemNameValue(item.type);
+        return $"{name} ×{item.stack * batches}";
     }
 
     private static string WithCommission(Player player, string guidance)

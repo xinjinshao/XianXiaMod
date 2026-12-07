@@ -310,6 +310,12 @@ public partial class SummonAuditSystem
                     check(guidanceWithArena.Contains(hint) && recipe.requiredItem.All(ingredient =>
                         guidanceWithArena.Contains(Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack)),
                         "native bilingual ledger gives the artificial arena threshold, batch count and actual materials");
+                    string TotalMaterials(int batchCount) => ledger.GetLocalization("Guidance.ArtificialArenaMaterials")
+                        .Format(string.Join(", ", recipe.requiredItem.Select(ingredient =>
+                            Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack * batchCount)));
+                    int fullBatches = (tiles + amount - 1) / amount;
+                    check(guidanceWithArena.Split('\n').Count(line => line == TotalMaterials(fullBatches)) == (fullBatches > 1 ? 1 : 0),
+                        "native bilingual ledger reports the full batch material totals only for multiple batches");
                     var builder = new Player { active = true };
                     int missing = Math.Min(tiles - 1, amount + 1);
                     int carriedBlocks = tiles - missing;
@@ -322,6 +328,12 @@ public partial class SummonAuditSystem
                         .Format(Lang.GetItemNameValue(block), string.Join(", ", recipe.requiredItem.Select(ingredient =>
                             Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack)), ledger.GetLocalization("Guidance.WorkBench").Value)),
                         "native arena crafting rounds up the shortfall and ignores the mouse slot");
+                    check(partialGuidance.Split('\n').Count(line => line == TotalMaterials(2)) == (missing > amount ? 1 : 0),
+                        "native bilingual ledger bases material totals on remaining batches after subtracting carried blocks");
+                    builder.inventory[0].stack = tiles - 1;
+                    check(!SectLedger.ArenaRecipeGuidance(summon, builder).Contains(TotalMaterials(1)),
+                        "native ledger omits a duplicate total when only one more batch is needed");
+                    builder.inventory[0].stack = carriedBlocks;
                     builder.inventory[1] = new Item(block, missing);
                     string enough = ledger.GetLocalization("Guidance.ArtificialArenaCarried").Format(Lang.GetItemNameValue(block), tiles);
                     check(SectLedger.ArenaRecipeGuidance(summon, builder) == "\n" + enough
