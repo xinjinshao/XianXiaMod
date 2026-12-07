@@ -7,6 +7,8 @@ Mods: {
 				Guidance: {
 					Recipe: "{0}配方：{1}；制作站：{2}。"
 					ArtificialArena: "从零建造该生态时，在附近放置至少{1}块{0}。制作{2}批，每批{3}块。"
+					ArtificialArenaPartial: "从零建造该生态时，在附近放置至少{1}块{0}。已携带{2}块，再制作{3}批，每批{4}块。"
+					ArtificialArenaCarried: "携带的{0}足够从零建造该生态。在附近放置至少{1}块。"
 					WorkBench: 工作台
 					DemonAltar: 恶魔祭坛或猩红祭坛
 					SectReputation: "当前宗门声望：{0}。"

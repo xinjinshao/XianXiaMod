@@ -444,10 +444,19 @@ public class SectLedger : ModItem
             _ => (0, 0, false)
         };
         if (block == 0 || alreadyInBiome) return "";
+        string name = Lang.GetItemNameValue(block);
+        int carried = player == null ? 0 : CarriedCount(player, block, tiles);
+        if (carried == tiles)
+            return "\n" + Guidance("ArtificialArenaCarried").Format(name, tiles);
+
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
         if (found == null) return "";
-        int batches = (tiles + found.createItem.stack - 1) / found.createItem.stack;
-        return "\n" + Guidance("ArtificialArena").Format(Lang.GetItemNameValue(block), tiles, batches, found.createItem.stack) + recipe;
+        int amount = found.createItem.stack;
+        int batches = (tiles - carried + amount - 1) / amount;
+        string hint = carried == 0
+            ? Guidance("ArtificialArena").Format(name, tiles, batches, amount)
+            : Guidance("ArtificialArenaPartial").Format(name, tiles, carried, batches, amount);
+        return "\n" + hint + recipe;
     }
 
     private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false,

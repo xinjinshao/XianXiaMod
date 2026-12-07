@@ -310,6 +310,23 @@ public partial class SummonAuditSystem
                     check(guidanceWithArena.Contains(hint) && recipe.requiredItem.All(ingredient =>
                         guidanceWithArena.Contains(Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack)),
                         "native bilingual ledger gives the artificial arena threshold, batch count and actual materials");
+                    var builder = new Player { active = true };
+                    int missing = Math.Min(tiles - 1, amount + 1);
+                    int carriedBlocks = tiles - missing;
+                    builder.inventory[0] = new Item(block, carriedBlocks);
+                    builder.inventory[58] = new Item(block, tiles);
+                    string partial = ledger.GetLocalization("Guidance.ArtificialArenaPartial").Format(
+                        Lang.GetItemNameValue(block), tiles, carriedBlocks, missing > amount ? 2 : 1, amount);
+                    string partialGuidance = SectLedger.ArenaRecipeGuidance(summon, builder);
+                    check(partialGuidance.Contains(partial) && partialGuidance.Contains('\n' + ledger.GetLocalization("Guidance.Recipe")
+                        .Format(Lang.GetItemNameValue(block), string.Join(", ", recipe.requiredItem.Select(ingredient =>
+                            Lang.GetItemNameValue(ingredient.type) + " ×" + ingredient.stack)), ledger.GetLocalization("Guidance.WorkBench").Value)),
+                        "native arena crafting rounds up the shortfall and ignores the mouse slot");
+                    builder.inventory[1] = new Item(block, missing);
+                    string enough = ledger.GetLocalization("Guidance.ArtificialArenaCarried").Format(Lang.GetItemNameValue(block), tiles);
+                    check(SectLedger.ArenaRecipeGuidance(summon, builder) == "\n" + enough
+                        && builder.inventory[0].stack == carriedBlocks && builder.inventory[1].stack == missing,
+                        "native arena crafting stops at exactly enough blocks across inventory stacks");
                 }
                 DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = false;
                 for (int targetIndex = 0; targetIndex < targets.Length; targetIndex++) {
