@@ -72,7 +72,7 @@ Mods: {
    DischargeDaoRequirement: "Same field and terrain requirements. Matching Dao route: Rebuild strikes for 225%, costs 40 and heals up to 20; Sever strikes for 275% and costs 48; Star Abyss strikes for 225%, costs 34 and adds 8 pressure. Shared 20-second cooldown; player cost modifiers apply."
    NeedThunderArray: Stand within 200 pixels of your own valid Thunder Talisman array
    Cauldron: "Bloom"
-   CauldronRequirement: "Reach Nascent Soul with Hardmode and Plantera cleared; hold an awakened Greenwood Medicine Cauldron within 200 pixels of your own valid cauldron field. Heal injured friendly players within 200 pixels of it by up to 30. Base cost 30 energy, shared 20-second cooldown; no healing target spends nothing."
+   CauldronRequirement: "Reach Nascent Soul with Hardmode and Plantera cleared. Hold an awakened Greenwood Medicine Cauldron near your own valid cauldron field to heal eligible players by up to 30 life."
    CauldronDaoRequirement: "Same field and progression requirements. Matching Dao route: Rebuild heals up to 60 for 40 energy; Sever heals up to 45 for 40; Star Abyss heals up to 40 for 34 and adds 8 pressure. Shared 20-second cooldown; player cost modifiers apply."
    NeedCauldron: Stand within 200 pixels of your own valid Medicine Cauldron field
    Decree: "Three Edicts"

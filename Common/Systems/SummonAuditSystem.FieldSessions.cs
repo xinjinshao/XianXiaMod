@@ -155,10 +155,10 @@ public partial class SummonAuditSystem
                 check(recovery.TryInitializeNetwork(recovery.CaptureSnapshot()), "native healing caster starts an initialized server session");
                 rollover.hostile = neighbor.hostile = true;
                 rollover.team = 1;
-                foreach (var (skill, itemType, fieldType) in new[]
+                foreach (var (skill, itemType, fieldType, radius) in new[]
                 {
-                    (ArtifactSkill.ArrayPulse, ModContent.ItemType<GreenwoodArrayPlate>(), green),
-                    (ArtifactSkill.CauldronBloom, ModContent.ItemType<GreenwoodMedicineCauldron>(), medicine)
+                    (ArtifactSkill.ArrayPulse, ModContent.ItemType<GreenwoodArrayPlate>(), green, 160),
+                    (ArtifactSkill.CauldronBloom, ModContent.ItemType<GreenwoodMedicineCauldron>(), medicine, 200)
                 })
                 {
                     Clear();
@@ -167,7 +167,7 @@ public partial class SummonAuditSystem
                     var growth = weapon.GetGlobalItem<RefinedArtifact>();
                     growth.SetLevel(3);
                     growth.TryAwaken();
-                    Spawn(rollover, fieldType);
+                    Vector2 fieldCenter = Spawn(rollover, fieldType).Center;
                     recovery.spiritualEnergy = recovery.maxSpiritualEnergy;
                     recovery.activeSkillCooldown = 0;
                     neighbor.statLife = neighbor.statLifeMax2 - 5;
@@ -190,12 +190,29 @@ public partial class SummonAuditSystem
                         && neighbor.statLife == neighbor.statLifeMax2 - 5 && HealsMatch(5),
                         $"native {skill} refuses a mismatched recipient slot without spending or broadcasting a heal");
                     neighbor.whoAmI = 1;
+                    rollover.Center = fieldCenter - new Vector2(radius + 1, 0);
+                    string missingField = skill == ArtifactSkill.ArrayPulse ? "NeedArray" : "NeedCauldron";
+                    check(ArtifactSkillTransactions.UnavailableReason(rollover, skill) == "Mods.XianXia.Skills." + missingField,
+                        $"native {skill} readiness excludes a caster just outside the field radius");
+                    Request();
+                    check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy && recovery.activeSkillCooldown == 0 && HealsMatch(5),
+                        $"native {skill} does not charge a caster just outside the field radius");
+                    rollover.Center = fieldCenter - new Vector2(radius, 0);
+                    neighbor.Center = fieldCenter + new Vector2(radius + 1, 0);
+                    check(ArtifactSkillTransactions.UnavailableReason(rollover, skill) == "Mods.XianXia.Skills.NoHealing",
+                        $"native {skill} readiness distinguishes an out-of-range teammate from an out-of-range caster");
+                    Request();
+                    check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy && recovery.activeSkillCooldown == 0
+                        && neighbor.statLife == neighbor.statLifeMax2 - 5 && HealsMatch(5),
+                        $"native {skill} does not charge or heal when the teammate is just outside the field radius");
+                    neighbor.Center = fieldCenter + new Vector2(radius, 0);
                     Request();
                     int price = DaoArtifactRules.SkillCost(skill, DownedBossSystem.EndgameRoute.None);
                     check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy - price
                         && recovery.activeSkillCooldown == ArtifactSkillRules.Cooldown(skill)
                         && neighbor.statLife == neighbor.statLifeMax2 && HealsMatch(5, 1),
-                        $"native {skill} charges the regular cost and sends one capped heal for a teammate");
+                        $"native {skill} charges the regular cost and sends one capped heal at opposite edges of the field");
+                    rollover.Center = neighbor.Center = fieldCenter;
                 }
             }
             finally
