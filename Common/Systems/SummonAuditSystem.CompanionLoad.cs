@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -95,6 +96,8 @@ public partial class SummonAuditSystem
                     && !Main.projectile.Any(shot => shot.active && shot.type == ModContent.ProjectileType<ContractSpiritBolt>()
                         && shot.owner >= 0 && shot.owner < peers), FormattableString.Invariant(
                     $"native companion load: peers={peers}; assignedTarget={assignedTarget}; spirits={spirits.Count}; ticks={ticks}; projectilePackets={packets.Length}; projectileBytes={packets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                if (assignedTarget)
+                    AuditCompanionVolleyTransport(check, spirits, peers);
                 foreach (var spirit in spirits) spirit.active = false;
             }
         }
@@ -106,6 +109,67 @@ public partial class SummonAuditSystem
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
             (Main.netMode, Main.myPlayer, Main.rand) = (mode, local, random);
+        }
+    }
+
+    private static void AuditCompanionVolleyTransport(Action<bool, string> check, List<Projectile> spirits, int peers)
+    {
+        var previous = Main.projectile.Where(shot => shot.active).ToHashSet();
+        var connection = Netplay.Connection;
+        int mode = Main.netMode, local = Main.myPlayer;
+        int boltType = ModContent.ProjectileType<ContractSpiritBolt>();
+        IEnumerable<Projectile> Bolts(int owner) => Main.projectile.Where(shot =>
+            shot.active && !previous.Contains(shot) && shot.type == boltType && shot.owner == owner);
+        int emittedPackets = 0, emittedBytes = 0;
+        try
+        {
+            for (int peer = 0; peer < peers; peer++)
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = peer;
+                var outgoing = new AuditOutputSocket(true);
+                Netplay.Connection = new RemoteServer { Socket = outgoing };
+                Projectile spirit = spirits.First(shot => shot.owner == peer);
+                spirit.ai[0] = 89;
+                spirit.ModProjectile.AI();
+                Projectile[] issued = Bolts(peer).ToArray();
+                check(issued.Length == 3 && issued.Select(shot => shot.identity).Distinct().Count() == 3,
+                    $"native companion owner fires three distinct bolts: {peers}/{peer}");
+                var expected = issued.ToDictionary(shot => shot.identity, shot => (shot.damage, shot.velocity));
+                outgoing.Sent.Clear();
+                foreach (Projectile shot in issued)
+                    NetMessage.SendData(MessageID.SyncProjectile, number: shot.whoAmI);
+                byte[][] packets = outgoing.Sent.Where(packet => packet.Length >= 3 && packet[2] == MessageID.SyncProjectile).ToArray();
+                check(packets.Length == 3, $"native companion volley encodes three projectile packets: {peers}/{peer}");
+                emittedPackets += packets.Length;
+                emittedBytes += packets.Sum(packet => packet.Length);
+                foreach (Projectile shot in issued) shot.active = false;
+
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = Main.maxPlayers;
+                for (int replay = 0; replay < 2; replay++)
+                {
+                    foreach (byte[] packet in packets)
+                    {
+                        byte[] payload = packet[2..];
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        var buffer = new MessageBuffer { whoAmI = peer, readBuffer = payload, reader = reader };
+                        buffer.GetData(0, payload.Length, out int kind);
+                        check(kind == MessageID.SyncProjectile, $"native server decodes owner companion bolt: {peers}/{peer}/{replay}");
+                    }
+                    var received = Bolts(peer).ToArray();
+                    check(received.Length == 3 && received.All(shot => expected.TryGetValue(shot.identity, out var original)
+                        && shot.damage == original.damage && shot.velocity == original.velocity && shot.DamageType == DamageClass.Summon),
+                        $"native companion volley retains owner, damage and spread without duplicate slots: {peers}/{peer}/{replay}");
+                }
+            }
+            check(Main.projectile.Count(shot => shot.active && !previous.Contains(shot) && shot.type == boltType) == peers * 3,
+                $"native companion volley transport: peers={peers}; bolts={peers * 3}; clientPackets={emittedPackets}; clientBytes={emittedBytes}");
+        }
+        finally
+        {
+            foreach (Projectile shot in Main.projectile.Where(shot => shot.active && !previous.Contains(shot))) shot.active = false;
+            (Main.netMode, Main.myPlayer, Netplay.Connection) = (mode, local, connection);
         }
     }
 }
