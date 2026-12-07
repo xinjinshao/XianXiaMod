@@ -382,7 +382,10 @@ public class SectLedger : ModItem
             {
                 int required = group.Sum(ingredient => ingredient.stack);
                 if (CarriedCount(player, group.Key, required) == required) continue;
-                if (group.Key == ModContent.ItemType<SpiritGel>())
+                if (group.Key == ModContent.ItemType<LowGradeSpiritStone>())
+                    foreach (var (_, text) in ModContent.GetInstance<MaterialDropSources>().SpiritStoneSourceHints())
+                        result += "\n" + text;
+                else if (group.Key == ModContent.ItemType<SpiritGel>())
                     result += "\n" + Guidance("SpiritGelSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
                 else if (group.Key == ItemID.Cloud)

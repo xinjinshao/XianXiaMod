@@ -43,6 +43,22 @@ public class MaterialDropSources : ModSystem
             .ToDictionary(group => group.Key, group => group.ToArray());
         return fishingSources.TryGetValue(type, out var result) ? result : Array.Empty<CultivationFishingCrate>();
     }
+
+    internal IEnumerable<(string Key, string Text)> SpiritStoneSourceHints()
+    {
+        const string prefix = "Mods.XianXia.MaterialSources.";
+        var crates = FishingForItem(ModContent.ItemType<LowGradeSpiritStone>());
+        if (crates.Count > 0)
+            yield return ("FishingStoneSource", Language.GetTextValue(prefix + "FishingStoneSource",
+                CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax,
+                crates.Count(crate => crate.CanRightClick()), crates.Count));
+        yield return ("UndergroundChestStoneSource", Language.GetTextValue(prefix + "UndergroundChestStoneSource",
+            SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax));
+        var vendors = SpiritStoneVendors();
+        if (vendors.Count > 0)
+            yield return ("ShopStoneSource", Language.GetTextValue(prefix + "ShopStoneSource",
+                string.Join(", ", vendors.Select(Lang.GetNPCNameValue))));
+    }
     public IReadOnlyList<MaterialDropSource> ForItem(int type)
     {
         if (!built && Main.ItemDropsDB != null) {

@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Linq;
 using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -24,25 +23,13 @@ public class MaterialSourceHelp : GlobalItem
                 tooltips.Add(new TooltipLine(Mod, "SpiritTideEnemySource" + source.NpcType,
                     Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(source.NpcType), wave)));
         }
-        var fishing = catalog.FishingForItem(item.type);
         if (item.type == ModContent.ItemType<LowGradeSpiritStone>())
         {
-            if (fishing.Count > 0)
-                tooltips.Add(new TooltipLine(Mod, "FishingStoneSource",
-                    Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource",
-                        CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax,
-                        fishing.Count(crate => crate.CanRightClick()), fishing.Count)));
-            tooltips.Add(new TooltipLine(Mod, "UndergroundChestStoneSource",
-                Language.GetTextValue("Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
-                    SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax)));
-            var vendors = catalog.SpiritStoneVendors();
-            if (vendors.Count > 0)
-                tooltips.Add(new TooltipLine(Mod, "ShopStoneSource",
-                    Language.GetTextValue("Mods.XianXia.MaterialSources.ShopStoneSource",
-                        string.Join(", ", vendors.Select(type => Lang.GetNPCNameValue(type))))));
+            foreach (var (key, text) in catalog.SpiritStoneSourceHints())
+                tooltips.Add(new TooltipLine(Mod, key, text));
             return;
         }
-        foreach (var crate in fishing)
+        foreach (var crate in catalog.FishingForItem(item.type))
             tooltips.Add(new TooltipLine(Mod, "FishingSource" + crate.Type,
                 Language.GetTextValue("Mods.XianXia.MaterialSources.FishingSource",
                     Lang.GetItemNameValue(crate.Type), CultivationFishingCrate.MaterialMin, CultivationFishingCrate.MaterialMax,

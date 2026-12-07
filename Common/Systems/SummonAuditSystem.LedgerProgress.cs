@@ -78,11 +78,23 @@ public partial class SummonAuditSystem
             check(withoutKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/13")
                 && withoutKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4") && withoutKey.Contains(vineName),
                 "native garden ledger combines both recipes and identifies the enemy that drops missing roots");
+            var stoneCatalog = ModContent.GetInstance<MaterialDropSources>();
+            var stoneHints = stoneCatalog.SpiritStoneSourceHints().ToArray();
+            check(stoneHints.Select(hint => hint.Key).SequenceEqual(new[] { "FishingStoneSource", "UndergroundChestStoneSource", "ShopStoneSource" })
+                && stoneHints.All(hint => withoutKey.Split('\n').Count(line => line == hint.Text) == 1),
+                "native ledger shows all three registered ways to replenish the combined spirit stone shortage once each");
+            actor.inventory[7] = new Item(gardenStone, 3);
+            string fullyFunded = SectLedger.RecipeGuidance(gardenSummon, actor);
+            check(fullyFunded.Contains(Lang.GetItemNameValue(gardenStone) + " 13/13")
+                && stoneHints.All(hint => !fullyFunded.Contains(hint.Text)) && actor.inventory[7].stack == 3,
+                "native ledger hides spirit stone sourcing at the exact requirement across stacks without consuming them");
+            actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
             check(withKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/10")
                 && withKey.Contains(Lang.GetItemNameValue(gardenKey) + " 1/1")
                 && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4") && !withKey.Contains(vineName)
+                && stoneHints.All(hint => !withKey.Contains(hint.Text))
                 && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
                 "native garden ledger counts only the remaining craft once the key is carried");
             int furnaceSummon = ModContent.ItemType<SummonOldFurnaceEmber>();
@@ -153,9 +165,16 @@ public partial class SummonAuditSystem
                 "native ledger names the pre-Plantera trial token seller and the later enemy source");
             actor.inventory[3] = new Item(trialToken);
             string carriedToken = SectLedger.RecipeGuidance(swordSummonType, actor);
+            string tokenSource = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.TrialTokenSources",
+                Lang.GetItemNameValue(trialToken), Lang.GetNPCNameValue(archiveSellerType),
+                CultivationStatusText.StageName(CultivationStage.GoldenCore),
+                Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.ScriptureArchiveEcho>()),
+                Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.ObsessedSwordCultivator>()));
+            string stoneShopHint = stoneHints.Single(hint => hint.Key == "ShopStoneSource").Text;
             check(carriedToken.Contains(Lang.GetItemNameValue(trialToken) + " 1/1")
-                && !carriedToken.Contains(Lang.GetNPCNameValue(archiveSellerType)) && actor.inventory[3].stack == 1,
-                "native ledger suppresses token sourcing advice once the material is carried");
+                && missingToken.Contains(tokenSource) && !carriedToken.Contains(tokenSource)
+                && carriedToken.Contains(stoneShopHint) && actor.inventory[3].stack == 1,
+                "native ledger suppresses the carried token's source independently of the remaining stone shop hint");
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
                 ["cultivationStage"] = (int)CultivationStage.DaoSevering,
                 ["clearedTribulationStages"] = new List<int> { 3, 4, 5, 6, 7, 8 }
