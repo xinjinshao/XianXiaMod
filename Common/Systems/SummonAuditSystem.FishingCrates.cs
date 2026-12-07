@@ -60,8 +60,18 @@ public partial class SummonAuditSystem
             AuditConstructedBiomeCrateCatches(check, actor);
             AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
                 ShallowSpiritVeinsBiome.RequiredTiles);
+            AuditFishingPond<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(check, actor,
+                GreenwoodHerbGardenBiome.RequiredTiles);
+            AuditFishingPond<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(check, actor,
+                SunkenFurnaceVeinBiome.RequiredTiles);
             AuditFishingPond<ThunderMarshCloudsBiome, ThunderConstructedTile, ThunderFishingCrate>(check, actor,
                 ThunderMarshCloudsBiome.RequiredTiles);
+            AuditFishingPond<StarAbyssRiftBiome, StarAbyssConstructedTile, StarAbyssFishingCrate>(check, actor,
+                StarAbyssRiftBiome.RequiredTiles);
+            AuditFishingPond<TenThousandSectsRuinsBiome, SectRuinConstructedTile, SectFishingCrate>(check, actor,
+                TenThousandSectsRuinsBiome.RequiredTiles);
+            AuditFishingPond<FallenHeavenPalaceBiome, FallenHeavenConstructedTile, HeavenFishingCrate>(check, actor,
+                FallenHeavenPalaceBiome.RequiredTiles);
             AuditFishingPond<MoonboneAbyssBiome, MoonboneConstructedTile, MoonboneFishingCrate>(check, actor,
                 MoonboneAbyssBiome.RequiredTiles);
         } finally {
