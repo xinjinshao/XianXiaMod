@@ -625,13 +625,14 @@ public partial class SummonAuditSystem
         var fishing = angler.GetModPlayer<CultivationFishingPlayer>();
         var random = Main.rand;
         uint originalTick = Main.GameUpdateCount;
+        const uint startTick = uint.MaxValue - 30;
         var clock = typeof(Main).GetField("_gameUpdateCount", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
         Vector2 home = angler.Center;
         int block = ModContent.ItemType<SpiritVeinBiomeBlock>();
 
         void UpdateAt(uint offset)
         {
-            clock.SetValue(null, originalTick + offset);
+            clock.SetValue(null, unchecked(startTick + offset));
             biomes.UpdateBiomes(angler);
         }
 
@@ -651,9 +652,12 @@ public partial class SummonAuditSystem
             UpdateAt(0);
             AuditPlacedItemRecovery(check, angler, x, y, block);
             string noLocalCrate = Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate");
+            UpdateAt(1);
+            check(angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() != noLocalCrate,
+                "native stationary pond does not rescan prematurely when its deadline crosses clock rollover");
             UpdateAt(59);
             check(angler.Center == home && angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() != noLocalCrate,
-                "native stationary starter pond keeps its cached crate eligibility through tick 59 after mining");
+                "native stationary starter pond keeps its cached crate eligibility through tick 59 across clock rollover");
             UpdateAt(60);
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             check(!angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() == noLocalCrate

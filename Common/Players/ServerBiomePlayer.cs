@@ -12,10 +12,10 @@ public class ServerBiomePlayer : ModPlayer
 {
     private int[] counts;
     private Point lastCenter;
-    private ulong nextScan;
+    private uint? lastScan;
 
-    internal void ResetScan() { counts = null; lastCenter = default; nextScan = 0; }
-    internal void InvalidateScan() => nextScan = 0;
+    internal void ResetScan() { counts = null; lastCenter = default; lastScan = null; }
+    internal void InvalidateScan() => lastScan = null;
     public override void Initialize() => ResetScan();
     public override void OnEnterWorld() => ResetScan();
     public override void UpdateDead() => ResetScan();
@@ -41,13 +41,14 @@ public class ServerBiomePlayer : ModPlayer
             ResetScan();
             return 0;
         }
-        if (counts == null || Main.GameUpdateCount >= nextScan
+        uint tick = Main.GameUpdateCount;
+        if (lastScan is not uint scannedAt || unchecked(tick - scannedAt) >= 60
             || Math.Abs(center.X - lastCenter.X) > 8 || Math.Abs(center.Y - lastCenter.Y) > 8)
         {
             counts ??= new int[TileLoader.TileCount];
             Array.Clear(counts);
             lastCenter = center;
-            nextScan = Main.GameUpdateCount + 60;
+            lastScan = tick;
             int left = Math.Max(0, center.X - Main.buffScanAreaWidth / 2);
             int top = Math.Max(0, center.Y - Main.buffScanAreaHeight / 2);
             int right = Math.Min(Main.maxTilesX, center.X - Main.buffScanAreaWidth / 2 + Main.buffScanAreaWidth);

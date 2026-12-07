@@ -29,7 +29,7 @@ namespace Terraria
         public static int maxPlayers => player.Length;
         public static int netMode, myPlayer = 255, buffScanAreaWidth = 20, buffScanAreaHeight = 20;
         public static int maxTilesX = 200, maxTilesY = 100;
-        public static ulong GameUpdateCount;
+        public static uint GameUpdateCount;
         public static bool dedServ = true;
         public static Tile[,] tile = new Tile[maxTilesX, maxTilesY];
         public static RandomStub rand = new();

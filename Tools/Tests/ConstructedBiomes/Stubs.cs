@@ -6,7 +6,7 @@ namespace Microsoft.Xna.Framework {
 namespace Terraria {
  public static class Lang { public static string GetItemNameValue(int type)=>$"Item {type}"; }
  public static class Main {
-  public static int netMode,maxTilesX=60,maxTilesY=60,buffScanAreaWidth=50,buffScanAreaHeight=50; public static ulong GameUpdateCount;
+  public static int netMode,maxTilesX=60,maxTilesY=60,buffScanAreaWidth=50,buffScanAreaHeight=50; public static uint GameUpdateCount;
   public static bool hardMode; public static Tile[,] tile=new Tile[60,60];
   public static bool[] tileSolid=new bool[512],tileMergeDirt=new bool[512],tileBlockLight=new bool[512],tileFrameImportant=new bool[512],tileNoAttach=new bool[512],tileLavaDeath=new bool[512],tileLighted=new bool[512];
  }

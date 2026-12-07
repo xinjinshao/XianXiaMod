@@ -137,9 +137,27 @@ Game.GameUpdateCount = 255;
 object1.PostUpdateEquips();
 Check(first.State.spiritualEnergyRegenBonus == 1 && first.AddedBuffs == 0 && first.State.spiritPressure == 50,
     "Reactivating one cell restores only its own nearby effect on the next scan");
+Game.GameUpdateCount = uint.MaxValue - 7;
+object1.ResetScan();
+first.State.spiritualEnergyRegenBonus = 0;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 1, "Nearby effect starts before the game clock wraps");
+Game.tile[52, 50].IsActuated = true;
+Game.GameUpdateCount++;
+first.State.spiritualEnergyRegenBonus = 0;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 1, "Nearby effect does not rescan before a deadline that crosses rollover");
+Game.GameUpdateCount = 6;
+first.State.spiritualEnergyRegenBonus = 0;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 1, "Nearby effect retains its cached tile at tick fourteen across rollover");
+Game.GameUpdateCount = 7;
+first.State.spiritualEnergyRegenBonus = 0;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 0, "Nearby effect rescans at tick fifteen across rollover");
 Console.WriteLine($"Including nearby-object authority regression: {assertions} assertions.");
 
-// Same player and same coordinates, different world tiles and a reset world clock.
+// Same player, coordinates and tick, with different world tiles.
 var cacheLifecycle = new BiomeScanCacheSystem();
 for(int x=30;x<=70;x++) for(int y=35;y<=65;y++) Game.tile[x,y]=default;
 foreach (string lifecycle in new[]{"world load","world unload","disconnect","initialize","enter world"}) {
@@ -151,8 +169,8 @@ foreach (string lifecycle in new[]{"world load","world unload","disconnect","ini
     Check(occupant.Biome.Count(3)>0,"Old world populated scan is primed");
     occupant.State.spiritualEnergyRegenBonus=0; nearby.PostUpdateEquips();
     Check(occupant.State.spiritualEnergyRegenBonus==1,"Old world thunder object scan is primed");
-    Game.tile[50,50]=default; Game.tile[51,50]=default; Game.GameUpdateCount=0;
-    Check(occupant.Biome.Count(3)>0,"Clock rollback alone cannot expire the old scan");
+    Game.tile[50,50]=default; Game.tile[51,50]=default;
+    Check(occupant.Biome.Count(3)>0,"The old scan remains cached on the same tick");
     occupant.State.spiritualEnergyRegenBonus=0; nearby.PostUpdateEquips();
     Check(occupant.State.spiritualEnergyRegenBonus==1,"Same-position old object cache demonstrates stale effect before lifecycle reset");
     switch(lifecycle) {
