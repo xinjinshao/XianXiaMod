@@ -25,6 +25,36 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_mixed_prices_detect_profit_hidden_in_same_price_checks(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test")
+        data["recipes"][0]["decraft"] = {"disabled": False, "conditions": [],
+            "customReturns": [{"id": 1, "quantity": 3}]}
+        for scenario in data["prices"][1:]:
+            scenario["items"][1]["selling"] = 40
+        data["prices"][0]["items"][1]["selling"] = 51
+        data["prices"][2]["items"][0].update(buying=50, selling=10)
+
+        result = audit.analyze(data)
+        self.assertTrue(all(not s["candidates"] for s in result["scenarios"] + result["decraft_scenarios"]))
+        self.assertEqual(len(result["mixed_sales"]), 6)
+        flagged = [s for s in result["mixed_sales"] if s["candidates"] or s["decraft_candidates"]]
+        self.assertEqual([s["name"] for s in flagged], ["happy_discount -> neutral", "happy_discount -> happy"])
+        self.assertEqual(flagged[0]["candidates"][0]["sell"], 51)
+        self.assertEqual(flagged[0]["decraft_candidates"][0]["sell"], 60)
+        self.assertIn("| happy_discount -> neutral | 1 | 1 |", audit.report(data, result))
+
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "economy.json"
+            for price, refund, expected in [(51, 16, 1), (50, 20, 1), (50, 16, 0)]:
+                data["prices"][0]["items"][1]["selling"] = price
+                for scenario in data["prices"][:2]:
+                    scenario["items"][0]["selling"] = refund
+                snapshot.write_text(json.dumps(data), encoding="utf-8")
+                completed = subprocess.run([sys.executable, spec.origin, str(snapshot), "--check"],
+                                           capture_output=True, text=True)
+                self.assertEqual(completed.returncode, expected, completed.stderr)
+
     def test_decraft_gate_uses_whole_batch_cost_and_refund(self):
         data = fixture()
         data.update(engineVersion="test", modVersion="test")

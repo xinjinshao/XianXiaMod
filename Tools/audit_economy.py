@@ -38,6 +38,14 @@ def decraft_sale_candidates(entries: list[dict], scenario: dict, items: dict) ->
     return candidates
 
 
+def sale_candidates(mod_items: dict, costs: dict, prices: dict, routes: dict) -> list[dict]:
+    return [
+        {"name": item["name"], "cost": costs[key], "sell": prices[key]["selling"], "route": routes[key]}
+        for key, item in mod_items.items()
+        if key in costs and prices[key]["selling"] > costs[key]
+    ]
+
+
 def analyze(snapshot: dict) -> dict:
     if snapshot.get("schema") != 1:
         raise ValueError("Unsupported economy snapshot schema")
@@ -122,13 +130,19 @@ def analyze(snapshot: dict) -> dict:
                 break
         if not stable:
             raise ValueError("Shop-seeded cost-reducing recipe cycle; manual review required")
-        candidates = []
-        for key, item in mod_items.items():
-            if key in costs and prices[key]["selling"] > costs[key]:
-                candidates.append({"name": item["name"], "cost": costs[key],
-                    "sell": prices[key]["selling"], "route": routes[key]})
         scenarios.append({"name": scenario["name"], "costs": costs, "prices": prices,
-            "candidates": candidates, "excluded": excluded})
+            "candidates": sale_candidates(mod_items, costs, prices, routes), "excluded": excluded, "routes": routes})
+    mixed_sales = []
+    for acquisition in scenarios:
+        for resale in scenarios:
+            if acquisition is resale:
+                continue
+            mixed_sales.append({
+                "name": f"{acquisition['name']} -> {resale['name']}",
+                "candidates": sale_candidates(mod_items, acquisition["costs"], resale["prices"], acquisition["routes"]),
+                "decraft_candidates": [] if decraft is None else decraft_sale_candidates(
+                    decraft, {"costs": acquisition["costs"], "prices": resale["prices"]}, items),
+            })
     usage = {}
     for key, item in mod_items.items():
         consumers = {items[r["output"]]["name"] for r in recipes if any(
@@ -138,7 +152,8 @@ def analyze(snapshot: dict) -> dict:
         stocked = sorted({s["name"] for s in mod_shops if any(e["id"] == key for e in s["entries"])})
         usage[key] = {"consumers": sorted(consumers), "recipes": producers, "shops": stocked}
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
-        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer, "decraft": decraft,
+        "mod_shops": mod_shops, "scenarios": scenarios, "mixed_sales": mixed_sales,
+        "usage": usage, "shimmer": shimmer, "decraft": decraft,
         "decraft_scenarios": None if decraft is None else [
             {"name": scenario["name"], "candidates": decraft_sale_candidates(decraft, scenario, items)}
             for scenario in scenarios]}
@@ -167,6 +182,17 @@ def report(snapshot: dict, result: dict) -> str:
             for candidate in scenario["candidates"]:
                 lines.append(f"\n{scenario['name']} 候选 {candidate['name']}（配方 {candidate['recipe']}）："
                              f"一批成本 {float(candidate['cost']):.2f} 铜，返还物总卖价 {candidate['sell']} 铜。")
+    lines += ["", "## 跨场景卖回", "",
+              "使用购入档的成本图与卖出档的价格，微光返还按完整批次计算。", "",
+              "| 买价 → 卖价 | 普通候选 | 拆解候选 |", "| --- | ---: | ---: |"]
+    for scenario in result["mixed_sales"]:
+        decraft_count = "无元数据" if result["decraft_scenarios"] is None else str(len(scenario["decraft_candidates"]))
+        lines.append(f"| {scenario['name']} | {len(scenario['candidates'])} | {decraft_count} |")
+    for scenario in result["mixed_sales"]:
+        for candidate in scenario["candidates"] + scenario["decraft_candidates"]:
+            route = candidate.get("route") or f"拆解配方 {candidate['recipe']}"
+            lines.append(f"\n{scenario['name']} 候选 {candidate['name']}，路径 {route}，"
+                         f"成本 {float(candidate['cost']):.2f} 铜，卖价 {candidate['sell']} 铜。")
     lines += ["", "## 指南物品价格复核", "", "| 物品 | 场景 | 配方材料成本（铜） | 卖价（铜） |", "| --- | --- | --- | --- |"]
     for key, item in result["mod_items"].items():
         if item["name"] not in ("XianXia/SectLedger", "XianXia/TribulationGauge"):
@@ -234,8 +260,16 @@ def main() -> int:
             print(f"{scenario['name']}: {len(scenario['candidates'])} potential positive decraft sales")
             for candidate in scenario["candidates"]:
                 print(f"  {candidate['name']} (recipe {candidate['recipe']}): batch cost {float(candidate['cost']):.2f}, returns sell for {candidate['sell']}")
+    for scenario in result["mixed_sales"]:
+        decraft_count = "unavailable" if result["decraft_scenarios"] is None else str(len(scenario["decraft_candidates"]))
+        print(f"{scenario['name']}: {len(scenario['candidates'])} mixed-price conversions, "
+              f"{decraft_count} mixed-price decraft sales")
+        for candidate in scenario["candidates"] + scenario["decraft_candidates"]:
+            route = candidate.get("route") or f"decraft recipe {candidate['recipe']}"
+            print(f"  {candidate['name']}: cost {float(candidate['cost']):.2f}, sell {candidate['sell']}, {route}")
     return int(args.check and (result["decraft_scenarios"] is None or any(
-        scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"])))
+        scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"]) or any(
+        scenario["candidates"] or scenario["decraft_candidates"] for scenario in result["mixed_sales"])))
 
 
 if __name__ == "__main__":
