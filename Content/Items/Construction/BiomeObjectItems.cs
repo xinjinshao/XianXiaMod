@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ObjectData;
 using XianXia.Content.Items.Materials;
 
 namespace XianXia.Content.Items.Construction;
@@ -27,7 +28,11 @@ public abstract class BiomeObjectItem : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        if (TileLoader.GetTile(Tile) is { MinPick: > 0 } placedTile)
+        int tile = Tile;
+        if (TileObjectData.GetTileData(tile, 0) is { } footprint)
+            tooltips.Add(new TooltipLine(Mod, "ObjectFootprint",
+                Language.GetTextValue("Mods.XianXia.ConstructionGuide.ObjectFootprint", footprint.Width, footprint.Height)));
+        if (TileLoader.GetTile(tile) is { MinPick: > 0 } placedTile)
             tooltips.Add(new TooltipLine(Mod, "RecoveryPickPower",
                 Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecoveryPickPower", placedTile.MinPick)));
     }

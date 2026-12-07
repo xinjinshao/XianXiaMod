@@ -8,6 +8,7 @@ using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ObjectData;
 using XianXia.Common.Players;
 using XianXia.Common.Items;
 using XianXia.Content.Biomes;
@@ -77,10 +78,16 @@ public partial class SummonAuditSystem
                     var lines = new List<TooltipLine>();
                     item.ModItem.ModifyTooltips(lines);
                     int requiredPick = TileLoader.GetTile(item.createTile).MinPick;
+                    var data = TileObjectData.GetTileData(item.createTile, 0);
                     string expected = Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecoveryPickPower", requiredPick);
-                    check(lines.Count == 1 && lines[0].Name == "RecoveryPickPower" && lines[0].Text == expected
+                    check(lines.Count == 2 && lines[1].Name == "RecoveryPickPower" && lines[1].Text == expected
                         && expected.Contains($"{requiredPick}%") && !expected.Contains("Mods.XianXia."),
                         $"native {culture} recovery tooltip matches the placed tile's registered pickaxe power");
+                    string footprint = Language.GetTextValue("Mods.XianXia.ConstructionGuide.ObjectFootprint", data.Width, data.Height);
+                    string description = item.ModItem.GetLocalization("Tooltip").Value;
+                    check(lines[0].Name == "ObjectFootprint" && lines[0].Text == footprint && !footprint.Contains("Mods.XianXia.")
+                        && !string.IsNullOrWhiteSpace(description) && !description.Contains('\n'),
+                        $"native {culture} tooltip adds the registered footprint once and preserves the object description");
                 }
                 foreach (var (type, threshold) in blocks)
                 {

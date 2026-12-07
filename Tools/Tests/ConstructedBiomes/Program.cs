@@ -22,7 +22,8 @@ var activationFormats = new[] { "en-US", "zh-Hans" }.Select(culture => {
  using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","construction",culture+".hjson")));
  var guide=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide");
  return (Activation:guide.GetProperty("Activation").GetString(),RecipeGate:guide.GetProperty("RecipeGate").GetString(),
-  Materials:guide.GetProperty("Materials").GetString(), RecoveryPickPower:guide.GetProperty("RecoveryPickPower").GetString());
+  Materials:guide.GetProperty("Materials").GetString(), RecoveryPickPower:guide.GetProperty("RecoveryPickPower").GetString(),
+  ObjectFootprint:guide.GetProperty("ObjectFootprint").GetString());
 }).ToArray();
 void SetCounts(int tile,int amount){var counts=new int[512];counts[tile]=amount;ModContent.GetInstance<SpiritVeinTileCountSystem>().TileCountsAvailable(counts);ModContent.GetInstance<GeneratedBiomeTileCountSystem>().TileCountsAvailable(counts);}
 string[] naturalNames={"SpiritMossTile","GreenwoodSoilTile","FurnaceSlagTile","ThunderCloudTile","StarAbyssCrystalTile","SectRuinBrickTile","FallenHeavenJadeTile","MoonboneTile"};
@@ -110,11 +111,14 @@ foreach(var entry in objects){
  TileLoader.Registered[entry.Tile.Type] = entry.Tile;
  foreach (var format in activationFormats) {
   Terraria.Localization.Language.RecoveryPickPower = format.RecoveryPickPower;
+  Terraria.Localization.Language.ObjectFootprint = format.ObjectFootprint;
   var lines = new List<TooltipLine>();
   entry.Item.ModifyTooltips(lines);
-  Check(lines.Count == 1 && lines[0].Name == "RecoveryPickPower"
-   && lines[0].Text == string.Format(format.RecoveryPickPower, entry.Pick),
+  Check(lines.Count == 2 && lines[1].Name == "RecoveryPickPower"
+   && lines[1].Text == string.Format(format.RecoveryPickPower, entry.Pick),
    "Both object tooltips read the placed tile's registered mining threshold");
+  Check(lines[0].Name == "ObjectFootprint" && lines[0].Text == string.Format(format.ObjectFootprint, data.Width, data.Height),
+   "Both object tooltips read the registered placement footprint");
  }
  var recipe=Recipe.All.Last();Check(recipe.Ingredients.Count==3&&recipe.Amount==1&&recipe.Tiles.Single()==Terraria.ID.TileID.WorkBenches,"Object recipe is accessible without a generated structure");
  for(int flags=0;flags<16;flags++){
@@ -126,9 +130,11 @@ var sword = objects[0];
 var noRequirement = new List<TooltipLine>();
 sword.Tile.MinPick = 0;
 sword.Item.ModifyTooltips(noRequirement);
-Check(noRequirement.Count == 0, "A placed tile without a pickaxe threshold adds no recovery tooltip");
+Check(noRequirement.Count == 1 && noRequirement[0].Name == "ObjectFootprint", "A tile without a pickaxe threshold still describes its footprint");
 sword.Tile.MinPick = sword.Pick;
 TileLoader.Registered.Remove(sword.Tile.Type);
+Terraria.ObjectData.TileObjectData.Registered.Remove(sword.Tile.Type);
+noRequirement.Clear();
 sword.Item.ModifyTooltips(noRequirement);
 Check(noRequirement.Count == 0, "An unavailable tile registration adds no misleading recovery tooltip");
 Console.WriteLine($"Including placeable biome objects: {assertions} assertions.");

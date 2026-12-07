@@ -88,12 +88,13 @@ namespace Terraria.ModLoader {
 namespace Terraria.Localization {
  public record LocalizedText(string Value);
  public static class Language {
-  public static string Activation, RecipeGate, Materials, RecoveryPickPower;
+  public static string Activation, RecipeGate, Materials, ObjectFootprint, RecoveryPickPower;
   public static string GetTextValue(string key, params object[] args) => string.Format(key switch {
    "Mods.XianXia.ConstructionGuide.Activation" => Activation,
    "Mods.XianXia.ConstructionGuide.RecipeGate" => RecipeGate,
    "Mods.XianXia.ConstructionGuide.Materials" => Materials,
    "Mods.XianXia.ConstructionGuide.RecoveryPickPower" => RecoveryPickPower,
+   "Mods.XianXia.ConstructionGuide.ObjectFootprint" => ObjectFootprint,
    _ => throw new KeyNotFoundException(key)
   },args);
  }
@@ -111,6 +112,7 @@ namespace Terraria.ObjectData {
   public int Width,Height,CoordinatePadding; public int[] CoordinateHeights; public Terraria.DataStructures.Point16 Origin;
   public Terraria.DataStructures.AnchorData AnchorBottom; public bool LavaDeath;
   public static TileObjectData newTile=new(),Style1x1=new();public static Dictionary<int,TileObjectData> Registered=new();
+  public static TileObjectData GetTileData(int type,int style)=>Registered.GetValueOrDefault(type);
   public void CopyFrom(TileObjectData other){}
   public static void addTile(int id){Registered[id]=newTile;newTile=new();}
  }
