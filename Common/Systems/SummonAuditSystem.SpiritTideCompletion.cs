@@ -388,15 +388,19 @@ public partial class SummonAuditSystem
         var originalPlayers = Main.player.Take(output.Length).ToArray();
         var connection = Netplay.Connection;
         int mode = Main.netMode, local = Main.myPlayer;
+        bool showItemText = Main.showItemText;
+        var grabItems = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
         try
         {
+            Main.showItemText = false;
             for (int peer = 0; peer < output.Length; peer++)
             {
                 var packets = output[peer].Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.SyncItem).ToArray();
                 check(packets.Length == rewards.Length, $"native Spirit Tide sends each reward once to peer {peer}");
                 Main.netMode = NetmodeID.MultiplayerClient;
                 Main.myPlayer = peer;
-                Main.player[peer] = new Player { whoAmI = peer, active = true };
+                var receiver = new Player { whoAmI = peer, active = true, statLife = 100, position = rewards[0].position };
+                Main.player[peer] = receiver;
                 Netplay.Connection = new RemoteServer();
                 for (int slot = 0; slot < Main.item.Length; slot++) Main.item[slot] = new Item { whoAmI = slot };
 
@@ -421,6 +425,32 @@ public partial class SummonAuditSystem
                             + string.Join(", ", sources.Select(source => $"{source.Slot} {source.Item.type}:{source.Item.stack}@{source.Item.position} -> "
                                 + $"{Main.item[source.Slot].type}:{Main.item[source.Slot].stack}@{Main.item[source.Slot].position}")));
                 }
+
+                foreach (var source in sources)
+                {
+                    Item drop = Main.item[source.Slot];
+                    drop.position = receiver.position;
+                    drop.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+                    drop.noGrabDelay = 0;
+                }
+                for (int slot = 0; slot < 58; slot++) receiver.inventory[slot] = new Item(ItemID.DirtBlock, 9999);
+                grabItems.Invoke(receiver, new object[] { peer });
+                check(sources.All(source => Main.item[source.Slot].active && Main.item[source.Slot].stack == source.Item.stack)
+                    && receiver.inventory.Take(58).All(item => item.type == ItemID.DirtBlock && item.stack == 9999),
+                    $"native Spirit Tide rewards remain on the ground for peer {peer} with a full inventory");
+
+                for (int slot = 0; slot < rewards.Length; slot++) receiver.inventory[slot].TurnToAir();
+                // Run the engine's owner selection for these shared drops before invoking pickup.
+                Main.netMode = NetmodeID.SinglePlayer;
+                foreach (var source in sources) Main.item[source.Slot].FindOwner(source.Slot);
+                grabItems.Invoke(receiver, new object[] { peer });
+                check(sources.All(source => !Main.item[source.Slot].active
+                    && receiver.inventory.Take(58).Where(item => item.type == source.Item.type).Sum(item => item.stack) == source.Item.stack),
+                    $"native Spirit Tide peer {peer} picks up every decoded reward after opening four slots");
+                grabItems.Invoke(receiver, new object[] { peer });
+                check(rewards.All(reward => receiver.inventory.Take(58).Where(item => item.type == reward.type).Sum(item => item.stack) == reward.stack),
+                    $"native Spirit Tide peer {peer} cannot pick up the same drops a second time");
+                Main.player[peer] = originalPlayers[peer];
             }
         }
         finally
@@ -431,6 +461,7 @@ public partial class SummonAuditSystem
             Netplay.Connection = connection;
             Main.netMode = mode;
             Main.myPlayer = local;
+            Main.showItemText = showItemText;
         }
     }
 
