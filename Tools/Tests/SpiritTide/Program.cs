@@ -294,6 +294,11 @@ system.PostUpdateWorld();
 Check(Item.Drops.Count == 0, "An empty world keeps the deferred payout until a player returns");
 Check(ChatHelper.Messages == pendingMessages, "Waiting for capacity and a player does not repeat the announcement");
 Main.player[0].active = true;
+Main.player[0].dead = true;
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
+    "A dead connected player keeps the saved payout queued even with free slots");
+Main.player[0].dead = false;
 int syncsBeforeDelivery = NetMessage.Sent;
 system.PostUpdateWorld();
 system.PostUpdateWorld();
@@ -305,4 +310,18 @@ Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.
     "Successful deferred delivery announces exactly once after reload");
 Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "After delivery world snapshots return to the original idle encoding");
 Check(NetMessage.Sent == syncsBeforeDelivery + 1, "Deferred delivery broadcasts the cleared world state exactly once");
+Main.dayTime = false;
+system.OnWorldLoad();
+Array.ForEach(Main.item, item => item.active = false);
+Item.Drops.Clear();
+system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 3, ["spiritTideKills"] = 23 });
+Main.player[0].dead = true;
+Kill();
+Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
+    "The last tide death queues all rewards when nobody is alive even if every item slot is available");
+Main.player[0].dead = false;
+system.PostUpdateWorld();
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 4 && ExportWorld().SequenceEqual(WorldPacket(false,0,0)),
+    "The first living tick delivers the queued completion once without an item-capacity delay");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");

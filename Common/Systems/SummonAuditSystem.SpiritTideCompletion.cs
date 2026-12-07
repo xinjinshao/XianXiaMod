@@ -75,6 +75,7 @@ public partial class SummonAuditSystem
             Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.dayTime=false; Main.hardMode=true; Main.rand=new Terraria.Utilities.UnifiedRandom(313);
             Main.bloodMoon = Main.pumpkinMoon = Main.snowMoon = false;
             Main.invasionType = 0;
+            Main.player[0] = new Player { whoAmI = 0, active = true, statLife = 100 };
             foreach (var boss in bosses) boss.active = false;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
@@ -205,7 +206,6 @@ public partial class SummonAuditSystem
             int rewards=Main.item.Count(i => i.active && !existing.Contains(i));
             NPC after=Spawn(types[0],new EntitySource_SpawnNPC()); after.GetGlobalNPC<SpiritTideEnemies>().OnKill(after); after.active=false;
             check(!SpiritTideSystem.Active && SpiritTideSystem.Kills==0 && Main.item.Count(i => i.active && !existing.Contains(i))==rewards,"native post-completion spawns cannot advance or duplicate event reward");
-            Main.player[0]=new Player { whoAmI=0,active=true,statLife=100 };
             Main.player[0].GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().cultivationStage=global::XianXia.Common.Players.CultivationStage.Foundation;
             Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false; Main.invasionType=0;
             Main.dayTime=true; system.PostUpdateWorld();
@@ -252,9 +252,14 @@ public partial class SummonAuditSystem
                 system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
                 "native restored capacity waits through the last tick before the reward retry");
+            Main.player[0].dead = true;
+            system.PostUpdateWorld();
+            check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
+                "native reward retry keeps the four stacks queued while the connected player is dead");
+            Main.player[0].dead = false;
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4,
-                "native reward retry delivers the four stacks on the scheduled tick");
+                "native reward retry delivers the four stacks on the player's first living tick");
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
