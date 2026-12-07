@@ -9,6 +9,8 @@ using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
@@ -70,7 +72,14 @@ public partial class SummonAuditSystem
             var biomeLoader = LoaderManager.Get<BiomeLoader>();
             var slime = ModContent.GetInstance<WanderingSpiritSlime>();
             var spawn = new NPCSpawnInfo { Player = actor };
+            int summon = ModContent.ItemType<SpiritVeinIncense>();
+            var ledger = ModContent.GetInstance<SectLedger>();
             check(!biome.IsBiomeActive(actor), "native starter fixture is outside natural spirit veins");
+            biomeLoader.UpdateBiomes(actor);
+            string readyToPlace = ledger.GetLocalization("Guidance.ArtificialArenaCarried")
+                .Format(Lang.GetItemNameValue(recipe.createItem.type), brickCount);
+            check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + readyToPlace,
+                "native ledger recognizes the actual crafted starter batch and directs the player to place it");
             void PlaceBrick(int offset)
             {
                 bool placed = WorldGen.PlaceTile(x + offset, y, tileType, mute: true);
@@ -87,6 +96,8 @@ public partial class SummonAuditSystem
                 "native placement of thirty-nine artificial bricks is below the server biome threshold");
             biomeLoader.UpdateBiomes(actor);
             check(slime.SpawnChance(spawn) == 0f, "native starter slime is excluded below the artificial vein threshold");
+            check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + readyToPlace,
+                "native ledger keeps the placement instruction below the actual biome threshold");
             PlaceBrick(brickCount - 1);
             scan.ResetScan();
             check(scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
@@ -94,6 +105,8 @@ public partial class SummonAuditSystem
             biomeLoader.UpdateBiomes(actor);
             check(actor.InModBiome<ShallowSpiritVeinsBiome>() && slime.SpawnChance(spawn) == 0.28f,
                 "native artificial vein activates the registered starter slime spawn candidate");
+            check(SectLedger.ArenaRecipeGuidance(summon, actor).Length == 0,
+                "native ledger hides placement guidance after the final brick activates the biome");
 
             var drops = new List<DropRateInfo>();
             foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(slime.Type, false))
@@ -108,6 +121,8 @@ public partial class SummonAuditSystem
             biomeLoader.UpdateBiomes(actor);
             check(scan.Count(tileType) == brickCount - 1 && !actor.InModBiome<ShallowSpiritVeinsBiome>()
                 && slime.SpawnChance(spawn) == 0f, "native removal below the artificial threshold clears starter slime eligibility");
+            check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + readyToPlace,
+                "native ledger shows placement guidance again after removing the threshold brick");
         }
         finally
         {
