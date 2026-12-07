@@ -9,6 +9,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
+using XianXia.Common.Items;
 using XianXia.Content.Items.Materials;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
@@ -57,7 +58,10 @@ public partial class SummonAuditSystem
             }
             AuditProtectedFishingCatches(check, actor);
             AuditConstructedBiomeCrateCatches(check, actor);
-            AuditSpiritVeinFishingPond(check, actor);
+            AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
+                ShallowSpiritVeinsBiome.RequiredTiles);
+            AuditFishingPond<ThunderMarshCloudsBiome, ThunderConstructedTile, ThunderFishingCrate>(check, actor,
+                ThunderMarshCloudsBiome.RequiredTiles);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
@@ -301,7 +305,10 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditSpiritVeinFishingPond(Action<bool, string> check, Player actor)
+    private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles)
+        where TBiome : ModBiome
+        where TTile : ModTile
+        where TCrate : CultivationFishingCrate
     {
         const int width = 38, height = 20, fishingFrameLimit = 120000;
         int x = Main.maxTilesX / 2, y = 60;
@@ -327,28 +334,36 @@ public partial class SummonAuditSystem
         bool previousMouseRight = Main.mouseRight, previousMouseRightRelease = Main.mouseRightRelease;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         Vector2 previousCenter = actor.Center;
-        int crateType = ModContent.ItemType<SpiritVeinFishingCrate>();
+        var crate = ModContent.GetInstance<TCrate>();
+        int crateType = crate.Type;
+        int tileType = ModContent.TileType<TTile>();
+        bool previousHardMode = Main.hardMode;
+        var config = ModContent.GetInstance<XianXiaConfig>();
+        bool previousWorldGeneration = config.EnableWorldGeneration;
         bool RolledCrate(Projectile bobber) =>
             bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType);
 
         try
         {
+            config.EnableWorldGeneration = false;
+            Main.hardMode = crate.ProgressionTier > 0;
             for (int dx = 0; dx < width; dx++)
             for (int dy = 0; dy < height; dy++)
             {
                 Tile tile = Main.tile[x + dx, y + dy];
                 tile.ClearEverything();
-                if (dx < 10 && dy < 4)
+                if (dx < 10 && dy * 10 + dx < requiredTiles)
                 {
                     tile.HasTile = true;
-                    tile.TileType = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
+                    tile.TileType = (ushort)tileType;
                 }
             }
             actor.Center = new Vector2((x + 10) * 16, (y + 2) * 16);
             Main.netMode = NetmodeID.Server;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
-            check(actor.InModBiome<ShallowSpiritVeinsBiome>(), "native pond fixture activates the constructed Spirit Vein biome");
+            check(actor.InModBiome<TBiome>() && crate.CanRightClick(),
+                $"native pond activates the constructed biome and unlocks its crate with world generation disabled: {crate.Name}");
             Main.netMode = NetmodeID.SinglePlayer;
             actor.inventory[0] = new Item(ItemID.GoldenFishingRod);
             actor.inventory[1] = new Item(ItemID.MasterBait, 99);
@@ -362,7 +377,7 @@ public partial class SummonAuditSystem
             dryBobber.owner = actor.whoAmI;
             dryBobber.Center = new Vector2((x + 22) * 16 + 8, (y + 3) * 16 + 8);
             dryBobber.FishingCheck();
-            check(!RolledCrate(dryBobber), "native bobber cannot catch a Spirit Vein crate in the empty pond");
+            check(!RolledCrate(dryBobber), $"native bobber cannot catch {crate.Name} in the empty pond");
 
             for (int dx = 12; dx < 36; dx++)
             for (int dy = 3; dy < 19; dy++)
@@ -428,7 +443,7 @@ public partial class SummonAuditSystem
                 biting = nowBiting;
             }
             check(caught.active && caught.wet && biting && RolledCrate(caught),
-                $"native cast bobber hooks a Spirit Vein crate on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; active={caught.active}; wet={caught.wet}");
+                $"native cast bobber hooks {crate.Name} on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; active={caught.active}; wet={caught.wet}");
             string BobberState() =>
                 $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
             string beforeInput = BobberState();
@@ -446,7 +461,7 @@ public partial class SummonAuditSystem
 
             int delivered = CountCrates();
             check(!caught.active && delivered == 1,
-                $"native fishing retraction delivers exactly one Spirit Vein crate; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
+                $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
             int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
             check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
             var existingItems = Main.item.Where(item => item.active).ToHashSet();
@@ -457,10 +472,11 @@ public partial class SummonAuditSystem
             Item[] Rewards() => Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
             Item[] rewards = Rewards();
             int SpiritStones() => rewards.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
-            int Gel() => rewards.Where(item => item.type == ModContent.ItemType<SpiritGel>()).Sum(item => item.stack);
+            int Materials() => rewards.Where(item => item.type == crate.BiomeMaterialType).Sum(item => item.stack);
             check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && rewards.Length == 2
-                && SpiritStones() is >= 4 and <= 8 && Gel() is >= 2 and <= 4,
-                $"native landed Spirit Vein crate opens once for its two intended rewards; stones={SpiritStones()}; gel={Gel()}");
+                && SpiritStones() is >= CultivationFishingCrate.StoneMin and <= CultivationFishingCrate.StoneMax
+                && Materials() is >= CultivationFishingCrate.MaterialMin and <= CultivationFishingCrate.MaterialMax,
+                $"native landed {crate.Name} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
 
             Main.mouseRightRelease = true;
             Main.stackSplit = 0;
@@ -499,6 +515,8 @@ public partial class SummonAuditSystem
             Main.focusRecipe = previousFocusRecipe;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             Main.netMode = previousMode;
+            Main.hardMode = previousHardMode;
+            config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
         }
     }
