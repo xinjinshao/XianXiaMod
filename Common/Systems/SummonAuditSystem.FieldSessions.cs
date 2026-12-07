@@ -6,7 +6,9 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Weapons;
 using XianXia.Content.Projectiles;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -77,11 +79,11 @@ public partial class SummonAuditSystem
             uint previousTick = Main.GameUpdateCount;
             var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
             bool[] broadcast = NetMessage.buffer.Take(outputs.Length).Select(buffer => buffer.broadcast).ToArray();
-            bool HealsMatch(params byte[] recipients) => outputs.All(output =>
+            bool HealsMatch(short amount, params byte[] recipients) => outputs.All(output =>
             {
                 var packets = output.Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.SpiritHeal).ToArray();
                 return packets.Length == recipients.Length
-                    && packets.All(packet => packet.Length == 6 && BitConverter.ToInt16(packet, 4) == 1)
+                    && packets.All(packet => packet.Length == 6 && BitConverter.ToInt16(packet, 4) == amount)
                     && packets.Select(packet => packet[3]).SequenceEqual(recipients);
             });
             void PulseAt(uint frame)
@@ -90,6 +92,7 @@ public partial class SummonAuditSystem
                 first.ModProjectile.AI();
                 second.ModProjectile.AI();
             }
+            var previousProgress = (Main.hardMode, NPC.downedPlantBoss);
             try
             {
                 Main.player[1] = neighbor;
@@ -125,7 +128,7 @@ public partial class SummonAuditSystem
                 neighborField.ModProjectile.AI();
                 check(neighbor.statLife == 52 && neighborRecovery.spiritualEnergy == 2,
                     "native Greenwood field can recover on the same pulse after its owner enters");
-                check(HealsMatch(0, 1, 0, 1),
+                check(HealsMatch(1, 0, 1, 0, 1),
                     "native Greenwood recovery broadcasts each actual heal once to both peers for the correct owner");
 
                 foreach (var output in outputs) output.Sent.Clear();
@@ -136,17 +139,68 @@ public partial class SummonAuditSystem
                 neighborField.ModProjectile.AI();
                 check(rollover.statLife == rollover.statLifeMax2 && recovery.spiritualEnergy == 3
                     && neighbor.statLife == neighbor.statLifeMax2 && neighborRecovery.spiritualEnergy == neighborRecovery.maxSpiritualEnergy
-                    && HealsMatch(1), "native Greenwood recovery applies each missing resource independently and broadcasts only the real heal");
+                    && HealsMatch(1, 1), "native Greenwood recovery applies each missing resource independently and broadcasts only the real heal");
                 foreach (var output in outputs) output.Sent.Clear();
                 recovery.spiritualEnergy = recovery.maxSpiritualEnergy;
                 PulseAt(180);
                 neighborField.ModProjectile.AI();
                 check(rollover.statLife == rollover.statLifeMax2 && neighbor.statLife == neighbor.statLifeMax2
                     && recovery.spiritualEnergy == recovery.maxSpiritualEnergy && neighborRecovery.spiritualEnergy == neighborRecovery.maxSpiritualEnergy
-                    && HealsMatch(), "native full-life full-energy Greenwood pulse stays capped and sends no heal packet");
+                    && HealsMatch(1), "native full-life full-energy Greenwood pulse stays capped and sends no heal packet");
+
+                Main.hardMode = NPC.downedPlantBoss = true;
+                recovery.cultivationStage = CultivationStage.NascentSoul;
+                recovery.discoveredSpiritualEnergy = true;
+                recovery.spiritualEnergy = recovery.maxSpiritualEnergy;
+                check(recovery.TryInitializeNetwork(recovery.CaptureSnapshot()), "native healing caster starts an initialized server session");
+                rollover.hostile = neighbor.hostile = true;
+                rollover.team = 1;
+                foreach (var (skill, itemType, fieldType) in new[]
+                {
+                    (ArtifactSkill.ArrayPulse, ModContent.ItemType<GreenwoodArrayPlate>(), green),
+                    (ArtifactSkill.CauldronBloom, ModContent.ItemType<GreenwoodMedicineCauldron>(), medicine)
+                })
+                {
+                    Clear();
+                    var weapon = new Item(itemType);
+                    rollover.inventory[0] = weapon;
+                    var growth = weapon.GetGlobalItem<RefinedArtifact>();
+                    growth.SetLevel(3);
+                    growth.TryAwaken();
+                    Spawn(rollover, fieldType);
+                    recovery.spiritualEnergy = recovery.maxSpiritualEnergy;
+                    recovery.activeSkillCooldown = 0;
+                    neighbor.statLife = neighbor.statLifeMax2 - 5;
+                    foreach (var output in outputs) output.Sent.Clear();
+                    void Request()
+                    {
+                        recovery.skillRequestCooldown = 0;
+                        ArtifactSkillTransactions.HandleRequest(rollover, skill, 0, itemType, neighbor.Center);
+                    }
+
+                    neighbor.team = 2;
+                    Request();
+                    check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy && recovery.activeSkillCooldown == 0
+                        && neighbor.statLife == neighbor.statLifeMax2 - 5 && HealsMatch(5),
+                        $"native {skill} refuses an opposing PvP team without spending or broadcasting a heal");
+                    neighbor.team = rollover.team;
+                    neighbor.whoAmI = 0;
+                    Request();
+                    check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy && recovery.activeSkillCooldown == 0
+                        && neighbor.statLife == neighbor.statLifeMax2 - 5 && HealsMatch(5),
+                        $"native {skill} refuses a mismatched recipient slot without spending or broadcasting a heal");
+                    neighbor.whoAmI = 1;
+                    Request();
+                    int price = DaoArtifactRules.SkillCost(skill, DownedBossSystem.EndgameRoute.None);
+                    check(recovery.spiritualEnergy == recovery.maxSpiritualEnergy - price
+                        && recovery.activeSkillCooldown == ArtifactSkillRules.Cooldown(skill)
+                        && neighbor.statLife == neighbor.statLifeMax2 && HealsMatch(5, 1),
+                        $"native {skill} charges the regular cost and sends one capped heal for a teammate");
+                }
             }
             finally
             {
+                (Main.hardMode, NPC.downedPlantBoss) = previousProgress;
                 for (int peer = 0; peer < broadcast.Length; peer++)
                     NetMessage.buffer[peer].broadcast = broadcast[peer];
                 Main.player[1] = previousNeighbor;
