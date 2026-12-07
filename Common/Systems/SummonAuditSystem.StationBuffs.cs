@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -50,6 +51,7 @@ public partial class SummonAuditSystem
                 var effects = actor.GetModPlayer<BiomeObjectEffectsPlayer>(); effects.PostUpdateEquips();
                 check(actor.HasBuff(alchemy) == (i < 2) && actor.HasBuff(forge) == (i < 2), "native independent station buffs affect both nearby players and exclude a distant player");
                 check(socket.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == (i < 2 ? 2 : 0), "native authority sends each station buff to its actual owner");
+                AuditStationBuffReceiver(check, i, alchemy, forge, socket);
                 effects.PostUpdateEquips();
                 check(socket.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == (i < 2 ? 2 : 0), "native healthy station leases do not broadcast every frame");
                 if (i < 2) {
@@ -103,5 +105,49 @@ public partial class SummonAuditSystem
         }
         check(Main.player.Take(3).SequenceEqual(players) && Netplay.Clients.SequenceEqual(clients) && Main.netMode == oldMode && Main.myPlayer == oldLocal,
             "native station audit restores player network and engine contexts");
+    }
+
+    private static void AuditStationBuffReceiver(Action<bool, string> check, int owner, int alchemy, int forge, AuditOutputSocket output)
+    {
+        Player authority = Main.player[owner];
+        RemoteServer connection = Netplay.Connection;
+        int mode = Main.netMode, localPlayer = Main.myPlayer;
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = owner;
+            Netplay.Connection = new RemoteServer();
+            var receiver = new Player { whoAmI = owner, active = true, Center = authority.Center };
+            Main.player[owner] = receiver;
+            foreach (byte[] packet in output.Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff))
+            {
+                byte[] payload = packet[2..];
+                using var reader = new BinaryReader(new MemoryStream(payload));
+                var buffer = new MessageBuffer { whoAmI = Main.maxPlayers + 1, readBuffer = payload, reader = reader };
+                buffer.GetData(0, payload.Length, out int kind);
+                check(kind == MessageID.AddPlayerBuff, "official station owner decodes the actual authority packet");
+            }
+
+            bool nearby = owner < 2;
+            int alchemySlot = receiver.FindBuffIndex(alchemy), forgeSlot = receiver.FindBuffIndex(forge);
+            check(nearby ? alchemySlot >= 0 && forgeSlot >= 0 && receiver.buffTime[alchemySlot] == 30 && receiver.buffTime[forgeSlot] == 30
+                         : alchemySlot < 0 && forgeSlot < 0,
+                "official station receiver installs both thirty-frame leases only on nearby owners");
+            if (alchemySlot >= 0)
+                BuffLoader.Update(alchemy, receiver, ref alchemySlot);
+            if (forgeSlot >= 0)
+                BuffLoader.Update(forge, receiver, ref forgeSlot);
+            var cultivation = receiver.GetModPlayer<XianXiaPlayer>();
+            check(cultivation.spiritualEnergyRegenBonus == (nearby ? 1 : 0)
+                && cultivation.spiritualEnergyCostMultiplier == (nearby ? 0.92f : 1f),
+                "registered station buffs apply the actual recovery and cost modifiers on the receiving player");
+        }
+        finally
+        {
+            Main.player[owner] = authority;
+            Netplay.Connection = connection;
+            Main.netMode = mode;
+            Main.myPlayer = localPlayer;
+        }
     }
 }
