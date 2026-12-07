@@ -38,6 +38,20 @@ var townAdjacentPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(townAdjacentPool, new NPCSpawnInfo { Player = new Player { townNPCs = 1 } });
 Check(townAdjacentPool.Count == 1 && townAdjacentPool.ContainsKey(0),
     "Town-adjacent players get neither accelerated spawns nor a replacement tide pool.");
+foreach (var site in new[] { new NPCSpawnInfo { PlayerSafe = true }, new NPCSpawnInfo { Water = true },
+    new NPCSpawnInfo { Sky = true }, new NPCSpawnInfo { Player = new Player { dead = true } },
+    new NPCSpawnInfo { Player = new Player { active = false } }, new NPCSpawnInfo { Player = null } })
+{
+    var ordinary = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
+    hook.EditSpawnPool(ordinary, site);
+    Check(ordinary.Count == 2 && ordinary[0] == 1 && ordinary[900] == 0.25f,
+        "The tide preserves ordinary weights at protected sites and for unavailable players");
+}
+Main.netMode = NetmodeID.MultiplayerClient;
+var clientPool = new Dictionary<int, float> { [0] = 1 };
+hook.EditSpawnPool(clientPool, new NPCSpawnInfo());
+Check(clientPool.Count == 1 && clientPool[0] == 1, "Only the authority replaces the tide spawn pool");
+Main.netMode = NetmodeID.Server;
 int shardType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.IronShardSpirit>();
 var earlyShard = new NPC { type = shardType };
 var shardHook = new SpiritTideEnemies();

@@ -92,6 +92,15 @@ public partial class SummonAuditSystem
             }
             check(NativeSpawnPressure(town) == (600, 5) && NativeSpawnPressure(undergroundViewer) == (600, 5),
                 "native registered Spirit Tide spawn-rate hook leaves a concurrent town or underground player unchanged");
+            var tideEnemies = new SpiritTideEnemies();
+            foreach (var site in new[] { new NPCSpawnInfo { Player = surface, PlayerSafe = true },
+                new NPCSpawnInfo { Player = surface, Water = true }, new NPCSpawnInfo { Player = surface, Sky = true } })
+            {
+                var ordinary = new System.Collections.Generic.Dictionary<int, float> { [0] = 1, [NPCID.Zombie] = 0.25f };
+                tideEnemies.EditSpawnPool(ordinary, site);
+                check(ordinary.Count == 2 && ordinary[0] == 1 && ordinary[NPCID.Zombie] == 0.25f,
+                    "native Spirit Tide spawn pool preserves ordinary candidates at a protected, underwater, or aerial site");
+            }
             var previousCulture = Language.ActiveCulture;
             try
             {
