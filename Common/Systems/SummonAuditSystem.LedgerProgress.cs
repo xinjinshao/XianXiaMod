@@ -278,6 +278,17 @@ public partial class SummonAuditSystem
                     && scrollSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SectTrialToken>()))
                     && !scrollSource.Contains("{"),
                     "native bilingual scroll source shows both ways for the seller to move in");
+                int ruinsBlock = ModContent.ItemType<SectRuinBiomeBlock>();
+                check(new[] { ruinsBlock, ModContent.ItemType<SectFishingCrate>(), ModContent.ItemType<SummonSectTrialToken>() }
+                    .All(type => scrollSource.Contains(Lang.GetItemNameValue(type)))
+                    && scrollSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<ThunderMarshJiao>()))
+                    && scrollSource.Contains(Content.Biomes.TenThousandSectsRuinsBiome.RequiredTiles.ToString()),
+                    "native bilingual Nascent Soul guide identifies the ruins block, threshold, crate and summon prerequisite");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == ruinsBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.SequenceEqual(new[] { Condition.DownedPlantera })
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed ruins use only stone and spirit stones after Plantera");
                 string foundationSource = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
                 check(foundationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritCore>()))
                     && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))

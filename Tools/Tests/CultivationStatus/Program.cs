@@ -67,6 +67,12 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(scrollSource.Contains(Language.NpcPrefix+"FormlessSwordSoul") && scrollSource.Contains(Language.NpcPrefix+"SectTrialToken")
   && scrollSource.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore)) && !scrollSource.Contains("{3}"),
   "Nascent Soul source names the commission boss and both alternatives for the seller to move in");
+ Check(scrollSource.Contains(culture == "zh-Hans" ? "至少180块" : "at least 180")
+    && scrollSource.Contains(culture == "zh-Hans" ? "世纪之花" : "Plantera"),
+    "Nascent Soul guide names the world unlock and artificial ruins threshold");
+ foreach (string item in new[] { "ThunderMarshJiao", "SectRuinBiomeBlock", "SectFishingCrate", "SummonSectTrialToken" })
+    Check(scrollSource.Contains(Language.NpcPrefix + item) && !goldenCore.Contains(Language.NpcPrefix + item),
+        $"Nascent Soul guide includes the localized {item} at the relevant stage");
  Check(!tribulationSource.Contains(Language.NpcPrefix+"MoonboneImmortal"),"Tribulation source must not require a boss unlocked by that same breakthrough");
  Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
