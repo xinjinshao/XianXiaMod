@@ -123,6 +123,11 @@ def generation_settings(size, seed, difficulty=0):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", f"difficulty={difficulty}"]
 
 
+def validate_special_world(report, flag):
+    if flag and report.get(flag) is not True:
+        raise ValueError(f"Required special world flag is not active: {flag}")
+
+
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
                              empty_world_generation_setting=None):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
@@ -246,12 +251,16 @@ def main():
     parser.add_argument("--disable-soft-hooks", action="store_true",
                         help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
+    parser.add_argument("--require-special-world", choices=("DrunkWorld", "GoodWorld"),
+                        help="Require this engine world flag during generation and reload")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths"), default="full")
     args = parser.parse_args()
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
+    if args.require_special_world and not args.generate_world:
+        parser.error("--require-special-world requires --generate-world")
     if args.require_moonbone_connector and not args.generate_world:
         parser.error("--require-moonbone-connector requires --generate-world")
     if args.require_structure and not args.generate_world:
@@ -364,6 +373,7 @@ def main():
     if world_report is not None:
         empty_world_generation_setting = False if args.disable_mod_worldgen else None
         generated = json.loads(world_report.read_text(encoding="utf-8"))
+        validate_special_world(generated, args.require_special_world)
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
                                           require_gold_supplies=args.require_gold_supplies,
                                           require_moonbone_connector=args.require_moonbone_connector,
@@ -378,12 +388,14 @@ def main():
         reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout)
         validate_reload(generated, reloaded, args.world_size or 1,
                         empty_world_generation_setting=empty_world_generation_setting)
+        validate_special_world(reloaded, args.require_special_world)
         print("Reloaded world matches generated objects and registered structures.")
         if args.disable_mod_worldgen:
             set_mod_config(save, EnableWorldGeneration=True)
             reenabled = verify_reload(command, tml, environment, root,
                                       report.parent / "reenabled-world-audit.json", args.timeout, reenabled=True)
             validate_reload(generated, reenabled, args.world_size or 1, empty_world_generation_setting=True)
+            validate_special_world(reenabled, args.require_special_world)
             print("Re-enabled XianXia world generation and reloaded the existing world without retroactive content.")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
     print(result["limitations"])

@@ -15,6 +15,14 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_special_world_requires_the_requested_engine_flag(self):
+        runner.validate_special_world({}, None)
+        for expected, other in (("DrunkWorld", "GoodWorld"), ("GoodWorld", "DrunkWorld")):
+            runner.validate_special_world({expected: True, other: False}, expected)
+            for report in ({other: True}, {expected: False}, {expected: 1}, {expected: "true"}):
+                with self.subTest(expected=expected, report=report), self.assertRaisesRegex(ValueError, expected):
+                    runner.validate_special_world(report, expected)
+
     def test_generated_landmarks_require_active_biomes(self):
         import verify_saved_world_audit as world
         cases = {

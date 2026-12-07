@@ -105,6 +105,18 @@ jobs:
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --language zh-Hans --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Simplified Chinese standalone class paths audit failed' }
           }
+      - name: Verify special world generation and reload
+        if: matrix.world-size == 1 && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        shell: pwsh
+        run: |
+          $package = Get-Item -Path '.tml-test/run-*/save/Mods/XianXia.tmod'
+          $dotnetExe = (Get-Command dotnet).Source
+          $audit = @('--dotnet', $dotnetExe, '--tml', $env:TML_ROOT, '--package', $package.FullName,
+            '--generate-world', '--world-size', '1', '--scope', 'class-paths', '--timeout', '420')
+          python Tools/verify_registered_summons.py @audit --seed '05162020' --require-special-world DrunkWorld
+          if ($LASTEXITCODE -ne 0) { throw 'Drunk world generation or reload failed' }
+          python Tools/verify_registered_summons.py @audit --seed 'for the worthy' --require-special-world GoodWorld
+          if ($LASTEXITCODE -ne 0) { throw 'For the Worthy world generation or reload failed' }
       - name: Upload installable development package
         if: success() && github.ref == 'refs/heads/main' && matrix.world-size == 1
         uses: actions/upload-artifact@v4
