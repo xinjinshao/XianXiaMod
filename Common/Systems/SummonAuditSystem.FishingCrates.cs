@@ -624,14 +624,14 @@ public partial class SummonAuditSystem
         var biomes = LoaderManager.Get<BiomeLoader>();
         var fishing = angler.GetModPlayer<CultivationFishingPlayer>();
         var random = Main.rand;
+        uint originalTick = Main.GameUpdateCount;
+        var clock = typeof(Main).GetField("_gameUpdateCount", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
+        Vector2 home = angler.Center;
         int block = ModContent.ItemType<SpiritVeinBiomeBlock>();
 
-        void RescanAfterMovement()
+        void UpdateAt(uint offset)
         {
-            Vector2 home = angler.Center;
-            angler.Center += new Vector2(9 * 16, 0);
-            scans.Count(tileType);
-            angler.Center = home;
+            clock.SetValue(null, originalTick + offset);
             biomes.UpdateBiomes(angler);
         }
 
@@ -647,9 +647,14 @@ public partial class SummonAuditSystem
 
         try
         {
+            scans.ResetScan();
+            UpdateAt(0);
             AuditPlacedItemRecovery(check, angler, x, y, block);
-            RescanAfterMovement();
             string noLocalCrate = Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate");
+            UpdateAt(59);
+            check(angler.Center == home && angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() != noLocalCrate,
+                "native stationary starter pond keeps its cached crate eligibility through tick 59 after mining");
+            UpdateAt(60);
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             check(!angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() == noLocalCrate
                 && Enumerable.Range(0, 16).All(_ => OrdinaryCrateCatch() == ItemID.WoodenCrate),
@@ -660,7 +665,11 @@ public partial class SummonAuditSystem
                 && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == tileType,
                 "native starter pond rebuilds with the exact recovered block");
             recovered.TurnToAir();
-            RescanAfterMovement();
+            UpdateAt(119);
+            check(angler.Center == home && !angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() == noLocalCrate
+                && OrdinaryCrateCatch() == ItemID.WoodenCrate,
+                "native stationary starter pond keeps the ineligible cache through tick 59 after rebuilding");
+            UpdateAt(120);
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             check(angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance().Contains(Lang.GetItemNameValue(crateType))
                 && Enumerable.Range(0, 16).Any(_ => OrdinaryCrateCatch() == crateType),
@@ -668,6 +677,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            clock.SetValue(null, originalTick);
+            scans.ResetScan();
             Main.rand = random;
         }
     }
