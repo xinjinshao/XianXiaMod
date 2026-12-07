@@ -7,6 +7,7 @@
         "DawnEnded": "Dawn ended Spirit Tide Night at wave {0} of 3 ({1}/{2} enemies defeated in that wave).",
         "Completed": "The spirit tide settles! The final spirit leaves a Tide Pearl and supplies.",
         "RewardPending": "The Spirit Tide reward is saved. It will drop once a living player is present and there is room for all the items.",
+        "RewardPendingHud": "Spirit Tide reward awaiting delivery",
         "RewardDelivered": "The saved Spirit Tide reward has dropped at world tile ({0}, {1}).",
         "RewardDeliveredAtSpawn": "The saved Spirit Tide reward has dropped near world spawn at tile ({0}, {1}).",
         "Progress": "Spirit Tide wave {0}/3: {1}/{2}",

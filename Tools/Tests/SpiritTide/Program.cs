@@ -314,18 +314,21 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Main.bloodMoon = true;
  Check(!SpiritTideSystem.Active && SpiritTideSystem.GetGuidance().StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPending")),
   "Client guide shows localized deferred rewards without treating the sentinel as an active wave");
+ Check(system.HudText()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud")
+  && !system.HudText().StartsWith("Mods.XianXia."),"Client HUD shows a short localized reward status without a wave");
  Check(!SpiritTideSystem.GetGuidance().Contains(conflictHint),"Existing pending rewards take precedence over start blockers.");
  Main.bloodMoon = false;
  ImportWorld(WorldPacket(false,4,1));
- Check(SpiritTideSystem.GetGuidance() == idle,"Malformed pending state falls back to idle guidance");
+ Check(SpiritTideSystem.GetGuidance() == idle && system.HudText()==null,"Malformed pending state falls back to idle guidance and hides the HUD");
  ImportWorld(WorldPacket(false,4,0));
  ImportWorld(WorldPacket(false,0,0));
- Check(SpiritTideSystem.GetGuidance() == idle,"Authoritative idle snapshot clears pending guidance");
+ Check(SpiritTideSystem.GetGuidance() == idle && system.HudText()==null,"Authoritative idle snapshot clears the pending guide and HUD");
  Main.netMode = authority;
  foreach(byte wave in new byte[]{1,2,3}) {
   ImportWorld(WorldPacket(true,wave,5));byte[] beforeGuide=ExportWorld();int loot=Item.Drops.Count;uint run=SpiritTideSystem.RunId;
   string text=SpiritTideSystem.GetGuidance();
   Check(text.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Progress",wave,5,SpiritTideSystem.RequiredKills)),"Active guide reports the current synchronized wave and kills");
+  Check(system.HudText()==SpiritTideSystem.ProgressText() && text.StartsWith(system.HudText()+"\n"),"Active HUD retains the current wave and progress");
   Check(ExportWorld().SequenceEqual(beforeGuide)&&Item.Drops.Count==loot&&SpiritTideSystem.RunId==run,"Reading event guide cannot start advance or reward an event");
  }
 }
@@ -341,6 +344,8 @@ Check(!SpiritTideSystem.Active && Item.Drops.Count == 0 && pending.GetBool("spir
     "Final kill saves a pending payout rather than spawning a partial reward with three slots");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardPending", "Deferred completion announces saved rewards instead of a completed drop");
 Check(ExportWorld().SequenceEqual(WorldPacket(false,4,0)), "Late join snapshots describe a queued reward without increasing the payload size");
+Check(system.HudText()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud"),
+    "Authority HUD also displays a saved pending reward");
 int pendingMessages = ChatHelper.Messages;
 system.OnWorldUnload();
 Main.dayTime = true;
@@ -379,6 +384,7 @@ Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.
     && ChatHelper.LastArgs.SequenceEqual(new object[] { pending.GetInt("spiritTideRewardX") / 16, pending.GetInt("spiritTideRewardY") / 16 }),
     "Successful deferred delivery announces its saved tile location exactly once after reload");
 Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "After delivery world snapshots return to the original idle encoding");
+Check(system.HudText()==null, "Successful payout dismisses the pending HUD.");
 Check(NetMessage.Sent == syncsBeforeDelivery + 1, "Deferred delivery broadcasts the cleared world state exactly once");
 Main.dayTime = false;
 system.OnWorldLoad();

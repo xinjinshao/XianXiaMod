@@ -70,6 +70,10 @@ public partial class SummonAuditSystem
                     }.Select(reward => $"{Lang.GetItemNameValue(reward.Item1)} ×{reward.Item2}"));
                     check(SpiritTideSystem.GetGuidance().EndsWith(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide", bundle),
                         StringComparison.Ordinal), "native synchronized Spirit Tide ledger describes all four registered rewards in each language");
+                    string hud = system.HudText();
+                    check(status == "RewardPending"
+                        ? hud == Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") && !hud.StartsWith("Mods.XianXia.")
+                        : hud == null, "native synchronized pending reward shows a localized HUD label and delivery clears it");
                 }
                 system.PostUpdateWorld();
                 check(Main.item.Where(item => item.active).SequenceEqual(activeItems),

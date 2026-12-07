@@ -42,6 +42,10 @@ public class SpiritTideSystem : ModSystem
         string pause = Main.dayTime ? null : PauseReason;
         return pause == null ? progress : Language.GetTextValue("Mods.XianXia.SpiritTide." + pause, progress);
     }
+
+    internal string HudText() => Active ? ProgressText()
+        : HasPendingReward ? Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") : null;
+
     public static string GetGuidance(Player player = null)
     {
         bool pending = ModContent.GetInstance<SpiritTideSystem>().HasPendingReward;
