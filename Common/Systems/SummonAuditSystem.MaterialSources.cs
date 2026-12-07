@@ -146,7 +146,7 @@ public partial class SummonAuditSystem
                             {
                                 check(registered.TryGetValue(item.type, out var rate) && seen.Add(item.type)
                                     && item.stack >= rate.stackMin && item.stack <= rate.stackMax,
-                                    $"native ordinary drop has registered type and stack: {enemy.Name}/{mode}/{item.type}/{item.stack}");
+                                    $"native ordinary drop has registered type and stack: {enemy.Name}/{mode}/{item.ModItem.FullName}/{item.stack}");
                                 observed[item.type]++;
                             }
                             item.active = false;
@@ -156,8 +156,9 @@ public partial class SummonAuditSystem
                     foreach (var rate in rates)
                     {
                         float frequency = observed[rate.itemId] / (float)samples;
+                        string itemName = ItemLoader.GetItem(rate.itemId)?.FullName ?? "Terraria/" + ItemID.Search.GetName(rate.itemId);
                         check(frequency > 0f && (rate.dropRate == 1f ? frequency == 1f : Math.Abs(frequency - rate.dropRate) <= 0.17f),
-                            $"native ordinary material frequency follows registered loot: {enemy.Name}/{mode}/{rate.itemId}; observed={frequency}; expected={rate.dropRate}");
+                            $"native ordinary material frequency follows registered loot: {enemy.Name}/{mode}/{itemName}; observed={frequency}; expected={rate.dropRate}");
                     }
                 }
             }
