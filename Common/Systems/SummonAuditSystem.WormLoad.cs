@@ -14,7 +14,6 @@ public partial class SummonAuditSystem
 {
     private static void AuditWormLoad(Action<bool, string> check)
     {
-        const int ticks = 120;
         var players = Main.player.Take(4).ToArray();
         var clients = (RemoteClient[])Netplay.Clients.Clone();
         var broadcasts = NetMessage.buffer.Take(4).Select(buffer => buffer.broadcast).ToArray();
@@ -33,7 +32,9 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
             foreach (int peers in new[] { 2, 4 })
+            foreach (bool updateProjectiles in new[] { false, true })
             {
+                int ticks = updateProjectiles ? 240 : 120;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(762);
                 int center = Main.maxTilesX * 8;
                 var sockets = Enumerable.Range(0, peers).Select(_ => new AuditOutputSocket(true)).ToArray();
@@ -60,13 +61,27 @@ public partial class SummonAuditSystem
                 foreach (var socket in sockets) socket.Sent.Clear();
 
                 var times = new long[ticks];
+                int peakProjectiles = 0, projectileUpdates = 0;
                 for (int tick = 0; tick < ticks; tick++)
                 {
                     long start = Stopwatch.GetTimestamp();
                     foreach (NPC npc in chain) npc.UpdateNPC(npc.whoAmI);
+                    if (updateProjectiles)
+                    {
+                        int updated = 0;
+                        for (int i = 0; i < Main.maxProjectiles; i++)
+                        {
+                            Projectile shot = Main.projectile[i];
+                            if (!shot.active || existingShots.Contains(shot)) continue;
+                            shot.Update(i);
+                            updated++;
+                        }
+                        peakProjectiles = Math.Max(peakProjectiles, updated);
+                        projectileUpdates += updated;
+                    }
                     times[tick] = Stopwatch.GetTimestamp() - start;
                     check(chain.All(npc => npc.active && float.IsFinite(npc.Center.X) && float.IsFinite(npc.Center.Y)),
-                        $"native worm load preserves every chain entity through NPC updates: peers={peers}; tick={tick}");
+                        $"native worm load preserves every chain entity: peers={peers}; updateProjectiles={updateProjectiles}; tick={tick}");
                 }
 
                 Array.Sort(times);
@@ -75,8 +90,12 @@ public partial class SummonAuditSystem
                 var packets = sockets.Select(socket => socket.Sent.Where(packet => packet.Length >= 3 && packet[2] == MessageID.SyncNPC).ToArray()).ToArray();
                 int packetCount = packets.Sum(batch => batch.Length);
                 int bytes = packets.Sum(batch => batch.Sum(packet => packet.Length));
-                check(packetCount > 0 && packets.All(batch => batch.Length > 0), FormattableString.Invariant(
-                    $"native worm load: peers={peers}; chainNpcs={chain.Length}; ticks={ticks}; npcPackets={packetCount}; npcBytes={bytes}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                var projectilePackets = sockets.SelectMany(socket => socket.Sent).Where(packet => packet.Length >= 3
+                    && packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray();
+                int projectileBytes = projectilePackets.Sum(packet => packet.Length);
+                check(packetCount > 0 && packets.All(batch => batch.Length > 0)
+                    && (!updateProjectiles || (peakProjectiles > 0 && projectilePackets.Length > 0)), FormattableString.Invariant(
+                    $"native worm load: peers={peers}; updateProjectiles={updateProjectiles}; chainNpcs={chain.Length}; ticks={ticks}; npcPackets={packetCount}; npcBytes={bytes}; peakProjectiles={peakProjectiles}; projectileUpdates={projectileUpdates}; projectilePackets={projectilePackets.Length}; projectileBytes={projectileBytes}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
                 ClearFixture();
             }
         }
