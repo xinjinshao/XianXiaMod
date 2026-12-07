@@ -218,6 +218,20 @@ public partial class SummonAuditSystem
             Item[] originalItems = (Item[])Main.item.Clone();
             int[] originalReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
             var pending = new TagCompound();
+            int fallbackX = Math.Clamp(Main.spawnTileX, 0, Main.maxTilesX - 1) * 16;
+            int fallbackY = Math.Clamp(Main.spawnTileY - 2, 0, Main.maxTilesY - 1) * 16;
+            TagCompound ReloadPayout(TagCompound saved)
+            {
+                using var stream = new MemoryStream();
+                TagIO.ToStream(saved, stream, true);
+                stream.Position = 0;
+                system.OnWorldUnload();
+                system.OnWorldLoad();
+                system.LoadWorldData(TagIO.FromStream(stream, true));
+                var reloaded = new TagCompound();
+                system.SaveWorldData(reloaded);
+                return reloaded;
+            }
             try
             {
                 for (int i = 0; i < Main.maxItems; i++)
@@ -234,18 +248,22 @@ public partial class SummonAuditSystem
                     && Main.item.Take(Main.maxItems).Count(item => item.active && item.type == ItemID.DirtBlock) == Main.maxItems - 3
                     && Main.item.Take(3).All(item => !item.active),
                     "native tide completion queues all rewards without using partial capacity or replacing prior items");
-                system.OnWorldUnload();
                 Main.dayTime = true;
-                system.OnWorldLoad();
+                var valid = ReloadPayout(pending);
+                check(valid.GetBool("spiritTideRewardPending") && valid.GetInt("spiritTideRewardX") == pending.GetInt("spiritTideRewardX")
+                    && valid.GetInt("spiritTideRewardY") == pending.GetInt("spiritTideRewardY"),
+                    "native compressed tide save round trip retains valid reward coordinates");
                 pending.Remove("spiritTideRewardX");
+                var missing = ReloadPayout(pending);
+                check(missing.GetBool("spiritTideRewardPending") && missing.GetInt("spiritTideRewardX") == fallbackX
+                    && missing.GetInt("spiritTideRewardY") == fallbackY,
+                    "native compressed tide save with an absent coordinate recovers near world spawn");
+                pending["spiritTideRewardX"] = 0;
                 pending["spiritTideRewardY"] = "invalid";
-                system.LoadWorldData(pending);
-                var recovered = new TagCompound();
-                system.SaveWorldData(recovered);
+                var recovered = ReloadPayout(pending);
                 check(recovered.GetBool("spiritTideRewardPending")
-                    && recovered.GetInt("spiritTideRewardX") == Math.Clamp(Main.spawnTileX, 0, Main.maxTilesX - 1) * 16
-                    && recovered.GetInt("spiritTideRewardY") == Math.Clamp(Main.spawnTileY - 2, 0, Main.maxTilesY - 1) * 16,
-                    "native tide payout with missing and malformed saved coordinates recovers near world spawn");
+                    && recovered.GetInt("spiritTideRewardX") == fallbackX && recovered.GetInt("spiritTideRewardY") == fallbackY,
+                    "native compressed tide save with a malformed coordinate recovers near world spawn");
                 CheckSyncedGuidance("RewardPending");
                 system.PostUpdateWorld();
                 check(Main.item.Take(3).All(item => !item.active),
@@ -265,9 +283,14 @@ public partial class SummonAuditSystem
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
                 "native reward retry keeps the four stacks queued while the connected player is dead");
             Main.player[0].dead = false;
+            var itemsBeforeDelivery = Main.item.Where(item => item.active).ToHashSet();
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4,
                 "native reward retry delivers the four stacks on the player's first living tick");
+            var delivered = Main.item.Where(item => item.active && !itemsBeforeDelivery.Contains(item)).ToArray();
+            check(delivered.Length == 4 && delivered.All(item => Math.Abs(item.Center.X - (fallbackX + 8)) <= 32
+                && Math.Abs(item.Center.Y - (fallbackY + 8)) <= 32),
+                "native recovered tide reward entities appear at the repaired world spawn location");
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
