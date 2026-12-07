@@ -21,6 +21,7 @@ public class ArtifactForgeTile : ModTile
         TileObjectData.newTile.Height = 3;
         TileObjectData.newTile.Origin = new Point16(0, 2);
         TileObjectData.newTile.CoordinateHeights = new[] { 16, 16, 16 };
+        TileObjectData.newTile.CoordinatePadding = 2;
         TileObjectData.newTile.AnchorBottom = new AnchorData(AnchorType.SolidTile | AnchorType.SolidWithTop | AnchorType.Table, 2, 0);
         TileObjectData.addTile(Type);
 
@@ -28,4 +29,11 @@ public class ArtifactForgeTile : ModTile
         AddMapEntry(new Color(190, 150, 90), CreateMapEntryName());
     }
 
+    public override void SetDrawPositions(int i, int j, ref int width, ref int offsetY, ref int height,
+        ref short tileFrameX, ref short tileFrameY)
+    {
+        // Keep the original stored frames while drawing from the unpadded texture.
+        if (tileFrameX == 18) tileFrameX = 16;
+        tileFrameY = tileFrameY switch { 18 => 16, 36 => 32, _ => tileFrameY };
+    }
 }

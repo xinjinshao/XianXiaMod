@@ -7,6 +7,7 @@ using Terraria.ObjectData;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -16,6 +17,8 @@ public partial class SummonAuditSystem
     {
         var placeables = new[]
         {
+            (ModContent.ItemType<AlchemyCauldron>(), 2, 2),
+            (ModContent.ItemType<ArtifactForge>(), 2, 3),
             (ModContent.ItemType<EarthClayFurnace>(), 3, 3),
             (ModContent.ItemType<SimpleTalismanTable>(), 3, 2),
             (ModContent.ItemType<StarPatternCauldron>(), 4, 4),
@@ -61,8 +64,10 @@ public partial class SummonAuditSystem
                 }
 
                 int type = item.createTile;
+                ModTile station = TileLoader.GetTile(type);
+                int padding = station is AlchemyCauldronTile or ArtifactForgeTile ? 2 : 0;
                 var data = TileObjectData.GetTileData(type, 0);
-                check(data != null && data.Width == width && data.Height == height && data.CoordinatePadding == 0,
+                check(data != null && data.Width == width && data.Height == height && data.CoordinatePadding == padding,
                     $"native world placeable {itemType} registers its full sprite footprint");
                 WorldGen.PlaceObject(x, y, type);
                 check(!Main.tile[x, y].HasTile, $"native world placeable {itemType} refuses an unsupported placement");
@@ -78,8 +83,19 @@ public partial class SummonAuditSystem
                 bool Complete(Func<Tile, int, int, bool> test) => Enumerable.Range(0, width).All(dx =>
                     Enumerable.Range(0, height).All(dy => test(Main.tile[x + dx, top + dy], dx, dy)));
                 check(Complete((cell, dx, dy) => cell.HasTile && cell.TileType == type
-                    && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16),
+                    && cell.TileFrameX == dx * (16 + padding) && cell.TileFrameY == dy * (16 + padding)),
                     $"native world placeable {itemType} places every frame cell on a stone foundation");
+                if (padding != 0)
+                {
+                    check(Complete((cell, dx, dy) =>
+                    {
+                        int frameWidth = 16, offset = 0, frameHeight = 16;
+                        short frameX = cell.TileFrameX, frameY = cell.TileFrameY;
+                        station.SetDrawPositions(x + dx, top + dy, ref frameWidth, ref offset, ref frameHeight, ref frameX, ref frameY);
+                        return frameX == dx * 16 && frameY == dy * 16
+                            && cell.TileFrameX == dx * 18 && cell.TileFrameY == dy * 18;
+                    }), $"native station {station.Name} draws every unpadded texture cell without changing stored frame coordinates");
+                }
                 WorldGen.KillTile(x + width - 1, top);
                 Item[] drops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
                 check(Complete((cell, _, _) => !cell.HasTile) && drops.Length == 1 && drops[0].type == itemType && drops[0].stack == 1,
