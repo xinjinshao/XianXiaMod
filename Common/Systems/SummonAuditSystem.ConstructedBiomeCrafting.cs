@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.UI;
 using XianXia.Content.Items.Construction;
 
 namespace XianXia.Common.Systems;
@@ -26,6 +27,7 @@ public partial class SummonAuditSystem
         var recipeState = (Main.numAvailableRecipes, Main.focusRecipe, Main.stackSplit);
         var context = (Main.netMode, Main.myPlayer, Main.showItemText);
         var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        var mouseButtons = (Main.mouseLeft, Main.mouseLeftRelease);
 
         try
         {
@@ -46,6 +48,10 @@ public partial class SummonAuditSystem
                 ground.HasTile = true;
                 ground.TileType = TileID.Stone;
             }
+            int placementX = x + 3;
+            var placementGround = Main.tile[placementX, y + 1];
+            placementGround.HasTile = true;
+            placementGround.TileType = TileID.Stone;
             foreach (var block in ModContent.GetInstance<SpiritVeinBiomeBlock>().Mod.GetContent<ConstructedBiomeBlock>())
             {
                 var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == block.Type && !entry.Disabled);
@@ -84,6 +90,22 @@ public partial class SummonAuditSystem
                 WorldGen.KillTile(x, y, noItem: true);
                 actor.AdjTiles();
                 check(!actor.adjTile[TileID.WorkBenches], "native removed Work Bench stops providing recipe adjacency");
+
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+                Item crafted = actor.inventory[0];
+                int craftedCount = recipe.createItem.stack;
+                check(Main.mouseItem.IsAir && crafted.type == block.Type && crafted.stack == craftedCount,
+                    $"native {block.Name} crafted stack transfers from the cursor into inventory");
+                WorldGen.PlaceTile(placementX, y, crafted.createTile, mute: true);
+                var placed = Main.tile[placementX, y];
+                check(placed.HasTile && placed.TileType == crafted.createTile,
+                    $"native {block.Name} crafted output places its registered tile at the cleared fixture");
+                // WorldGen.PlaceTile places terrain only. Account for one spent block before checking the mining refund.
+                crafted.stack--;
+                AuditPlacedItemRecovery(check, actor, placementX, y, block.Type);
+                check(actor.inventory.Where(item => item.type == block.Type).Sum(item => item.stack) == craftedCount,
+                    $"native {block.Name} recovered block restores the crafted batch count");
             }
         }
         finally
@@ -98,6 +120,7 @@ public partial class SummonAuditSystem
             (Main.numAvailableRecipes, Main.focusRecipe, Main.stackSplit) = recipeState;
             (Main.netMode, Main.myPlayer, Main.showItemText) = context;
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
+            (Main.mouseLeft, Main.mouseLeftRelease) = mouseButtons;
         }
     }
 }
