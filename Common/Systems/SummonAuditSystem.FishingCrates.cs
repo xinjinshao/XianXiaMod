@@ -14,6 +14,8 @@ using XianXia.Content.Items.Materials;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Fishing;
+using XianXia.Content.Items.Consumables;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -538,6 +540,8 @@ public partial class SummonAuditSystem
             RightClickCrateSlot();
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
+            if (crateType == ModContent.ItemType<SpiritVeinFishingCrate>())
+                AuditFishedTalisman(check, actor, rewards, x + 4, y + 6);
             foreach (Item reward in rewards)
                 reward.active = false;
         }
@@ -573,6 +577,57 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
+        }
+    }
+
+    private static void AuditFishedTalisman(Action<bool, string> check, Player angler, Item[] rewards, int x, int y)
+    {
+        bool oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
+        var learner = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = new Vector2((x + 3) * 16, y * 16) };
+        Main.player[angler.whoAmI] = learner;
+        try
+        {
+            int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+            int talisman = ModContent.ItemType<QiDrawingTalisman>();
+            int Count(int type) => learner.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            foreach (Item reward in rewards)
+                check(learner.GetItem(learner.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native fresh inventory accepts an actual landed crate reward");
+            int stones = Count(stone), gels = Count(gel);
+            var state = learner.GetModPlayer<XianXiaPlayer>();
+            check(state.cultivationStage == CultivationStage.None && stones >= QiDrawingTalisman.SpiritStoneCost
+                && gels >= QiDrawingTalisman.SpiritGelCost, "native one landed vein crate supplies all materials for a fresh character's talisman");
+
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string bench = Lang.GetItemNameValue(ItemID.WorkBench), name = Lang.GetItemNameValue(talisman);
+            learner.AdjTiles();
+            check(!learner.adjTile[TileID.WorkBenches] && SectLedger.GetPreparation(learner)
+                .Contains(ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(bench, name)),
+                "native ledger directs the crate-funded character to a workbench before crafting");
+            for (int dx = 0; dx < 2; dx++)
+            {
+                var ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            learner.AdjTiles();
+            check(learner.adjTile[TileID.WorkBenches] && SectLedger.GetPreparation(learner)
+                .Contains(ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(bench, name)),
+                "native placed workbench changes crate-funded talisman guidance to ready");
+            int slot = CraftProgressionAuditItem(check, learner, talisman);
+            check(Count(stone) == stones - QiDrawingTalisman.SpiritStoneCost && Count(gel) == gels - QiDrawingTalisman.SpiritGelCost,
+                "native crafting spends only the registered quantities of the crate materials");
+            learner.selectedItem = slot;
+            learner.controlUseItem = learner.releaseUseItem = true;
+            learner.ItemCheck();
+            check(state.cultivationStage == CultivationStage.QiAwakening && state.discoveredSpiritualEnergy
+                && Count(talisman) == 0, "native fresh character uses and consumes the crate-funded talisman to awaken qi");
+        }
+        finally
+        {
+            Main.player[angler.whoAmI] = angler;
+            (Main.mouseLeft, Main.mouseLeftRelease) = (oldLeft, oldRelease);
         }
     }
 }
