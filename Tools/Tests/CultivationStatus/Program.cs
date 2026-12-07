@@ -73,6 +73,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  foreach (string item in new[] { "ThunderMarshJiao", "SectRuinBiomeBlock", "SectFishingCrate", "SummonSectTrialToken" })
     Check(scrollSource.Contains(Language.NpcPrefix + item) && !goldenCore.Contains(Language.NpcPrefix + item),
         $"Nascent Soul guide includes the localized {item} at the relevant stage");
+ string severingSource = CultivationStatusText.BreakthroughSource(CultivationStage.SpiritSevering);
+ Check(severingSource.Contains(culture == "zh-Hans" ? "至少160块" : "at least 160")
+    && severingSource.Contains(culture == "zh-Hans" ? "石巨人" : "Golem")
+    && severingSource.Contains(CultivationStatusText.StageName(CultivationStage.NascentSoul)),
+    "Spirit Severing guide names the world unlock, summoning realm and constructed palace threshold");
+ foreach (string item in new[] { "FallenHeavenBiomeBlock", "HeavenFishingCrate", "HeavenTabletRubbing", "SummonHeavenTabletRubbing" })
+    Check(severingSource.Contains(Language.NpcPrefix + item) && !scrollSource.Contains(Language.NpcPrefix + item),
+        $"Spirit Severing guide includes the localized {item} at the relevant stage");
  Check(!tribulationSource.Contains(Language.NpcPrefix+"MoonboneImmortal"),"Tribulation source must not require a boss unlocked by that same breakthrough");
  Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};

@@ -76,7 +76,10 @@ public static class CultivationStatusText
                 StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken"), NpcName("ThunderMarshJiao"),
                 ItemName("SectRuinBiomeBlock"), TenThousandSectsRuinsBiome.RequiredTiles, ItemName("SectFishingCrate"),
                 ItemName("SummonSectTrialToken")),
-            CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet")),
+            CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet"),
+                NpcName("FormlessSwordSoul"), ItemName("FallenHeavenBiomeBlock"), FallenHeavenPalaceBiome.RequiredTiles,
+                ItemName("HeavenFishingCrate"), ItemName("HeavenTabletRubbing"), ItemName("SummonHeavenTabletRubbing"),
+                StageName(CultivationStage.NascentSoul)),
             CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator")),
             CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul")),
             _ => Language.GetTextValue(key)

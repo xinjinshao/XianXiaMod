@@ -316,6 +316,19 @@ public partial class SummonAuditSystem
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
                         .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
                     "native constructed rift uses only stone and spirit stones after Hardmode");
+                int palaceBlock = ModContent.ItemType<FallenHeavenBiomeBlock>();
+                string severingSource = CultivationStatusText.BreakthroughSource(CultivationStage.SpiritSevering);
+                check(new[] { palaceBlock, ModContent.ItemType<HeavenFishingCrate>(), ModContent.ItemType<HeavenTabletRubbing>(),
+                        ModContent.ItemType<SummonHeavenTabletRubbing>() }
+                    .All(type => severingSource.Contains(Lang.GetItemNameValue(type)))
+                    && severingSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<FormlessSwordSoul>()))
+                    && severingSource.Contains(Content.Biomes.FallenHeavenPalaceBiome.RequiredTiles.ToString()),
+                    "native bilingual Spirit Severing guide identifies the palace block, threshold, crate and summon prerequisite");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == palaceBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.SequenceEqual(new[] { Condition.DownedGolem })
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed palace uses only stone and spirit stones after Golem");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {
