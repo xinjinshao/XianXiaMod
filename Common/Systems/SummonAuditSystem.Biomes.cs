@@ -338,6 +338,8 @@ public partial class SummonAuditSystem
                     && (enemy.SpawnChance(spawn) > 0f) == active,
                     $"native {name} and {enemy.Name} spawn respect the threshold with {offset + 1} placed bricks");
                 CheckSummons(actor, active, $"{offset + 1} placed bricks");
+                if (active)
+                    CheckConstructedSummonRequests(check, actor, summons, validSite: true);
             }
             loader.UpdateBiomes(distant);
             check(!distant.InModBiome<TBiome>(), $"native {name} does not activate for a distant player");
@@ -358,6 +360,7 @@ public partial class SummonAuditSystem
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
                 $"native removal below the threshold disables {name} and its enemy spawn");
             CheckSummons(actor, false, "after removal");
+            CheckConstructedSummonRequests(check, actor, summons, validSite: false);
         }
         finally
         {
@@ -368,6 +371,67 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Clear();
             DownedBossSystem.DownedBosses.UnionWith(previousBosses);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
+        }
+    }
+
+    private static void CheckConstructedSummonRequests(Action<bool, string> check, Player actor,
+        (CultivationBossSummonItem Item, bool NightOnly)[] summons, bool validSite)
+    {
+        const int playerSlot = 0, inventorySlot = 0;
+        var oldPlayer = Main.player[playerSlot];
+        var oldClient = Netplay.Clients[playerSlot];
+        var oldNpcs = (NPC[])Main.npc.Clone();
+        var oldProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        bool oldDay = Main.dayTime;
+        try
+        {
+            actor.whoAmI = playerSlot;
+            actor.selectedItem = inventorySlot;
+            Main.player[playerSlot] = actor;
+            Netplay.Clients[playerSlot] = new RemoteClient
+            {
+                Id = playerSlot, Socket = new AuditOutputSocket(true), State = 10, IsActive = true
+            };
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            Main.dayTime = false;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            if (!state.NetworkInitialized)
+                check(state.TryInitializeNetwork(state.CaptureSnapshot() with { Discovered = true }),
+                    "native constructed arena actor initializes the summon request state");
+
+            foreach (var (summon, _) in summons)
+            {
+                // Use temporary inactive slots so spawned NPC state cannot leak to the next case.
+                for (int slot = 0; slot < Main.maxNPCs; slot++)
+                    if (!oldNpcs[slot].active)
+                        Main.npc[slot] = new NPC { whoAmI = slot };
+
+                actor.inventory[inventorySlot] = new Item(summon.Type, 2);
+                state.BossSummonCooldown = 0;
+                BossSummonTransactions.HandleRequest(actor, inventorySlot, summon.Type);
+                int created = Main.npc.Count(npc => npc.active && npc.type == summon.BossType);
+                check(created == (validSite ? 1 : 0)
+                    && actor.inventory[inventorySlot].type == summon.Type
+                    && actor.inventory[inventorySlot].stack == (validSite ? 1 : 2),
+                    $"native {summon.Name} request preserves inventory outside its arena and creates one boss for one item inside: {validSite}");
+
+                if (validSite)
+                {
+                    state.BossSummonCooldown = 0;
+                    BossSummonTransactions.HandleRequest(actor, inventorySlot, summon.Type);
+                    check(actor.inventory[inventorySlot].stack == 1
+                        && Main.npc.Count(npc => npc.active && npc.type == summon.BossType) == 1,
+                        $"native repeated {summon.Name} request cannot consume another item or create a duplicate boss");
+                }
+            }
+        }
+        finally
+        {
+            oldNpcs.CopyTo(Main.npc, 0);
+            Main.player[playerSlot] = oldPlayer;
+            Netplay.Clients[playerSlot] = oldClient;
+            Main.dayTime = oldDay;
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = oldProgress;
         }
     }
 }
