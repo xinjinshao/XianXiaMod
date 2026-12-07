@@ -18,14 +18,19 @@ function Start-Process {
     if ($ArgumentList[3] -ne ('"' + $run + '"') -or $ArgumentList[5] -ne ('"' + (Join-Path $run Mods) + '"')) {
         throw "Launch arguments must preserve spaces in both isolated paths"
     }
-    if ((Get-Content -Raw -LiteralPath (Join-Path $run "Mods/XianXia.tmod")).Trim() -ne "fixture package") {
-        throw "The requested package was not staged"
-    }
-    if ((Get-Content -Raw -LiteralPath (Join-Path $run "Mods/enabled.json") | ConvertFrom-Json) -ne "XianXia") {
-        throw "The requested mod was not enabled in the isolated save"
+    $staged = Join-Path $run "Mods/XianXia.tmod"
+    $enabled = (Get-Content -Raw -LiteralPath (Join-Path $run "Mods/enabled.json")).Trim()
+    if ($fixture.Launches -le 4) {
+        if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
+            throw "The requested package was not staged and enabled"
+        }
+    } elseif ((Test-Path -LiteralPath $staged) -or $enabled -ne '[]') {
+        throw "The baseline must start without the package or enabled mods"
     }
     $messages = @("Adding Content: XianXia", "Finalizing Content: XianXia", "Adding Recipes", "Mod Load Completed")
     if ($fixture.Launches -eq 3) { $messages = $messages[0..2] }
+    if ($fixture.Launches -eq 5) { $messages = @("Adding Content: tModLoader v2026.10.3.1") + $messages[2..3] }
+    if ($fixture.Launches -eq 6) { $messages[0] = "Adding Content: Unexpected Workshop Mod" }
     Set-Content -LiteralPath $RedirectStandardOutput -Value $messages
     if ($fixture.Launches -eq 2) { Set-Content -LiteralPath $RedirectStandardError -Value "MissingResourceException" }
     $fixture.Client = [pscustomobject]@{ HasExited = ($fixture.Launches -eq 4); ExitCode = 7; Disposed = $false }
@@ -49,9 +54,18 @@ try {
         }
         if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Failed run leaked its client process" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 4) { throw "Runs shared a save directory" }
+    $output = & $tool -Baseline -TModLoaderDir $engine -DotNetPath $dotnet -SaveDir $root -LoadWaitSeconds 1
+    if ($output[-1] -notmatch "baseline passed") { throw "Expected successful baseline load" }
+    try {
+        & $tool -Baseline -TModLoaderDir $engine -DotNetPath $dotnet -SaveDir $root -LoadWaitSeconds 1 | Out-Null
+        throw "Expected baseline contamination to fail"
+    } catch {
+        if (!$_.Exception.Message.Contains("baseline unexpectedly loaded a mod")) { throw }
+    }
+    if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Failed baseline leaked its client process" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 6) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
-    Write-Output "Client smoke isolation, success, resource error, timeout and failed exit verified."
+    Write-Output "Client smoke isolation, success, resource error, timeout, failed exit and baseline contamination verified."
 } finally {
     $resolved = (Resolve-Path -LiteralPath $root).Path
     if ($resolved -eq $root) { Remove-Item -LiteralPath $resolved -Recurse -Force }
