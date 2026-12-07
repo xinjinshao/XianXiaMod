@@ -107,8 +107,14 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
         )
 
 
-def generation_settings(size, seed):
-    return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", "difficulty=0"]
+def validate_world_difficulty(result, expected):
+    actual = result.get("worldDifficulty")
+    if type(actual) is not int or actual != expected:
+        raise RuntimeError(f"World difficulty mismatch: expected {expected}, received {actual!r}")
+
+
+def generation_settings(size, seed, difficulty=0):
+    return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", f"difficulty={difficulty}"]
 
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
@@ -214,6 +220,8 @@ def main():
     world_choice.add_argument("--vanilla-world", type=Path, help="Copy an existing unmodded .wld without a .twld companion")
     world_choice.add_argument("--generate-world", action="store_true", help="Generate an isolated world instead of copying an existing save")
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
+    parser.add_argument("--difficulty", type=int, choices=(0, 1, 2, 3),
+                        help="World difficulty to verify (0 classic, 1 expert, 2 master, 3 journey); also sets difficulty for new worlds")
     parser.add_argument("--require-moonbone-connector", action="store_true",
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
@@ -287,9 +295,14 @@ def main():
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
+    expected_difficulty = args.difficulty
+    world_settings = []
+    if args.generate_world:
+        expected_difficulty = 0 if expected_difficulty is None else expected_difficulty
+        world_settings = generation_settings(args.world_size or 1, args.seed, expected_difficulty)
     config = root / "serverconfig.txt"
     config.write_text("\n".join([
-        f"world={world}", *([] if source else generation_settings(args.world_size or 1, args.seed)), "maxplayers=1", "ip=127.0.0.1", f"port={port}",
+        f"world={world}", *world_settings, "maxplayers=1", "ip=127.0.0.1", f"port={port}",
         f"password={uuid.uuid4().hex}", "upnp=0", "language=en-US",
         f"banlist={root / 'banlist.txt'}", "priority=3",
     ]), encoding="utf-8")
@@ -314,6 +327,8 @@ def main():
             validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
+            if expected_difficulty is not None:
+                validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
             if process.poll() is None:

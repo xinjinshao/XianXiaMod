@@ -391,6 +391,16 @@ class AuditWaitTests(unittest.TestCase):
             self.assertEqual(json.loads(config.read_text(encoding="utf-8")),
                              {"EnableWorldGeneration": True, "EnableSoftCompatibilityHooks": False})
 
+    def test_difficulty_settings_and_evidence(self):
+        for difficulty in (0, 1, 2, 3):
+            with self.subTest(difficulty=difficulty):
+                self.assertIn(f"difficulty={difficulty}", runner.generation_settings(1, "seed", difficulty))
+                runner.validate_world_difficulty({"worldDifficulty": difficulty}, difficulty)
+                for mismatch in ({}, {"worldDifficulty": str(difficulty)}, {"worldDifficulty": False},
+                                 {"worldDifficulty": (difficulty + 1) % 4}):
+                    with self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
+                        runner.validate_world_difficulty(mismatch, difficulty)
+
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")
 
