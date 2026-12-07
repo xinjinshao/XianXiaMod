@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Content.Items.Materials;
@@ -48,6 +50,12 @@ public partial class SummonAuditSystem
 
     private static void AuditCalamityCrafting(Action<bool, string> check, Recipe recipe, ModItem essence)
     {
+        int x = Main.maxTilesX / 2;
+        const int y = 30;
+        var tiles = new AuditTileSnapshot[11, 7];
+        for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 5, y + dy - 4]);
         Player player = Main.player[0];
         Item cursor = Main.mouseItem;
         var available = (int[])Main.availableRecipe.Clone();
@@ -58,29 +66,51 @@ public partial class SummonAuditSystem
         bool hardmode = Main.hardMode, mouseLeft = Main.mouseLeft, mouseLeftRelease = Main.mouseLeftRelease;
         try
         {
-            var actor = new Player { whoAmI = 0, active = true };
+            var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
             Main.player[0] = actor;
-            Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+            Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
             Main.mouseItem = new Item();
             Main.showItemText = false;
             Main.stackSplit = 0;
             Main.rand = new Terraria.Utilities.UnifiedRandom(420);
             actor.inventory[0] = new Item(essence.Type);
-            int cauldron = ModContent.TileType<AlchemyCauldronTile>();
+            var station = ModContent.GetInstance<AlchemyCauldronTile>();
+            int cauldron = station.Type;
             bool IsAvailable()
             {
                 Recipe.FindRecipes();
                 return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
             }
 
-            actor.adjTile[cauldron] = true;
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+                for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                    Main.tile[x + dx - 5, y + dy - 4].ClearEverything();
+            for (int dx = 0; dx < 2; dx++)
+            {
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            Main.hardMode = true;
+            actor.AdjTiles();
+            check(!actor.adjTile[cauldron] && !IsAvailable(), $"native Hardmode essence exchange requires the cauldron nearby: {essence.Name}");
+
+            WorldGen.PlaceObject(x, y, cauldron);
+            actor.AdjTiles();
+            check(actor.adjTile[cauldron] && Enumerable.Range(0, 2).All(dx => Enumerable.Range(0, 2).All(dy =>
+            {
+                int tileX = x + dx, tileY = y - 1 + dy;
+                Tile cell = Main.tile[tileX, tileY];
+                int width = 16, offset = 0, height = 16;
+                short frameX = cell.TileFrameX, frameY = cell.TileFrameY;
+                station.SetDrawPositions(tileX, tileY, ref width, ref offset, ref height, ref frameX, ref frameY);
+                return cell.HasTile && cell.TileType == cauldron && cell.TileFrameX == dx * 18 && cell.TileFrameY == dy * 18
+                    && frameX == dx * 16 && frameY == dy * 16;
+            })), $"native cauldron retains stored frames, maps the texture and registers adjacency: {essence.Name}");
             Main.hardMode = false;
             check(!IsAvailable(), $"native pre-Hardmode cauldron refuses the essence exchange: {essence.Name}");
             Main.hardMode = true;
-            actor.adjTile[cauldron] = false;
-            check(!IsAvailable(), $"native Hardmode essence exchange requires the cauldron nearby: {essence.Name}");
-            actor.adjTile[cauldron] = true;
             check(IsAvailable(), $"native Hardmode cauldron lists the essence exchange: {essence.Name}");
             Main.CraftItem(recipe);
             check(actor.inventory[0].IsAir && Main.mouseItem.type == recipe.createItem.type
@@ -91,9 +121,17 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.IsAir && actor.inventory[1].type == recipe.createItem.type
                 && actor.inventory[1].stack == CalamityRecipeSystem.StonesPerEssence && !IsAvailable(),
                 $"native essence exchange delivers the stones and cannot repeat without another input: {essence.Name}");
+            actor.inventory[0] = new Item(essence.Type);
+            WorldGen.KillTile(x + 1, y - 1, noItem: true);
+            actor.AdjTiles();
+            check(!actor.adjTile[cauldron] && !IsAvailable() && actor.inventory[0].stack == 1,
+                $"native cauldron removal hides the exchange despite having another essence: {essence.Name}");
         }
         finally
         {
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+                for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                    tiles[dx, dy].Restore(Main.tile[x + dx - 5, y + dy - 4]);
             Main.player[0] = player;
             Main.mouseItem = cursor;
             Main.showItemText = showItemText;
