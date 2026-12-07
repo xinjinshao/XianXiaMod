@@ -102,7 +102,7 @@ public class SmallArtifactSpirit : ModProjectile
         if (target == null && Main.npc != null) {
             float nearest = AttackRange*AttackRange;
             foreach (NPC npc in Main.npc) {
-                if (npc == null) continue;
+                if (npc is not { active: true }) continue;
                 float distance = Vector2.DistanceSquared(npc.Center,Projectile.Center);
                 if (distance > nearest || (target != null && distance == nearest)) continue;
                 if (!Reachable(owner, npc)) continue;

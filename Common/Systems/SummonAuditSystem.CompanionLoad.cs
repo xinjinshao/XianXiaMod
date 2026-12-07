@@ -21,16 +21,19 @@ public partial class SummonAuditSystem
         var clients = (RemoteClient[])Netplay.Clients.Clone();
         var broadcasts = NetMessage.buffer.Take(4).Select(buffer => buffer.broadcast).ToArray();
         var spirits = new List<Projectile>();
+        var npcs = (NPC[])Main.npc.Clone();
         int mode = Main.netMode, local = Main.myPlayer;
         var random = Main.rand;
         int targetSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
         check(targetSlot >= 0, "native companion load has a free NPC slot");
-        NPC previousTarget = Main.npc[targetSlot];
         try
         {
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
             var center = new Vector2(Main.maxTilesX * 8 + 1400, 160);
+            for (int i = 0; i < Main.maxNPCs; i++)
+                if (Main.npc[i].active)
+                    Main.npc[i] = new NPC { whoAmI = i, Center = center - new Vector2(64, 0) };
             Main.npc[targetSlot] = new NPC();
             NPC target = Main.npc[targetSlot];
             target.SetDefaults(NPCID.BlueSlime);
@@ -41,6 +44,7 @@ public partial class SummonAuditSystem
             int type = ModContent.ProjectileType<ArchivedSoulSpirit>();
             int buff = ModContent.BuffType<ArchivedSoulSpiritBuff>();
             foreach (int peers in new[] { 2, 4 })
+            foreach (bool assignedTarget in new[] { true, false })
             {
                 Main.rand = new Terraria.Utilities.UnifiedRandom(912);
                 spirits.Clear();
@@ -51,7 +55,7 @@ public partial class SummonAuditSystem
                 for (int peer = 0; peer < peers; peer++)
                 {
                     var actor = new Player { whoAmI = peer, active = true, maxMinions = 4,
-                        MinionAttackTargetNPC = targetSlot, Center = center + new Vector2(0, peer * 24) };
+                        MinionAttackTargetNPC = assignedTarget ? targetSlot : -1, Center = center + new Vector2(0, peer * 24) };
                     Main.player[peer] = actor;
                     NetMessage.buffer[peer].broadcast = true;
                     actor.AddBuff(buff, ticks + 30);
@@ -64,7 +68,7 @@ public partial class SummonAuditSystem
                         check(target.CanBeChasedBy(spirit) && Collision.CanHitLine(spirit.position, spirit.width, spirit.height,
                             target.position, target.width, target.height), $"native companion load has a visible target: {peers}/{peer}/{i}");
                         spirit.ModProjectile.AI();
-                        check(spirit.velocity.X > 0, $"native companion AI steers toward the visible target: {peers}/{peer}/{i}");
+                        check(spirit.velocity.X > 0, $"native companion AI steers toward the visible target: peers={peers}; assigned={assignedTarget}; owner={peer}; spirit={i}");
                         spirits.Add(spirit);
                     }
                 }
@@ -90,14 +94,14 @@ public partial class SummonAuditSystem
                 check(packets.Length == 0
                     && !Main.projectile.Any(shot => shot.active && shot.type == ModContent.ProjectileType<ContractSpiritBolt>()
                         && shot.owner >= 0 && shot.owner < peers), FormattableString.Invariant(
-                    $"native companion load: peers={peers}; spirits={spirits.Count}; ticks={ticks}; projectilePackets={packets.Length}; projectileBytes={packets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                    $"native companion load: peers={peers}; assignedTarget={assignedTarget}; spirits={spirits.Count}; ticks={ticks}; projectilePackets={packets.Length}; projectileBytes={packets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
                 foreach (var spirit in spirits) spirit.active = false;
             }
         }
         finally
         {
             foreach (var spirit in spirits) spirit.active = false;
-            Main.npc[targetSlot] = previousTarget;
+            npcs.CopyTo(Main.npc, 0);
             players.CopyTo(Main.player, 0);
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
