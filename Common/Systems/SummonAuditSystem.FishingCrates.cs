@@ -62,6 +62,8 @@ public partial class SummonAuditSystem
                 ShallowSpiritVeinsBiome.RequiredTiles);
             AuditFishingPond<ThunderMarshCloudsBiome, ThunderConstructedTile, ThunderFishingCrate>(check, actor,
                 ThunderMarshCloudsBiome.RequiredTiles);
+            AuditFishingPond<MoonboneAbyssBiome, MoonboneConstructedTile, MoonboneFishingCrate>(check, actor,
+                MoonboneAbyssBiome.RequiredTiles);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
@@ -337,16 +339,23 @@ public partial class SummonAuditSystem
         var crate = ModContent.GetInstance<TCrate>();
         int crateType = crate.Type;
         int tileType = ModContent.TileType<TTile>();
-        bool previousHardMode = Main.hardMode;
+        var previousProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         var config = ModContent.GetInstance<XianXiaConfig>();
         bool previousWorldGeneration = config.EnableWorldGeneration;
         bool RolledCrate(Projectile bobber) =>
             bobber.ai.Contains((float)crateType) || bobber.localAI.Contains((float)crateType);
+        void SetTier(int tier)
+        {
+            Main.hardMode = tier >= 1;
+            NPC.downedPlantBoss = tier >= 2;
+            NPC.downedGolemBoss = tier >= 3;
+            NPC.downedMoonlord = tier >= 4;
+        }
 
         try
         {
             config.EnableWorldGeneration = false;
-            Main.hardMode = crate.ProgressionTier > 0;
+            SetTier(crate.ProgressionTier);
             for (int dx = 0; dx < width; dx++)
             for (int dy = 0; dy < height; dy++)
             {
@@ -478,9 +487,9 @@ public partial class SummonAuditSystem
             {
                 Item carried = ItemIO.Load(ItemIO.Save(actor.inventory[crateSlot]));
                 actor.inventory[crateSlot] = carried;
-                Main.hardMode = false;
+                SetTier(crate.ProgressionTier - 1);
                 check(carried.type == crateType && carried.stack == 1 && !ItemLoader.CanRightClick(carried),
-                    $"native caught {crate.Name} retains its identity and becomes locked after a save round trip in a pre-Hardmode context");
+                    $"native caught {crate.Name} retains its identity and stays locked one world tier below its opening requirement");
                 RightClickCrateSlot();
                 check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && Main.mouseItem.type == crateType
                     && Main.mouseItem.stack == 1 && Rewards().Length == 0,
@@ -498,7 +507,7 @@ public partial class SummonAuditSystem
                     Main.mouseLeft = left;
                     Main.mouseLeftRelease = leftRelease;
                 }
-                Main.hardMode = true;
+                SetTier(crate.ProgressionTier);
             }
 
             RightClickCrateSlot();
@@ -545,7 +554,7 @@ public partial class SummonAuditSystem
             Main.focusRecipe = previousFocusRecipe;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             Main.netMode = previousMode;
-            Main.hardMode = previousHardMode;
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
         }
