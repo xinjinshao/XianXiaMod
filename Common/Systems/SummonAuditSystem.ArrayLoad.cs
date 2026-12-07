@@ -1,0 +1,87 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using XianXia.Common.Players;
+using XianXia.Content.Projectiles;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditArrayLoad(Action<bool, string> check)
+    {
+        const int fieldsPerPeer = 8;
+        var players = Main.player.Take(4).ToArray();
+        var clients = (RemoteClient[])Netplay.Clients.Clone();
+        var broadcasts = NetMessage.buffer.Take(4).Select(buffer => buffer.broadcast).ToArray();
+        var fields = new List<Projectile>();
+        int mode = Main.netMode, local = Main.myPlayer;
+        var random = Main.rand;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            var trial = new CultivationSnapshot(20, 3, true, 5, 120, 2, 3, 1, 0, 0, 0, 0);
+            int type = ModContent.ProjectileType<BossArrayFieldProjectile>();
+            foreach (int peers in new[] { 2, 4 })
+            {
+                Main.rand = new Terraria.Utilities.UnifiedRandom(541);
+                fields.Clear();
+                var sockets = Enumerable.Range(0, peers).Select(_ => new AuditOutputSocket(true)).ToArray();
+                for (int i = 0; i < Netplay.Clients.Length; i++)
+                    Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peers ? sockets[i] : new AuditOutputSocket(),
+                        State = i < peers ? 10 : 0, IsActive = i < peers };
+                for (int peer = 0; peer < peers; peer++)
+                {
+                    var actor = new Player { whoAmI = peer, active = true, statLife = 100, Center = new Vector2(Main.maxTilesX * 8 + 480, 400) };
+                    Main.player[peer] = actor;
+                    NetMessage.buffer[peer].broadcast = true;
+                    check(actor.GetModPlayer<XianXiaPlayer>().TryInitializeNetwork(trial), $"array load starts trial source: {peer}/{peers}");
+                    for (int i = 0; i < fieldsPerPeer; i++)
+                    {
+                        var center = new Vector2(Main.maxTilesX * 8 + 64 * i, 700 + 64 * peer);
+                        int slot = Projectile.NewProjectile(actor.GetSource_FromThis(), center, Vector2.Zero, type, 10, 0f, Main.maxPlayers);
+                        check(slot >= 0 && slot < Main.maxProjectiles, $"native array load allocates projectile: {peers}/{peer}/{i}");
+                        fields.Add(Main.projectile[slot]);
+                    }
+                }
+
+                foreach (var socket in sockets) socket.Sent.Clear();
+                var times = new long[BossArrayFieldProjectile.Lifetime];
+                for (int tick = 0; tick < times.Length; tick++)
+                {
+                    bool damaging = tick >= BossArrayFieldProjectile.WarningTicks && tick < times.Length - BossArrayFieldProjectile.FadeTicks;
+                    check(fields.All(field => field.active && field.timeLeft == times.Length - tick && field.ModProjectile.CanDamage() == damaging),
+                        $"native concurrent arrays stay in the expected lifetime and damage phase: {peers}/{tick}");
+                    long start = Stopwatch.GetTimestamp();
+                    foreach (var field in fields) field.Update(field.whoAmI);
+                    times[tick] = Stopwatch.GetTimestamp() - start;
+                }
+                check(fields.All(field => !field.active) && Main.player.Take(peers).All(actor => actor.statLife == 100),
+                    $"native array load expires every projectile and leaves the distant test players unharmed: {peers}");
+                Array.Sort(times);
+                double medianUs = times[times.Length / 2] * 1_000_000d / Stopwatch.Frequency;
+                double p95Us = times[times.Length * 95 / 100 - 1] * 1_000_000d / Stopwatch.Frequency;
+                var projectilePackets = sockets.Select(socket => socket.Sent.Where(packet => packet.Length >= 3
+                    && packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray()).ToArray();
+                int packets = projectilePackets.Sum(batch => batch.Length);
+                int bytes = projectilePackets.Sum(batch => batch.Sum(packet => packet.Length));
+                check(projectilePackets[0].Length > 0 && projectilePackets.All(batch => batch.Length == projectilePackets[0].Length),
+                    FormattableString.Invariant($"native array load: peers={peers}; peakFields={fields.Count}; ticks={times.Length}; projectilePackets={packets}; projectileBytes={bytes}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+            }
+        }
+        finally
+        {
+            foreach (var field in fields) field.active = false;
+            players.CopyTo(Main.player, 0);
+            clients.CopyTo(Netplay.Clients, 0);
+            for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
+            (Main.netMode, Main.myPlayer, Main.rand) = (mode, local, random);
+        }
+    }
+}
