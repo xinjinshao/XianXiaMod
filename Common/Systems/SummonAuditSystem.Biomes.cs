@@ -69,6 +69,19 @@ public partial class SummonAuditSystem
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                foreach (int itemType in new[] { ModContent.ItemType<SwordTabletPlaceable>(), ModContent.ItemType<SingingThunderStonePlaceable>(),
+                    ModContent.ItemType<RiftMembranePlaceable>(), ModContent.ItemType<BrokenHeavenTabletPlaceable>(),
+                    ModContent.ItemType<ArchiveLightPillarPlaceable>() })
+                {
+                    var item = new Item(itemType);
+                    var lines = new List<TooltipLine>();
+                    item.ModItem.ModifyTooltips(lines);
+                    int requiredPick = TileLoader.GetTile(item.createTile).MinPick;
+                    string expected = Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecoveryPickPower", requiredPick);
+                    check(lines.Count == 1 && lines[0].Name == "RecoveryPickPower" && lines[0].Text == expected
+                        && expected.Contains($"{requiredPick}%") && !expected.Contains("Mods.XianXia."),
+                        $"native {culture} recovery tooltip matches the placed tile's registered pickaxe power");
+                }
                 foreach (var (type, threshold) in blocks)
                 {
                     var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == type && !entry.Disabled);

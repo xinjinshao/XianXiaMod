@@ -4,7 +4,8 @@
       "ConstructionGuide": {
         "Activation": "Place at least {0} nearby to form this biome from scratch. Craft {1} batches of {2}.",
         "Materials": "Total materials from scratch: {1} × {0} and {3} × {2}.",
-        "RecipeGate": "Crafting requirement: {0}"
+        "RecipeGate": "Crafting requirement: {0}",
+        "RecoveryPickPower": "Recover the placed object with at least {0}% pickaxe power."
       },
       "Items": {
         "SpiritVeinBiomeBlock": {

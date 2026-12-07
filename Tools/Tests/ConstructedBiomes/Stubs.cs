@@ -73,7 +73,11 @@ namespace Terraria.ModLoader {
   public void RegisterItemDrop(int id)=>RegisteredDrop=id;
   public object CreateMapEntryName()=>null; public void AddMapEntry(Microsoft.Xna.Framework.Color c,object name){}
  }
- public static class TileLoader { public static int TileCount=>512; }
+ public static class TileLoader {
+  public static int TileCount=>512;
+  public static readonly Dictionary<int,ModTile> Registered=new();
+  public static ModTile GetTile(int type)=>Registered.GetValueOrDefault(type);
+ }
  public static class ModContent {
   static Dictionary<Type,int> ids=new(); static Dictionary<Type,object> instances=new();
   public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=ids.Count+20;return ids[t];}
@@ -84,11 +88,12 @@ namespace Terraria.ModLoader {
 namespace Terraria.Localization {
  public record LocalizedText(string Value);
  public static class Language {
-  public static string Activation, RecipeGate, Materials;
+  public static string Activation, RecipeGate, Materials, RecoveryPickPower;
   public static string GetTextValue(string key, params object[] args) => string.Format(key switch {
    "Mods.XianXia.ConstructionGuide.Activation" => Activation,
    "Mods.XianXia.ConstructionGuide.RecipeGate" => RecipeGate,
    "Mods.XianXia.ConstructionGuide.Materials" => Materials,
+   "Mods.XianXia.ConstructionGuide.RecoveryPickPower" => RecoveryPickPower,
    _ => throw new KeyNotFoundException(key)
   },args);
  }

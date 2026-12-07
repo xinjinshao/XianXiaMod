@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Content.Items.Materials;
 
@@ -22,6 +24,14 @@ public abstract class BiomeObjectItem : ModItem
         Item.value = 0;
         Item.rare = ItemRarityID.LightRed;
     }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        if (TileLoader.GetTile(Tile) is { MinPick: > 0 } placedTile)
+            tooltips.Add(new TooltipLine(Mod, "RecoveryPickPower",
+                Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecoveryPickPower", placedTile.MinPick)));
+    }
+
     public override void AddRecipes() => CreateRecipe()
         .AddIngredient(ItemID.StoneBlock, StoneCost)
         .AddIngredient(ExtraIngredient, ExtraCost)

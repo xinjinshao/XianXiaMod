@@ -22,7 +22,7 @@ var activationFormats = new[] { "en-US", "zh-Hans" }.Select(culture => {
  using var json = System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","construction",culture+".hjson")));
  var guide=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide");
  return (Activation:guide.GetProperty("Activation").GetString(),RecipeGate:guide.GetProperty("RecipeGate").GetString(),
-  Materials:guide.GetProperty("Materials").GetString());
+  Materials:guide.GetProperty("Materials").GetString(), RecoveryPickPower:guide.GetProperty("RecoveryPickPower").GetString());
 }).ToArray();
 void SetCounts(int tile,int amount){var counts=new int[512];counts[tile]=amount;ModContent.GetInstance<SpiritVeinTileCountSystem>().TileCountsAvailable(counts);ModContent.GetInstance<GeneratedBiomeTileCountSystem>().TileCountsAvailable(counts);}
 string[] naturalNames={"SpiritMossTile","GreenwoodSoilTile","FurnaceSlagTile","ThunderCloudTile","StarAbyssCrystalTile","SectRuinBrickTile","FallenHeavenJadeTile","MoonboneTile"};
@@ -107,10 +107,28 @@ foreach(var entry in objects){
  Check(data.Width==2&&data.Height==entry.Height&&data.Origin.Y==entry.Height-1,"Object preserves correct native footprint and origin");
  Check(data.CoordinatePadding==0&&data.CoordinateHeights.Length==entry.Height&&data.CoordinateHeights.All(h=>h==16),"Object preserves original 16-pixel tile sheet layout");
  Check(entry.Tile.MinPick==entry.Pick&&entry.Pick<=225,"Object can be recovered with original-game progression tools");
+ TileLoader.Registered[entry.Tile.Type] = entry.Tile;
+ foreach (var format in activationFormats) {
+  Terraria.Localization.Language.RecoveryPickPower = format.RecoveryPickPower;
+  var lines = new List<TooltipLine>();
+  entry.Item.ModifyTooltips(lines);
+  Check(lines.Count == 1 && lines[0].Name == "RecoveryPickPower"
+   && lines[0].Text == string.Format(format.RecoveryPickPower, entry.Pick),
+   "Both object tooltips read the placed tile's registered mining threshold");
+ }
  var recipe=Recipe.All.Last();Check(recipe.Ingredients.Count==3&&recipe.Amount==1&&recipe.Tiles.Single()==Terraria.ID.TileID.WorkBenches,"Object recipe is accessible without a generated structure");
  for(int flags=0;flags<16;flags++){
   Game.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
   Check(recipe.Conditions.All(c=>c.Check())==((flags&(1<<(entry.Tier-1)))!=0),"Object recipe retains intended stage gate");
  }
 }
+var sword = objects[0];
+var noRequirement = new List<TooltipLine>();
+sword.Tile.MinPick = 0;
+sword.Item.ModifyTooltips(noRequirement);
+Check(noRequirement.Count == 0, "A placed tile without a pickaxe threshold adds no recovery tooltip");
+sword.Tile.MinPick = sword.Pick;
+TileLoader.Registered.Remove(sword.Tile.Type);
+sword.Item.ModifyTooltips(noRequirement);
+Check(noRequirement.Count == 0, "An unavailable tile registration adds no misleading recovery tooltip");
 Console.WriteLine($"Including placeable biome objects: {assertions} assertions.");
