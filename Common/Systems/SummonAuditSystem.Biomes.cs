@@ -8,7 +8,9 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles;
@@ -108,19 +110,27 @@ public partial class SummonAuditSystem
         AuditBiomeLocalization(check);
         AuditConstructionTooltips(check);
         AuditConstructedBiome<GreenwoodBiomeBlock, GreenwoodConstructedTile, GreenwoodHerbGardenBiome, HerbGardenVineSpirit>(
-            check, GreenwoodHerbGardenBiome.RequiredTiles, worldTier: 0);
+            check, GreenwoodHerbGardenBiome.RequiredTiles, 0,
+            (ModContent.GetInstance<SummonGardenBrokenKey>(), false),
+            (ModContent.GetInstance<SummonSectTrialTokenGreenwoodMedicineKingEcho>(), false));
         AuditConstructedBiome<FurnaceBiomeBlock, FurnaceConstructedTile, SunkenFurnaceVeinBiome, FurnaceAshGolem>(
-            check, SunkenFurnaceVeinBiome.RequiredTiles, worldTier: 0);
+            check, SunkenFurnaceVeinBiome.RequiredTiles, 0, (ModContent.GetInstance<SummonOldFurnaceEmber>(), false));
         AuditConstructedBiome<ThunderBiomeBlock, ThunderConstructedTile, ThunderMarshCloudsBiome, ThunderPatternHawk>(
-            check, ThunderMarshCloudsBiome.RequiredTiles, worldTier: 1);
+            check, ThunderMarshCloudsBiome.RequiredTiles, 1,
+            (ModContent.GetInstance<SummonThunderCallingJade>(), false),
+            (ModContent.GetInstance<SummonThunderCallingJadeThunderMarshJiao>(), false));
         AuditConstructedBiome<StarAbyssBiomeBlock, StarAbyssConstructedTile, StarAbyssRiftBiome, StarEclipsedCultivator>(
-            check, StarAbyssRiftBiome.RequiredTiles, worldTier: 1);
+            check, StarAbyssRiftBiome.RequiredTiles, 1, (ModContent.GetInstance<SummonStarAbyssMembrane>(), true));
         AuditConstructedBiome<SectRuinBiomeBlock, SectRuinConstructedTile, TenThousandSectsRuinsBiome, ObsessedSwordCultivator>(
-            check, TenThousandSectsRuinsBiome.RequiredTiles, worldTier: 2);
+            check, TenThousandSectsRuinsBiome.RequiredTiles, 2, (ModContent.GetInstance<SummonSectTrialToken>(), false));
         AuditConstructedBiome<FallenHeavenBiomeBlock, FallenHeavenConstructedTile, FallenHeavenPalaceBiome, CelestialPuppet>(
-            check, FallenHeavenPalaceBiome.RequiredTiles, worldTier: 3);
+            check, FallenHeavenPalaceBiome.RequiredTiles, 3,
+            (ModContent.GetInstance<SummonHeavenTabletRubbing>(), false),
+            (ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>(), false));
         AuditConstructedBiome<MoonboneBiomeBlock, MoonboneConstructedTile, MoonboneAbyssBiome, MoonboneCultivator>(
-            check, MoonboneAbyssBiome.RequiredTiles, worldTier: 4);
+            check, MoonboneAbyssBiome.RequiredTiles, 4,
+            (ModContent.GetInstance<SummonMoonboneRitualTalisman>(), true),
+            (ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>(), true));
         Player[] previousPlayers = Main.player.Take(3).ToArray();
         RemoteClient[] previousClients = (RemoteClient[])Netplay.Clients.Clone();
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
@@ -241,7 +251,8 @@ public partial class SummonAuditSystem
             && NetMessage.buffer.Take(3).Select(buffer => buffer.broadcast).SequenceEqual(previousBroadcast), "native biome audit restores tile fields player/client slots and engine context");
     }
 
-    private static void AuditConstructedBiome<TItem, TTile, TBiome, TEnemy>(Action<bool, string> check, int threshold, int worldTier)
+    private static void AuditConstructedBiome<TItem, TTile, TBiome, TEnemy>(Action<bool, string> check, int threshold, int worldTier,
+        params (CultivationBossSummonItem Item, bool NightOnly)[] summons)
         where TItem : ModItem where TTile : ModTile where TBiome : ModBiome where TEnemy : ModNPC
     {
         const int width = 80;
@@ -257,10 +268,15 @@ public partial class SummonAuditSystem
                 saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
 
         int previousMode = Main.netMode;
+        bool previousDay = Main.dayTime;
+        var previousBosses = DownedBossSystem.DownedBosses.ToArray();
         var previousProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         try
         {
             Main.netMode = NetmodeID.Server;
+            DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "tribulation_cloud_avatar",
+                "black_furnace_iron_golem", "thunder_marsh_jiao", "formless_sword_soul", "heaven_tablet_guardian",
+                "broken_heaven_inspector", "moonbone_immortal" });
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) =
                 (worldTier >= 1, worldTier >= 2, worldTier >= 3, worldTier >= 4);
             foreach (var cell in saved)
@@ -273,12 +289,37 @@ public partial class SummonAuditSystem
             }
             var actor = new Player { active = true, Center = new Vector2((x + width / 2) * 16, (y - 4) * 16) };
             var distant = new Player { active = true, Center = actor.Center + new Vector2(Main.buffScanAreaWidth * 16, 0) };
+            actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
+            distant.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
             var scan = actor.GetModPlayer<ServerBiomePlayer>();
             var biome = ModContent.GetInstance<TBiome>();
             var enemy = ModContent.GetInstance<TEnemy>();
             var loader = LoaderManager.Get<BiomeLoader>();
             var spawn = new NPCSpawnInfo { Player = actor };
             check(!biome.IsBiomeActive(actor), $"native {name} fixture starts outside the natural biome");
+            string wrongSite = Language.GetTextValue("Mods.XianXia.Progression.BossSummonSiteRequired", biome.DisplayName.Value);
+            string wrongTime = Language.GetTextValue("Mods.XianXia.Progression.BossSummonNightRequired");
+            void CheckSummons(Player player, bool validSite, string context)
+            {
+                // Isolate the location and time checks from the already-tested progress gates.
+                var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                foreach (var (summon, nightOnly) in summons)
+                {
+                    Main.dayTime = false;
+                    string nightFailure = BossSummonTransactions.PreviewEligibilityFailure(player, summon)?.ToString();
+                    check(nightFailure == (validSite ? null : wrongSite),
+                        $"native {summon.Name} checks location at night: {context}");
+                    if (!validSite)
+                        continue;
+
+                    Main.dayTime = true;
+                    string dayFailure = BossSummonTransactions.PreviewEligibilityFailure(player, summon)?.ToString();
+                    check(dayFailure == (nightOnly ? wrongTime : null),
+                        $"native {summon.Name} checks daylight in the active {name}");
+                }
+                (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
+            }
 
             for (int offset = 0; offset < threshold; offset++)
             {
@@ -296,9 +337,11 @@ public partial class SummonAuditSystem
                 check(scan.Count(type) == offset + 1 && actor.InModBiome<TBiome>() == active
                     && (enemy.SpawnChance(spawn) > 0f) == active,
                     $"native {name} and {enemy.Name} spawn respect the threshold with {offset + 1} placed bricks");
+                CheckSummons(actor, active, $"{offset + 1} placed bricks");
             }
             loader.UpdateBiomes(distant);
             check(!distant.InModBiome<TBiome>(), $"native {name} does not activate for a distant player");
+            CheckSummons(distant, false, "distant player");
             if (worldTier > 0)
             {
                 var unlockedProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
@@ -314,12 +357,16 @@ public partial class SummonAuditSystem
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
                 $"native removal below the threshold disables {name} and its enemy spawn");
+            CheckSummons(actor, false, "after removal");
         }
         finally
         {
             foreach (var cell in saved)
                 cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             Main.netMode = previousMode;
+            Main.dayTime = previousDay;
+            DownedBossSystem.DownedBosses.Clear();
+            DownedBossSystem.DownedBosses.UnionWith(previousBosses);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
         }
     }
