@@ -305,6 +305,7 @@ public partial class SummonAuditSystem
                     check(cadence > 0 && paidCost > 0, $"native class path endurance has a positive cadence and spirit cost: stage={stage}; weapon={weapon.Name}");
                 bool deploysArray = weapon?.DeploysArray == true;
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0, openingCasts = 0, openingDamage = 0;
+                int damagingUpdates = 0, updateDamage = 0;
                 for (int frame = 0; frame < frames; frame++)
                 {
                     if (moving)
@@ -356,7 +357,16 @@ public partial class SummonAuditSystem
                     int beforeRecovery = state.spiritualEnergy;
                     foreach (Projectile shot in Main.ActiveProjectiles)
                         if (shot.owner == actor.whoAmI && !existing.Contains(shot))
+                        {
+                            int lifeBeforeUpdate = target.life;
                             shot.Update(shot.whoAmI);
+                            int damageThisUpdate = lifeBeforeUpdate - target.life;
+                            if (damageThisUpdate > 0)
+                            {
+                                damagingUpdates++;
+                                updateDamage += damageThisUpdate;
+                            }
+                        }
 
                     if (summoned != null && (!summoned.active || !actor.HasBuff(item.buffType)))
                         check(false, $"native starter spirit lost its lease: frame={frame}; active={summoned.active}; timeLeft={summoned.timeLeft}; buff={actor.HasBuff(item.buffType)}; owned={actor.ownedProjectileCounts[item.shoot]}; playerDead={actor.dead}");
@@ -404,8 +414,8 @@ public partial class SummonAuditSystem
                 if (armored)
                     check(targetDamage <= unarmoredMovingDamage[stage, path],
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
-                check(target.active && targetDamage > 0,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}"));
+                check(target.active && targetDamage > 0 && damagingUpdates > 0 && updateDamage <= targetDamage,
+                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}"));
                 if (secondary != null)
                 {
                     int secondaryDamage = secondary.lifeMax - secondary.life;
