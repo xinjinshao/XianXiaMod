@@ -15,6 +15,7 @@ public class ServerBiomePlayer : ModPlayer
     private ulong nextScan;
 
     internal void ResetScan() { counts = null; lastCenter = default; nextScan = 0; }
+    internal void InvalidateScan() => nextScan = 0;
     public override void Initialize() => ResetScan();
     public override void OnEnterWorld() => ResetScan();
     public override void UpdateDead() => ResetScan();

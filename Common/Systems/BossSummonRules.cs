@@ -43,7 +43,7 @@ public static class BossSummonRules
             return player.InModBiome(site);
 
         // The scene flag can still describe the arena before its last block was placed or mined.
-        player.GetModPlayer<ServerBiomePlayer>().ResetScan();
+        player.GetModPlayer<ServerBiomePlayer>().InvalidateScan();
         return site.IsBiomeActive(player);
     }
 

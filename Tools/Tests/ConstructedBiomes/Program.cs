@@ -99,6 +99,23 @@ foreach(var domain in domains){
  Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Stationary player retains the inactive biome until the next cache expiry");
  Game.GameUpdateCount++;
  Check(domain.Biome.IsBiomeActive(mixedPlayer), "Stationary player's biome reactivates on the exact expiry tick after rebuilding");
+ var neighbor = new Player();
+ neighbor.Biome = new ServerBiomePlayer { Player = neighbor };
+ Check(domain.Biome.IsBiomeActive(neighbor), "Second player independently caches the active biome");
+ Game.tile[lastX, lastY] = default;
+ mixedPlayer.Biome.InvalidateScan();
+ Check(!domain.Biome.IsBiomeActive(mixedPlayer) && domain.Biome.IsBiomeActive(neighbor),
+   "Forcing one actor to rescan observes the missing block without changing the neighbor's cache");
+ long beforeRescans = GC.GetAllocatedBytesForCurrentThread();
+ bool allFresh = true;
+ for (int scan = 0; scan < 16; scan++) {
+  Game.tile[lastX, lastY] = scan % 2 == 0 ? lastTile : default;
+  mixedPlayer.Biome.InvalidateScan();
+  allFresh &= domain.Biome.IsBiomeActive(mixedPlayer) == (scan % 2 == 0);
+ }
+ long allocated = GC.GetAllocatedBytesForCurrentThread() - beforeRescans;
+ Check(allFresh && allocated == 0, $"Repeated forced scans observe tile changes and reuse the count buffer ({allocated} bytes allocated)");
+ Game.tile[lastX, lastY] = lastTile;
  mixedPlayer.dead = true;
  mixedPlayer.Biome.UpdateDead();
  Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Dead server player cannot activate a constructed biome");

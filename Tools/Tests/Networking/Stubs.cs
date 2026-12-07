@@ -350,8 +350,8 @@ namespace XianXia.Common.Players
 {
     public class ServerBiomePlayer
     {
-        public int ResetCount;
-        internal void ResetScan() => ResetCount++;
+        public int InvalidationCount;
+        internal void InvalidateScan() => InvalidationCount++;
     }
 
     public class XianXiaPlayer

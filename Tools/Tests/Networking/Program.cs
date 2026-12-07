@@ -395,13 +395,13 @@ CheckCoreRejection("BossSummonNightRequired");
 Game.dayTime = false;
 Check(BossSummonRules.CanUseGeneratedBossSummon(Game.player[0], "old_heaven_dao_core"), "Correct server world/site/night conditions allow core summoning.");
 var siteActor = Game.player[0];
-int previousScans = siteActor.SummonBiomeScan.ResetCount;
+int previousScans = siteActor.SummonBiomeScan.InvalidationCount;
 siteActor.ScannedBiomeActive = false;
 Check(!BossSummonRules.CanUseGeneratedBossSummon(siteActor, "old_heaven_dao_core"), "Server rejects a removed summon site despite cached active biome flags.");
 siteActor.Biomes.Clear();
 siteActor.ScannedBiomeActive = true;
 Check(BossSummonRules.CanUseGeneratedBossSummon(siteActor, "old_heaven_dao_core")
-    && siteActor.SummonBiomeScan.ResetCount == previousScans + 2, "Server refreshes and accepts a rebuilt site despite stale inactive biome flags.");
+    && siteActor.SummonBiomeScan.InvalidationCount == previousScans + 2, "Server refreshes and accepts a rebuilt site despite stale inactive biome flags.");
 siteActor.ScannedBiomeActive = null;
 siteActor.Biomes.Add(typeof(XianXia.Content.Biomes.MoonboneAbyssBiome));
 Game.netMode = NetmodeID.MultiplayerClient;
