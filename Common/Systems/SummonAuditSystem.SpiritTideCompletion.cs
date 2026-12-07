@@ -63,6 +63,13 @@ public partial class SummonAuditSystem
                     check(!expected.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
                         && SpiritTideSystem.GetGuidance().StartsWith(expected + "\n", StringComparison.Ordinal),
                         "native synchronized Spirit Tide state produces the matching localized ledger status");
+                    string bundle = string.Join(culture == GameCulture.CultureName.English ? ", " : "、", new[]
+                    {
+                        (ModContent.ItemType<SpiritTidePearl>(), 1), (ModContent.ItemType<LowGradeSpiritStone>(), 20),
+                        (ModContent.ItemType<SpiritHerbSeeds>(), 5), (ModContent.ItemType<QiRecoveryPill>(), 2)
+                    }.Select(reward => $"{Lang.GetItemNameValue(reward.Item1)} ×{reward.Item2}"));
+                    check(SpiritTideSystem.GetGuidance().EndsWith(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide", bundle),
+                        StringComparison.Ordinal), "native synchronized Spirit Tide ledger describes all four registered rewards in each language");
                 }
                 system.PostUpdateWorld();
                 check(Main.item.Where(item => item.active).SequenceEqual(activeItems),

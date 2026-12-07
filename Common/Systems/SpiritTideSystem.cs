@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -9,6 +10,9 @@ using Terraria.ModLoader.IO;
 using Terraria.Chat;
 using Terraria.DataStructures;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Accessories;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 public class SpiritTideSystem : ModSystem
@@ -51,7 +55,9 @@ public class SpiritTideSystem : ModSystem
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
         return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
             foundation, StartChance,
-            KillTarget(1), KillTarget(2), KillTarget(3), Language.GetTextValue("Mods.XianXia.Items.SpiritTidePearl.DisplayName"));
+            KillTarget(1), KillTarget(2), KillTarget(3)) + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide",
+                string.Join(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardSeparator"),
+                    CompletionRewards().Select(reward => $"{Lang.GetItemNameValue(reward.Type)} ×{reward.Stack}")));
     }
     internal static string LocationBlocker(Player player)
     {
@@ -226,13 +232,21 @@ public class SpiritTideSystem : ModSystem
         else system.dirty=true;
     }
 
+    private static (int Type, int Stack)[] CompletionRewards() =>
+    [
+        (ModContent.ItemType<SpiritTidePearl>(), 1),
+        (ModContent.ItemType<LowGradeSpiritStone>(), 20),
+        (ModContent.ItemType<SpiritHerbSeeds>(), 5),
+        (ModContent.ItemType<QiRecoveryPill>(), 2)
+    ];
+
     private bool DeliverRewards(IEntitySource source)
     {
-        if (pendingReward is not Rectangle reward || !CommissionRewards.HasCapacity(4)) return false;
-        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Accessories.SpiritTidePearl>());
-        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(), 20);
-        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>(), 5);
-        Item.NewItem(source, reward, ModContent.ItemType<global::XianXia.Content.Items.Materials.QiRecoveryPill>(), 2);
+        if (pendingReward is not Rectangle position) return false;
+        var rewards = CompletionRewards();
+        if (!CommissionRewards.HasCapacity(rewards.Length)) return false;
+        foreach (var reward in rewards)
+            Item.NewItem(source, position, reward.Type, reward.Stack);
         pendingReward = null;
         return true;
     }

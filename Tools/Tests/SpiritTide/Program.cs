@@ -267,12 +267,20 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    && namesSpawn == (key == "RewardDeliveredAtSpawn"), "Both languages render the actual payout tile and identify spawn recovery specifically");
  }
  Terraria.Localization.Language.Text["Mods.XianXia.Items.SpiritTidePearl.DisplayName"]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
+ Lang.ItemNames[4]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
+ Lang.ItemNames[5]=culture=="en-US"?"Test Spirit Stone":"测试灵石";
+ Lang.ItemNames[6]=culture=="en-US"?"Test Herb Seed":"测试灵药种子";
+ Lang.ItemNames[7]=culture=="en-US"?"Test Recovery Pill":"测试回气丹";
  using var realms=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","cultivation-status",culture+".hjson")));
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();
  Main.npc = Array.Empty<NPC>();
  ImportWorld(WorldPacket(false,0,0));string idle=SpiritTideSystem.GetGuidance();
  Check(idle.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Optional")),"Idle guide clearly marks the event optional");
  Check(idle.Contains("1/8")&&idle.Contains("12/18/24")&&!idle.Contains("{0}")&&!idle.Contains("Mods.XianXia."),"Real bilingual event guide formats current chance and all wave targets without raw keys");
+ string expectedRewards=string.Join(culture=="en-US"?", ":"、",
+   new[]{(4,1),(5,20),(6,5),(7,2)}.Select(reward=>$"{Lang.GetItemNameValue(reward.Item1)} ×{reward.Item2}"));
+ Check(idle.EndsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide",expectedRewards)),
+   "Both languages show the exact ordered reward amounts and item names.");
  string hardmodeHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.NeedHardmode");
  string conflictHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.ConflictingEvent");
  Main.hardMode = false;
