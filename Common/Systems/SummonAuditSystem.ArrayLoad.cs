@@ -53,6 +53,7 @@ public partial class SummonAuditSystem
 
                 foreach (var socket in sockets) socket.Sent.Clear();
                 var times = new long[BossArrayFieldProjectile.Lifetime];
+                int totalPackets = 0, totalBytes = 0, peakBytes = 0;
                 for (int tick = 0; tick < times.Length; tick++)
                 {
                     bool damaging = tick >= BossArrayFieldProjectile.WarningTicks && tick < times.Length - BossArrayFieldProjectile.FadeTicks;
@@ -61,18 +62,39 @@ public partial class SummonAuditSystem
                     long start = Stopwatch.GetTimestamp();
                     foreach (var field in fields) field.Update(field.whoAmI);
                     times[tick] = Stopwatch.GetTimestamp() - start;
+
+                    bool transition = tick == BossArrayFieldProjectile.WarningTicks || tick == times.Length - BossArrayFieldProjectile.FadeTicks;
+                    bool expiry = tick == times.Length - 1;
+                    int frameBytes = 0;
+                    foreach (var socket in sockets)
+                    {
+                        int sync = 0, kill = 0;
+                        foreach (byte[] packet in socket.Sent)
+                        {
+                            if (packet.Length < 3) continue;
+                            switch (packet[2])
+                            {
+                                case MessageID.SyncProjectile: sync++; break;
+                                case MessageID.KillProjectile: kill++; break;
+                                default: continue;
+                            }
+                            frameBytes += packet.Length;
+                        }
+                        check(sync == (transition ? fields.Count : 0) && kill == (expiry ? fields.Count : 0),
+                            $"native array traffic follows phase boundaries: peers={peers}; tick={tick}; sync={sync}; kill={kill}");
+                        totalPackets += sync + kill;
+                        socket.Sent.Clear();
+                    }
+                    totalBytes += frameBytes;
+                    peakBytes = Math.Max(peakBytes, frameBytes);
                 }
                 check(fields.All(field => !field.active) && Main.player.Take(peers).All(actor => actor.statLife == 100),
                     $"native array load expires every projectile and leaves the distant test players unharmed: {peers}");
                 Array.Sort(times);
                 double medianUs = times[times.Length / 2] * 1_000_000d / Stopwatch.Frequency;
                 double p95Us = times[times.Length * 95 / 100 - 1] * 1_000_000d / Stopwatch.Frequency;
-                var projectilePackets = sockets.Select(socket => socket.Sent.Where(packet => packet.Length >= 3
-                    && packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray()).ToArray();
-                int packets = projectilePackets.Sum(batch => batch.Length);
-                int bytes = projectilePackets.Sum(batch => batch.Sum(packet => packet.Length));
-                check(projectilePackets[0].Length > 0 && projectilePackets.All(batch => batch.Length == projectilePackets[0].Length),
-                    FormattableString.Invariant($"native array load: peers={peers}; peakFields={fields.Count}; ticks={times.Length}; projectilePackets={packets}; projectileBytes={bytes}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                check(totalPackets == fields.Count * peers * 3 && peakBytes > 0,
+                    FormattableString.Invariant($"native array load: peers={peers}; peakFields={fields.Count}; ticks={times.Length}; projectilePackets={totalPackets}; projectileBytes={totalBytes}; peakTickBytes={peakBytes}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
             }
         }
         finally
