@@ -147,8 +147,9 @@ public class SectLedger : ModItem
         var (station, stationTile) = target == CultivationStage.QiCondensation
             ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
             : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
+        bool cursorOccupied = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer && !Main.mouseItem.IsAir;
         string stationPreparation = player.adjTile[stationTile]
-            ? "\n" + Guidance("NearbyAlchemyStation").Format(Lang.GetItemNameValue(station))
+            ? "\n" + Guidance(cursorOccupied ? "ClearCursorAtAlchemyStation" : "NearbyAlchemyStation").Format(Lang.GetItemNameValue(station))
             : CarriedCount(player, station, 1) > 0
             ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
             : FormatRecipe(station, out _);

@@ -31,6 +31,7 @@ Mods: {
 					CarriedBreakthroughItem: "You already carry {0}. Use it when the breakthrough requirements are met."
 					PlaceCarriedAlchemyStation: "You carry {0}. Place it and stand nearby to craft the pill."
 					NearbyAlchemyStation: "You are near {0}. Open crafting to make the pill once you have the materials."
+					ClearCursorAtAlchemyStation: "You are near {0}. Clear the item from your cursor before crafting the pill."
 					CarriedSummon: "You already carry {0}. Select it in your hotbar and use it when the summon requirements are met."
 					RetryWithCarriedToken: "Your current realm's tribulation remains unfinished. Select your {0} in the hotbar and use it to retry."
 					SpiritVeinWyrm: Hunt enemies in the Shallow Spirit Veins for incense materials. Use Spirit Vein Incense anywhere to summon the {0}.

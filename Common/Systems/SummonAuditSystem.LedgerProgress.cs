@@ -697,6 +697,15 @@ public partial class SummonAuditSystem
                 actor.inventory[11] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), stoneCost);
                 if (slagCost > 0)
                     actor.inventory[12] = new Item(ModContent.ItemType<FurnaceSlagIron>(), slagCost);
+                Main.mouseItem = new Item(ItemID.StoneBlock);
+                Recipe.FindRecipes();
+                string clearCursor = ledger.GetLocalization("Guidance.ClearCursorAtAlchemyStation").Format(Lang.GetItemNameValue(station));
+                check(!Main.availableRecipe.Take(Main.numAvailableRecipes).Any(index => Main.recipe[index].createItem.type == pill)
+                    && SectLedger.GetPreparation(actor).Contains(clearCursor) && !SectLedger.GetPreparation(actor).Contains(nearby),
+                    "native occupied cursor hides the stocked pill recipe and the ledger names the actual clearing step");
+                Main.mouseItem = new Item();
+                check(SectLedger.GetPreparation(actor).Contains(nearby) && !SectLedger.GetPreparation(actor).Contains(clearCursor),
+                    "native clearing the cursor restores ordinary nearby pill instructions");
                 int pillSlot = CraftProgressionAuditItem(check, actor, pill);
                 string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill));
                 string crafted = SectLedger.GetPreparation(actor);
