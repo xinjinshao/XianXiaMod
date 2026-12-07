@@ -127,6 +127,11 @@ authority.SetValue(player, true);
 Check((bool)recover.Invoke(player, new object[] { 60UL }) && !(bool)recover.Invoke(player, new object[] { 60UL }),
     "Overlapping arrays share one per-player recovery authorization each tick.");
 Check((bool)recover.Invoke(player, new object[] { 120UL }), "A later recovery interval remains available.");
+Check(!(bool)recover.Invoke(player, new object[] { 179UL })
+    && (bool)recover.Invoke(player, new object[] { 180UL }), "Array recovery requires sixty elapsed updates.");
+Check((bool)recover.Invoke(player, new object[] { 4294967280UL })
+    && !(bool)recover.Invoke(player, new object[] { 0UL })
+    && (bool)recover.Invoke(player, new object[] { 60UL }), "Array recovery preserves the cooldown across the native clock rollover.");
 type.GetMethod("RestoreSpiritualEnergy").Invoke(player, new object[] { 1 });
 int effective = Cost(1);
 Check(Spend(1) && (int)energy.GetValue(player) == 21 - effective, "Authority restores and spends using the actual effective cost.");

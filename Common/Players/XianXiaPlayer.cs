@@ -68,7 +68,7 @@ public class XianXiaPlayer : ModPlayer
     private CultivationSnapshot lastSentSnapshot;
     private int networkSyncTimer;
     private int regenTimer;
-    private ulong lastArrayRecoveryTick = ulong.MaxValue;
+    private uint? lastArrayRecoveryTick;
     private readonly HashSet<int> clearedTribulationStages = new();
 
     public override void Initialize()
@@ -77,7 +77,7 @@ public class XianXiaPlayer : ModPlayer
         IsResourceAuthority = true;
         tribulationSession = 0;
         artifactOwnerSession = 0;
-        lastArrayRecoveryTick = ulong.MaxValue;
+        lastArrayRecoveryTick = null;
         maxSpiritualEnergy = BaseMaxSpiritualEnergy;
         spiritualEnergy = 0;
         spiritPressure = 0;
@@ -107,7 +107,7 @@ public class XianXiaPlayer : ModPlayer
         lastSentSnapshot = default;
     }
 
-    public override void OnEnterWorld() { tribulationSession = 0; tribulationEpoch.Reset(); artifactOwnerSession = 0; IsResourceAuthority = Main.netMode != NetmodeID.MultiplayerClient; }
+    public override void OnEnterWorld() { tribulationSession = 0; tribulationEpoch.Reset(); artifactOwnerSession = 0; lastArrayRecoveryTick = null; IsResourceAuthority = Main.netMode != NetmodeID.MultiplayerClient; }
 
     public override void ResetEffects()
     {
@@ -218,8 +218,10 @@ public class XianXiaPlayer : ModPlayer
 
     public bool TryArrayRecovery(ulong tick)
     {
-        if (!IsResourceAuthority || tick == lastArrayRecoveryTick) return false;
-        lastArrayRecoveryTick = tick;
+        uint engineTick = unchecked((uint)tick);
+        if (!IsResourceAuthority || (lastArrayRecoveryTick is uint previous && unchecked(engineTick - previous) < 60))
+            return false;
+        lastArrayRecoveryTick = engineTick;
         return true;
     }
 

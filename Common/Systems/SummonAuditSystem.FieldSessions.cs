@@ -59,6 +59,40 @@ public partial class SummonAuditSystem
                         "native rejoined owner retains fresh Greenwood recovery thunder strike and medicine wave");
                 }
             }
+            Clear();
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            var rollover = new Player { whoAmI = 0, active = true, statLife = 50, statLifeMax2 = 100 };
+            rollover.Center = target.Center;
+            Main.player[0] = rollover;
+            var recovery = rollover.GetModPlayer<XianXiaPlayer>();
+            var first = Spawn(rollover, green);
+            var second = Spawn(rollover, green);
+            var clock = typeof(Main).GetField("_gameUpdateCount", System.Reflection.BindingFlags.Static
+                | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!;
+            uint previousTick = Main.GameUpdateCount;
+            void PulseAt(uint frame)
+            {
+                clock.SetValue(null, frame);
+                first.ModProjectile.AI();
+                second.ModProjectile.AI();
+            }
+            try
+            {
+                PulseAt(uint.MaxValue - uint.MaxValue % 60);
+                check(rollover.statLife == 51 && recovery.spiritualEnergy == 1,
+                    "native overlapping Greenwood fields grant only one recovery before rollover");
+                PulseAt(0);
+                check(rollover.statLife == 51 && recovery.spiritualEnergy == 1,
+                    "native Greenwood fields reject the shortened global pulse interval at rollover");
+                PulseAt(60);
+                check(rollover.statLife == 52 && recovery.spiritualEnergy == 2,
+                    "native overlapping Greenwood fields resume a single recovery on the next eligible boundary");
+            }
+            finally
+            {
+                clock.SetValue(null, previousTick);
+            }
         } finally { Clear(); if (target != null) { target.damage = 0; target.active = false; } Main.player[0] = original; Main.netMode = mode; Main.myPlayer = local; Main.rand = random; Main.combatText = text; clients.CopyTo(Netplay.Clients,0); }
         check(ReferenceEquals(Main.player[0],original) && Main.GameUpdateCount == tick && Main.rand == random,"native field-session fixture restores player tick random and authority context");
     }
