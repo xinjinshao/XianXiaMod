@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent.ObjectInteractions;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
@@ -21,6 +22,16 @@ public class EndgameRouteFrameTile : MasterBossMonumentTile
 
     internal static string GetMapLabel(string name) => name + " · " + Language.GetTextValue(
         EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
+
+    public override bool HasSmartInteract(int i, int j, SmartInteractScanSettings settings) => true;
+
+    public override void MouseOver(int i, int j)
+    {
+        Player player = Main.LocalPlayer;
+        player.noThrow = 2;
+        player.cursorItemIconEnabled = true;
+        player.cursorItemIconID = MonumentItem;
+    }
 
     public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b)
     {

@@ -64,7 +64,7 @@ public partial class SummonAuditSystem
                             "native star womb lamp registers and emits purple light");
                     }
                     if (name == "EndgameRouteFrame" && side == 0)
-                        AuditRouteFrameMapLabel(check);
+                        AuditRouteFrameInteraction(check, (EndgameRouteFrameTile)mod.Find<ModTile>(name + "Tile"), item, x, y);
                     WorldGen.KillTile(x + side, y + 1);
                     check(FootprintEmpty() && Main.tile[x + 1 - side, y + 1].HasTile,
                         $"native breaking either support removes all monument cells and preserves the other support: {name}/{side}");
@@ -97,13 +97,30 @@ public partial class SummonAuditSystem
         check(saved.All(c => { Tile t = Main.tile[c.X,c.Y]; return t.HasTile == c.Has && t.TileType == c.Type && t.TileFrameX == c.FX && t.TileFrameY == c.FY && t.LiquidAmount == c.Liquid && t.Slope == c.Slope && t.IsHalfBlock == c.Half && t.IsActuated == c.Actuated; }),"native monument fixture restores all patched tile fields");
     }
 
-    private static void AuditRouteFrameMapLabel(Action<bool, string> check)
+    private static void AuditRouteFrameInteraction(Action<bool, string> check, EndgameRouteFrameTile frame, int item, int x, int y)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var saved = new TagCompound();
         world.SaveWorldData(saved);
+        int oldLocal = Main.myPlayer;
+        Player oldPlayer = Main.player[0];
         try
         {
+            Main.myPlayer = 0;
+            var actor = new Player { whoAmI = 0, active = true };
+            Main.player[0] = actor;
+            for (int dx = 0; dx < 2; dx++)
+                for (int dy = 0; dy < 3; dy++)
+                {
+                    actor.cursorItemIconEnabled = false;
+                    actor.cursorItemIconID = ItemID.None;
+                    actor.noThrow = 0;
+                    check(frame.HasSmartInteract(x + dx, y - 2 + dy, default),
+                        $"native placed route frame supports smart interaction from each cell: {dx}/{dy}");
+                    frame.MouseOver(x + dx, y - 2 + dy);
+                    check(actor.cursorItemIconEnabled && actor.cursorItemIconID == item && actor.noThrow == 2,
+                        $"native route frame hover uses the item icon and suppresses accidental throws: {dx}/{dy}");
+                }
             string name = Language.GetTextValue("Mods.XianXia.Tiles.EndgameRouteFrameTile.MapEntry");
             foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>())
             {
@@ -121,6 +138,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            Main.player[0] = oldPlayer;
+            Main.myPlayer = oldLocal;
             world.LoadWorldData(saved);
         }
     }
