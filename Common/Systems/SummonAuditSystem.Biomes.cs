@@ -380,6 +380,9 @@ public partial class SummonAuditSystem
             int lastX = x + last % width, lastY = y - last / width;
             int blockItemType = ModContent.ItemType<TItem>();
             AuditPlacedItemRecovery(check, actor, lastX, lastY, blockItemType);
+            loader.UpdateBiomes(actor);
+            check(scan.Count(type) == threshold && actor.InModBiome<TBiome>(),
+                $"native stationary {name} scan retains its last result within the cache interval after removal");
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
@@ -391,6 +394,9 @@ public partial class SummonAuditSystem
             WorldGen.PlaceTile(lastX, lastY, recovered.createTile, mute: true);
             check(Main.tile[lastX, lastY].HasTile && Main.tile[lastX, lastY].TileType == type,
                 $"native recovered {name} block replaces the missing terrain");
+            loader.UpdateBiomes(actor);
+            check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>(),
+                $"native stationary {name} scan retains its last result within the cache interval after rebuilding");
             Vector2 center = actor.Center;
             actor.Center += new Vector2(9 * 16, 0);
             scan.Count(type);
