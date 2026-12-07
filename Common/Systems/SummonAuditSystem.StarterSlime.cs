@@ -48,6 +48,7 @@ public partial class SummonAuditSystem
             Main.rand = new UnifiedRandom(486);
             bool sawStoneMiss = false;
             int gelTotal = 0, stoneTotal = 0;
+            int kills = 0;
             for (int trial = 0; trial < 96; trial++)
             {
                 for (int i = 0; i < Main.item.Length; i++)
@@ -72,7 +73,8 @@ public partial class SummonAuditSystem
                 int gel = materialDrops.Where(item => item.type == gelType).Sum(item => item.stack);
                 int stones = materialDrops.Where(item => item.type == stoneType).Sum(item => item.stack);
                 check(gel is >= 1 and <= 3 && stones is 0 or 1,
-                    "native starter slime kill drops the intended gel and optional stone stacks");
+                    $"native starter slime kill drops the intended gel and optional stone stacks: kill={trial + 1}; gel={gel}; stones={stones}");
+                kills++;
                 sawStoneMiss |= stones == 0;
                 gelTotal += gel;
                 stoneTotal += stones;
@@ -98,8 +100,9 @@ public partial class SummonAuditSystem
                     && stoneTotal >= QiDrawingTalisman.SpiritStoneCost + incenseStones)
                     break;
             }
-            check(sawStoneMiss && stoneTotal >= QiDrawingTalisman.SpiritStoneCost + incenseStones,
-                "seeded starter slime kills include stone misses and fund both starter recipes");
+            check(sawStoneMiss && gelTotal >= QiDrawingTalisman.SpiritGelCost + incenseGel
+                && stoneTotal >= QiDrawingTalisman.SpiritStoneCost + incenseStones,
+                $"seeded starter slime kills include stone misses and fund both starter recipes: kills={kills}; gel={gelTotal}; stones={stoneTotal}");
             check(cultivation.CaptureSnapshot() == (initialCultivation with
                 { Discovered = true, Revision = initialCultivation.Revision + 1u }),
                 "native ground pickup discovers spiritual energy exactly once without advancing cultivation");
