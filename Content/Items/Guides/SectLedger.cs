@@ -127,7 +127,11 @@ public class SectLedger : ModItem
             Lang.GetItemNameValue(stone), stones, QiDrawingTalisman.SpiritStoneCost,
             Lang.GetItemNameValue(gel), gels, QiDrawingTalisman.SpiritGelCost);
         if (stones == QiDrawingTalisman.SpiritStoneCost && gels == QiDrawingTalisman.SpiritGelCost)
-            return materials;
+        {
+            string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
+            string instruction = player.adjTile[TileID.WorkBenches] ? "ReadyToCraftAtStation" : "TalismanNeedsWorkbench";
+            return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
+        }
 
         return materials + "\n" + Guidance("TalismanFishingSource").Format(
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
@@ -157,7 +161,7 @@ public class SectLedger : ModItem
                 && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
                 && recipe.Conditions.All(condition => condition.IsMet())
                 && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack)))
-                stationHint = "ReadyToCraftEarlyPill";
+                stationHint = "ReadyToCraftAtStation";
         }
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)

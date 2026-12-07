@@ -16,6 +16,7 @@ Mods: {
 					AwakenQi: 玉简指向浅层灵脉：制作或使用引气符，唤醒灵气感知。
 					UseCarriedTalisman: "背包中已有{0}。请在快捷栏选中并使用。"
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
+					TalismanNeedsWorkbench: "你已备齐{1}的材料。请前往{0}制作。"
 					TalismanFishingSource: "在{1}的水中钓鱼，有机会获得{0}，开匣可得这两种材料。旧世界也可使用人工生态。"
 					SummonMaterials: "备齐一份{0}所需的背包材料：{1}。"
 					GreenwoodRootSource: "缺少{0}时，可在青木药园击败{1}获取。"
@@ -32,7 +33,7 @@ Mods: {
 					PlaceCarriedAlchemyStation: "背包中已有{0}。放置后站在附近即可炼丹。"
 					NearbyAlchemyStation: "你已靠近{0}。备齐材料后，打开制作栏炼丹。"
 					ClearCursorAtAlchemyStation: "你已靠近{0}。炼丹前，请先放下鼠标光标上的物品。"
-					ReadyToCraftEarlyPill: "你已备齐{1}的材料。靠近{0}时，打开制作栏炼制。"
+					ReadyToCraftAtStation: "你已备齐{1}的材料。靠近{0}时，打开制作栏制作。"
 					CarriedSummon: "背包中已有{0}。满足召唤条件后，在快捷栏选中并使用。"
 					RetryWithCarriedToken: "当前境界的天劫尚未完成。在快捷栏选中已有的{0}并使用，即可重试。"
 					SpiritVeinWyrm: 在浅层灵脉击败敌怪，收集制作灵脉香的材料。可在任意地点使用灵脉香召唤{0}。

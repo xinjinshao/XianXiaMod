@@ -16,6 +16,7 @@ Mods: {
 					AwakenQi: The ledger points to shallow spirit veins: craft or use a Qi-Drawing Talisman to awaken spiritual energy.
 					UseCarriedTalisman: "You already carry {0}. Select it in your hotbar and use it."
 					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
+					TalismanNeedsWorkbench: "You have the materials for {1}. Move to a {0} to craft it."
 					TalismanFishingSource: "For both materials, fish in water in {1} for a chance to catch a {0}. Artificial biomes also work in older worlds."
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
 					GreenwoodRootSource: "Hunt {1} in the Greenwood Herb Garden for more {0}."
@@ -32,7 +33,7 @@ Mods: {
 					PlaceCarriedAlchemyStation: "You carry {0}. Place it and stand nearby to craft the pill."
 					NearbyAlchemyStation: "You are near {0}. Open crafting to make the pill once you have the materials."
 					ClearCursorAtAlchemyStation: "You are near {0}. Clear the item from your cursor before crafting the pill."
-					ReadyToCraftEarlyPill: "You have the materials for {1}. Open crafting while near {0} to make it."
+					ReadyToCraftAtStation: "You have the materials for {1}. Open crafting while near {0} to make it."
 					CarriedSummon: "You already carry {0}. Select it in your hotbar and use it when the summon requirements are met."
 					RetryWithCarriedToken: "Your current realm's tribulation remains unfinished. Select your {0} in the hotbar and use it to retry."
 					SpiritVeinWyrm: Hunt enemies in the Shallow Spirit Veins for incense materials. Use Spirit Vein Incense anywhere to summon the {0}.

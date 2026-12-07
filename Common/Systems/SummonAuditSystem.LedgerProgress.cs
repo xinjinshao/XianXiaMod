@@ -553,12 +553,22 @@ public partial class SummonAuditSystem
             "native beginner ledger counts split stacks, caps surplus, and excludes the mouse slot");
         beginner.inventory[3] = new Item(stone, 1);
         string ready = SectLedger.GetPreparation(beginner);
-        check(ready.Contains(Materials(3, 2)) && !ready.Contains(fishing) && !ready.Contains(construction),
-            "native beginner ledger omits the fishing route when the talisman materials are ready");
+        string workbench = Lang.GetItemNameValue(ItemID.WorkBench), talismanName = Lang.GetItemNameValue(talisman);
+        string needsWorkbench = ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(workbench, talismanName);
+        string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(workbench, talismanName);
+        check(ready.Contains(Materials(3, 2)) && ready.Contains(needsWorkbench) && !ready.Contains(readyAtWorkbench)
+            && !ready.Contains(fishing) && !ready.Contains(construction),
+            "native beginner ledger directs a fully stocked player without a Work Bench to the station");
+        beginner.adjTile[TileID.WorkBenches] = true;
+        string atWorkbench = SectLedger.GetPreparation(beginner);
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
+        check(recipe.HasTile(TileID.WorkBenches) && atWorkbench.Contains(readyAtWorkbench) && !atWorkbench.Contains(needsWorkbench),
+            "native beginner ledger reports readiness at the registered talisman crafting station");
         beginner.inventory[2] = new Item(talisman);
         string carried = SectLedger.GetPreparation(beginner);
         check(carried.Contains(ledger.GetLocalization("Guidance.UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman)))
-            && !carried.Contains(Materials(3, 2)) && !carried.Contains(fishing) && !carried.Contains(construction) && state.CaptureSnapshot() == before
+            && !carried.Contains(Materials(3, 2)) && !carried.Contains(readyAtWorkbench)
+            && !carried.Contains(fishing) && !carried.Contains(construction) && state.CaptureSnapshot() == before
             && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
             "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
     }
@@ -710,7 +720,7 @@ public partial class SummonAuditSystem
                     && SectLedger.GetPreparation(actor).Contains(clearCursor) && !SectLedger.GetPreparation(actor).Contains(nearby),
                     "native occupied cursor hides the stocked pill recipe and the ledger names the actual clearing step");
                 Main.mouseItem = new Item();
-                string ready = ledger.GetLocalization("Guidance.ReadyToCraftEarlyPill").Format(Lang.GetItemNameValue(station), Lang.GetItemNameValue(pill));
+                string ready = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(Lang.GetItemNameValue(station), Lang.GetItemNameValue(pill));
                 bool RecipeIsListed()
                 {
                     Recipe.FindRecipes();
