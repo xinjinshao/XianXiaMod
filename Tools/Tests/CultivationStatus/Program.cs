@@ -56,7 +56,12 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(discovery.Contains(earlyCrate) && discovery.Contains(culture == "zh-Hans" ? "钓取" : "fish for")
   && !discovery.Contains("{2}"),"Both discovery languages name the fishing crate and how to obtain it.");
  beginner.discoveredSpiritualEnergy=true;
- Check(CultivationStatusText.Summary(beginner).EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound",CultivationStatusText.StageName(CultivationStage.QiAwakening),3,2)),"Discovered novice sees localized awakening action and realm");
+ string found = CultivationStatusText.Summary(beginner).Split('\n')[3];
+ string slime = Language.NpcPrefix + "WanderingSpiritSlime";
+ Check(found == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", CultivationStatusText.StageName(CultivationStage.QiAwakening), 3, 2, slime),
+    "Discovered novice sees localized awakening action and realm");
+ Check(found.Contains(slime) && found.Contains(culture == "zh-Hans" ? "浅层灵脉" : "Shallow Spirit Veins")
+    && !found.Contains("{3}") && !discovery.Contains(slime), "Spirit Gel source appears only after discovery and names the enemy and its habitat");
  Check(!CultivationStatusText.Summary(beginner).Contains(earlyCrate),"Once energy is discovered the starter source prompt gives way to the talisman recipe.");
  Check(beginner.cultivationStage==CultivationStage.None&&beginner.spiritualEnergy==0&&beginner.spiritPressure==0&&beginner.discoveredSpiritualEnergy,"Reading discovery guidance grants no progression or resources");
  foreach(CultivationStage advanced in Enum.GetValues<CultivationStage>().Where(stage=>stage!=CultivationStage.None)) {

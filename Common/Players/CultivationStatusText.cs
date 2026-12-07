@@ -27,7 +27,8 @@ public static class CultivationStatusText
             summary += "\n" + (player.discoveredSpiritualEnergy
                 ? Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", StageName(CultivationStage.QiAwakening),
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
-                    global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost)
+                    global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
+                    NpcName("WanderingSpiritSlime"))
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
                     SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinFishingCrate")));
         return summary;
