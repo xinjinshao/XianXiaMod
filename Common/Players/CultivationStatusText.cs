@@ -83,7 +83,9 @@ public static class CultivationStatusText
             CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator"), NpcName("BrokenHeavenInspector"),
                 ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles, NpcName("HeavenTabletGuardian"),
                 ItemName("SummonHeavenTabletRubbingBrokenHeavenInspector")),
-            CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul")),
+            CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul"),
+                ItemName("SummonMoonboneRitualTalisman"), ItemName("SummonMoonboneRitualTalismanOldHeavenDaoCore"),
+                ItemName("MoonboneRitualTalisman"), ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles),
             _ => Language.GetTextValue(key)
         };
     }

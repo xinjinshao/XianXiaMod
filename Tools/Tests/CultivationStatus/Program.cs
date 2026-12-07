@@ -91,6 +91,16 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     "Artificial abyss guidance names the Moonbone source and avoids suggesting the Cold Moon Dust crate");
  foreach (string entry in new[] { "MoonboneBiomeBlock", "BrokenHeavenInspector", "HeavenTabletGuardian", "SummonHeavenTabletRubbingBrokenHeavenInspector" })
     Check(tribulationSource.Contains(Language.NpcPrefix + entry), $"Tribulation guidance includes {entry}");
+ string daoSource = CultivationStatusText.BreakthroughSource(CultivationStage.DaoSevering);
+ Check(daoSource.IndexOf(Language.NpcPrefix + "MoonboneImmortal", StringComparison.Ordinal) >= 0
+    && daoSource.IndexOf(Language.NpcPrefix + "MoonboneImmortal", StringComparison.Ordinal)
+        < daoSource.IndexOf(Language.NpcPrefix + "OldHeavenDaoCore", StringComparison.Ordinal)
+    && daoSource.Contains(culture == "zh-Hans" ? "夜晚" : "at night")
+    && daoSource.Contains(culture == "zh-Hans" ? "至少200块" : "at least 200"),
+    "Dao guide identifies victory order, night and constructed arena threshold");
+ foreach (string item in new[] { "SummonMoonboneRitualTalisman", "SummonMoonboneRitualTalismanOldHeavenDaoCore", "MoonboneRitualTalisman" })
+    Check(daoSource.Contains(Language.NpcPrefix + item) && !tribulationSource.Contains(Language.NpcPrefix + item),
+        $"Dao source includes the registered name of {item} after the earlier breakthrough");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
  string discovery = CultivationStatusText.Summary(beginner).Split('\n')[3];
  string earlyCrate = Language.NpcPrefix + "SpiritVeinFishingCrate";

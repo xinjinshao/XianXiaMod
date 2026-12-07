@@ -342,6 +342,15 @@ public partial class SummonAuditSystem
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
                         .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
                     "native constructed Moonbone Abyss uses only stone and spirit stones after Moon Lord");
+                string daoSource = CultivationStatusText.BreakthroughSource(CultivationStage.DaoSevering);
+                string immortalName = Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>());
+                string daoBossName = Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>());
+                int immortalIndex = daoSource.IndexOf(immortalName, StringComparison.Ordinal);
+                check(immortalIndex >= 0 && daoSource.IndexOf(daoBossName, StringComparison.Ordinal) > immortalIndex
+                    && new[] { abyssBlock, ModContent.ItemType<MoonboneRitualTalisman>(), ModContent.ItemType<SummonMoonboneRitualTalisman>(),
+                        ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() }
+                    .All(type => daoSource.Contains(Lang.GetItemNameValue(type))),
+                    "native bilingual Dao source lists both bosses in order and identifies their distinct summons and shared material");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {
