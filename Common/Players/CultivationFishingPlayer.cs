@@ -19,28 +19,30 @@ public class CultivationFishingPlayer : ModPlayer
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
-        var crate = GetLocalCrate();
+        var (crate, _) = GetLocalCrate();
         if (crate != null && Main.rand.NextBool()) itemDrop = crate.Type;
     }
 
     internal string GetLocalCrateGuidance()
     {
-        var crate = GetLocalCrate();
+        var (crate, biome) = GetLocalCrate();
         if (crate != null)
-            return Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.ContentsText();
+            return Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value)
+                + " " + crate.ContentsText();
 
-        crate = GetLocalCrate(includeLocked: true);
+        (crate, biome) = GetLocalCrate(includeLocked: true);
         return crate == null
             ? Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")
-            : Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(crate.Type)) + " " + crate.OpeningStatusText();
+            : Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value)
+                + " " + crate.OpeningStatusText();
     }
 
-    private CultivationFishingCrate GetLocalCrate(bool includeLocked = false)
+    private (CultivationFishingCrate Crate, ModBiome Biome) GetLocalCrate(bool includeLocked = false)
     {
         // Prefer the highest unlocked crate when biomes overlap.
         foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             if (Player.InModBiome(biome) && (includeLocked || crate.CanRightClick()))
-                return crate;
-        return null;
+                return (crate, biome);
+        return default;
     }
 }

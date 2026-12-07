@@ -64,8 +64,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  string Biomes(IEnumerable<(CultivationFishingCrate Crate, Type Biome, int Material)> sites) =>
   string.Join(Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.BiomeSeparator"),
       sites.Select(site => Terraria.Localization.Language.GetTextValue("Biome." + site.Biome.Name)));
- string ExpectedLocal(int crate, int material) =>
-  Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(crate)) + " "
+ string BiomeName(Type biome) => Terraria.Localization.Language.GetTextValue("Biome." + biome.Name);
+ string ExpectedLocal(int crate, int material, Type biome) =>
+  Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(crate),BiomeName(biome)) + " "
   + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
     Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),4,8,Lang.GetItemNameValue(material),2,4);
  hook.Player.active=true;
@@ -77,7 +78,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  NPC.downedMoonlord=false;
  int beforeRead=Main.rand.Calls;
  string local=hook.GetLocalCrateGuidance();
- Check(local==ExpectedLocal(ModContent.ItemType<HeavenFishingCrate>(),ModContent.ItemType<HeavenTabletRubbing>())
+ Check(local==ExpectedLocal(ModContent.ItemType<HeavenFishingCrate>(),ModContent.ItemType<HeavenTabletRubbing>(),typeof(FallenHeavenPalaceBiome))
+  && local.Contains(BiomeName(typeof(FallenHeavenPalaceBiome))) && local.Contains(culture == "zh-Hans" ? "水中" : "in water")
+  && !local.Contains(BiomeName(typeof(MoonboneAbyssBiome)))
   && Main.rand.Calls==beforeRead && Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),
   "The bilingual local guide matches the eligible fallback catch without rolling RNG");
  hook.Player.Biomes.Clear();
@@ -85,7 +88,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  hook.Player.Biomes.Add(typeof(FallenHeavenPalaceBiome));
  NPC.downedGolemBoss=false;
  beforeRead=Main.rand.Calls;
- Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()))
+ Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)))
   + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresGolem")
   && Catch(normal)==ItemID.WoodenCrate && Main.rand.Calls==beforeRead,
   "Overlapping locked biomes report the highest local crate without replacing a catch or rolling RNG");
@@ -112,8 +115,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    string expected=tier>=1&&!Main.hardMode?"RequiresHardmode":tier>=2&&!NPC.downedPlantBoss?"RequiresPlantera":tier>=3&&!NPC.downedGolemBoss?"RequiresGolem":tier>=4&&!NPC.downedMoonlord?"RequiresMoonLord":"Ready";
    hook.Player.Biomes.Clear();hook.Player.Biomes.Add(entry.Biome);
    Check(hook.GetLocalCrateGuidance()==(expected=="Ready"
-    ? ExpectedLocal(entry.Crate.Type,entry.Material)
-    : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(entry.Crate.Type))
+    ? ExpectedLocal(entry.Crate.Type,entry.Material,entry.Biome)
+    : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(entry.Crate.Type),BiomeName(entry.Biome))
      + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected)),
     "The local guide names the locked crate and first unmet requirement for every biome");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);

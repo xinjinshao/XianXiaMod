@@ -143,7 +143,8 @@ public partial class SummonAuditSystem
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<StarAbyssRiftBiome>() && hook.GetLocalCrateGuidance() ==
-                Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(starCrate))
+                Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(starCrate),
+                    ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
                 + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode"),
                 "native constructed Star Abyss reports its exact fishing gate before Hardmode");
 
@@ -173,6 +174,7 @@ public partial class SummonAuditSystem
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
             string starGuidance = hook.GetLocalCrateGuidance();
             check(starGuidance.Contains(Lang.GetItemNameValue(starCrate))
+                && starGuidance.Contains(ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
                 && starGuidance.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarAbyssMembrane>()))
                 && Catch(ItemID.WoodenCrate) == starCrate && ItemLoader.CanRightClick(importedStarCrate),
                 "native Hardmode unlock switches guidance, catch and the imported crate's opening gate together");
