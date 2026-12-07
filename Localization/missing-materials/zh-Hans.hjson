@@ -16,7 +16,12 @@ Mods: {
 			BrokenDecreeItem: { DisplayName: "破损法旨" Tooltip: "天界法旨的残片。" }
 			ColdMoonDust: { DisplayName: "冷月尘" Tooltip: "月骨深渊中的冰封细尘。" }
 			ArchiveRemnantLight: { DisplayName: "归档残光" Tooltip: "归档仙魂残留的微光。" }
-			LowGradeSpiritCore: { DisplayName: "下品灵核" Tooltip: "用于炼丹炉的筑基丹替代配方，可节省四枚下品灵石。" }
+			LowGradeSpiritCore: {
+				DisplayName: "下品灵核"
+				Tooltip: ""
+				Source: "经典模式由{0}掉落，专家和大师模式从{1}获得。"
+				RecipeSavings: "在{1}炼制{0}时可节省{2}枚{3}。"
+			}
 			SpiritVeinScale: { DisplayName: "灵脉鳞片" Tooltip: "可在工作台用于制作灵织袍。" }
 		}
 	}

@@ -1,7 +1,12 @@
 // Missing materials from wiki enemy/boss drop tables
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Content.Items.HandGenerated;
 
@@ -20,5 +25,26 @@ public class BrokenHeavenJade : ModItem { public override void SetStaticDefaults
 public class BrokenDecreeItem : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 50); Item.rare = ItemRarityID.Yellow; } }
 public class ColdMoonDust : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 60); Item.rare = ItemRarityID.Red; } }
 public class ArchiveRemnantLight : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 70); Item.rare = ItemRarityID.Red; } }
-public class LowGradeSpiritCore : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 99; Item.value = Item.buyPrice(silver: 15); Item.rare = ItemRarityID.Blue; } }
+public class LowGradeSpiritCore : ModItem
+{
+    public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void SetDefaults()
+    {
+        Item.width = Item.height = 32;
+        Item.maxStack = 99;
+        Item.value = Item.buyPrice(silver: 15);
+        Item.rare = ItemRarityID.Blue;
+    }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        tooltips.Add(new TooltipLine(Mod, "CoreSource", this.GetLocalization("Source").Format(
+            Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()), Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinWyrmBag>()))));
+        tooltips.Add(new TooltipLine(Mod, "CoreRecipeSavings", this.GetLocalization("RecipeSavings").Format(
+            Lang.GetItemNameValue(ModContent.ItemType<FoundationPill>()), Lang.GetItemNameValue(ModContent.ItemType<AlchemyCauldron>()),
+            FoundationPill.SpiritStoneCost - FoundationPill.CoreRecipeStoneCost,
+            Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()))));
+    }
+}
 public class SpiritVeinScale : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 10); Item.rare = ItemRarityID.Blue; } }

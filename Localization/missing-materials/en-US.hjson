@@ -16,7 +16,12 @@ Mods: {
 			BrokenDecreeItem: { DisplayName: "Broken Decree" Tooltip: "A fragment of a heavenly decree." }
 			ColdMoonDust: { DisplayName: "Cold Moon Dust" Tooltip: "Frozen dust from the moonbone abyss." }
 			ArchiveRemnantLight: { DisplayName: "Archive Remnant Light" Tooltip: "Fading light from an archived immortal soul." }
-			LowGradeSpiritCore: { DisplayName: "Low-Grade Spirit Core" Tooltip: "An alternate Foundation Pill ingredient that saves four Low-Grade Spirit Stones at an Alchemy Cauldron." }
+			LowGradeSpiritCore: {
+				DisplayName: "Low-Grade Spirit Core"
+				Tooltip: ""
+				Source: "Dropped by {0} in Classic. Found in {1} in Expert and Master."
+				RecipeSavings: "Saves {2} × {3} when crafting {0} at {1}."
+			}
 			SpiritVeinScale: { DisplayName: "Spirit Vein Scale" Tooltip: "Can be used to craft a Spiritweave Robe at a Work Bench." }
 		}
 	}

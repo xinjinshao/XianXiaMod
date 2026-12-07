@@ -503,6 +503,7 @@ public partial class SummonAuditSystem
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
                 AuditPlacedAlchemyStationGuidance(check, ledger);
+                AuditSpiritCoreTooltip(check);
                 AuditCarriedLateBreakthroughItems(check, ledger);
                 AuditCarriedRetryToken(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
@@ -793,6 +794,28 @@ public partial class SummonAuditSystem
             Main.numAvailableRecipes = oldRecipeCount;
             Array.Copy(oldRecipes, Main.availableRecipe, oldRecipes.Length);
         }
+    }
+
+    private static void AuditSpiritCoreTooltip(Action<bool, string> check)
+    {
+        int core = ModContent.ItemType<LowGradeSpiritCore>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int pill = ModContent.ItemType<FoundationPill>();
+        int cauldron = new Item(ModContent.ItemType<AlchemyCauldron>()).createTile;
+        var recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
+            && recipe.HasTile(cauldron)).ToArray();
+        var standard = recipes.Single(recipe => !recipe.HasIngredient(core));
+        var alternate = recipes.Single(recipe => recipe.HasIngredient(core));
+        int savings = standard.requiredItem.Single(item => item.type == stone).stack - alternate.requiredItem.Single(item => item.type == stone).stack;
+        var lines = new List<TooltipLine>();
+        var item = new Item(core).ModItem;
+        item.ModifyTooltips(lines);
+        check(lines.Single(line => line.Name == "CoreSource").Text == item.GetLocalization("Source").Format(
+                Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()), Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinWyrmBag>()))
+            && lines.Single(line => line.Name == "CoreRecipeSavings").Text == item.GetLocalization("RecipeSavings").Format(
+                Lang.GetItemNameValue(pill), Lang.GetItemNameValue(ModContent.ItemType<AlchemyCauldron>()), savings, Lang.GetItemNameValue(stone))
+            && lines.All(line => !line.Text.Contains("Mods.XianXia.") && !line.Text.Contains("{")),
+            "native bilingual Spirit Core tooltip names the registered boss and bag and matches the actual recipe savings");
     }
 
     private static void AuditCarriedLateBreakthroughItems(Action<bool, string> check, SectLedger ledger)
