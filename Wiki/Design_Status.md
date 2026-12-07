@@ -77,8 +77,11 @@ python Tools\verify_content_contract.py
 powershell -ExecutionPolicy Bypass -File Tools\verify_generated_content_fresh.ps1
 dotnet build XianXia.csproj
 powershell -ExecutionPolicy Bypass -File Tools\tmodloader_smoke_test.ps1
-powershell -ExecutionPolicy Bypass -File Tools\tmodloader_client_smoke_test.ps1
+& Tools/tmodloader_client_smoke_test.ps1 -TModLoaderDir $engine -DotNetPath $dotnet -PackagePath $package
+& Tools/Tests/test_client_smoke.ps1
 ```
+
+客户端冒烟命令的 `$engine`、`$dotnet` 和 `$package` 分别指向 tModLoader 目录、.NET 可执行文件和 `verify_build.ps1` 输出的 `XianXia.tmod`。每次运行在 `.tml-test` 下新建存档和日志，只清理该次启动的进程。通过条件是客户端日志确认模组内容、配方与加载完成，画面及进入世界仍需单独验收。
 
 涉及世界生成的批次还必须通过：
 

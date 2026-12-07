@@ -1,61 +1,54 @@
 param(
-    [string]$TModLoaderDir = "D:\Program Files (x86)\Steam\steamapps\common\tModLoader",
-    [string]$SaveDir = "E:\XianXia\.tml-client-test",
-    [int]$LoadWaitSeconds = 90
+    [Parameter(Mandatory)][string]$TModLoaderDir,
+    [Parameter(Mandatory)][string]$PackagePath,
+    [string]$DotNetPath = "dotnet",
+    [string]$SaveDir = (Join-Path $PSScriptRoot "../.tml-test"),
+    [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90
 )
 
 $ErrorActionPreference = "Stop"
-
-$modsSourceDir = Join-Path $env:USERPROFILE "Documents\My Games\Terraria\tModLoader\Mods"
-$installedMod = Join-Path $modsSourceDir "XianXia.tmod"
-$testMods = Join-Path $SaveDir "Mods"
-$clientLog = Join-Path $TModLoaderDir "tModLoader-Logs\client.log"
-
-if (!(Test-Path $TModLoaderDir)) {
-    throw "tModLoader directory not found: $TModLoaderDir"
+$engine = (Resolve-Path -LiteralPath $TModLoaderDir).Path
+$package = (Resolve-Path -LiteralPath $PackagePath).Path
+$dotnetExe = (Get-Command $DotNetPath -CommandType Application -ErrorAction Stop).Source
+if (!(Test-Path -LiteralPath (Join-Path $engine "tModLoader.dll") -PathType Leaf)) {
+    throw "Missing tModLoader.dll in $engine"
+}
+if (!(Test-Path -LiteralPath $package -PathType Leaf) -or [IO.Path]::GetExtension($package) -ne ".tmod") {
+    throw "Expected a XianXia .tmod package: $package"
 }
 
-if (!(Test-Path $installedMod)) {
-    throw "Installed XianXia.tmod not found. Run Tools\tmodloader_smoke_test.ps1 first."
+$runRoot = Join-Path ([IO.Path]::GetFullPath($SaveDir)) ("client-" + [guid]::NewGuid().ToString("N"))
+$mods = Join-Path $runRoot "Mods"
+[IO.Directory]::CreateDirectory($mods) | Out-Null
+Copy-Item -LiteralPath $package -Destination (Join-Path $mods "XianXia.tmod")
+'["XianXia"]' | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
+$stdout = Join-Path $runRoot "client.log"
+$stderr = Join-Path $runRoot "client.err.log"
+Write-Output "Isolated client logs: $stdout; $stderr"
+
+function Read-ClientLog([string]$Path) {
+    if (!(Test-Path -LiteralPath $Path)) { return "" }
+    $stream = [IO.File]::Open($Path, "Open", "Read", "ReadWrite")
+    $reader = [IO.StreamReader]::new($stream)
+    try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
 
-Get-CimInstance Win32_Process |
-    Where-Object { $_.CommandLine -like "*tModLoader.dll*" } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+$arguments = @("tModLoader.dll", "-nosteam", "-tmlsavedirectory", ('"' + $runRoot + '"'), "-modpath", ('"' + $mods + '"'))
+$client = Start-Process -FilePath $dotnetExe -ArgumentList $arguments -WorkingDirectory $engine -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+$timer = [Diagnostics.Stopwatch]::StartNew()
+try {
+    do {
+        Start-Sleep -Milliseconds 500
+        $log = Read-ClientLog $stdout
+        $failed = ($log + (Read-ClientLog $stderr)) -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia"
+        $loaded = $log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia" -and $log -match "Adding Recipes" -and $log -match "Mod Load Completed"
+    } while (!$failed -and !$loaded -and !$client.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)
 
-New-Item -ItemType Directory -Force -Path $testMods | Out-Null
-Copy-Item $installedMod (Join-Path $testMods "XianXia.tmod") -Force
-'["XianXia"]' | Set-Content -Path (Join-Path $testMods "enabled.json") -Encoding UTF8
-Remove-Item $clientLog -ErrorAction SilentlyContinue
-
-$dotnet = Join-Path $TModLoaderDir "dotnet\dotnet.exe"
-$args = @(
-    "tModLoader.dll",
-    "-nosteam",
-    "-tmlsavedirectory",
-    $SaveDir,
-    "-modpath",
-    $testMods
-)
-
-$process = Start-Process -FilePath $dotnet -ArgumentList $args -WorkingDirectory $TModLoaderDir -WindowStyle Hidden -PassThru
-Start-Sleep -Seconds $LoadWaitSeconds
-if (!$process.HasExited) {
-    $process.Kill()
-    $process.WaitForExit()
+    if ($failed -or !$loaded -or ($client.HasExited -and $client.ExitCode -ne 0)) {
+        throw "Client load not verified. See isolated logs in $runRoot"
+    }
+    Write-Output "tModLoader client smoke test passed: XianXia loaded successfully."
+} finally {
+    if (!$client.HasExited) { $client.Kill(); $client.WaitForExit() }
+    $client.Dispose()
 }
-
-if (!(Test-Path $clientLog)) {
-    throw "tModLoader client log not found: $clientLog"
-}
-
-$logText = [string](Get-Content $clientLog -Raw)
-if ($logText -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia") {
-    throw "tModLoader client smoke test detected a XianXia load error:`n$logText"
-}
-
-if ($logText -notmatch "Adding Content: XianXia" -or $logText -notmatch "Finalizing Content: XianXia" -or $logText -notmatch "Adding Recipes" -or $logText -notmatch "Mod Load Completed") {
-    throw "tModLoader client smoke test did not confirm XianXia load. Output:`n$logText"
-}
-
-Write-Output "tModLoader client smoke test passed: XianXia loaded successfully."
