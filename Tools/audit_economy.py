@@ -24,6 +24,20 @@ def recipe_unit_cost(recipe: dict, costs: dict[int, Fraction]) -> Fraction | Non
     return total / recipe["quantity"]
 
 
+def decraft_sale_candidates(entries: list[dict], scenario: dict, items: dict) -> list[dict]:
+    candidates = []
+    for entry in entries:
+        recipe = entry["recipe"]
+        output = recipe["output"]
+        if entry["registration"]["disabled"] or output not in scenario["costs"]:
+            continue
+        cost = scenario["costs"][output] * recipe["quantity"]
+        sell = sum(scenario["prices"][item["id"]]["selling"] * item["quantity"] for item in entry["returns"])
+        if sell > cost:
+            candidates.append({"name": items[output]["name"], "recipe": recipe["id"], "cost": cost, "sell": sell})
+    return candidates
+
+
 def analyze(snapshot: dict) -> dict:
     if snapshot.get("schema") != 1:
         raise ValueError("Unsupported economy snapshot schema")
@@ -124,7 +138,10 @@ def analyze(snapshot: dict) -> dict:
         stocked = sorted({s["name"] for s in mod_shops if any(e["id"] == key for e in s["entries"])})
         usage[key] = {"consumers": sorted(consumers), "recipes": producers, "shops": stocked}
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
-        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer, "decraft": decraft}
+        "mod_shops": mod_shops, "scenarios": scenarios, "usage": usage, "shimmer": shimmer, "decraft": decraft,
+        "decraft_scenarios": None if decraft is None else [
+            {"name": scenario["name"], "candidates": decraft_sale_candidates(decraft, scenario, items)}
+            for scenario in scenarios]}
 
 
 def report(snapshot: dict, result: dict) -> str:
@@ -132,13 +149,24 @@ def report(snapshot: dict, result: dict) -> str:
         "", f"原生注册：{len(result['mod_items'])}件本模组物品、{len(result['mod_recipes'])}条产物配方、{len(result['mod_shops'])}个商店。",
         "", "数据来自隔离专服实际 PostSetupRecipes 和 GetItemExpectedPrice；没有打开商店或改动玩家库存。",
         "所有条件视为已解锁，制作站只作前置记录；价格为无前缀物品。成本由可购材料及多步配方传播，包含批量产出和配方组最低成本选择。",
-        "不模拟 ModifyActiveShop/开店回调、卖回原购品的退款、随机制作奖励/前缀、掉落/种植/钓鱼/微光、旅途复制和其它模组价格钩子。特殊货币及自定义价格条目排除。没有可购路径不等于无法获得，零候选不等于完整经济验收。",
+        "不模拟 ModifyActiveShop/开店回调、卖回原购品的退款、随机制作奖励/前缀、掉落/种植/钓鱼、旅途复制和其它模组价格钩子。特殊货币及自定义价格条目排除。没有可购路径不等于无法获得，零候选不等于完整经济验收。",
         "", "## 金币购买—制作—卖回候选", "", "| 原生价格场景 | 可购或可由购料制作的本模组物品 | 正收益候选 | 排除商店条目 |", "| --- | --- | --- | --- |"]
     for scenario in result["scenarios"]:
         reachable = sum(key in scenario["costs"] for key in result["mod_items"])
         lines.append(f"| {scenario['name']} | {reachable} | {len(scenario['candidates'])} | {scenario['excluded']} |")
         for candidate in scenario["candidates"]:
             lines.append(f"\n候选 {candidate['name']}：最低单位材料成本{float(candidate['cost']):.2f}铜，单位卖价{candidate['sell']}铜，路径{candidate['route']}。")
+    lines += ["", "## 购买或制作—单次微光拆解—卖回候选", ""]
+    if result["decraft_scenarios"] is None:
+        lines.append("此快照未导出配方拆解注册，无法计算该路径。")
+    else:
+        lines.append("按完整产出批次比较可购成本和注册返还的总卖价。仅计算未禁止拆解的配方，条件视为已满足；不模拟实际微光配方选择、直接转换或多次拆解。")
+        lines += ["", "| 原生价格场景 | 正收益拆解候选 |", "| --- | ---: |"]
+        lines.extend(f"| {s['name']} | {len(s['candidates'])} |" for s in result["decraft_scenarios"])
+        for scenario in result["decraft_scenarios"]:
+            for candidate in scenario["candidates"]:
+                lines.append(f"\n{scenario['name']} 候选 {candidate['name']}（配方 {candidate['recipe']}）："
+                             f"一批成本 {float(candidate['cost']):.2f} 铜，返还物总卖价 {candidate['sell']} 铜。")
     lines += ["", "## 指南物品价格复核", "", "| 物品 | 场景 | 配方材料成本（铜） | 卖价（铜） |", "| --- | --- | --- | --- |"]
     for key, item in result["mod_items"].items():
         if item["name"] not in ("XianXia/SectLedger", "XianXia/TribulationGauge"):
@@ -199,7 +227,15 @@ def main() -> int:
         print(f"{scenario['name']}: {len(scenario['candidates'])} potential positive coin conversions")
         for candidate in scenario["candidates"]:
             print(f"  {candidate['name']}: cost {float(candidate['cost']):.2f}, sell {candidate['sell']}, {candidate['route']}")
-    return int(args.check and any(s['candidates'] for s in result['scenarios']))
+    if result["decraft_scenarios"] is None:
+        print("No recipe decraft metadata: shimmer refund candidates could not be checked.")
+    else:
+        for scenario in result["decraft_scenarios"]:
+            print(f"{scenario['name']}: {len(scenario['candidates'])} potential positive decraft sales")
+            for candidate in scenario["candidates"]:
+                print(f"  {candidate['name']} (recipe {candidate['recipe']}): batch cost {float(candidate['cost']):.2f}, returns sell for {candidate['sell']}")
+    return int(args.check and (result["decraft_scenarios"] is None or any(
+        scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"])))
 
 
 if __name__ == "__main__":

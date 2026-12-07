@@ -1,7 +1,11 @@
 """Behavior checks for registered-price graph analysis, not gameplay mocks."""
 import copy
 import importlib.util
+import json
 from pathlib import Path
+import subprocess
+import sys
+import tempfile
 import unittest
 
 spec = importlib.util.spec_from_file_location("audit_economy", Path(__file__).resolve().parents[1] / "audit_economy.py")
@@ -21,6 +25,48 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_decraft_gate_uses_whole_batch_cost_and_refund(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test")
+        recipe = data["recipes"][0]
+        recipe.update(quantity=2, decraft={"disabled": False, "conditions": ["MoonLord"],
+            "customReturns": [{"id": 1, "quantity": 6}]})
+        for scenario in data["prices"]:
+            scenario["items"][1]["selling"] = 50
+        result = audit.analyze(data)
+        for crafting, decraft in zip(result["scenarios"], result["decraft_scenarios"]):
+            self.assertEqual(crafting["candidates"], [])
+            self.assertEqual(decraft["candidates"], [
+                {"name": "XianXia/Product", "recipe": 1, "cost": 100, "sell": 120}])
+        self.assertIn("一批成本 100.00 铜，返还物总卖价 120 铜", audit.report(data, result))
+
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "economy.json"
+            def execute():
+                snapshot.write_text(json.dumps(data), encoding="utf-8")
+                return subprocess.run([sys.executable, spec.origin, str(snapshot), "--check"],
+                                      capture_output=True, text=True)
+            failed = execute()
+            self.assertEqual(failed.returncode, 1, failed.stderr)
+            self.assertIn("1 potential positive decraft sales", failed.stdout)
+            recipe["decraft"]["disabled"] = True
+            self.assertEqual(execute().returncode, 0)
+            del recipe["decraft"]
+            missing = execute()
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("No recipe decraft metadata", missing.stdout)
+
+    def test_decraft_ignores_unpriced_products_and_nonpositive_refunds(self):
+        data = fixture()
+        recipe = data["recipes"][0]
+        recipe["decraft"] = {"disabled": False, "conditions": [], "customReturns": None}
+        self.assertTrue(all(not s["candidates"] for s in audit.analyze(data)["decraft_scenarios"]))
+        recipe["decraft"]["customReturns"] = [{"id": 1, "quantity": 5}]
+        self.assertTrue(all(not s["candidates"] for s in audit.analyze(data)["decraft_scenarios"]))
+        data["shops"][0]["entries"] = []
+        recipe["decraft"]["customReturns"][0]["quantity"] = 100
+        self.assertTrue(all(not s["candidates"] for s in audit.analyze(data)["decraft_scenarios"]))
+
     def test_guide_report_handles_unpriced_wood_and_group_substitution(self):
         data = fixture()
         data.update(engineVersion="test", modVersion="test")

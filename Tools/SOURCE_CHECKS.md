@@ -29,10 +29,10 @@ Tools/verify_build.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -Ad
 
 ```powershell
 Tools/verify_build.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -ExportEconomyAudit
-python Tools/audit_economy.py <输出的economy-audit.json路径> --report Docs/ECONOMY_REGISTRATION_AUDIT_2026-10-06.md --check
+python Tools/audit_economy.py <输出的economy-audit.json路径> --report .tml-test/economy-report.md --check
 ```
 
-`--check`对任何本模组正收益金币转换候选返回非零；候选仍需核对真实开店条件和操作。成本传播包含配方组、多步配方和批量输出；特殊货币/自定义价被排除，条件视为开放，随机奖励/前缀、原购物品退款、种植/掉落/钓鱼/微光/旅途和联机经济不在模型内。原生价格使用0.75最高快乐度场景（[官方ShopHelper常量](https://docs.tmodloader.net/docs/preview/class_shop_helper.html)），折扣场景同时设置独立角色的discountEquipped/discountAvailable，再读取GetItemExpectedPrice，避免自行假定买卖价比例。
+`--check` 在发现制作卖回或单次微光拆解卖回的正收益候选时返回非零。缺少拆解登记的旧快照可去掉 `--check` 生成历史报告。成本传播包含配方组、多步配方及批量输出；拆解比较完整批次的成本与登记返还物卖价。特殊货币和自定义价排除，条件视为开放。实际微光配方选择、直接转换、连续拆解、种植、掉落、钓鱼、旅途复制和联机经济仍需分别验证。原生价格使用 0.75 最高快乐度场景，折扣场景设置独立角色的 `discountEquipped` 和 `discountAvailable` 后读取 `GetItemExpectedPrice`。 [官方 ShopHelper 常量](https://docs.tmodloader.net/docs/preview/class_shop_helper.html)
 
 源码CI包含`test_economy_audit.py`的10个图分析行为测试；实际注册导出和引擎价格检查仍需上述专服流程。本次原生数据报告见[制作经济注册审计](../Docs/ECONOMY_REGISTRATION_AUDIT_2026-10-06.md)，它不代表完整经济平衡或可获得性验收。
 
