@@ -1,0 +1,110 @@
+using System;
+using System.Diagnostics;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Projectiles;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditCoreLoad(Action<bool, string> check)
+    {
+        const int ticks = 700;
+        var players = Main.player.Take(4).ToArray();
+        var clients = (RemoteClient[])Netplay.Clients.Clone();
+        var broadcasts = NetMessage.buffer.Take(4).Select(buffer => buffer.broadcast).ToArray();
+        var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        var oldShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+        var random = Main.rand;
+        int mode = Main.netMode, local = Main.myPlayer;
+        void ClearFixture()
+        {
+            foreach (var npc in Main.npc.Where(npc => npc.active && !oldNpcs.Contains(npc))) npc.active = false;
+            foreach (var shot in Main.projectile.Where(shot => shot.active && !oldShots.Contains(shot))) shot.active = false;
+        }
+
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            var center = Enumerable.Range(0, 12).Select(i => new Vector2(Main.maxTilesX * 8 + i * 220, 350))
+                .FirstOrDefault(point => !Collision.SolidCollision(point - new Vector2(190), 380, 380, true));
+            check(center != Vector2.Zero, "native core load finds an open area for the archive shield");
+            foreach (int peers in new[] { 2, 4 })
+            {
+                Main.rand = new Terraria.Utilities.UnifiedRandom(1189);
+                var sockets = Enumerable.Range(0, peers).Select(_ => new AuditOutputSocket(true)).ToArray();
+                for (int i = 0; i < Netplay.Clients.Length; i++)
+                    Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peers ? sockets[i] : new AuditOutputSocket(),
+                        State = i < peers ? 10 : 0, IsActive = i < peers };
+                for (int peer = 0; peer < peers; peer++)
+                {
+                    Main.player[peer] = new Player { whoAmI = peer, active = true, statLife = 1000, immune = true,
+                        Center = center + new Vector2(640 + 64 * peer, 120) };
+                    NetMessage.buffer[peer].broadcast = true;
+                }
+
+                int slot = NPC.NewNPC(new EntitySource_Misc("XianXiaCoreLoad"), (int)center.X, (int)center.Y,
+                    ModContent.NPCType<OldHeavenDaoCore>());
+                check(slot >= 0 && slot < Main.maxNPCs, $"native core load allocates final boss: peers={peers}");
+                NPC core = Main.npc[slot];
+                core.Center = center;
+                core.life = core.lifeMax / 4;
+                int compression = ModContent.ProjectileType<CoreArchiveCompressionProjectile>();
+                int peakNpcs = 0, peakShots = 0;
+                bool sawCompression = false;
+                var times = new long[ticks];
+                foreach (var socket in sockets) socket.Sent.Clear();
+                for (int tick = 0; tick < ticks; tick++)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    int activeNpcs = 0, activeShots = 0;
+                    for (int i = 0; i < Main.maxNPCs; i++)
+                    {
+                        NPC npc = Main.npc[i];
+                        if (!npc.active || oldNpcs.Contains(npc)) continue;
+                        npc.UpdateNPC(i);
+                        activeNpcs++;
+                    }
+                    for (int i = 0; i < Main.maxProjectiles; i++)
+                    {
+                        Projectile shot = Main.projectile[i];
+                        if (!shot.active || oldShots.Contains(shot)) continue;
+                        sawCompression |= shot.type == compression;
+                        shot.Update(i);
+                        activeShots++;
+                    }
+                    times[tick] = Stopwatch.GetTimestamp() - start;
+                    peakNpcs = Math.Max(peakNpcs, activeNpcs);
+                    peakShots = Math.Max(peakShots, activeShots);
+                }
+
+                check(core.active && sawCompression && peakNpcs == 5 && peakShots >= 8,
+                    $"native core load runs the shield and dense barrage: peers={peers}; peakNpcs={peakNpcs}; peakShots={peakShots}");
+                Array.Sort(times);
+                double medianUs = times[ticks / 2] * 1_000_000d / Stopwatch.Frequency;
+                double p95Us = times[ticks * 95 / 100 - 1] * 1_000_000d / Stopwatch.Frequency;
+                var packets = sockets.SelectMany(socket => socket.Sent).Where(packet => packet.Length >= 3).ToArray();
+                var npcPackets = packets.Where(packet => packet[2] == MessageID.SyncNPC).ToArray();
+                var shotPackets = packets.Where(packet => packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray();
+                check(npcPackets.Length > 0 && shotPackets.Length > 0, FormattableString.Invariant(
+                    $"native core load: peers={peers}; ticks={ticks}; peakNpcs={peakNpcs}; peakShots={peakShots}; npcPackets={npcPackets.Length}; npcBytes={npcPackets.Sum(packet => packet.Length)}; projectilePackets={shotPackets.Length}; projectileBytes={shotPackets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                ClearFixture();
+            }
+        }
+        finally
+        {
+            ClearFixture();
+            players.CopyTo(Main.player, 0);
+            clients.CopyTo(Netplay.Clients, 0);
+            for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
+            (Main.netMode, Main.myPlayer, Main.rand) = (mode, local, random);
+        }
+    }
+}
