@@ -372,7 +372,7 @@ public partial class SummonAuditSystem
                     var before = beginnerState.CaptureSnapshot();
                     string[] lines = SectLedger.GetPreparation(beginner).Split('\n');
                     if (station == 0) {
-                        int expectedLines = stage == CultivationStage.None ? 6 : 3;
+                        int expectedLines = stage == CultivationStage.None ? 8 : 3;
                         check(lines.Length == expectedLines && beginnerState.CaptureSnapshot() == before,
                             "native preparation includes starter materials and their fishing and construction routes without unrelated station recipes");
                         continue;
@@ -545,6 +545,22 @@ public partial class SummonAuditSystem
             40, 40, Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinBiomeBlock>()));
         check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && empty.Contains(construction) && !fishing.Contains("Mods.XianXia."),
             "native beginner ledger shows the localized fishing and artificial habitat routes when materials are missing");
+        string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(
+            Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
+        string bait = ledger.GetLocalization("Guidance.TalismanFishingBait").Format(
+            Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm));
+        check(empty.Contains(pole) && empty.Contains(bait) && !pole.Contains("Mods.XianXia.") && !bait.Contains("Mods.XianXia."),
+            "native beginner ledger names the actual starter pole, station, net, merchant and critter");
+        beginner.inventory[58] = new Item(ItemID.WoodFishingPole);
+        check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a fishing pole on the cursor");
+        beginner.inventory[57] = new Item(ItemID.ReinforcedFishingPole);
+        check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + pole, "", StringComparison.Ordinal),
+            "native ledger accepts a different carried pole and still explains bait");
+        beginner.inventory[57] = new Item();
+        beginner.inventory[56] = new Item(ItemID.ApprenticeBait);
+        check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + bait, "", StringComparison.Ordinal),
+            "native ledger accepts different carried bait and still explains how to obtain a pole");
+        beginner.inventory[56] = new Item();
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);
         beginner.inventory[1] = new Item(gel, 5);
@@ -557,7 +573,7 @@ public partial class SummonAuditSystem
         string needsWorkbench = ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(workbench, talismanName);
         string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(workbench, talismanName);
         check(ready.Contains(Materials(3, 2)) && ready.Contains(needsWorkbench) && !ready.Contains(readyAtWorkbench)
-            && !ready.Contains(fishing) && !ready.Contains(construction),
+            && !ready.Contains(fishing) && !ready.Contains(pole) && !ready.Contains(bait) && !ready.Contains(construction),
             "native beginner ledger directs a fully stocked player without a Work Bench to the station");
         beginner.adjTile[TileID.WorkBenches] = true;
         string atWorkbench = SectLedger.GetPreparation(beginner);

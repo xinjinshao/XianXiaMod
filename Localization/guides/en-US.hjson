@@ -18,6 +18,8 @@ Mods: {
 					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
 					TalismanNeedsWorkbench: "You have the materials for {1}. Move to a {0} to craft it."
 					TalismanFishingSource: "For both materials, fish in water in {1} for a chance to catch a {0}. Artificial biomes also work in older worlds."
+					TalismanFishingPole: "To get started, craft a {0} from wood at a {1}."
+					TalismanFishingBait: "For bait, buy a {0} from the {1} and catch a {2}."
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
 					GreenwoodRootSource: "Hunt {1} in the Greenwood Herb Garden for more {0}."
 					FurnaceSlagSource: "Hunt {1} or {2} in the Sunken Furnace Vein for more {0}."

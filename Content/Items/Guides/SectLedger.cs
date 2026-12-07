@@ -133,10 +133,16 @@ public class SectLedger : ModItem
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
         }
 
-        return materials + "\n" + Guidance("TalismanFishingSource").Format(
+        string fishing = Guidance("TalismanFishingSource").Format(
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
-            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value)
-            + "\n" + CultivationStatusText.ArtificialSpiritVeinHint();
+            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+        if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
+            fishing += "\n" + Guidance("TalismanFishingPole").Format(
+                Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
+        if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
+            fishing += "\n" + Guidance("TalismanFishingBait").Format(
+                Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm));
+        return materials + "\n" + fishing + "\n" + CultivationStatusText.ArtificialSpiritVeinHint();
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,
