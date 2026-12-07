@@ -44,7 +44,7 @@ public class SpiritTideSystem : ModSystem
         string status = Active ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
-        if (CanProgress && player is { active: true, dead: false } && LocationBlocker(player) is string location)
+        if (CanProgress && IsLiving(player) && LocationBlocker(player) is string location)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
         if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
@@ -66,7 +66,7 @@ public class SpiritTideSystem : ModSystem
         if (!checkActors) return null;
         if (HasActiveBoss()) return "BossPresent";
         foreach (var player in Main.ActivePlayers)
-            if (!player.dead && player.TryGetModPlayer<XianXiaPlayer>(out var state)
+            if (IsLiving(player) && player.TryGetModPlayer<XianXiaPlayer>(out var state)
                 && state.cultivationStage >= CultivationStage.Foundation)
                 return null;
         return "NeedEligiblePlayer";
@@ -77,10 +77,12 @@ public class SpiritTideSystem : ModSystem
             if (npc.boss) return true;
         return false;
     }
+    internal static bool IsLiving(Player player) => player is { active: true, dead: false, statLife: > 0 };
+
     private static bool HasLivingPlayer()
     {
         foreach (var player in Main.ActivePlayers)
-            if (!player.dead) return true;
+            if (IsLiving(player)) return true;
         return false;
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;

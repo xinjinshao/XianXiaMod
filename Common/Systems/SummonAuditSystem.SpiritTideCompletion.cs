@@ -82,9 +82,9 @@ public partial class SummonAuditSystem
             foreach (var boss in bosses) boss.active = false;
             for(int i=0;i<Netplay.Clients.Length;i++) Netplay.Clients[i]=new RemoteClient { Id=i,Socket=new AuditOutputSocket(),State=0,IsActive=false };
             system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=1,["spiritTideKills"]=0 });
-            var surface = new Player { active = true, ZoneOverworldHeight = true };
-            var town = new Player { active = true, ZoneOverworldHeight = true, townNPCs = 1 };
-            var undergroundViewer = new Player { active = true, ZoneOverworldHeight = false };
+            var surface = new Player { active = true, statLife = 100, ZoneOverworldHeight = true };
+            var town = new Player { active = true, statLife = 100, ZoneOverworldHeight = true, townNPCs = 1 };
+            var undergroundViewer = new Player { active = true, statLife = 100, ZoneOverworldHeight = false };
             (int Rate, int Cap) NativeSpawnPressure(Player player)
             {
                 int rate = 600, cap = 5;
@@ -180,6 +180,10 @@ public partial class SummonAuditSystem
                     check(NativeSpawnPressure(surface) == (600, 5),
                         $"native Spirit Tide wave {wave} stops accelerating spawns when the surface player dies");
                     surface.dead = false;
+                    surface.statLife = 0;
+                    check(NativeSpawnPressure(surface) == (600, 5),
+                        $"native Spirit Tide wave {wave} excludes a player at zero life before the death flag");
+                    surface.statLife = 100;
                     town.townNPCs = 0;
                     undergroundViewer.ZoneOverworldHeight = true;
                     check(NativeSpawnPressure(town) == (510 - 60 * wave, 5 + wave)
@@ -262,6 +266,16 @@ public partial class SummonAuditSystem
                 && Main.rand.Next() == new Terraria.Utilities.UnifiedRandom(duskSeed).Next(),
                 "native dusk with only a dead qualified player neither starts Spirit Tide nor consumes the eligible random roll");
             Main.player[0].dead = false;
+            Main.player[0].statLife = 0;
+            Main.dayTime = true;
+            system.PostUpdateWorld();
+            Main.rand = new Terraria.Utilities.UnifiedRandom(duskSeed);
+            Main.dayTime = false;
+            system.PostUpdateWorld();
+            check(!SpiritTideSystem.Active && SpiritTideSystem.RunId == firstRun
+                && Main.rand.Next() == new Terraria.Utilities.UnifiedRandom(duskSeed).Next(),
+                "native dusk skips a qualified player at zero life before the death flag");
+            Main.player[0].statLife = 100;
             Main.dayTime = true;
             system.PostUpdateWorld();
             Main.rand=new Terraria.Utilities.UnifiedRandom(duskSeed); Main.dayTime=false; system.PostUpdateWorld();
@@ -337,6 +351,11 @@ public partial class SummonAuditSystem
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
                 "native reward retry keeps the four stacks queued while the connected player is dead");
             Main.player[0].dead = false;
+            Main.player[0].statLife = 0;
+            system.PostUpdateWorld();
+            check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
+                "native reward retry keeps the stacks queued for a connected player at zero life");
+            Main.player[0].statLife = 100;
             var output = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
             for (int i = 0; i < output.Length; i++)
             {

@@ -10,7 +10,7 @@ var system=ModContent.GetInstance<SpiritTideSystem>();
 void Start(){Main.netMode=2;Main.dayTime=true;system.OnWorldLoad();Main.dayTime=false;system.PostUpdateWorld();}
 var originalPlayers = Main.player;
 var loadingPlayer = new Player { State = null };
-Main.player = new[] { loadingPlayer, new Player { dead = true }, new Player { active = false } };
+Main.player = new[] { loadingPlayer, new Player { dead = true }, new Player { active = false }, new Player { statLife = 0 } };
 int duskRolls = Main.rand.Calls;
 Start();
 Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls
@@ -30,7 +30,7 @@ var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.
 }
 Check(SpawnPressure(Main.player[0]) == (450, 6), "The first tide wave applies modest surface spawn pressure.");
 foreach (var excludedPlayer in new[] { new Player { townNPCs = 1 }, new Player { ZoneOverworldHeight = false },
-    new Player { dead = true }, new Player { active = false } })
+    new Player { dead = true }, new Player { active = false }, new Player { statLife = 0 } })
     Check(SpawnPressure(excludedPlayer) == (600, 5), "Tide pressure leaves town, underground, dead and inactive players alone.");
 Check(SpawnPressure(Main.player[0], 1, int.MaxValue) == (1, int.MaxValue)
     && SpawnPressure(Main.player[0], 600, 0) == (600, 0)
@@ -43,6 +43,7 @@ const string TownHint = "Mods.XianXia.SpiritTide.LeaveTown";
 Check(SpiritTideSystem.GetGuidance(new Player { ZoneOverworldHeight = false }).Contains(SurfaceHint)
     && SpiritTideSystem.GetGuidance(new Player { townNPCs = 1 }).Contains(TownHint)
     && !SpiritTideSystem.GetGuidance(new Player()).Contains(SurfaceHint)
+    && !SpiritTideSystem.GetGuidance(new Player { statLife = 0, townNPCs = 1 }).Contains(TownHint)
     && !SpiritTideSystem.GetGuidance(new Player()).Contains(TownHint),
     "The ledger directs a living player to the valid fight location.");
 var townAdjacentPool = new Dictionary<int, float> { [0] = 1 };
@@ -51,7 +52,8 @@ Check(townAdjacentPool.Count == 1 && townAdjacentPool.ContainsKey(0),
     "Town-adjacent players get neither accelerated spawns nor a replacement tide pool.");
 foreach (var site in new[] { new NPCSpawnInfo { PlayerSafe = true }, new NPCSpawnInfo { Water = true },
     new NPCSpawnInfo { Sky = true }, new NPCSpawnInfo { Player = new Player { dead = true } },
-    new NPCSpawnInfo { Player = new Player { active = false } }, new NPCSpawnInfo { Player = null } })
+    new NPCSpawnInfo { Player = new Player { active = false } }, new NPCSpawnInfo { Player = new Player { statLife = 0 } },
+    new NPCSpawnInfo { Player = null } })
 {
     var ordinary = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
     hook.EditSpawnPool(ordinary, site);
@@ -353,6 +355,11 @@ system.PostUpdateWorld();
 Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
     "A dead connected player keeps the saved payout queued even with free slots");
 Main.player[0].dead = false;
+Main.player[0].statLife = 0;
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
+    "A connected player at zero life keeps the payout queued before the death flag arrives.");
+Main.player[0].statLife = 100;
 int syncsBeforeDelivery = NetMessage.Sent;
 system.PostUpdateWorld();
 system.PostUpdateWorld();

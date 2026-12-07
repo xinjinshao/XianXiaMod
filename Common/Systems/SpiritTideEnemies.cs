@@ -31,7 +31,7 @@ public class SpiritTideEnemies : GlobalNPC
     public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.CanProgress
-            || !player.active || player.dead || SpiritTideSystem.LocationBlocker(player) != null
+            || !SpiritTideSystem.IsLiving(player) || SpiritTideSystem.LocationBlocker(player) != null
             || spawnRate <= 0 || maxSpawns <= 0)
             return;
 
@@ -43,7 +43,7 @@ public class SpiritTideEnemies : GlobalNPC
 
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || info.Player is not { active: true, dead: false }
+        if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.IsLiving(info.Player)
             || info.PlayerInTown || info.PlayerSafe || info.Water || info.Sky || info.SpawnTileY > Main.worldSurface
             || SpiritTideSystem.LocationBlocker(info.Player) != null || !SpiritTideSystem.CanProgress)
             return;
