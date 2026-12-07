@@ -52,11 +52,14 @@ public class ServerBiomePlayer : ModPlayer
             int top = Math.Max(0, center.Y - Main.buffScanAreaHeight / 2);
             int right = Math.Min(Main.maxTilesX, center.X - Main.buffScanAreaWidth / 2 + Main.buffScanAreaWidth);
             int bottom = Math.Min(Main.maxTilesY, center.Y - Main.buffScanAreaHeight / 2 + Main.buffScanAreaHeight);
+            var tiles = Main.tile;
             for (int x = left; x < right; x++)
                 for (int y = top; y < bottom; y++)
                 {
-                    Tile tile = Main.tile[x, y];
-                    if (tile.HasTile && tile.TileType < counts.Length) counts[tile.TileType]++;
+                    Tile tile = tiles[x, y];
+                    if (!tile.HasTile) continue;
+                    int type = tile.TileType;
+                    if (type < counts.Length) counts[type]++;
                 }
         }
         return tileType >= 0 && tileType < counts.Length ? counts[tileType] : 0;

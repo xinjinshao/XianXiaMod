@@ -116,6 +116,14 @@ foreach(var domain in domains){
  long allocated = GC.GetAllocatedBytesForCurrentThread() - beforeRescans;
  Check(allFresh && allocated == 0, $"Repeated forced scans observe tile changes and reuse the count buffer ({allocated} bytes allocated)");
  Game.tile[lastX, lastY] = lastTile;
+ Game.tile[10, 10] = new Tile { HasTile = true, TileType = ushort.MaxValue };
+ Game.tile[lastX, lastY] = new Tile { HasTile = false, TileType = lastTile.TileType };
+ mixedPlayer.Biome.InvalidateScan();
+ Check(mixedPlayer.Biome.Count(natural) + mixedPlayer.Biome.Count(domain.Tile.Type) == domain.Threshold - 2
+  && mixedPlayer.Biome.Count(ushort.MaxValue) == 0 && mixedPlayer.Biome.Count(-1) == 0,
+  "Scan ignores an unregistered active type and an empty cell retaining the constructed type");
+ Game.tile[10, 10] = new Tile { HasTile = true, TileType = (ushort)natural };
+ Game.tile[lastX, lastY] = lastTile;
  mixedPlayer.dead = true;
  mixedPlayer.Biome.UpdateDead();
  Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Dead server player cannot activate a constructed biome");
