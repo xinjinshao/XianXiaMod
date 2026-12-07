@@ -7,7 +7,8 @@ permissions:
   contents: read
 concurrency:
   group: native-checks-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Let the full matrix finish on main while keeping just the latest pending run.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   native-checks:
     runs-on: windows-latest
