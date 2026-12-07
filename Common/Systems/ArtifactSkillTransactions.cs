@@ -84,7 +84,7 @@ public static class ArtifactSkillTransactions
             bool cauldron = skill == ArtifactSkill.CauldronBloom;
             Projectile field = cauldron ? FindCauldron(player) : FindArray(player);
             if (field == null) return cauldron ? "Mods.XianXia.Skills.NeedCauldron" : "Mods.XianXia.Skills.NeedArray";
-            int radius = cauldron ? 200 : 160;
+            int radius = cauldron ? ArtifactSkillRules.CauldronBloomRadius : ArtifactSkillRules.ArrayPulseRadius;
             healTargets = new List<Player>();
             foreach (Player target in Main.ActivePlayers)
                 if (AuthoritativeHealing.CanReceive(target) && Finite(target.Center) && Friendly(player,target)

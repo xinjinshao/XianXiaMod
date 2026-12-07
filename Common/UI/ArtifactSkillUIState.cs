@@ -111,6 +111,11 @@ public class ArtifactSkillUIState : UIState
             ArtifactSkill.ThunderVolley => Text(route == DownedBossSystem.EndgameRoute.None ? "ThunderRequirement" : "ThunderDaoRequirement"),
             _ => Text(route == DownedBossSystem.EndgameRoute.None ? "WardRequirement" : "WardDaoRequirement")
         };
+        if (skill is ArtifactSkill.ArrayPulse or ArtifactSkill.CauldronBloom)
+        {
+            int radius = skill == ArtifactSkill.ArrayPulse ? ArtifactSkillRules.ArrayPulseRadius : ArtifactSkillRules.CauldronBloomRadius;
+            requirement += "\n" + Text("HealingFieldTargets", radius);
+        }
         string reason = ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer,skill);
         return (reason == null ? Text("CanRequest") : Language.GetTextValue(reason)) + "\n" + requirement + "\n" + Text("SkillNumbers", cost, ArtifactSkillRules.Cooldown(skill) / 60)
             + "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad));

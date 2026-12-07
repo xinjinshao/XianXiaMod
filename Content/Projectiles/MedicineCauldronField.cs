@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Projectiles;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.Projectiles;
 
@@ -25,7 +26,7 @@ public class MedicineCauldronField : ModProjectile
         && Projectile.ai[0] < 60f && Projectile.ai[0] == System.MathF.Truncate(Projectile.ai[0]);
     internal bool CanBloom(Player player) => player != null && Projectile.active && !invalidState && ValidClock
         && ReferenceEquals(global::XianXia.Common.Projectiles.FriendlyFieldOwner.Find(Projectile,300,ownerBinding),player)
-        && Vector2.DistanceSquared(player.Center,Projectile.Center) <= 200f * 200f;
+        && Vector2.DistanceSquared(player.Center,Projectile.Center) <= ArtifactSkillRules.CauldronBloomRadius * ArtifactSkillRules.CauldronBloomRadius;
     public override bool? CanDamage() => false;
     public override void AI()
     {

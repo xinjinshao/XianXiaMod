@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Projectiles;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.Projectiles;
 
@@ -24,7 +25,7 @@ public class GreenwoodArrayField : ModProjectile
     private Player LivingOwner => global::XianXia.Common.Projectiles.FriendlyFieldOwner.Find(Projectile, 300,ownerBinding);
     internal bool CanPulse(Player player) => Projectile.active && !invalidState
         && ReferenceEquals(LivingOwner, player) && player != null
-        && Vector2.DistanceSquared(player.Center, Projectile.Center) <= 160f * 160f;
+        && Vector2.DistanceSquared(player.Center, Projectile.Center) <= ArtifactSkillRules.ArrayPulseRadius * ArtifactSkillRules.ArrayPulseRadius;
     public override bool? CanDamage() => invalidState || LivingOwner == null ? false : null;
     public override void AI()
     {

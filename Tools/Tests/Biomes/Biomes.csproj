@@ -13,5 +13,6 @@
     <Compile Include="../../../Content/Projectiles/ThunderTalismanArray.cs" Link="ThunderTalismanArray.cs" />
     <Compile Include="../../../Content/Projectiles/MinorThunderboltProjectile.cs" Link="MinorThunderboltProjectile.cs" />
     <Compile Include="../../../Common/Systems/AmbientLightningSystem.cs" Link="AmbientLightningSystem.cs" />
+    <Compile Include="../../../Common/Systems/ArtifactSkillRules.cs" Link="ArtifactSkillRules.cs" />
   </ItemGroup>
 </Project>
