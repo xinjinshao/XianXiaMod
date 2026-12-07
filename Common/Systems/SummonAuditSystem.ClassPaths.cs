@@ -239,14 +239,17 @@ public partial class SummonAuditSystem
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
             var unarmoredMovingDamage = new int[ClassPathRealms.Length, 4];
             var lowEnergyOpeningCasts = new int[ClassPathRealms.Length, 4];
-            foreach (var (moving, armored, grouped, fullEnergy) in new[]
+            foreach (var (moving, armored, grouped, fullEnergy, fixedRolls) in new[]
             {
-                (false, false, false, false), (true, false, false, false), (true, true, false, false),
-                (false, false, true, false), (false, false, false, true)
+                (false, false, false, false, false), (true, false, false, false, false), (true, true, false, false, false),
+                (false, false, true, false, false), (false, false, false, true, false), (false, false, false, false, true)
             })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
+                if (fixedRolls && (stage != 0 || path != 0))
+                    continue;
+
                 Main.hardMode = stage >= 2;
                 NPC.downedPlantBoss = stage >= 3;
                 NPC.downedGolemBoss = stage >= 4;
@@ -323,6 +326,8 @@ public partial class SummonAuditSystem
                 int damagingUpdates = 0, updateDamage = 0;
                 List<(int Frame, int Damage, int CritChance, int LifeLost)> woodgrainDamage = stage == 0 && path == 0
                     && !moving && !grouped && !fullEnergy && !armored ? new() : null;
+                if (woodgrainDamage != null)
+                    woodgrainStrikes.Clear();
                 for (int frame = 0; frame < frames; frame++)
                 {
                     if (moving)
@@ -380,7 +385,15 @@ public partial class SummonAuditSystem
                             int critChance = woodgrainDamage != null ? shot.CritChance : 0;
                             tracedTarget = woodgrainDamage != null ? target : null;
                             tracedFrame = frame;
-                            shot.Update(shot.whoAmI);
+                            if (fixedRolls)
+                            {
+                                var ongoingRandom = Main.rand;
+                                Main.rand = new Terraria.Utilities.UnifiedRandom(1125 + frame);
+                                try { shot.Update(shot.whoAmI); }
+                                finally { Main.rand = ongoingRandom; }
+                            }
+                            else
+                                shot.Update(shot.whoAmI);
                             tracedTarget = null;
                             int damageThisUpdate = lifeBeforeUpdate - target.life;
                             if (damageThisUpdate > 0)
@@ -445,7 +458,7 @@ public partial class SummonAuditSystem
                         "woodgrain damage trace (frame/projectile damage/crit chance/life lost): " + string.Join(", ",
                             woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.CritChance}/{entry.LifeLost}")));
                     check(woodgrainStrikes.Count > 0 && woodgrainStrikes.Sum(hit => hit.Damage) == targetDamage,
-                        "woodgrain strike trace (frame/damage/crit): " + string.Join(", ",
+                        $"woodgrain strike trace (fixedRolls={fixedRolls}; frame/damage/crit): " + string.Join(", ",
                             woodgrainStrikes.Select(hit => $"{hit.Frame}/{hit.Damage}/{hit.Crit}")));
                 }
                 if (secondary != null)
