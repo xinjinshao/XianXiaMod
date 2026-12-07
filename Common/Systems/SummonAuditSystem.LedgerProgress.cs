@@ -656,22 +656,25 @@ public partial class SummonAuditSystem
         bool oldShowItemText = Main.showItemText;
         int oldRecipeCount = Main.numAvailableRecipes;
         int[] oldRecipes = (int[])Main.availableRecipe.Clone();
-        var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
-            Main.player[0] = actor;
             Main.mouseItem = new Item();
             Main.showItemText = false;
-            foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost) in new[]
+            int coreType = ModContent.ItemType<LowGradeSpiritCore>();
+            foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost, useCore) in new[]
             {
                 (CultivationStage.QiAwakening, ModContent.ItemType<EarthClayFurnace>(), 3, 3, ModContent.ItemType<QiCondensingPill>(),
-                    QiCondensingPill.GreenwoodRootCost, QiCondensingPill.SpiritStoneCost, 0),
+                    QiCondensingPill.GreenwoodRootCost, QiCondensingPill.SpiritStoneCost, 0, false),
                 (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), 2, 2, ModContent.ItemType<FoundationPill>(),
-                    FoundationPill.GreenwoodRootCost, FoundationPill.SpiritStoneCost, FoundationPill.FurnaceSlagCost)
+                    FoundationPill.GreenwoodRootCost, FoundationPill.SpiritStoneCost, FoundationPill.FurnaceSlagCost, false),
+                (CultivationStage.QiCondensation, ModContent.ItemType<AlchemyCauldron>(), 2, 2, ModContent.ItemType<FoundationPill>(),
+                    FoundationPill.GreenwoodRootCost, FoundationPill.CoreRecipeStoneCost, FoundationPill.FurnaceSlagCost, true)
             })
             {
+                var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
+                Main.player[0] = actor;
                 for (int dx = -5; dx <= 5; dx++)
                     for (int dy = -4; dy <= 2; dy++)
                         Main.tile[x + dx, y + dy].ClearEverything();
@@ -697,6 +700,8 @@ public partial class SummonAuditSystem
                 actor.inventory[11] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), stoneCost);
                 if (slagCost > 0)
                     actor.inventory[12] = new Item(ModContent.ItemType<FurnaceSlagIron>(), slagCost);
+                if (useCore)
+                    actor.inventory[13] = new Item(coreType);
                 Main.mouseItem = new Item(ItemID.StoneBlock);
                 Recipe.FindRecipes();
                 string clearCursor = ledger.GetLocalization("Guidance.ClearCursorAtAlchemyStation").Format(Lang.GetItemNameValue(station));
@@ -716,23 +721,25 @@ public partial class SummonAuditSystem
                 check(!RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(nearby)
                     && !SectLedger.GetPreparation(actor).Contains(ready),
                     "native one missing spirit stone removes both the recipe and the ready hint");
-                if (stage == CultivationStage.QiCondensation)
+                actor.inventory[11].stack = stoneCost;
+                if (useCore)
                 {
-                    actor.inventory[11].stack = FoundationPill.CoreRecipeStoneCost;
-                    actor.inventory[13] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
-                    check(RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(ready),
-                        "native Spirit Core alternative lists the Foundation Pill and independently qualifies for readiness");
                     actor.inventory[13].TurnToAir();
                     check(!RecipeIsListed() && !SectLedger.GetPreparation(actor).Contains(ready),
                         "native alternative stone count without a Spirit Core does not qualify for readiness");
+                    actor.inventory[13] = new Item(coreType);
+                    check(RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(ready)
+                        && Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                            .Single(recipe => recipe.createItem.type == pill).HasIngredient(coreType),
+                        "native Spirit Core identifies the only available Foundation Pill recipe at the lower stone cost");
                 }
-                actor.inventory[11].stack = stoneCost;
                 int pillSlot = CraftProgressionAuditItem(check, actor, pill);
                 string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill));
                 string crafted = SectLedger.GetPreparation(actor);
                 check(crafted.Contains(use) && !crafted.Contains(nearby)
-                    && actor.inventory.Skip(10).Take(3).All(item => item.IsAir),
-                    "native crafting consumes the displayed materials and switches the ledger to the crafted pill");
+                    && actor.inventory.Skip(10).Take(4).All(item => item.IsAir)
+                    && actor.inventory[pillSlot].GetGlobalItem<PillQualitySystem>().Crafted,
+                    "native crafting consumes the displayed materials and switches the ledger to the crafted pill: " + (useCore ? "Spirit Core" : "standard"));
                 Item craftedPill = actor.inventory[pillSlot];
                 actor.inventory[pillSlot] = new Item();
                 for (int dx = 0; dx < width; dx++)
