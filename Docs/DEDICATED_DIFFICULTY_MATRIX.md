@@ -19,4 +19,4 @@ python Tools/verify_registered_summons.py @audit
 python Tools/verify_registered_summons.py @audit --extra-mod "CalamityMod=$calamity" --extra-mod "CalamityModMusic=$music"
 ```
 
-此矩阵覆盖英语专服上的脚本化审计。完整通关、实机 Boss 战、奖励袋掉落、多客户端同步、主机模式和中英文图形界面仍待验收。旧原版旅途世界的载入已有独立验证记录。[项目待办与验收记录](PROJECT_REMAINING_TODO_2026-10-05.md)
+此矩阵覆盖英语专服上的脚本化审计。奖励袋的发放、解码、拾取和开袋用隔离玩家与模拟连接验证。完整通关、实机 Boss 战与奖励拾取、真实多客户端同步、主机模式和中英文图形界面仍待验收。旧原版旅途世界的载入已有独立验证记录。[项目待办与验收记录](PROJECT_REMAINING_TODO_2026-10-05.md)

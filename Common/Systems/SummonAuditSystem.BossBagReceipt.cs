@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using Terraria.Utilities;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -88,9 +89,33 @@ public partial class SummonAuditSystem
                 DownedBossSystem.DownedBosses.Remove(progression);
                 if (name == "SpiritVeinWyrm") DownedBossSystem.DownedSpiritVeinWyrm = false;
                 npc.target = 0;
-                int applied = npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
-                check(applied > 0 && !npc.active && DownedBossSystem.DownedBosses.Contains(progression),
+                NPC[] segments = Array.Empty<NPC>();
+                if (name is "SpiritVeinWyrm" or "ThunderMarshJiao")
+                {
+                    int body = mod.Find<ModNPC>(name + "Body").Type;
+                    int tail = mod.Find<ModNPC>(name + "Tail").Type;
+                    check(SegmentedWormAI.TrySpawnChain(npc, body, tail, 2),
+                        $"native bag receipt creates a worm chain: {name}/{gameMode}");
+                    segments = Main.npc.Where(segment => segment.active && segment.realLife == slot
+                        && (segment.type == body || segment.type == tail)).ToArray();
+                    check(segments.Length == 3, $"native bag receipt has all worm segments: {name}/{gameMode}");
+                    npc.life = 1;
+                    Main.player[0].ApplyDamageToNPC(segments.First(segment => segment.type == body), 100, 0f, 1, false, DamageClass.Generic);
+                }
+                else
+                {
+                    int applied = npc.StrikeNPC(new NPC.HitInfo { Damage = npc.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
+                    check(applied > 0, $"native direct lethal strike applies damage: {name}/{gameMode}");
+                }
+                check(!npc.active && DownedBossSystem.DownedBosses.Contains(progression),
                     $"native lethal boss strike triggers death and progression: {name}/{gameMode}");
+                foreach (NPC segment in segments)
+                {
+                    segment.NPCLoot();
+                    segment.ModNPC.AI();
+                }
+                if (segments.Length > 0)
+                    check(segments.All(segment => !segment.active), $"native worm segments clean up after the fatal hit: {name}/{gameMode}");
                 int reward = mod.Find<ModItem>(rewardName).Type;
                 int monument = mod.Find<ModItem>(name + "Monument").Type;
                 var deathDrops = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
@@ -109,6 +134,8 @@ public partial class SummonAuditSystem
                 }
                 check(directRewardCount == 0,
                     $"native expert or master boss death excludes the classic direct progression reward: {name}/{gameMode}");
+                check(!deathDrops.Any(item => item.type == bag),
+                    $"native expert or master boss death leaves no shared duplicate bag: {name}/{gameMode}");
                 check(!npc.playerInteraction[spectator] && packets[spectator].Length == 0,
                     $"native lethal boss strike does not give an instanced bag to the nearby spectator: {name}/{gameMode}");
                 npc.active = false;
