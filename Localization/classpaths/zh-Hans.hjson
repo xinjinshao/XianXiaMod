@@ -21,6 +21,7 @@
         Path3: "召唤"
         Recipe: "材料：{0}；制作站：{1}"
         Conditions: "制作条件：{0}"
+        MaterialDrop: "{0}的敌怪掉落来源：{1}"
         ByHand: "徒手"
         SpecialStation: "特殊制作站（可向向导查询）"
         Spirit: "新制物品当前每次灵耗：{0}（含角色倍率与传承；强化后以装备提示为准）"

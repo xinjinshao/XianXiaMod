@@ -80,13 +80,17 @@ public partial class SummonAuditSystem
     private static void AuditClassPathRecipeText(Action<bool, string> check, Player viewer)
     {
         var previousCulture = Language.ActiveCulture;
+        bool hardMode = Main.hardMode;
         try
         {
+            var materialSources = ModContent.GetInstance<MaterialDropSources>();
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
+                Main.hardMode = language == GameCulture.CultureName.English;
                 var culture = GameCulture.FromCultureName(language);
                 LanguageManager.Instance.SetLanguage(culture);
                 check(Language.ActiveCulture == culture, $"native Four Paths uses requested recipe culture: {language}");
+                int sourceHints = 0;
                 for (int stage = 0; stage < 6; stage++)
                 for (int path = 0; path < 4; path++)
                 {
@@ -95,6 +99,23 @@ public partial class SummonAuditSystem
                         .Where(recipe => !recipe.Disabled && recipe.createItem.type == candidate).ToArray();
                     string[] lines = ClassPathManual.Guidance(viewer, stage, path).ToArray();
                     check(recipes.Length > 0, $"native Four Paths candidate has a registered crafting source: {stage}/{path}");
+                    var materials = recipes.SelectMany(recipe => recipe.requiredItem.Where(ingredient => !ingredient.IsAir
+                        && !recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))))
+                        .Select(ingredient => ingredient.type).Distinct();
+                    var expectedHints = materials.Select(type => (Type: type, Sources: materialSources.ForItem(type)))
+                        .Where(entry => entry.Sources.Count > 0).Select(entry =>
+                        {
+                            var available = entry.Sources.Where(MaterialDropSources.IsUnlocked).ToArray();
+                            var preferred = (available.Length > 0 ? available : entry.Sources)
+                                .MinBy(source => (source.Tier, source.NpcType));
+                            return Language.GetTextValue("Mods.XianXia.ClassPaths.MaterialDrop", Lang.GetItemNameValue(entry.Type),
+                                materialSources.Description(preferred));
+                        }).ToArray();
+                    sourceHints += expectedHints.Length;
+                    string hintPrefix = Language.GetTextValue("Mods.XianXia.ClassPaths.MaterialDrop", "", "").Split(':', '：')[0];
+                    check(expectedHints.All(expected => lines.Count(line => line == expected) == 1)
+                        && lines.Count(line => line.Contains(hintPrefix, StringComparison.Ordinal)) == expectedHints.Length,
+                        $"native Four Paths shows one localized indexed drop per concrete ingredient, prioritizing available enemies: {stage}/{path}/{language}");
                     foreach (Recipe recipe in recipes)
                     {
                         var ingredients = recipe.requiredItem.Where(ingredient => !ingredient.IsAir).Select(ingredient => {
@@ -111,10 +132,12 @@ public partial class SummonAuditSystem
                             $"native Four Paths recipe shows each named ingredient with its own quantity and every crafting station: {stage}/{path}/{language}");
                     }
                 }
+                check(sourceHints > 0, $"native Four Paths verifies non-empty registered drop guidance: {language}");
             }
         }
         finally
         {
+            Main.hardMode = hardMode;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
     }

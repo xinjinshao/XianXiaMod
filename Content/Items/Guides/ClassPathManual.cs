@@ -62,6 +62,8 @@ public class ClassPathManual : ModItem
     {
         int type = Candidate(stage,path); if (type == 0) yield break;
         var item = new Item(type);
+        var explainedMaterials = new HashSet<int>();
+        var dropSources = ModContent.GetInstance<MaterialDropSources>();
         yield return Text("Header",Text("Stage" + stage),Text("Path" + path),Lang.GetItemNameValue(type));
         foreach (Recipe recipe in Main.recipe.Take(Recipe.numRecipes).Where(r => !r.Disabled && r.createItem.type == type)) {
             var ingredients = recipe.requiredItem.Where(i => !i.IsAir).Select(i => {
@@ -71,6 +73,15 @@ public class ClassPathManual : ModItem
             string stations = string.Join(", ",recipe.requiredTile.Select(StationName));
             yield return Text("Recipe",string.Join(", ",ingredients),stations.Length == 0 ? Text("ByHand") : stations);
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
+            foreach (Item ingredient in recipe.requiredItem)
+            {
+                if (ingredient.IsAir || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))
+                    || !explainedMaterials.Add(ingredient.type)) continue;
+                var source = dropSources.ForItem(ingredient.type).OrderByDescending(MaterialDropSources.IsUnlocked)
+                    .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
+                if (source.NpcType > 0)
+                    yield return Text("MaterialDrop", Lang.GetItemNameValue(ingredient.type), dropSources.Description(source));
+            }
         }
         if (item.ModItem is CultivationWeaponItem weapon)
             yield return Text("Spirit",player.GetModPlayer<XianXiaPlayer>().GetSpiritualEnergyCost(weapon.GetSpiritCost(player)));

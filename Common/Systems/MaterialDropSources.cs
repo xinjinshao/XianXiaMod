@@ -61,10 +61,13 @@ public class MaterialDropSources : ModSystem
     }
     public string Description(MaterialDropSource source)
     {
-        bool unlocked = EnemySpawnRules.Allows(source.Enemy,Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
+        bool unlocked = IsUnlocked(source);
         string biome = Mod.Find<ModBiome>(source.Biome).DisplayName.Value;
         return Language.GetTextValue("Mods.XianXia.MaterialSources.Source",Lang.GetNPCNameValue(source.NpcType),biome,
             Language.GetTextValue("Mods.XianXia.MaterialSources.Tier" + source.Tier),
             Language.GetTextValue("Mods.XianXia.MaterialSources." + (unlocked ? "Unlocked" : "Locked")));
     }
+
+    internal static bool IsUnlocked(MaterialDropSource source) =>
+        EnemySpawnRules.Allows(source.Enemy, Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
 }

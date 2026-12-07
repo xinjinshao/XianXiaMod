@@ -21,6 +21,7 @@
         Path3: "Summoning"
         Recipe: "Materials: {0}; station: {1}"
         Conditions: "Crafting conditions: {0}"
+        MaterialDrop: "Enemy drop for {0}: {1}"
         ByHand: "By hand"
         SpecialStation: "Special crafting station (ask the Guide)"
         Spirit: "Current energy per use for a newly crafted item: {0} (includes character modifiers and heritage; check upgraded equipment tooltips)"
