@@ -84,6 +84,7 @@ public partial class SummonAuditSystem
 
                     // A different vendor must pay the ordinary sale price, without purchase-session credit.
                     Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                    long selectedProceeds = 0;
                     foreach (var resaleProfile in profiles)
                     {
                         actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = resaleProfile.Adjustment };
@@ -93,7 +94,31 @@ public partial class SummonAuditSystem
                         long saleProceeds = adjustedValue <= 0 ? 0 : Math.Max(1, adjustedValue / 5);
                         check(saleProceeds > 0 && saleProceeds <= buying,
                             $"native class path manual resale proceeds do not exceed purchase: {seller.Item1}/{profile}/{recipientName}/{resaleProfile}/{wallet}; {saleProceeds}/{buying}");
+                        if (resaleProfile == profile)
+                            selectedProceeds = saleProceeds;
                     }
+
+                    actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = profile.Adjustment };
+                    actor.discountEquipped = actor.discountAvailable = profile.Discount;
+                    NPCShop recipientShop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                        .Single(candidate => candidate.FullName == $"XianXia/{recipientName}/{shopName}");
+                    var recipientRows = new List<Item>();
+                    recipientShop.FillShop(recipientRows, recipient);
+                    var recipientChest = new Chest();
+                    recipientRows.CopyTo(recipientChest.item, 0);
+                    NPCLoader.ModifyActiveShop(recipient, shopName, recipientChest.item);
+                    Main.instance.shop[1] = recipientChest;
+
+                    const int saleSlot = 0;
+                    actor.inventory[saleSlot] = Main.mouseItem;
+                    Main.mouseItem = new Item();
+                    long balanceBeforeSale = Coins(actor);
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                    check(actor.inventory[saleSlot].IsAir && Coins(actor) == balanceBeforeSale + selectedProceeds,
+                        $"native cross-vendor sale removes one manual and pays the quoted proceeds: {seller.Item1}/{recipientName}/{profile}/{wallet}");
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                    check(Coins(actor) == balanceBeforeSale + selectedProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
+                        $"native repeat sale of an empty slot adds no coins or world drops: {seller.Item1}/{recipientName}/{profile}/{wallet}");
                 }
             }
 
