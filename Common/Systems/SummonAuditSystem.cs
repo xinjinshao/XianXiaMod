@@ -1211,6 +1211,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditTrialBroadcastLoad(Check);
             AuditArrayLoad(Check);
             AuditWormLoad(Check);
+            AuditCompanionLoad(Check);
             AuditAmbientWarning(Check);
             AuditBossBagOpening(Check);
             AuditBossBagDistribution(Check);
