@@ -1208,6 +1208,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditNpcIdentities(Check);
             AuditHostileIdentities(Check);
             AuditTrialEpochs(Check);
+            AuditTrialBroadcastLoad(Check);
             AuditAmbientWarning(Check);
             AuditBossBagOpening(Check);
             AuditBossBagDistribution(Check);
