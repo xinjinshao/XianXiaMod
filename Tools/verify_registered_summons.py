@@ -82,7 +82,7 @@ def extra_mods(entries):
     return result
 
 
-def validate_scope(result, scope, *, expect_calamity=False):
+def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklist=False):
     if result.get("scope") != scope:
         raise RuntimeError(f"Audit scope mismatch: requested {scope}, received {result.get('scope')}")
 
@@ -92,6 +92,19 @@ def validate_scope(result, scope, *, expect_calamity=False):
     ) or (not expect_calamity and version is not None):
         expected = "Calamity loaded" if expect_calamity else "Calamity absent"
         raise RuntimeError(f"Audit environment mismatch for {scope}: expected {expected}, received {version!r}")
+
+
+    checklist_version = result.get("bossChecklistVersion")
+    registrations = result.get("bossChecklistRegistrations")
+    expected_registrations = 12 if expect_boss_checklist else 0
+    valid_version = (isinstance(checklist_version, str) and bool(checklist_version.strip())
+                     if expect_boss_checklist else checklist_version is None)
+    if ("bossChecklistVersion" not in result or not valid_version
+            or type(registrations) is not int or registrations != expected_registrations):
+        raise RuntimeError(
+            f"Boss Checklist environment mismatch for {scope}: expected {expected_registrations} registrations, "
+            f"received version {checklist_version!r} and {registrations!r} registrations"
+        )
 
 
 def generation_settings(size, seed):
@@ -292,7 +305,8 @@ def main():
             result = wait_for_report(process, report, root / "server.log", args.timeout,
                                      world_report=world_report,
                                      required_saves=(world, world.with_suffix(".twld")) if args.generate_world else ())
-            validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies)
+            validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
+                           expect_boss_checklist="BossChecklist" in dependencies)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
             if process.poll() is None:

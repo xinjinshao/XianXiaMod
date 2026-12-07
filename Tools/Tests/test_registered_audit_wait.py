@@ -296,7 +296,8 @@ class AuditWaitTests(unittest.TestCase):
         self.report = self.root / "report.json"
         self.output = self.root / "server.log"
         self.valid = {"schema": 1, "scope": "full", "passed": True, "checks": ["actual assertion"],
-                      "limitations": "fixture only", "calamityVersion": None}
+                      "limitations": "fixture only", "calamityVersion": None,
+                      "bossChecklistVersion": None, "bossChecklistRegistrations": 0}
 
     def test_generated_run_waits_for_both_reports(self):
         self.report.write_text(json.dumps(self.valid), encoding="utf-8")
@@ -352,6 +353,24 @@ class AuditWaitTests(unittest.TestCase):
                 with self.subTest(scope=scope, result=result, expect_calamity=expect_calamity):
                     with self.assertRaisesRegex(RuntimeError, "environment mismatch"):
                         runner.validate_scope(result, scope, expect_calamity=expect_calamity)
+
+    def test_boss_checklist_requires_presence_and_all_registrations(self):
+        for scope in ("full", "class-paths", "calamity-recipes"):
+            report = {**self.valid, "scope": scope}
+            loaded = {**report, "bossChecklistVersion": "2.2.4", "bossChecklistRegistrations": 12}
+            runner.validate_scope(report, scope)
+            runner.validate_scope(loaded, scope, expect_boss_checklist=True)
+            for candidate, expected in (
+                (report, True),
+                (loaded, False),
+                ({**loaded, "bossChecklistRegistrations": 11}, True),
+                ({**loaded, "bossChecklistVersion": ""}, True),
+                ({**report, "bossChecklistRegistrations": False}, False),
+                ({key: value for key, value in report.items() if key != "bossChecklistVersion"}, False),
+            ):
+                with self.subTest(scope=scope, candidate=candidate, expected=expected):
+                    with self.assertRaisesRegex(RuntimeError, "Boss Checklist environment mismatch"):
+                        runner.validate_scope(candidate, scope, expect_boss_checklist=expected)
 
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")
