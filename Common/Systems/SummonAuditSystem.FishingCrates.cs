@@ -352,6 +352,8 @@ public partial class SummonAuditSystem
         int previousMouseX = Main.mouseX, previousMouseY = Main.mouseY;
         int previousStackSplit = Main.stackSplit, previousRecipeCount = Main.numAvailableRecipes, previousFocusRecipe = Main.focusRecipe;
         bool previousMouseRight = Main.mouseRight, previousMouseRightRelease = Main.mouseRightRelease;
+        bool previousMouseLeft = Main.mouseLeft, previousMouseLeftRelease = Main.mouseLeftRelease;
+        int previousSelectedItem = actor.selectedItem;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
         Vector2 previousCenter = actor.Center;
         var crate = ModContent.GetInstance<TCrate>();
@@ -398,7 +400,10 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
             int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
-            actor.inventory[0] = new Item(rodType);
+            if (starterGear)
+                actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3);
+            else
+                actor.inventory[0] = new Item(rodType);
             actor.inventory[1] = new Item(baitType, 99);
             actor.armor[3] = starterGear ? new Item() : new Item(ItemID.HighTestFishingLine);
             actor.accFishingLine = false;
@@ -578,6 +583,9 @@ public partial class SummonAuditSystem
             Main.mouseY = previousMouseY;
             Main.mouseRight = previousMouseRight;
             Main.mouseRightRelease = previousMouseRightRelease;
+            Main.mouseLeft = previousMouseLeft;
+            Main.mouseLeftRelease = previousMouseLeftRelease;
+            actor.selectedItem = previousSelectedItem;
             Main.stackSplit = previousStackSplit;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
             Main.numAvailableRecipes = previousRecipeCount;
@@ -588,6 +596,37 @@ public partial class SummonAuditSystem
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
         }
+    }
+
+    private static int CraftStarterFishingPole(Action<bool, string> check, Player angler, int x, int y)
+    {
+        int pole = ItemID.WoodFishingPole;
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == pole);
+        var wood = recipe.requiredItem.Single();
+        angler.inventory[0] = new Item(ItemID.Wood, wood.stack);
+        Main.mouseItem = new Item();
+        Main.showItemText = false;
+        angler.AdjTiles();
+        Recipe.FindRecipes();
+        check(!angler.adjTile[TileID.WorkBenches] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+            "native wooden fishing pole recipe needs a nearby Work Bench even with exact wood");
+        for (int dx = 0; dx < 2; dx++)
+        {
+            var ground = Main.tile[x + dx, y + 1];
+            ground.HasTile = true;
+            ground.TileType = TileID.Stone;
+        }
+        WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+        angler.AdjTiles();
+        check(angler.adjTile[TileID.WorkBenches], "native placed Work Bench supplies adjacency for the starter pole");
+        int rodSlot = CraftProgressionAuditItem(check, angler, pole);
+        check(rodSlot == 0 && angler.inventory[rodSlot].type == pole
+            && angler.inventory.Take(58).All(item => item.type != ItemID.Wood),
+            "native starter pole consumes its exact wood and enters the fishing hotbar");
+        WorldGen.KillTile(x, y, noItem: true);
+        for (int dx = 0; dx < 2; dx++) Main.tile[x + dx, y + 1].ClearEverything();
+        angler.AdjTiles();
+        return rodSlot;
     }
 
     private static void AuditFishedTalisman(Action<bool, string> check, Player angler, Item[] rewards, int x, int y)
