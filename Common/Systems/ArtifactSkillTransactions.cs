@@ -87,7 +87,7 @@ public static class ArtifactSkillTransactions
             int radius = cauldron ? 200 : 160;
             healTargets = new List<Player>();
             foreach (Player target in Main.ActivePlayers)
-                if (!target.dead && target.statLife > 0 && target.statLife < target.statLifeMax2 && Finite(target.Center) && Friendly(player,target)
+                if (AuthoritativeHealing.CanReceive(target) && Finite(target.Center) && Friendly(player,target)
                     && Vector2.DistanceSquared(target.Center,field.Center) <= radius * radius) healTargets.Add(target);
             if (healTargets.Count == 0) return "Mods.XianXia.Skills.NoHealing";
         }

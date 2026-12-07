@@ -1518,12 +1518,27 @@ foreach(int invalidPulse in Enumerable.Range(0,8)) {
  Skill(ArtifactSkill.ArrayPulse);
  Check(casterPulse.State.spiritualEnergy==100&&casterPulse.State.activeSkillCooldown==0&&casterPulse.statLife==50,"Pulse refuses expired damaged distant or cancelled field before cost and healing");
 }
-foreach(int invalidPatient in new[]{0,1,2}) {
+foreach(int invalidPatient in new[]{0,1,2,3,4}) {
  SetupSkill("GreenwoodArrayPlate");var casterPulse=Game.player[0];casterPulse.statLife=100;Game.projectile[0]=CreatePulseField(casterPulse);
  foreach(var person in Game.player)if(person!=null)person.statLife=person.statLifeMax2;
  var patientPulse=new Terraria.Player{whoAmI=1,active=true,statLife=50,statLifeMax2=100};Game.player[1]=patientPulse;
- if(invalidPatient==0)patientPulse.statLife=0;else patientPulse.Center=new(invalidPatient==1?float.NaN:float.PositiveInfinity,0);
+ switch (invalidPatient) {
+  case 0: patientPulse.statLife=0; break;
+  case 1: patientPulse.Center=new(float.NaN,0); break;
+  case 2: patientPulse.Center=new(float.PositiveInfinity,0); break;
+  case 3: patientPulse.whoAmI=0; break;
+  case 4: casterPulse.hostile=patientPulse.hostile=true; casterPulse.team=1; patientPulse.team=2; break;
+ }
+ Check(ArtifactSkillTransactions.UnavailableReason(casterPulse,ArtifactSkill.ArrayPulse)=="Mods.XianXia.Skills.NoHealing",
+  "Pulse readiness and payment both reject invalid or hostile patients");
  Skill(ArtifactSkill.ArrayPulse);Check(casterPulse.State.spiritualEnergy==100&&casterPulse.State.activeSkillCooldown==0,"Only invalid healing candidates cannot cause a paid pulse");
+ if(invalidPatient==4) {
+  casterPulse.State.skillRequestCooldown=0;
+  patientPulse.team=casterPulse.team;
+  Skill(ArtifactSkill.ArrayPulse);
+  Check(patientPulse.statLife==70&&casterPulse.State.spiritualEnergy==82&&casterPulse.State.activeSkillCooldown>0,
+   "An injured ally on the caster's PvP team receives the pulse and incurs the normal cost");
+ }
 }
 SetupSkill("GreenwoodArrayPlate");Game.player[0].statLife=50;Game.projectile[0]=CreatePulseField(Game.player[0]);Game.projectile[0].Center=Game.player[0].Center+new Microsoft.Xna.Framework.Vector2(160,0);Skill(ArtifactSkill.ArrayPulse);Check(Game.player[0].statLife==70&&Game.player[0].State.spiritualEnergy==82,"Actual healthy field allows pulse at exact 160 pixel boundary");
 foreach(int thunderMode in new[]{0,1,2}) {
