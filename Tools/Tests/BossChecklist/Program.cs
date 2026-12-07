@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Terraria.ModLoader;
 using Terraria.Localization;
+using Terraria.ModLoader.IO;
 using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string text){count++;if(!ok)throw new Exception(text);}
 string repo=args[0];var system=new BossChecklistIntegrationSystem();
@@ -44,7 +45,33 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   var names = ((List<int>)data["collectibles"]).Select(ModContent.Name);
   var expectedNames = entry.Extra.Length == 0 ? new[] { entry.Boss + "Monument" } : new[] { entry.Boss + "Monument", entry.Extra };
   Check(names.SequenceEqual(expectedNames), "Checklist entry contains precisely the matching monument and collectible reward");
-  var downed=(Func<bool>)call[4];DownedBossSystem.DownedBosses.Clear();Check(!downed(),"Fresh world downed callback false");DownedBossSystem.DownedBosses.Add(entry.Id);Check(downed(),"Live world changes reflected without re-registering");DownedBossSystem.DownedBosses.Clear();Check(!downed(),"World reset reflected without stale snapshot");
+  var downed = (Func<bool>)call[4];
+  var progress = new DownedBossSystem();
+  progress.ClearWorld();
+  Check(!downed(), "Fresh world downed callback false");
+  DownedBossSystem.MarkDowned(entry.Id);
+  Check(downed(), "Authoritative kill is reflected without re-registering");
+  var originalWorld = new TagCompound();
+  progress.SaveWorldData(originalWorld);
+
+  using var network = new MemoryStream();
+  using var writer = new BinaryWriter(network);
+  progress.NetSend(writer);
+  writer.Flush();
+  network.Position = 0;
+
+  progress.ClearWorld();
+  Check(!downed(), "World reset clears the previous world's status");
+  progress.LoadWorldData(originalWorld);
+  Check(downed(), "Returning to the saved world restores its status");
+  progress.LoadWorldData(new TagCompound());
+  Check(!downed(), "Loading a fresh world replaces the previous world's status");
+
+  using var reader = new BinaryReader(network);
+  progress.NetReceive(reader);
+  Check(downed(), "Client callback observes synchronized world progress");
+  Check(ModLoader.Checklist.Calls.Count == 12, "World transitions do not register new entries");
+  progress.ClearWorld();
   string npcSource=File.ReadAllText(Path.Combine(repo,"Content/NPCs/Bosses",entry.Boss+".cs"));Check(npcSource.Contains("MarkDowned(\""+entry.Id+"\")"),"Callback ID matches authoritative production OnKill");
   if (entry.Extra.Length > 0)
   {
