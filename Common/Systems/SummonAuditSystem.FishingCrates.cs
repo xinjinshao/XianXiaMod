@@ -513,6 +513,13 @@ public partial class SummonAuditSystem
                 $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
             int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
             check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
+            if (starterGear)
+            {
+                var ledger = ModContent.GetInstance<SectLedger>();
+                check(SectLedger.GetPreparation(actor).Contains(ledger.GetLocalization("Guidance.TalismanOpenCarriedCrate")
+                    .Format(Lang.GetItemNameValue(crateType))),
+                    "native ledger recognizes the actual landed crate before the starter angler opens it");
+            }
             var existingItems = Main.item.Where(item => item.active).ToHashSet();
             Item[] Rewards() => Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
             Main.mouseItem = new Item();

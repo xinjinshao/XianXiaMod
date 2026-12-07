@@ -18,6 +18,7 @@ Mods: {
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
 					TalismanNeedsWorkbench: "你已备齐{1}的材料。请前往{0}制作。"
 					TalismanFishingSource: "在{1}的水中钓鱼，有机会获得{0}，开匣可得这两种材料。旧世界也可使用人工生态。"
+					TalismanOpenCarriedCrate: "打开背包中的{0}，即可获得制作第一张引气符所需的材料。"
 					TalismanFishingPole: "没有钓竿时，可在{1}用木材制作{0}。"
 					TalismanFishingBait: "没有鱼饵时，可向{1}购买{0}（基础价格为{3}银币），捕捉{2}作鱼饵。"
 					TalismanFishingCatchBait: "使用背包中的{0}捕捉{1}作鱼饵。"

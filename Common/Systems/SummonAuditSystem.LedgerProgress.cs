@@ -569,6 +569,17 @@ public partial class SummonAuditSystem
         beginner.inventory[58] = beginner.inventory[56];
         beginner.inventory[56] = new Item();
         check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a bug net on the cursor");
+        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+        string open = ledger.GetLocalization("Guidance.TalismanOpenCarriedCrate").Format(Lang.GetItemNameValue(crate));
+        beginner.inventory[58] = new Item(crate);
+        check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a crate on the cursor");
+        Item carriedCrate = new Item(crate);
+        beginner.inventory[55] = carriedCrate;
+        string crateReady = SectLedger.GetPreparation(beginner);
+        check(crateReady.Contains(Materials(0, 0) + "\n" + open) && !open.Contains("Mods.XianXia.")
+            && !crateReady.Contains(fishing) && !crateReady.Contains(pole) && !crateReady.Contains(bait)
+            && !crateReady.Contains(construction) && beginner.inventory[55] == carriedCrate && carriedCrate.stack == 1,
+            "native ledger directs players with a carried crate to open it without consuming or acquiring another");
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);
         beginner.inventory[1] = new Item(gel, 5);
@@ -581,7 +592,8 @@ public partial class SummonAuditSystem
         string needsWorkbench = ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(workbench, talismanName);
         string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(workbench, talismanName);
         check(ready.Contains(Materials(3, 2)) && ready.Contains(needsWorkbench) && !ready.Contains(readyAtWorkbench)
-            && !ready.Contains(fishing) && !ready.Contains(pole) && !ready.Contains(bait) && !ready.Contains(construction),
+            && !ready.Contains(fishing) && !ready.Contains(pole) && !ready.Contains(bait) && !ready.Contains(construction)
+            && !ready.Contains(open),
             "native beginner ledger directs a fully stocked player without a Work Bench to the station");
         beginner.adjTile[TileID.WorkBenches] = true;
         string atWorkbench = SectLedger.GetPreparation(beginner);

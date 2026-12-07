@@ -133,8 +133,13 @@ public class SectLedger : ModItem
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
         }
 
+        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+        string crateName = Lang.GetItemNameValue(crate);
+        if (CarriedCount(player, crate, 1) > 0)
+            return materials + "\n" + Guidance("TalismanOpenCarriedCrate").Format(crateName);
+
         string fishing = Guidance("TalismanFishingSource").Format(
-            Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
+            crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
             fishing += "\n" + Guidance("TalismanFishingPole").Format(
