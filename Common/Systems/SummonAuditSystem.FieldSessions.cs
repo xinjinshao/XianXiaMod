@@ -75,6 +75,15 @@ public partial class SummonAuditSystem
             var clock = typeof(Main).GetField("_gameUpdateCount", System.Reflection.BindingFlags.Static
                 | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!;
             uint previousTick = Main.GameUpdateCount;
+            var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+            bool[] broadcast = NetMessage.buffer.Take(outputs.Length).Select(buffer => buffer.broadcast).ToArray();
+            bool HealsMatch(params byte[] recipients) => outputs.All(output =>
+            {
+                var packets = output.Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.SpiritHeal).ToArray();
+                return packets.Length == recipients.Length
+                    && packets.All(packet => packet.Length == 6 && BitConverter.ToInt16(packet, 4) == 1)
+                    && packets.Select(packet => packet[3]).SequenceEqual(recipients);
+            });
             void PulseAt(uint frame)
             {
                 clock.SetValue(null, frame);
@@ -84,6 +93,11 @@ public partial class SummonAuditSystem
             try
             {
                 Main.player[1] = neighbor;
+                for (int peer = 0; peer < outputs.Length; peer++)
+                {
+                    Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = outputs[peer], State = 10, IsActive = true };
+                    NetMessage.buffer[peer].broadcast = true;
+                }
                 PulseAt(uint.MaxValue - uint.MaxValue % 60);
                 check(rollover.statLife == 51 && recovery.spiritualEnergy == 1,
                     "native overlapping Greenwood fields grant only one recovery before rollover");
@@ -111,9 +125,30 @@ public partial class SummonAuditSystem
                 neighborField.ModProjectile.AI();
                 check(neighbor.statLife == 52 && neighborRecovery.spiritualEnergy == 2,
                     "native Greenwood field can recover on the same pulse after its owner enters");
+                check(HealsMatch(0, 1, 0, 1),
+                    "native Greenwood recovery broadcasts each actual heal once to both peers for the correct owner");
+
+                foreach (var output in outputs) output.Sent.Clear();
+                rollover.statLife = rollover.statLifeMax2;
+                neighbor.statLife = neighbor.statLifeMax2 - 1;
+                neighborRecovery.spiritualEnergy = neighborRecovery.maxSpiritualEnergy;
+                PulseAt(120);
+                neighborField.ModProjectile.AI();
+                check(rollover.statLife == rollover.statLifeMax2 && recovery.spiritualEnergy == 3
+                    && neighbor.statLife == neighbor.statLifeMax2 && neighborRecovery.spiritualEnergy == neighborRecovery.maxSpiritualEnergy
+                    && HealsMatch(1), "native Greenwood recovery applies each missing resource independently and broadcasts only the real heal");
+                foreach (var output in outputs) output.Sent.Clear();
+                recovery.spiritualEnergy = recovery.maxSpiritualEnergy;
+                PulseAt(180);
+                neighborField.ModProjectile.AI();
+                check(rollover.statLife == rollover.statLifeMax2 && neighbor.statLife == neighbor.statLifeMax2
+                    && recovery.spiritualEnergy == recovery.maxSpiritualEnergy && neighborRecovery.spiritualEnergy == neighborRecovery.maxSpiritualEnergy
+                    && HealsMatch(), "native full-life full-energy Greenwood pulse stays capped and sends no heal packet");
             }
             finally
             {
+                for (int peer = 0; peer < broadcast.Length; peer++)
+                    NetMessage.buffer[peer].broadcast = broadcast[peer];
                 Main.player[1] = previousNeighbor;
                 clock.SetValue(null, previousTick);
             }
