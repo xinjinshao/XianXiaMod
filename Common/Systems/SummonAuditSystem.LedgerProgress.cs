@@ -261,6 +261,18 @@ public partial class SummonAuditSystem
                     check(source.Contains(Lang.GetItemNameValue(crate)) && !source.Contains("{") && !source.Contains("Mods.XianXia."),
                         "native bilingual early breakthrough source shows the registered fishing crate name");
                 }
+                int gardenBlock = ModContent.ItemType<GreenwoodBiomeBlock>();
+                int vineSpirit = ModContent.NPCType<Content.NPCs.Enemies.HerbGardenVineSpirit>();
+                string condensationSource = CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation);
+                check(condensationSource.Contains(Lang.GetItemNameValue(gardenBlock))
+                    && condensationSource.Contains(Lang.GetNPCNameValue(vineSpirit))
+                    && condensationSource.Contains(Content.Biomes.GreenwoodHerbGardenBiome.RequiredTiles.ToString()),
+                    "native bilingual condensation guide names the constructed garden block, threshold and root-dropping enemy");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == gardenBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.Count == 0
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.DirtBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed garden can be crafted at a work bench before obtaining a Greenwood Root");
                 string scrollSource = CultivationStatusText.BreakthroughSource(CultivationStage.NascentSoul);
                 check(scrollSource.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore))
                     && scrollSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SectTrialToken>()))

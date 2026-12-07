@@ -30,7 +30,16 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
   Check(!string.IsNullOrWhiteSpace(source)&&!source.Contains("{0}")&&!source.Contains("{1}")&&!source.Contains("{2}"),"Every breakthrough source formats real bilingual text without placeholders");
  }
  Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiAwakening",3,2,Language.NpcPrefix+"SpiritVeinFishingCrate"),"Awakening source formats shared recipe quantities and crate name");
- Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensation",3,5,Language.NpcPrefix+"GreenwoodFishingCrate"),"Condensation source formats shared recipe quantities and crate name");
+ string condensation = CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation);
+ string gardenBlock = Language.NpcPrefix + "GreenwoodBiomeBlock";
+ string gardenEnemy = Language.NpcPrefix + "HerbGardenVineSpirit";
+ Check(condensation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensation",
+    3, 5, Language.NpcPrefix + "GreenwoodFishingCrate", gardenBlock, 120, gardenEnemy),
+    "Condensation source formats shared recipe quantities, localized crate, construction block and enemy");
+ Check(condensation.Contains(gardenBlock) && condensation.Contains(gardenEnemy)
+    && condensation.Contains(culture == "zh-Hans" ? "至少120块" : "at least 120")
+    && !CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening).Contains(gardenBlock),
+    "Artificial Greenwood Garden alternative appears at condensation with the activation threshold");
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
  Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
   Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm",

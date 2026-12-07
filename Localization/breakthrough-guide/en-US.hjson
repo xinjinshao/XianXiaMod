@@ -4,7 +4,7 @@
       "BreakthroughGuide": {
         "Sources": {
           "QiAwakening": "Qi-Drawing Talisman: craft at a Work Bench with {0} Low-Grade Spirit Stones and {1} Spirit Gel. Hunt spirit-vein enemies or fish for a {2} in the Shallow Spirit Veins.",
-          "QiCondensation": "Qi-Condensing Pill: craft at an Earth Clay Furnace with {0} Greenwood Roots and {1} Low-Grade Spirit Stones. Keep the mouse cursor empty when crafting. Gather roots or fish for a {2} in the Greenwood Herb Garden.",
+          "QiCondensation": "Qi-Condensing Pill: craft at an Earth Clay Furnace with {0} Greenwood Roots and {1} Low-Grade Spirit Stones. Keep the mouse cursor empty when crafting. In the Greenwood Herb Garden, gather roots, defeat {5}, or fish for a {2}. If your world has no garden, craft {3} at a Work Bench and place at least {4} nearby.",
           "Foundation": "Foundation Pill: at an Alchemy Cauldron, use {0} Greenwood Roots and {1} Furnace Slag Iron with either {2} Low-Grade Spirit Stones or {3} stones and 1 {4}. The {5} drops the core in Classic, and its treasure bag contains it in Expert and Master. Keep the mouse cursor empty when crafting. For roots or slag, fish for a {6} in the Greenwood Herb Garden or a {7} in the Sunken Furnace Vein, respectively.",
           "GoldenCore": "Star Eclipse Crystal: mine natural crystal blocks in the Star Abyss Rift or hunt {1} there in Hardmode. Also dropped by {0}, or found in its treasure bag in Expert and Master.",
           "NascentSoul": "Old Heaven Dao Scroll: buy it from {0}, or claim the commission reward after defeating {1}. {0} can move in once any player reaches {2} or carries a {3}.",
