@@ -27,7 +27,7 @@ def fixture():
 class EconomyAuditTests(unittest.TestCase):
     def test_mixed_prices_detect_profit_hidden_in_same_price_checks(self):
         data = fixture()
-        data.update(engineVersion="test", modVersion="test")
+        data.update(engineVersion="test", modVersion="test", shimmer=[])
         data["recipes"][0]["decraft"] = {"disabled": False, "conditions": [],
             "customReturns": [{"id": 1, "quantity": 3}]}
         for scenario in data["prices"][1:]:
@@ -57,7 +57,7 @@ class EconomyAuditTests(unittest.TestCase):
 
     def test_decraft_gate_uses_whole_batch_cost_and_refund(self):
         data = fixture()
-        data.update(engineVersion="test", modVersion="test")
+        data.update(engineVersion="test", modVersion="test", shimmer=[])
         recipe = data["recipes"][0]
         recipe.update(quantity=2, decraft={"disabled": False, "conditions": ["MoonLord"],
             "customReturns": [{"id": 1, "quantity": 6}]})
@@ -200,6 +200,35 @@ class EconomyAuditTests(unittest.TestCase):
             data["shimmer"] = edges
             with self.assertRaisesRegex(ValueError, "shimmer mapping"):
                 audit.analyze(data)
+
+    def test_direct_shimmer_requires_metadata_and_detects_cross_price_profit(self):
+        data = fixture()
+        data.update(engineVersion="test", modVersion="test",
+                    shimmer=[{"input": 1, "output": 3}, {"input": 3, "output": 1}])
+        data["recipes"][0]["decraft"] = {"disabled": True, "conditions": [], "customReturns": None}
+        for scenario in data["prices"]:
+            scenario["items"][1]["selling"] = 0
+        data["prices"][0]["items"][2]["selling"] = 51
+        data["prices"][2]["items"][0].update(buying=50, selling=10)
+
+        result = audit.analyze(data)
+        self.assertEqual(len(result["shimmer_sales"]), 9)
+        self.assertEqual([s["name"] for s in result["shimmer_sales"] if s["candidates"]],
+                         ["happy_discount -> neutral"])
+        self.assertIn("候选 XianXia/Material → Terraria/Substitute", audit.report(data, result))
+        with tempfile.TemporaryDirectory() as directory:
+            snapshot = Path(directory) / "economy.json"
+            def execute():
+                snapshot.write_text(json.dumps(data), encoding="utf-8")
+                return subprocess.run([sys.executable, spec.origin, str(snapshot), "--check"],
+                                      capture_output=True, text=True)
+            self.assertEqual(execute().returncode, 1)
+            data["prices"][0]["items"][2]["selling"] = 50
+            self.assertEqual(execute().returncode, 0)
+            del data["shimmer"]
+            missing = execute()
+            self.assertEqual(missing.returncode, 1)
+            self.assertIn("No direct shimmer metadata", missing.stdout)
 
     def test_decraft_reports_default_and_custom_returns_and_conditions(self):
         data = fixture()

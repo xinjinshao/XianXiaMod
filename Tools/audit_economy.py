@@ -132,13 +132,23 @@ def analyze(snapshot: dict) -> dict:
             raise ValueError("Shop-seeded cost-reducing recipe cycle; manual review required")
         scenarios.append({"name": scenario["name"], "costs": costs, "prices": prices,
             "candidates": sale_candidates(mod_items, costs, prices, routes), "excluded": excluded, "routes": routes})
+    shimmer_sales = None if shimmer is None else []
     mixed_sales = []
     for acquisition in scenarios:
         for resale in scenarios:
+            pair = f"{acquisition['name']} -> {resale['name']}"
+            if shimmer_sales is not None:
+                costs, prices = acquisition["costs"], resale["prices"]
+                shimmer_sales.append({"name": pair, "candidates": [
+                    {"source": items[edge["input"]]["name"], "target": items[edge["output"]]["name"],
+                     "cost": costs[edge["input"]], "sell": prices[edge["output"]]["selling"]}
+                    for edge in shimmer
+                    if edge["input"] in costs and prices[edge["output"]]["selling"] > costs[edge["input"]]
+                ]})
             if acquisition is resale:
                 continue
             mixed_sales.append({
-                "name": f"{acquisition['name']} -> {resale['name']}",
+                "name": pair,
                 "candidates": sale_candidates(mod_items, acquisition["costs"], resale["prices"], acquisition["routes"]),
                 "decraft_candidates": [] if decraft is None else decraft_sale_candidates(
                     decraft, {"costs": acquisition["costs"], "prices": resale["prices"]}, items),
@@ -153,7 +163,7 @@ def analyze(snapshot: dict) -> dict:
         usage[key] = {"consumers": sorted(consumers), "recipes": producers, "shops": stocked}
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
         "mod_shops": mod_shops, "scenarios": scenarios, "mixed_sales": mixed_sales,
-        "usage": usage, "shimmer": shimmer, "decraft": decraft,
+        "usage": usage, "shimmer": shimmer, "shimmer_sales": shimmer_sales, "decraft": decraft,
         "decraft_scenarios": None if decraft is None else [
             {"name": scenario["name"], "candidates": decraft_sale_candidates(decraft, scenario, items)}
             for scenario in scenarios]}
@@ -222,7 +232,15 @@ def report(snapshot: dict, result: dict) -> str:
             source = result["items"][edge["input"]]["name"]
             target = result["items"][edge["output"]]["name"]
             lines.append(f"| {source} | {target} |")
-    lines.append("此表记录直接映射。运行时解锁和特殊转换仍待核对。")
+    if result["shimmer_sales"] is not None:
+        lines += ["", "按一次一对一登记转换比较购入成本与目标卖价。运行时解锁和特殊转换仍待核对。", "",
+                  "| 买价 → 卖价 | 正收益候选 |", "| --- | ---: |"]
+        for scenario in result["shimmer_sales"]:
+            lines.append(f"| {scenario['name']} | {len(scenario['candidates'])} |")
+        for scenario in result["shimmer_sales"]:
+            for candidate in scenario["candidates"]:
+                lines.append(f"\n{scenario['name']} 候选 {candidate['source']} → {candidate['target']}，"
+                             f"成本 {float(candidate['cost']):.2f} 铜，卖价 {candidate['sell']} 铜。")
     lines += ["", "## 配方微光拆解注册", ""]
     if result["decraft"] is None:
         lines.append("此快照未导出配方拆解注册。")
@@ -267,8 +285,16 @@ def main() -> int:
         for candidate in scenario["candidates"] + scenario["decraft_candidates"]:
             route = candidate.get("route") or f"decraft recipe {candidate['recipe']}"
             print(f"  {candidate['name']}: cost {float(candidate['cost']):.2f}, sell {candidate['sell']}, {route}")
-    return int(args.check and (result["decraft_scenarios"] is None or any(
-        scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"]) or any(
+    if result["shimmer_sales"] is None:
+        print("No direct shimmer metadata: direct transformation sales could not be checked.")
+    else:
+        for scenario in result["shimmer_sales"]:
+            print(f"{scenario['name']}: {len(scenario['candidates'])} potential positive direct shimmer sales")
+            for candidate in scenario["candidates"]:
+                print(f"  {candidate['source']} -> {candidate['target']}: "
+                      f"cost {float(candidate['cost']):.2f}, sell {candidate['sell']}")
+    return int(args.check and (result["decraft_scenarios"] is None or result["shimmer_sales"] is None or any(
+        scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"] + result["shimmer_sales"]) or any(
         scenario["candidates"] or scenario["decraft_candidates"] for scenario in result["mixed_sales"])))
 
 
