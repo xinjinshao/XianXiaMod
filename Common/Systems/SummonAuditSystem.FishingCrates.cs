@@ -1,9 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -610,8 +612,7 @@ public partial class SummonAuditSystem
         Item[] previousItems = (Item[])Main.item.Clone();
         int[] previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         int CountBait() => angler.inventory.Where(item => item.type == ItemID.Worm).Sum(item => item.stack);
-        angler.inventory[2] = new Item(ItemID.BugNet);
-        Item net = angler.inventory[2];
+        Item net = BuyStarterBugNet(check, angler, slot);
         try
         {
             for (int i = 0; i < Main.item.Length; i++)
@@ -649,6 +650,77 @@ public partial class SummonAuditSystem
             Main.npc[slot] = previousNpc;
             previousItems.CopyTo(Main.item, 0);
             previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+        }
+    }
+
+    private static Item BuyStarterBugNet(Action<bool, string> check, Player angler, int npcSlot)
+    {
+        NPC previousNpc = Main.npc[npcSlot];
+        int previousShop = Main.npcShop, previousOldShop = Main.oldNPCShop, previousSplit = Main.stackSplit;
+        int previousTalk = angler.talkNPC;
+        bool previousLeft = Main.mouseLeft, previousRelease = Main.mouseLeftRelease;
+        var previousShopping = angler.currentShoppingSettings;
+        var previousShops = Main.instance.shop;
+        var previousSellback = Main.shopSellbackHelper;
+        Item previousMouse = Main.mouseItem;
+        Item previousCoins = angler.inventory[50];
+        try
+        {
+            var merchant = new NPC { whoAmI = npcSlot };
+            merchant.SetDefaults(NPCID.Merchant);
+            merchant.active = true;
+            merchant.Center = angler.Center;
+            Main.npc[npcSlot] = merchant;
+            angler.SetTalkNPC(npcSlot, false);
+            angler.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1 };
+            Main.instance.shop = new Chest[100];
+            Main.shopSellbackHelper = new ItemShopSellbackHelper();
+            Main.SetNPCShopIndex(1);
+            var shop = NPCShopDatabase.AllShops.OfType<NPCShop>().Single(entry => entry.NpcType == NPCID.Merchant);
+            var rows = new List<Item>();
+            shop.FillShop(rows, merchant);
+            var chest = new Chest();
+            rows.CopyTo(chest.item, 0);
+            NPCLoader.ModifyActiveShop(merchant, "Shop", chest.item);
+            Main.instance.shop[1] = chest;
+            int index = Array.FindIndex(chest.item, item => item?.type == ItemID.BugNet);
+            check(index >= 0, "native vanilla Merchant shop offers the starter bug net");
+            angler.GetItemExpectedPrice(chest.item[index], out _, out long price);
+            check(price == 25 * 100, "native Merchant starter bug net costs 25 silver at neutral prices");
+
+            void Purchase()
+            {
+                Main.mouseItem = new Item();
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Main.stackSplit = 0;
+                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ShopItem, index);
+            }
+
+            angler.inventory[50] = new Item(ItemID.CopperCoin, (int)price - 1);
+            Purchase();
+            check(Main.mouseItem.IsAir && angler.inventory[50].stack == price - 1,
+                "native Merchant refuses a starter wallet one copper short");
+            angler.inventory[50] = new Item(ItemID.SilverCoin, (int)price / 100);
+            Purchase();
+            check(Main.mouseItem.type == ItemID.BugNet && Main.mouseItem.stack == 1 && angler.inventory[50].IsAir,
+                "native Merchant delivers one bug net and deducts the exact price");
+            angler.inventory[2] = Main.mouseItem;
+            return angler.inventory[2];
+        }
+        finally
+        {
+            angler.inventory[50] = previousCoins;
+            angler.currentShoppingSettings = previousShopping;
+            angler.SetTalkNPC(previousTalk, false);
+            Main.npc[npcSlot] = previousNpc;
+            Main.instance.shop = previousShops;
+            Main.shopSellbackHelper = previousSellback;
+            Main.SetNPCShopIndex(previousShop);
+            Main.oldNPCShop = previousOldShop;
+            Main.stackSplit = previousSplit;
+            Main.mouseItem = previousMouse;
+            Main.mouseLeft = previousLeft;
+            Main.mouseLeftRelease = previousRelease;
         }
     }
 
