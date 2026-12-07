@@ -31,7 +31,8 @@ public partial class SummonAuditSystem
                 var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = new BinaryReader(new MemoryStream(payload)) };
                 try { buffer.GetData(0, payload.Length, out int kind); check(kind == MessageID.AddPlayerBuff, "official owner decoder accepts native enemy debuff packet"); }
                 finally { buffer.reader.Dispose(); }
-                check(receiver.HasBuff(buff) && receiver.buffTime[receiver.FindBuffIndex(buff)] == duration, "official owner receives exact native enemy debuff duration");
+                check(receiver.HasBuff(buff) && receiver.buffTime[receiver.FindBuffIndex(buff)] == ExpectedLocalBuffDuration(buff, duration),
+                    "official owner receives native enemy debuff with the world's local duration multiplier");
             } finally { Main.player[0] = authority; Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Netplay.Connection = oldConnection; }
         }
         try {

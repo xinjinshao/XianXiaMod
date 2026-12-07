@@ -11,6 +11,11 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    // The local player applies the engine's difficulty multiplier to eligible debuffs.
+    private static int ExpectedLocalBuffDuration(int buff, int duration) =>
+        Main.expertMode && BuffID.Sets.LongerExpertDebuff[buff]
+            ? (int)(duration * Main.GameModeInfo.DebuffTimeMultiplier) : duration;
+
     private static void AuditFailureBuffs(Action<bool, string> check)
     {
         Player oldPlayer = Main.player[0]; var oldClients = (RemoteClient[])Netplay.Clients.Clone();
@@ -50,7 +55,8 @@ public partial class SummonAuditSystem
                         try { buffer.GetData(0, payload.Length, out int kind); check(kind == MessageID.AddPlayerBuff, "official owner decoder accepts failure penalty packet"); }
                         finally { buffer.reader.Dispose(); }
                     }
-                    check(receiver.HasBuff(BuffID.Weak) && receiver.buffTime[receiver.FindBuffIndex(BuffID.Weak)] == 10800
+                    int expectedWeakness = ExpectedLocalBuffDuration(BuffID.Weak, 10800);
+                    check(receiver.HasBuff(BuffID.Weak) && receiver.buffTime[receiver.FindBuffIndex(BuffID.Weak)] == expectedWeakness
                         && receiver.HasBuff(disorder) == (variant != 2)
                         && (variant == 2 || receiver.buffTime[receiver.FindBuffIndex(disorder)] == (variant == 1 ? 900 : 120)),
                         "official owner receives exact failure penalties and retains pre-existing longer buff");
