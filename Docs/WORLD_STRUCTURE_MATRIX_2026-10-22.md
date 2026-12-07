@@ -77,3 +77,9 @@ python Tools/verify_saved_world_audit.py --verify-structures --require-heaven-co
 | `for the worthy` | `GoodWorld` | 1 / 1 | 10 箱，60 枚下品灵石 | `summons-39dc443b41b14620918d31f5d3f960af` |
 
 两组保存重载一致，同样通过五类生态物件框格与支撑核验，各通过 1,674 项职业专项。五条通路均通过角色尺寸碰撞扫掠。本轮未测特殊种子的实际游玩、主线通关或 Boss 战平衡。
+
+## 第 1330 轮｜蜂巢种子与人工召唤生态
+
+在本机 tModLoader 2026.10.3.1 使用第 1328 轮构建生成小型 `not the bees` 世界。读取 `.wld` v279，确认种子、普通难度和 `NotTheBeesWorld` 标记。五类生态物件共 14 个，均完整且有支撑。登记结构仅出现一处青木药圃，9 个地下金箱共 55 枚下品灵石。保存重载检查及 1,674 项职业专项通过（`summons-b6f50b0a11a84bc7832620e79660a4da`）。
+
+同一存档副本另通过 128,942 项完整专服检查（`summons-9a55cb5d33c748878050dcc96c4ae983`）。其中人工宗门遗迹和人工坠天宫均满足原生召唤场地判定。实际采集、建造与通关仍待验收。
