@@ -43,7 +43,12 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
  Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
   Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm",
-  Language.NpcPrefix+"GreenwoodFishingCrate",Language.NpcPrefix+"FurnaceFishingCrate"),"Foundation source formats both recipes and both crate sources");
+  Language.NpcPrefix+"GreenwoodFishingCrate",Language.NpcPrefix+"FurnaceFishingCrate",
+  Language.NpcPrefix+"FurnaceBiomeBlock",120,Language.NpcPrefix+"FurnaceAshGolem"),"Foundation source formats both recipes, both crate sources and the artificial furnace route");
+ Check(foundation.Contains(culture == "zh-Hans" ? "至少120块" : "at least 120")
+    && foundation.Contains(Language.NpcPrefix + "FurnaceAshGolem")
+    && !condensation.Contains(Language.NpcPrefix + "FurnaceBiomeBlock"),
+    "Artificial furnace route appears at foundation and names its material source");
  foreach(var entry in new[]{(CultivationStage.GoldenCore,new[]{"AbyssalStarWomb","StarEclipsedCultivator"}),(CultivationStage.NascentSoul,new[]{"ArchiveScrollSpirit"}),
   (CultivationStage.SpiritSevering,new[]{"HeavenTabletGuardian","BrokenHeavenInspector","CelestialPuppet"}),
   (CultivationStage.Tribulation,new[]{"MoonboneCultivator"}),(CultivationStage.DaoSevering,new[]{"MoonboneImmortal","OldHeavenDaoCore","ArchivedImmortalSoul"})}) {

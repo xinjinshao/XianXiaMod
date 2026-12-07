@@ -283,6 +283,16 @@ public partial class SummonAuditSystem
                     && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))
                     && foundationSource.Contains("10") && foundationSource.Contains("6") && !foundationSource.Contains("{"),
                     "native bilingual foundation source identifies both recipe costs and the boss supplying the core");
+                int furnaceBlock = ModContent.ItemType<FurnaceBiomeBlock>();
+                check(foundationSource.Contains(Lang.GetItemNameValue(furnaceBlock))
+                    && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.FurnaceAshGolem>()))
+                    && foundationSource.Contains(Content.Biomes.SunkenFurnaceVeinBiome.RequiredTiles.ToString()),
+                    "native bilingual foundation guide names the constructed vein block, threshold and slag-dropping enemy");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == furnaceBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.Count == 0
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.AshBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed furnace can be crafted before obtaining Furnace Slag Iron");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {
