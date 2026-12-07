@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using MonoMod.RuntimeDetour;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
 using Terraria;
@@ -17,6 +18,8 @@ using XianXia.Content.Items.Armor;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
+    private delegate int StrikeOriginal(NPC target, NPC.HitInfo hit, bool fromNet, bool noPlayerInteraction);
+    private delegate int StrikeObserver(StrikeOriginal orig, NPC target, NPC.HitInfo hit, bool fromNet, bool noPlayerInteraction);
     private static readonly CultivationStage[] ClassPathRealms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
             CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
             CultivationStage.Tribulation };
@@ -211,6 +214,17 @@ public partial class SummonAuditSystem
             tiles[col, row] = AuditTileSnapshot.Capture(Main.tile[x + col, y + row]);
         Main.netMode = NetmodeID.SinglePlayer;
         Main.myPlayer = 0;
+        NPC tracedTarget = null;
+        var woodgrainStrikes = new List<(int Frame, int Damage, bool Crit)>();
+        int tracedFrame = 0;
+        int RecordStrike(StrikeOriginal orig, NPC target, NPC.HitInfo hit, bool fromNet, bool noPlayerInteraction)
+        {
+            if (ReferenceEquals(target, tracedTarget))
+                woodgrainStrikes.Add((tracedFrame, hit.Damage, hit.Crit));
+            return orig(target, hit, fromNet, noPlayerInteraction);
+        }
+        using var strikeHook = new Hook(typeof(NPC).GetMethod(nameof(NPC.StrikeNPC),
+            new[] { typeof(NPC.HitInfo), typeof(bool), typeof(bool) }), (StrikeObserver)RecordStrike);
         try
         {
             for (int col = 0; col < fixtureWidth; col++)
@@ -363,7 +377,10 @@ public partial class SummonAuditSystem
                         {
                             int lifeBeforeUpdate = target.life;
                             int projectileDamage = shot.damage;
+                            tracedTarget = woodgrainDamage != null ? target : null;
+                            tracedFrame = frame;
                             shot.Update(shot.whoAmI);
+                            tracedTarget = null;
                             int damageThisUpdate = lifeBeforeUpdate - target.life;
                             if (damageThisUpdate > 0)
                             {
@@ -422,9 +439,14 @@ public partial class SummonAuditSystem
                 check(target.active && targetDamage > 0 && damagingUpdates > 0 && updateDamage <= targetDamage,
                     FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}"));
                 if (woodgrainDamage != null)
+                {
                     check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
                         "woodgrain damage trace (frame/projectile damage/life lost): " + string.Join(", ",
                             woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.LifeLost}")));
+                    check(woodgrainStrikes.Count > 0 && woodgrainStrikes.Sum(hit => hit.Damage) == targetDamage,
+                        "woodgrain strike trace (frame/damage/crit): " + string.Join(", ",
+                            woodgrainStrikes.Select(hit => $"{hit.Frame}/{hit.Damage}/{hit.Crit}")));
+                }
                 if (secondary != null)
                 {
                     int secondaryDamage = secondary.lifeMax - secondary.life;
