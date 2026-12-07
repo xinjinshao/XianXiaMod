@@ -210,6 +210,13 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   && !start.Contains("{") && !advance.Contains("{"),"Both languages render the wave announcement parameters.");
  string dawn = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.DawnEnded",2,5,18);
  Check(dawn.Contains("2") && dawn.Contains("5/18") && !dawn.Contains("{"),"Both languages render interrupted wave progress.");
+ foreach (string key in new[] { "RewardDelivered", "RewardDeliveredAtSpawn" })
+ {
+  string delivery = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide." + key, 212, 97);
+  bool namesSpawn = delivery.Contains(culture == "en-US" ? "world spawn" : "世界出生点");
+  Check(delivery.Contains("212") && delivery.Contains("97") && !delivery.Contains("{")
+   && namesSpawn == (key == "RewardDeliveredAtSpawn"), "Both languages render the actual payout tile and identify spawn recovery specifically");
+ }
  Terraria.Localization.Language.Text["Mods.XianXia.Items.SpiritTidePearl.DisplayName"]=mod.GetProperty("Items").GetProperty("SpiritTidePearl").GetProperty("DisplayName").GetString();
  using var realms=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","cultivation-status",culture+".hjson")));
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();
@@ -306,8 +313,9 @@ var paid = new TagCompound();
 system.SaveWorldData(paid);
 Check(Item.Drops.SequenceEqual(new[] { (4, 1), (5, 20), (6, 5), (7, 2) }) && !paid.GetBool("spiritTideRewardPending"),
     "Four reusable slots deliver all four stacks once and clear the persisted payout");
-Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardDelivered",
-    "Successful deferred delivery announces exactly once after reload");
+Check(ChatHelper.Messages == pendingMessages + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardDelivered"
+    && ChatHelper.LastArgs.SequenceEqual(new object[] { pending.GetInt("spiritTideRewardX") / 16, pending.GetInt("spiritTideRewardY") / 16 }),
+    "Successful deferred delivery announces its saved tile location exactly once after reload");
 Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "After delivery world snapshots return to the original idle encoding");
 Check(NetMessage.Sent == syncsBeforeDelivery + 1, "Deferred delivery broadcasts the cleared world state exactly once");
 Main.dayTime = false;
@@ -342,4 +350,9 @@ foreach (var location in new[] { (X: (object)null, Y: (object)16), (X: (object)1
 }
 system.LoadWorldData(new TagCompound { ["spiritTideRewardX"] = "bad" });
 Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "Coordinates alone do not create a payout");
+system.LoadWorldData(new TagCompound { ["spiritTideRewardPending"] = true });
+system.PostUpdateWorld();
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.RewardDeliveredAtSpawn"
+    && ChatHelper.LastArgs.SequenceEqual(new object[] { Main.spawnTileX, Main.spawnTileY - 2 }),
+    "Recovered payout announces world spawn and its actual tile coordinates");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");

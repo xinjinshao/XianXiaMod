@@ -111,6 +111,11 @@ public class SpiritTideSystem : ModSystem
             && x >= 0 && x < Main.maxTilesX * 16 && y >= 0 && y < Main.maxTilesY * 16)
             return new Rectangle(x, y, 16, 16);
 
+        return SpawnRewardPosition();
+    }
+
+    private static Rectangle SpawnRewardPosition()
+    {
         int spawnX = Math.Clamp(Main.spawnTileX, 0, Main.maxTilesX - 1);
         int spawnY = Math.Clamp(Main.spawnTileY - 2, 0, Main.maxTilesY - 1);
         return new Rectangle(spawnX * 16, spawnY * 16, 16, 16);
@@ -148,11 +153,12 @@ public class SpiritTideSystem : ModSystem
     public override void PostUpdateWorld()
     {
         if(Main.netMode==NetmodeID.MultiplayerClient)return;
-        if (pendingReward.HasValue && (rewardRetryTimer == 0 || --rewardRetryTimer == 0) && HasLivingPlayer())
+        if (pendingReward is Rectangle reward && (rewardRetryTimer == 0 || --rewardRetryTimer == 0) && HasLivingPlayer())
         {
             if (DeliverRewards(new EntitySource_Misc("SpiritTideCompletion")))
             {
-                Announce("RewardDelivered");
+                Announce(reward == SpawnRewardPosition() ? "RewardDeliveredAtSpawn" : "RewardDelivered",
+                    reward.X / 16, reward.Y / 16);
                 Sync();
             }
             else rewardRetryTimer = RewardRetryTicks;
