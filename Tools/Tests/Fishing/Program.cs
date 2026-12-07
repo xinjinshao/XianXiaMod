@@ -39,7 +39,10 @@ Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
 foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDefaults();var loot=new ItemLoot();entry.Crate.ModifyItemLoot(loot);
  Check(ItemID.Sets.IsFishingCrate[entry.Crate.Type]&&ItemID.Sets.IsFishingCrateHardmode[entry.Crate.Type]==(entry.Crate.ProgressionTier>0),"Native crate registration");
  Check(entry.Crate.Item.ResearchUnlockCount==10&&entry.Crate.Item.consumable&&entry.Crate.Item.maxStack==Item.CommonMaxStack,"Native item opening metadata");
- Check(loot.Rules.Count==2&&loot.Rules[0]==new Terraria.GameContent.ItemDropRules.Rule(ModContent.ItemType<LowGradeSpiritStone>(),1,4,8)&&loot.Rules[1]==new Terraria.GameContent.ItemDropRules.Rule(entry.Material,1,2,4),"Exact two native loot rules, no boss-only rewards");
+ Check(loot.Rules.Count==2
+  && (loot.Rules[0] with { Condition = null }) == new Terraria.GameContent.ItemDropRules.Rule(ModContent.ItemType<LowGradeSpiritStone>(),1,4,8)
+  && (loot.Rules[1] with { Condition = null }) == new Terraria.GameContent.ItemDropRules.Rule(entry.Material,1,2,4),
+  "Exact two native loot rules, no boss-only rewards");
 }
 hook.Player.Biomes.Clear();Check(Catch(normal)==ItemID.WoodenCrate,"Outside ecology preserves vanilla catch");
 foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);Check(Catch(normal)==ModContent.ItemType<MoonboneFishingCrate>(),"Highest unlocked overlapping biome wins");
@@ -125,6 +128,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    var loot = new ItemLoot();
    entry.Crate.ModifyItemLoot(loot);
    var stones = loot.Rules[0]; var material = loot.Rules[1];
+   Check(loot.Rules.All(rule => rule.Condition.CanDrop(default) == (expected == "Ready")
+    && rule.Condition.CanShowItemDropInUI()
+    && rule.Condition.GetConditionDescription() == lines[2].Text),
+    "Both registered loot rules recheck the world gate and document it even when locked");
    Check(lines[1].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
      Lang.GetItemNameValue(stones.Item), stones.Min, stones.Max, Lang.GetItemNameValue(material.Item), material.Min, material.Max),
      "Bilingual crate contents match the actual loot rules even when the world gate is locked");

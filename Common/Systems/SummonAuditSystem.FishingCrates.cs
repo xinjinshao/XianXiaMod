@@ -45,6 +45,12 @@ public partial class SummonAuditSystem
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
                     bool expected=(spec.Item2==0||Main.hardMode)&&(spec.Item2<2||NPC.downedPlantBoss)&&(spec.Item2<3||NPC.downedGolemBoss)&&(spec.Item2<4||NPC.downedMoonlord);
                     check(variants.All(i => ItemLoader.CanRightClick(i)==expected),"native right-click gate rechecks current world progression for original clone and saved crate: "+spec.Item1+"/"+flags);
+                    if (!expected)
+                    {
+                        actor.OpenFishingCrate(type);
+                        check(!Main.item.Any(item => item.active && !existing.Contains(item)),
+                            $"native direct opening emits no loot for locked {spec.Item1}/{flags}");
+                    }
                 }
                 Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
                 for(int sample=0;sample<8;sample++) {

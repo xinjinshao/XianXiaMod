@@ -10,7 +10,15 @@ public static class Main {public static bool hardMode;public static RandomStub r
 public class Item {public const int CommonMaxStack=9999;public int ResearchUnlockCount,width,height,maxStack,value,rare;public bool consumable;public static int buyPrice(int silver)=>silver*100;}
 }
 namespace Terraria.ID {public static class ItemID {public const int WoodenCrate=2334,GoldenCrate=2336,GoldenCrateHard=3981,Count=4000;public static class Sets {public static bool[] IsFishingCrate=new bool[5000],IsFishingCrateHardmode=new bool[5000];}}public static class ItemRarityID {public const int Green=2,LightRed=4;}}
-namespace Terraria.GameContent.ItemDropRules {public record Rule(int Item,int Denominator,int Min,int Max);public static class ItemDropRule {public static Rule Common(int item,int chance=1,int min=1,int max=1)=>new(item,chance,min,max);}}
+namespace Terraria.GameContent.ItemDropRules {
+ public struct DropAttemptInfo {}
+ public interface IItemDropRuleCondition {bool CanDrop(DropAttemptInfo info);bool CanShowItemDropInUI();string GetConditionDescription();}
+ public record Rule(int Item,int Denominator,int Min,int Max,IItemDropRuleCondition Condition=null);
+ public static class ItemDropRule {
+  public static Rule Common(int item,int chance=1,int min=1,int max=1)=>new(item,chance,min,max);
+  public static Rule ByCondition(IItemDropRuleCondition condition,int item,int chance=1,int min=1,int max=1)=>new(item,chance,min,max,condition);
+ }
+}
 namespace Terraria.ModLoader {
 public class ModPlayer {public Terraria.Player Player=new();public virtual void CatchFish(Terraria.DataStructures.FishingAttempt a,ref int item,ref int npc,ref Terraria.AdvancedPopupRequest sonar,ref Microsoft.Xna.Framework.Vector2 pos){}}
 public class TooltipLine {public string Text; public TooltipLine(object mod,string name,string text){Text=text;}}

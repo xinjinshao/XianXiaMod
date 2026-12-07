@@ -1,6 +1,7 @@
 using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 using XianXia.Content.Items.Materials;
@@ -64,7 +65,18 @@ public abstract class CultivationFishingCrate : ModItem
 
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
-        itemLoot.Add(ItemDropRule.Common(ModContent.ItemType<LowGradeSpiritStone>(), 1, StoneMin, StoneMax));
-        itemLoot.Add(ItemDropRule.Common(MaterialType, 1, MaterialMin, MaterialMax));
+        // Direct engine and modded opening paths can resolve loot without the inventory hook.
+        var opening = new WorldOpeningCondition(this);
+        itemLoot.Add(ItemDropRule.ByCondition(opening, ModContent.ItemType<LowGradeSpiritStone>(), 1, StoneMin, StoneMax));
+        itemLoot.Add(ItemDropRule.ByCondition(opening, MaterialType, 1, MaterialMin, MaterialMax));
+    }
+
+    private sealed class WorldOpeningCondition(CultivationFishingCrate crate) : IItemDropRuleCondition
+    {
+        public bool CanDrop(DropAttemptInfo info) => crate.CanRightClick();
+        public bool CanShowItemDropInUI() => true;
+        public string GetConditionDescription() => crate.ProgressionTier is >= 0 and <= 4
+            ? Language.GetTextValue($"Mods.XianXia.FishingGuide.CrateRequirements{crate.ProgressionTier}")
+            : Language.GetTextValue("Mods.XianXia.FishingGuide.Unavailable");
     }
 }
