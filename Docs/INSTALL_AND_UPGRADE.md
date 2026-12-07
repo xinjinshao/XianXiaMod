@@ -4,7 +4,7 @@
 
 ## 安装开发包
 
-1. 登录 GitHub，在 [Native checks](https://github.com/xinjinshao/XianXiaMod/actions/workflows/native-checks.yml) 打开 `main` 分支最近一次成功的运行。在 Artifacts 下载 `XianXia-development-<运行编号>-<尝试次数>`，解压后用其中的 `XianXia.tmod`。开发包保留 14 天。没有可下载的开发包时，可按下文在本机构建。
+1. 登录 GitHub，在工作流页面打开 `main` 分支最近一次成功的运行。在 Artifacts 下载 `XianXia-development-<运行编号>-<尝试次数>`，解压后在 `run-*/save/Mods/` 找到 `XianXia.tmod`。开发包保留 14 天。没有可下载的开发包时，可按下文在本机构建。[Native checks](https://github.com/xinjinshao/XianXiaMod/actions/workflows/native-checks.yml)
 2. 在tModLoader的模组管理界面打开模组目录，退出游戏后将XianXia.tmod放入该目录，重新启动并启用XianXia Mod；已有同名包时只保留一份。不要把整个源码或官方引擎归档当作模组安装。
 3. 主机和所有客户端使用同一份XianXia包与相同引擎版本。首次尝试使用新角色/新世界，随后在备份后测试已有角色和世界。
 4. 不需要安装Calamity。Boss Checklist可选；已有注册/加载检查，Boss Log页面仍需客户端验收。加载 Calamity 后可在困难模式炼丹炉将三种精华分别兑换灵石。灾厄主线进度与整体平衡仍待验收。
