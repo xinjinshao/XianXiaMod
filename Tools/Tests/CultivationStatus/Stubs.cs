@@ -8,6 +8,8 @@ namespace Terraria.Localization {
   public static string GetTextValue(string key,params object[] args){if(key.StartsWith("Mods.XianXia.NPCs.")||key.StartsWith("Mods.XianXia.Items."))return NpcPrefix+key.Split('.')[3];var value=key.StartsWith("Mods.XianXia.BreakthroughGuide.")?GuideRoot:Root;foreach(var part in key.Split('.'))value=value.GetProperty(part);return string.Format(value.GetString(),args);}
  }
 }
+namespace Terraria.ID { public static class ItemID { public const int StoneBlock=3, FallenStar=75, WorkBench=36; } }
+namespace Terraria { public static class Lang { public static string GetItemNameValue(int type) => Localization.Language.NpcPrefix + type; } }
 
 namespace XianXia.Content.Items.Consumables {public class QiDrawingTalisman{public const int SpiritStoneCost=3,SpiritGelCost=2;}}
 

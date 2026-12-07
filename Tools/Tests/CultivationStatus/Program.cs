@@ -115,7 +115,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string earlyCrate = Language.NpcPrefix + "SpiritVeinFishingCrate";
  string construction = CultivationStatusText.ArtificialSpiritVeinHint();
  Check(discovery == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek", earlyCrate) + " " + construction
-  && construction == Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein", 40, 40, Language.NpcPrefix + "SpiritVeinBiomeBlock")
+  && construction == Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein", 40, 40, Language.NpcPrefix + "SpiritVeinBiomeBlock",
+      Language.NpcPrefix + Terraria.ID.ItemID.StoneBlock, Language.NpcPrefix + Terraria.ID.ItemID.FallenStar, Language.NpcPrefix + Terraria.ID.ItemID.WorkBench)
+  && construction.Contains(Language.NpcPrefix + Terraria.ID.ItemID.StoneBlock + " ×40")
+  && construction.Contains(Language.NpcPrefix + Terraria.ID.ItemID.FallenStar + " ×1")
+  && construction.Contains(Language.NpcPrefix + Terraria.ID.ItemID.WorkBench)
   && discovery.Contains(culture == "zh-Hans" ? "至少40块" : "at least 40"),"Undiscovered novice sees the registered block and current recipe and threshold quantities");
  Check(discovery.Contains(earlyCrate) && discovery.Contains(culture == "zh-Hans" ? "钓取" : "fish for")
   && !discovery.Contains("{2}"),"Both discovery languages name the fishing crate and how to obtain it.");

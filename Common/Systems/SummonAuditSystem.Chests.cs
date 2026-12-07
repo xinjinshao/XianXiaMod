@@ -101,7 +101,9 @@ public partial class SummonAuditSystem
                     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
                         Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()))
                         + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
-                            40, 40, Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Construction.SpiritVeinBiomeBlock>()));
+                            40, 40, Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Construction.SpiritVeinBiomeBlock>()),
+                            Lang.GetItemNameValue(ItemID.StoneBlock), Lang.GetItemNameValue(ItemID.FallenStar),
+                            Lang.GetItemNameValue(ItemID.WorkBench));
                 check(summary.EndsWith(expectedHint) && state.CaptureSnapshot() == after,
                     "native starter status follows replicated discovery state and remains read-only");
                 check(after == (before with { Discovered = authority, Revision = before.Revision + (authority ? 1u : 0u) }),

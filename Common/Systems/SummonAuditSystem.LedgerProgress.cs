@@ -541,8 +541,15 @@ public partial class SummonAuditSystem
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
             ModContent.GetInstance<global::XianXia.Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
         string empty = SectLedger.GetPreparation(beginner);
+        int artificialBlock = ModContent.ItemType<SpiritVeinBiomeBlock>();
+        Recipe artificialRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == artificialBlock);
+        Item stoneInput = artificialRecipe.requiredItem.Single(item => item.type == ItemID.StoneBlock);
+        Item starInput = artificialRecipe.requiredItem.Single(item => item.type == ItemID.FallenStar);
         string construction = Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
-            40, 40, Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinBiomeBlock>()));
+            artificialRecipe.createItem.stack, 40, Lang.GetItemNameValue(artificialBlock),
+            Lang.GetItemNameValue(stoneInput.type), Lang.GetItemNameValue(starInput.type), Lang.GetItemNameValue(ItemID.WorkBench));
+        check(stoneInput.stack == artificialRecipe.createItem.stack && starInput.stack == 1
+            && artificialRecipe.HasTile(TileID.WorkBenches), "native artificial vein hint matches the registered recipe inputs and station");
         check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && empty.Contains(construction) && !fishing.Contains("Mods.XianXia."),
             "native beginner ledger shows the localized fishing and artificial habitat routes when materials are missing");
         string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(

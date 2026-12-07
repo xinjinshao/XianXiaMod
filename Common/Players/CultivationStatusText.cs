@@ -1,4 +1,6 @@
 using System;
+using Terraria;
+using Terraria.ID;
 using Terraria.Localization;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Construction;
@@ -36,7 +38,9 @@ public static class CultivationStatusText
 
     internal static string ArtificialSpiritVeinHint() =>
         Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
-            SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinBiomeBlock"));
+            SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinBiomeBlock"),
+            Lang.GetItemNameValue(ItemID.StoneBlock), Lang.GetItemNameValue(ItemID.FallenStar),
+            Lang.GetItemNameValue(ItemID.WorkBench));
 
     internal static string ActiveTrialText(XianXiaPlayer player)
     {
