@@ -50,9 +50,12 @@ public partial class SummonAuditSystem
                     DownedBossSystem.DownedSpiritVeinWyrm=scenario.Boss&&rule.Boss=="spirit_vein_wyrm";reputation.SetValue(null,scenario.Rep);
                     var npc=new NPC();npc.SetDefaults(mod.Find<ModNPC>(rule.Seller).Type);
                     NPCShop shop=NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s=>s.FullName=="XianXia/"+rule.Seller+"/Shop");
+                    var sellerRules = rules.Where(entry => entry.Seller == rule.Seller)
+                        .ToDictionary(entry => mod.Find<ModItem>(entry.Item).Type);
                     Item[] ViewShop(int peer)
                     {
                         Main.myPlayer = peer;
+                        var stage = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().cultivationStage;
                         var filled = new List<Item>();
                         shop.FillShop(filled, npc);
                         Item[] stock = Enumerable.Range(0, 40).Select(_ => new Item()).ToArray();
@@ -64,9 +67,16 @@ public partial class SummonAuditSystem
                         for (int index = 0; index < stock.Length; index++)
                         {
                             Item offer = stock[index];
+                            var registered = registeredOffers[index];
+                            bool hiddenByGate = sellerRules.TryGetValue(registered.Type, out var gate)
+                                && (stage < gate.Stage || scenario.Rep < gate.Reputation
+                                    || (gate.Boss != null && !DownedBossSystem.DownedBosses.Contains(gate.Boss)));
+                            bool visible = offer != null && !offer.IsAir;
+                            check(visible == (registered.Type != ItemID.None && !hiddenByGate),
+                                $"native active shop filters only gated offers: {rule.Seller}/{scenario.Name}/{peer}/{index}/{registered.Type}");
                             if (offer == null || offer.IsAir)
                                 continue;
-                            check(registeredOffers[index] == (offer.type, (int?)offer.value, offer.shopCustomPrice,
+                            check(registered == (offer.type, (int?)offer.value, offer.shopCustomPrice,
                                 (int?)offer.shopSpecialCurrency, (int?)offer.stack),
                                 $"native active shop preserves registered offer type, value, currency and quantity: {rule.Seller}/{scenario.Name}/{peer}/{index}");
                         }
