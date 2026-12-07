@@ -126,7 +126,7 @@ class AuditWaitTests(unittest.TestCase):
             save = Path(temporary)
             config = save / "ModConfigs" / "XianXia_XianXiaConfig.json"
             for enabled in (False, True):
-                runner.set_mod_world_generation(save, enabled)
+                runner.set_mod_config(save, EnableWorldGeneration=enabled)
                 self.assertEqual(json.loads(config.read_text(encoding="utf-8")),
                                  {"EnableWorldGeneration": enabled})
 
@@ -371,6 +371,25 @@ class AuditWaitTests(unittest.TestCase):
                 with self.subTest(scope=scope, candidate=candidate, expected=expected):
                     with self.assertRaisesRegex(RuntimeError, "Boss Checklist environment mismatch"):
                         runner.validate_scope(candidate, scope, expect_boss_checklist=expected)
+
+    def test_disabled_hooks_require_loaded_checklist_without_registrations(self):
+        for scope in ("full", "class-paths", "calamity-recipes"):
+            report = {**self.valid, "scope": scope}
+            loaded = {**report, "bossChecklistVersion": "2.2.4"}
+            runner.validate_scope(loaded, scope, expect_boss_checklist=True, soft_hooks_enabled=False)
+            for candidate in (report, {**loaded, "bossChecklistRegistrations": 12}):
+                with self.assertRaisesRegex(RuntimeError, "Boss Checklist environment mismatch"):
+                    runner.validate_scope(candidate, scope, expect_boss_checklist=True, soft_hooks_enabled=False)
+
+    def test_config_update_preserves_soft_hooks_on_world_generation_reload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            save = Path(directory)
+            runner.set_mod_config(save, EnableWorldGeneration=False)
+            runner.set_mod_config(save, EnableSoftCompatibilityHooks=False)
+            runner.set_mod_config(save, EnableWorldGeneration=True)
+            config = save / "ModConfigs" / "XianXia_XianXiaConfig.json"
+            self.assertEqual(json.loads(config.read_text(encoding="utf-8")),
+                             {"EnableWorldGeneration": True, "EnableSoftCompatibilityHooks": False})
 
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")

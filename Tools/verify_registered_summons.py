@@ -82,7 +82,7 @@ def extra_mods(entries):
     return result
 
 
-def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklist=False):
+def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklist=False, soft_hooks_enabled=True):
     if result.get("scope") != scope:
         raise RuntimeError(f"Audit scope mismatch: requested {scope}, received {result.get('scope')}")
 
@@ -96,7 +96,7 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
 
     checklist_version = result.get("bossChecklistVersion")
     registrations = result.get("bossChecklistRegistrations")
-    expected_registrations = 12 if expect_boss_checklist else 0
+    expected_registrations = 12 if expect_boss_checklist and soft_hooks_enabled else 0
     valid_version = (isinstance(checklist_version, str) and bool(checklist_version.strip())
                      if expect_boss_checklist else checklist_version is None)
     if ("bossChecklistVersion" not in result or not valid_version
@@ -195,11 +195,13 @@ def verify_reload(command, tml, environment, root, report, timeout, *, reenabled
     return json.loads(report.read_text(encoding="utf-8"))
 
 
-def set_mod_world_generation(save, enabled):
+def set_mod_config(save, **settings):
     configs = save / "ModConfigs"
     configs.mkdir(exist_ok=True)
-    (configs / "XianXia_XianXiaConfig.json").write_text(
-        json.dumps({"EnableWorldGeneration": enabled}), encoding="utf-8")
+    path = configs / "XianXia_XianXiaConfig.json"
+    current = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    current.update(settings)
+    path.write_text(json.dumps(current), encoding="utf-8")
 
 
 def main():
@@ -220,6 +222,8 @@ def main():
                         help="Require at least one supplied underground gold chest in the generated world")
     parser.add_argument("--disable-mod-worldgen", action="store_true",
                         help="Require a fresh world with XianXia generation disabled")
+    parser.add_argument("--disable-soft-hooks", action="store_true",
+                        help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
@@ -268,7 +272,9 @@ def main():
     mods.mkdir(parents=True)
     worlds.mkdir()
     if args.disable_mod_worldgen:
-        set_mod_world_generation(save, False)
+        set_mod_config(save, EnableWorldGeneration=False)
+    if args.disable_soft_hooks:
+        set_mod_config(save, EnableSoftCompatibilityHooks=False)
     world = worlds / "SummonProbe.wld"
     if source:
         shutil.copy2(source, world)
@@ -306,7 +312,8 @@ def main():
                                      world_report=world_report,
                                      required_saves=(world, world.with_suffix(".twld")) if args.generate_world else ())
             validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
-                           expect_boss_checklist="BossChecklist" in dependencies)
+                           expect_boss_checklist="BossChecklist" in dependencies,
+                           soft_hooks_enabled=not args.disable_soft_hooks)
             # Redirected Windows servers cannot reliably consume console shutdown.
             # This disposable world is deliberately never saved back to its source.
             if process.poll() is None:
@@ -344,7 +351,7 @@ def main():
                         empty_world_generation_setting=empty_world_generation_setting)
         print("Reloaded world matches generated objects and registered structures.")
         if args.disable_mod_worldgen:
-            set_mod_world_generation(save, True)
+            set_mod_config(save, EnableWorldGeneration=True)
             reenabled = verify_reload(command, tml, environment, root,
                                       report.parent / "reenabled-world-audit.json", args.timeout, reenabled=True)
             validate_reload(generated, reenabled, args.world_size or 1, empty_world_generation_setting=True)
