@@ -28,6 +28,12 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
             crop.ClearEverything(); crop.HasTile = true; crop.TileType = (ushort)herb.Type;
             ground.ClearEverything(); ground.HasTile = true; ground.TileType = TileID.Dirt;
+            crop.LiquidAmount = byte.MaxValue;
+            int beforeFloodedUpdates = output.Sent.Count;
+            for (int update = 0; update < 64; update++) herb.RandomUpdate(x, y);
+            check(crop.TileFrameX == 0 && output.Sent.Count == beforeFloodedUpdates,
+                "native submerged herb remains a seedling and emits no tile traffic");
+            crop.LiquidAmount = 0;
             for (int stage = 1; stage <= 2; stage++) {
                 output.Sent.Clear(); int updates = 0;
                 while (crop.TileFrameX < stage * 18 && updates++ < 4096) herb.RandomUpdate(x, y);
