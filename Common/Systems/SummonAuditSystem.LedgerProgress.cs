@@ -329,6 +329,19 @@ public partial class SummonAuditSystem
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
                         .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
                     "native constructed palace uses only stone and spirit stones after Golem");
+                int abyssBlock = ModContent.ItemType<MoonboneBiomeBlock>();
+                string tribulationSource = CultivationStatusText.BreakthroughSource(CultivationStage.Tribulation);
+                check(tribulationSource.Contains(Lang.GetItemNameValue(abyssBlock))
+                    && tribulationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>()))
+                    && tribulationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()))
+                    && tribulationSource.Contains(Content.Biomes.MoonboneAbyssBiome.RequiredTiles.ToString())
+                    && !tribulationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>())),
+                    "native bilingual Tribulation guide identifies the artificial abyss and its pre-breakthrough Moonbone source");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == abyssBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.SequenceEqual(new[] { Condition.DownedMoonLord })
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed Moonbone Abyss uses only stone and spirit stones after Moon Lord");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {

@@ -82,7 +82,15 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     Check(severingSource.Contains(Language.NpcPrefix + item) && !scrollSource.Contains(Language.NpcPrefix + item),
         $"Spirit Severing guide includes the localized {item} at the relevant stage");
  Check(!tribulationSource.Contains(Language.NpcPrefix+"MoonboneImmortal"),"Tribulation source must not require a boss unlocked by that same breakthrough");
- Check(tribulationSource.Contains(culture=="zh-Hans" ? "挖掘" : "mine"),"Tribulation source identifies the pre-boss mining route");
+ Check(tribulationSource.Contains(culture == "zh-Hans" ? "挖掘" : "mine", StringComparison.OrdinalIgnoreCase),
+    "Tribulation source identifies the pre-boss mining route");
+ Check(tribulationSource.Contains(culture == "zh-Hans" ? "至少200块" : "at least 200")
+    && tribulationSource.Contains(culture == "zh-Hans" ? "月亮领主" : "Moon Lord")
+    && tribulationSource.Contains(Language.NpcPrefix + "MoonboneCultivator")
+    && !tribulationSource.Contains(Language.NpcPrefix + "MoonboneFishingCrate"),
+    "Artificial abyss guidance names the Moonbone source and avoids suggesting the Cold Moon Dust crate");
+ foreach (string entry in new[] { "MoonboneBiomeBlock", "BrokenHeavenInspector", "HeavenTabletGuardian", "SummonHeavenTabletRubbingBrokenHeavenInspector" })
+    Check(tribulationSource.Contains(Language.NpcPrefix + entry), $"Tribulation guidance includes {entry}");
  var beginner=new XianXiaPlayer{cultivationStage=CultivationStage.None,maxSpiritualEnergy=40};
  string discovery = CultivationStatusText.Summary(beginner).Split('\n')[3];
  string earlyCrate = Language.NpcPrefix + "SpiritVeinFishingCrate";
