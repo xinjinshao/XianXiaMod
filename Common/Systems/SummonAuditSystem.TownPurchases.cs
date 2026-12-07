@@ -82,43 +82,44 @@ public partial class SummonAuditSystem
                     recipient.Center = npc.Center;
                     Main.npc[npcSlot] = recipient;
 
-                    // A different vendor must pay the ordinary sale price, without purchase-session credit.
-                    Main.shopSellbackHelper = new ItemShopSellbackHelper();
-                    long selectedProceeds = 0;
-                    foreach (var resaleProfile in profiles)
-                    {
-                        actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = resaleProfile.Adjustment };
-                        actor.discountEquipped = actor.discountAvailable = resaleProfile.Discount;
-                        actor.GetItemExpectedPrice(Main.mouseItem, out long adjustedValue, out _);
-                        // Terraria pays one fifth of the adjusted value for an ordinary sale.
-                        long saleProceeds = adjustedValue <= 0 ? 0 : Math.Max(1, adjustedValue / 5);
-                        check(saleProceeds > 0 && saleProceeds <= buying,
-                            $"native class path manual resale proceeds do not exceed purchase: {seller.Item1}/{profile}/{recipientName}/{resaleProfile}/{wallet}; {saleProceeds}/{buying}");
-                        if (resaleProfile == profile)
-                            selectedProceeds = saleProceeds;
-                    }
-
-                    actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = profile.Adjustment };
-                    actor.discountEquipped = actor.discountAvailable = profile.Discount;
                     NPCShop recipientShop = NPCShopDatabase.AllShops.OfType<NPCShop>()
                         .Single(candidate => candidate.FullName == $"XianXia/{recipientName}/{shopName}");
-                    var recipientRows = new List<Item>();
-                    recipientShop.FillShop(recipientRows, recipient);
-                    var recipientChest = new Chest();
-                    recipientRows.CopyTo(recipientChest.item, 0);
-                    NPCLoader.ModifyActiveShop(recipient, shopName, recipientChest.item);
-                    Main.instance.shop[1] = recipientChest;
-
-                    const int saleSlot = 0;
-                    actor.inventory[saleSlot] = Main.mouseItem;
+                    Item purchasedManual = Main.mouseItem;
                     Main.mouseItem = new Item();
-                    long balanceBeforeSale = Coins(actor);
-                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
-                    check(actor.inventory[saleSlot].IsAir && Coins(actor) == balanceBeforeSale + selectedProceeds,
-                        $"native cross-vendor sale removes one manual and pays the quoted proceeds: {seller.Item1}/{recipientName}/{profile}/{wallet}");
-                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
-                    check(Coins(actor) == balanceBeforeSale + selectedProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
-                        $"native repeat sale of an empty slot adds no coins or world drops: {seller.Item1}/{recipientName}/{profile}/{wallet}");
+                    Item[] purchaseInventory = actor.inventory.Select(entry => entry.Clone()).ToArray();
+
+                    foreach (var resaleProfile in profiles)
+                    {
+                        // Each branch starts with the same purchase and a fresh vendor session.
+                        for (int slot = 0; slot < actor.inventory.Length; slot++)
+                            actor.inventory[slot] = purchaseInventory[slot].Clone();
+                        Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                        actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = resaleProfile.Adjustment };
+                        actor.discountEquipped = actor.discountAvailable = resaleProfile.Discount;
+
+                        var recipientRows = new List<Item>();
+                        recipientShop.FillShop(recipientRows, recipient);
+                        var recipientChest = new Chest();
+                        recipientRows.CopyTo(recipientChest.item, 0);
+                        NPCLoader.ModifyActiveShop(recipient, shopName, recipientChest.item);
+                        Main.instance.shop[1] = recipientChest;
+
+                        const int saleSlot = 0;
+                        actor.inventory[saleSlot] = purchasedManual.Clone();
+                        actor.GetItemExpectedPrice(actor.inventory[saleSlot], out long adjustedValue, out _);
+                        long saleProceeds = adjustedValue <= 0 ? 0 : Math.Max(1, adjustedValue / 5);
+                        string scenario = $"{seller.Item1}/{profile}/{recipientName}/{resaleProfile}/{wallet}";
+                        check(saleProceeds > 0 && saleProceeds <= buying,
+                            $"native class path manual resale proceeds do not exceed purchase: {scenario}; {saleProceeds}/{buying}");
+
+                        long balanceBeforeSale = Coins(actor);
+                        ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                        check(actor.inventory[saleSlot].IsAir && Coins(actor) == balanceBeforeSale + saleProceeds,
+                            $"native cross-vendor sale removes one manual and pays the quoted proceeds: {scenario}");
+                        ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                        check(Coins(actor) == balanceBeforeSale + saleProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
+                            $"native repeat sale of an empty slot adds no coins or world drops: {scenario}");
+                    }
                 }
             }
 
