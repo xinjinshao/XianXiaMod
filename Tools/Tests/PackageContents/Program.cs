@@ -38,6 +38,12 @@ foreach (string name in names) {
 }
 Check(nameSet.Contains("XianXia.dll") && nameSet.Contains("Info"), "Package missing assembly or metadata");
 var getBytes = fileType.GetMethod("GetBytes", new[] { typeof(string) });
+Check(nameSet.Contains("icon_small.png"), "Package missing the client small icon");
+byte[] smallIcon = (byte[])getBytes.Invoke(file, new object[] { "icon_small.png" });
+Check(smallIcon.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "icon_small.png"))), "Stale packaged small icon");
+Check(smallIcon.Length >= 33 &&
+    smallIcon.AsSpan(16, 8).SequenceEqual(new byte[] { 0, 0, 0, 30, 0, 0, 0, 30 }),
+    "The small icon must be 30 by 30 pixels");
 Check(((byte[])getBytes.Invoke(file, new object[] { "description.txt" })).SequenceEqual(File.ReadAllBytes(Path.Combine(root, "description.txt"))), "Stale packaged description");
 int resources = 0;
 foreach (string folder in new[] { "Common", "Content", "Localization" }) {
