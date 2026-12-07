@@ -63,6 +63,11 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check(funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir,"native town purchase click delivers one service item only with enough coins: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Coins(actor)==before-(funded?buying:0),"native town purchase click applies exact quote at zero short exact and change boundaries: "+seller.Item1+"/"+profile+"/"+wallet);
+                if (seller.Item2 == "ClassPathManual" && funded)
+                {
+                    check(Main.mouseItem.type == product && Main.mouseItem.stack == 1 && !Main.mouseItem.CanShimmer(),
+                        $"native purchased class path manual rejects Shimmer: {seller.Item1}/{profile}/{wallet}");
+                }
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&Coins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
