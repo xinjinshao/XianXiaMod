@@ -704,8 +704,29 @@ public partial class SummonAuditSystem
                     && SectLedger.GetPreparation(actor).Contains(clearCursor) && !SectLedger.GetPreparation(actor).Contains(nearby),
                     "native occupied cursor hides the stocked pill recipe and the ledger names the actual clearing step");
                 Main.mouseItem = new Item();
-                check(SectLedger.GetPreparation(actor).Contains(nearby) && !SectLedger.GetPreparation(actor).Contains(clearCursor),
-                    "native clearing the cursor restores ordinary nearby pill instructions");
+                string ready = ledger.GetLocalization("Guidance.ReadyToCraftEarlyPill").Format(Lang.GetItemNameValue(station), Lang.GetItemNameValue(pill));
+                bool RecipeIsListed()
+                {
+                    Recipe.FindRecipes();
+                    return Main.availableRecipe.Take(Main.numAvailableRecipes).Any(index => Main.recipe[index].createItem.type == pill);
+                }
+                check(RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(ready),
+                    "native clearing the cursor with exact ingredients shows readiness and lists the pill recipe");
+                actor.inventory[11].stack--;
+                check(!RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(nearby)
+                    && !SectLedger.GetPreparation(actor).Contains(ready),
+                    "native one missing spirit stone removes both the recipe and the ready hint");
+                if (stage == CultivationStage.QiCondensation)
+                {
+                    actor.inventory[11].stack = FoundationPill.CoreRecipeStoneCost;
+                    actor.inventory[13] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
+                    check(RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(ready),
+                        "native Spirit Core alternative lists the Foundation Pill and independently qualifies for readiness");
+                    actor.inventory[13].TurnToAir();
+                    check(!RecipeIsListed() && !SectLedger.GetPreparation(actor).Contains(ready),
+                        "native alternative stone count without a Spirit Core does not qualify for readiness");
+                }
+                actor.inventory[11].stack = stoneCost;
                 int pillSlot = CraftProgressionAuditItem(check, actor, pill);
                 string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill));
                 string crafted = SectLedger.GetPreparation(actor);

@@ -147,9 +147,20 @@ public class SectLedger : ModItem
         var (station, stationTile) = target == CultivationStage.QiCondensation
             ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
             : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
-        bool cursorOccupied = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer && !Main.mouseItem.IsAir;
+        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+        string stationHint = "NearbyAlchemyStation";
+        if (local && player.adjTile[stationTile])
+        {
+            if (!Main.mouseItem.IsAir)
+                stationHint = "ClearCursorAtAlchemyStation";
+            else if (Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == pill
+                && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
+                && recipe.Conditions.All(condition => condition.IsMet())
+                && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack)))
+                stationHint = "ReadyToCraftEarlyPill";
+        }
         string stationPreparation = player.adjTile[stationTile]
-            ? "\n" + Guidance(cursorOccupied ? "ClearCursorAtAlchemyStation" : "NearbyAlchemyStation").Format(Lang.GetItemNameValue(station))
+            ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
             : CarriedCount(player, station, 1) > 0
             ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
             : FormatRecipe(station, out _);
