@@ -253,6 +253,16 @@ public partial class SummonAuditSystem
             Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false; Main.invasionType=0;
             Main.dayTime=true; system.PostUpdateWorld();
             int duskSeed=Enumerable.Range(0,1000).First(seed => new Terraria.Utilities.UnifiedRandom(seed).NextBool(SpiritTideSystem.StartChance));
+            Main.player[0].dead = true;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(duskSeed);
+            Main.dayTime = false;
+            system.PostUpdateWorld();
+            check(!SpiritTideSystem.Active && SpiritTideSystem.RunId == firstRun
+                && Main.rand.Next() == new Terraria.Utilities.UnifiedRandom(duskSeed).Next(),
+                "native dusk with only a dead qualified player neither starts Spirit Tide nor consumes the eligible random roll");
+            Main.player[0].dead = false;
+            Main.dayTime = true;
+            system.PostUpdateWorld();
             Main.rand=new Terraria.Utilities.UnifiedRandom(duskSeed); Main.dayTime=false; system.PostUpdateWorld();
             check(SpiritTideSystem.Active && SpiritTideSystem.Wave==1 && SpiritTideSystem.Kills==0 && SpiritTideSystem.RunId>firstRun,"native actual eligible next dusk starts fresh tide with newer encounter identity");
             held.GetGlobalNPC<SpiritTideEnemies>().OnKill(held); held.active=false;

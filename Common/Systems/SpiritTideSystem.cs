@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.Chat;
 using Terraria.DataStructures;
+using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 public class SpiritTideSystem : ModSystem
@@ -65,7 +66,8 @@ public class SpiritTideSystem : ModSystem
         if (!checkActors) return null;
         if (HasActiveBoss()) return "BossPresent";
         foreach (var player in Main.ActivePlayers)
-            if (!player.dead && player.GetModPlayer<Players.XianXiaPlayer>().cultivationStage >= Players.CultivationStage.Foundation)
+            if (!player.dead && player.TryGetModPlayer<XianXiaPlayer>(out var state)
+                && state.cultivationStage >= CultivationStage.Foundation)
                 return null;
         return "NeedEligiblePlayer";
     }

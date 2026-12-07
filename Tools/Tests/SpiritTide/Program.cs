@@ -8,7 +8,18 @@ using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string message){count++;if(!ok)throw new Exception(message);}
 var system=ModContent.GetInstance<SpiritTideSystem>();
 void Start(){Main.netMode=2;Main.dayTime=true;system.OnWorldLoad();Main.dayTime=false;system.PostUpdateWorld();}
+var originalPlayers = Main.player;
+var loadingPlayer = new Player { State = null };
+Main.player = new[] { loadingPlayer, new Player { dead = true }, new Player { active = false } };
+int duskRolls = Main.rand.Calls;
+Start();
+Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls
+    && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.NeedEligiblePlayer"),
+    "Dusk and idle guidance skip uninitialized, dead and inactive player slots without rolling the event.");
+Main.player = new[] { loadingPlayer, originalPlayers[0] };
 Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk starts three-wave event");
+Check(Main.rand.Calls == duskRolls + 1, "An eligible player after an uninitialized slot still allows exactly one dusk roll.");
+Main.player = originalPlayers;
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Started" && ChatHelper.LastArgs.SequenceEqual(new object[] {12}),
  "Dusk announcement sends the first wave target.");
 var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.EditSpawnPool(pool,new());Check(pool.Count==3&&!pool.ContainsKey(0),"Surface event selects three spirits");
