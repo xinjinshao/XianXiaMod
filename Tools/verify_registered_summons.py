@@ -113,6 +113,12 @@ def validate_world_difficulty(result, expected):
         raise RuntimeError(f"World difficulty mismatch: expected {expected}, received {actual!r}")
 
 
+def validate_language(result, expected):
+    actual = result.get("language")
+    if actual != expected:
+        raise RuntimeError(f"Audit language mismatch: expected {expected}, received {actual!r}")
+
+
 def generation_settings(size, seed, difficulty=0):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", f"difficulty={difficulty}"]
 
@@ -222,6 +228,8 @@ def main():
     parser.add_argument("--world-size", type=int, choices=(1, 2, 3), help="Generated world size: small (default), medium, or large")
     parser.add_argument("--difficulty", type=int, choices=(0, 1, 2, 3),
                         help="World difficulty to verify (0 classic, 1 expert, 2 master, 3 journey); also sets difficulty for new worlds")
+    parser.add_argument("--language", choices=("en-US", "zh-Hans"), default="en-US",
+                        help="Dedicated server language to verify")
     parser.add_argument("--require-moonbone-connector", action="store_true",
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
@@ -303,7 +311,7 @@ def main():
     config = root / "serverconfig.txt"
     config.write_text("\n".join([
         f"world={world}", *world_settings, "maxplayers=1", "ip=127.0.0.1", f"port={port}",
-        f"password={uuid.uuid4().hex}", "upnp=0", "language=en-US",
+        f"password={uuid.uuid4().hex}", "upnp=0", f"language={args.language}",
         f"banlist={root / 'banlist.txt'}", "priority=3",
     ]), encoding="utf-8")
     environment = os.environ.copy()
@@ -327,6 +335,7 @@ def main():
             validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
+            validate_language(result, args.language)
             if expected_difficulty is not None:
                 validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.

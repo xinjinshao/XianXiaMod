@@ -401,6 +401,14 @@ class AuditWaitTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
                         runner.validate_world_difficulty(mismatch, difficulty)
 
+    def test_language_must_match_requested_server_culture(self):
+        for requested, other in (("en-US", "zh-Hans"), ("zh-Hans", "en-US")):
+            runner.validate_language({"language": requested}, requested)
+            for report in ({}, {"language": other}, {"language": "zh-CN"}, {"language": 7}):
+                with self.subTest(requested=requested, report=report):
+                    with self.assertRaisesRegex(RuntimeError, "Audit language mismatch"):
+                        runner.validate_language(report, requested)
+
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")
 
@@ -485,19 +493,20 @@ class AuditWaitTests(unittest.TestCase):
             save = Path(command[command.index("-tmlsavedirectory") + 1])
             copied = save / "Worlds" / "SummonProbe.wld"
             self.assertNotIn("autocreate=", config)
+            self.assertIn("language=zh-Hans", config.splitlines())
             self.assertEqual(copied.read_bytes(), world.read_bytes())
             self.assertFalse(copied.with_suffix(".twld").exists())
             copied.with_suffix(".twld").write_bytes(b"isolated companion")
             audit = save / "XianXia"
             audit.mkdir()
-            (audit / "summon-audit.json").write_text(json.dumps(self.valid), encoding="utf-8")
+            (audit / "summon-audit.json").write_text(json.dumps({**self.valid, "language": "zh-Hans"}), encoding="utf-8")
             return Mock(poll=lambda: 0)
         with (
             patch.object(runner, "__file__", str(self.root / "Tools" / "verify.py")),
             patch.object(runner.subprocess, "Popen", side_effect=launch) as popen,
             patch("builtins.print"),
         ):
-            with patch.object(sys, "argv", args + ["--vanilla-world", str(world)]):
+            with patch.object(sys, "argv", args + ["--vanilla-world", str(world), "--language", "zh-Hans"]):
                 runner.main()
                 self.assertEqual(world.read_bytes(), b"standalone world")
                 self.assertFalse(companion.exists())
