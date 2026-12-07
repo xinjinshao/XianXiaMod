@@ -24,3 +24,5 @@ python Tools/verify_registered_summons.py @audit --extra-mod "CalamityMod=$calam
 此矩阵覆盖英语专服上的脚本化审计。奖励袋的发放、解码、拾取和开袋用隔离玩家与模拟连接验证。完整通关、实机 Boss 战与奖励拾取、真实多客户端同步、主机模式和中英文图形界面仍待验收。旧原版旅途世界的载入已有独立验证记录。[项目待办与验收记录](PROJECT_REMAINING_TODO_2026-10-05.md)
 
 第 1253 轮使用同一普通存档及模组包，无灾厄时分别以 `--language en-US` 和 `--language zh-Hans` 运行完整审计。工具核对引擎实际语言，两组均通过 118,486 项断言。第 1254 轮在简中专家专服加载灾厄 2.2.4，完整审计通过 118,528 项，并将 CI 的独立 `.wld` 职业专项切换为简中。
+
+第 1321 轮用 tModLoader 2026.10.3.1、同一份大师世界副本和同一个 XianXia 0.1.5 构建（`8855624f`）运行两次 `--difficulty 2 --language zh-Hans --scope full`。无灾厄通过 129,007 项（`summons-89e1fadbcf494f16af78845601c1e9e1`），加载灾厄 2.2.4 与音乐 2.0.5 时通过 128,986 项（`summons-f5a9eccc81874594863ff3152ae8d22a`）。验证器核对实际语言、难度和依赖状态。
