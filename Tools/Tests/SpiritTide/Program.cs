@@ -52,6 +52,14 @@ var clientPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(clientPool, new NPCSpawnInfo());
 Check(clientPool.Count == 1 && clientPool[0] == 1, "Only the authority replaces the tide spawn pool");
 Main.netMode = NetmodeID.Server;
+var belowSurface = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
+hook.EditSpawnPool(belowSurface, new NPCSpawnInfo { SpawnTileY = (int)Main.worldSurface + 1 });
+Check(belowSurface.Count == 2 && belowSurface[0] == 1 && belowSurface[900] == 0.25f,
+    "A surface player does not replace the ordinary pool for an underground spawn tile");
+var surfaceEdge = new Dictionary<int, float> { [0] = 1 };
+hook.EditSpawnPool(surfaceEdge, new NPCSpawnInfo { SpawnTileY = (int)Main.worldSurface });
+Check(surfaceEdge.Count == 3 && !surfaceEdge.ContainsKey(0),
+    "A candidate that spawns immediately above the surface boundary still uses the tide pool");
 int shardType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.IronShardSpirit>();
 var earlyShard = new NPC { type = shardType };
 var shardHook = new SpiritTideEnemies();
