@@ -375,12 +375,13 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditPlacedItemRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType)
+    private static void AuditPlacedItemRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType, int requiredPick = 0)
     {
         var previousItems = (Item[])Main.item.Clone();
         var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         var existing = previousItems.Where(item => item.active).ToHashSet();
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        Player previousPlayer = Main.player[actor.whoAmI];
         string name = Lang.GetItemNameValue(itemType);
         try
         {
@@ -390,10 +391,25 @@ public partial class SummonAuditSystem
                     Main.item[slot] = new Item { whoAmI = slot };
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
 
-            WorldGen.KillTile(x, y, fail: true);
-            check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
-                $"native failed mining leaves {name} intact without spawning a refund");
-            WorldGen.KillTile(x, y);
+            if (requiredPick > 0)
+            {
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = actor.whoAmI;
+                Main.player[actor.whoAmI] = actor;
+                for (int attempt = 0; attempt < 32 && Main.tile[x, y].HasTile; attempt++)
+                    actor.PickTile(x, y, requiredPick - 1);
+                check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+                    $"native {requiredPick - 1} pickaxe power cannot break {name}");
+                for (int attempt = 0; attempt < 32 && Main.tile[x, y].HasTile; attempt++)
+                    actor.PickTile(x, y, requiredPick);
+            }
+            else
+            {
+                WorldGen.KillTile(x, y, fail: true);
+                check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+                    $"native failed mining leaves {name} intact without spawning a refund");
+                WorldGen.KillTile(x, y);
+            }
             var drops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
             check(!Main.tile[x, y].HasTile && drops.Length == 1 && drops[0].type == itemType && drops[0].stack == 1,
                 $"native mining returns exactly one {name} and no natural materials");
@@ -412,6 +428,7 @@ public partial class SummonAuditSystem
         {
             previousItems.CopyTo(Main.item, 0);
             previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            Main.player[actor.whoAmI] = previousPlayer;
             Main.myPlayer = previousLocal;
             Main.netMode = previousMode;
         }

@@ -93,15 +93,16 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.Server;
             var actor = new Player { active = true, Center = new Vector2((x + 1) * 16, (floor - 3) * 16) };
-            foreach (int itemType in new[] { ModContent.ItemType<SwordTabletPlaceable>(), ModContent.ItemType<SingingThunderStonePlaceable>(),
-                ModContent.ItemType<RiftMembranePlaceable>(), ModContent.ItemType<BrokenHeavenTabletPlaceable>(),
-                ModContent.ItemType<ArchiveLightPillarPlaceable>() })
+            foreach (var (itemType, requiredPick) in new[] { (ModContent.ItemType<SwordTabletPlaceable>(), 150),
+                (ModContent.ItemType<SingingThunderStonePlaceable>(), 110), (ModContent.ItemType<RiftMembranePlaceable>(), 110),
+                (ModContent.ItemType<BrokenHeavenTabletPlaceable>(), 200), (ModContent.ItemType<ArchiveLightPillarPlaceable>(), 225) })
             {
                 foreach (var cell in saved)
                     Main.tile[cell.X, cell.Y].ClearEverything();
                 int type = new Item(itemType).createTile;
                 var data = TileObjectData.GetTileData(type, 0);
                 string name = Lang.GetItemNameValue(itemType);
+                check(TileLoader.GetTile(type).MinPick == requiredPick, $"native {name} registers its expected pickaxe requirement");
                 int top = floor - data.Height;
                 int originX = x + data.Origin.X, originY = top + data.Origin.Y;
                 WorldGen.PlaceObject(originX, originY, type, mute: true);
@@ -122,7 +123,7 @@ public partial class SummonAuditSystem
                             $"native {name} places the registered frame at {column},{row}");
                     }
 
-                AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType);
+                AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType, requiredPick);
                 for (int column = 0; column < data.Width; column++)
                 {
                     for (int row = 0; row < data.Height; row++)
