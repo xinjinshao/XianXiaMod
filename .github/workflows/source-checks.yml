@@ -22,3 +22,5 @@ jobs:
           dotnet-version: '8.0.x'
       - name: Verify content, localization, assets and source regressions
         run: python Tools/run_source_checks.py
+      - name: Verify client smoke script isolation and failure reporting
+        run: Tools/Tests/test_client_smoke.ps1

@@ -28,7 +28,7 @@ function Start-Process {
     if ($fixture.Launches -eq 3) { $messages = $messages[0..2] }
     Set-Content -LiteralPath $RedirectStandardOutput -Value $messages
     if ($fixture.Launches -eq 2) { Set-Content -LiteralPath $RedirectStandardError -Value "MissingResourceException" }
-    $fixture.Client = [pscustomobject]@{ HasExited = $false; ExitCode = 0; Disposed = $false }
+    $fixture.Client = [pscustomobject]@{ HasExited = ($fixture.Launches -eq 4); ExitCode = 7; Disposed = $false }
     $fixture.Client | Add-Member ScriptMethod Kill { $this.HasExited = $true }
     $fixture.Client | Add-Member ScriptMethod WaitForExit {}
     $fixture.Client | Add-Member ScriptMethod Dispose { $this.Disposed = $true }
@@ -40,18 +40,18 @@ try {
     $output = & $tool @options
     if ($output[-1] -notmatch "passed") { throw "Expected successful load" }
     if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Successful run leaked its client process" }
-    foreach ($scenario in "resource error", "incomplete load") {
+    foreach ($expected in "reported a mod load error", "did not complete within 1 seconds", "exit code 7") {
         try {
             & $tool @options | Out-Null
-            throw "Expected $scenario to fail"
+            throw "Expected the run to fail with: $expected"
         } catch {
-            if ($_.Exception.Message -notmatch "Client load not verified") { throw }
+            if (!$_.Exception.Message.Contains($expected)) { throw }
         }
         if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Failed run leaked its client process" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 3) { throw "Runs shared a save directory" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 4) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
-    Write-Output "Client smoke isolation, success, resource error and timeout verified."
+    Write-Output "Client smoke isolation, success, resource error, timeout and failed exit verified."
 } finally {
     $resolved = (Resolve-Path -LiteralPath $root).Path
     if ($resolved -eq $root) { Remove-Item -LiteralPath $resolved -Recurse -Force }

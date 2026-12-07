@@ -44,8 +44,14 @@ try {
         $loaded = $log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia" -and $log -match "Adding Recipes" -and $log -match "Mod Load Completed"
     } while (!$failed -and !$loaded -and !$client.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)
 
-    if ($failed -or !$loaded -or ($client.HasExited -and $client.ExitCode -ne 0)) {
-        throw "Client load not verified. See isolated logs in $runRoot"
+    if ($failed) {
+        throw "Client reported a mod load error. See isolated logs in $runRoot"
+    }
+    if ($client.HasExited -and (!$loaded -or $client.ExitCode -ne 0)) {
+        throw "Client exited before a successful load (exit code $($client.ExitCode)). See isolated logs in $runRoot"
+    }
+    if (!$loaded) {
+        throw "Client load did not complete within $LoadWaitSeconds seconds. See isolated logs in $runRoot"
     }
     Write-Output "tModLoader client smoke test passed: XianXia loaded successfully."
 } finally {
