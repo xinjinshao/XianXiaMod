@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
@@ -306,6 +307,8 @@ public partial class SummonAuditSystem
                 bool deploysArray = weapon?.DeploysArray == true;
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0, openingCasts = 0, openingDamage = 0;
                 int damagingUpdates = 0, updateDamage = 0;
+                List<(int Frame, int Damage, int LifeLost)> woodgrainDamage = stage == 0 && path == 0
+                    && !moving && !grouped && !fullEnergy && !armored ? new() : null;
                 for (int frame = 0; frame < frames; frame++)
                 {
                     if (moving)
@@ -359,12 +362,14 @@ public partial class SummonAuditSystem
                         if (shot.owner == actor.whoAmI && !existing.Contains(shot))
                         {
                             int lifeBeforeUpdate = target.life;
+                            int projectileDamage = shot.damage;
                             shot.Update(shot.whoAmI);
                             int damageThisUpdate = lifeBeforeUpdate - target.life;
                             if (damageThisUpdate > 0)
                             {
                                 damagingUpdates++;
                                 updateDamage += damageThisUpdate;
+                                woodgrainDamage?.Add((frame, projectileDamage, damageThisUpdate));
                             }
                         }
 
@@ -416,6 +421,10 @@ public partial class SummonAuditSystem
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0 && damagingUpdates > 0 && updateDamage <= targetDamage,
                     FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}"));
+                if (woodgrainDamage != null)
+                    check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
+                        "woodgrain damage trace (frame/projectile damage/life lost): " + string.Join(", ",
+                            woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.LifeLost}")));
                 if (secondary != null)
                 {
                     int secondaryDamage = secondary.lifeMax - secondary.life;
