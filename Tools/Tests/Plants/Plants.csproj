@@ -3,5 +3,6 @@
   <ItemGroup>
     <Compile Include="../../../Common/Systems/SpiritHerbRules.cs" Link="SpiritHerbRules.cs" />
     <Compile Include="../../../Content/Tiles/CultivatedSpiritHerbTile.cs" Link="CultivatedSpiritHerbTile.cs" />
+    <Compile Include="../../../Content/Items/HandGenerated/SpiritHerbSeeds.cs" Link="SpiritHerbSeeds.cs" />
   </ItemGroup>
 </Project>

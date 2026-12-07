@@ -68,4 +68,13 @@ for(int stage=0;stage<3;stage++) for(int roll=0;roll<3;roll++) {
  Check(SpiritHerbRules.RootYield(frame)==(stage==2?1:0),"Only mature crops produce roots.");
 }
 Check(SpiritHerbRules.NextFrame(36)==36 && SpiritHerbRules.Stage(-18)==0,"Stage bounds remain valid.");
+var seeds = new XianXia.Content.Items.HandGenerated.SpiritHerbSeeds();
+seeds.SetDefaults();
+var seedHints = new List<Terraria.ModLoader.TooltipLine>();
+seeds.ModifyTooltips(seedHints);
+Check(seeds.Item.createTile == crop.Type && seedHints.Count == 2 && seedHints[0].Name == "HarvestYield"
+ && seedHints[0].Text == "Mods.XianXia.GardeningGuide.Harvest 1|Item 80|1|3",
+ "Seed tooltip names the root and shows the immature and mature yield range verified by the crop hook.");
+Check(seedHints[1].Name == "SeedSeller" && seedHints[1].Text == "Mods.XianXia.GardeningGuide.SeedSeller NPC 82",
+ "Seed tooltip names the registered starter seed seller.");
 Console.WriteLine($"Plant lifecycle regression passed: {assertions} assertions against actual tile hooks; engine boundaries mocked.");

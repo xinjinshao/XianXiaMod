@@ -67,7 +67,7 @@ public class CultivatedSpiritHerbTile : ModTile
         int roots = SpiritHerbRules.RootYield(frame);
         if (roots > 0) yield return new Item(ModContent.ItemType<GreenwoodRoot>(), roots);
         // Immature destruction refunds exactly the planted seed, without roots.
-        int roll = roots > 0 ? Main.rand.Next(3) : 0;
+        int roll = roots > 0 ? Main.rand.Next(SpiritHerbRules.MatureSeedMax - SpiritHerbRules.SeedMin + 1) : 0;
         yield return new Item(ModContent.ItemType<SpiritHerbSeeds>(), SpiritHerbRules.SeedYield(frame, roll));
     }
 

@@ -230,7 +230,7 @@ def main() -> None:
     require_text("Common/Items/RefinedArtifact.cs", '"CloudpiercerFlyingSword" or "GreenwoodArrayPlate"')
     for language in ("zh-Hans", "en-US"):
         require_text(f"Localization/refinement/{language}.hjson", "ArtifactQuenchingCrystal", "Requirements", "ToolCost", "ChooseTarget", "Selection", "Row", "Success", "ArtifactAwakeningSeal", "AwakeningCost", "AwakeningRequirements", "AwakeningSelection", "AwakeningRow", "AwakeState", "DormantState", "AwakeningSuccess")
-    require_text("Content/Items/HandGenerated/P3Equipment.cs", "DefaultToPlaceableTile(ModContent.TileType<global::XianXia.Content.Tiles.CultivatedSpiritHerbTile>()")
+    require_text("Content/Items/HandGenerated/SpiritHerbSeeds.cs", "DefaultToPlaceableTile(ModContent.TileType<CultivatedSpiritHerbTile>()")
     require_text("Content/NPCs/Town/CultivationTownNPCs.cs", "shop.Add<SpiritHerbSeeds>();")
     require_text("Content/Tiles/CultivatedSpiritHerbTile.cs", "ItemType<GreenwoodRoot>()", "ItemType<SpiritHerbSeeds>()")
     require_file("Content/Tiles/CultivatedSpiritHerbTile.png")

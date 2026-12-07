@@ -42,16 +42,3 @@ public class InscriptionRemovalStone : global::XianXia.Common.Items.InscriptionT
 
 // ---- Utility Items ----
 public class BlankSectScroll : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 20); Item.rare = ItemRarityID.White; } }
-public class SpiritHerbSeeds : ModItem
-{
-    public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
-    public override void SetDefaults()
-    {
-        Item.DefaultToPlaceableTile(ModContent.TileType<global::XianXia.Content.Tiles.CultivatedSpiritHerbTile>());
-        Item.width = 32;
-        Item.height = 32;
-        Item.maxStack = 999;
-        Item.value = Item.buyPrice(silver: 5);
-        Item.rare = ItemRarityID.White;
-    }
-}

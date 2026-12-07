@@ -2,6 +2,10 @@ using System;
 using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
+using Terraria.Localization;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Town;
 using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Systems;
@@ -10,6 +14,7 @@ public partial class SummonAuditSystem
 {
     private static void AuditHerbPlacement(Action<bool, string> check)
     {
+        AuditHerbSeedGuidance(check);
         int x = Main.maxTilesX / 2, y = 12;
         var saved = new System.Collections.Generic.List<(int X, int Y, bool Has, ushort Type, short FX, short FY, byte Liquid, Terraria.ID.SlopeType Slope, bool Half)>();
         for (int dx = -3; dx <= 3; dx++) for (int dy = -3; dy <= 3; dy++) {
@@ -71,6 +76,32 @@ public partial class SummonAuditSystem
             return tile.HasTile == cell.Has && tile.TileType == cell.Type && tile.TileFrameX == cell.FX && tile.TileFrameY == cell.FY
                 && tile.LiquidAmount == cell.Liquid && tile.Slope == cell.Slope && tile.IsHalfBlock == cell.Half;
         }), "native herb placement audit restores the complete bounded terrain fixture fields");
+    }
+
+    private static void AuditHerbSeedGuidance(Action<bool, string> check)
+    {
+        int seed = ModContent.ItemType<SpiritHerbSeeds>();
+        int seller = ModContent.NPCType<HerbSectApprentice>();
+        int root = ModContent.ItemType<GreenwoodRoot>();
+        check(NPCShopDatabase.AllShops.OfType<NPCShop>().Any(shop => shop.NpcType == seller
+            && shop.Entries.Any(entry => !entry.Disabled && entry.Item.type == seed)),
+            "native herb seed guidance identifies a seller that stocks the item");
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                var lines = new System.Collections.Generic.List<TooltipLine>();
+                new Item(seed).ModItem.ModifyTooltips(lines);
+                string harvest = Language.GetTextValue("Mods.XianXia.GardeningGuide.Harvest", 1, Lang.GetItemNameValue(root), 1, 3);
+                string source = Language.GetTextValue("Mods.XianXia.GardeningGuide.SeedSeller", Lang.GetNPCNameValue(seller));
+                check(lines.Count == 2 && lines[0].Text == harvest && lines[1].Text == source
+                    && harvest.Contains("1–3") && !source.Contains("Mods.XianXia."),
+                    $"native {culture} seed tooltip shows tested harvest quantities and the localized seller");
+            }
+        }
+        finally { LanguageManager.Instance.SetLanguage(previousCulture); }
     }
 
     private static void AuditHerbReplantCycle(Action<bool, string> check, int x, int y, int support)

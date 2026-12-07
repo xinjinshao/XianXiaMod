@@ -1,5 +1,9 @@
 Mods: {
  XianXia: {
+  GardeningGuide: {
+   Harvest: "Mature harvest: {0} × {1} and {2}–{3} seeds. Immature plants return only {2} seed."
+   SeedSeller: "Buy starter seeds from the {0} after the NPC moves in."
+  }
   Tiles: {
    CultivatedSpiritHerbTile: {
     MapEntry: Cultivated Spirit Herb

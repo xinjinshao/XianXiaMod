@@ -1,5 +1,9 @@
 Mods: {
  XianXia: {
+  GardeningGuide: {
+   Harvest: "成熟收获：{0}份{1}和{2}–{3}颗种子。未成熟只返还{2}颗种子。"
+   SeedSeller: "可向已入住的{0}购买初始种子。"
+  }
   Tiles: {
    CultivatedSpiritHerbTile: {
     MapEntry: 栽培灵草

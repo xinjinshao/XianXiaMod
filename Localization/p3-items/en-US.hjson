@@ -63,7 +63,7 @@ Mods: {
 			}
 			SpiritHerbSeeds: {
 				DisplayName: "Spirit Herb Seeds"
-				Tooltip: "Plant on level dirt, grass, jungle grass, Greenwood Soil, Spirit Moss, pots or planter boxes\nGrows through three stages; mature plants glow green\nMature harvest: 1 Greenwood Root and 1–3 seeds; immature harvest: 1 seed\nFlooding pauses growth; lava destroys the plant"
+				Tooltip: "Plant on level dirt, grass, jungle grass, Greenwood Soil, Spirit Moss, pots or planter boxes\nGrows through three stages; mature plants glow green\nFlooding pauses growth; lava destroys the plant"
 			}
 			HeavenDaoRouteHint: {
 				DisplayName: "Heaven Dao Route Hint"

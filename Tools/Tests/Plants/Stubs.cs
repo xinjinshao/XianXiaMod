@@ -20,7 +20,16 @@ namespace Microsoft.Xna.Framework.Graphics {
 namespace Terraria {
  public class Tile { public bool HasTile; public ushort TileType; public short TileFrameX; public byte LiquidAmount; }
  public static class Framing { public static Tile Cell = new(); public static Tile GetTileSafely(int i,int j) => Cell; }
- public class Item { public int type,stack; public Item(int type,int stack) {this.type=type;this.stack=stack;} }
+ public class Item {
+  public int type,stack,ResearchUnlockCount,width,height,maxStack,value,rare,createTile;
+  public Item(int type=0,int stack=0) {this.type=type;this.stack=stack;}
+  public void DefaultToPlaceableTile(int type)=>createTile=type;
+  public static int buyPrice(int silver)=>silver*100;
+ }
+ public static class Lang {
+  public static string GetItemNameValue(int type)=>"Item "+type;
+  public static string GetNPCNameValue(int type)=>"NPC "+type;
+ }
  public class RandomStub { public bool Grow=true; public int Roll=2; public bool NextBool(int denominator)=>Grow; public int Next(int max)=>Roll; }
  public static class Main {
   public static bool[] tileFrameImportant=new bool[100],tileCut=new bool[100],tileNoFail=new bool[100],tileLavaDeath=new bool[100],tileLighted=new bool[100];
@@ -43,6 +52,7 @@ namespace Terraria.ID {
  public static class SoundID { public const int Grass=1; }
  public static class DustID { public const int Grass=1; }
  public static class NetmodeID { public const int SinglePlayer=0,MultiplayerClient=1,Server=2; }
+ public static class ItemRarityID { public const int White=0; }
 }
 namespace Terraria.ObjectData {
  public class TileObjectData {
@@ -54,8 +64,17 @@ namespace Terraria.ObjectData {
 }
 namespace Terraria.ModLoader {
  public static class ModContent {
-  public static int TileType<T>() => typeof(T).Name == "GreenwoodSoilTile" ? 70 : 71;
+  public static int TileType<T>() => typeof(T).Name switch { "GreenwoodSoilTile" => 70, "CultivatedSpiritHerbTile" => 72, _ => 71 };
   public static int ItemType<T>() => typeof(T).Name == "GreenwoodRoot" ? 80 : 81;
+  public static int NPCType<T>() => typeof(T).Name == "HerbSectApprentice" ? 82 : -1;
+ }
+ public record TooltipLine(object Mod,string Name,string Text);
+ public class ModItem {
+  public object Mod;
+  public Terraria.Item Item=new();
+  public virtual void SetStaticDefaults() { }
+  public virtual void SetDefaults() { }
+  public virtual void ModifyTooltips(List<TooltipLine> lines) { }
  }
  public class ModTile {
   public int Type=72,HitSound,DustType;
@@ -73,5 +92,10 @@ namespace Terraria.ModLoader {
  }
 }
 namespace XianXia.Content.Tiles { public class GreenwoodSoilTile { } public class SpiritMossTile { } }
-namespace XianXia.Content.Items.HandGenerated { public class SpiritHerbSeeds { } }
 namespace XianXia.Content.Items.Materials { public class GreenwoodRoot { } }
+namespace XianXia.Content.NPCs.Town { public class HerbSectApprentice { } }
+namespace Terraria.Localization {
+ public static class Language {
+  public static string GetTextValue(string key,params object[] values)=>key+" "+string.Join("|",values);
+ }
+}
