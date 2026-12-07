@@ -4,10 +4,12 @@ using System.Linq;
 using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.GameContent.NetModules;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.Net;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Materials;
@@ -283,6 +285,9 @@ public partial class SummonAuditSystem
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards,
                 "native reward retry keeps the four stacks queued while the connected player is dead");
             Main.player[0].dead = false;
+            var output = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+            for (int i = 0; i < output.Length; i++)
+                Netplay.Clients[i] = new RemoteClient { Id = i, Socket = output[i], State = 10, IsActive = true };
             var itemsBeforeDelivery = Main.item.Where(item => item.active).ToHashSet();
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4,
@@ -295,7 +300,16 @@ public partial class SummonAuditSystem
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
                 "native saved tide payout emits all four stacks exactly once after reload at dawn");
+            AuditTidePayoutMessages(check, output, "RewardDeliveredAtSpawn", fallbackX, fallbackY);
             CheckSyncedGuidance("Optional");
+
+            foreach (var socket in output) socket.Sent.Clear();
+            int savedX = fallbackX + 64, savedY = fallbackY + 64;
+            system.LoadWorldData(new TagCompound { ["spiritTideRewardPending"] = true,
+                ["spiritTideRewardX"] = savedX, ["spiritTideRewardY"] = savedY });
+            system.PostUpdateWorld();
+            system.PostUpdateWorld();
+            AuditTidePayoutMessages(check, output, "RewardDelivered", savedX, savedY);
         } finally {
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
@@ -305,6 +319,35 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditTidePayoutMessages(Action<bool, string> check, AuditOutputSocket[] output, string key, int x, int y)
+    {
+        GameCulture previous = Language.ActiveCulture;
+        ushort textModule = NetManager.Instance.GetId<NetTextModule>();
+        try
+        {
+            for (int i = 0; i < output.Length; i++)
+            {
+                var packets = output[i].Sent.Where(packet => packet.Length >= 6 && packet[2] == MessageID.NetModules
+                    && BitConverter.ToUInt16(packet, 3) == textModule).ToArray();
+                check(packets.Length == 1, $"native tide payout broadcasts one {key} text module to recipient {i}");
+                var culture = i == 0 ? GameCulture.CultureName.English : GameCulture.CultureName.Chinese;
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                using var reader = new BinaryReader(new MemoryStream(packets[0]));
+                ushort length = reader.ReadUInt16();
+                reader.BaseStream.Position = 5; // Skip the message and module identifiers.
+                byte author = reader.ReadByte();
+                string message = NetworkText.Deserialize(reader).ToString();
+                string expected = Language.GetTextValue("Mods.XianXia.SpiritTide." + key, x / 16, y / 16);
+                check(length == packets[0].Length && author == byte.MaxValue && !expected.StartsWith("Mods.", StringComparison.Ordinal)
+                    && message == expected, $"native tide chat recipients decode the actual {key} coordinates in {culture}");
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previous);
+        }
     }
 
     private static void AuditSpiritTidePauseText(Action<bool, string> check)
