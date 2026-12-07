@@ -40,12 +40,33 @@ namespace Terraria
         public bool NextBool(int chance) => true;
         public float NextFloat(float min, float max) => (min + max) / 2;
     }
-    public struct Tile { public bool HasTile, IsActuated; public ushort TileType; }
+    public struct Tile
+    {
+        public static int ScanReads;
+        private bool hasTile;
+        public bool HasTile { get { ScanReads++; return hasTile; } set => hasTile = value; }
+        public bool IsActuated;
+        public ushort TileType;
+    }
     public class Player
     {
-        public bool active = true, dead, Rift, Thunder, Moonbone; public int AddedBuffs; public bool LastBuffQuiet; public int[] buffType=new int[1],buffTime=new int[1];
-        public int FindBuffIndex(int type)=>buffTime[0]>0?0:-1;
-        public void AddBuff(int type,int time,bool quiet=true) {AddedBuffs++;buffType[0]=type;buffTime[0]=time;LastBuffQuiet=quiet;}
+        public bool active = true, dead, Rift, Thunder, Moonbone; public int AddedBuffs; public bool LastBuffQuiet; public int[] buffType=new int[3],buffTime=new int[3];
+        public int FindBuffIndex(int type)
+        {
+            for (int i = 0; i < buffType.Length; i++)
+                if (buffType[i] == type && buffTime[i] > 0) return i;
+            return -1;
+        }
+        public void AddBuff(int type, int time, bool quiet = true)
+        {
+            int slot = FindBuffIndex(type);
+            if (slot < 0) slot = Array.IndexOf(buffTime, 0);
+            if (slot < 0) return;
+            AddedBuffs++;
+            buffType[slot] = type;
+            buffTime[slot] = Math.Max(buffTime[slot], time);
+            LastBuffQuiet = quiet;
+        }
         public int whoAmI, width = 20, height = 42, statLife, statLifeMax2 = 100;
         public Microsoft.Xna.Framework.Rectangle Hitbox => new((int)position.X,(int)position.Y,width,height);
         public void Heal(int amount) => statLife = Math.Min(statLifeMax2, statLife + amount);
@@ -106,7 +127,7 @@ namespace Terraria.ModLoader
     public class ModPlayer { public virtual void Initialize() { } public virtual void OnEnterWorld() { } public virtual void UpdateDead() { } public Terraria.Player Player; public virtual void PostUpdateEquips() { } public virtual void ResetEffects() { } public virtual void PostUpdate() { } }
     public class ModSystem { public virtual void OnWorldLoad() { } public virtual void OnWorldUnload() { } public virtual void PostUpdatePlayers() { } public virtual void ClearWorld() { } }
     public static class TileLoader { public const int TileCount = 16; }
-    public static class ModContent { public static int ProjectileType<T>() => 1; public static int BuffType<T>() => 1; public static int TileType<T>() => typeof(T).Name switch { "SwordTabletTile"=>11, "SingingThunderStoneTile"=>12, "RiftMembraneTile"=>13, "AlchemyCauldronTile"=>15, "ArtifactForgeTile"=>16, _=>14 }; }
+    public static class ModContent { public static int ProjectileType<T>() => 1; public static int BuffType<T>() => typeof(T).Name switch { "AlchemyInsightBuff" => 2, "ArtifactResonanceBuff" => 3, _ => 1 }; public static int TileType<T>() => typeof(T).Name switch { "SwordTabletTile"=>11, "SingingThunderStoneTile"=>12, "RiftMembraneTile"=>13, "AlchemyCauldronTile"=>15, "ArtifactForgeTile"=>16, _=>14 }; }
 }
 namespace XianXia.Common.Players
 {

@@ -46,16 +46,22 @@ public class BiomeObjectEffectsPlayer : ModPlayer
             int riftType = ModContent.TileType<RiftMembraneTile>();
             int alchemyType = ModContent.TileType<Content.Tiles.Stations.AlchemyCauldronTile>();
             int forgeType = ModContent.TileType<Content.Tiles.Stations.ArtifactForgeTile>();
-            for (int x = Math.Max(0, center.X - RadiusX); x <= Math.Min(Main.maxTilesX - 1, center.X + RadiusX); x++)
-                for (int y = Math.Max(0, center.Y - RadiusY); y <= Math.Min(Main.maxTilesY - 1, center.Y + RadiusY); y++)
+            int minY = Math.Max(0, center.Y - RadiusY);
+            int maxY = Math.Min(Main.maxTilesY - 1, center.Y + RadiusY);
+            int maxX = Math.Min(Main.maxTilesX - 1, center.X + RadiusX);
+            for (int x = Math.Max(0, center.X - RadiusX); x <= maxX && !(sword && thunder && rift && alchemy && forge); x++)
+                for (int y = minY; y <= maxY; y++)
                 {
                     Tile tile = Main.tile[x, y];
                     if (!tile.HasTile || tile.IsActuated) continue;
-                    sword |= tile.TileType == swordType;
-                    thunder |= tile.TileType == thunderType;
-                    rift |= tile.TileType == riftType;
-                    alchemy |= tile.TileType == alchemyType;
-                    forge |= tile.TileType == forgeType;
+                    int type = tile.TileType;
+                    sword |= type == swordType;
+                    thunder |= type == thunderType;
+                    rift |= type == riftType;
+                    alchemy |= type == alchemyType;
+                    forge |= type == forgeType;
+                    if (sword && thunder && rift && alchemy && forge)
+                        break;
                 }
         }
         XianXiaPlayer state = Player.GetModPlayer<XianXiaPlayer>();

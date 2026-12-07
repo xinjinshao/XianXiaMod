@@ -277,3 +277,37 @@ foreach (bool useDeathHook in new[] { true, false }) {
         "Authority lightning resumes exactly at the fresh 420-update boundary after death");
 }
 Console.WriteLine($"Including death/respawn environmental exposure: {assertions} assertions; engine and projectile transport mocked.");
+
+Game.netMode = NetmodeID.Server;
+Game.GameUpdateCount = 720;
+var stationOwner = MakePlayer(150, 50, 0);
+Game.player[0] = stationOwner;
+var stationScan = stationOwner.GetModPlayer<BiomeObjectEffectsPlayer>();
+ushort[] effectTiles = { 11, 12, 13, 15, 16 };
+for (int i = 0; i < effectTiles.Length; i++)
+    Game.tile[130, 35 + i] = new Tile { HasTile = true, TileType = effectTiles[i] };
+Tile.ScanReads = 0;
+stationScan.PostUpdateEquips();
+Check(Tile.ScanReads == 5 && stationOwner.AddedBuffs == 3
+    && stationOwner.State.spiritualEnergyRegenBonus == 1 && stationOwner.State.spiritPressure == 1,
+    "All five effects apply after inspecting the first five tiles on the inclusive boundary");
+
+Game.tile[130, 39] = default;
+Game.tile[170, 65] = new Tile { HasTile = true, TileType = 16 };
+Game.GameUpdateCount += 14;
+Tile.ScanReads = 0;
+stationScan.PostUpdateEquips();
+Check(Tile.ScanReads == 0, "Stationary players reuse their scan before the fifteenth tick");
+Game.GameUpdateCount++;
+stationOwner.buffTime[stationOwner.FindBuffIndex(3)] = 0;
+stationScan.PostUpdateEquips();
+Check(Tile.ScanReads == 41 * 31 && stationOwner.FindBuffIndex(3) >= 0,
+    "The fifteenth tick scans through an effect on the opposite inclusive corner");
+
+stationOwner.Center = new(149 * 16, 50 * 16);
+stationOwner.buffTime[stationOwner.FindBuffIndex(3)] = 0;
+Tile.ScanReads = 0;
+stationScan.PostUpdateEquips();
+Check(Tile.ScanReads == 41 * 31 && stationOwner.FindBuffIndex(3) < 0,
+    "Moving one tile immediately rescans and excludes a forge just outside the range");
+Console.WriteLine($"Including nearby-object scan work and boundary regression: {assertions} assertions.");
