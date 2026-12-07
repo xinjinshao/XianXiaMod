@@ -28,6 +28,8 @@ public abstract class MasterBossMonumentTile : ModTile
         TileObjectData.addTile(Type);
         RegisterItemDrop(MonumentItem);
         DustType = DustID.GemTopaz;
-        AddMapEntry(new Color(233, 207, 94), CreateMapEntryName());
+        RegisterMapEntry(new Color(233, 207, 94));
     }
+
+    protected virtual void RegisterMapEntry(Color color) => AddMapEntry(color, CreateMapEntryName());
 }

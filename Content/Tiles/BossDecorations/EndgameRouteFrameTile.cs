@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -14,6 +15,13 @@ public class EndgameRouteFrameTile : MasterBossMonumentTile
     {
         base.SetStaticDefaults(); Main.tileLighted[Type] = true;
     }
+
+    protected override void RegisterMapEntry(Color color) =>
+        AddMapEntry(color, CreateMapEntryName(), (name, _, _) => GetMapLabel(name));
+
+    internal static string GetMapLabel(string name) => name + " · " + Language.GetTextValue(
+        EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
+
     public override void ModifyLight(int i, int j, ref float r, ref float g, ref float b)
     {
         (r, g, b) = DownedBossSystem.ChosenRoute switch

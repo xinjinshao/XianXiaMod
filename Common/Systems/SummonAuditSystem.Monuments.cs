@@ -3,8 +3,11 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
+using XianXia.Content.Tiles.BossDecorations;
 
 namespace XianXia.Common.Systems;
 
@@ -13,7 +16,7 @@ public partial class SummonAuditSystem
     private static void AuditBossDecorations(Action<bool,string> check)
     {
         string[] names = { "SpiritVeinWyrm","GardenWarden","BlackFurnaceIronGolem","TribulationCloudAvatar","ThunderMarshJiao","AbyssalStarWomb","FormlessSwordSoul","MoonboneImmortal","GreenwoodMedicineKingEcho","HeavenTabletGuardian","BrokenHeavenInspector","OldHeavenDaoCore" };
-        string[] decorations = { "SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration" };
+        string[] decorations = { "SpiritVeinWyrmTrophy", "AbyssalStarWombLamp", "MedicineKingCauldronDecoration", "SilentTabletDecoration", "EndgameRouteFrame" };
         var placeables = names.Select(name => (Name: name + "Monument", Master: true))
             .Concat(decorations.Select(name => (Name: name, Master: false)));
         int x = Main.maxTilesX / 2, y = 12, mode = Main.netMode;
@@ -60,6 +63,8 @@ public partial class SummonAuditSystem
                         check(Main.tileLighted[type] && red > 0 && green > 0 && blue > red,
                             "native star womb lamp registers and emits purple light");
                     }
+                    if (name == "EndgameRouteFrame" && side == 0)
+                        AuditRouteFrameMapLabel(check);
                     WorldGen.KillTile(x + side, y + 1);
                     check(FootprintEmpty() && Main.tile[x + 1 - side, y + 1].HasTile,
                         $"native breaking either support removes all monument cells and preserves the other support: {name}/{side}");
@@ -90,5 +95,33 @@ public partial class SummonAuditSystem
             Main.netMode = mode;
         }
         check(saved.All(c => { Tile t = Main.tile[c.X,c.Y]; return t.HasTile == c.Has && t.TileType == c.Type && t.TileFrameX == c.FX && t.TileFrameY == c.FY && t.LiquidAmount == c.Liquid && t.Slope == c.Slope && t.IsHalfBlock == c.Half && t.IsActuated == c.Actuated; }),"native monument fixture restores all patched tile fields");
+    }
+
+    private static void AuditRouteFrameMapLabel(Action<bool, string> check)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        try
+        {
+            string name = Language.GetTextValue("Mods.XianXia.Tiles.EndgameRouteFrameTile.MapEntry");
+            foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>())
+            {
+                world.ClearWorld();
+                if (route != DownedBossSystem.EndgameRoute.None)
+                {
+                    DownedBossSystem.MarkDowned("old_heaven_dao_core");
+                    check(DownedBossSystem.TryChooseRoute(route), $"native route frame loads the chosen world route: {route}");
+                }
+                string routeName = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
+                check(EndgameRouteFrameTile.GetMapLabel(name) == name + " · " + routeName
+                    && !routeName.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                    $"native placed route frame map label follows the live world route: {route}");
+            }
+        }
+        finally
+        {
+            world.LoadWorldData(saved);
+        }
     }
 }
