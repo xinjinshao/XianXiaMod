@@ -6,6 +6,7 @@
         Source: "{0} · {1} · {2}（{3}）"
         SpiritTideEnemySource: "困难模式下，{0}也会从灵潮夜第{1}波起在地表出现。"
         FishingSource: "钓鱼来源：{0}（内含{1}–{2}份）。{3}"
+        FishingSourceAtBiome: "在{4}的水中钓鱼可获得{0}（内含{1}–{2}份）。{3}"
         FishingStoneSource: "每种修行钓鱼匣均含{0}–{1}枚灵石，本世界可开启其中{2}/{3}种。"
         UndergroundChestStoneSource: "创建世界时若启用了仙侠世界生成，部分未上锁的地下金箱内会有{0}–{1}枚灵石。"
         ShopStoneSource: "可向以下居民购买：{0}。"

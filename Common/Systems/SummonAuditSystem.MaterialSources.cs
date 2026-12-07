@@ -49,6 +49,7 @@ public partial class SummonAuditSystem
                 .Where(i => catalog.ForItem(i.type).Count > 0 || catalog.FishingForItem(i.type).Count > 0).ToArray();
             int ironShard = ModContent.NPCType<IronShardSpirit>();
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
+            var catchBiomes = CultivationFishingRules.CrateSites().ToDictionary(site => site.Crate.Type, site => site.Biome.DisplayName.Value);
             foreach (var item in materials) for (int flags = 0; flags < 16; flags++) {
                 Main.hardMode = (flags & 1) != 0; NPC.downedPlantBoss = (flags & 2) != 0;
                 NPC.downedGolemBoss = (flags & 4) != 0; NPC.downedMoonlord = (flags & 8) != 0;
@@ -97,8 +98,8 @@ public partial class SummonAuditSystem
                     string line = lines.Single(l => l.Name == "FishingSource" + crate.Type).Text;
                     check(line.Contains(Lang.GetItemNameValue(crate.Type))
                         && line.Contains($"{CultivationFishingCrate.MaterialMin}–{CultivationFishingCrate.MaterialMax}")
-                        && line.Contains(crate.OpeningStatusText()),
-                        "native material tooltip displays its registered fishing crate, yield and current world opening gate");
+                        && line.Contains(crate.OpeningStatusText()) && line.Contains(catchBiomes[crate.Type]) && !line.Contains("{4}"),
+                        "native material tooltip displays its registered fishing crate, catch biome, yield and current world opening gate");
                 }
             }
             var before = catalog.ForItem(stone).ToArray();

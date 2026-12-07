@@ -37,15 +37,18 @@ public abstract class CultivationFishingCrate : ModItem
         if (ProgressionTier is >= 0 and <= 4)
             tooltips.Add(new TooltipLine(Mod, "CrateRequirements", Terraria.Localization.Language.GetTextValue(
                 $"Mods.XianXia.FishingGuide.CrateRequirements{ProgressionTier}")));
-        foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
-        {
-            if (crate.Type != Type)
-                continue;
-
+        var biome = CatchBiome();
+        if (biome != null)
             tooltips.Add(new TooltipLine(Mod, "CrateCatchSite", Terraria.Localization.Language.GetTextValue(
                 "Mods.XianXia.FishingGuide.CrateCatchSite", biome.DisplayName.Value)));
-            break;
-        }
+    }
+
+    internal ModBiome CatchBiome()
+    {
+        foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
+            if (crate.Type == Type)
+                return biome;
+        return null;
     }
 
     internal string OpeningStatusText()

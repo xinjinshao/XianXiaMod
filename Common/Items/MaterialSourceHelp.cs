@@ -30,9 +30,13 @@ public class MaterialSourceHelp : GlobalItem
             return;
         }
         foreach (var crate in catalog.FishingForItem(item.type))
+        {
+            var biome = crate.CatchBiome();
+            string key = biome == null ? "FishingSource" : "FishingSourceAtBiome";
             tooltips.Add(new TooltipLine(Mod, "FishingSource" + crate.Type,
-                Language.GetTextValue("Mods.XianXia.MaterialSources.FishingSource",
+                Language.GetTextValue("Mods.XianXia.MaterialSources." + key,
                     Lang.GetItemNameValue(crate.Type), CultivationFishingCrate.MaterialMin, CultivationFishingCrate.MaterialMax,
-                    crate.OpeningStatusText())));
+                    crate.OpeningStatusText(), biome?.DisplayName.Value ?? "")));
+        }
     }
 }
