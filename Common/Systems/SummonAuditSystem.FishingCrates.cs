@@ -465,11 +465,43 @@ public partial class SummonAuditSystem
             int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
             check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
             var existingItems = Main.item.Where(item => item.active).ToHashSet();
-            Main.mouseItem = new Item();
-            Main.mouseRight = Main.mouseRightRelease = true;
-            Main.stackSplit = 0;
-            ItemSlot.RightClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
             Item[] Rewards() => Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+            Main.mouseItem = new Item();
+            void RightClickCrateSlot()
+            {
+                Main.mouseRight = Main.mouseRightRelease = true;
+                Main.stackSplit = 0;
+                ItemSlot.RightClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+            }
+
+            if (crate.ProgressionTier > 0)
+            {
+                Item carried = ItemIO.Load(ItemIO.Save(actor.inventory[crateSlot]));
+                actor.inventory[crateSlot] = carried;
+                Main.hardMode = false;
+                check(carried.type == crateType && carried.stack == 1 && !ItemLoader.CanRightClick(carried),
+                    $"native caught {crate.Name} retains its identity and becomes locked after a save round trip in a pre-Hardmode context");
+                RightClickCrateSlot();
+                check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && Main.mouseItem.type == crateType
+                    && Main.mouseItem.stack == 1 && Rewards().Length == 0,
+                    $"native right-click moves locked {crate.Name} to the cursor without consuming it or granting rewards");
+                bool left = Main.mouseLeft, leftRelease = Main.mouseLeftRelease;
+                try
+                {
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+                    check(Main.mouseItem.IsAir && actor.inventory[crateSlot].type == crateType && CountCrates() == 1,
+                        $"native left-click returns the unopened {crate.Name} to the backpack");
+                }
+                finally
+                {
+                    Main.mouseLeft = left;
+                    Main.mouseLeftRelease = leftRelease;
+                }
+                Main.hardMode = true;
+            }
+
+            RightClickCrateSlot();
             Item[] rewards = Rewards();
             int SpiritStones() => rewards.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
             int Materials() => rewards.Where(item => item.type == crate.BiomeMaterialType).Sum(item => item.stack);
@@ -478,9 +510,7 @@ public partial class SummonAuditSystem
                 && Materials() is >= CultivationFishingCrate.MaterialMin and <= CultivationFishingCrate.MaterialMax,
                 $"native landed {crate.Name} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
 
-            Main.mouseRightRelease = true;
-            Main.stackSplit = 0;
-            ItemSlot.RightClick(actor.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+            RightClickCrateSlot();
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
             foreach (Item reward in rewards)
