@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -339,7 +340,7 @@ public partial class SummonAuditSystem
                     $"native {name} and {enemy.Name} spawn respect the threshold with {offset + 1} placed bricks");
                 CheckSummons(actor, active, $"{offset + 1} placed bricks");
                 if (active)
-                    CheckConstructedSummonRequests(check, actor, summons, validSite: true);
+                    CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: true);
             }
             loader.UpdateBiomes(distant);
             check(!distant.InModBiome<TBiome>(), $"native {name} does not activate for a distant player");
@@ -360,7 +361,7 @@ public partial class SummonAuditSystem
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
                 $"native removal below the threshold disables {name} and its enemy spawn");
             CheckSummons(actor, false, "after removal");
-            CheckConstructedSummonRequests(check, actor, summons, validSite: false);
+            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: false);
         }
         finally
         {
@@ -375,7 +376,7 @@ public partial class SummonAuditSystem
     }
 
     private static void CheckConstructedSummonRequests(Action<bool, string> check, Player actor,
-        (CultivationBossSummonItem Item, bool NightOnly)[] summons, bool validSite)
+        (CultivationBossSummonItem Item, bool NightOnly)[] summons, string wrongSite, bool validSite)
     {
         const int playerSlot = 0, inventorySlot = 0;
         var oldPlayer = Main.player[playerSlot];
@@ -383,6 +384,7 @@ public partial class SummonAuditSystem
         var oldNpcs = (NPC[])Main.npc.Clone();
         var oldProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         bool oldDay = Main.dayTime;
+        var output = new AuditOutputSocket(true);
         try
         {
             actor.whoAmI = playerSlot;
@@ -390,7 +392,7 @@ public partial class SummonAuditSystem
             Main.player[playerSlot] = actor;
             Netplay.Clients[playerSlot] = new RemoteClient
             {
-                Id = playerSlot, Socket = new AuditOutputSocket(true), State = 10, IsActive = true
+                Id = playerSlot, Socket = output, State = 10, IsActive = true
             };
             Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
             Main.dayTime = false;
@@ -407,8 +409,9 @@ public partial class SummonAuditSystem
                         Main.npc[slot] = new NPC { whoAmI = slot };
 
                 actor.inventory[inventorySlot] = new Item(summon.Type, 2);
-                state.BossSummonCooldown = 0;
-                BossSummonTransactions.HandleRequest(actor, inventorySlot, summon.Type);
+                var owner = new Player { whoAmI = playerSlot, active = true };
+                owner.inventory[inventorySlot] = new Item(summon.Type, 2) { favorited = true };
+                SubmitAndCheckPackets(summon, owner, validSite ? null : wrongSite);
                 int created = Main.npc.Count(npc => npc.active && npc.type == summon.BossType);
                 check(created == (validSite ? 1 : 0)
                     && actor.inventory[inventorySlot].type == summon.Type
@@ -417,8 +420,7 @@ public partial class SummonAuditSystem
 
                 if (validSite)
                 {
-                    state.BossSummonCooldown = 0;
-                    BossSummonTransactions.HandleRequest(actor, inventorySlot, summon.Type);
+                    SubmitAndCheckPackets(summon, owner, Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent"));
                     check(actor.inventory[inventorySlot].stack == 1
                         && Main.npc.Count(npc => npc.active && npc.type == summon.BossType) == 1,
                         $"native repeated {summon.Name} request cannot consume another item or create a duplicate boss");
@@ -432,6 +434,58 @@ public partial class SummonAuditSystem
             Netplay.Clients[playerSlot] = oldClient;
             Main.dayTime = oldDay;
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = oldProgress;
+        }
+
+        void SubmitAndCheckPackets(CultivationBossSummonItem summon, Player owner, string expectedFailure)
+        {
+            using var headerProbe = summon.Mod.GetPacket();
+            int offset = (int)headerProbe.BaseStream.Position;
+            byte messageType = ((MemoryStream)headerProbe.BaseStream).ToArray()[2];
+            output.Sent.Clear();
+            actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
+            using var request = new MemoryStream();
+            using var writer = new BinaryWriter(request);
+            writer.Write((byte)6);
+            writer.Write((byte)inventorySlot);
+            writer.Write(summon.Type);
+            request.Position = 0;
+            using var incoming = new BinaryReader(request);
+            summon.Mod.HandlePacket(incoming, playerSlot);
+
+            var packets = output.Sent.Where(packet => packet.Length > offset && packet[2] == messageType).ToArray();
+            var failures = packets.Where(packet => packet[offset] == 7).ToArray();
+            int expectedFailures = expectedFailure == null ? 0 : 1;
+            check(failures.Length == expectedFailures, $"native {summon.Name} sends feedback only on a rejected request");
+            if (expectedFailures != 0)
+            {
+                using var reply = new BinaryReader(new MemoryStream(failures.Single()[(offset + 1)..]));
+                check(NetworkText.Deserialize(reply).ToString() == expectedFailure,
+                    $"native {summon.Name} rejection carries the expected localized reason");
+            }
+
+            byte[] slotPacket = packets.Single(packet => packet[offset] == 13);
+            int oldLocal = Main.myPlayer;
+            try
+            {
+                Main.player[playerSlot] = owner;
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = playerSlot;
+                using var correction = new BinaryReader(new MemoryStream(slotPacket[offset..]));
+                summon.Mod.HandlePacket(correction, 256);
+                Item applied = owner.inventory[inventorySlot];
+                check(applied.type == summon.Type && applied.stack == actor.inventory[inventorySlot].stack && applied.favorited,
+                    $"native {summon.Name} owner receives the server's stack and retains its local favorite");
+                using var replay = new BinaryReader(new MemoryStream(slotPacket[offset..]));
+                summon.Mod.HandlePacket(replay, 256);
+                check(ReferenceEquals(applied, owner.inventory[inventorySlot]),
+                    $"native {summon.Name} repeated slot packet does not reapply the correction");
+            }
+            finally
+            {
+                Main.player[playerSlot] = actor;
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = oldLocal;
+            }
         }
     }
 }
