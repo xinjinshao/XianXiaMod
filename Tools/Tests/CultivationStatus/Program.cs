@@ -44,12 +44,21 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
   Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm",
   Language.NpcPrefix+"GreenwoodFishingCrate",Language.NpcPrefix+"FurnaceFishingCrate",
-  Language.NpcPrefix+"FurnaceBiomeBlock",120,Language.NpcPrefix+"FurnaceAshGolem"),"Foundation source formats both recipes, both crate sources and the artificial furnace route");
+  Language.NpcPrefix+"FurnaceBiomeBlock",120,Language.NpcPrefix+"FurnaceAshGolem",
+  Language.NpcPrefix+"TribulationCloudAvatar",Language.NpcPrefix+"GardenWarden",Language.NpcPrefix+"SummonThunderCallingJade",
+  Language.NpcPrefix+"ThunderBiomeBlock",100),"Foundation source formats both recipes, material sources and its boss gate");
  Check(foundation.Contains(culture == "zh-Hans" ? "至少120块" : "at least 120")
     && foundation.Contains(Language.NpcPrefix + "FurnaceAshGolem")
     && !condensation.Contains(Language.NpcPrefix + "FurnaceBiomeBlock"),
     "Artificial furnace route appears at foundation and names its material source");
  string goldenCore = CultivationStatusText.BreakthroughSource(CultivationStage.GoldenCore);
+ Check(foundation.Contains(culture == "zh-Hans" ? "至少100块" : "at least 100")
+    && foundation.Contains(Language.NpcPrefix + "SummonThunderCallingJade")
+    && !condensation.Contains(Language.NpcPrefix + "SummonThunderCallingJade"),
+    "Foundation guide names the summon and artificial Thunder Marsh threshold");
+ Check(goldenCore.Contains(culture == "zh-Hans" ? "夜晚" : "at night")
+    && goldenCore.Contains(Language.NpcPrefix + "BlackFurnaceIronGolem"),
+    "Golden Core guide names the night gate and the prior boss required to summon the Star Womb");
  Check(goldenCore.Contains(culture == "zh-Hans" ? "突破金丹需要进入困难模式并击败" : "Golden Core requires Hardmode and a victory over")
     && goldenCore.Contains(culture == "zh-Hans" ? "至少140块" : "at least 140"),
     "Golden Core guide identifies the required victory, world mode and artificial biome threshold");

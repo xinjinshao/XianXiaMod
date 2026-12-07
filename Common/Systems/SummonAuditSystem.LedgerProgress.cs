@@ -294,6 +294,12 @@ public partial class SummonAuditSystem
                     && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))
                     && foundationSource.Contains("10") && foundationSource.Contains("6") && !foundationSource.Contains("{"),
                     "native bilingual foundation source identifies both recipe costs and the boss supplying the core");
+                check(foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<TribulationCloudAvatar>()))
+                    && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<GardenWarden>()))
+                    && foundationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SummonThunderCallingJade>()))
+                    && foundationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<ThunderBiomeBlock>()))
+                    && foundationSource.Contains(Content.Biomes.ThunderMarshCloudsBiome.RequiredTiles.ToString()),
+                    "native foundation source names both bosses, the summon and the artificial marsh");
                 int furnaceBlock = ModContent.ItemType<FurnaceBiomeBlock>();
                 check(foundationSource.Contains(Lang.GetItemNameValue(furnaceBlock))
                     && foundationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.FurnaceAshGolem>()))
@@ -306,6 +312,9 @@ public partial class SummonAuditSystem
                     "native constructed furnace can be crafted before obtaining Furnace Slag Iron");
                 int riftBlock = ModContent.ItemType<StarAbyssBiomeBlock>();
                 string goldenCoreSource = CultivationStatusText.BreakthroughSource(CultivationStage.GoldenCore);
+                check(goldenCoreSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<BlackFurnaceIronGolem>()))
+                    && goldenCoreSource.Contains(culture == GameCulture.CultureName.Chinese ? "夜晚" : "at night"),
+                    "native Golden Core source identifies the prior boss and nighttime requirement");
                 check(new[] { riftBlock, ModContent.ItemType<StarAbyssFishingCrate>(), ModContent.ItemType<StarAbyssMembrane>(),
                         ModContent.ItemType<SummonStarAbyssMembrane>() }
                     .All(type => goldenCoreSource.Contains(Lang.GetItemNameValue(type)))

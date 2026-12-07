@@ -18,5 +18,6 @@ namespace XianXia.Content.Biomes {public class StarAbyssRiftBiome{public const i
 namespace XianXia.Content.Biomes {public class TenThousandSectsRuinsBiome{public const int RequiredTiles=180;}}
 namespace XianXia.Content.Biomes {public class FallenHeavenPalaceBiome{public const int RequiredTiles=160;}}
 namespace XianXia.Content.Biomes {public class MoonboneAbyssBiome{public const int RequiredTiles=200;}}
+namespace XianXia.Content.Biomes {public class ThunderMarshCloudsBiome{public const int RequiredTiles=100;}}
 
 namespace XianXia.Content.Items.Materials {public class QiCondensingPill {public const int GreenwoodRootCost=3,SpiritStoneCost=5;}public class FoundationPill{public const int GreenwoodRootCost=4,FurnaceSlagCost=4,SpiritStoneCost=10,CoreRecipeStoneCost=6;}}
