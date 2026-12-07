@@ -106,6 +106,7 @@ public partial class SummonAuditSystem
             check(cultivation.CaptureSnapshot() == (initialCultivation with
                 { Discovered = true, Revision = initialCultivation.Revision + 1u }),
                 "native ground pickup discovers spiritual energy exactly once without advancing cultivation");
+            AuditStarterSlimeSeededDeaths(check, actor, slimeType, gelType, stoneType);
 
             Main.netMode = NetmodeID.SinglePlayer;
             int talismanType = ModContent.ItemType<QiDrawingTalisman>();
@@ -222,6 +223,40 @@ public partial class SummonAuditSystem
             Main.netMode = originalMode;
             Main.myPlayer = originalLocal;
             actor.Center = originalCenter;
+        }
+    }
+
+    private static void AuditStarterSlimeSeededDeaths(Action<bool, string> check, Player actor, int slimeType, int gelType, int stoneType)
+    {
+        var items = (Item[])Main.item.Clone();
+        var npcs = (NPC[])Main.npc.Clone();
+        var kills = (int[])NPC.killCount.Clone();
+        UnifiedRandom random = Main.rand;
+        try
+        {
+            for (int seed = 486; seed < 502; seed++)
+            {
+                for (int i = 0; i < Main.item.Length; i++)
+                    Main.item[i] = new Item { whoAmI = i };
+                Main.rand = new UnifiedRandom(seed);
+                int slot = NPC.NewNPC(new EntitySource_Misc("StarterSlimeSeededDeathAudit"),
+                    (int)actor.Center.X, (int)actor.Center.Y, slimeType);
+                check(slot < Main.maxNPCs, $"native seeded starter slime has a slot: seed={seed}");
+                NPC slime = Main.npc[slot];
+                Main.rand = new UnifiedRandom(seed);
+                actor.ApplyDamageToNPC(slime, slime.life + 100, 0f, 1, false, DamageClass.Generic);
+                int gel = Main.item.Where(item => item.active && item.type == gelType).Sum(item => item.stack);
+                int stones = Main.item.Where(item => item.active && item.type == stoneType).Sum(item => item.stack);
+                check(!slime.active && gel is >= 1 and <= 3 && stones is 0 or 1,
+                    $"native seeded lethal starter slime drop: seed={seed}; gel={gel}; stones={stones}");
+            }
+        }
+        finally
+        {
+            items.CopyTo(Main.item, 0);
+            npcs.CopyTo(Main.npc, 0);
+            kills.CopyTo(NPC.killCount, 0);
+            Main.rand = random;
         }
     }
 }
