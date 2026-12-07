@@ -31,7 +31,11 @@ public partial class SummonAuditSystem
                 WorldGen.PlaceObject(x, y, herb);
                 Tile crop = Main.tile[x, y]; bool planted = crop.HasTile && crop.TileType == herb;
                 check(planted == (support != Terraria.ID.TileID.Stone), "native object placement matches advertised herb soil/pot/planter anchors; support=" + support + "; support shape=" + Terraria.ObjectData.TileObjectData.GetTileData(support, 0)?.Width + "x" + Terraria.ObjectData.TileObjectData.GetTileData(support, 0)?.Height + "; anchor=" + Terraria.ObjectData.TileObjectData.GetTileData(herb, 0).AnchorBottom.type);
-                if (planted) check(crop.TileFrameX == 0, "native object placement starts the herb as an immature seedling");
+                if (planted)
+                {
+                    check(crop.TileFrameX == 0, "native object placement starts the herb as an immature seedling");
+                    AuditHerbReplantCycle(check, x, y, support);
+                }
             }
             int seedType = ModContent.ItemType<Content.Items.HandGenerated.SpiritHerbSeeds>();
             int rootType = ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>();
@@ -67,6 +71,60 @@ public partial class SummonAuditSystem
             return tile.HasTile == cell.Has && tile.TileType == cell.Type && tile.TileFrameX == cell.FX && tile.TileFrameY == cell.FY
                 && tile.LiquidAmount == cell.Liquid && tile.Slope == cell.Slope && tile.IsHalfBlock == cell.Half;
         }), "native herb placement audit restores the complete bounded terrain fixture fields");
+    }
+
+    private static void AuditHerbReplantCycle(Action<bool, string> check, int x, int y, int support)
+    {
+        var herb = ModContent.GetInstance<CultivatedSpiritHerbTile>();
+        int seed = ModContent.ItemType<Content.Items.HandGenerated.SpiritHerbSeeds>();
+        int root = ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>();
+        var oldItems = (Item[])Main.item.Clone();
+        var oldReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var existing = oldItems.Where(item => item.active).ToHashSet();
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        Player previousPlayer = Main.player[0];
+        try
+        {
+            Main.netMode = Terraria.ID.NetmodeID.Server;
+            Tile crop = Main.tile[x, y];
+            for (int attempt = 0; attempt < 4096 && SpiritHerbRules.Stage(crop.TileFrameX) < SpiritHerbRules.MatureStage; attempt++)
+                herb.RandomUpdate(x, y);
+            check(crop.HasTile && crop.TileType == herb.Type && herb.IsTileSpelunkable(x, y),
+                $"native planted herb matures on the registered support {support}");
+
+            for (int slot = 0; slot < Main.maxItems; slot++)
+                if (!oldItems[slot].active)
+                    Main.item[slot] = new Item { whoAmI = slot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            WorldGen.KillTile(x, y);
+            var harvest = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
+            check(!crop.HasTile && harvest.Length == 2 && harvest.Count(item => item.type == root && item.stack == 1) == 1
+                && harvest.Count(item => item.type == seed && item.stack is >= 1 and <= 3) == 1,
+                $"native herb grown from placement yields one root and reusable seeds on support {support}");
+
+            Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            var actor = new Player { whoAmI = 0, active = true };
+            Main.player[0] = actor;
+            foreach (Item drop in harvest)
+            {
+                Item overflow = actor.GetItem(0, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                check(overflow.IsAir, $"native harvest enters the inventory on support {support}");
+            }
+            Item recoveredSeed = actor.inventory.Single(item => item.type == seed);
+            WorldGen.PlaceObject(x, y, recoveredSeed.createTile, mute: true);
+            check(crop.HasTile && crop.TileType == herb.Type && crop.TileFrameX == 0
+                && Main.tile[x, y + 1].HasTile && Main.tile[x, y + 1].TileType == support,
+                $"native recovered seed places a fresh seedling on the intact support {support}");
+        }
+        finally
+        {
+            oldItems.CopyTo(Main.item, 0);
+            oldReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            Main.player[0] = previousPlayer;
+            Main.myPlayer = previousLocal;
+            Main.netMode = previousMode;
+        }
     }
 
     private static void AuditHerbMap(Action<bool, string> check)
