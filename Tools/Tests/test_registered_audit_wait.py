@@ -78,7 +78,7 @@ class AuditWaitTests(unittest.TestCase):
     def test_generated_world_can_require_a_moonbone_connector(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
-        report.update(Width=4200, Height=1200, Surface=250, GoldChestSupplies=[],
+        report.update(Width=4200, Height=1200, Surface=250, ModTiles=400, ModWalls=80, GoldChestSupplies=[],
                       ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
                           dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
                                Cells=count * height * 2)
@@ -142,7 +142,8 @@ class AuditWaitTests(unittest.TestCase):
     def test_generated_world_checks_dimensions_objects_and_structure_registry(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
-        report.update(Width=6400, Height=1800, Surface=350.5, ChestsWithSpiritStones=2, ChestSpiritStoneTotal=8,
+        report.update(Width=6400, Height=1800, Surface=350.5, ModTiles=400, ModWalls=80,
+                      ChestsWithSpiritStones=2, ChestSpiritStoneTotal=8,
                       GoldChestSupplies=[{"X": 60, "Y": 500, "Stacks": [4], "Slots": [1]}], Objects=[
             dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count, Cells=count * height * 2)
             for name, (height, count) in world.EXPECTED.items()
@@ -155,6 +156,13 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Required underground gold chest supplies"):
             runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        for field, value in (("Surface", 351), ("ModTiles", 399), ("ModWalls", 81)):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"changed after reload: {field}"):
+                runner.validate_reload(report, dict(report, **{field: value}), 2)
+        for field in ("ModTiles", "ModWalls"):
+            for value in (None, True, -1, 6400 * 1800 + 1):
+                with self.subTest(field=field, value=value), self.assertRaisesRegex(ValueError, field):
+                    runner.validate_generated_world(dict(report, **{field: value}), 2)
         for bad in ([{"X": 60, "Y": 500, "Stacks": [9], "Slots": [1]}], report["GoldChestSupplies"] * 2,
                     [{"X": x, "Y": 500, "Stacks": [4], "Slots": [1]} for x in range(16)],
                     *([{"X": x, "Y": y, "Stacks": [4], "Slots": [1]}] for x, y in [(-1, 500), (6399, 500), (60, 350), (60, 1600), (True, 500)])):

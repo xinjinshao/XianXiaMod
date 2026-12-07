@@ -134,6 +134,10 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     surface = report["Surface"]
     if type(surface) not in (int, float) or not 0 <= surface < actual[1] - 200:
         raise ValueError(f"Invalid generated world surface: {surface}")
+    for field in ("ModTiles", "ModWalls"):
+        count = report.get(field)
+        if type(count) is not int or not 0 <= count <= actual[0] * actual[1]:
+            raise ValueError(f"Invalid generated world count: {field}")
     if require_gold_supplies and not supplies:
         raise ValueError("Required underground gold chest supplies did not generate")
     if len(supplies) > max(1, actual[0] // 420):
@@ -181,7 +185,8 @@ def describe_gold_chest_budget(supplies):
 
 def validate_reload(generated, reloaded, size, *, empty_world_generation_setting=None):
     validate_generated_world(reloaded, size, empty_world_generation_setting=empty_world_generation_setting)
-    for field in ("Width", "Height", "Objects", "GoldChestSupplies", "ChestsWithSpiritStones", "ChestSpiritStoneTotal",
+    for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
+                  "ChestsWithSpiritStones", "ChestSpiritStoneTotal",
                   *verify_all_structures(generated)):
         if generated[field] != reloaded[field]:
             raise ValueError(f"World audit changed after reload: {field}")
