@@ -277,6 +277,21 @@ public partial class SummonAuditSystem
         check(manualRecipe.DecraftDisabled && manualRecipe.HasTile(TileID.WorkBenches)
             && ItemID.Sets.ShimmerTransformToItem[manual] < 0,
             "native Four Paths keeps its early workbench recipe while disabling both shimmer recovery routes");
+        var shopWeapons = new[]
+        {
+            (ModContent.ItemType<Content.Items.Weapons.BrokenHeavenDecree>(), 3),
+            (ModContent.ItemType<Content.Items.Weapons.CloudpiercerFlyingSword>(), 1),
+            (ModContent.ItemType<Content.Items.Weapons.FormlessSwordWheel>(), 1),
+            (ModContent.ItemType<Content.Items.Weapons.GreenwoodArrayPlate>(), 1),
+            (ModContent.ItemType<Content.Items.Weapons.ThunderTalismanArrayPlate>(), 1),
+        };
+        foreach (var (type, recipeCount) in shopWeapons)
+        {
+            var registered = Main.recipe.Take(Recipe.numRecipes).Where(entry => !entry.Disabled && entry.createItem.type == type).ToArray();
+            check(registered.Length == recipeCount && registered.All(entry => entry.DecraftDisabled)
+                && ItemID.Sets.ShimmerTransformToItem[type] < 0,
+                $"native shop weapon {type} keeps every crafting variant but cannot refund their ingredients through shimmer");
+        }
 
         var previousWorld = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         try
@@ -298,6 +313,12 @@ public partial class SummonAuditSystem
                 var book = new Item(manual);
                 check(!book.CanShimmer() && book.type == manual && book.stack == 1,
                     $"native shop-stocked Four Paths manual cannot be converted into fallen stars at either world stage: {lateWorld}");
+                foreach (var (type, _) in shopWeapons)
+                {
+                    var weapon = new Item(type);
+                    check(!weapon.CanShimmer() && weapon.type == type && weapon.stack == 1,
+                        $"native shop weapon {type} cannot shimmer at either world stage: {lateWorld}");
+                }
             }
         }
         finally
