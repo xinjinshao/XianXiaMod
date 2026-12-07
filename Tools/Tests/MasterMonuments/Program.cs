@@ -16,11 +16,22 @@ var tileSilentTabletDecoration=new XianXia.Content.Tiles.BossDecorations.SilentT
 var frame=new XianXia.Content.Tiles.BossDecorations.EndgameRouteFrameTile();frame.SetStaticDefaults();
 Check(frame.Drop==Terraria.ModLoader.ModContent.ItemType<XianXia.Content.Items.HandGenerated.EndgameRouteFrame>(),"Frame drops original item");
 Check(TileObjectData.Registered.Width==2&&TileObjectData.Registered.Height==3&&Main.tileLighted[frame.Type],"Frame registers footprint and light");
+Check(tile.MapName == null && frame.MapName != null, "Only the route frame registers dynamic map text");
+for (int cell = 0; cell < 6; cell++)
+{
+ int x = cell % 2, y = cell / 2;
+ Main.LocalPlayer = new Player();
+ Check(frame.HasSmartInteract(x, y, default), "All frame cells offer smart interaction");
+ frame.MouseOver(x, y);
+ Check(Main.LocalPlayer.cursorItemIconEnabled && Main.LocalPlayer.cursorItemIconID == frame.Drop
+   && Main.LocalPlayer.noThrow == 2, "Hover uses the route-frame item icon with throw suppression");
+}
 var colors=new[]{(.08f,.08f,.08f),(.12f,.3f,.18f),(.32f,.08f,.06f),(.18f,.1f,.35f)};
 for(int route=0;route<4;route++){
  XianXia.Common.Systems.DownedBossSystem.ChosenRoute=(XianXia.Common.Systems.DownedBossSystem.EndgameRoute)route;
  frame.ModifyLight(0,0,ref r,ref g,ref b);var color=colors[route];
  Check(Math.Abs(r-color.Item1)<.001f&&Math.Abs(g-color.Item2)<.001f&&Math.Abs(b-color.Item3)<.001f,"Live route color "+route);
+ Check(frame.MapName("Route frame", 0, 0).StartsWith("Route frame · Mods.XianXia.Routes." + XianXia.Common.Systems.DownedBossSystem.ChosenRoute), "Map callback shows the current route " + route);
  Main.Chat.Clear();Check(frame.RightClick(0,0),"Right click handled "+route);
  Check(Main.Chat.Count==(route==0?1:2)&&Main.Chat[0].Contains("Routes."+XianXia.Common.Systems.DownedBossSystem.ChosenRoute),"Current route text "+route);
  if(route>0)Check(Main.Chat[1].Contains(XianXia.Common.Systems.DownedBossSystem.ChosenRoute+"Description"),"Uses route effect key "+route);
