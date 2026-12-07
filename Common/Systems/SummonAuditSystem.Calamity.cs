@@ -11,6 +11,7 @@ public partial class SummonAuditSystem
 {
     private static void AuditCalamityRecipes(Action<bool, string> check)
     {
+        AuditSpiritStoneShimmerEligibility(check);
         var ingredientTooltips = ModContent.GetInstance<CalamityEssenceTooltips>();
         if (!ModContent.GetInstance<XianXiaConfig>().EnableSoftCompatibilityHooks || !ModLoader.TryGetMod("CalamityMod", out var calamity)) {
             check(CalamityRecipeSystem.RegisteredRecipeCount == 0, "native standalone or disabled compatibility has no registered Calamity bridge recipes");
@@ -41,5 +42,29 @@ public partial class SummonAuditSystem
                 "native present Calamity material advertises its registered recipe and current Hardmode gate");
         }
         check(CalamityRecipeSystem.RegisteredRecipeCount == found, "native Calamity recipe status matches successfully resolved optional items");
+    }
+
+    private static void AuditSpiritStoneShimmerEligibility(Action<bool, string> check)
+    {
+        int type = ModContent.ItemType<LowGradeSpiritStone>();
+        int batch = CalamityRecipeSystem.StonesPerEssence;
+        bool originalHardmode = Main.hardMode;
+        try
+        {
+            foreach (bool hardmode in new[] { false, true })
+            {
+                Main.hardMode = hardmode;
+                foreach (int count in new[] { batch - 1, batch, batch + 1, batch * 2 })
+                {
+                    var stones = new Item(type, count);
+                    check(!stones.CanShimmer() && stones.type == type && stones.stack == count,
+                        $"native Shimmer rejects spirit stones without consuming them: hardmode={hardmode}; stack={count}");
+                }
+            }
+        }
+        finally
+        {
+            Main.hardMode = originalHardmode;
+        }
     }
 }
