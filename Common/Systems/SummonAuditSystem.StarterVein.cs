@@ -116,7 +116,7 @@ public partial class SummonAuditSystem
                 "native starter slime supplies guaranteed gel and a one-in-four spirit stone drop");
             AuditStarterSlimeLoot(check, actor, slime.Type);
 
-            WorldGen.KillTile(x + brickCount - 1, y, noItem: true);
+            AuditConstructedBlockRecovery(check, actor, x + brickCount - 1, y, recipe.createItem.type);
             scan.ResetScan();
             biomeLoader.UpdateBiomes(actor);
             check(scan.Count(tileType) == brickCount - 1 && !actor.InModBiome<ShallowSpiritVeinsBiome>()

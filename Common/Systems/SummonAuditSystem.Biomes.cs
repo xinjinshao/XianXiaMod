@@ -355,7 +355,7 @@ public partial class SummonAuditSystem
                 (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = unlockedProgress;
             }
             int last = threshold - 1;
-            WorldGen.KillTile(x + last % width, y - last / width, noItem: true);
+            AuditConstructedBlockRecovery(check, actor, x + last % width, y - last / width, ModContent.ItemType<TItem>());
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
@@ -372,6 +372,48 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Clear();
             DownedBossSystem.DownedBosses.UnionWith(previousBosses);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
+        }
+    }
+
+    private static void AuditConstructedBlockRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType)
+    {
+        var previousItems = (Item[])Main.item.Clone();
+        var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var existing = previousItems.Where(item => item.active).ToHashSet();
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        string name = Lang.GetItemNameValue(itemType);
+        try
+        {
+            // Keep existing drops and reserve temporary item slots for the mining result.
+            for (int slot = 0; slot < Main.maxItems; slot++)
+                if (!previousItems[slot].active)
+                    Main.item[slot] = new Item { whoAmI = slot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+
+            WorldGen.KillTile(x, y, fail: true);
+            check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+                $"native failed mining leaves {name} intact without spawning a refund");
+            WorldGen.KillTile(x, y);
+            var drops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
+            check(!Main.tile[x, y].HasTile && drops.Length == 1 && drops[0].type == itemType && drops[0].stack == 1,
+                $"native mining returns exactly one {name} and no natural materials");
+            WorldGen.KillTile(x, y);
+            check(Main.item.Where(item => item.active && !existing.Contains(item)).SequenceEqual(drops),
+                $"native mining an already-empty tile cannot duplicate {name}");
+
+            int before = actor.inventory.Where(item => item.type == itemType).Sum(item => item.stack);
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Item remainder = actor.GetItem(actor.whoAmI, drops.Single().Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            check(remainder.IsAir && actor.inventory.Where(item => item.type == itemType).Sum(item => item.stack) == before + 1,
+                $"native inventory accepts the one recovered {name}");
+        }
+        finally
+        {
+            previousItems.CopyTo(Main.item, 0);
+            previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            Main.myPlayer = previousLocal;
+            Main.netMode = previousMode;
         }
     }
 
