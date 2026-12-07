@@ -402,6 +402,8 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<TBiome>() && crate.CanRightClick(),
                 $"native pond activates the constructed biome and unlocks its crate with world generation disabled: {crate.Name}");
+            if (starterGear)
+                AuditStarterFishingHabitatRecovery<TBiome>(check, actor, x, y, tileType, crateType);
             Main.netMode = NetmodeID.SinglePlayer;
             int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
             int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
@@ -612,6 +614,61 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
+        }
+    }
+
+    private static void AuditStarterFishingHabitatRecovery<TBiome>(
+        Action<bool, string> check, Player angler, int x, int y, int tileType, int crateType) where TBiome : ModBiome
+    {
+        var scans = angler.GetModPlayer<ServerBiomePlayer>();
+        var biomes = LoaderManager.Get<BiomeLoader>();
+        var fishing = angler.GetModPlayer<CultivationFishingPlayer>();
+        var random = Main.rand;
+        int block = ModContent.ItemType<SpiritVeinBiomeBlock>();
+
+        void RescanAfterMovement()
+        {
+            Vector2 home = angler.Center;
+            angler.Center += new Vector2(9 * 16, 0);
+            scans.Count(tileType);
+            angler.Center = home;
+            biomes.UpdateBiomes(angler);
+        }
+
+        int OrdinaryCrateCatch()
+        {
+            int item = ItemID.WoodenCrate, npc = 0;
+            AdvancedPopupRequest sonar = default;
+            Vector2 position = default;
+            PlayerLoader.CatchFish(angler, new FishingAttempt { crate = true, rare = true },
+                ref item, ref npc, ref sonar, ref position);
+            return item;
+        }
+
+        try
+        {
+            AuditPlacedItemRecovery(check, angler, x, y, block);
+            RescanAfterMovement();
+            string noLocalCrate = Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate");
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            check(!angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() == noLocalCrate
+                && Enumerable.Range(0, 16).All(_ => OrdinaryCrateCatch() == ItemID.WoodenCrate),
+                "native starter pond loses its local crate guidance and replacement roll after a recovered block is removed");
+
+            Item recovered = angler.inventory.Single(item => item.type == block && item.stack == 1);
+            check(WorldGen.PlaceTile(x, y, recovered.createTile, mute: true)
+                && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == tileType,
+                "native starter pond rebuilds with the exact recovered block");
+            recovered.TurnToAir();
+            RescanAfterMovement();
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            check(angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance().Contains(Lang.GetItemNameValue(crateType))
+                && Enumerable.Range(0, 16).Any(_ => OrdinaryCrateCatch() == crateType),
+                "native rebuilt starter habitat restores both guidance and the actual mod crate replacement");
+        }
+        finally
+        {
+            Main.rand = random;
         }
     }
 
