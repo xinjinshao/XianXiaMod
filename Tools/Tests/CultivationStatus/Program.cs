@@ -49,6 +49,13 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     && foundation.Contains(Language.NpcPrefix + "FurnaceAshGolem")
     && !condensation.Contains(Language.NpcPrefix + "FurnaceBiomeBlock"),
     "Artificial furnace route appears at foundation and names its material source");
+ string goldenCore = CultivationStatusText.BreakthroughSource(CultivationStage.GoldenCore);
+ Check(goldenCore.Contains(culture == "zh-Hans" ? "突破金丹需要进入困难模式并击败" : "Golden Core requires Hardmode and a victory over")
+    && goldenCore.Contains(culture == "zh-Hans" ? "至少140块" : "at least 140"),
+    "Golden Core guide identifies the required victory, world mode and artificial biome threshold");
+ foreach (string item in new[] { "StarAbyssBiomeBlock", "StarAbyssFishingCrate", "StarAbyssMembrane", "SummonStarAbyssMembrane" })
+    Check(goldenCore.Contains(Language.NpcPrefix + item) && !foundation.Contains(Language.NpcPrefix + item),
+        $"Golden Core guide includes the localized {item} at the relevant stage");
  foreach(var entry in new[]{(CultivationStage.GoldenCore,new[]{"AbyssalStarWomb","StarEclipsedCultivator"}),(CultivationStage.NascentSoul,new[]{"ArchiveScrollSpirit"}),
   (CultivationStage.SpiritSevering,new[]{"HeavenTabletGuardian","BrokenHeavenInspector","CelestialPuppet"}),
   (CultivationStage.Tribulation,new[]{"MoonboneCultivator"}),(CultivationStage.DaoSevering,new[]{"MoonboneImmortal","OldHeavenDaoCore","ArchivedImmortalSoul"})}) {

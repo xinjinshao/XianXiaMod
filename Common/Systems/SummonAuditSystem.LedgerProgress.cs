@@ -293,6 +293,18 @@ public partial class SummonAuditSystem
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
                         .ToHashSet().SetEquals(new[] { ItemID.AshBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
                     "native constructed furnace can be crafted before obtaining Furnace Slag Iron");
+                int riftBlock = ModContent.ItemType<StarAbyssBiomeBlock>();
+                string goldenCoreSource = CultivationStatusText.BreakthroughSource(CultivationStage.GoldenCore);
+                check(new[] { riftBlock, ModContent.ItemType<StarAbyssFishingCrate>(), ModContent.ItemType<StarAbyssMembrane>(),
+                        ModContent.ItemType<SummonStarAbyssMembrane>() }
+                    .All(type => goldenCoreSource.Contains(Lang.GetItemNameValue(type)))
+                    && goldenCoreSource.Contains(Content.Biomes.StarAbyssRiftBiome.RequiredTiles.ToString()),
+                    "native bilingual Golden Core guide identifies the rift block, threshold, crate and summon materials");
+                check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == riftBlock
+                    && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.SequenceEqual(new[] { Condition.Hardmode })
+                    && recipe.requiredItem.Select(ingredient => ingredient.type)
+                        .ToHashSet().SetEquals(new[] { ItemID.StoneBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
+                    "native constructed rift uses only stone and spirit stones after Hardmode");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {
