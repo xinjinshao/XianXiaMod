@@ -19,7 +19,7 @@ public partial class SummonAuditSystem
         int green = ModContent.ProjectileType<GreenwoodArrayField>(), thunder = ModContent.ProjectileType<ThunderTalismanArray>(), medicine = ModContent.ProjectileType<MedicineCauldronField>();
         void Clear() { foreach (var p in Main.projectile.Where(p => p.active && !before.Contains(p))) { p.damage = 0; p.active = false; } }
         Projectile Spawn(Player actor,int type) {
-            int index = Projectile.NewProjectile(new EntitySource_Misc("FieldSessionAudit"),actor.Center,Vector2.Zero,type,60,3,0);
+            int index = Projectile.NewProjectile(new EntitySource_Misc("FieldSessionAudit"),actor.Center,Vector2.Zero,type,60,3,actor.whoAmI);
             check(index >= 0 && index < Main.maxProjectiles,"native field-session registered creation succeeds"); var p = Main.projectile[index];
             p.timeLeft = type == thunder ? 225 : 300; p.ai[0] = type == medicine ? 59 : 0; return p;
         }
@@ -68,6 +68,10 @@ public partial class SummonAuditSystem
             var recovery = rollover.GetModPlayer<XianXiaPlayer>();
             var first = Spawn(rollover, green);
             var second = Spawn(rollover, green);
+            Player previousNeighbor = Main.player[1];
+            var neighbor = new Player { whoAmI = 1, active = true, statLife = 50, statLifeMax2 = 100 };
+            neighbor.Center = rollover.Center;
+            var neighborRecovery = neighbor.GetModPlayer<XianXiaPlayer>();
             var clock = typeof(Main).GetField("_gameUpdateCount", System.Reflection.BindingFlags.Static
                 | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)!;
             uint previousTick = Main.GameUpdateCount;
@@ -79,18 +83,38 @@ public partial class SummonAuditSystem
             }
             try
             {
+                Main.player[1] = neighbor;
                 PulseAt(uint.MaxValue - uint.MaxValue % 60);
                 check(rollover.statLife == 51 && recovery.spiritualEnergy == 1,
                     "native overlapping Greenwood fields grant only one recovery before rollover");
+                check(neighbor.statLife == 50 && neighborRecovery.spiritualEnergy == 0,
+                    "native passive Greenwood recovery excludes another player standing inside both fields");
+                var neighborField = Spawn(neighbor, green);
+                neighborField.ModProjectile.AI();
+                check(neighbor.statLife == 51 && neighborRecovery.spiritualEnergy == 1
+                    && rollover.statLife == 51 && recovery.spiritualEnergy == 1,
+                    "native neighboring owners can each recover once at the same position and tick");
                 PulseAt(0);
+                neighborField.ModProjectile.AI();
                 check(rollover.statLife == 51 && recovery.spiritualEnergy == 1,
                     "native Greenwood fields reject the shortened global pulse interval at rollover");
+                check(neighbor.statLife == 51 && neighborRecovery.spiritualEnergy == 1,
+                    "native neighboring owner's independent cooldown also survives clock rollover");
                 PulseAt(60);
                 check(rollover.statLife == 52 && recovery.spiritualEnergy == 2,
                     "native overlapping Greenwood fields resume a single recovery on the next eligible boundary");
+                neighbor.Center += new Vector2(100, 0);
+                neighborField.ModProjectile.AI();
+                check(neighborField.active && neighbor.statLife == 51 && neighborRecovery.spiritualEnergy == 1,
+                    "native passive Greenwood field stops recovery when its owner is outside its hitbox");
+                neighbor.Center = rollover.Center;
+                neighborField.ModProjectile.AI();
+                check(neighbor.statLife == 52 && neighborRecovery.spiritualEnergy == 2,
+                    "native Greenwood field can recover on the same pulse after its owner enters");
             }
             finally
             {
+                Main.player[1] = previousNeighbor;
                 clock.SetValue(null, previousTick);
             }
         } finally { Clear(); if (target != null) { target.damage = 0; target.active = false; } Main.player[0] = original; Main.netMode = mode; Main.myPlayer = local; Main.rand = random; Main.combatText = text; clients.CopyTo(Netplay.Clients,0); }
