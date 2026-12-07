@@ -1,11 +1,13 @@
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Projectiles;
 
@@ -21,6 +23,9 @@ public partial class SummonAuditSystem
         var broadcasts = NetMessage.buffer.Take(4).Select(buffer => buffer.broadcast).ToArray();
         var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
         var oldShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+        var progress = ModContent.GetInstance<DownedBossSystem>();
+        var world = new TagCompound();
+        progress.SaveWorldData(world);
         var random = Main.rand;
         int mode = Main.netMode, local = Main.myPlayer;
         void ClearFixture()
@@ -37,7 +42,9 @@ public partial class SummonAuditSystem
                 .FirstOrDefault(point => !Collision.SolidCollision(point - new Vector2(190), 380, 380, true));
             check(center != Vector2.Zero, "native core load finds an open area for the archive shield");
             foreach (int peers in new[] { 2, 4 })
+            foreach (var route in Enum.GetValues<DownedBossSystem.EndgameRoute>().Where(route => route != DownedBossSystem.EndgameRoute.None))
             {
+                progress.LoadWorldData(new TagCompound { ["chosenRoute"] = (int)route });
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1189);
                 var sockets = Enumerable.Range(0, peers).Select(_ => new AuditOutputSocket(true)).ToArray();
                 for (int i = 0; i < Netplay.Clients.Length; i++)
@@ -57,8 +64,9 @@ public partial class SummonAuditSystem
                 core.Center = center;
                 core.life = core.lifeMax / 4;
                 int compression = ModContent.ProjectileType<CoreArchiveCompressionProjectile>();
+                int blade = ModContent.ProjectileType<CoreSeveranceBladeProjectile>();
                 int peakNpcs = 0, peakShots = 0;
-                bool sawCompression = false;
+                bool sawCompression = false, sawBlade = false, sawRouteWarning = false;
                 var times = new long[ticks];
                 foreach (var socket in sockets) socket.Sent.Clear();
                 for (int tick = 0; tick < ticks; tick++)
@@ -77,16 +85,30 @@ public partial class SummonAuditSystem
                         Projectile shot = Main.projectile[i];
                         if (!shot.active || oldShots.Contains(shot)) continue;
                         sawCompression |= shot.type == compression;
+                        sawBlade |= shot.type == blade;
                         shot.Update(i);
                         activeShots++;
                     }
                     times[tick] = Stopwatch.GetTimestamp() - start;
                     peakNpcs = Math.Max(peakNpcs, activeNpcs);
                     peakShots = Math.Max(peakShots, activeShots);
+                    if (!sawRouteWarning && core.ai[1] > 0)
+                    {
+                        using var stream = new MemoryStream();
+                        using var writer = new BinaryWriter(stream);
+                        core.ModNPC.SendExtraAI(writer);
+                        byte[] state = stream.ToArray();
+                        if (state[0] == 1)
+                        {
+                            check(state[3] == (byte)route, $"native core warning captures the chosen route: peers={peers}; route={route}");
+                            sawRouteWarning = true;
+                        }
+                    }
                 }
 
-                check(core.active && sawCompression && peakNpcs == 5 && peakShots >= 8,
-                    $"native core load runs the shield and dense barrage: peers={peers}; peakNpcs={peakNpcs}; peakShots={peakShots}");
+                check(core.active && sawCompression && sawRouteWarning && peakNpcs == 5 && peakShots >= 4
+                    && sawBlade == (route == DownedBossSystem.EndgameRoute.SeverHeaven),
+                    $"native core load runs the shield and route barrage: peers={peers}; route={route}; peakNpcs={peakNpcs}; peakShots={peakShots}");
                 Array.Sort(times);
                 double medianUs = times[ticks / 2] * 1_000_000d / Stopwatch.Frequency;
                 double p95Us = times[ticks * 95 / 100 - 1] * 1_000_000d / Stopwatch.Frequency;
@@ -94,13 +116,14 @@ public partial class SummonAuditSystem
                 var npcPackets = packets.Where(packet => packet[2] == MessageID.SyncNPC).ToArray();
                 var shotPackets = packets.Where(packet => packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray();
                 check(npcPackets.Length > 0 && shotPackets.Length > 0, FormattableString.Invariant(
-                    $"native core load: peers={peers}; ticks={ticks}; peakNpcs={peakNpcs}; peakShots={peakShots}; npcPackets={npcPackets.Length}; npcBytes={npcPackets.Sum(packet => packet.Length)}; projectilePackets={shotPackets.Length}; projectileBytes={shotPackets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
+                    $"native core load: peers={peers}; route={route}; ticks={ticks}; peakNpcs={peakNpcs}; peakShots={peakShots}; npcPackets={npcPackets.Length}; npcBytes={npcPackets.Sum(packet => packet.Length)}; projectilePackets={shotPackets.Length}; projectileBytes={shotPackets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
                 ClearFixture();
             }
         }
         finally
         {
             ClearFixture();
+            progress.LoadWorldData(world);
             players.CopyTo(Main.player, 0);
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
