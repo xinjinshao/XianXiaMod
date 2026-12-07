@@ -102,14 +102,16 @@ public partial class SummonAuditSystem
                         Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = unlocked;
                         var lines = new List<TooltipLine>();
                         item.ModItem.ModifyTooltips(lines);
-                        string activation = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", threshold, batches, output);
+                        string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
+                        string activation = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", threshold, batches, output, workbench);
                         string materials = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Materials",
                             Lang.GetItemNameValue(baseMaterial.type), baseMaterial.stack * batches,
                             Lang.GetItemNameValue(catalyst.type), catalyst.stack * batches);
                         check(lines.Any(line => line.Name == "BiomeActivation" && line.Text == activation)
                             && lines.Any(line => line.Name == "BiomeMaterials" && line.Text == materials)
+                            && recipe.HasTile(TileID.WorkBenches) && activation.Contains(workbench)
                             && !activation.Contains("Mods.XianXia.") && !materials.Contains("Mods.XianXia."),
-                            "native construction tooltip matches the registered recipe and activation threshold");
+                            "native construction tooltip matches the registered workstation, recipe and activation threshold");
                         var gate = recipe.Conditions.SingleOrDefault(condition => !condition.IsMet());
                         var locks = lines.Where(line => line.Name == "BiomeRecipeGate").ToArray();
                         check(gate == null ? locks.Length == 0 : locks.Length == 1 && locks[0].Text ==

@@ -37,7 +37,8 @@ public abstract class ConstructedBiomeBlock : ModItem
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         int batches = (RequiredTiles + Amount - 1) / Amount;
-        string text = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", RequiredTiles, batches, Amount);
+        string text = Language.GetTextValue("Mods.XianXia.ConstructionGuide.Activation", RequiredTiles, batches, Amount,
+            Lang.GetItemNameValue(ItemID.WorkBench));
         tooltips.Add(new TooltipLine(Mod, "BiomeActivation", text));
         tooltips.Add(new TooltipLine(Mod, "BiomeMaterials",
             Language.GetTextValue("Mods.XianXia.ConstructionGuide.Materials",

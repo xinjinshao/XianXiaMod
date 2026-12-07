@@ -42,7 +42,7 @@ namespace Terraria {
 }
 namespace Terraria.ID {
  public static class NetmodeID { public const int Server=2; }
- public static class ItemID { public const int StoneBlock=1,DirtBlock=2,AshBlock=3,Cloud=4,FallenStar=5,Bone=6,GoldBar=7; }
+ public static class ItemID { public const int StoneBlock=1,DirtBlock=2,AshBlock=3,Cloud=4,FallenStar=5,Bone=6,GoldBar=7,WorkBench=8; }
  public static class TileID { public const int WorkBenches=1; }
  public static class ItemRarityID { public const int White=0,LightRed=4; }
  public static class DustID { public const int Stone=1,GoldCoin=2,IceTorch=3,Electric=4,GemSapphire=5; }

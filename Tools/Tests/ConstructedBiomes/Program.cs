@@ -43,8 +43,10 @@ foreach(var domain in domains){
   domain.Block.ModifyTooltips(tooltips);
   int batches = (domain.Threshold + recipe.Amount - 1) / recipe.Amount;
   Check(tooltips.Count == 2 && tooltips[0].Name == "BiomeActivation"
-   && tooltips[0].Text == string.Format(format.Activation, domain.Threshold, batches, recipe.Amount)
-   && !tooltips[0].Text.Contains("{"), "Bilingual block tooltip reflects the activation threshold and registered recipe yield");
+   && tooltips[0].Text == string.Format(format.Activation, domain.Threshold, batches, recipe.Amount,
+       Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench))
+   && tooltips[0].Text.Contains(Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench))
+   && !tooltips[0].Text.Contains("{"), "Bilingual block tooltip reflects the activation threshold, recipe yield and workstation");
   var (baseMaterial, perBatch) = recipe.Ingredients[0];
   var (catalyst, catalystsPerBatch) = recipe.Ingredients[1];
   Check(tooltips[1].Name == "BiomeMaterials" && tooltips[1].Text == string.Format(format.Materials,
