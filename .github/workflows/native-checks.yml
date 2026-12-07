@@ -101,8 +101,8 @@ jobs:
             Copy-Item -LiteralPath (Join-Path $reports[0].Directory.Parent.FullName 'Worlds/SummonProbe.wld') -Destination $vanillaWorld
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed on the standalone .wld fixture' }
-            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --timeout 600
-            if ($LASTEXITCODE -ne 0) { throw 'Standalone class paths audit failed' }
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --language zh-Hans --timeout 600
+            if ($LASTEXITCODE -ne 0) { throw 'Simplified Chinese standalone class paths audit failed' }
           }
       - name: Upload installable development package
         if: success() && github.ref == 'refs/heads/main' && matrix.world-size == 1
