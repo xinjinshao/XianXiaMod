@@ -264,9 +264,9 @@ public partial class SummonAuditSystem
                     var before = beginnerState.CaptureSnapshot();
                     string[] lines = SectLedger.GetPreparation(beginner).Split('\n');
                     if (station == 0) {
-                        int expectedLines = stage == CultivationStage.None ? 4 : 3;
+                        int expectedLines = stage == CultivationStage.None ? 5 : 3;
                         check(lines.Length == expectedLines && beginnerState.CaptureSnapshot() == before,
-                            "native preparation keeps the starter material line and omits unrelated crafting station recipes");
+                            "native preparation includes starter materials and their fishing route without unrelated station recipes");
                         continue;
                     }
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
