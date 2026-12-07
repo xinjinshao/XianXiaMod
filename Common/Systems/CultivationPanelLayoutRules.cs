@@ -27,17 +27,20 @@ public static class CultivationPanelLayoutRules
     {
         float availableWidth = FitExtent(pixelsWide, uiScale, int.MaxValue);
         float availableHeight = System.MathF.Floor(FitExtent(pixelsHigh, uiScale, int.MaxValue));
-        if (availableWidth < 40 || availableHeight < 28 || !float.IsFinite(labelWidth) || !float.IsFinite(labelHeight))
+        bool showsProgress = requiredKills > 0;
+        const int barHeight = 8, gap = 6;
+        int progressHeight = showsProgress ? gap + barHeight : 0;
+        if (availableWidth < 40 || availableHeight < 14 + progressHeight || !float.IsFinite(labelWidth) || !float.IsFinite(labelHeight))
             return default;
 
         int width = (int)System.Math.Min(300f, availableWidth);
-        const int barHeight = 8, gap = 6;
         float scale = System.Math.Min(0.8f, width / System.Math.Max(1f, labelWidth));
-        scale = System.Math.Min(scale, (availableHeight - gap - barHeight) / System.Math.Max(1f, labelHeight));
-        int barOffset = (int)System.Math.Ceiling(System.Math.Max(0, labelHeight) * scale) + gap;
+        scale = System.Math.Min(scale, (availableHeight - progressHeight) / System.Math.Max(1f, labelHeight));
+        int textHeight = (int)System.Math.Ceiling(System.Math.Max(0, labelHeight) * scale);
+        int barOffset = showsProgress ? textHeight + gap : 0;
         int x = 10 + (int)((availableWidth - width) * 0.5f);
-        int y = (int)System.Math.Clamp(240f, 10f, 10f + availableHeight - barOffset - barHeight);
-        float progress = requiredKills > 0 ? (float)System.Math.Clamp(kills, 0, requiredKills) / requiredKills : 0f;
+        int y = (int)System.Math.Clamp(240f, 10f, 10f + availableHeight - textHeight - progressHeight);
+        float progress = showsProgress ? (float)System.Math.Clamp(kills, 0, requiredKills) / requiredKills : 0f;
         return (x, y, width, barOffset, (int)(width * progress), scale);
     }
 }

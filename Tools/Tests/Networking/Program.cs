@@ -1900,6 +1900,18 @@ Check(CultivationPanelLayoutRules.SpiritTideHud(40, 40, 2, 100, 20, 8, 12).Width
     && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, -1, 12).Fill == 0
     && CultivationPanelLayoutRules.SpiritTideHud(640, 480, 1, 100, 20, 4, 0).Fill == 0,
     "Unusable Spirit Tide viewports are suppressed and malformed progress never draws a negative or infinite width");
+foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (240, 80, 2f) })
+{
+    var pending = CultivationPanelLayoutRules.SpiritTideHud(width, height, zoom, 620, 48, 0, 0);
+    Check(pending.Width > 0 && pending.BarOffset == 0 && pending.Fill == 0 && pending.TextScale > 0
+        && pending.X >= 10 && pending.X + pending.Width <= width / zoom - 10
+        && pending.Y >= 10 && pending.Y + MathF.Ceiling(48 * pending.TextScale) <= height / zoom - 10
+        && 620 * pending.TextScale <= pending.Width + .001f,
+        "Pending Spirit Tide text fits without reserving space for a progress bar.");
+}
+Check(CultivationPanelLayoutRules.SpiritTideHud(240, 80, 2, 620, 48, 1, 12).Width == 0
+    && CultivationPanelLayoutRules.SpiritTideHud(240, 66, 2, 620, 48, 0, 0).Width == 0,
+    "An active bar requires additional vertical space and even pending text is suppressed below its minimum.");
 foreach (var (scroll, viewport, content, top, row, expected) in new[]
 {
     (140f, 120f, 500f, 180f, 30f, 140f),
