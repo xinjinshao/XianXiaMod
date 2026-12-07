@@ -401,15 +401,20 @@ public partial class SummonAuditSystem
             int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
             int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
             if (starterGear)
+            {
                 actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3);
+                CatchStarterFishingBait(check, actor);
+            }
             else
+            {
                 actor.inventory[0] = new Item(rodType);
-            actor.inventory[1] = new Item(baitType, 99);
+                actor.inventory[1] = new Item(baitType, 99);
+            }
             actor.armor[3] = starterGear ? new Item() : new Item(ItemID.HighTestFishingLine);
             actor.accFishingLine = false;
             actor.UpdateEquips(0);
             actor.cratePotion = !starterGear;
-            check(actor.HeldItem.type == rodType && actor.inventory[1].type == baitType
+            check(actor.HeldItem.type == rodType && actor.inventory.Any(item => item.type == baitType && item.stack > 0)
                 && actor.accFishingLine == !starterGear && actor.cratePotion == !starterGear,
                 starterGear ? "native starter pond uses a wooden pole and worms without line protection or a crate potion"
                     : "native advanced pond equips the line that prevents an ordinary snap and uses a crate potion");
@@ -595,6 +600,55 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
+        }
+    }
+
+    private static void CatchStarterFishingBait(Action<bool, string> check, Player angler)
+    {
+        int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        NPC previousNpc = Main.npc[slot];
+        Item[] previousItems = (Item[])Main.item.Clone();
+        int[] previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        int CountBait() => angler.inventory.Where(item => item.type == ItemID.Worm).Sum(item => item.stack);
+        angler.inventory[2] = new Item(ItemID.BugNet);
+        Item net = angler.inventory[2];
+        try
+        {
+            for (int i = 0; i < Main.item.Length; i++)
+                Main.item[i] = new Item { whoAmI = i };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+
+            for (int i = 0; i < 8; i++)
+            {
+                var worm = new NPC { whoAmI = slot };
+                worm.SetDefaults(NPCID.Worm);
+                worm.active = true;
+                worm.Center = angler.Center;
+                Main.npc[slot] = worm;
+                if (i == 0)
+                {
+                    Rectangle miss = worm.Hitbox;
+                    miss.Offset(64, 0);
+                    check(!NPC.CheckCatchNPC(worm, miss, net, angler) && worm.active
+                        && CountBait() == 0 && !Main.item.Any(item => item.active),
+                        "native bug net miss leaves the worm active and produces no bait");
+                }
+
+                bool caught = NPC.CheckCatchNPC(worm, worm.Hitbox, net, angler);
+                foreach (Item drop in Main.item.Where(item => item.active && item.type == ItemID.Worm))
+                {
+                    if (angler.GetItem(angler.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir)
+                        drop.TurnToAir();
+                }
+                check(caught && !worm.active && CountBait() == i + 1,
+                    $"native bug net capture supplies exactly one real worm as starter bait ({i + 1})");
+            }
+        }
+        finally
+        {
+            Main.npc[slot] = previousNpc;
+            previousItems.CopyTo(Main.item, 0);
+            previousReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
         }
     }
 
