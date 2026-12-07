@@ -425,9 +425,13 @@ public partial class SummonAuditSystem
                     builder.inventory[0].stack = carriedBlocks;
                     builder.inventory[1] = new Item(block, missing);
                     string enough = ledger.GetLocalization("Guidance.ArtificialArenaCarried").Format(Lang.GetItemNameValue(block), tiles);
-                    check(SectLedger.ArenaRecipeGuidance(summon, builder) == "\n" + enough
+                    string carriedGuidance = SectLedger.ArenaRecipeGuidance(summon, builder);
+                    check(carriedGuidance == "\n" + enough
                         && builder.inventory[0].stack == carriedBlocks && builder.inventory[1].stack == missing,
                         "native arena crafting stops at exactly enough blocks across inventory stacks");
+                    string centerHint = culture == GameCulture.CultureName.Chinese ? "站在方块群中心附近" : "stand near the center";
+                    check(guidanceWithArena.Contains(centerHint) && partialGuidance.Contains(centerHint) && carriedGuidance.Contains(centerHint),
+                        "native bilingual arena guidance explains where to stand at every carried-block boundary");
                 }
                 DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = false;
                 for (int targetIndex = 0; targetIndex < targets.Length; targetIndex++) {
