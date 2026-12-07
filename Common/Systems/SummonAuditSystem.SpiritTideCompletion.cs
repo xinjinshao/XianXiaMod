@@ -237,7 +237,15 @@ public partial class SummonAuditSystem
                 system.OnWorldUnload();
                 Main.dayTime = true;
                 system.OnWorldLoad();
+                pending.Remove("spiritTideRewardX");
+                pending["spiritTideRewardY"] = "invalid";
                 system.LoadWorldData(pending);
+                var recovered = new TagCompound();
+                system.SaveWorldData(recovered);
+                check(recovered.GetBool("spiritTideRewardPending")
+                    && recovered.GetInt("spiritTideRewardX") == Math.Clamp(Main.spawnTileX, 0, Main.maxTilesX - 1) * 16
+                    && recovered.GetInt("spiritTideRewardY") == Math.Clamp(Main.spawnTileY - 2, 0, Main.maxTilesY - 1) * 16,
+                    "native tide payout with missing and malformed saved coordinates recovers near world spawn");
                 CheckSyncedGuidance("RewardPending");
                 system.PostUpdateWorld();
                 check(Main.item.Take(3).All(item => !item.active),

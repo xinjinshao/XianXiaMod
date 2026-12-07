@@ -101,10 +101,19 @@ public class SpiritTideSystem : ModSystem
         rewardRetryTimer = 0;
         Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
         if (Active) RunId = 1;
-        int x = tag.GetInt("spiritTideRewardX"), y = tag.GetInt("spiritTideRewardY");
-        pendingReward = !Active && tag.GetBool("spiritTideRewardPending")
-            && x >= 0 && x < Main.maxTilesX * 16 && y >= 0 && y < Main.maxTilesY * 16
-            ? new Rectangle(x, y, 16, 16) : null;
+        pendingReward = !Active && tag.GetBool("spiritTideRewardPending") ? LoadRewardPosition(tag) : null;
+    }
+
+    private static Rectangle LoadRewardPosition(TagCompound tag)
+    {
+        if (tag.ContainsKey("spiritTideRewardX") && tag["spiritTideRewardX"] is int x
+            && tag.ContainsKey("spiritTideRewardY") && tag["spiritTideRewardY"] is int y
+            && x >= 0 && x < Main.maxTilesX * 16 && y >= 0 && y < Main.maxTilesY * 16)
+            return new Rectangle(x, y, 16, 16);
+
+        int spawnX = Math.Clamp(Main.spawnTileX, 0, Main.maxTilesX - 1);
+        int spawnY = Math.Clamp(Main.spawnTileY - 2, 0, Main.maxTilesY - 1);
+        return new Rectangle(spawnX * 16, spawnY * 16, 16, 16);
     }
     private static void Apply(bool active,int wave,int kills)
     {

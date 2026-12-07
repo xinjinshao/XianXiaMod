@@ -324,4 +324,22 @@ system.PostUpdateWorld();
 system.PostUpdateWorld();
 Check(Item.Drops.Count == 4 && ExportWorld().SequenceEqual(WorldPacket(false,0,0)),
     "The first living tick delivers the queued completion once without an item-capacity delay");
+foreach (var location in new[] { (X: (object)null, Y: (object)16), (X: (object)16, Y: (object)null),
+    (X: (object)"bad", Y: (object)16), (X: (object)(-1), Y: (object)16),
+    (X: (object)16, Y: (object)(Main.maxTilesY * 16)), (X: (object)0, Y: (object)0) })
+{
+    var saved = new TagCompound { ["spiritTideRewardPending"] = true };
+    if (location.X != null) saved["spiritTideRewardX"] = location.X;
+    if (location.Y != null) saved["spiritTideRewardY"] = location.Y;
+    system.LoadWorldData(saved);
+    var normalized = new TagCompound();
+    system.SaveWorldData(normalized);
+    bool origin = location.X is 0 && location.Y is 0;
+    Check(normalized.GetBool("spiritTideRewardPending")
+        && normalized.GetInt("spiritTideRewardX") == (origin ? 0 : Main.spawnTileX * 16)
+        && normalized.GetInt("spiritTideRewardY") == (origin ? 0 : (Main.spawnTileY - 2) * 16),
+        "Pending payout recovers bad coordinates near spawn and preserves a valid origin");
+}
+system.LoadWorldData(new TagCompound { ["spiritTideRewardX"] = "bad" });
+Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "Coordinates alone do not create a payout");
 Console.WriteLine($"Spirit Tide actual world/enemy/reward hooks passed: {count} assertions; native spawns, world transport, HUD and loot engine mocked.");
