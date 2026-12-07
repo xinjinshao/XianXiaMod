@@ -25,7 +25,7 @@ public partial class SummonAuditSystem
             check(state.TryInitializeNetwork(state.CaptureSnapshot()),"native woodgrain sword fixture imports owner session"); return actor;
         }
         Projectile Spawn(Player actor,DamageClass damageClass,Vector2 center,Vector2 velocity) {
-            var parent = new Projectile { owner = 0, DamageType = damageClass, active = false };
+            var parent = CreateInactiveAuditParent(actor, damageClass);
             int index = Projectile.NewProjectile(new EntitySource_Parent(parent),center,velocity,type,60,3,0);
             check(index >= 0 && index < Main.maxProjectiles,"native woodgrain sword registered parent-source creation succeeds"); return Main.projectile[index];
         }
