@@ -52,6 +52,21 @@ Check(Projectile.Spawns == 2, "Distant groups retain independent environmental s
 Game.GameUpdateCount += 420;
 effects1.thunderCloudTimer = 419; effects1.PostUpdate();
 Check(Projectile.Spawns == 3, "Shared strike cooldown expires normally.");
+lightning.ClearWorld();
+const uint strikeTick = uint.MaxValue - 100;
+Game.GameUpdateCount = strikeTick;
+Check(AmbientLightningSystem.TryStartStrike(Vector2.Zero), "A fresh strike can reserve an area before rollover");
+Game.GameUpdateCount++;
+Check(!AmbientLightningSystem.TryStartStrike(new Vector2(600, 0))
+   && AmbientLightningSystem.TryStartStrike(new Vector2(601, 0)),
+   "A deadline spanning rollover still blocks the exact radius and leaves a distant zone independent");
+Game.GameUpdateCount = unchecked(strikeTick + 419u);
+Check(!AmbientLightningSystem.TryStartStrike(Vector2.Zero), "A nearby strike stays blocked at tick 419 after rollover");
+Game.GameUpdateCount = unchecked(strikeTick + 420u);
+Check(AmbientLightningSystem.TryStartStrike(Vector2.Zero)
+   && !AmbientLightningSystem.TryStartStrike(new Vector2(601, 0)),
+   "At tick 420 only the older area becomes eligible again");
+lightning.ClearWorld();
 first.Rift = first.Moonbone = true;
 Game.GameUpdateCount = 720;
 effects1.starAbyssCorruption = 1800;

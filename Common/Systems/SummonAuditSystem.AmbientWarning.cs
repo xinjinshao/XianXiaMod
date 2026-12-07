@@ -20,10 +20,14 @@ public partial class SummonAuditSystem
         int tx = Main.maxTilesX / 2, ty = 20;
         var tiles = new List<(int X,int Y,bool Solid,ushort Type)>();
         var existing = Main.projectile.Where(p => p.active).ToHashSet();
-        var recent = (List<(Vector2 Center,ulong Expires)>)typeof(AmbientLightningSystem).GetField("RecentStrikes",BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        var recent = (List<(Vector2 Center,uint Started)>)typeof(AmbientLightningSystem).GetField("RecentStrikes",BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
         var oldRecent = recent.ToArray();
+        uint originalTick = Main.GameUpdateCount;
+        var clock = typeof(Main).GetField("_gameUpdateCount", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
+        const uint startTick = uint.MaxValue - 100;
         try {
             Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; recent.Clear();
+            clock.SetValue(null, startTick);
             for (int x = tx; x < tx + 10; x++) for (int y = ty; y < ty + 10; y++) {
                 Tile tile = Main.tile[x,y]; tiles.Add((x,y,tile.HasTile,tile.TileType));
                 tile.HasTile = true; tile.TileType = (ushort)ModContent.TileType<ThunderCloudTile>();
@@ -49,10 +53,21 @@ public partial class SummonAuditSystem
             check(Main.projectile.Count(p => p.active && !existing.Contains(p) && p.ModProjectile is TribulationLightningProjectile) == 1,"native client expiry cannot duplicate environmental lightning");
             Main.netMode = NetmodeID.Server; actor.dead = false; effects.thunderCloudTimer = 419; effects.PostUpdate();
             check(Main.projectile.Count(p => p.active && !existing.Contains(p) && p.ModProjectile is TribulationWarningLineProjectile) == 1,"native existing area cooldown suppresses another environmental warning");
+            clock.SetValue(null, unchecked(startTick + 419u));
+            effects.thunderCloudTimer = 419;
+            effects.PostUpdate();
+            check(Main.projectile.Count(p => p.active && !existing.Contains(p) && p.ModProjectile is TribulationWarningLineProjectile) == 1,
+                "native ambient area cooldown still suppresses a warning at tick 419 after clock rollover");
+            clock.SetValue(null, unchecked(startTick + 420u));
+            effects.thunderCloudTimer = 419;
+            effects.PostUpdate();
+            check(Main.projectile.Count(p => p.active && !existing.Contains(p) && p.ModProjectile is TribulationWarningLineProjectile) == 2,
+                "native ambient area accepts a new warning exactly 420 ticks after the pre-rollover strike");
         } finally {
             foreach (var tile in tiles) { Tile restored = Main.tile[tile.X,tile.Y]; restored.HasTile = tile.Solid; restored.TileType = tile.Type; }
             foreach (Projectile p in Main.projectile.Where(p => p.active && !existing.Contains(p))) { p.damage = 0; p.active = false; }
             recent.Clear(); recent.AddRange(oldRecent); Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local;
+            clock.SetValue(null, originalTick);
         }
         check(ReferenceEquals(Main.player[0],previous) && recent.SequenceEqual(oldRecent),"native ambient warning audit restores tiles player and area cooldown context");
     }

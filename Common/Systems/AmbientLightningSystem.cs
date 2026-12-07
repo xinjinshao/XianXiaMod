@@ -7,15 +7,17 @@ namespace XianXia.Common.Systems;
 
 public class AmbientLightningSystem : ModSystem
 {
-    private static readonly List<(Vector2 Center, ulong Expires)> RecentStrikes = new();
+    private const uint StrikeCooldown = 420;
+    private static readonly List<(Vector2 Center, uint Started)> RecentStrikes = new();
     public override void ClearWorld() => RecentStrikes.Clear();
 
     public static bool TryStartStrike(Vector2 center)
     {
-        RecentStrikes.RemoveAll(strike => strike.Expires <= Main.GameUpdateCount);
+        uint tick = Main.GameUpdateCount;
+        RecentStrikes.RemoveAll(strike => unchecked(tick - strike.Started) >= StrikeCooldown);
         foreach (var strike in RecentStrikes)
             if (Vector2.DistanceSquared(center, strike.Center) <= 600f * 600f) return false;
-        RecentStrikes.Add((center, Main.GameUpdateCount + 420));
+        RecentStrikes.Add((center, tick));
         return true;
     }
 }
