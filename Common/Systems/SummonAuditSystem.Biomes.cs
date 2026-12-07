@@ -8,8 +8,11 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Biomes;
 using XianXia.Content.Items.Construction;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles;
+using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
 
@@ -104,6 +107,7 @@ public partial class SummonAuditSystem
     {
         AuditBiomeLocalization(check);
         AuditConstructionTooltips(check);
+        AuditConstructedGarden(check);
         Player[] previousPlayers = Main.player.Take(3).ToArray();
         RemoteClient[] previousClients = (RemoteClient[])Netplay.Clients.Clone();
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
@@ -222,5 +226,69 @@ public partial class SummonAuditSystem
             && Main.player.Take(3).SequenceEqual(previousPlayers) && Netplay.Clients.SequenceEqual(previousClients)
             && Main.netMode == previousMode && Main.myPlayer == previousLocal
             && NetMessage.buffer.Take(3).Select(buffer => buffer.broadcast).SequenceEqual(previousBroadcast), "native biome audit restores tile fields player/client slots and engine context");
+    }
+
+    private static void AuditConstructedGarden(Action<bool, string> check)
+    {
+        const int threshold = GreenwoodHerbGardenBiome.RequiredTiles;
+        const int y = 20;
+        int x = Main.maxTilesX / 2 - threshold / 2;
+        int type = new Item(ModContent.ItemType<GreenwoodBiomeBlock>()).createTile;
+        check(type == ModContent.TileType<GreenwoodConstructedTile>(), "native garden block places the registered constructed tile");
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
+        for (int column = x - 2; column < x + threshold + 2; column++)
+            for (int row = y - 2; row <= y + 3; row++)
+                saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+
+        int previousMode = Main.netMode;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            foreach (var cell in saved)
+                Main.tile[cell.X, cell.Y].ClearEverything();
+            for (int offset = 0; offset < threshold; offset++)
+            {
+                Tile support = Main.tile[x + offset, y + 1];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            var actor = new Player { active = true, Center = new Vector2((x + threshold / 2) * 16, (y - 4) * 16) };
+            var distant = new Player { active = true, Center = actor.Center + new Vector2(Main.buffScanAreaWidth * 16, 0) };
+            var scan = actor.GetModPlayer<ServerBiomePlayer>();
+            var garden = ModContent.GetInstance<GreenwoodHerbGardenBiome>();
+            var vine = ModContent.GetInstance<HerbGardenVineSpirit>();
+            var loader = LoaderManager.Get<BiomeLoader>();
+            var spawn = new NPCSpawnInfo { Player = actor };
+            check(!garden.IsBiomeActive(actor), "native constructed garden fixture starts outside the natural biome");
+
+            for (int offset = 0; offset < threshold; offset++)
+            {
+                WorldGen.PlaceTile(x + offset, y, type, mute: true);
+                Tile placed = Main.tile[x + offset, y];
+                check(placed.HasTile && placed.TileType == type, $"native garden brick placement succeeds at offset {offset}");
+                if (offset < threshold - 2)
+                    continue;
+
+                scan.ResetScan();
+                loader.UpdateBiomes(actor);
+                bool active = offset == threshold - 1;
+                check(scan.Count(type) == offset + 1 && actor.InModBiome<GreenwoodHerbGardenBiome>() == active
+                    && (vine.SpawnChance(spawn) > 0f) == active,
+                    $"native constructed garden and vine spawn respect the threshold with {offset + 1} placed bricks");
+            }
+            loader.UpdateBiomes(distant);
+            check(!distant.InModBiome<GreenwoodHerbGardenBiome>(), "native constructed garden does not activate for a distant player");
+            WorldGen.KillTile(x + threshold - 1, y, noItem: true);
+            scan.ResetScan();
+            loader.UpdateBiomes(actor);
+            check(scan.Count(type) == threshold - 1 && !actor.InModBiome<GreenwoodHerbGardenBiome>() && vine.SpawnChance(spawn) == 0f,
+                "native removal below the threshold disables the garden and its vine spawn");
+        }
+        finally
+        {
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
+            Main.netMode = previousMode;
+        }
     }
 }
