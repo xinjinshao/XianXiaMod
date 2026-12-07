@@ -107,7 +107,20 @@ public partial class SummonAuditSystem
     {
         AuditBiomeLocalization(check);
         AuditConstructionTooltips(check);
-        AuditConstructedGarden(check);
+        AuditConstructedBiome<GreenwoodBiomeBlock, GreenwoodConstructedTile, GreenwoodHerbGardenBiome, HerbGardenVineSpirit>(
+            check, GreenwoodHerbGardenBiome.RequiredTiles, worldTier: 0);
+        AuditConstructedBiome<FurnaceBiomeBlock, FurnaceConstructedTile, SunkenFurnaceVeinBiome, FurnaceAshGolem>(
+            check, SunkenFurnaceVeinBiome.RequiredTiles, worldTier: 0);
+        AuditConstructedBiome<ThunderBiomeBlock, ThunderConstructedTile, ThunderMarshCloudsBiome, ThunderPatternHawk>(
+            check, ThunderMarshCloudsBiome.RequiredTiles, worldTier: 1);
+        AuditConstructedBiome<StarAbyssBiomeBlock, StarAbyssConstructedTile, StarAbyssRiftBiome, StarEclipsedCultivator>(
+            check, StarAbyssRiftBiome.RequiredTiles, worldTier: 1);
+        AuditConstructedBiome<SectRuinBiomeBlock, SectRuinConstructedTile, TenThousandSectsRuinsBiome, ObsessedSwordCultivator>(
+            check, TenThousandSectsRuinsBiome.RequiredTiles, worldTier: 2);
+        AuditConstructedBiome<FallenHeavenBiomeBlock, FallenHeavenConstructedTile, FallenHeavenPalaceBiome, CelestialPuppet>(
+            check, FallenHeavenPalaceBiome.RequiredTiles, worldTier: 3);
+        AuditConstructedBiome<MoonboneBiomeBlock, MoonboneConstructedTile, MoonboneAbyssBiome, MoonboneCultivator>(
+            check, MoonboneAbyssBiome.RequiredTiles, worldTier: 4);
         Player[] previousPlayers = Main.player.Take(3).ToArray();
         RemoteClient[] previousClients = (RemoteClient[])Netplay.Clients.Clone();
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
@@ -228,67 +241,86 @@ public partial class SummonAuditSystem
             && NetMessage.buffer.Take(3).Select(buffer => buffer.broadcast).SequenceEqual(previousBroadcast), "native biome audit restores tile fields player/client slots and engine context");
     }
 
-    private static void AuditConstructedGarden(Action<bool, string> check)
+    private static void AuditConstructedBiome<TItem, TTile, TBiome, TEnemy>(Action<bool, string> check, int threshold, int worldTier)
+        where TItem : ModItem where TTile : ModTile where TBiome : ModBiome where TEnemy : ModNPC
     {
-        const int threshold = GreenwoodHerbGardenBiome.RequiredTiles;
+        const int width = 80;
         const int y = 20;
-        int x = Main.maxTilesX / 2 - threshold / 2;
-        int type = new Item(ModContent.ItemType<GreenwoodBiomeBlock>()).createTile;
-        check(type == ModContent.TileType<GreenwoodConstructedTile>(), "native garden block places the registered constructed tile");
+        int x = Main.maxTilesX / 2 - width / 2;
+        int top = y - (threshold - 1) / width;
+        int type = new Item(ModContent.ItemType<TItem>()).createTile;
+        string name = typeof(TBiome).Name;
+        check(type == ModContent.TileType<TTile>(), $"native {name} block places the registered constructed tile");
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
-        for (int column = x - 2; column < x + threshold + 2; column++)
-            for (int row = y - 2; row <= y + 3; row++)
+        for (int column = x - 2; column < x + width + 2; column++)
+            for (int row = top - 2; row <= y + 3; row++)
                 saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
 
         int previousMode = Main.netMode;
+        var previousProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         try
         {
             Main.netMode = NetmodeID.Server;
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) =
+                (worldTier >= 1, worldTier >= 2, worldTier >= 3, worldTier >= 4);
             foreach (var cell in saved)
                 Main.tile[cell.X, cell.Y].ClearEverything();
-            for (int offset = 0; offset < threshold; offset++)
+            for (int offset = 0; offset < width; offset++)
             {
                 Tile support = Main.tile[x + offset, y + 1];
                 support.HasTile = true;
                 support.TileType = TileID.Stone;
             }
-            var actor = new Player { active = true, Center = new Vector2((x + threshold / 2) * 16, (y - 4) * 16) };
+            var actor = new Player { active = true, Center = new Vector2((x + width / 2) * 16, (y - 4) * 16) };
             var distant = new Player { active = true, Center = actor.Center + new Vector2(Main.buffScanAreaWidth * 16, 0) };
             var scan = actor.GetModPlayer<ServerBiomePlayer>();
-            var garden = ModContent.GetInstance<GreenwoodHerbGardenBiome>();
-            var vine = ModContent.GetInstance<HerbGardenVineSpirit>();
+            var biome = ModContent.GetInstance<TBiome>();
+            var enemy = ModContent.GetInstance<TEnemy>();
             var loader = LoaderManager.Get<BiomeLoader>();
             var spawn = new NPCSpawnInfo { Player = actor };
-            check(!garden.IsBiomeActive(actor), "native constructed garden fixture starts outside the natural biome");
+            check(!biome.IsBiomeActive(actor), $"native {name} fixture starts outside the natural biome");
 
             for (int offset = 0; offset < threshold; offset++)
             {
-                WorldGen.PlaceTile(x + offset, y, type, mute: true);
-                Tile placed = Main.tile[x + offset, y];
-                check(placed.HasTile && placed.TileType == type, $"native garden brick placement succeeds at offset {offset}");
+                int column = x + offset % width;
+                int row = y - offset / width;
+                WorldGen.PlaceTile(column, row, type, mute: true);
+                Tile placed = Main.tile[column, row];
+                check(placed.HasTile && placed.TileType == type, $"native {name} brick placement succeeds at offset {offset}");
                 if (offset < threshold - 2)
                     continue;
 
                 scan.ResetScan();
                 loader.UpdateBiomes(actor);
                 bool active = offset == threshold - 1;
-                check(scan.Count(type) == offset + 1 && actor.InModBiome<GreenwoodHerbGardenBiome>() == active
-                    && (vine.SpawnChance(spawn) > 0f) == active,
-                    $"native constructed garden and vine spawn respect the threshold with {offset + 1} placed bricks");
+                check(scan.Count(type) == offset + 1 && actor.InModBiome<TBiome>() == active
+                    && (enemy.SpawnChance(spawn) > 0f) == active,
+                    $"native {name} and {enemy.Name} spawn respect the threshold with {offset + 1} placed bricks");
             }
             loader.UpdateBiomes(distant);
-            check(!distant.InModBiome<GreenwoodHerbGardenBiome>(), "native constructed garden does not activate for a distant player");
-            WorldGen.KillTile(x + threshold - 1, y, noItem: true);
+            check(!distant.InModBiome<TBiome>(), $"native {name} does not activate for a distant player");
+            if (worldTier > 0)
+            {
+                var unlockedProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+                (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) =
+                    (worldTier > 1, worldTier > 2, worldTier > 3, false);
+                check(actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
+                    $"native {enemy.Name} rejects a constructed arena before its world unlock");
+                (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = unlockedProgress;
+            }
+            int last = threshold - 1;
+            WorldGen.KillTile(x + last % width, y - last / width, noItem: true);
             scan.ResetScan();
             loader.UpdateBiomes(actor);
-            check(scan.Count(type) == threshold - 1 && !actor.InModBiome<GreenwoodHerbGardenBiome>() && vine.SpawnChance(spawn) == 0f,
-                "native removal below the threshold disables the garden and its vine spawn");
+            check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
+                $"native removal below the threshold disables {name} and its enemy spawn");
         }
         finally
         {
             foreach (var cell in saved)
                 cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             Main.netMode = previousMode;
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
         }
     }
 }
