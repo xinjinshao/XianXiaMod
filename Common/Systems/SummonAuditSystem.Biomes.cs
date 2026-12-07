@@ -383,12 +383,11 @@ public partial class SummonAuditSystem
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold && actor.InModBiome<TBiome>(),
                 $"native stationary {name} scan retains its last result within the cache interval after removal");
-            scan.ResetScan();
+            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: false);
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
                 $"native removal below the threshold disables {name} and its enemy spawn");
             CheckSummons(actor, false, "after removal");
-            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: false);
 
             Item recovered = actor.inventory.Single(item => item.type == blockItemType && item.stack == 1);
             WorldGen.PlaceTile(lastX, lastY, recovered.createTile, mute: true);
@@ -397,6 +396,7 @@ public partial class SummonAuditSystem
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>(),
                 $"native stationary {name} scan retains its last result within the cache interval after rebuilding");
+            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: true);
             Vector2 center = actor.Center;
             actor.Center += new Vector2(9 * 16, 0);
             scan.Count(type);
@@ -405,7 +405,6 @@ public partial class SummonAuditSystem
             check(scan.Count(type) == threshold && actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) > 0f,
                 $"native movement refreshes the rebuilt {name} and restores its enemy spawn eligibility");
             CheckSummons(actor, true, "after rebuilding");
-            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: true);
         }
         finally
         {

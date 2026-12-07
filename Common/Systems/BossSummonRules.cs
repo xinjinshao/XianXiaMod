@@ -1,6 +1,8 @@
 using Terraria;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 
 namespace XianXia.Common.Systems;
@@ -18,7 +20,7 @@ public static class BossSummonRules
             return false;
         }
         var site = RequiredSite(bossId);
-        if (site != null && !player.InModBiome(site))
+        if (site != null && !IsSummonSiteActive(player, site))
         {
             BossSummonTransactions.ReportEligibilityFailure(player, NetworkText.FromKey("Mods.XianXia.Progression.BossSummonSiteRequired",
                 NetworkText.FromKey(site.DisplayName.Key)));
@@ -33,6 +35,16 @@ public static class BossSummonRules
         }
 
         return true;
+    }
+
+    private static bool IsSummonSiteActive(Player player, ModBiome site)
+    {
+        if (Main.netMode != NetmodeID.Server)
+            return player.InModBiome(site);
+
+        // The scene flag can still describe the arena before its last block was placed or mined.
+        player.GetModPlayer<ServerBiomePlayer>().ResetScan();
+        return site.IsBiomeActive(player);
     }
 
     private static ModBiome RequiredSite(string bossId) =>

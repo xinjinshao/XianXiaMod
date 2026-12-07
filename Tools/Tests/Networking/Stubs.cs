@@ -95,10 +95,12 @@ namespace Terraria
         public XianXia.Common.Players.XianXiaPlayer State = new();
         private XianXia.Common.Players.InscriptionPlayer inscription;
         private XianXia.Common.Players.InventoryAuthorityPlayer inventoryAuthority;
+        internal readonly XianXia.Common.Players.ServerBiomePlayer SummonBiomeScan = new();
         public bool ModPlayersReady = true;
         public bool TryGetModPlayer<T>(out T value) { if (!ModPlayersReady) {value=default;return false;} value=GetModPlayer<T>();return value is not null; }
         public T GetModPlayer<T>() {
             if (!ModPlayersReady) throw new IndexOutOfRangeException("Mod-player arrays not installed");
+            if(typeof(T)==typeof(XianXia.Common.Players.ServerBiomePlayer)) return (T)(object)SummonBiomeScan;
             if(typeof(T)==typeof(XianXia.Common.Players.InventoryAuthorityPlayer))
                 return (T)(object)(inventoryAuthority ??= new XianXia.Common.Players.InventoryAuthorityPlayer { Player=this });
             if(typeof(T)==typeof(XianXia.Common.Players.InscriptionPlayer))
@@ -106,6 +108,7 @@ namespace Terraria
             return (T)(object)State;
         }
         public HashSet<Type> Biomes = new();
+        public bool? ScannedBiomeActive;
         public bool InModBiome<T>() => Biomes.Contains(typeof(T));
         public bool InModBiome(Terraria.ModLoader.ModBiome biome) => Biomes.Contains(biome.GetType());
     }
@@ -280,6 +283,7 @@ namespace Terraria.ModLoader
     }
     public class ModBiome
     {
+        public bool IsBiomeActive(Terraria.Player player) => player.ScannedBiomeActive ?? player.InModBiome(this);
         public Terraria.Localization.LocalizedText DisplayName => new($"Mods.XianXia.Biomes.{GetType().Name}.DisplayName");
     }
     public static class ModContent {
@@ -344,6 +348,12 @@ namespace Terraria.Localization
 
 namespace XianXia.Common.Players
 {
+    public class ServerBiomePlayer
+    {
+        public int ResetCount;
+        internal void ResetScan() => ResetCount++;
+    }
+
     public class XianXiaPlayer
     {
         private static long nextArtifactOwnerSession;
