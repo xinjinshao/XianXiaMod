@@ -66,3 +66,14 @@ python Tools/verify_saved_world_audit.py --verify-structures --require-heaven-co
 | 20261209 | 1 | 2 | 20 箱，共 125 枚下品灵石 | `summons-05aaef22616c40a6a9cd2d423668cbda` |
 
 种子 20261208 的大型世界未生成工坊通路。两类通路均已有大型世界正向案例，仍未运行玩家实际穿行或特殊种子验收。
+
+## 第 1327 轮｜原版特殊种子生成与重载
+
+沿用 tModLoader 2026.10.3.1 与构建 `8855624f`，两组使用 `--generate-world --world-size 1 --difficulty 0 --scope class-paths`。读取保存后的 `.wld` v279 头部，核对种子和特殊世界标记均符合预期。[TEdit 世界文件头参考](https://github.com/TEdit/Terraria-Map-Editor/blob/main/src/TEdit.Terraria/World.FileV2.cs#L3415)
+
+| 种子 | 保存的特殊标记 | 遗迹 / 工坊通路 | 金箱补给 | 本机报告目录 |
+| --- | --- | --- | --- | --- |
+| `05162020` | `DrunkWorld` | 1 / 2 | 10 箱，65 枚下品灵石 | `summons-e5284c9cd8b647139d18e582ffc220b8` |
+| `for the worthy` | `GoodWorld` | 1 / 1 | 10 箱，60 枚下品灵石 | `summons-39dc443b41b14620918d31f5d3f960af` |
+
+两组保存重载一致，同样通过五类生态物件框格与支撑核验，各通过 1,674 项职业专项。五条通路均通过角色尺寸碰撞扫掠。本轮未测特殊种子的实际游玩、主线通关或 Boss 战平衡。
