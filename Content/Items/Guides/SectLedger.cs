@@ -131,7 +131,8 @@ public class SectLedger : ModItem
 
         return materials + "\n" + Guidance("TalismanFishingSource").Format(
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
-            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value)
+            + "\n" + CultivationStatusText.ArtificialSpiritVeinHint();
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,

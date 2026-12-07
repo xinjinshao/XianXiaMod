@@ -11,8 +11,8 @@ namespace Terraria.Localization {
 
 namespace XianXia.Content.Items.Consumables {public class QiDrawingTalisman{public const int SpiritStoneCost=3,SpiritGelCost=2;}}
 
-namespace XianXia.Content.Biomes {public class ShallowSpiritVeinsBiome{public const int RequiredTiles=80;}public class GreenwoodHerbGardenBiome{public const int RequiredTiles=120;}}
-namespace XianXia.Content.Items.Construction {public class SpiritVeinBiomeBlock{public const int BlocksPerCraft=30;}}
+namespace XianXia.Content.Biomes {public class ShallowSpiritVeinsBiome{public const int RequiredTiles=40;}public class GreenwoodHerbGardenBiome{public const int RequiredTiles=120;}}
+namespace XianXia.Content.Items.Construction {public class SpiritVeinBiomeBlock{public const int BlocksPerCraft=40;}}
 namespace XianXia.Content.Biomes {public class SunkenFurnaceVeinBiome{public const int RequiredTiles=120;}}
 namespace XianXia.Content.Biomes {public class StarAbyssRiftBiome{public const int RequiredTiles=140;}}
 namespace XianXia.Content.Biomes {public class TenThousandSectsRuinsBiome{public const int RequiredTiles=180;}}

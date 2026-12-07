@@ -372,9 +372,9 @@ public partial class SummonAuditSystem
                     var before = beginnerState.CaptureSnapshot();
                     string[] lines = SectLedger.GetPreparation(beginner).Split('\n');
                     if (station == 0) {
-                        int expectedLines = stage == CultivationStage.None ? 5 : 3;
+                        int expectedLines = stage == CultivationStage.None ? 6 : 3;
                         check(lines.Length == expectedLines && beginnerState.CaptureSnapshot() == before,
-                            "native preparation includes starter materials and their fishing route without unrelated station recipes");
+                            "native preparation includes starter materials and their fishing and construction routes without unrelated station recipes");
                         continue;
                     }
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
@@ -536,8 +536,10 @@ public partial class SummonAuditSystem
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
             ModContent.GetInstance<global::XianXia.Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
         string empty = SectLedger.GetPreparation(beginner);
-        check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && !fishing.Contains("Mods.XianXia."),
-            "native beginner ledger shows the localized fishing route when materials are missing");
+        string construction = Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
+            40, 40, Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinBiomeBlock>()));
+        check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && empty.Contains(construction) && !fishing.Contains("Mods.XianXia."),
+            "native beginner ledger shows the localized fishing and artificial habitat routes when materials are missing");
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);
         beginner.inventory[1] = new Item(gel, 5);
@@ -546,12 +548,12 @@ public partial class SummonAuditSystem
             "native beginner ledger counts split stacks, caps surplus, and excludes the mouse slot");
         beginner.inventory[3] = new Item(stone, 1);
         string ready = SectLedger.GetPreparation(beginner);
-        check(ready.Contains(Materials(3, 2)) && !ready.Contains(fishing),
+        check(ready.Contains(Materials(3, 2)) && !ready.Contains(fishing) && !ready.Contains(construction),
             "native beginner ledger omits the fishing route when the talisman materials are ready");
         beginner.inventory[2] = new Item(talisman);
         string carried = SectLedger.GetPreparation(beginner);
         check(carried.Contains(ledger.GetLocalization("Guidance.UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman)))
-            && !carried.Contains(Materials(3, 2)) && !carried.Contains(fishing) && state.CaptureSnapshot() == before
+            && !carried.Contains(Materials(3, 2)) && !carried.Contains(fishing) && !carried.Contains(construction) && state.CaptureSnapshot() == before
             && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
             "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
     }

@@ -30,9 +30,13 @@ public static class CultivationStatusText
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
                     NpcName("WanderingSpiritSlime"))
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
-                    SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinFishingCrate")));
+                    ItemName("SpiritVeinFishingCrate")) + " " + ArtificialSpiritVeinHint());
         return summary;
     }
+
+    internal static string ArtificialSpiritVeinHint() =>
+        Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
+            SpiritVeinBiomeBlock.BlocksPerCraft, ShallowSpiritVeinsBiome.RequiredTiles, ItemName("SpiritVeinBiomeBlock"));
 
     internal static string ActiveTrialText(XianXiaPlayer player)
     {
