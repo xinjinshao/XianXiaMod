@@ -204,10 +204,20 @@ public partial class SummonAuditSystem
                 var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
                 check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defDamage==npc.damage && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement to current and default damage");
-                var state=npc.GetGlobalNPC<SpiritTideEnemies>(); state.OnKill(npc);
+                var state=npc.GetGlobalNPC<SpiritTideEnemies>();
+                if (kill == 1)
+                {
+                    npc.life--;
+                    var wounded = (npc.life, npc.lifeMax, npc.damage, npc.defense);
+                    state.OnSpawn(npc, new EntitySource_SpawnNPC());
+                    check((npc.life, npc.lifeMax, npc.damage, npc.defense) == wounded,
+                        "native repeated tide spawn callback leaves wounded health and combat stats intact");
+                }
+                state.OnKill(npc);
                 bool finished=kill==54, advanced=before+1==target;
                 check(SpiritTideSystem.Active==!finished && SpiritTideSystem.Wave==(finished?0:advanced?wave+1:wave) && SpiritTideSystem.Kills==(advanced?0:before+1),"native registered tide deaths follow exact 12 18 24 wave boundaries");
                 int credited=SpiritTideSystem.Kills, creditedWave=SpiritTideSystem.Wave; bool active=SpiritTideSystem.Active;
+                if (kill == 1) state.OnSpawn(npc, new EntitySource_SpawnNPC());
                 state.OnKill(npc);
                 check(SpiritTideSystem.Kills==credited && SpiritTideSystem.Wave==creditedWave && SpiritTideSystem.Active==active,"native duplicate registered tide death callback cannot credit twice");
                 if(!finished) check(!Main.item.Any(i => i.active && !existing.Contains(i)),"native tide does not emit completion loot before final kill");

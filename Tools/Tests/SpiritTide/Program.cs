@@ -122,6 +122,10 @@ using(var memory=new MemoryStream()) {
  Check(remoteNpc.lifeMax==80&&remoteNpc.damage==13&&remoteNpc.defDamage==13&&remoteNpc.defense==3,"Boosted default damage reaches clients even during a temporary damage change");
  Main.netMode=1;remoteHook.OnKill(remoteNpc);Check(SpiritTideSystem.Kills==0,"Synced enemy cannot credit client-side death");Main.netMode=2;
 }
+boosted.life = 31;
+boostedHook.OnSpawn(boosted, new EntitySource_SpawnNPC());
+Check(boosted.life == 31 && boosted.lifeMax == 80 && boosted.defDamage == 13 && boosted.defense == 3,
+    "A repeated spawn notification neither heals the wounded enemy nor applies the wave multiplier again");
 boostedHook.SetDefaults(boosted);
 boostedHook.OnSpawn(boosted,new OtherSource());
 boostedHook.OnKill(boosted);
@@ -143,7 +147,17 @@ Import(receiver,received,Packet(true,10,600,75,18,45));Check(received.life==45&&
 Import(receiver,received,replacement);Check(received.life==600&&Export(receiver,received).SequenceEqual(replacement),"Valid complete newer event metadata still applies");
 Import(receiver,received,Packet(false,0,0,0,0));Check(Export(receiver,received).SequenceEqual(new byte[]{0})&&received.lifeMax==600&&received.damage==75&&received.defense==18,"Untagged metadata clears event identity without rewriting combat stats");
 int before=SpiritTideSystem.Kills;foreach(var n in new[]{new NPC{SpawnedFromStatue=true},new NPC{Center=new(0,2000)},new NPC{type=99}}){var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);}hook.OnSpawn(new NPC(),new OtherSource());hook.OnKill(new NPC());Check(SpiritTideSystem.Kills==before,"Statues underground unrelated and artificial enemies excluded");
-Kill();Check(SpiritTideSystem.Kills==1,"Each tagged death credited once");
+var reused = new NPC();
+var reusedHook = new SpiritTideEnemies();
+reusedHook.OnSpawn(reused, new EntitySource_SpawnNPC());
+reusedHook.OnKill(reused);
+reusedHook.OnSpawn(reused, new EntitySource_SpawnNPC());
+reusedHook.OnKill(reused);
+Check(SpiritTideSystem.Kills == 1 && reused.lifeMax == 80, "A late spawn replay cannot rearm a credited death");
+var freshNpc = new NPC();
+reusedHook.SetDefaults(freshNpc);
+reusedHook.OnSpawn(freshNpc, new EntitySource_SpawnNPC());
+Check(freshNpc.lifeMax == 80 && freshNpc.life == 80, "An engine reset allows the next entity to receive a fresh wave boost");
 for(int i=1;i<12;i++)Kill();Check(SpiritTideSystem.Wave==2&&SpiritTideSystem.Kills==0&&SpiritTideSystem.RequiredKills==18,"Wave two transition");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {2,18}),
  "Wave two announcement sends the new wave and its target.");

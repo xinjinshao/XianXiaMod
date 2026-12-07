@@ -14,6 +14,7 @@ public class SpiritTideEnemies : GlobalNPC
     internal const int FirstMothWave = 3;
     public override bool InstancePerEntity=>true;
     private bool tideEnemy;
+    private bool tideSpawnApplied;
     private uint tideRun;
     private static int Slime=>ModContent.NPCType<WanderingSpiritSlime>();
     private static int Worm=>ModContent.NPCType<ShatteredJadeWorm>();
@@ -24,6 +25,7 @@ public class SpiritTideEnemies : GlobalNPC
     public override void SetDefaults(NPC npc)
     {
         tideEnemy = false;
+        tideSpawnApplied = false;
         tideRun = 0;
     }
     public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
@@ -51,12 +53,12 @@ public class SpiritTideEnemies : GlobalNPC
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
-        if(Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
+        if(tideSpawnApplied||Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
             ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
         int reinforcementWave = FirstReinforcementWave(npc.type);
         if (npc.type != Slime && npc.type != Worm && npc.type != Bat
             && (reinforcementWave == 0 || SpiritTideSystem.Wave < reinforcementWave)) return;
-        tideEnemy=true; tideRun=SpiritTideSystem.RunId;
+        tideSpawnApplied = tideEnemy = true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
         npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));
         npc.defense += SpiritTideSystem.Wave * 3;
