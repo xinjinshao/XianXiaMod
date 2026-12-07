@@ -7,6 +7,8 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
 using Terraria.WorldBuilding;
+using XianXia.Common.Players;
+using XianXia.Content.Buffs;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Tiles;
 namespace XianXia.Common.Systems;
@@ -123,7 +125,9 @@ public partial class SummonAuditSystem
                             $"native {name} places the registered frame at {column},{row}");
                     }
 
+                AuditPlacedObjectRange(check, actor, x, top, type);
                 AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType, requiredPick);
+                AuditPlacedObjectEffects(check, actor, type, expected: false, "after the entire object is mined");
                 for (int column = 0; column < data.Width; column++)
                 {
                     for (int row = 0; row < data.Height; row++)
@@ -139,5 +143,40 @@ public partial class SummonAuditSystem
                 cell.Original.Restore(Main.tile[cell.X, cell.Y]);
             Main.netMode = mode;
         }
+    }
+
+    private static void AuditPlacedObjectRange(Action<bool, string> check, Player actor, int x, int y, int type)
+    {
+        var originalCenter = actor.Center;
+        try
+        {
+            // The closest occupied column is x, so this crosses the scan edge by exactly one tile.
+            actor.Center = new Vector2((x - BiomeObjectEffectsPlayer.RadiusX) * 16, y * 16);
+            AuditPlacedObjectEffects(check, actor, type, expected: true, "at the inclusive range edge");
+            actor.Center -= new Vector2(16, 0);
+            AuditPlacedObjectEffects(check, actor, type, expected: false, "one tile beyond range");
+            actor.Center += new Vector2(16, 0);
+            AuditPlacedObjectEffects(check, actor, type, expected: true, "after returning to range");
+        }
+        finally
+        {
+            actor.Center = originalCenter;
+        }
+    }
+
+    private static void AuditPlacedObjectEffects(Action<bool, string> check, Player actor, int type, bool expected, string context)
+    {
+        int resistance = ModContent.BuffType<TribulationResistanceBuff>();
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        actor.ClearBuff(resistance);
+        state.spiritualEnergyRegenBonus = 0;
+        state.spiritPressure = 50;
+        actor.GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
+        bool sword = expected && type == ModContent.TileType<SwordTabletTile>();
+        bool thunder = expected && type == ModContent.TileType<SingingThunderStoneTile>();
+        bool rift = expected && type == ModContent.TileType<RiftMembraneTile>() && Main.GameUpdateCount % 120 == 0;
+        check(actor.HasBuff(resistance) == sword && state.spiritualEnergyRegenBonus == (thunder ? 1 : 0)
+            && state.spiritPressure == (rift ? 51 : 50),
+            $"native placed {TileLoader.GetTile(type).Name} applies only its registered nearby effect {context}");
     }
 }
