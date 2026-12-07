@@ -377,13 +377,29 @@ public partial class SummonAuditSystem
                 (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = unlockedProgress;
             }
             int last = threshold - 1;
-            AuditPlacedItemRecovery(check, actor, x + last % width, y - last / width, ModContent.ItemType<TItem>());
+            int lastX = x + last % width, lastY = y - last / width;
+            int blockItemType = ModContent.ItemType<TItem>();
+            AuditPlacedItemRecovery(check, actor, lastX, lastY, blockItemType);
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
                 $"native removal below the threshold disables {name} and its enemy spawn");
             CheckSummons(actor, false, "after removal");
             CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: false);
+
+            Item recovered = actor.inventory.Single(item => item.type == blockItemType && item.stack == 1);
+            WorldGen.PlaceTile(lastX, lastY, recovered.createTile, mute: true);
+            check(Main.tile[lastX, lastY].HasTile && Main.tile[lastX, lastY].TileType == type,
+                $"native recovered {name} block replaces the missing terrain");
+            Vector2 center = actor.Center;
+            actor.Center += new Vector2(9 * 16, 0);
+            scan.Count(type);
+            actor.Center = center;
+            loader.UpdateBiomes(actor);
+            check(scan.Count(type) == threshold && actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) > 0f,
+                $"native movement refreshes the rebuilt {name} and restores its enemy spawn eligibility");
+            CheckSummons(actor, true, "after rebuilding");
+            CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: true);
         }
         finally
         {
