@@ -355,7 +355,7 @@ public partial class SummonAuditSystem
                 (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = unlockedProgress;
             }
             int last = threshold - 1;
-            AuditConstructedBlockRecovery(check, actor, x + last % width, y - last / width, ModContent.ItemType<TItem>());
+            AuditPlacedItemRecovery(check, actor, x + last % width, y - last / width, ModContent.ItemType<TItem>());
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
@@ -375,7 +375,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditConstructedBlockRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType)
+    private static void AuditPlacedItemRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType)
     {
         var previousItems = (Item[])Main.item.Clone();
         var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();

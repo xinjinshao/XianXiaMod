@@ -5,13 +5,16 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.ObjectData;
 using Terraria.WorldBuilding;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Tiles;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private static void AuditProtectedObjectPlacement(Action<bool,string> check)
     {
+        AuditCraftableBiomeObjectRecovery(check);
         var hall = new Rectangle(Main.maxTilesX / 2 + 500,30,41,19); int x = hall.X + 10, ground = hall.Bottom - 3;
         int sword = ModContent.TileType<SwordTabletTile>(), brick = ModContent.TileType<SectRuinBrickTile>();
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>(); bool dry = true;
@@ -74,6 +77,66 @@ public partial class SummonAuditSystem
         } finally {
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type; tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
             halls.LoadWorldData(original);
+        }
+    }
+
+    private static void AuditCraftableBiomeObjectRecovery(Action<bool, string> check)
+    {
+        int x = Main.maxTilesX / 2 + 500;
+        const int floor = 40;
+        var saved = new List<(int X, int Y, AuditTileSnapshot Original)>();
+        for (int column = x - 2; column <= x + 3; column++)
+            for (int row = floor - 8; row <= floor + 2; row++)
+                saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+        int mode = Main.netMode;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            var actor = new Player { active = true, Center = new Vector2((x + 1) * 16, (floor - 3) * 16) };
+            foreach (int itemType in new[] { ModContent.ItemType<SwordTabletPlaceable>(), ModContent.ItemType<SingingThunderStonePlaceable>(),
+                ModContent.ItemType<RiftMembranePlaceable>(), ModContent.ItemType<BrokenHeavenTabletPlaceable>(),
+                ModContent.ItemType<ArchiveLightPillarPlaceable>() })
+            {
+                foreach (var cell in saved)
+                    Main.tile[cell.X, cell.Y].ClearEverything();
+                int type = new Item(itemType).createTile;
+                var data = TileObjectData.GetTileData(type, 0);
+                string name = Lang.GetItemNameValue(itemType);
+                int top = floor - data.Height;
+                int originX = x + data.Origin.X, originY = top + data.Origin.Y;
+                WorldGen.PlaceObject(originX, originY, type, mute: true);
+                check(!Main.tile[originX, originY].HasTile, $"native {name} placement requires support");
+
+                for (int column = 0; column < data.Width; column++)
+                {
+                    Tile anchor = Main.tile[x + column, floor];
+                    anchor.HasTile = true;
+                    anchor.TileType = TileID.Stone;
+                }
+                WorldGen.PlaceObject(originX, originY, type, mute: true);
+                for (int column = 0; column < data.Width; column++)
+                    for (int row = 0; row < data.Height; row++)
+                    {
+                        Tile tile = Main.tile[x + column, top + row];
+                        check(tile.HasTile && tile.TileType == type && tile.TileFrameX == column * 16 && tile.TileFrameY == row * 16,
+                            $"native {name} places the registered frame at {column},{row}");
+                    }
+
+                AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType);
+                for (int column = 0; column < data.Width; column++)
+                {
+                    for (int row = 0; row < data.Height; row++)
+                        check(!Main.tile[x + column, top + row].HasTile, $"native {name} mining clears frame {column},{row}");
+                    Tile anchor = Main.tile[x + column, floor];
+                    check(anchor.HasTile && anchor.TileType == TileID.Stone, $"native {name} mining leaves support intact");
+                }
+            }
+        }
+        finally
+        {
+            foreach (var cell in saved)
+                cell.Original.Restore(Main.tile[cell.X, cell.Y]);
+            Main.netMode = mode;
         }
     }
 }
