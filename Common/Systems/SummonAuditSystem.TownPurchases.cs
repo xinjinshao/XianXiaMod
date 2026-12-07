@@ -27,7 +27,8 @@ public partial class SummonAuditSystem
             var mod=ModContent.GetInstance<global::XianXia.XianXia>();
             var sellers=new[]{("HerbSectApprentice","AlchemyCauldron"),("WanderingArtificer","ArtifactForge"),("TribulationObserver","TribulationGauge"),("ArchiveScrollSpirit","SectLedger"),("FallenHeavenMessenger","HeavenDaoFragment"),
                 ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual")};
-            foreach(var seller in sellers)foreach(var profile in new[]{(Adjustment:1.0,Discount:false),(Adjustment:0.75,Discount:false),(Adjustment:0.75,Discount:true)})foreach(int wallet in new[]{0,1,2,3}) {
+            var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
+            foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
 
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
@@ -71,6 +72,29 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&Coins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
+
+                if (seller.Item2 == "ClassPathManual" && funded)
+                {
+                    string recipientName = seller.Item1 == "HerbSectApprentice" ? "ArchiveScrollSpirit" : "HerbSectApprentice";
+                    var recipient = new NPC { whoAmI = npcSlot };
+                    recipient.SetDefaults(mod.Find<ModNPC>(recipientName).Type);
+                    recipient.active = true;
+                    recipient.Center = npc.Center;
+                    Main.npc[npcSlot] = recipient;
+
+                    // A different vendor must pay the ordinary sale price, without purchase-session credit.
+                    Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                    foreach (var resaleProfile in profiles)
+                    {
+                        actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = resaleProfile.Adjustment };
+                        actor.discountEquipped = actor.discountAvailable = resaleProfile.Discount;
+                        actor.GetItemExpectedPrice(Main.mouseItem, out long adjustedValue, out _);
+                        // Terraria pays one fifth of the adjusted value for an ordinary sale.
+                        long saleProceeds = adjustedValue <= 0 ? 0 : Math.Max(1, adjustedValue / 5);
+                        check(saleProceeds > 0 && saleProceeds <= buying,
+                            $"native class path manual resale proceeds do not exceed purchase: {seller.Item1}/{profile}/{recipientName}/{resaleProfile}/{wallet}; {saleProceeds}/{buying}");
+                    }
+                }
             }
 
         } finally {
