@@ -330,7 +330,7 @@ public partial class SummonAuditSystem
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
     {
-        const int width = 38, height = 20, fishingFrameLimit = 120000;
+        const int width = 38, height = 20;
         int x = Main.maxTilesX / 2, y = 60;
         var tiles = new AuditTileSnapshot[width, height];
         for (int dx = 0; dx < width; dx++)
@@ -356,6 +356,8 @@ public partial class SummonAuditSystem
         Vector2 previousCenter = actor.Center;
         var crate = ModContent.GetInstance<TCrate>();
         int crateType = crate.Type;
+        bool starterGear = crateType == ModContent.ItemType<SpiritVeinFishingCrate>();
+        int fishingFrameLimit = starterGear ? 360000 : 120000;
         int tileType = ModContent.TileType<TTile>();
         var previousProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         var config = ModContent.GetInstance<XianXiaConfig>();
@@ -385,19 +387,27 @@ public partial class SummonAuditSystem
                     tile.TileType = (ushort)tileType;
                 }
             }
-            actor.Center = new Vector2((x + 10) * 16, (y + 2) * 16);
+            actor.Center = starterGear
+                ? new Vector2((x + 11) * 16, (y + 1) * 16)
+                : new Vector2((x + 10) * 16, (y + 2) * 16);
             Main.netMode = NetmodeID.Server;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<TBiome>() && crate.CanRightClick(),
                 $"native pond activates the constructed biome and unlocks its crate with world generation disabled: {crate.Name}");
             Main.netMode = NetmodeID.SinglePlayer;
-            actor.inventory[0] = new Item(ItemID.GoldenFishingRod);
-            actor.inventory[1] = new Item(ItemID.MasterBait, 99);
-            actor.armor[3] = new Item(ItemID.HighTestFishingLine);
+            int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
+            int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
+            actor.inventory[0] = new Item(rodType);
+            actor.inventory[1] = new Item(baitType, 99);
+            actor.armor[3] = starterGear ? new Item() : new Item(ItemID.HighTestFishingLine);
+            actor.accFishingLine = false;
             actor.UpdateEquips(0);
-            check(actor.accFishingLine, "native fishing fixture equips the line that prevents an ordinary snap");
-            actor.cratePotion = true;
+            actor.cratePotion = !starterGear;
+            check(actor.HeldItem.type == rodType && actor.inventory[1].type == baitType
+                && actor.accFishingLine == !starterGear && actor.cratePotion == !starterGear,
+                starterGear ? "native starter pond uses a wooden pole and worms without line protection or a crate potion"
+                    : "native advanced pond equips the line that prevents an ordinary snap and uses a crate potion");
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             var dryBobber = new Projectile();
             dryBobber.SetDefaults(actor.HeldItem.shoot);
