@@ -295,7 +295,8 @@ class AuditWaitTests(unittest.TestCase):
         self.root = Path(self.directory.name)
         self.report = self.root / "report.json"
         self.output = self.root / "server.log"
-        self.valid = {"schema": 1, "scope": "full", "passed": True, "checks": ["actual assertion"], "limitations": "fixture only"}
+        self.valid = {"schema": 1, "scope": "full", "passed": True, "checks": ["actual assertion"],
+                      "limitations": "fixture only", "calamityVersion": None}
 
     def test_generated_run_waits_for_both_reports(self):
         self.report.write_text(json.dumps(self.valid), encoding="utf-8")
@@ -335,21 +336,22 @@ class AuditWaitTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "scope mismatch"):
                     runner.validate_scope({**self.valid, "scope": wrong}, scope)
 
-    def test_class_paths_validates_the_loaded_calamity_environment(self):
-        report = {**self.valid, "scope": "class-paths"}
-        runner.validate_scope({**report, "calamityVersion": None}, "class-paths")
-        runner.validate_scope(
-            {**report, "calamityVersion": "2.1.0"}, "class-paths", expect_calamity=True
-        )
-        for result, expect_calamity in (
-            (report, False),
-            ({**report, "calamityVersion": None}, True),
-            ({**report, "calamityVersion": ""}, True),
-            ({**report, "calamityVersion": "2.1.0"}, False),
-        ):
-            with self.subTest(result=result, expect_calamity=expect_calamity):
-                with self.assertRaisesRegex(RuntimeError, "environment mismatch"):
-                    runner.validate_scope(result, "class-paths", expect_calamity=expect_calamity)
+    def test_all_scopes_validate_the_loaded_calamity_environment(self):
+        for scope in ("full", "class-paths", "calamity-recipes"):
+            report = {**self.valid, "scope": scope}
+            runner.validate_scope(report, scope)
+            runner.validate_scope({**report, "calamityVersion": "2.2.4"}, scope, expect_calamity=True)
+            missing = {key: value for key, value in report.items() if key != "calamityVersion"}
+            for result, expect_calamity in (
+                (missing, False),
+                (report, True),
+                ({**report, "calamityVersion": " "}, True),
+                ({**report, "calamityVersion": 224}, True),
+                ({**report, "calamityVersion": "2.2.4"}, False),
+            ):
+                with self.subTest(scope=scope, result=result, expect_calamity=expect_calamity):
+                    with self.assertRaisesRegex(RuntimeError, "environment mismatch"):
+                        runner.validate_scope(result, scope, expect_calamity=expect_calamity)
 
     def write(self, result):
         self.report.write_text(json.dumps(result), encoding="utf-8")

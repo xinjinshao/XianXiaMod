@@ -86,13 +86,12 @@ def validate_scope(result, scope, *, expect_calamity=False):
     if result.get("scope") != scope:
         raise RuntimeError(f"Audit scope mismatch: requested {scope}, received {result.get('scope')}")
 
-    if scope == "class-paths":
-        version = result.get("calamityVersion")
-        if "calamityVersion" not in result or (
-            expect_calamity and (not isinstance(version, str) or not version.strip())
-        ) or (not expect_calamity and version is not None):
-            expected = "Calamity loaded" if expect_calamity else "Calamity absent"
-            raise RuntimeError(f"Class paths environment mismatch: expected {expected}, received {version!r}")
+    version = result.get("calamityVersion")
+    if "calamityVersion" not in result or (
+        expect_calamity and (not isinstance(version, str) or not version.strip())
+    ) or (not expect_calamity and version is not None):
+        expected = "Calamity loaded" if expect_calamity else "Calamity absent"
+        raise RuntimeError(f"Audit environment mismatch for {scope}: expected {expected}, received {version!r}")
 
 
 def generation_settings(size, seed):
