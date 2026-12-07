@@ -44,7 +44,15 @@ Check(smallIcon.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "icon_small.p
 Check(smallIcon.Length >= 33 &&
     smallIcon.AsSpan(16, 8).SequenceEqual(new byte[] { 0, 0, 0, 30, 0, 0, 0, 30 }),
     "The small icon must be 30 by 30 pixels");
-Check(((byte[])getBytes.Invoke(file, new object[] { "description.txt" })).SequenceEqual(File.ReadAllBytes(Path.Combine(root, "description.txt"))), "Stale packaged description");
+byte[] description = (byte[])getBytes.Invoke(file, new object[] { "description.txt" });
+Check(description.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "description.txt"))), "Stale packaged description");
+using var descriptionReader = new StringReader(System.Text.Encoding.UTF8.GetString(description));
+var versionLines = new List<string>();
+while (descriptionReader.ReadLine() is { } line)
+    if (line.StartsWith("Development version", StringComparison.Ordinal))
+        versionLines.Add(line);
+Check(versionLines.SequenceEqual(new[] { $"Development version: {version}" }),
+    "Packaged description must declare the release version from build.txt exactly once.");
 int resources = 0;
 foreach (string folder in new[] { "Common", "Content", "Localization" }) {
     foreach (string path in Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories)) {

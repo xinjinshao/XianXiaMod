@@ -1,13 +1,13 @@
 # 安装、默认配置与存档升级
 
-当前是开发版本0.1.5，内部名称XianXia；版本以build.txt和原生包元数据为准。已验证官方tModLoader v2026.08.3.0（Terraria 1.4.4分支）下编译、打包与专服加载。完整通关、图形客户端和真实双客户端验收尚未完成；预览版或其它引擎版本不在当前验证范围。
+当前是开发版本0.1.5，内部名称XianXia；版本以build.txt和原生包元数据为准。官方 tModLoader v2026.08.3.0 用于 CI 原生构建及加载检查，本机 Steam tModLoader v2026.10.3.1 也已运行编译、打包与专服审计。完整通关、图形界面和真实双客户端验收尚未完成。
 
 ## 安装开发包
 
 1. 在GitHub最新成功的Native checks运行下载诊断artifact并解压，找到save/Mods/XianXia.tmod。它是开发验证包，未自动发布Steam Workshop。
 2. 在tModLoader的模组管理界面打开模组目录，退出游戏后将XianXia.tmod放入该目录，重新启动并启用XianXia Mod；已有同名包时只保留一份。不要把整个源码或官方引擎归档当作模组安装。
 3. 主机和所有客户端使用同一份XianXia包与相同引擎版本。首次尝试使用新角色/新世界，随后在备份后测试已有角色和世界。
-4. 不需要安装Calamity。Boss Checklist可选；已有注册/加载检查，Boss Log页面仍需客户端验收。Calamity目前仅检测与日志，没有专门的进度或平衡适配。
+4. 不需要安装Calamity。Boss Checklist可选；已有注册/加载检查，Boss Log页面仍需客户端验收。加载 Calamity 后可在困难模式炼丹炉将三种精华分别兑换灵石。灾厄主线进度与整体平衡仍待验收。
 
 本地构建见[检查入口](../Tools/SOURCE_CHECKS.md)，使用verify_build.ps1生成隔离包；正常ModSources构建时目录名称须为XianXia。构建排除Assets/Docs/Wiki/Tools和README；运行资源来自Common/Content/Localization。build.txt排除规则参考[官方文档](https://github.com/tModLoader/tModLoader/wiki/build.txt)。
 

@@ -1,6 +1,7 @@
 Xianxia-themed content mod for Terraria/tModLoader.
 
-Development version 0.1.0. Includes 9 cultivation realms, 4 tribulation types,
+Development version: 0.1.5
+Includes 9 cultivation realms, 4 tribulation types,
 12 bosses, 17 ordinary enemies, 8 biomes, 5 friendly NPCs and 9 crafting stations.
 Spirit energy, pills and quality, inscriptions, weapon refinement, summon contracts,
 commissions, fishing crates and an optional Spirit Tide Night event are implemented.
