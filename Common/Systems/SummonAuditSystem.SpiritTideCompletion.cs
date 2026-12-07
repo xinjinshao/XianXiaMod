@@ -27,6 +27,7 @@ public partial class SummonAuditSystem
         Player originalPlayer=Main.player[0]; bool blood=Main.bloodMoon,pumpkin=Main.pumpkinMoon,snow=Main.snowMoon; int invasion=Main.invasionType;
         var bosses=Main.npc.Where(n => n.active && n.boss).ToArray();
         var random=Main.rand; var clients=(RemoteClient[])Netplay.Clients.Clone(); var existing=Main.item.Where(i => i.active).ToHashSet();
+        bool[] oldBroadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
         var fields=typeof(SpiritTideSystem).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(f => !f.IsLiteral && !f.IsInitOnly).Select(f => (Field:f,Value:f.GetValue(null))).ToArray();
         var system=ModContent.GetInstance<SpiritTideSystem>();
         var instanceFields=typeof(SpiritTideSystem).GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly).Select(f => (Field:f,Value:f.GetValue(system))).ToArray();
@@ -338,7 +339,10 @@ public partial class SummonAuditSystem
             Main.player[0].dead = false;
             var output = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
             for (int i = 0; i < output.Length; i++)
+            {
                 Netplay.Clients[i] = new RemoteClient { Id = i, Socket = output[i], State = 10, IsActive = true };
+                NetMessage.buffer[i].broadcast = true;
+            }
             var itemsBeforeDelivery = Main.item.Where(item => item.active).ToHashSet();
             system.PostUpdateWorld();
             check(Main.item.Count(item => item.active && !existing.Contains(item)) == rewards + 4,
@@ -352,6 +356,7 @@ public partial class SummonAuditSystem
                 && RewardCount(ModContent.ItemType<SpiritTidePearl>()) == 2,
                 "native saved tide payout emits all four stacks exactly once after reload at dawn");
             AuditTidePayoutMessages(check, output, "RewardDeliveredAtSpawn", fallbackX, fallbackY);
+            AuditTideRewardItemPackets(check, output, delivered);
             CheckSyncedGuidance("Optional");
 
             foreach (var socket in output) socket.Sent.Clear();
@@ -368,10 +373,65 @@ public partial class SummonAuditSystem
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
             Main.bloodMoon=blood;Main.pumpkinMoon=pumpkin;Main.snowMoon=snow;Main.invasionType=invasion;
             clients.CopyTo(Netplay.Clients,0); Main.netMode=mode;Main.myPlayer=local;Main.dayTime=day;Main.hardMode=hard;Main.rand=random;
+            for (int i = 0; i < oldBroadcast.Length; i++) NetMessage.buffer[i].broadcast = oldBroadcast[i];
             foreach(var field in fields) field.Field.SetValue(null,field.Value);
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditTideRewardItemPackets(Action<bool, string> check, AuditOutputSocket[] output, Item[] rewards)
+    {
+        var originalItems = (Item[])Main.item.Clone();
+        var sources = rewards.Select(reward => (Slot: Array.IndexOf(originalItems, reward), Item: reward)).ToArray();
+        var originalReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var originalPlayers = Main.player.Take(output.Length).ToArray();
+        var connection = Netplay.Connection;
+        int mode = Main.netMode, local = Main.myPlayer;
+        try
+        {
+            for (int peer = 0; peer < output.Length; peer++)
+            {
+                var packets = output[peer].Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.SyncItem).ToArray();
+                check(packets.Length == rewards.Length, $"native Spirit Tide sends each reward once to peer {peer}");
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = peer;
+                Main.player[peer] = new Player { whoAmI = peer, active = true };
+                Netplay.Connection = new RemoteServer();
+                for (int slot = 0; slot < Main.item.Length; slot++) Main.item[slot] = new Item { whoAmI = slot };
+
+                for (int replay = 0; replay < 2; replay++)
+                {
+                    foreach (byte[] packet in packets)
+                    {
+                        byte[] payload = packet[2..];
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                        buffer.GetData(0, payload.Length, out int message);
+                        check(message == MessageID.SyncItem, "official receiver processes the Spirit Tide item packet");
+                    }
+                    check(Main.item.Take(Main.maxItems).Count(item => item.active) == rewards.Length
+                        && sources.All(source =>
+                        {
+                            Item reward = source.Item;
+                            Item received = Main.item[source.Slot];
+                            return received.active && received.type == reward.type && received.stack == reward.stack
+                                && received.position == reward.position;
+                        }), $"native Spirit Tide reward packets converge to four original stacks for peer {peer}, replay {replay}: "
+                            + string.Join(", ", sources.Select(source => $"{source.Slot} {source.Item.type}:{source.Item.stack}@{source.Item.position} -> "
+                                + $"{Main.item[source.Slot].type}:{Main.item[source.Slot].stack}@{Main.item[source.Slot].position}")));
+                }
+            }
+        }
+        finally
+        {
+            originalItems.CopyTo(Main.item, 0);
+            originalReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            originalPlayers.CopyTo(Main.player, 0);
+            Netplay.Connection = connection;
+            Main.netMode = mode;
+            Main.myPlayer = local;
+        }
     }
 
     private static void AuditTideExactRewardCapacity(Action<bool, string> check, SpiritTideSystem system, int x, int y)
