@@ -34,7 +34,7 @@ public class ClassPathManual : ModItem
         return true;
     }
     public override void AddRecipes() => CreateRecipe().AddRecipeGroup(RecipeGroupID.Wood,10)
-        .AddIngredient(ItemID.FallenStar).AddTile(TileID.WorkBenches).Register();
+        .AddIngredient(ItemID.FallenStar).AddTile(TileID.WorkBenches).DisableDecraft().Register();
     internal static int CurrentStage() => !Main.hardMode ? DownedBossSystem.DownedSpiritVeinWyrm ? 1 : 0
         : !NPC.downedPlantBoss ? 2 : !NPC.downedGolemBoss ? 3 : !NPC.downedMoonlord ? 4 : 5;
     private static string Text(string key,params object[] args) => Language.GetTextValue("Mods.XianXia.ClassPaths." + key,args);

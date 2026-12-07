@@ -266,12 +266,17 @@ public partial class SummonAuditSystem
     {
         int arrow = ModContent.ItemType<global::XianXia.Content.Items.Weapons.CinnabarTalismanArrow>();
         int gel = ModContent.ItemType<SpiritGel>();
+        int manual = ModContent.ItemType<global::XianXia.Content.Items.Guides.ClassPathManual>();
         var recipe = Main.recipe.Take(Recipe.numRecipes)
             .Single(candidate => !candidate.Disabled && candidate.createItem.type == arrow);
         check(recipe.createItem.stack == 50 && ItemID.Sets.ShimmerTransformToItem[arrow] < 0,
             "native cinnabar arrow fixture uses the fifty-arrow recipe rather than a direct transformation");
         check(!Main.recipe.Take(Recipe.numRecipes).Any(candidate => !candidate.Disabled && candidate.createItem.type == gel),
             "native gel fixture is a dropped material without a reverse crafting recipe");
+        var manualRecipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == manual);
+        check(manualRecipe.DecraftDisabled && manualRecipe.HasTile(TileID.WorkBenches)
+            && ItemID.Sets.ShimmerTransformToItem[manual] < 0,
+            "native Four Paths keeps its early workbench recipe while disabling both shimmer recovery routes");
 
         var previousWorld = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         try
@@ -290,6 +295,9 @@ public partial class SummonAuditSystem
                 var material = new Item(gel, 50);
                 check(!material.CanShimmer() && material.type == gel && material.stack == 50,
                     $"native uncraftable gel has no shimmer path at either world stage: {lateWorld}");
+                var book = new Item(manual);
+                check(!book.CanShimmer() && book.type == manual && book.stack == 1,
+                    $"native shop-stocked Four Paths manual cannot be converted into fallen stars at either world stage: {lateWorld}");
             }
         }
         finally
