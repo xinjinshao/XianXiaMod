@@ -173,6 +173,19 @@ public partial class SummonAuditSystem
                 {
                     check(NativeSpawnPressure(surface) == (510 - 60 * wave, 5 + wave),
                         $"native registered Spirit Tide spawn-rate hook applies the wave {wave} interval and cap");
+                    check(NativeSpawnPressure(town) == (600, 5) && NativeSpawnPressure(undergroundViewer) == (600, 5),
+                        $"native Spirit Tide wave {wave} leaves concurrent town and underground players on ordinary spawn settings");
+                    surface.dead = true;
+                    check(NativeSpawnPressure(surface) == (600, 5),
+                        $"native Spirit Tide wave {wave} stops accelerating spawns when the surface player dies");
+                    surface.dead = false;
+                    town.townNPCs = 0;
+                    undergroundViewer.ZoneOverworldHeight = true;
+                    check(NativeSpawnPressure(town) == (510 - 60 * wave, 5 + wave)
+                        && NativeSpawnPressure(undergroundViewer) == (510 - 60 * wave, 5 + wave),
+                        $"native Spirit Tide wave {wave} admits players as soon as they leave town or reach the surface");
+                    town.townNPCs = 1;
+                    undergroundViewer.ZoneOverworldHeight = false;
                     var expected = types.ToHashSet();
                     if (wave >= 2) expected.Add(ModContent.NPCType<IronShardSpirit>());
                     if (wave == 3) expected.Add(ModContent.NPCType<MiasmaFlowerMoth>());
@@ -193,6 +206,14 @@ public partial class SummonAuditSystem
                             .Select(_ => NPCLoader.ChooseSpawn(spawnInfo) ?? -1).ToHashSet();
                         check(chosen.SetEquals(expected),
                             $"native registered Spirit Tide spawn selector samples only all intended wave {wave} enemies");
+                        foreach (Player observer in new[] { town, undergroundViewer })
+                        {
+                            spawnInfo.Player = observer;
+                            var ordinary = new System.Collections.Generic.Dictionary<int, float> { [0] = 1, [NPCID.Zombie] = 0.25f };
+                            tideEnemies.EditSpawnPool(ordinary, spawnInfo);
+                            check(ordinary.Count == 2 && ordinary[0] == 1 && ordinary[NPCID.Zombie] == 0.25f,
+                                $"native Spirit Tide wave {wave} does not replace an ineligible observer's spawn pool");
+                        }
                     }
                     finally
                     {
