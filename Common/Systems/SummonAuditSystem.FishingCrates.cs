@@ -16,6 +16,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Fishing;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Tiles.Construction;
@@ -385,7 +386,7 @@ public partial class SummonAuditSystem
             {
                 Tile tile = Main.tile[x + dx, y + dy];
                 tile.ClearEverything();
-                if (dx < 10 && dy * 10 + dx < requiredTiles)
+                if (!starterGear && dx < 10 && dy * 10 + dx < requiredTiles)
                 {
                     tile.HasTile = true;
                     tile.TileType = (ushort)tileType;
@@ -394,6 +395,8 @@ public partial class SummonAuditSystem
             actor.Center = starterGear
                 ? new Vector2((x + 11) * 16, (y + 1) * 16)
                 : new Vector2((x + 10) * 16, (y + 2) * 16);
+            if (starterGear)
+                BuildStarterFishingHabitat<TBiome>(check, actor, x, y, tileType, requiredTiles);
             Main.netMode = NetmodeID.Server;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
@@ -610,6 +613,68 @@ public partial class SummonAuditSystem
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
         }
+    }
+
+    private static void BuildStarterFishingHabitat<TBiome>(
+        Action<bool, string> check, Player angler, int x, int y, int tileType, int requiredTiles) where TBiome : ModBiome
+    {
+        Main.netMode = NetmodeID.SinglePlayer;
+        int blockType = ModContent.ItemType<SpiritVeinBiomeBlock>();
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == blockType);
+        angler.inventory[0] = new Item(ItemID.StoneBlock, recipe.createItem.stack);
+        angler.inventory[1] = new Item(ItemID.FallenStar);
+        Main.mouseItem = new Item();
+        Main.showItemText = false;
+        for (int dx = 10; dx < 12; dx++)
+        {
+            var support = Main.tile[x + dx, y + 4];
+            support.HasTile = true;
+            support.TileType = TileID.Stone;
+        }
+        WorldGen.PlaceObject(x + 10, y + 3, TileID.WorkBenches);
+        angler.AdjTiles();
+        Recipe.FindRecipes();
+        check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+            "native starter habitat recipe is available in the initial world stage with exact materials");
+        Main.CraftItem(recipe);
+        check(angler.inventory[0].IsAir && angler.inventory[1].IsAir && Main.mouseItem.type == blockType
+            && Main.mouseItem.stack == requiredTiles && Main.mouseItem.createTile == tileType,
+            "native starter habitat recipe spends the stone and star and yields one full activation batch");
+        Main.mouseLeft = Main.mouseLeftRelease = true;
+        ItemSlot.LeftClick(angler.inventory, ItemSlot.Context.InventoryItem, 0);
+        Item crafted = angler.inventory[0];
+        check(Main.mouseItem.IsAir && crafted.type == blockType && crafted.stack == requiredTiles,
+            "native starter habitat batch moves into the angler's inventory");
+        WorldGen.KillTile(x + 10, y + 3, noItem: true);
+        for (int dx = 0; dx < 12; dx++) Main.tile[x + dx, y + 4].ClearEverything();
+        angler.AdjTiles();
+
+        for (int dx = 0; dx < 10; dx++)
+        {
+            var ground = Main.tile[x + dx, y + 4];
+            ground.HasTile = true;
+            ground.TileType = TileID.Stone;
+        }
+        for (int index = requiredTiles - 1; index >= 0; index--)
+        {
+            int tx = x + index % 10, ty = y + index / 10;
+            if (index == 0)
+            {
+                Main.netMode = NetmodeID.Server;
+                angler.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                LoaderManager.Get<BiomeLoader>().UpdateBiomes(angler);
+                check(!angler.InModBiome<TBiome>() && crafted.stack == 1,
+                    "native starter fishing habitat stays inactive one crafted block below its threshold");
+                Main.netMode = NetmodeID.SinglePlayer;
+            }
+            check(WorldGen.PlaceTile(tx, ty, crafted.createTile, mute: true)
+                && Main.tile[tx, ty].HasTile && Main.tile[tx, ty].TileType == tileType,
+                "native starter habitat places the crafted tile at the pond bank");
+            // WorldGen places terrain only, so account for the item spent by each placement.
+            crafted.stack--;
+        }
+        check(crafted.stack == 0, "the full crafted habitat batch was spent on the pond bank");
+        crafted.TurnToAir();
     }
 
     private static void CatchStarterFishingBait(Action<bool, string> check, Player angler)
