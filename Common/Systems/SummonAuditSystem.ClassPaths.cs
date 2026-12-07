@@ -321,7 +321,7 @@ public partial class SummonAuditSystem
                 bool deploysArray = weapon?.DeploysArray == true;
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0, openingCasts = 0, openingDamage = 0;
                 int damagingUpdates = 0, updateDamage = 0;
-                List<(int Frame, int Damage, int LifeLost)> woodgrainDamage = stage == 0 && path == 0
+                List<(int Frame, int Damage, int CritChance, int LifeLost)> woodgrainDamage = stage == 0 && path == 0
                     && !moving && !grouped && !fullEnergy && !armored ? new() : null;
                 for (int frame = 0; frame < frames; frame++)
                 {
@@ -377,6 +377,7 @@ public partial class SummonAuditSystem
                         {
                             int lifeBeforeUpdate = target.life;
                             int projectileDamage = shot.damage;
+                            int critChance = woodgrainDamage != null ? shot.CritChance : 0;
                             tracedTarget = woodgrainDamage != null ? target : null;
                             tracedFrame = frame;
                             shot.Update(shot.whoAmI);
@@ -386,7 +387,7 @@ public partial class SummonAuditSystem
                             {
                                 damagingUpdates++;
                                 updateDamage += damageThisUpdate;
-                                woodgrainDamage?.Add((frame, projectileDamage, damageThisUpdate));
+                                woodgrainDamage?.Add((frame, projectileDamage, critChance, damageThisUpdate));
                             }
                         }
 
@@ -441,8 +442,8 @@ public partial class SummonAuditSystem
                 if (woodgrainDamage != null)
                 {
                     check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
-                        "woodgrain damage trace (frame/projectile damage/life lost): " + string.Join(", ",
-                            woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.LifeLost}")));
+                        "woodgrain damage trace (frame/projectile damage/crit chance/life lost): " + string.Join(", ",
+                            woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.CritChance}/{entry.LifeLost}")));
                     check(woodgrainStrikes.Count > 0 && woodgrainStrikes.Sum(hit => hit.Damage) == targetDamage,
                         "woodgrain strike trace (frame/damage/crit): " + string.Join(", ",
                             woodgrainStrikes.Select(hit => $"{hit.Frame}/{hit.Damage}/{hit.Crit}")));
