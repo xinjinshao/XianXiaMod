@@ -104,6 +104,15 @@ jobs:
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Standalone class paths audit failed' }
           }
+      - name: Upload installable development package
+        if: success() && github.ref == 'refs/heads/main' && matrix.world-size == 1
+        uses: actions/upload-artifact@v4
+        with:
+          name: XianXia-development-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 14
+          path: .tml-test/run-*/save/Mods/XianXia.tmod
       - name: Preserve package and diagnostics
         if: always()
         uses: actions/upload-artifact@v4
