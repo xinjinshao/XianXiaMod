@@ -548,7 +548,7 @@ public partial class SummonAuditSystem
         string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(
             Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
         string bait = ledger.GetLocalization("Guidance.TalismanFishingBait").Format(
-            Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm));
+            Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm), 25);
         check(empty.Contains(pole) && empty.Contains(bait) && !pole.Contains("Mods.XianXia.") && !bait.Contains("Mods.XianXia."),
             "native beginner ledger names the actual starter pole, station, net, merchant and critter");
         beginner.inventory[58] = new Item(ItemID.WoodFishingPole);
@@ -560,7 +560,15 @@ public partial class SummonAuditSystem
         beginner.inventory[56] = new Item(ItemID.ApprenticeBait);
         check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + bait, "", StringComparison.Ordinal),
             "native ledger accepts different carried bait and still explains how to obtain a pole");
+        beginner.inventory[56] = new Item(ItemID.BugNet);
+        string catchBait = ledger.GetLocalization("Guidance.TalismanFishingCatchBait").Format(
+            Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Worm));
+        check(SectLedger.GetPreparation(beginner) == empty.Replace(bait, catchBait, StringComparison.Ordinal)
+            && !catchBait.Contains("Mods.XianXia."),
+            "native ledger replaces the purchase and price with a catch hint for a carried bug net");
+        beginner.inventory[58] = beginner.inventory[56];
         beginner.inventory[56] = new Item();
+        check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a bug net on the cursor");
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);
         beginner.inventory[1] = new Item(gel, 5);

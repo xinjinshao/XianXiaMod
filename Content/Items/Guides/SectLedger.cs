@@ -140,8 +140,14 @@ public class SectLedger : ModItem
             fishing += "\n" + Guidance("TalismanFishingPole").Format(
                 Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
         if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
-            fishing += "\n" + Guidance("TalismanFishingBait").Format(
-                Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm));
+        {
+            string worm = Lang.GetNPCNameValue(NPCID.Worm);
+            string net = Lang.GetItemNameValue(ItemID.BugNet);
+            fishing += "\n" + (CarriedCount(player, ItemID.BugNet, 1) > 0
+                ? Guidance("TalismanFishingCatchBait").Format(net, worm)
+                : Guidance("TalismanFishingBait").Format(net, Lang.GetNPCNameValue(NPCID.Merchant), worm,
+                    ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
+        }
         return materials + "\n" + fishing + "\n" + CultivationStatusText.ArtificialSpiritVeinHint();
     }
 
