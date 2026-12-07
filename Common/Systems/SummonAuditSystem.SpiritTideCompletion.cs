@@ -361,6 +361,8 @@ public partial class SummonAuditSystem
             system.PostUpdateWorld();
             system.PostUpdateWorld();
             AuditTidePayoutMessages(check, output, "RewardDelivered", savedX, savedY);
+
+            AuditTideExactRewardCapacity(check, system, savedX, savedY);
         } finally {
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
@@ -370,6 +372,52 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditTideExactRewardCapacity(Action<bool, string> check, SpiritTideSystem system, int x, int y)
+    {
+        var oldItems = (Item[])Main.item.Clone();
+        var oldReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        int lastSlot = Main.maxItems - 1;
+        int[] freeSlots = { 0, 7, 17, lastSlot };
+        int[] types = { ModContent.ItemType<SpiritTidePearl>(), ModContent.ItemType<LowGradeSpiritStone>(),
+            ModContent.ItemType<SpiritHerbSeeds>(), ModContent.ItemType<QiRecoveryPill>() };
+        int[] stacks = { 1, 20, 5, 2 };
+        try
+        {
+            for (int slot = 0; slot < Main.maxItems; slot++)
+                Main.item[slot] = new Item(ItemID.DirtBlock) { active = true, whoAmI = slot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            foreach (int slot in freeSlots)
+                Main.item[slot] = new Item { whoAmI = slot };
+            Main.timeItemSlotCannotBeReusedFor[lastSlot] = 1;
+            system.LoadWorldData(new TagCompound { ["spiritTideRewardPending"] = true,
+                ["spiritTideRewardX"] = x, ["spiritTideRewardY"] = y });
+
+            system.PostUpdateWorld();
+            var pending = new TagCompound();
+            system.SaveWorldData(pending);
+            check(pending.GetBool("spiritTideRewardPending") && freeSlots.All(slot => !Main.item[slot].active),
+                "native Spirit Tide payout waits when only three of four inactive slots can be allocated");
+            Main.timeItemSlotCannotBeReusedFor[lastSlot] = 0;
+            for (int tick = 0; tick < SpiritTideSystem.RewardRetryTicks; tick++)
+                system.PostUpdateWorld();
+            var deliveredStacks = freeSlots.Select(slot => Main.item[slot]).ToArray();
+            check(types.Select((type, index) => (type, stack: stacks[index])).All(expected =>
+                deliveredStacks.Count(item => item.active && item.type == expected.type && item.stack == expected.stack) == 1),
+                "native Spirit Tide payout uses exactly four available slots including the last allocatable slot");
+            system.PostUpdateWorld();
+            var delivered = new TagCompound();
+            system.SaveWorldData(delivered);
+            check(!delivered.GetBool("spiritTideRewardPending")
+                && Main.item.Take(Main.maxItems).Count(item => item.active && item.type == ItemID.DirtBlock) == Main.maxItems - 4,
+                "native exact-capacity Spirit Tide payout preserves existing items and clears pending state exactly once");
+        }
+        finally
+        {
+            oldItems.CopyTo(Main.item, 0);
+            oldReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+        }
     }
 
     private static void AuditTidePayoutMessages(Action<bool, string> check, AuditOutputSocket[] output, string key, int x, int y)
