@@ -30,8 +30,9 @@ public partial class SummonAuditSystem
             check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled
                 && recipe.createItem.type == ModContent.ItemType<LowGradeSpiritStone>() && recipe.createItem.stack == CalamityRecipeSystem.StonesPerEssence
                 && recipe.requiredItem.Any(ingredient => ingredient.type == item.Type && ingredient.stack == 1)
-                && recipe.requiredTile.Contains(ModContent.TileType<AlchemyCauldronTile>()) && recipe.Conditions.Contains(Condition.Hardmode)),
-                "native present Calamity material has the expected registered gated bridge recipe");
+                && recipe.requiredTile.Contains(ModContent.TileType<AlchemyCauldronTile>()) && recipe.Conditions.Contains(Condition.Hardmode)
+                && recipe.DecraftDisabled),
+                "native present Calamity material has the expected registered one-way Hardmode bridge recipe");
             var lines = new System.Collections.Generic.List<TooltipLine>();
             ingredientTooltips.ModifyTooltips(new Item(item.Type), lines);
             check(lines.Any(line => line.Name == "CalamityEssenceConversion"

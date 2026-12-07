@@ -4,9 +4,11 @@ namespace Terraria {
  public class Condition {public static readonly Condition Hardmode=new();public bool IsMet()=>Main.hardMode;}
  public class Recipe {
   public static List<Recipe> Registered=new(); public int Output,Stack; public List<int> Ingredients=new(),Tiles=new();public List<Condition> Conditions=new();
+  public bool DecraftDisabled;
   public static Recipe Create(int output,int stack)=>new(){Output=output,Stack=stack};
   public Recipe AddIngredient(int type){Ingredients.Add(type);return this;}public Recipe AddTile(int tile){Tiles.Add(tile);return this;}
   public Recipe AddCondition(Condition condition){Conditions.Add(condition);return this;}public void Register()=>Registered.Add(this);
+  public Recipe DisableDecraft(){DecraftDisabled=true;return this;}
  }
 }
 namespace Terraria.ModLoader {

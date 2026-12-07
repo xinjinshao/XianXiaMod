@@ -31,7 +31,7 @@ public class CalamityRecipeSystem : ModSystem
             }
             Recipe.Create(ModContent.ItemType<LowGradeSpiritStone>(), StonesPerEssence)
                 .AddIngredient(essence.Type).AddTile(ModContent.TileType<AlchemyCauldronTile>())
-                .AddCondition(Condition.Hardmode).Register();
+                .AddCondition(Condition.Hardmode).DisableDecraft().Register();
             RegisteredRecipeCount++;
             essenceTypes.Add(essence.Type);
         }

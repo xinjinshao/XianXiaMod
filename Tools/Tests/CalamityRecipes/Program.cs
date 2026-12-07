@@ -17,6 +17,7 @@ Reset(loaded:false);system.AddRecipes();Check(Recipe.Registered.Count==0&&Calami
 Reset();Populate();Main.hardMode=false;system.AddRecipes();Check(Recipe.Registered.Count==3&&CalamityRecipeSystem.RegisteredRecipeCount==3,"All three supported materials register actual recipe builders");
 for(int i=0;i<3;i++) {
  var recipe=Recipe.Registered[i];Check(recipe.Output==1001&&recipe.Stack==8&&recipe.Ingredients.SequenceEqual(new[]{2001+i})&&recipe.Tiles.SequenceEqual(new[]{1002}),"Each essence converts to eight stones at the alchemy cauldron with one exact ingredient");
+ Check(recipe.DecraftDisabled, "An essence exchange must not let ordinary spirit stones decraft into Calamity materials");
  Check(recipe.Conditions.Count==1&&!recipe.Conditions[0].IsMet(),"Recipes remain unavailable before Hardmode even with imported essence");
  Main.hardMode=true;Check(recipe.Conditions[0].IsMet(),"Recipe condition object is retained for current-world progression evaluation");Main.hardMode=false;
 }

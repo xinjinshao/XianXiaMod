@@ -10,6 +10,8 @@
 | EssenceofHavoc | 1 | 8 |
 | EssenceofSunlight | 1 | 8 |
 
+第1234轮将三条配方设为单向交换，微光拆解不能通过这些配方把下品灵石变回灾厄精华。灾厄 2.2.4 的原生经济快照确认三条配方仍保留困难模式要求，普通价格、优惠心情和折扣卡三种场景均未发现金币正收益候选。真实商店交易及图形客户端微光交互仍待测试。[tModLoader 配方拆解规则](https://docs.tmodloader.net/docs/stable/class_recipe.html)
+
 材料名从官方1.4.4分支核对：[EssenceofEleum](https://github.com/CalamityTeam/CalamityModPublic/blob/1.4.4/Items/Materials/EssenceofEleum.cs)、[EssenceofHavoc](https://github.com/CalamityTeam/CalamityModPublic/blob/1.4.4/Items/Materials/EssenceofHavoc.cs)、[EssenceofSunlight](https://github.com/CalamityTeam/CalamityModPublic/blob/1.4.4/Items/Materials/EssenceofSunlight.cs)。这不是对所有灾厄版本的支持承诺。
 
 配置关闭或没有灾厄时不注册这些配方。材料逐个通过 `TryFind<ModItem>` 解析，缺少某种材料时只跳过对应配方并写日志；不存在有效材料则不注册。不会替换灾厄或原有配方，不绕过本模组突破/Boss门槛。配置变更需要重新加载模组。
