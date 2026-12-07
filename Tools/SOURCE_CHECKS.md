@@ -32,7 +32,7 @@ Tools/verify_build.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -Ex
 python Tools/audit_economy.py <输出的economy-audit.json路径> --report .tml-test/economy-report.md --check
 ```
 
-`--check` 对同档与跨档价格检查普通卖回、单次微光拆解卖回和一次一对一直接微光转换卖回，发现正收益候选或缺少微光登记时返回非零。缺少登记的旧快照可去掉 `--check` 生成历史报告。成本传播包含配方组、多步配方及批量输出，拆解比较完整批次的成本与登记返还物卖价。特殊货币和自定义价排除，条件视为开放。实际微光配方选择、运行时特殊转换、连续拆解、种植、掉落、钓鱼、旅途复制和联机经济仍需分别验证。原生价格使用 0.75 最高快乐度场景，折扣场景设置独立角色的 `discountEquipped` 和 `discountAvailable` 后读取 `GetItemExpectedPrice`。 [官方 ShopHelper 常量](https://docs.tmodloader.net/docs/preview/class_shop_helper.html)
+`--check` 对同档与跨档价格检查普通卖回、单次微光拆解卖回和一次一对一直接微光转换卖回，发现正收益候选或缺少微光登记时返回非零。缺少登记的旧快照可去掉 `--check` 生成历史报告。成本传播包含配方组、多步配方及批量输出，拆解比较完整批次的成本与登记返还物卖价。新版快照逐条导出金币商店报价，包含自定义售价。特殊货币和缺少报价的旧版自定义价排除，条件视为开放。实际微光配方选择、运行时特殊转换、连续拆解、种植、掉落、钓鱼、旅途复制和联机经济仍需分别验证。原生价格使用 0.75 最高快乐度场景，折扣场景设置独立角色的 `discountEquipped` 和 `discountAvailable` 后读取 `GetItemExpectedPrice`。 [官方 ShopHelper 常量](https://docs.tmodloader.net/docs/preview/class_shop_helper.html)
 
 源码 CI 运行 `test_economy_audit.py` 的图分析行为测试。实际注册导出和引擎价格检查使用上述专服流程，当前证据范围见[制作经济注册审计](../Docs/ECONOMY_REGISTRATION_AUDIT_2026-10-06.md)。
 

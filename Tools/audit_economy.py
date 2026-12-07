@@ -100,13 +100,22 @@ def analyze(snapshot: dict) -> dict:
             for entry in shop["entries"]:
                 if entry["id"] not in items:
                     raise ValueError("Unknown shop item")
-                # Special currency and customized prices are not copper-value paths.
-                # Callbacks may further restrict stock; never treat them as a source
-                # with a guessed lower price.
-                if entry["currency"] != -1 or entry["price"] != items[entry["id"]]["value"]:
+                # Older exports lack per-entry quotes. Only use their generic
+                # quote when the entry's registered price matches the item value.
+                if entry["currency"] != -1:
                     excluded += 1
                     continue
-                price = prices[entry["id"]]["buying"]
+                if "buying" in entry:
+                    quotes = entry["buying"]
+                    if not isinstance(quotes, dict) or quotes.keys() != {"neutral", "happy", "happy_discount"} or any(
+                            type(quote) is not int for quote in quotes.values()):
+                        raise ValueError("Incomplete native shop entry quotes")
+                    price = quotes[scenario["name"]]
+                elif entry["price"] == items[entry["id"]]["value"]:
+                    price = prices[entry["id"]]["buying"]
+                else:
+                    excluded += 1
+                    continue
                 if price <= 0:
                     excluded += 1
                     continue
@@ -174,7 +183,7 @@ def report(snapshot: dict, result: dict) -> str:
         "", f"原生注册：{len(result['mod_items'])}件本模组物品、{len(result['mod_recipes'])}条产物配方、{len(result['mod_shops'])}个商店。",
         "", "数据来自隔离专服实际 PostSetupRecipes 和 GetItemExpectedPrice；没有打开商店或改动玩家库存。",
         "所有条件视为已解锁，制作站只作前置记录；价格为无前缀物品。成本由可购材料及多步配方传播，包含批量产出和配方组最低成本选择。",
-        "不模拟 ModifyActiveShop/开店回调、卖回原购品的退款、随机制作奖励/前缀、掉落/种植/钓鱼、旅途复制和其它模组价格钩子。特殊货币及自定义价格条目排除。没有可购路径不等于无法获得，零候选不等于完整经济验收。",
+        "不模拟 ModifyActiveShop/开店回调、卖回原购品的退款、随机制作奖励/前缀、掉落/种植/钓鱼、旅途复制和其它模组价格钩子。特殊货币与缺少原生报价的旧版自定义价格条目排除。没有可购路径不等于无法获得，零候选不等于完整经济验收。",
         "", "## 金币购买—制作—卖回候选", "", "| 原生价格场景 | 可购或可由购料制作的本模组物品 | 正收益候选 | 排除商店条目 |", "| --- | --- | --- | --- |"]
     for scenario in result["scenarios"]:
         reachable = sum(key in scenario["costs"] for key in result["mod_items"])

@@ -38,20 +38,29 @@ public class EconomyAuditSystem : ModSystem
                     conditions = recipe.DecraftConditions.Select(condition => condition.Description.Key).ToArray(),
                     customReturns = recipe.customShimmerResults?.Where(item => !item.IsAir)
                         .Select(item => new { id = item.type, quantity = item.stack }).ToArray() } }).ToArray();
-        var shops = NPCShopDatabase.AllShops.OfType<NPCShop>().OrderBy(shop => shop.FullName)
-            .Select(shop => new { name = shop.FullName, entries = shop.Entries.Where(entry => !entry.Disabled)
-                .Select(entry => new { id = entry.Item.type, price = entry.Item.shopCustomPrice ?? entry.Item.value,
-                    currency = entry.Item.shopSpecialCurrency,
-                    conditions = entry.Conditions.Select(condition => condition.Description.Key).ToArray() }).ToArray() }).ToArray();
         // Ask the installed engine for unit prices, including happiness and Discount Card.
         // This detached player never joins Main.player or changes an actual inventory.
         var pricePlayer = new Player();
         var scenarios = new[] { (name: "neutral", adjustment: 1.0, discount: false),
             (name: "happy", adjustment: 0.75, discount: false), (name: "happy_discount", adjustment: 0.75, discount: true) };
+        void SetPricing(double adjustment, bool discount)
+        {
+            pricePlayer.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = adjustment };
+            pricePlayer.discountEquipped = pricePlayer.discountAvailable = discount;
+        }
+
+        var shops = NPCShopDatabase.AllShops.OfType<NPCShop>().OrderBy(shop => shop.FullName)
+            .Select(shop => new { name = shop.FullName, entries = shop.Entries.Where(entry => !entry.Disabled)
+                .Select(entry => new { id = entry.Item.type, price = entry.Item.shopCustomPrice ?? entry.Item.value,
+                    currency = entry.Item.shopSpecialCurrency,
+                    buying = entry.Item.shopSpecialCurrency == -1 ? scenarios.ToDictionary(scenario => scenario.name, scenario => {
+                        SetPricing(scenario.adjustment, scenario.discount);
+                        pricePlayer.GetItemExpectedPrice(entry.Item, out _, out long buying);
+                        return buying;
+                    }) : null,
+                    conditions = entry.Conditions.Select(condition => condition.Description.Key).ToArray() }).ToArray() }).ToArray();
         var prices = scenarios.Select(scenario => {
-            pricePlayer.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = scenario.adjustment };
-            pricePlayer.discountEquipped = scenario.discount;
-            pricePlayer.discountAvailable = scenario.discount;
+            SetPricing(scenario.adjustment, scenario.discount);
             return new { scenario.name, scenario.adjustment, scenario.discount,
                 items = samples.Select(pair => {
                     pricePlayer.GetItemExpectedPrice(pair.Value, out long selling, out long buying);

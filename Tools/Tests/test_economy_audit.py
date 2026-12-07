@@ -146,6 +146,23 @@ class EconomyAuditTests(unittest.TestCase):
             self.assertFalse(result["candidates"])
             self.assertEqual(result["excluded"], 1)
 
+    def test_custom_coin_prices_use_the_quote_for_each_shop_entry(self):
+        data = fixture()
+        entry = data["shops"][0]["entries"][0]
+        entry.update(price=300, buying={"neutral": 300, "happy": 225, "happy_discount": 180})
+        data["shops"].append({"name": "XianXia/Cheaper/Shop", "entries": [
+            dict(entry, price=250, buying={"neutral": 250, "happy": 188, "happy_discount": 150}),
+            dict(entry, currency=0, buying=None),
+        ]})
+        scenarios = audit.analyze(data)["scenarios"]
+        self.assertEqual([s["costs"][2] for s in scenarios], [250, 188, 150])
+        self.assertEqual(scenarios[1]["routes"][1], "XianXia/Cheaper/Shop")
+        self.assertEqual([len(s["candidates"]) for s in scenarios], [0, 1, 1])
+        self.assertEqual([s["excluded"] for s in scenarios], [1, 1, 1])
+        del entry["buying"]["happy"]
+        with self.assertRaisesRegex(ValueError, "shop entry quotes"):
+            audit.analyze(data)
+
     def test_unseeded_cycle_is_not_free(self):
         data = fixture()
         data["shops"][0]["entries"] = []
