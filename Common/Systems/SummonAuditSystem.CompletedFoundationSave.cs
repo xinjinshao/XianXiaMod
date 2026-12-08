@@ -127,12 +127,36 @@ public partial class SummonAuditSystem
         var loaded = Player.LoadPlayer(path, false);
         check(loaded?.Player != null && loaded.customDataFail == null,
             "native foundation character file and mod companion load without errors");
+        AuditStandalonePlayerFile(check, path, original);
         var player = loaded.Player;
         player.whoAmI = original.whoAmI;
         player.active = true;
         player.selectedItem = 0;
         player.Center = original.Center;
         return player;
+    }
+
+    private static void AuditStandalonePlayerFile(Action<bool, string> check, string pairedPath, Player original)
+    {
+        string standalone = Path.Combine(Path.GetDirectoryName(pairedPath),
+            Path.GetFileNameWithoutExtension(pairedPath) + "-vanilla-only.plr");
+        File.Copy(pairedPath, standalone);
+        var loaded = Player.LoadPlayer(standalone, false);
+        check(loaded?.Player != null && loaded.customDataFail == null
+            && !File.Exists(Path.ChangeExtension(standalone, ".tplr")),
+            "native player loader accepts a standalone vanilla-format file without generating a mod companion");
+        var restored = loaded.Player;
+        var cultivation = restored.GetModPlayer<XianXiaPlayer>();
+        var initial = new Player().GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+        check(cultivation.CaptureSnapshot() == initial && cultivation.TribulationSession == 0 && !cultivation.CanRetryTribulation(),
+            "native standalone vanilla-format player begins with default cultivation and no inherited trial");
+        var vanillaSlots = Enumerable.Range(0, original.inventory.Length)
+            .Where(slot => !original.inventory[slot].IsAir && original.inventory[slot].ModItem == null).ToArray();
+        check(vanillaSlots.Length > 0 && vanillaSlots.All(slot =>
+            (restored.inventory[slot].type, restored.inventory[slot].stack, restored.inventory[slot].prefix)
+                == (original.inventory[slot].type, original.inventory[slot].stack, original.inventory[slot].prefix)),
+            "native standalone vanilla-format player retains actual vanilla inventory slots and counts");
+        check(restored.inventory.All(item => item.ModItem == null), "native standalone vanilla-format player gains no mod inventory");
     }
 
     private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source)
