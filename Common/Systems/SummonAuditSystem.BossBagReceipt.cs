@@ -5,16 +5,18 @@ using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using Terraria.Utilities;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Items.Guides;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
-    private static void AuditBossBagReceipt(Action<bool,string> check)
+    private static void AuditBossBagReceipt(Action<bool,string> check, bool currentWyrmOnly = false)
     {
         var bosses = new[] {
             ("SpiritVeinWyrm", "spirit_vein_wyrm", "LowGradeSpiritCore", 1, 1),
@@ -52,7 +54,8 @@ public partial class SummonAuditSystem
             Main.showItemText = false; Main.rand = new UnifiedRandom(374);
             var outputs = Enumerable.Range(0, peerCount).Select(_ => new AuditOutputSocket(true)).ToArray();
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peerCount ? outputs[i] : new AuditOutputSocket(), State = i < peerCount ? 10 : 0, IsActive = i < peerCount };
-            foreach (int gameMode in new[] { 0, 1, 2 }) foreach (var (name, progression, rewardName, minReward, maxReward) in bosses) {
+            int[] modes = currentWyrmOnly ? [difficulty] : [0, 1, 2];
+            foreach (int gameMode in modes) foreach (var (name, progression, rewardName, minReward, maxReward) in currentWyrmOnly ? bosses.Take(1) : bosses) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.GameMode = gameMode; EmptyWorldItems();
                 for (int peer = 0; peer < peerCount; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
@@ -121,11 +124,11 @@ public partial class SummonAuditSystem
                 var deathDrops = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
                 int directRewardCount = deathDrops.Where(item => item.type == reward).Sum(item => item.stack);
                 int monumentCount = deathDrops.Where(item => item.type == monument).Sum(item => item.stack);
-                check(monumentCount == (gameMode == 2 ? 1 : 0),
+                check(monumentCount == (Main.masterMode ? 1 : 0),
                     $"native boss death drops one monument only in master mode: {name}/{gameMode}/{monumentCount}");
                 var packets = outputs.Select(output => output.Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.InstancedItem
                     && Main.item[BitConverter.ToInt16(packet,3)].type == bag).ToArray()).ToArray();
-                if (gameMode == 0) {
+                if (!Main.expertMode) {
                     check(directRewardCount >= minReward && directRewardCount <= maxReward,
                         $"native classic boss death drops the progression reward once within its registered range: {name}/{directRewardCount}");
                     check(!deathDrops.Any(item => item.type == bag) && packets.All(peerPackets => peerPackets.Length == 0),
@@ -169,6 +172,10 @@ public partial class SummonAuditSystem
                         int bagSlot = Array.FindIndex(receiver.inventory, item => item.type == bag && item.stack == 1);
                         check(bagSlot >= 0, "native decoded boss bag is available for opening after pickup");
                         if (bagSlot < 0) continue;
+                        if (currentWyrmOnly)
+                            check(ClassPathManual.BossMaterialGuidance(receiver, reward) == Language.GetTextValue(
+                                "Mods.XianXia.ClassPaths.BossMaterialCarriedBag", Lang.GetItemNameValue(reward), Lang.GetItemNameValue(bag)),
+                                "native For the Worthy progression guide identifies the bag received from defeating the Wyrm");
 
                         // Exercise the inventory hook in isolation after the client decode and pickup.
                         Main.netMode = NetmodeID.SinglePlayer;

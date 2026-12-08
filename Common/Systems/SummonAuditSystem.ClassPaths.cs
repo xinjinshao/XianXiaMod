@@ -146,6 +146,8 @@ public partial class SummonAuditSystem
             }
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathBossMaterials(check);
+            if (Main.getGoodWorld)
+                AuditBossBagReceipt(check, currentWyrmOnly: true);
             AuditClassPathSummonBlockers(check);
             AuditClassPathWeaponBlockers(check);
             AuditClassPathCombatBaseline(check);
