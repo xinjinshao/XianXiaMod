@@ -15,6 +15,7 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Armor;
 using XianXia.Content.Items.Consumables;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Town;
@@ -111,6 +112,22 @@ public partial class SummonAuditSystem
         string directory = Path.Combine(Main.SavePath, "XianXia", "FoundationCharacter");
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, "Foundation-" + Guid.NewGuid().ToString("N") + ".plr");
+        WriteFoundationPlayerFiles(check, original, path);
+        var loaded = Player.LoadPlayer(path, false);
+        check(loaded?.Player != null && loaded.customDataFail == null,
+            "native foundation character file and mod companion load without errors");
+        AuditStandalonePlayerFile(check, path, original);
+        AuditLegacyFoundationPlayerFile(check, path, original.GetModPlayer<XianXiaPlayer>());
+        var player = loaded.Player;
+        player.whoAmI = original.whoAmI;
+        player.active = true;
+        player.selectedItem = 0;
+        player.Center = original.Center;
+        return player;
+    }
+
+    private static void WriteFoundationPlayerFiles(Action<bool, string> check, Player original, string path)
+    {
         var data = new PlayerFileData(path, false)
         {
             Player = original,
@@ -124,17 +141,6 @@ public partial class SummonAuditSystem
         TagIO.ToFile((TagCompound)saveModData.Invoke(null, new object[] { original }), companion);
         check(new FileInfo(path).Length > 0 && new FileInfo(companion).Length > 0,
             $"native foundation save writes both nonempty character files: {Path.GetFileName(path)}");
-        var loaded = Player.LoadPlayer(path, false);
-        check(loaded?.Player != null && loaded.customDataFail == null,
-            "native foundation character file and mod companion load without errors");
-        AuditStandalonePlayerFile(check, path, original);
-        AuditLegacyFoundationPlayerFile(check, path, original.GetModPlayer<XianXiaPlayer>());
-        var player = loaded.Player;
-        player.whoAmI = original.whoAmI;
-        player.active = true;
-        player.selectedItem = 0;
-        player.Center = original.Center;
-        return player;
     }
 
     private static void AuditLegacyFoundationPlayerFile(Action<bool, string> check, string pairedPath, XianXiaPlayer original)
@@ -186,7 +192,60 @@ public partial class SummonAuditSystem
                 && !currentFormat.ContainsKey("tribulationSession"),
                 "native migrated character saves the current format without persisting a runtime trial identifier");
             if (!finished)
+            {
                 AuditLegacyFoundationResume(check, original.Player, snapshot);
+                AuditLegacyFoundationFailureReload(check, original.Player, snapshot, legacyPath);
+            }
+        }
+    }
+
+    private static void AuditLegacyFoundationFailureReload(Action<bool, string> check, Player original,
+        CultivationSnapshot saved, string legacyPath)
+    {
+        int owner = original.whoAmI;
+        Player previous = Main.player[owner];
+        var random = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1543);
+            var actor = new Player { whoAmI = owner, active = true, statLife = 100 };
+            actor.Center = original.Center;
+            Main.player[owner] = actor;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            check(state.TryInitializeNetwork(saved), "native migrated active snapshot initializes the failure branch");
+            long retired = state.TribulationSession;
+            int token = ModContent.ItemType<TribulationTrainingToken>();
+            actor.inventory[0] = new Item(token);
+            state.HandleTribulationFailure();
+            var failed = state.CaptureSnapshot() with { Revision = 0 };
+            check(failed.Timer == 0 && failed.Weakness == 10800 && failed.Attempts == saved.Attempts + 1
+                && failed.ClearedStages == saved.ClearedStages && state.TribulationSession == 0,
+                "native failure of a migrated trial records weakness and one attempt without awarding completion");
+
+            string path = Path.ChangeExtension(legacyPath, ".failed.plr");
+            WriteFoundationPlayerFiles(check, actor, path);
+            var file = Player.LoadPlayer(path, false);
+            check(file?.Player != null && file.customDataFail == null, "native failed migrated trial reloads from its new character files");
+            var reloaded = file.Player;
+            reloaded.whoAmI = owner;
+            reloaded.active = true;
+            reloaded.selectedItem = 0;
+            reloaded.Center = original.Center;
+            Main.player[owner] = reloaded;
+            var retry = reloaded.GetModPlayer<XianXiaPlayer>();
+            check(retry.CaptureSnapshot() == failed && retry.TryInitializeNetwork(failed) && retry.CanRetryTribulation()
+                && reloaded.inventory[0].type == token && reloaded.inventory[0].stack == 1,
+                "native failed archive retains the reusable token, attempt and weakness and can be imported again");
+            CultivationItemTransactions.HandleRequest(reloaded, 0, token);
+            check(retry.TribulationSession > retired && retry.tribulationWeakness == failed.Weakness
+                && retry.tribulationAttempts == failed.Attempts && reloaded.inventory[0].stack == 1,
+                "native held retry token starts a new session without consuming the token or clearing the saved penalty");
+            AuditFullMinorTrial(check, retry, CultivationStage.Foundation);
+        }
+        finally
+        {
+            Main.player[owner] = previous;
+            Main.rand = random;
         }
     }
 

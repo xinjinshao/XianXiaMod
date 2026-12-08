@@ -24,6 +24,8 @@ public partial class SummonAuditSystem
         var before = state.CaptureSnapshot();
         int previousCap = state.maxSpiritualEnergy;
         int duration = state.tribulationTimer, intensity = state.tribulationIntensity;
+        int baseDuration = 60 * (18 + intensity * 4);
+        int expectedDuration = resumedTicks ?? (int)(baseDuration * Math.Max(0.7f, 1f - before.Attempts * 0.1f));
         int interval = Math.Max(38, 110 - intensity * 8);
         long session = state.TribulationSession;
         int Warnings() => freeSlots.Count(i => Main.projectile[i].active
@@ -32,7 +34,7 @@ public partial class SummonAuditSystem
             && shot.ModProjectile is TribulationLightningProjectile).ToArray();
         try
         {
-            check(session > 0 && duration == (resumedTicks ?? 60 * (18 + intensity * 4))
+            check(session > 0 && duration == expectedDuration
                 && state.tribulationStage == (int)stage && state.tribulationKind == XianXiaPlayer.TribulationKind.Minor,
                 $"native {stage} authority minor trial starts with the expected remaining duration: {duration}");
             Projectile finalWarning = null;
