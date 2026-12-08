@@ -20,30 +20,33 @@ public partial class SummonAuditSystem
         {
             int y = area.Bottom - GreenwoodGardenSystem.SoilDepth - 1;
             // Players may have harvested a garden already, so only audit actual mature plants in the save.
-            int x = GreenwoodGardenSystem.CropOffsets.Select(offset => area.Left + offset).FirstOrDefault(column =>
+            foreach (int offset in GreenwoodGardenSystem.CropOffsets)
             {
-                Tile tile = Main.tile[column, y];
-                return tile.HasTile && tile.TileType == cropType && tile.TileFrameX == 36
-                    && Main.tile[column, y + 1].HasTile && Main.tile[column, y + 1].TileType == soil;
-            });
-            if (x == 0)
-                continue;
-            var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
-            for (int dx = -2; dx <= 2; dx++)
-            for (int dy = -2; dy <= 2; dy++)
-                saved.Add((x + dx, y + dy, AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy])));
-            try
-            {
-                AuditHerbReplantCycle(check, x, y, soil);
+                int x = area.Left + offset;
+                Tile crop = Main.tile[x, y];
+                Tile bed = Main.tile[x, y + 1];
+                if (!crop.HasTile || crop.TileType != cropType || SpiritHerbRules.Stage(crop.TileFrameX) != SpiritHerbRules.MatureStage
+                    || !bed.HasTile || bed.TileType != soil)
+                    continue;
+
+                var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
+                for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -2; dy <= 2; dy++)
+                    saved.Add((x + dx, y + dy, AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy])));
+                try
+                {
+                    AuditHerbReplantCycle(check, x, y, soil);
+                    AuditHerbReplantCycle(check, x, y, soil);
+                }
+                finally
+                {
+                    foreach (var cell in saved)
+                        cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
+                }
+                check(saved.All(cell => cell.Snapshot.Matches(Main.tile[cell.X, cell.Y])),
+                    $"native saved Greenwood crop at {x},{y} supports two successive harvest and replant cycles, with terrain restored");
+                tested++;
             }
-            finally
-            {
-                foreach (var cell in saved)
-                    cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
-            }
-            check(saved.All(cell => cell.Snapshot.Matches(Main.tile[cell.X, cell.Y])),
-                $"native saved Greenwood garden at {area.X},{area.Y} supports mature harvest and replant, with terrain restored");
-            tested++;
         }
         return tested;
     }
