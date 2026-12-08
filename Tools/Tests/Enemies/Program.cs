@@ -250,6 +250,25 @@ hawk.PostAI();
 Check(Math.Abs(hawk.NPC.velocity.X - 4.5f) < 0.001f && !hawk.NPC.netUpdate, "Continued obstruction does not repeatedly apply dive braking.");
 Collision.LineBlocked = false;
 hawk.NPC.localAI[0]=139;hawk.PostAI();Main.player[0].dead=true;hawk.NPC.netUpdate=false;hawk.PostAI();Check(hawk.NPC.localAI[0]==0&&hawk.NPC.localAI[1]==0&&hawk.NPC.netUpdate,"Losing target brakes and clears dive");
+Main.player[0].dead = false;
+Main.player[0].Center = new(100, 0);
+Player previousHawkBystander = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, Center = new(-100, 0) };
+hawk = new ThunderPatternHawk();
+hawk.SetDefaults();
+for (int frame = 0; frame < 139; frame++) hawk.PostAI();
+Check(CopyHawkWarning() == 1, "Hawk is ready to dive on the original target.");
+hawk.NPC.target = 1;
+hawk.NPC.netUpdate = false;
+hawk.PostAI();
+Check(hawk.NPC.localAI[0] == 0 && hawk.NPC.localAI[1] == 0 && CopyHawkWarning() == 0 && hawk.NPC.netUpdate,
+    "Switching to another living player cancels and synchronizes the old hawk warning.");
+for (int frame = 0; frame < 110; frame++) hawk.PostAI();
+Check(CopyHawkWarning() == 30 && hawk.NPC.localAI[1] == 0, "Replacement target gets a new full 30-frame warning.");
+for (int frame = 0; frame < 30; frame++) hawk.PostAI();
+Check(hawk.NPC.localAI[1] == 1 && hawk.NPC.velocity.X == -15, "New warning ends in a dive toward the replacement.");
+Main.player[1] = previousHawkBystander;
+Main.player[0].dead = true;
 Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;hawk.NPC.velocity=new(15,0);hawk.NPC.localAI[0]=139;hawk.NPC.netUpdate=false;hawk.PostAI();Check(hawk.NPC.localAI[0]==139&&hawk.NPC.velocity.X==15&&!hawk.NPC.netUpdate&&Dust.Calls==dust+1,"Client only renders trail and cannot transition dive");
 Console.WriteLine($"Enemy regression final count: {checks} assertions.");
 

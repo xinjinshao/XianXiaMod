@@ -638,6 +638,34 @@ public partial class SummonAuditSystem
                     check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0
                         && Math.Abs(enemy.velocity.X - 4.5f) < 0.001f && enemy.netUpdate,
                         "native stone wall brakes and synchronizes an active hawk dive");
+                    RestoreWall();
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    int targetSlot = enemy.target;
+                    Player original = Main.player[targetSlot];
+                    var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                    replacement.Center = enemy.Center - new Vector2(160, 0);
+                    try
+                    {
+                        Main.player[targetSlot] = replacement;
+                        enemy.netUpdate = false;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0 && enemy.netUpdate,
+                            "native hawk cancels the warning when the same slot receives a replacement player");
+                        for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 0,
+                            "native replacement waits the full hawk preparation and warning");
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[1] == 1 && Math.Abs(enemy.velocity.X + 15f) < 0.001f,
+                            "native hawk dives toward the new player after a fresh warning");
+                        Main.player[targetSlot] = original;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && enemy.localAI[1] == 0 && Math.Abs(enemy.velocity.X + 4.5f) < 0.001f,
+                            "native swapping targets mid-dive brakes the old attack once");
+                    }
+                    finally
+                    {
+                        Main.player[targetSlot] = original;
+                    }
                 }
                 finally
                 {

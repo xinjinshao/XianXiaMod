@@ -21,6 +21,7 @@ public class ThunderPatternHawk : ModNPC
     private const int DiveInterval = 140;
     private const int WarningDuration = 30;
     private int diveWarning;
+    private Player diveTarget;
 
     public override void SetStaticDefaults()
     {
@@ -95,7 +96,8 @@ public class ThunderPatternHawk : ModNPC
             return;
         }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
-            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height)
+            || (diveTarget != null && !ReferenceEquals(diveTarget, target)))
         {
             if (NPC.localAI[1] > 0f)
             {
@@ -103,9 +105,11 @@ public class ThunderPatternHawk : ModNPC
                 NPC.netUpdate = true;
             }
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            diveTarget = null;
             SetDiveWarning(0);
             return;
         }
+        diveTarget = target;
         bool diving = NPC.localAI[1] > 0f;
         if (++NPC.localAI[0] < (diving ? 30 : DiveInterval))
         {
