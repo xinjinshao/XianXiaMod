@@ -106,6 +106,22 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     ? new[] { "经典模式", "专家和大师模式", "渡过突破天劫", "永久生效" }
     : new[] { "Classic", "Expert and Master", "survive the breakthrough tribulation", "permanently choose" };
    Check(requiredTerms.All(term => text.Value.Contains(term)), "Final boss entry explains each difficulty source, breakthrough survival and permanent route choice");
+   string talismanRecipe = lang == "zh-Hans"
+    ? "在工作台用4份[i:XianXia/Moonbone]和3枚[i:XianXia/LowGradeSpiritStone]制作1张[i:XianXia/MoonboneRitualTalisman]"
+    : "At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone]";
+   string summonRecipe = lang == "zh-Hans"
+    ? "到恶魔祭坛或猩红祭坛用该符和40枚[i:XianXia/LowGradeSpiritStone]制作核心召唤物"
+    : "At a Demon or Crimson Altar, turn the talisman and 40 [i:XianXia/LowGradeSpiritStone] into the Core summon";
+   int talismanHint = text.Value.IndexOf(talismanRecipe, StringComparison.Ordinal);
+   Check(talismanHint >= 0 && text.Value.IndexOf(summonRecipe, StringComparison.Ordinal) > talismanHint,
+    "Core hint shows both recipes in crafting order with their exact inputs and stations");
+   string materials = File.ReadAllText(Path.Combine(repo, "Common/Systems/BossSummonMaterialRecipes.cs"));
+   Check(materials.Contains("Register<MoonboneRitualTalisman>(ModContent.ItemType<Moonbone>(), 4)") &&
+    materials.Contains(".AddIngredient<LowGradeSpiritStone>(3).AddTile(TileID.WorkBenches)") &&
+    summonSource.Contains(".AddIngredient<global::XianXia.Content.Items.Materials.MoonboneRitualTalisman>()") &&
+    summonSource.Contains(".AddIngredient<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(40)") &&
+    summonSource.Contains(".AddTile(TileID.DemonAltar)"),
+    "Core guide quantities and stations match the production recipes");
   }
  }
 }
