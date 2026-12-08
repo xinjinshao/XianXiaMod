@@ -202,7 +202,7 @@ public class EndgameRouteUIState : UIState
     private bool ValidSelection()
     {
         Player player = Main.LocalPlayer;
-        return !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && player.active && !player.dead && !player.noItems && !player.CCed && Main.playerInventory && Main.mouseItem.IsAir
+        return CultivationPanelFocus.CanInteractWithMaterialPanel(player) && Main.playerInventory
             && HasSelectedMaterial(player,slot) && ReferenceEquals(player.inventory[slot],selectedItem);
     }
     public override void Update(GameTime gameTime)

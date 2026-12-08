@@ -1,9 +1,14 @@
 using System.Collections.Generic;
+using Terraria;
 using Terraria.ModLoader;
 namespace XianXia.Common.Systems;
 
 public static class CultivationPanelFocus
 {
+    internal static bool CanInteractWithMaterialPanel(Player player) =>
+        !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && Main.mouseItem is { IsAir: true }
+        && player is { active: true, dead: false, noItems: false, CCed: false };
+
     internal static object[] BindingArguments(string device, string unbound, params IReadOnlyList<string>[] bindings)
     {
         var arguments = new object[bindings.Length + 1];

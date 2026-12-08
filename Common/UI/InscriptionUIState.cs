@@ -171,9 +171,8 @@ public class InscriptionUIState : UIState
         content.Height.Set(navigationHint.Top.Pixels + Math.Max(32,navigationHint.GetOuterDimensions().Height),0);
         viewport.Recalculate();
     }
-    private bool ToolStillMatches(Player player) => !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat
-        && player.active && !player.dead && Main.playerInventory && !player.noItems && !player.CCed
-        && Main.mouseItem.IsAir && player.selectedItem == toolSlot && MatchesSelectedTool(player, toolSlot);
+    private bool ToolStillMatches(Player player) => CultivationPanelFocus.CanInteractWithMaterialPanel(player)
+        && Main.playerInventory && player.selectedItem == toolSlot && MatchesSelectedTool(player, toolSlot);
     private void ConfirmSelection()
     {
         Player player = Main.LocalPlayer;

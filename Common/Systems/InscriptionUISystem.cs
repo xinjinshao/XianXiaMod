@@ -14,8 +14,7 @@ public class InscriptionUISystem : ModSystem
     public bool IsOpen => userInterface?.CurrentState != null;
     public void Open(int toolSlot)
     {
-        if (Main.dedServ || userInterface == null || Main.gameMenu || !Main.LocalPlayer.active
-            || Main.LocalPlayer.dead || Main.LocalPlayer.noItems || Main.LocalPlayer.CCed
+        if (Main.dedServ || userInterface == null || !CultivationPanelFocus.CanInteractWithMaterialPanel(Main.LocalPlayer)
             || toolSlot < 0 || toolSlot >= System.Math.Min(58, Main.LocalPlayer.inventory.Length)
             || toolSlot != Main.LocalPlayer.selectedItem
             || Main.LocalPlayer.inventory[toolSlot] is not { IsAir: false, ModItem: global::XianXia.Common.Items.InscriptionToolItem }) return;
