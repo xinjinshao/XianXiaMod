@@ -104,10 +104,20 @@ public partial class SummonAuditSystem
                 var material = recipe.requiredItem[0];
                 var catalyst = recipe.requiredItem[1];
                 int batches = (threshold + recipe.createItem.stack - 1) / recipe.createItem.stack;
-                actor.inventory[0] = new Item(material.type, material.stack * batches);
+                int requiredMaterial = material.stack * batches;
+                bool convertMud = Main.notTheBeesWorld && block is SpiritVeinBiomeBlock;
+                actor.inventory[0] = convertMud ? new Item() : new Item(material.type, requiredMaterial);
                 actor.inventory[1] = new Item(catalyst.type, catalyst.stack * batches);
                 actor.inventory[2] = new Item();
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                if (convertMud)
+                {
+                    WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+                    actor.AdjTiles();
+                    AuditConvertMudForSpiritVein(check, actor, requiredMaterial);
+                    WorldGen.KillTile(x, y, noItem: true);
+                    actor.AdjTiles();
+                }
                 check(!actor.adjTile[TileID.WorkBenches] && !IsAvailable(), $"native {block.Name} requires a nearby Work Bench");
                 check(SectLedger.ArenaRecipeGuidance(summon, actor).Contains(needsStation),
                     $"native {block.Name} ledger directs the builder to a Work Bench for the planned batches");
@@ -217,8 +227,7 @@ public partial class SummonAuditSystem
 
     private static void AuditHoneyWorldStoneRecipe(Action<bool, string> check, Player actor, int x, int y)
     {
-        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry =>
-            entry.createItem.type == ItemID.StoneBlock && entry.Conditions.Contains(HoneyWorldConstructionRecipes.HoneyWorld));
+        var recipe = FindHoneyWorldStoneRecipe();
         int incense = ModContent.ItemType<SpiritVeinIncense>();
         string source = HoneyWorldConstructionRecipes.StoneSource();
         bool original = Main.notTheBeesWorld;
@@ -258,6 +267,28 @@ public partial class SummonAuditSystem
             Main.tile[x + 1, y].ClearEverything();
             actor.AdjTiles();
         }
+    }
+
+    private static Recipe FindHoneyWorldStoneRecipe() => Main.recipe.Take(Recipe.numRecipes).Single(entry =>
+        entry.createItem.type == ItemID.StoneBlock && entry.Conditions.Contains(HoneyWorldConstructionRecipes.HoneyWorld));
+
+    private static void AuditConvertMudForSpiritVein(Action<bool, string> check, Player actor, int required)
+    {
+        var recipe = FindHoneyWorldStoneRecipe();
+        const int mudSlot = 3;
+        actor.inventory[mudSlot] = new Item(ItemID.MudBlock, required);
+        for (int craft = 0; craft < required; craft++)
+        {
+            Recipe.FindRecipes();
+            check(Array.IndexOf(Main.availableRecipe, recipe.RecipeIndex, 0, Main.numAvailableRecipes) >= 0,
+                $"native honey conversion is available for spirit vein stone {craft + 1}/{required}");
+            Main.CraftItem(recipe);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+        }
+        check(actor.inventory[mudSlot].IsAir && actor.inventory[0].type == ItemID.StoneBlock
+            && actor.inventory[0].stack == required && Main.mouseItem.IsAir,
+            "native honey conversion consumes the mud and supplies all stone for the placed spirit vein");
     }
 
     private static void AuditCraftedArenaPlacement(Action<bool, string> check, Player actor, ModBiome biome,
