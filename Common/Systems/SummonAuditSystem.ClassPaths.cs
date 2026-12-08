@@ -35,6 +35,22 @@ public partial class SummonAuditSystem
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                var sourcePlayer = new Player();
+                int spiritCore = mod.Find<ModItem>("LowGradeSpiritCore").Type;
+                string spiritCoreName = Lang.GetItemNameValue(spiritCore);
+                string wyrmName = Lang.GetNPCNameValue(mod.Find<ModNPC>("SpiritVeinWyrm").Type);
+                string wyrmBagName = Lang.GetItemNameValue(mod.Find<ModItem>("SpiritVeinWyrmBag").Type);
+                Main.GameMode = GameModeID.Normal;
+                check(ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore)
+                    == Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialDirect", spiritCoreName, wyrmName),
+                    $"native Four Paths resolves a registered boss reward beyond the previous item list: {language}");
+                Main.GameMode = GameModeID.Expert;
+                check(ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore)
+                    == Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialBag", spiritCoreName, wyrmBagName, wyrmName),
+                    $"native Four Paths resolves the matching registered bag beyond the previous item list: {language}");
+                check(ClassPathManual.BossMaterialGuidance(sourcePlayer, ItemID.DirtBlock) == null
+                    && ClassPathManual.BossMaterialGuidance(sourcePlayer, mod.Find<ModItem>("SpiritVeinWyrmBag").Type) == null,
+                    $"native Four Paths omits unpaired and unrelated sources: {language}");
                 foreach (var (stage, path, material, boss) in new[]
                 {
                     (3, 2, "MedicineKingWoodHeart", "GreenwoodMedicineKingEcho"),

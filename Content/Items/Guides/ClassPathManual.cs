@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -11,8 +12,6 @@ using XianXia.Common.Players;
 using XianXia.Common.Systems;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.Items.HandGenerated;
-using XianXia.Content.Items.TreasureBags;
-using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Content.Items.Guides;
 
@@ -57,24 +56,25 @@ public class ClassPathManual : ModItem
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
         ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
 
-    private static string BossMaterialGuidance(Player player, Item ingredient)
+    internal static string BossMaterialGuidance(Player player, int material)
     {
-        var (boss, bag) = ingredient.ModItem switch
-        {
-            MedicineKingWoodHeart => (ModContent.NPCType<GreenwoodMedicineKingEcho>(), ModContent.ItemType<GreenwoodMedicineKingEchoBag>()),
-            HeavenTabletSeal => (ModContent.NPCType<HeavenTabletGuardian>(), ModContent.ItemType<HeavenTabletGuardianBag>()),
-            StarCalamityCore => (ModContent.NPCType<MoonboneImmortal>(), ModContent.ItemType<MoonboneImmortalBag>()),
-            ImperialDecreeItem => (ModContent.NPCType<BrokenHeavenInspector>(), ModContent.ItemType<BrokenHeavenInspectorBag>()),
-            _ => (0, 0)
-        };
-        if (boss == 0)
+        var sources = ModContent.GetInstance<BossRewardSources>().ForItem(material);
+        bool CarriesBag(int bag) => player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0);
+        var source = sources.Where(entry => entry.BagType > 0 && entry.Conditions.Length == 0
+            && sources.Any(direct => direct.BossType == entry.BossType && direct.BagType == 0
+                && direct.Conditions.Length == 1 && direct.Conditions[0] is Conditions.NotExpert))
+            .OrderByDescending(entry => Main.expertMode && CarriesBag(entry.BagType))
+            .ThenBy(entry => entry.BossType)
+            .ThenBy(entry => entry.BagType)
+            .FirstOrDefault();
+        if (source.BossType == 0)
             return null;
-        string materialName = Lang.GetItemNameValue(ingredient.type);
-        string bossName = Lang.GetNPCNameValue(boss);
+        string materialName = Lang.GetItemNameValue(material);
+        string bossName = Lang.GetNPCNameValue(source.BossType);
         if (!Main.expertMode)
             return Text("BossMaterialDirect", materialName, bossName);
-        string bagName = Lang.GetItemNameValue(bag);
-        return player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0)
+        string bagName = Lang.GetItemNameValue(source.BagType);
+        return CarriesBag(source.BagType)
             ? Text("BossMaterialCarriedBag", materialName, bagName)
             : Text("BossMaterialBag", materialName, bagName, bossName);
     }
@@ -136,15 +136,12 @@ public class ClassPathManual : ModItem
             {
                 if (ingredient.IsAir || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))
                     || !explainedMaterials.Add(ingredient.type)) continue;
-                if (BossMaterialGuidance(player, ingredient) is string bossHint)
-                {
-                    yield return bossHint;
-                    continue;
-                }
                 var source = dropSources.ForItem(ingredient.type).OrderByDescending(MaterialDropSources.IsUnlocked)
                     .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
                 if (source.NpcType > 0)
                     yield return Text("MaterialDrop", Lang.GetItemNameValue(ingredient.type), dropSources.Description(source));
+                else if (BossMaterialGuidance(player, ingredient.type) is string bossHint)
+                    yield return bossHint;
             }
         }
         if (item.ModItem is CultivationWeaponItem weapon)
