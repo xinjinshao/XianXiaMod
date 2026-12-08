@@ -100,7 +100,7 @@ jobs:
             if ($reports.Count -ne 1) { throw 'Expected one verified world without generated mod content' }
             $vanillaWorld = Join-Path $env:RUNNER_TEMP 'XianXiaStandaloneProbe.wld'
             Copy-Item -LiteralPath (Join-Path $reports[0].Directory.Parent.FullName 'Worlds/SummonProbe.wld') -Destination $vanillaWorld
-            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --timeout 600
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --require-foundation-archives --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed on the standalone .wld fixture' }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --language zh-Hans --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Simplified Chinese standalone class paths audit failed' }
@@ -148,6 +148,8 @@ jobs:
             .tml-test/**/tmodloader-server.log
             .tml-test/**/runtime.log
             .tml-test/**/summon-audit.json
+            .tml-test/**/FoundationCharacter/*.plr
+            .tml-test/**/FoundationCharacter/*.tplr
             .tml-test/**/generated-world-audit.json
             .tml-test/**/reloaded-world-audit.json
             .tml-test/**/reloaded-gold-chest-audit.json

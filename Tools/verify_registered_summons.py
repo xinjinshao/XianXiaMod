@@ -107,6 +107,31 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
         )
 
 
+def validate_foundation_archives(result, report):
+    prefix = "native foundation save writes both nonempty character files: "
+    names = [check.removeprefix(prefix) for check in result["checks"] if check.startswith(prefix)]
+    base = [name for name in names if re.fullmatch(r"Foundation-[0-9a-f]{32}\.plr", name)]
+    if len(base) != 1:
+        raise RuntimeError(f"Expected one earned Foundation archive; inspect {report}")
+    stem = Path(base[0]).stem
+    expected = {base[0], f"{stem}-legacy-active.failed.plr", f"{stem}-legacy-active.retried.plr"}
+    if len(names) != len(expected) or set(names) != expected:
+        raise RuntimeError(f"Missing distinct failed or completed retry archives; inspect {report}")
+
+    directory = report.parent / "FoundationCharacter"
+    paired = expected | {f"{stem}-legacy-active.plr", f"{stem}-legacy-cleared.plr"}
+    for name in paired:
+        vanilla = directory / name
+        for path in (vanilla, vanilla.with_suffix(".tplr")):
+            if not path.is_file() or path.stat().st_size == 0:
+                raise RuntimeError(f"Missing or empty Foundation character file: {path}")
+    standalone = directory / f"{stem}-vanilla-only.plr"
+    if not standalone.is_file() or standalone.stat().st_size == 0 or standalone.with_suffix(".tplr").exists():
+        raise RuntimeError(f"Expected a standalone vanilla Foundation character file: {standalone}")
+    if "native reusable token cannot restart the completed retry or change resources after disk reload" not in result["checks"]:
+        raise RuntimeError(f"Missing post-reload Foundation retry rejection evidence; inspect {report}")
+
+
 def validate_world_difficulty(result, expected):
     actual = result.get("worldDifficulty")
     if type(actual) is not int or actual != expected:
@@ -264,6 +289,8 @@ def main():
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",
                         help="Require at least one supplied underground gold chest in the generated world")
+    parser.add_argument("--require-foundation-archives", action="store_true",
+                        help="Require the full Foundation character file migration and replay evidence")
     parser.add_argument("--disable-mod-worldgen", action="store_true",
                         help="Require a fresh world with XianXia generation disabled")
     parser.add_argument("--disable-soft-hooks", action="store_true",
@@ -275,6 +302,8 @@ def main():
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest", "gold-chest"), default="full")
     args = parser.parse_args()
+    if args.require_foundation_archives and args.scope != "full":
+        parser.error("--require-foundation-archives requires --scope full")
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
     if args.require_special_world and not args.generate_world:
@@ -371,6 +400,8 @@ def main():
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
             validate_language(result, args.language)
+            if args.require_foundation_archives:
+                validate_foundation_archives(result, report)
             if expected_difficulty is not None:
                 validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.

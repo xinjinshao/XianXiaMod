@@ -15,6 +15,34 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_foundation_archives_require_real_distinct_files_and_retry_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            report = Path(temp) / "summon-audit.json"
+            directory = report.parent / "FoundationCharacter"
+            directory.mkdir()
+            stem = "Foundation-" + "a" * 32
+            saved = [stem, stem + "-legacy-active.failed", stem + "-legacy-active.retried"]
+            paired = saved + [stem + "-legacy-active", stem + "-legacy-cleared"]
+            for name in paired:
+                for extension in (".plr", ".tplr"):
+                    (directory / (name + extension)).write_bytes(b"data")
+            (directory / (stem + "-vanilla-only.plr")).write_bytes(b"vanilla")
+            checks = ["native foundation save writes both nonempty character files: " + name + ".plr" for name in saved]
+            checks.append("native reusable token cannot restart the completed retry or change resources after disk reload")
+            runner.validate_foundation_archives({"checks": checks}, report)
+            with self.assertRaisesRegex(RuntimeError, "Missing distinct"):
+                runner.validate_foundation_archives({"checks": [checks[0], checks[1], checks[1], checks[3]]}, report)
+            with self.assertRaisesRegex(RuntimeError, "Missing post-reload"):
+                runner.validate_foundation_archives({"checks": checks[:-1]}, report)
+            companion = directory / (stem + "-vanilla-only.tplr")
+            companion.write_bytes(b"unexpected")
+            with self.assertRaisesRegex(RuntimeError, "Expected a standalone"):
+                runner.validate_foundation_archives({"checks": checks}, report)
+            companion.unlink()
+            (directory / (saved[-1] + ".tplr")).write_bytes(b"")
+            with self.assertRaisesRegex(RuntimeError, "Missing or empty"):
+                runner.validate_foundation_archives({"checks": checks}, report)
+
     def test_gold_chest_reload_requires_distinct_scope_and_transfer_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
