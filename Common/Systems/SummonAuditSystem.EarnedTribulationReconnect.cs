@@ -109,9 +109,7 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
-            int repeatSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
-            check(repeatSlot >= 0, "native completed character has room for another Core summon");
-            player.inventory[repeatSlot] = new Item(coreSummon.Type);
+            int repeatSlot = CraftCoreRematchSummon(check, player, coreSummon.Type);
             var beforeSecondCore = Main.item.Where(item => item.active).ToHashSet();
             Defeat(coreSummon, repeatSlot, core);
             var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
@@ -143,6 +141,63 @@ public partial class SummonAuditSystem
             player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
             check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
                 $"native defeat sets the real {bossId} progression flag");
+        }
+    }
+
+    private static int CraftCoreRematchSummon(Action<bool, string> check, Player player, int summon)
+    {
+        var center = player.Center.ToTileCoordinates();
+        int x = center.X + 4, y = center.Y;
+        var savedTiles = new AuditTileSnapshot[7, 4];
+        var previousContext = (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem);
+        var previousRecipeState = (Main.numAvailableRecipes, Main.focusRecipe);
+        var previousRecipes = (int[])Main.availableRecipe.Clone();
+        var previousAdjacency = (bool[])player.adjTile.Clone();
+        for (int dx = 0; dx < savedTiles.GetLength(0); dx++)
+            for (int dy = 0; dy < savedTiles.GetLength(1); dy++)
+                savedTiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 3, y + dy - 2]);
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = player.whoAmI;
+            Main.showItemText = false;
+            Main.mouseItem = new Item();
+            int[] slots = Enumerable.Range(10, 40).Where(index => player.inventory[index].IsAir).Take(2).ToArray();
+            player.inventory[slots[0]] = new Item(ModContent.ItemType<MoonboneRitualTalisman>());
+            player.inventory[slots[1]] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 40);
+            var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == summon);
+            for (int dx = 0; dx < savedTiles.GetLength(0); dx++)
+                for (int dy = 0; dy < savedTiles.GetLength(1); dy++)
+                    Main.tile[x + dx - 3, y + dy - 2].ClearEverything();
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+
+            player.AdjTiles();
+            Recipe.FindRecipes();
+            check(!player.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+                "native Core rematch summon is unavailable without a nearby altar even with exact materials");
+            WorldGen.PlaceObject(x, y, TileID.DemonAltar);
+            player.AdjTiles();
+            check(player.adjTile[TileID.DemonAltar] && recipe.HasTile(TileID.DemonAltar),
+                "native placed demon altar supplies the Core rematch recipe station");
+            int slot = CraftProgressionAuditItem(check, player, summon);
+            check(player.inventory[slots[0]].IsAir && player.inventory[slots[1]].IsAir,
+                "native Core rematch summons spend one talisman and forty spirit stones");
+            return slot;
+        }
+        finally
+        {
+            for (int dx = 0; dx < savedTiles.GetLength(0); dx++)
+                for (int dy = 0; dy < savedTiles.GetLength(1); dy++)
+                    savedTiles[dx, dy].Restore(Main.tile[x + dx - 3, y + dy - 2]);
+            previousAdjacency.CopyTo(player.adjTile, 0);
+            previousRecipes.CopyTo(Main.availableRecipe, 0);
+            (Main.numAvailableRecipes, Main.focusRecipe) = previousRecipeState;
+            (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem) = previousContext;
         }
     }
 
