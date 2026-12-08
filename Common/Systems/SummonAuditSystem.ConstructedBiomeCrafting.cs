@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
@@ -19,6 +20,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.Weapons;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -302,6 +304,12 @@ public partial class SummonAuditSystem
                 check(actor.InModBiome(biome) == active && Count() == inventoryBefore - (offset + 1)
                     && (guidance.Length == 0) == active,
                     $"native {biome.Name} crafted placement updates the biome and ledger at {offset + 1} blocks");
+                if (summon == ModContent.ItemType<SpiritVeinIncense>())
+                {
+                    var slime = ModContent.GetInstance<WanderingSpiritSlime>();
+                    check((slime.SpawnChance(new NPCSpawnInfo { Player = actor }) > 0f) == active,
+                        $"native artificial spirit vein admits its gel source only at activation: {offset + 1} blocks");
+                }
                 if (!active)
                 {
                     var ledger = ModContent.GetInstance<SectLedger>();
@@ -389,14 +397,34 @@ public partial class SummonAuditSystem
                 actor.controlUseItem = false;
                 for (int index = 0; index < startingInventory.Length; index++)
                     actor.inventory[index] = startingInventory[index].Clone();
+                bool firstIncense = summon is SpiritVeinIncense;
+                if (firstIncense)
+                {
+                    DownedBossSystem.DownedBosses.Clear();
+                    state.cultivationStage = CultivationStage.None;
+                }
                 int slot = 10;
                 foreach (Item ingredient in recipe.requiredItem)
-                    actor.inventory[slot++] = ingredient.Clone();
+                {
+                    if (firstIncense && ingredient.type == ModContent.ItemType<SpiritGel>())
+                        AuditCollectIncenseGel(check, actor, ingredient.stack, existingItems);
+                    else
+                        actor.inventory[slot++] = ingredient.Clone();
+                }
+                int gel = ModContent.ItemType<SpiritGel>();
+                int CountGel() => actor.inventory.Take(58).Where(item => item.type == gel).Sum(item => item.stack);
+                int gelBefore = firstIncense ? CountGel() : 0;
                 int craftedSlot = CraftProgressionAuditItem(check, actor, summonType);
-                DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
-                    "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
-                DownedBossSystem.DownedBosses.Remove(bossId);
-                state.cultivationStage = CultivationStage.Tribulation;
+                if (firstIncense)
+                    check(gelBefore - CountGel() == recipe.requiredItem.Single(item => item.type == gel).stack,
+                        "native first incense consumes the registered quantity of collected gel");
+                else
+                {
+                    DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
+                        "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
+                    DownedBossSystem.DownedBosses.Remove(bossId);
+                    state.cultivationStage = CultivationStage.Tribulation;
+                }
                 Main.dayTime = false;
                 var crafted = (CultivationBossSummonItem)actor.inventory[craftedSlot].ModItem;
                 var eligibility = BossSummonTransactions.PreviewEligibilityFailure(actor, crafted);
@@ -478,6 +506,31 @@ public partial class SummonAuditSystem
             actor.AdjTiles();
             (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = priorInput;
         }
+    }
+
+    private static void AuditCollectIncenseGel(Action<bool, string> check, Player actor, int required, HashSet<Item> existingItems)
+    {
+        int gel = ModContent.ItemType<SpiritGel>();
+        int gathered = 0;
+        for (int attempt = 0; attempt < required && gathered < required; attempt++)
+        {
+            int index = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("CraftedVeinIncenseAudit"),
+                (int)actor.Center.X, (int)actor.Center.Y, ModContent.NPCType<WanderingSpiritSlime>());
+            check(index < Main.maxNPCs, "native first incense fixture allocates a spirit slime");
+            NPC slime = Main.npc[index];
+            actor.ApplyDamageToNPC(slime, slime.lifeMax * 10, 0f, 1, false, DamageClass.Generic);
+            Item[] drops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+            Item[] gels = drops.Where(item => item.type == gel).ToArray();
+            check(!slime.active && gels.Length == 1 && gels[0].stack is >= 1 and <= 3,
+                "native spirit slime defeat drops one ingredient stack for the first incense");
+            Item drop = gels.Single();
+            gathered += drop.stack;
+            check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                "native spirit slime gel enters the incense crafter's inventory");
+            foreach (Item item in drops)
+                item.TurnToAir();
+        }
+        check(gathered >= required, "native first incense obtains all required gel from actual slime drops");
     }
 
     private static void AuditCraftedArenaRewardRecipe(Action<bool, string> check, Player actor, int reward, int gameMode, int x, int y)
