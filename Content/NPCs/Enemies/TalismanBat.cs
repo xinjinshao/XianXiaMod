@@ -12,6 +12,8 @@ namespace XianXia.Content.NPCs.Enemies;
 
 public class TalismanBat : ModNPC
 {
+    private Player shotTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -51,7 +53,13 @@ NPC.noGravity = true;
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
+            shotTarget = null;
             return;
+        }
+        if (!ReferenceEquals(shotTarget, target))
+        {
+            NPC.localAI[0] = 0f;
+            shotTarget = target;
         }
         if (++NPC.localAI[0] < 120f) return;
         NPC.localAI[0] = 0f;

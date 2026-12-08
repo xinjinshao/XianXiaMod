@@ -533,6 +533,29 @@ public partial class SummonAuditSystem
                 check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(9, -2)) < 0.000001f
                     && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 1 }),
                     "native worm advances the dash event once on its real firing frame");
+                for (int frame = 0; frame < windup - 1; frame++) worm.AI();
+                int targetSlot = enemy.target;
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(160, 0);
+                Player original = Main.player[targetSlot];
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.netUpdate = false;
+                    worm.AI();
+                    worm.SendExtraAI(writer);
+                    check(enemy.ai[0] == 1 && enemy.netUpdate && packet.ToArray().SequenceEqual(new byte[] { 0, 1, 1 }),
+                        "native same-slot worm retarget synchronizes windup reset without emitting a dash event");
+                    for (int frame = 1; frame < windup; frame++) worm.AI();
+                    worm.SendExtraAI(writer);
+                    check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(-9, -2)) < 0.000001f
+                        && packet.ToArray().SequenceEqual(new byte[] { 0, 1, 1, 2 }),
+                        "native worm dashes toward its replacement only after a fresh 120-frame windup");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = original;
+                }
                 return;
             }
             if (enemy.ModNPC is IronShardSpirit)
@@ -703,6 +726,29 @@ public partial class SummonAuditSystem
                     Projectile[] batBolts = NewBolts();
                     check(enemy.localAI[0] == 0 && batBolts.Length == 1 && batBolts[0].hostile && batBolts[0].velocity.X > 0,
                         "native bat with a successful roll fires a hostile spirit bolt on frame 120");
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    int targetSlot = enemy.target;
+                    var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                    replacement.Center = enemy.Center - new Vector2(160, 0);
+                    Player original = Main.player[targetSlot];
+                    try
+                    {
+                        Main.player[targetSlot] = replacement;
+                        Main.rand = new UnifiedRandom(seed);
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 1 && NewBolts().Length == 1
+                            && Main.rand.Next() == new UnifiedRandom(seed).Next(),
+                            "native same-slot bat retarget restarts its windup without rolling its shot chance");
+                        Main.rand = new UnifiedRandom(seed);
+                        for (int frame = 1; frame < windup; frame++) enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && NewBolts().Length == 2
+                            && NewBolts().Count(bolt => bolt.hostile && bolt.velocity.X < 0) == 1,
+                            "native bat rolls and fires toward the replacement after a fresh 120-frame windup");
+                    }
+                    finally
+                    {
+                        Main.player[targetSlot] = original;
+                    }
                 }
                 finally
                 {

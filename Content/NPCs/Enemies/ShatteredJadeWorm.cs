@@ -13,6 +13,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public class ShatteredJadeWorm : ModNPC
 {
     private byte dashSequence;
+    private Player dashTarget;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -60,9 +61,16 @@ public class ShatteredJadeWorm : ModNPC
         {
             if (NPC.ai[0] != 0f || NPC.velocity.X != 0f) NPC.netUpdate = true;
             NPC.ai[0] = 0f;
+            dashTarget = null;
             NPC.velocity.X = 0f;
             return;
         }
+        if (dashTarget != null && !ReferenceEquals(dashTarget, target))
+        {
+            if (NPC.ai[0] != 0f) NPC.netUpdate = true;
+            NPC.ai[0] = 0f;
+        }
+        dashTarget = target;
         bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
         if (!canSeeTarget)
         {
