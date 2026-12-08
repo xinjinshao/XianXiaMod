@@ -17,6 +17,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class TribulationCloudling : ModNPC
 
 {
+    private Player teleportTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -87,7 +89,13 @@ public partial class TribulationCloudling : ModNPC
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
+            teleportTarget = null;
             return;
+        }
+        if (!ReferenceEquals(teleportTarget, target))
+        {
+            NPC.localAI[0] = 0f;
+            teleportTarget = target;
         }
         if (++NPC.localAI[0] < 150f) return;
         NPC.localAI[0] = 0f;

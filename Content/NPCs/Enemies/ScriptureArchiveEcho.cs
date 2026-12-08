@@ -17,6 +17,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public class ScriptureArchiveEcho : ModNPC
 
 {
+    private Player volleyTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -90,8 +92,14 @@ public class ScriptureArchiveEcho : ModNPC
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             NPC.localAI[0] = NPC.localAI[1] = NPC.localAI[2] = 0f;
+            volleyTarget = null;
             UpdateDefense();
             return;
+        }
+        if (!ReferenceEquals(volleyTarget, target))
+        {
+            NPC.localAI[0] = 0f;
+            volleyTarget = target;
         }
         UpdateDefense();
         if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))

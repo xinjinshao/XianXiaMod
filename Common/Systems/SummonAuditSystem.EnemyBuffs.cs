@@ -346,11 +346,30 @@ public partial class SummonAuditSystem
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[2] == 0 && NewBolts().Length == 6,
                         "native archive echo waits its full volley windup after sight returns");
+                    var replacement = new Player { whoAmI = actor.whoAmI, active = true, statLife = 100 };
+                    replacement.Center = enemy.Center - new Vector2(160, 0);
+                    try
+                    {
+                        Main.player[actor.whoAmI] = replacement;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 1 && enemy.localAI[1] == 2 && NewBolts().Length == 6,
+                            "native archive echo resets its volley windup on slot reuse and retains the shield cycle");
+                        for (int frame = 1; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 6,
+                            "native archive echo waits the full interval for the replacement");
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[2] == 30 && NewBolts().Count(projectile => projectile.hostile && projectile.velocity.X < 0) == 3,
+                            "native archive echo shields on its third completed volley aimed at the replacement");
+                    }
+                    finally
+                    {
+                        Main.player[actor.whoAmI] = actor;
+                    }
                     enemy.ModNPC.PostAI();
                     Projectile[] volleys = NewBolts();
-                    check(enemy.localAI[1] == 0 && enemy.localAI[2] == 30 && enemy.defense == 72
+                    check(enemy.localAI[1] == 0 && enemy.localAI[2] == 29 && enemy.defense == 72
                         && volleys.Length == 9 && volleys.All(projectile => projectile.hostile),
-                        "native third visible volley fires three hostile bolts and grants the archive shield");
+                        "native changing target during shielding preserves the shield and its remaining duration");
 
                     PlaceWall();
                     for (int frame = 0; frame < 30; frame++) enemy.ModNPC.PostAI();
@@ -386,6 +405,30 @@ public partial class SummonAuditSystem
                     check(enemy.localAI[0] == 0 && enemy.Center != initialCenter && enemy.netUpdate
                         && !Collision.SolidCollision(enemy.position, enemy.width, enemy.height) && NewBolts().Length == 1,
                         "native cloudling teleports to open terrain and creates one warning on frame 150");
+                    enemy.Center = initialCenter;
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    var replacement = new Player { whoAmI = actor.whoAmI, active = true, statLife = 100 };
+                    replacement.Center = initialCenter - new Vector2(160, 0);
+                    try
+                    {
+                        Main.player[actor.whoAmI] = replacement;
+                        Main.rand = new UnifiedRandom(933);
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 1 && enemy.Center == initialCenter && NewBolts().Length == 1
+                            && Main.rand.Next() == new UnifiedRandom(933).Next(),
+                            "native cloudling abandons the prepared teleport without a warning or destination roll on slot reuse");
+                        for (int frame = 1; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 1,
+                            "native cloudling waits a full teleport interval for the replacement");
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && NewBolts().Count(projectile =>
+                            Vector2.DistanceSquared(projectile.Center, replacement.Center) < 0.001f) == 1,
+                            "native cloudling places its new lightning warning at the replacement player");
+                    }
+                    finally
+                    {
+                        Main.player[actor.whoAmI] = actor;
+                    }
                 }
                 finally
                 {
