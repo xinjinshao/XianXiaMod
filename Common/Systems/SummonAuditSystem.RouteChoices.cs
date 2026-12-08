@@ -403,12 +403,27 @@ public partial class SummonAuditSystem
         var previousCulture = Language.ActiveCulture;
         var previousPlayers = (Main.player[0], Main.player[1]);
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        var previousClient = Netplay.Clients[0];
+        var previousConnection = Netplay.Connection;
         var mod = ModLoader.GetMod("XianXia");
         string[] sellers = { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver",
             "ArchiveScrollSpirit", "FallenHeavenMessenger" };
         string[] endings = { "RebuildEnding", "SeverEnding", "StarAbyssEnding" };
         try
         {
+            var socket = new AuditOutputSocket(true);
+            Netplay.Clients[0] = new RemoteClient { Id = 0, Socket = socket, State = 3, IsActive = true };
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            byte[][] snapshots = new byte[4][];
+            for (int route = 0; route < snapshots.Length; route++)
+            {
+                system.LoadWorldData(new TagCompound { ["chosenRoute"] = route,
+                    ["downedBosses"] = new System.Collections.Generic.List<string> { "old_heaven_dao_core" } });
+                socket.Sent.Clear();
+                NetMessage.SendData(MessageID.WorldData, 0);
+                snapshots[route] = socket.Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
+            }
             Main.netMode = NetmodeID.MultiplayerClient;
             Main.player[0] = new Player { active = true, whoAmI = 0 };
             Main.player[1] = new Player { active = true, whoAmI = 1 };
@@ -424,12 +439,17 @@ public partial class SummonAuditSystem
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
                 foreach (int route in new[] { 0, 1, 2, 3, 0 })
                 {
-                    system.LoadWorldData(new TagCompound { ["chosenRoute"] = route,
-                        ["downedBosses"] = new System.Collections.Generic.List<string> { "old_heaven_dao_core" } });
-                    int reputation = DownedBossSystem.SectReputation;
                     for (int viewer = 0; viewer < 2; viewer++)
                     {
                         Main.myPlayer = viewer;
+                        Netplay.Connection = new RemoteServer { State = 10 };
+                        using var reader = new BinaryReader(new MemoryStream(snapshots[route]));
+                        var buffer = new MessageBuffer { whoAmI = 256, readBuffer = snapshots[route], reader = reader };
+                        buffer.GetData(0, snapshots[route].Length, out int kind);
+                        check(kind == MessageID.WorldData && (int)DownedBossSystem.ChosenRoute == route
+                            && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"),
+                            $"native town visitor receives route {route} and core progress from a server snapshot: {language}/{viewer}");
+                        int reputation = DownedBossSystem.SectReputation;
                         var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
                         var snapshot = state.CaptureSnapshot();
                         foreach (var npc in npcs)
@@ -442,7 +462,7 @@ public partial class SummonAuditSystem
                                     == (!retryExpected && route == index + 1)).All(match => match)
                                 && chat.Contains(Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc.Name}"), StringComparison.Ordinal)
                                 && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal),
-                                $"native town dialogue follows the reloaded world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
+                                $"native town dialogue follows the synchronized world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
                             if (retryExpected)
                             {
                                 string token = Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName");
@@ -474,6 +494,8 @@ public partial class SummonAuditSystem
         finally
         {
             (Main.player[0], Main.player[1]) = previousPlayers;
+            Netplay.Clients[0] = previousClient;
+            Netplay.Connection = previousConnection;
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
             LanguageManager.Instance.SetLanguage(previousCulture);
