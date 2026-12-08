@@ -52,11 +52,15 @@ public static class FollowupCommissions
             if (!DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) || DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) continue;
             string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
             NetworkText reason = Blocker(player, entry);
-            if (reason == null) return Ready(key, entry);
-            if (blocked.Length == 0) blocked = Locked(key, entry, reason).ToString();
+            if (reason == null) return LedgerEntry(npc, Ready(key, entry));
+            if (blocked.Length == 0) blocked = LedgerEntry(npc, Locked(key, entry, reason).ToString());
         }
         return blocked;
     }
+
+    private static string LedgerEntry(string npc, string guidance) => Language.GetTextValue(
+        Feedback + "LedgerEntry", Language.GetTextValue($"Mods.XianXia.NPCs.{npc}.DisplayName"), guidance);
+
     public static string Hint(string npc, Player player)
     {
         Entry entry = Find(npc);

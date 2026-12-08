@@ -3,6 +3,7 @@
     "XianXia": {
       "FollowupCommissions": {
         "Feedback": {
+          "LedgerEntry": "This follow-up is from {0}.\n{1}",
           "RewardStack": "{0} ×{1}",
           "RewardList": "{0}, {1}",
           "Blocked": "{0}\nNext requirement: {1}",

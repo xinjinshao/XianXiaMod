@@ -53,15 +53,30 @@ public partial class SummonAuditSystem
                 Main.myPlayer=netMode==NetmodeID.SinglePlayer?0:Main.maxPlayers;
                 if (capacity == 0 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length > 0)
                 {
-                    string name1 = Lang.GetItemNameValue(Type(q.Reward1));
-                    string name2 = Lang.GetItemNameValue(Type(q.Reward2));
-                    string rewards = $"{name1} ×{q.Stack1}, {name2} ×{q.Stack2}";
-                    string expected = Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{q.Npc}.Ready", rewards, q.Reputation);
-                    check(FollowupCommissions.Hint(q.Npc, actor).TrimStart() == expected
-                        && FollowupCommissions.LedgerGuidance(actor) == expected
-                        && expected.Contains(rewards) && DownedBossSystem.SectReputation == reputation
-                        && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
-                        $"native {q.Npc} chat and ledger preview the two registered reward stacks before claiming");
+                    var originalCulture = Language.ActiveCulture;
+                    try
+                    {
+                        foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                        {
+                            LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                            string contact = Lang.GetNPCNameValue(town.Type);
+                            string rewards = $"{Lang.GetItemNameValue(Type(q.Reward1))} ×{q.Stack1}, {Lang.GetItemNameValue(Type(q.Reward2))} ×{q.Stack2}";
+                            string expected = Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{q.Npc}.Ready", rewards, q.Reputation);
+                            string ledger = Language.GetTextValue("Mods.XianXia.FollowupCommissions.Feedback.LedgerEntry", contact, expected);
+                            string firstCommission = CultivationTownNPC.InitialCommissionLedgerGuidance(actor);
+                            string guidance = SectLedger.GetNextGuidance(actor);
+                            check(FollowupCommissions.Hint(q.Npc, actor).TrimStart() == expected
+                                && FollowupCommissions.LedgerGuidance(actor) == ledger
+                                && guidance.Contains(firstCommission.Length > 0 ? firstCommission : ledger, StringComparison.Ordinal)
+                                && ledger.Contains(contact) && ledger.Contains(rewards) && !ledger.Contains("Mods.XianXia.")
+                                && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
+                                $"native {q.Npc} ledger identifies the follow-up contact and previews its rewards in {culture}");
+                        }
+                    }
+                    finally
+                    {
+                        LanguageManager.Instance.SetLanguage(originalCulture);
+                    }
                 }
                 if (capacity == 2 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length == 0)
                 {

@@ -147,6 +147,7 @@ public partial class SummonAuditSystem
                         string decoded = NetworkText.Deserialize(reader).ToString();
                         string ledger = SectLedger.GetNextGuidance(actor);
                         check(ledger.Contains(decoded, StringComparison.Ordinal)
+                            && ledger.Contains(Lang.GetNPCNameValue(npc.type), StringComparison.Ordinal)
                             && decoded.Contains(Preview(), StringComparison.Ordinal)
                             && (i != 2 || decoded.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.MoonboneImmortal>()), StringComparison.Ordinal))
                             && !decoded.Contains("Mods.XianXia.", StringComparison.Ordinal),

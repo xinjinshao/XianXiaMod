@@ -23,6 +23,9 @@ string ExpectedReady(int index)
  return Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{entry.Town.Name}.Ready",
   $"{entry.R1} ×{entry.S1}, {entry.R2} ×{entry.S2}", entry.Reputation);
 }
+string ExpectedLedger(int index, string body) =>
+ Language.GetTextValue("Mods.XianXia.FollowupCommissions.Feedback.LedgerEntry",
+  Language.GetTextValue($"Mods.XianXia.NPCs.{entries[index].Town.Name}.DisplayName"), body);
 foreach(string lang in new[]{"en-US","zh-Hans"}){
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(args[0],"Localization/followup-commissions",lang+".hjson")));
  foreach(var npc in json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FollowupCommissions").EnumerateObject())foreach(var key in npc.Value.EnumerateObject())Language.Texts["Mods.XianXia.FollowupCommissions."+npc.Name+"."+key.Name]=key.Value.GetString();
@@ -46,6 +49,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
  for (int index = 0; index < entries.Length; index++)
  {
   var initial = entries[index];
+  Language.Texts[$"Mods.XianXia.NPCs.{initial.Town.Name}.DisplayName"] = $"{lang} {initial.Town.Name}";
   string initialBossKey = $"Mods.XianXia.NPCs.{initialBossNames[index]}.DisplayName";
   Language.Texts[initialBossKey] = $"{lang} {initialBossNames[index]}";
   var match = Regex.Match(townText, @"(?m)^\s*" + initial.Town.Name + @": \{\s*Locked: ([^\r\n]+)");
@@ -66,7 +70,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
  for(int i=0;i<entries.Length;i++){
   var entry=entries[i];Prepare(i,false);Check(!entry.Town.GetChat().Contains("FollowupCommissions"),"No followup hint before first quest");var primary=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)&&!DownedBossSystem.ClaimedCommissions.Contains(entry.Id)&&Main.LocalPlayer.Rewards.Count==2,"Actual NPC first click preserves legacy reward only");
   Main.LocalPlayer.Rewards.Clear();int before=DownedBossSystem.SectReputation;Check(entry.Town.GetChat().Contains(ExpectedReady(i))
-   && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedReady(i),
+   && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedLedger(i, ExpectedReady(i)),
    "Actual GetChat and ledger preview the actual configured stacks and reputation in both languages");
   string rewardText = $"{entry.R1} ×{entry.S1}, {entry.R2} ×{entry.S2}";
   var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
@@ -94,7 +98,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
     && blocked.ToString().Contains(rewardText)
     && (key != feedback + "NeedBoss" || reason.ToString().Contains($"{lang} {bossNames[i]}"))
     && entry.Town.GetChat().Contains(reason.ToString())
-    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == blocked.ToString(),
+    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedLedger(i, blocked.ToString()),
     "Ledger, chat and claim agree on the localized first unmet requirement");
    Check(Main.LocalPlayer.Rewards.Count == 0 && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
     "Specific blocker feedback cannot mutate commission rewards or progress");
@@ -122,7 +126,8 @@ for(int i=0;i<entries.Length;i++){
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i]; Prepare(i);
  int reputation=DownedBossSystem.SectReputation,rewards=Main.LocalPlayer.Rewards.Count,claimed=DownedBossSystem.ClaimedCommissions.Count;
- Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==ExpectedReady(i),"Ledger-ready guidance finds each eligible followup using its actual localized hint");
+ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==ExpectedLedger(i, ExpectedReady(i)),
+  "Ledger-ready guidance identifies the NPC and uses its actual localized hint");
  Check(DownedBossSystem.SectReputation==reputation&&Main.LocalPlayer.Rewards.Count==rewards&&DownedBossSystem.ClaimedCommissions.Count==claimed,"Reading ready guidance grants no reputation items or claim flags");
  DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ledger guidance");
  Prepare(i,false); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Guidance requires the primary commission first");
@@ -132,7 +137,7 @@ Check(FollowupCommissions.LedgerGuidance(null)=="","Absent reader has no ledger 
 Prepare(1);
 DownedBossSystem.ClaimedCommissions.Add(entries[0].Prior);
 DownedBossSystem.DownedBosses.Remove(entries[0].Boss);
-Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedReady(1),
+Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedLedger(1, ExpectedReady(1)),
     "A ready later commission takes priority over an earlier blocked commission.");
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i];
