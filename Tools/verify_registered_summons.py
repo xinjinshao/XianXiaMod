@@ -316,7 +316,9 @@ def main():
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
-    parser.add_argument("--expect-tide-pending", action="store_true")
+    tide_state = parser.add_mutually_exclusive_group()
+    tide_state.add_argument("--expect-tide-pending", action="store_true")
+    tide_state.add_argument("--expect-tide-settled", action="store_true")
     parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
     parser.add_argument("--expect-resident", choices=TOWN_RESIDENTS)
     parser.add_argument("--route-character", action="append", type=Path, default=[],
@@ -332,6 +334,8 @@ def main():
         parser.error("--scope tide-world requires --world")
     if args.expect_tide_pending and args.scope != "tide-world":
         parser.error("--expect-tide-pending requires --scope tide-world")
+    if args.expect_tide_settled and args.scope != "tide-world":
+        parser.error("--expect-tide-settled requires --scope tide-world")
     if (args.scope == "route-world") != bool(args.expect_route) or (args.expect_route and not args.world):
         parser.error("--scope route-world requires --world and --expect-route")
     if (args.scope == "town-world") != bool(args.expect_resident) or (args.expect_resident and not args.world):
@@ -434,6 +438,7 @@ def main():
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_PENDING"] = "1" if args.expect_tide_pending else "0"
+    environment["XIANXIA_AUDIT_EXPECT_TIDE_SETTLED"] = "1" if args.expect_tide_settled else "0"
     environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
     environment["XIANXIA_AUDIT_ROUTE_CHARACTERS"] = "1" if args.route_character else "0"
     report = save / "XianXia" / "summon-audit.json"
@@ -461,6 +466,8 @@ def main():
                 validate_world_archive_pairs(report.parent / "TownWorlds", TOWN_RESIDENTS)
             if args.save_tide_archive:
                 validate_world_archive_pairs(report.parent / "TideWorld", ("MidnightTide", "PendingTide"))
+            if args.expect_tide_pending:
+                validate_world_archive_pairs(report.parent / "TideWorld", ("SettledTide",))
             if expected_difficulty is not None:
                 validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.

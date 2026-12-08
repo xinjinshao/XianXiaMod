@@ -471,6 +471,10 @@ class AuditWaitTests(unittest.TestCase):
              "--save-tide-archive requires --scope full and --vanilla-world"),
             (["--world", "unused.wld", "--expect-tide-pending"],
              "--expect-tide-pending requires --scope tide-world"),
+            (["--world", "unused.wld", "--expect-tide-settled"],
+             "--expect-tide-settled requires --scope tide-world"),
+            (["--world", "unused.wld", "--scope", "tide-world", "--expect-tide-pending", "--expect-tide-settled"],
+             "not allowed with argument"),
         ):
             with self.subTest(options=options):
                 result = subprocess.run(base + options, capture_output=True, text=True)

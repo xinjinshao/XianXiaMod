@@ -221,6 +221,11 @@ public partial class SummonAuditSystem
             AuditReloadedSpiritTideReward(system, check);
             return;
         }
+        if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_TIDE_SETTLED") == "1")
+        {
+            AuditReloadedSettledSpiritTideReward(system, check);
+            return;
+        }
         check(!Main.dayTime && Main.time == Main.nightLength / 2,
             $"fresh server restores the Spirit Tide world clock at midpoint, day={Main.dayTime}, time={Main.time}");
         check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
@@ -270,5 +275,56 @@ public partial class SummonAuditSystem
         check(!delivered.GetBool("spiritTideRewardPending") && system.HudText() == null
             && Main.item.Where(item => item.active && !existing.Contains(item)).SequenceEqual(drops),
             "reloaded payout clears its persisted marker and cannot be repeated on the next update");
+
+        Player collector = Main.player[0];
+        int mode = Main.netMode, local = Main.myPlayer;
+        bool previousItemText = Main.showItemText;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.showItemText = false;
+            collector.position = drops[0].position;
+            int[] slots = drops.Select(drop => Array.IndexOf(Main.item, drop)).ToArray();
+            foreach (int slot in slots)
+            {
+                Item drop = Main.item[slot];
+                drop.position = collector.position;
+                drop.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+                drop.noGrabDelay = 0;
+                drop.FindOwner(slot);
+            }
+            var grabItems = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            grabItems.Invoke(collector, new object[] { 0 });
+            check(slots.All(slot => !Main.item[slot].active) && HasRewards(collector),
+                "native pickup collects the four reloaded Spirit Tide rewards from the ground");
+
+            var reloaded = ReloadEarnedCultivationFiles(check, collector.GetModPlayer<Common.Players.XianXiaPlayer>(), "TideCollector");
+            check(HasRewards(reloaded), "native collector character files retain all four reloaded Spirit Tide rewards");
+        }
+        finally
+        {
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            Main.showItemText = previousItemText;
+        }
+        SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TideWorld"), "SettledTide");
+
+        bool HasRewards(Player player) => expected.All(reward =>
+            player.inventory.Where(item => item.type == reward.Item1).Sum(item => item.stack) == reward.Item2);
+    }
+
+    private static void AuditReloadedSettledSpiritTideReward(SpiritTideSystem system, Action<bool, string> check)
+    {
+        var state = new TagCompound();
+        system.SaveWorldData(state);
+        check(Main.dayTime && !SpiritTideSystem.Active && !state.GetBool("spiritTideRewardPending") && system.HudText() == null,
+            "second server restart restores the settled world with no pending reward");
+        Main.player[0] = new Player { whoAmI = 0, active = true, statLife = 100 };
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        for (int tick = 0; tick <= SpiritTideSystem.RewardRetryTicks; tick++)
+            system.PostUpdateWorld();
+        check(Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+            "settled Spirit Tide archive does not issue another payout when a living player returns");
     }
 }
