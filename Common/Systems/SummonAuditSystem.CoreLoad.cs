@@ -67,10 +67,18 @@ public partial class SummonAuditSystem
                 int blade = ModContent.ProjectileType<CoreSeveranceBladeProjectile>();
                 int peakNpcs = 0, peakShots = 0;
                 bool sawCompression = false, sawBlade = false, sawRouteWarning = false;
+                int retiredTarget = -1;
                 var times = new long[ticks];
                 foreach (var socket in sockets) socket.Sent.Clear();
                 for (int tick = 0; tick < ticks; tick++)
                 {
+                    if (tick == ticks / 2)
+                    {
+                        retiredTarget = core.target;
+                        check(retiredTarget >= 0 && retiredTarget < peers && !Main.player[retiredTarget].dead,
+                            "native dense core encounter has an active target before the handoff");
+                        Main.player[retiredTarget].dead = true;
+                    }
                     long start = Stopwatch.GetTimestamp();
                     int activeNpcs = 0, activeShots = 0;
                     for (int i = 0; i < Main.maxNPCs; i++)
@@ -90,6 +98,9 @@ public partial class SummonAuditSystem
                         activeShots++;
                     }
                     times[tick] = Stopwatch.GetTimestamp() - start;
+                    if (tick == ticks / 2)
+                        check(core.target != retiredTarget && BossTargeting.HasLivingTarget(core),
+                            $"native core reacquires a living target during the dense encounter: peers={peers}; route={route}");
                     peakNpcs = Math.Max(peakNpcs, activeNpcs);
                     peakShots = Math.Max(peakShots, activeShots);
                     if (!sawRouteWarning && core.ai[1] > 0)
@@ -115,6 +126,12 @@ public partial class SummonAuditSystem
                 var packets = sockets.SelectMany(socket => socket.Sent).Where(packet => packet.Length >= 3).ToArray();
                 var npcPackets = packets.Where(packet => packet[2] == MessageID.SyncNPC).ToArray();
                 var shotPackets = packets.Where(packet => packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile).ToArray();
+                var perPeer = sockets.Select(socket => (
+                    Npcs: socket.Sent.Count(packet => packet.Length >= 3 && packet[2] == MessageID.SyncNPC),
+                    Shots: socket.Sent.Count(packet => packet.Length >= 3 && packet[2] is MessageID.SyncProjectile or MessageID.KillProjectile)
+                )).ToArray();
+                check(perPeer.All(count => count.Npcs == perPeer[0].Npcs && count.Shots == perPeer[0].Shots),
+                    $"native core updates reach all observer slots evenly after target handoff: peers={peers}; route={route}");
                 check(npcPackets.Length > 0 && shotPackets.Length > 0, FormattableString.Invariant(
                     $"native core load: peers={peers}; route={route}; ticks={ticks}; peakNpcs={peakNpcs}; peakShots={peakShots}; npcPackets={npcPackets.Length}; npcBytes={npcPackets.Sum(packet => packet.Length)}; projectilePackets={shotPackets.Length}; projectileBytes={shotPackets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
                 ClearFixture();
