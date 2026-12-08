@@ -250,6 +250,8 @@ public partial class SummonAuditSystem
             EndgameRouteTransactions.Handle(actor, slot, material, (byte)choice);
             check(DownedBossSystem.ChosenRoute == choice && actor.inventory[slot].IsAir,
                 $"native special-world {choice} confirmation spends exactly the earned material");
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_ARCHIVES") == "1")
+                SaveSpecialCoreRouteArchive(check, choice, tile.TileType);
             var committed = new TagCompound();
             world.SaveWorldData(committed);
             world.LoadWorldData(committed);
@@ -264,6 +266,39 @@ public partial class SummonAuditSystem
         {
             original.Restore(tile);
             world.LoadWorldData(saved);
+        }
+    }
+
+    private static void SaveSpecialCoreRouteArchive(Action<bool, string> check, DownedBossSystem.EndgameRoute route, int altarType)
+    {
+        var data = Terraria.ObjectData.TileObjectData.GetTileData(altarType, 0);
+        int x = Main.spawnTileX + 6, top = Math.Max(5, Main.spawnTileY - 8);
+        var saved = new System.Collections.Generic.List<(int X, int Y, AuditTileSnapshot Tile)>();
+        for (int column = x - 1; column <= x + data.Width; column++)
+            for (int row = top - 1; row <= top + data.Height + 1; row++)
+                saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+        try
+        {
+            foreach (var entry in saved)
+                Main.tile[entry.X, entry.Y].ClearEverything();
+            for (int column = x; column < x + data.Width; column++)
+            {
+                Tile support = Main.tile[column, top + data.Height];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x + data.Origin.X, top + data.Origin.Y, altarType, mute: true);
+            check(Enumerable.Range(0, data.Width).All(dx => Enumerable.Range(0, data.Height).All(dy =>
+            {
+                Tile cell = Main.tile[x + dx, top + dy];
+                return cell.HasTile && cell.TileType == altarType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
+            })), $"native {route} special-world archive contains a complete altar for post-restart recipe checks");
+            SaveRouteWorldArchive(check, route);
+        }
+        finally
+        {
+            foreach (var entry in saved)
+                entry.Tile.Restore(Main.tile[entry.X, entry.Y]);
         }
     }
 }
