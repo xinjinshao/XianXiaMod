@@ -458,9 +458,13 @@ public class SectLedger : ModItem
             foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             {
                 int material = crate.BiomeMaterialType;
-                if ((material == missingComponentType || missingMaterials.Contains(material)) && crate.CanRightClick())
-                    result += "\n" + Guidance("SummonMaterialCrate").Format(
-                        Lang.GetItemNameValue(material), Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value);
+                if ((material != missingComponentType && !missingMaterials.Contains(material)) || !crate.CanRightClick())
+                    continue;
+                string materialName = Lang.GetItemNameValue(material);
+                string crateName = Lang.GetItemNameValue(crate.Type);
+                result += "\n" + (CarriedCount(player, crate.Type, 1) > 0
+                    ? Guidance("SummonMaterialCarriedCrate").Format(materialName, crateName)
+                    : Guidance("SummonMaterialCrate").Format(materialName, crateName, biome.DisplayName.Value));
             }
             int trialToken = ModContent.ItemType<SectTrialToken>();
             if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)

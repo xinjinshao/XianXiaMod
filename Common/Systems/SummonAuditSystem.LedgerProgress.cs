@@ -221,13 +221,24 @@ public partial class SummonAuditSystem
                 var fisher = new Player { active = true };
                 string hint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialCrate",
                     Lang.GetItemNameValue(crate.BiomeMaterialType), Lang.GetItemNameValue(crate.Type), crate.CatchBiome().DisplayName.Value);
+                string carriedHint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialCarriedCrate",
+                    Lang.GetItemNameValue(crate.BiomeMaterialType), Lang.GetItemNameValue(crate.Type));
                 check(SectLedger.RecipeGuidance(summon, fisher).Contains(hint) == (crate.ProgressionTier == 0),
                     "native ledger gates summon crate hints against the current world's progression");
+                fisher.inventory[1] = new Item(crate.Type, 2);
+                check(SectLedger.RecipeGuidance(summon, fisher).Contains(carriedHint) == (crate.ProgressionTier == 0),
+                    "native ledger only recommends opening a carried crate if the current world allows it");
+                fisher.inventory[1] = new Item();
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
                 check(SectLedger.RecipeGuidance(summon, fisher).Contains(hint),
                     "native ledger names the registered fishing alternative and exact catch biome once unlocked");
+                fisher.inventory[1] = new Item(crate.Type, 2);
+                string withCrate = SectLedger.RecipeGuidance(summon, fisher);
+                check(withCrate.Contains(carriedHint) && !withCrate.Contains(hint) && fisher.inventory[1].stack == 2,
+                    "native ledger replaces the fishing trip with opening an available carried crate without spending it");
                 fisher.inventory[0] = new Item(crate.BiomeMaterialType, amount);
-                check(!SectLedger.RecipeGuidance(summon, fisher).Contains(hint) && fisher.inventory[0].stack == amount,
+                string funded = SectLedger.RecipeGuidance(summon, fisher);
+                check(!funded.Contains(hint) && !funded.Contains(carriedHint) && fisher.inventory[0].stack == amount,
                     "native ledger drops an unneeded crate hint without changing inventory");
             }
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
