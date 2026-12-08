@@ -258,6 +258,39 @@ public partial class SummonAuditSystem
                     && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
                     $"native reconnected commission request cannot duplicate saved rewards or reputation: {peer}");
             }
+
+            world.LoadWorldData(new TagCompound());
+            DownedBossSystem.MarkDowned("formless_sword_soul");
+            int initialReputation = DownedBossSystem.SectReputation;
+            for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            foreach (var output in reconnected) output.Sent.Clear();
+            Request(1);
+            var initialDrops = Main.item.Where(item => item.active).ToArray();
+            check(initialDrops.Length == 2 && initialDrops.All(item => item.playerIndexTheItemIsReservedFor == 1)
+                && !reconnected[0].Sent.Any(IsReply), "native initial commission reserves both drops and sends a receipt only to the winning peer");
+            var initialCulture = Language.ActiveCulture;
+            try
+            {
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    string rewardNames = string.Join(", ", initialDrops.Select(item => $"{Lang.GetItemNameValue(item.type)} ×{item.stack}"));
+                    check(Reply(reconnected[1]) == Language.GetTextValue("Mods.XianXia.NPCs.Commission.ArchiveScrollSpirit.Claimed",
+                        16, initialReputation + 16, rewardNames), $"native initial receipt matches the issued stacks in {culture}");
+                }
+            }
+            finally
+            {
+                LanguageManager.Instance.SetLanguage(initialCulture);
+            }
+            foreach (var output in reconnected) output.Sent.Clear();
+            Request(0);
+            check(Reply(reconnected[0]).Contains(Language.GetTextValue(quest + "Locked", Preview(), rewardReputation))
+                && !reconnected[1].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { prior })
+                && DownedBossSystem.SectReputation == initialReputation + 16
+                && Main.item.Where(item => item.active).SequenceEqual(initialDrops),
+                "native competing initial request receives follow-up guidance without a duplicate reward");
         }
         finally
         {
