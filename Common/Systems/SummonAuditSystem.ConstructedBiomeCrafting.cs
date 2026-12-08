@@ -5,7 +5,10 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
+using XianXia.Content.Items.Guides;
 
 namespace XianXia.Common.Systems;
 
@@ -52,9 +55,26 @@ public partial class SummonAuditSystem
             var placementGround = Main.tile[placementX, y + 1];
             placementGround.HasTile = true;
             placementGround.TileType = TileID.Stone;
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string bench = ledger.GetLocalization("Guidance.WorkBench").Value;
             foreach (var block in ModContent.GetInstance<SpiritVeinBiomeBlock>().Mod.GetContent<ConstructedBiomeBlock>())
             {
                 var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == block.Type && !entry.Disabled);
+                var (summon, threshold) = block switch
+                {
+                    SpiritVeinBiomeBlock => (ModContent.ItemType<SpiritVeinIncense>(), ShallowSpiritVeinsBiome.RequiredTiles),
+                    GreenwoodBiomeBlock => (ModContent.ItemType<SummonGardenBrokenKey>(), GreenwoodHerbGardenBiome.RequiredTiles),
+                    FurnaceBiomeBlock => (ModContent.ItemType<SummonOldFurnaceEmber>(), SunkenFurnaceVeinBiome.RequiredTiles),
+                    ThunderBiomeBlock => (ModContent.ItemType<SummonThunderCallingJade>(), ThunderMarshCloudsBiome.RequiredTiles),
+                    StarAbyssBiomeBlock => (ModContent.ItemType<SummonStarAbyssMembrane>(), StarAbyssRiftBiome.RequiredTiles),
+                    SectRuinBiomeBlock => (ModContent.ItemType<SummonSectTrialToken>(), TenThousandSectsRuinsBiome.RequiredTiles),
+                    FallenHeavenBiomeBlock => (ModContent.ItemType<SummonHeavenTabletRubbing>(), FallenHeavenPalaceBiome.RequiredTiles),
+                    MoonboneBiomeBlock => (ModContent.ItemType<SummonMoonboneRitualTalisman>(), MoonboneAbyssBiome.RequiredTiles),
+                    _ => throw new InvalidOperationException("Missing arena guide case for " + block.Name)
+                };
+                string name = Lang.GetItemNameValue(block.Type);
+                string needsStation = ledger.GetLocalization("Guidance.ArtificialArenaNeedsStation").Format(bench, name);
+                string readyAtStation = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(bench, name);
                 bool IsAvailable()
                 {
                     Recipe.FindRecipes();
@@ -66,17 +86,28 @@ public partial class SummonAuditSystem
                 var catalyst = recipe.requiredItem[1];
                 actor.inventory[0] = new Item(material.type, material.stack);
                 actor.inventory[1] = new Item(catalyst.type, catalyst.stack);
+                int carried = Math.Max(0, threshold - recipe.createItem.stack);
+                actor.inventory[2] = carried > 0 ? new Item(block.Type, carried) : new Item();
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 check(!actor.adjTile[TileID.WorkBenches] && !IsAvailable(), $"native {block.Name} requires a nearby Work Bench");
+                check(SectLedger.ArenaRecipeGuidance(summon, actor).Contains(needsStation),
+                    $"native {block.Name} ledger directs the builder to a Work Bench for the final batch");
 
                 WorldGen.PlaceObject(x, y, TileID.WorkBenches);
                 actor.AdjTiles();
                 check(actor.adjTile[TileID.WorkBenches] && IsAvailable(), $"native {block.Name} lists with exact materials at a placed Work Bench");
+                check(SectLedger.ArenaRecipeGuidance(summon, actor).Contains(readyAtStation),
+                    $"native {block.Name} ledger detects the real placed Work Bench");
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
                 check(IsAvailable() == (recipe.Conditions.Count == 0), $"native {block.Name} respects its world recipe gate");
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 actor.inventory[0].stack--;
                 check(!IsAvailable(), $"native {block.Name} does not list one base material short");
+                string shortage = ledger.GetLocalization("Guidance.ArtificialArenaInventory")
+                    .Format($"{Lang.GetItemNameValue(material.type)} {material.stack - 1}/{material.stack}");
+                string insufficient = SectLedger.ArenaRecipeGuidance(summon, actor);
+                check(insufficient.Contains(shortage) && !insufficient.Contains(readyAtStation),
+                    $"native {block.Name} ledger reflects the same one-unit shortage as the recipe list");
                 actor.inventory[0].stack++;
                 actor.inventory[1].TurnToAir();
                 check(!IsAvailable(), $"native {block.Name} does not list without its catalyst");
@@ -97,6 +128,9 @@ public partial class SummonAuditSystem
                 int craftedCount = recipe.createItem.stack;
                 check(Main.mouseItem.IsAir && crafted.type == block.Type && crafted.stack == craftedCount,
                     $"native {block.Name} crafted stack transfers from the cursor into inventory");
+                string enough = ledger.GetLocalization("Guidance.ArtificialArenaCarried").Format(name, threshold);
+                check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + enough,
+                    $"native {block.Name} ledger switches to placement after inventory receives the crafted batch");
                 WorldGen.PlaceTile(placementX, y, crafted.createTile, mute: true);
                 var placed = Main.tile[placementX, y];
                 check(placed.HasTile && placed.TileType == crafted.createTile,
@@ -104,7 +138,7 @@ public partial class SummonAuditSystem
                 // WorldGen.PlaceTile places terrain only. Account for one spent block before checking the mining refund.
                 crafted.stack--;
                 AuditPlacedItemRecovery(check, actor, placementX, y, block.Type);
-                check(actor.inventory.Where(item => item.type == block.Type).Sum(item => item.stack) == craftedCount,
+                check(actor.inventory.Where(item => item.type == block.Type).Sum(item => item.stack) == craftedCount + carried,
                     $"native {block.Name} recovered block restores the crafted batch count");
             }
         }
