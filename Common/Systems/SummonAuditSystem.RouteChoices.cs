@@ -150,6 +150,7 @@ public partial class SummonAuditSystem
                     }
                     check(outputs.All(output => output.Sent.Count(IsCompletion) == 1),
                         "native route completion reaches the winner with an empty slot and the other participant");
+                    AuditRouteMaterialSync(check, requester, outputs, offset, packetKind, material, mod);
                     int winnerRefusals = outputs[0].Sent.Count(IsRejection);
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(outputs[0].Sent.Count(IsRejection) == winnerRefusals
@@ -181,6 +182,70 @@ public partial class SummonAuditSystem
             tile.HasTile=has;tile.TileType=oldType;world.LoadWorldData(savedWorld);for(int i=0;i<2;i++){Main.player[i]=originals[i];NetMessage.buffer[i].broadcast=broadcasts[i];}Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
         }
         check(Main.player.Take(2).SequenceEqual(originals)&&tile.HasTile==has&&tile.TileType==oldType,"native competing route audit restores both participants tile world and connections");
+    }
+
+    private static void AuditRouteMaterialSync(Action<bool, string> check, Player winner, AuditOutputSocket[] outputs,
+        int offset, byte packetKind, int material, Mod mod)
+    {
+        bool IsOwnerCorrection(byte[] bytes) => bytes.Length > offset && bytes[2] == packetKind && bytes[offset] == 13;
+        var ownerPackets = outputs[0].Sent.Where(IsOwnerCorrection).ToArray();
+        var observerPackets = outputs[1].Sent.Where(bytes => bytes.Length > 2 && bytes[2] == MessageID.SyncEquipment).ToArray();
+        check(ownerPackets.Length == 1 && !outputs[1].Sent.Any(IsOwnerCorrection) && observerPackets.Length == 1,
+            "native route material spend sends one owner-only correction and one observer slot update");
+        if (ownerPackets.Length != 1 || observerPackets.Length != 1) return;
+
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        bool previousSsc = Main.ServerSideCharacter;
+        var previousConnection = Netplay.Connection;
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.ServerSideCharacter = false;
+            Netplay.Connection = new RemoteServer();
+            var receiver = new Player { whoAmI = winner.whoAmI, active = true };
+            receiver.inventory[0] = new Item(material) { favorited = true };
+            receiver.inventory[1] = new Item(material);
+            Main.player[winner.whoAmI] = receiver;
+            byte[] vanillaPayload = observerPackets[0][2..];
+            void DecodeVanillaAs(int local)
+            {
+                Main.myPlayer = local;
+                using var reader = new BinaryReader(new MemoryStream(vanillaPayload));
+                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = vanillaPayload, reader = reader };
+                buffer.GetData(0, vanillaPayload.Length, out int messageType);
+                check(messageType == MessageID.SyncEquipment, "native equipment decoder recognizes the route material update");
+            }
+            void DecodeOwner(int sender)
+            {
+                using var reader = new BinaryReader(new MemoryStream(ownerPackets[0][offset..]));
+                mod.HandlePacket(reader, sender);
+            }
+
+            DecodeVanillaAs(winner.whoAmI);
+            DecodeOwner(1);
+            check(receiver.inventory[0].type == material && receiver.inventory[0].favorited,
+                "native owner ignores vanilla self-update and another player's correction");
+            DecodeOwner(256);
+            check(receiver.inventory[0].IsAir && !receiver.inventory[0].favorited && receiver.inventory[1].type == material,
+                "native route owner applies the server correction to the spent slot only");
+            var replacement = new Item(ItemID.StoneBlock);
+            receiver.inventory[0] = replacement;
+            DecodeOwner(256);
+            check(ReferenceEquals(receiver.inventory[0], replacement), "native route owner rejects a replayed correction after refilling the slot");
+
+            receiver.inventory[0] = new Item(material);
+            DecodeVanillaAs(1);
+            check(receiver.inventory[0].IsAir && receiver.inventory[1].type == material,
+                "native route observer applies the vanilla update to the winning player's slot only");
+        }
+        finally
+        {
+            Main.player[winner.whoAmI] = winner;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+            Main.ServerSideCharacter = previousSsc;
+            Netplay.Connection = previousConnection;
+        }
     }
 
     private static void AuditRouteTownDialogue(Action<bool, string> check)
