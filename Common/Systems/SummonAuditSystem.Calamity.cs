@@ -42,10 +42,15 @@ public partial class SummonAuditSystem
             AuditCalamityCrafting(check, bridge!, item);
             var lines = new System.Collections.Generic.List<TooltipLine>();
             ingredientTooltips.ModifyTooltips(new Item(item.Type), lines);
+            string cauldronName = Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.AlchemyCauldron>());
             check(lines.Any(line => line.Name == "CalamityEssenceConversion"
-                    && line.Text.Contains(Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>())))
+                    && line.Text.Contains(Lang.GetItemNameValue(bridge!.createItem.type)) && line.Text.Contains(cauldronName))
                 && lines.Any(line => line.Name == "CalamityEssenceWorldGate") == !Condition.Hardmode.IsMet(),
                 "native present Calamity material advertises its registered recipe and current Hardmode gate");
+            string source = CalamityRecipeSystem.GetSourceHint();
+            check(source.Contains(Lang.GetItemNameValue(item.Type)) && source.Contains(cauldronName)
+                && source.Contains(Lang.GetItemNameValue(bridge!.createItem.type)),
+                "native spirit stone source names the registered essence, output and station");
         }
         check(CalamityRecipeSystem.RegisteredRecipeCount == found, "native Calamity recipe status matches successfully resolved optional items");
     }

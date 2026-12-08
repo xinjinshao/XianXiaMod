@@ -34,6 +34,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Lang.Prefix=culture+" item:";
  Reset();Populate();system.AddRecipes();int calls=ModLoader.Calls;string hint=CalamityRecipeSystem.GetSourceHint();
  Check(new[]{2001,2002,2003}.All(type=>hint.Contains(Lang.GetItemNameValue(type)))&&hint.Contains("8")&&!hint.Contains("{0}")&&!hint.Contains("Mods.XianXia."),"Real bilingual source hint lists exactly the current localized registered ingredient names and shared output");
+ Check(hint.Contains(Lang.GetItemNameValue(1001)) && hint.Contains(Lang.GetItemNameValue(1003)),
+  "Stone source hint uses the localized registered output and station item names");
  Check(ModLoader.Calls==calls&&Recipe.Registered.Count==3,"Reading source hint neither re-resolves the dependency nor registers recipes");
  foreach (bool hardmode in new[] { false, true })
  {
@@ -42,7 +44,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   {
    var lines = Lines(recipe.Ingredients.Single());
    Check(lines.Count == (hardmode ? 1 : 2) && lines[0].Text == Terraria.Localization.Language.GetTextValue(
-    "Mods.XianXia.SoftCompatibility.EssenceConversion", recipe.Stack, Lang.GetItemNameValue(recipe.Output)),
+    "Mods.XianXia.SoftCompatibility.EssenceConversion", recipe.Stack, Lang.GetItemNameValue(recipe.Output), Lang.GetItemNameValue(1003))
+    && lines[0].Text.Contains(Lang.GetItemNameValue(1003)),
     "Registered essence advertises its exact localized output; world status tracks the live recipe gate");
    if (!hardmode) Check(lines[1].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.SoftCompatibility.EssenceRequiresHardmode"),
     "Locked essence tooltip resolves its localized Hardmode requirement");

@@ -19,11 +19,12 @@ namespace Terraria.ModLoader {
  public class ModItem {public int Type;}
  public class ModSystem {public Mod Mod=new();public virtual void AddRecipes(){}public virtual void Unload(){}}
  public static class ModLoader {public static Mod Calamity;public static int Calls;public static bool TryGetMod(string name,out Mod mod){Calls++;mod=name=="CalamityMod"?Calamity:null;return mod!=null;}}
- public static class ModContent {public static XianXia.Common.Systems.XianXiaConfig Config=new();public static T GetInstance<T>()=>(T)(object)Config;public static int ItemType<T>()=>1001;public static int TileType<T>()=>1002;}
+ public static class ModContent {public static XianXia.Common.Systems.XianXiaConfig Config=new();public static T GetInstance<T>()=>(T)(object)Config;public static int ItemType<T>()=>typeof(T)==typeof(XianXia.Content.Items.Stations.AlchemyCauldron)?1003:1001;public static int TileType<T>()=>1002;}
 }
 namespace XianXia.Common.Systems {public class XianXiaConfig {public bool EnableSoftCompatibilityHooks=true;}}
 namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone {}}
 namespace XianXia.Content.Tiles.Stations {public class AlchemyCauldronTile {}}
+namespace XianXia.Content.Items.Stations {public class AlchemyCauldron {}}
 
 namespace Terraria {public static class Lang {public static string Prefix="item:";public static string GetItemNameValue(int type)=>Prefix+type;}}
 namespace Terraria.Localization {public static class Language {public static Dictionary<string,string> Texts=new();public static string GetTextValue(string key,params object[] args)=>string.Format(Texts[key],args);}}

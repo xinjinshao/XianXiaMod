@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria.Localization;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -15,7 +16,9 @@ public class CalamityRecipeSystem : ModSystem
     public static int RegisteredRecipeCount { get; private set; }
     private static readonly List<int> essenceTypes = new();
     public static string GetSourceHint() => essenceTypes.Count == 0 ? "" : Language.GetTextValue(
-        "Mods.XianXia.SoftCompatibility.SpiritStoneRecipe", string.Join(" / ", essenceTypes.Select(type => Lang.GetItemNameValue(type))), StonesPerEssence);
+        "Mods.XianXia.SoftCompatibility.SpiritStoneRecipe", string.Join(" / ", essenceTypes.Select(type => Lang.GetItemNameValue(type))),
+        StonesPerEssence, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()), CauldronName);
+    internal static string CauldronName => Lang.GetItemNameValue(ModContent.ItemType<AlchemyCauldron>());
     internal static bool IsRegisteredEssence(int type) => essenceTypes.Contains(type);
 
     public override void AddRecipes()
@@ -47,7 +50,8 @@ public class CalamityEssenceTooltips : GlobalItem
         if (!CalamityRecipeSystem.IsRegisteredEssence(item.type)) return;
         const string prefix = "Mods.XianXia.SoftCompatibility.";
         tooltips.Add(new TooltipLine(Mod, "CalamityEssenceConversion", Language.GetTextValue(prefix + "EssenceConversion",
-            CalamityRecipeSystem.StonesPerEssence, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()))));
+            CalamityRecipeSystem.StonesPerEssence, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            CalamityRecipeSystem.CauldronName)));
         if (!Condition.Hardmode.IsMet())
             tooltips.Add(new TooltipLine(Mod, "CalamityEssenceWorldGate", Language.GetTextValue(prefix + "EssenceRequiresHardmode")));
     }
