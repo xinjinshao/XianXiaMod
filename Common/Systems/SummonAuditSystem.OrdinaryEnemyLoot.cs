@@ -108,6 +108,7 @@ public partial class SummonAuditSystem
                 };
             for (int peer = 0; peer < 2; peer++) NetMessage.buffer[peer].broadcast = true;
             int gelType = ModContent.ItemType<SpiritGel>();
+            foreach (bool disconnectOwner in new[] { false, true })
             foreach (int finisher in new[] { 0, 1 })
             {
                 foreach (var output in outputs) output.Sent.Clear();
@@ -137,7 +138,7 @@ public partial class SummonAuditSystem
                     && outputs.Select(output => output.Sent.Count(packet => packet.Length >= 5 && packet[2] == MessageID.SyncItem
                         && BitConverter.ToInt16(packet, 3) == itemSlot)).All(count => count == 1),
                     "native extra strike on the defeated shared enemy cannot duplicate the gel");
-                AuditSharedGelPickup(check, outputs, finisher, itemSlot, gel);
+                AuditSharedGelPickup(check, outputs, finisher, itemSlot, gel, disconnectOwner);
                 foreach (Item item in Main.item.Where(item => item.active)) item.TurnToAir();
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             }
@@ -150,7 +151,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditSharedGelPickup(Action<bool, string> check, AuditOutputSocket[] serverOutput, int collector, int slot, Item gel)
+    private static void AuditSharedGelPickup(Action<bool, string> check, AuditOutputSocket[] serverOutput, int collector, int slot, Item gel,
+        bool disconnectOwner)
     {
         var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic);
         check(grab != null, "native shared pickup fixture can run the engine pickup frame");
@@ -182,7 +184,7 @@ public partial class SummonAuditSystem
             for (int i = 0; i < 58; i++) fullPlayer.inventory[i] = new Item(ItemID.DirtBlock, 9999);
             Decode(spawn[full], 256);
             Decode(ownership[full], 256, MessageID.ItemOwner);
-            EnablePickup(fullPlayer);
+            EnablePickup(fullPlayer, collector);
             grab.Invoke(fullPlayer, new object[] { full });
             check(Main.item[slot].active && Main.item[slot].stack == quantity && CountGel(fullPlayer) == 0,
                 $"native full client keeps decoded shared gel; inventory={CountGel(fullPlayer)}, active={Main.item[slot].active}, stack={Main.item[slot].stack}");
@@ -192,11 +194,49 @@ public partial class SummonAuditSystem
             check(Main.item[slot].active && Main.item[slot].stack == quantity && CountGel(fullPlayer) == 0,
                 "native client with newly freed inventory cannot take gel reserved for the other player before removal");
 
-            var collectingPlayer = Connect(collector);
-            Decode(spawn[collector], 256);
-            Decode(ownership[collector], 256, MessageID.ItemOwner);
-            EnablePickup(collectingPlayer);
-            grab.Invoke(collectingPlayer, new object[] { collector });
+            int pickupPeer = collector;
+            int waitingPeer = full;
+            Player collectingPlayer;
+            Player waitingPlayer = fullPlayer;
+            if (disconnectOwner)
+            {
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = Main.maxPlayers;
+                Main.item[slot] = gel;
+                Main.player[full] = fullPlayer;
+                collectorAuthority.active = false;
+                Netplay.Clients[collector].IsActive = false;
+                try
+                {
+                    foreach (var output in serverOutput) output.Sent.Clear();
+                    gel.FindOwner(slot);
+                    check(gel.active && gel.stack == quantity && gel.playerIndexTheItemIsReservedFor == full,
+                        "native server reassigns the same gel after its reserved player disconnects");
+                }
+                finally
+                {
+                    Netplay.Clients[collector].IsActive = true;
+                }
+                byte[] reassigned = serverOutput[full].Sent.Single(packet => packet.Length >= 6
+                    && packet[2] == MessageID.ItemOwner && BitConverter.ToInt16(packet, 3) == slot);
+                pickupPeer = full;
+                waitingPeer = collector;
+                Main.player[collector] = waitingPlayer = new Player { active = true, whoAmI = collector, statLife = 100, Center = gel.Center };
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = full;
+                Main.item[slot] = fullClientGel;
+                outbound.Sent.Clear();
+                Decode(reassigned, 256, MessageID.ItemOwner);
+                collectingPlayer = fullPlayer;
+            }
+            else
+            {
+                collectingPlayer = Connect(collector);
+                Decode(spawn[collector], 256);
+                Decode(ownership[collector], 256, MessageID.ItemOwner);
+            }
+            EnablePickup(collectingPlayer, pickupPeer);
+            grab.Invoke(collectingPlayer, new object[] { pickupPeer });
             check(!Main.item[slot].active && CountGel(collectingPlayer) == quantity,
                 $"native collecting client receives decoded shared gel once; inventory={CountGel(collectingPlayer)}, active={Main.item[slot].active}, owner={Main.item[slot].playerIndexTheItemIsReservedFor}, delay={Main.item[slot].noGrabDelay}");
             var removals = outbound.Sent.Where(IsSharedGelPacket).ToArray();
@@ -206,18 +246,23 @@ public partial class SummonAuditSystem
             Main.myPlayer = Main.maxPlayers;
             Main.item[slot] = gel;
             foreach (var output in serverOutput) output.Sent.Clear();
-            Decode(removals.Single(), collector);
+            Decode(removals.Single(), pickupPeer);
             check(!Main.item[slot].active, "native server applies the collecting client's shared gel removal");
-            byte[][] relayed = serverOutput[full].Sent.Where(IsSharedGelPacket).ToArray();
+            byte[][] relayed = serverOutput[waitingPeer].Sent.Where(IsSharedGelPacket).ToArray();
             check(relayed.Length == 1, "native server relays the shared gel removal to the other client");
 
             Main.netMode = NetmodeID.MultiplayerClient;
-            Main.myPlayer = full;
-            Main.item[slot] = fullClientGel;
+            Main.myPlayer = waitingPeer;
+            if (disconnectOwner)
+            {
+                Decode(spawn[collector], 256);
+                Decode(ownership[collector], 256, MessageID.ItemOwner);
+            }
+            else Main.item[slot] = fullClientGel;
             Decode(relayed.Single(), 256);
-            grab.Invoke(fullPlayer, new object[] { full });
-            check(!Main.item[slot].active && CountGel(fullPlayer) == 0 && CountGel(collectingPlayer) == quantity,
-                "native other client cannot pick up the removed shared gel after freeing its inventory");
+            grab.Invoke(waitingPlayer, new object[] { waitingPeer });
+            check(!Main.item[slot].active && CountGel(waitingPlayer) == 0 && CountGel(collectingPlayer) == quantity,
+                "native other client cannot pick up the removed shared gel");
         }
         finally
         {
@@ -240,13 +285,13 @@ public partial class SummonAuditSystem
             for (int itemSlot = 0; itemSlot < Main.item.Length; itemSlot++) Main.item[itemSlot] = new Item();
             return Main.player[index] = new Player { active = true, whoAmI = index, statLife = 100 };
         }
-        void EnablePickup(Player player)
+        void EnablePickup(Player player, int owner)
         {
             check(Main.item[slot].active && Main.item[slot].type == type && Main.item[slot].stack == quantity,
                 "native client decodes the shared gel with its original slot and quantity");
             player.Center = Main.item[slot].Center;
             Main.item[slot].noGrabDelay = 0;
-            check(Main.item[slot].playerIndexTheItemIsReservedFor == collector,
+            check(Main.item[slot].playerIndexTheItemIsReservedFor == owner,
                 "native client retains the server's shared gel reservation");
         }
         void Decode(byte[] packet, int sender, int expected = MessageID.SyncItem)
