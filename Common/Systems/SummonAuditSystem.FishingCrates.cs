@@ -699,21 +699,30 @@ public partial class SummonAuditSystem
         var actor = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
         var state = actor.GetModPlayer<XianXiaPlayer>();
         int previousMode = Main.netMode;
+        int previousDifficulty = Main.GameMode;
         bool previousDay = Main.dayTime;
         string prerequisite = star ? "black_furnace_iron_golem" : "formless_sword_soul";
-        bool previouslyDowned = DownedBossSystem.DownedBosses.Remove(prerequisite);
+        string bossId = star ? "abyssal_star_womb" : "heaven_tablet_guardian";
+        var worldProgress = ModContent.GetInstance<DownedBossSystem>();
+        var savedProgress = new TagCompound();
+        worldProgress.SaveWorldData(savedProgress);
         Item crafted = angler.inventory[slot];
         var summon = (CultivationBossSummonItem)crafted.ModItem;
         int bossType = summon.BossType;
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        var killCounts = (int[])NPC.killCount.Clone();
         try
         {
+            DownedBossSystem.DownedBosses.Remove(prerequisite);
+            DownedBossSystem.DownedBosses.Remove(bossId);
             Main.player[actor.whoAmI] = actor;
             actor.inventory[slot] = crafted;
             angler.inventory[slot] = new Item();
             Main.netMode = NetmodeID.Server;
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             Main.netMode = NetmodeID.SinglePlayer;
+            Main.GameMode = GameModeID.Normal;
             state.cultivationStage = star ? CultivationStage.Foundation : CultivationStage.NascentSoul;
             Main.dayTime = false;
             var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
@@ -731,17 +740,40 @@ public partial class SummonAuditSystem
             actor.selectedItem = slot;
             actor.controlUseItem = actor.releaseUseItem = true;
             actor.ItemCheck();
-            check(actor.inventory[slot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType && !existing.Contains(npc)) == 1,
+            var spawned = Main.npc.Where(npc => npc.active && npc.type == bossType && !existing.Contains(npc)).ToArray();
+            check(actor.inventory[slot].IsAir && spawned.Length == 1,
                 "native use consumes the crafted fishing-funded summon and creates the expected boss");
+            NPC boss = spawned.Single();
+            boss.life = 1;
+            Main.netMode = NetmodeID.Server;
+            actor.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+            Main.netMode = NetmodeID.SinglePlayer;
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                $"native defeat of the fishing-funded {bossId} records its world progression");
+            int material = star ? ModContent.ItemType<StarEclipseCrystal>() : ModContent.ItemType<HeavenDaoFragment>();
+            var drops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+            var materials = drops.Where(item => item.type == material).ToArray();
+            int count = materials.Sum(item => item.stack);
+            check(count is >= 24 and <= 44 && (star || drops.Any(item =>
+                    item.type == ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>() && item.stack == 1)),
+                $"native classic loot includes progression materials from the fishing-funded {bossId}");
+            foreach (Item drop in materials)
+                check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    $"native inventory accepts the actual {bossId} material drop");
+            check(actor.inventory.Where(item => item.type == material).Sum(item => item.stack) == count,
+                $"native pickup preserves the full {bossId} material stack total");
         }
         finally
         {
             foreach (NPC npc in Main.ActiveNPCs)
                 if (!existing.Contains(npc) && npc.type == bossType) npc.active = false;
-            if (previouslyDowned) DownedBossSystem.DownedBosses.Add(prerequisite);
-            else DownedBossSystem.DownedBosses.Remove(prerequisite);
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item)) item.active = false;
+            killCounts.CopyTo(NPC.killCount, 0);
+            worldProgress.LoadWorldData(savedProgress);
             Main.player[actor.whoAmI] = angler;
             Main.netMode = previousMode;
+            Main.GameMode = previousDifficulty;
             Main.dayTime = previousDay;
         }
     }
