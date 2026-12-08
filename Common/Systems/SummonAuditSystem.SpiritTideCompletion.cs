@@ -415,6 +415,8 @@ public partial class SummonAuditSystem
 
     private static void AuditEarnedSpiritTidePearl(Action<bool, string> check, Item droppedPearl)
     {
+        check(droppedPearl.ModItem.Texture == "XianXia/Content/Items/Accessories/SpiritTidePearl",
+            "native Spirit Tide reward points to its own accessory sprite");
         Player previous = Main.player[0];
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         try

@@ -24,4 +24,12 @@
 - **模组小图标。** 根目录的 `icon_small.png` 单独打包，来源是项目的宗门玉简图，由 30×30 小图标提交注明。 [图标提交](https://github.com/xinjinshao/XianXiaMod/commit/929f6cf0)
 - **声音。** 本次清点的 Git 跟踪文件未发现常见音频格式或 `.xnb`；物品使用音效及 NPC 受击音效可在源码追溯到 Terraria 的 `SoundID`。 [宗门玉简](../Content/Items/Guides/SectLedger.cs) · [城镇 NPC](../Content/NPCs/Town/CultivationTownNPCs.cs)
 
+## 后续新增素材
+
+- 第 1383 轮为灵潮残珠新增独立图标。使用内置 ImageGen 生成透明原图，按不透明主体裁切，以最近邻缩放并保留透明边缘，导出 24×24 像素运行图。 [灵潮残珠](../Content/Items/Accessories/SpiritTidePearl.png)
+
+透明原图 SHA-256 为 `c3eb38caa1651e7b015610562a310cca0703e60722c74e4811960eb91623c96b`。
+
+> Generate one original 2D pixel-art inventory sprite for the XianXia Mod item Spirit Tide Pearl. A compact round sea-green pearl with a single pale jade crescent wave curling inside, deep blue-green one-virtual-pixel dark outline, distinct warm ivory glint in the upper-left, a narrow teal rim. Compact circular silhouette, no pedestal, text, symbols, particles, lens flare, drop shadow, UI frame, or backdrop. Exactly one centered item with clear margin on a genuinely transparent canvas. Use bold clusters of solid colors and very few tones so the item reads at 24 by 24 game pixels. Original sprite, do not copy any existing game art.
+
 生成与参考约束、切图和动画验收步骤见现有美术文档。发布素材来源仍需逐项核查，尤其是经过重新导出后无法按哈希回连的文件。 [素材生成方案](ART_ASSET_GENERATION_PLAN.md) · [运行时素材处理规则](ART_RUNTIME_REFRESH_RULES.md)

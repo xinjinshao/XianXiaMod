@@ -5,7 +5,6 @@ using XianXia.Common.Players;
 namespace XianXia.Content.Items.Accessories;
 public class SpiritTidePearl : ModItem
 {
-    public override string Texture => "XianXia/Content/Items/Materials/StarEclipseCrystal";
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
     {
