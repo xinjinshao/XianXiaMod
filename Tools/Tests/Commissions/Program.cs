@@ -63,7 +63,11 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
    Prepare(i); apply();
    int reputation = DownedBossSystem.SectReputation;
    var blocked = entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
+   string preview = blocked.Args[0].ToString()!;
    var reason = (NetworkText)blocked.Args[1];
+   Check(preview.Contains(rewardText) && preview.Contains(entry.Reputation.ToString())
+    && !preview.Contains(lang == "en-US" ? "Requires " : "还需"),
+    "Locked preview contains the rewards without a second prerequisite list");
    Check(blocked.Key == feedback + "Blocked" && reason.Key == key && !blocked.ToString().Contains("Mods.XianXia.")
     && blocked.ToString().Contains(rewardText)
     && (key != feedback + "NeedBoss" || reason.ToString().Contains($"{lang} {bossNames[i]}"))

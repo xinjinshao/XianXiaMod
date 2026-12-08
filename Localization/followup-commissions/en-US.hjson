@@ -10,31 +10,31 @@
           "NeedBoss": "Defeat {0}."
         },
         "HerbSectApprentice": {
-          "Locked": "Follow-up \"Garden Renewal\": the first commission is complete. Requires Nascent Soul, Hardmode, Plantera and Greenwood Medicine King Echo defeated. Return to the Commission button for {0} and {1} shared reputation; no material cost.",
+          "Locked": "Follow-up \"Garden Renewal\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Garden Renewal\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Garden Renewal\" has already been claimed by a cultivator in this world.",
           "Claimed": "You completed \"Garden Renewal\". You received {2}. Shared sect reputation +{0}, world total {1}."
         },
         "WanderingArtificer": {
-          "Locked": "Follow-up \"Reforge the Old Sword\": the first commission is complete. Requires Nascent Soul, Hardmode, Plantera and Formless Sword Soul defeated. Return to the Commission button for {0} and {1} shared reputation; no material cost.",
+          "Locked": "Follow-up \"Reforge the Old Sword\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Reforge the Old Sword\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Reforge the Old Sword\" has already been claimed by a cultivator in this world.",
           "Claimed": "You completed \"Reforge the Old Sword\". You received {2}. Shared sect reputation +{0}, world total {1}."
         },
         "TribulationObserver": {
-          "Locked": "Follow-up \"Rewrite the Trial Laws\": the first commission is complete. Requires Spirit Severing, Hardmode, Plantera, Golem and Broken Heaven Inspector defeated. Return to the Commission button for {0} and {1} shared reputation; no material cost.",
+          "Locked": "Follow-up \"Rewrite the Trial Laws\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Rewrite the Trial Laws\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Rewrite the Trial Laws\" has already been claimed by a cultivator in this world.",
           "Claimed": "You completed \"Rewrite the Trial Laws\". You received {2}. Shared sect reputation +{0}, world total {1}."
         },
         "ArchiveScrollSpirit": {
-          "Locked": "Follow-up \"Archive the Moonbone\": the first commission is complete. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Moonbone Immortal defeated. Return to the Commission button for {0} and {1} shared reputation; no material cost.",
+          "Locked": "Follow-up \"Archive the Moonbone\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Archive the Moonbone\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Archive the Moonbone\" has already been claimed by a cultivator in this world.",
           "Claimed": "You completed \"Archive the Moonbone\". You received {2}. Shared sect reputation +{0}, world total {1}."
         },
         "FallenHeavenMessenger": {
-          "Locked": "Follow-up \"Witness the Ending\": the first commission is complete. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Old Heaven Dao Core defeated. Return to the Commission button for {0} and {1} shared reputation; no material cost.",
+          "Locked": "Follow-up \"Witness the Ending\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Witness the Ending\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Witness the Ending\" has already been claimed by a cultivator in this world.",
           "Claimed": "You completed \"Witness the Ending\". You received {2}. Shared sect reputation +{0}, world total {1}."
