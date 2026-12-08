@@ -469,6 +469,36 @@ public partial class SummonAuditSystem
                 check(enemy.localAI[0] == 0 && enemy.localAI[2] == 30 && Math.Abs(enemy.velocity.X - 12f) < 0.001f
                     && enemy.damage == (int)(enemy.defDamage * 1.3f),
                     "native sword counter fires on frame 120 after a new visible hit");
+                int targetSlot = enemy.target;
+                Player original = Main.player[targetSlot];
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(80, 0);
+                try
+                {
+                    sword.OnHitByProjectile(hit, default, 1);
+                    enemy.localAI[0] = windup - 1;
+                    Main.player[targetSlot] = replacement;
+                    enemy.netUpdate = false;
+                    enemy.justHit = true;
+                    sword.PostAI();
+                    check(enemy.localAI[0] == 1 && enemy.localAI[1] == 0 && enemy.localAI[2] == 0
+                        && enemy.damage == enemy.defDamage && enemy.netUpdate,
+                        "native sword retarget disarms the prepared and active counter even on a previous hit frame");
+                    enemy.justHit = false;
+                    for (int frame = 1; frame < windup - 1; frame++) sword.PostAI();
+                    sword.PostAI();
+                    check(enemy.localAI[2] == 0 && Math.Abs(enemy.velocity.X + 9f) < 0.001f,
+                        "native sword can only execute a normal dash without a fresh hit from its replacement");
+                    sword.OnHitByProjectile(hit, default, 1);
+                    for (int frame = 0; frame < windup; frame++) sword.PostAI();
+                    check(enemy.localAI[2] == 30 && Math.Abs(enemy.velocity.X + 12f) < 0.001f,
+                        "native replacement player can arm an independent sword counter");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = original;
+                    enemy.justHit = false;
+                }
                 return;
             }
             if (enemy.ModNPC is ShatteredJadeWorm worm)

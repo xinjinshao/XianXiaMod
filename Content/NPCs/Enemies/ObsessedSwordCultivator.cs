@@ -17,6 +17,9 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class ObsessedSwordCultivator : ModNPC
 
 {
+    private Player combatTarget;
+    private bool sawProjectileHit;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -88,6 +91,8 @@ public partial class ObsessedSwordCultivator : ModNPC
             return;
         }
         if (NPC.localAI[2] == 1f) NPC.netUpdate = true;
+        bool knownProjectileHit = sawProjectileHit;
+        sawProjectileHit = false;
         if (NPC.localAI[2] > 0f) NPC.localAI[2]--;
         NPC.damage = NPC.localAI[2] > 0f ? (int)(NPC.defDamage * 1.3f) : NPC.defDamage;
         NPC.defense = 34;
@@ -95,9 +100,18 @@ public partial class ObsessedSwordCultivator : ModNPC
         {
             if (NPC.localAI[2] > 0f) NPC.netUpdate = true;
             NPC.localAI[0] = NPC.localAI[1] = NPC.localAI[2] = 0f;
+            combatTarget = null;
             NPC.damage = NPC.defDamage;
             return;
         }
+        bool retargeted = combatTarget != null && !ReferenceEquals(combatTarget, target);
+        if (retargeted)
+        {
+            if (NPC.localAI[2] > 0f) NPC.netUpdate = true;
+            NPC.localAI[0] = NPC.localAI[1] = NPC.localAI[2] = 0f;
+            NPC.damage = NPC.defDamage;
+        }
+        combatTarget = target;
         if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = NPC.localAI[1] = 0f;
@@ -106,7 +120,7 @@ public partial class ObsessedSwordCultivator : ModNPC
         bool guarding = Math.Abs(target.Center.X - NPC.Center.X) < 96f;
         // Player-owned hit callbacks can run only on that client. Native
         // damage received by the server still exposes justHit during AI.
-        if (guarding && NPC.justHit) NPC.localAI[1] = 1f;
+        if (guarding && NPC.justHit && !retargeted && !knownProjectileHit) NPC.localAI[1] = 1f;
         if (guarding)
         {
             NPC.velocity.X *= 0.65f;
@@ -127,9 +141,12 @@ public partial class ObsessedSwordCultivator : ModNPC
 
     public override void OnHitByProjectile(Projectile projectile, NPC.HitInfo hit, int damageDone)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || projectile.owner < 0 || projectile.owner >= Main.maxPlayers) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        sawProjectileHit = true;
+        if (projectile.owner < 0 || projectile.owner >= Main.maxPlayers || projectile.owner >= Main.player.Length
+            || projectile.owner != NPC.target) return;
         Player attacker = Main.player[projectile.owner];
-        if (attacker.active && !attacker.dead && Math.Abs(attacker.Center.X - NPC.Center.X) < 96f
+        if (attacker is { active: true, dead: false } && Math.Abs(attacker.Center.X - NPC.Center.X) < 96f
             && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, attacker.position, attacker.width, attacker.height))
             NPC.localAI[1] = 1f;
     }

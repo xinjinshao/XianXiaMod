@@ -169,6 +169,26 @@ Console.WriteLine($"Enemy regression total: {checks} assertions.");
 using(var memory=new MemoryStream()){sword.NPC.damage=93;sword.NPC.localAI[2]=30;sword.SendExtraAI(new BinaryWriter(memory));memory.Position=0;var replica=new ObsessedSwordCultivator();replica.NPC.defDamage=72;replica.ReceiveExtraAI(new BinaryReader(memory));Check(replica.NPC.damage==93&&replica.NPC.localAI[2]==30,"ExtraAI transmits counter damage and remaining duration");for(int i=0;i<30;i++)replica.PostAI();Check(replica.NPC.damage==72,"Client expires synchronized counter without executing attacks");}
 Console.WriteLine($"Enemy regression final total: {checks} assertions.");
 
+var counterGuard = new ObsessedSwordCultivator();
+counterGuard.SetDefaults();
+counterGuard.NPC.defDamage = 72;
+Main.netMode = NetmodeID.Server;
+Main.player[0].dead = false;
+Player previousCounterBystander = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, Center = new(-50, 0) };
+counterGuard.OnHitByProjectile(new Projectile { owner = 1 }, default, 1);
+counterGuard.NPC.justHit = true;
+counterGuard.PostAI();
+Check(counterGuard.NPC.localAI[1] == 0, "A known bystander projectile cannot arm a counter against the current target.");
+counterGuard.OnHitByProjectile(new Projectile { owner = 0 }, default, 1);
+Check(counterGuard.NPC.localAI[1] == 1, "A visible projectile from the guarded target can arm a counter.");
+counterGuard.NPC.target = 1;
+counterGuard.NPC.localAI[0] = 119;
+counterGuard.PostAI();
+Check(counterGuard.NPC.localAI[0] == 1 && counterGuard.NPC.localAI[1] == 0 && counterGuard.NPC.localAI[2] == 0,
+    "A change to another living player cannot carry a ready counter or arm from an old hit.");
+Main.player[1] = previousCounterBystander;
+
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;var echo=new ScriptureArchiveEcho();echo.SetDefaults();echo.NPC.life=echo.NPC.lifeMax;int beforeSpawns=Projectile.Spawns;dust=Dust.Calls;
 for (int frame = 0; frame < 314; frame++) echo.PostAI();
 Collision.LineBlocked = true;
