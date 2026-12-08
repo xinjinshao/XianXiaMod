@@ -15,6 +15,9 @@ using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Accessories;
+using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.Weapons;
 
 namespace XianXia.Common.Systems;
 
@@ -372,6 +375,7 @@ public partial class SummonAuditSystem
                         $"native {bossId} progression reward can be picked up at the completed site");
                 check(actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == before + total,
                     $"native {bossId} progression rewards reach the builder's inventory intact");
+                AuditCraftedArenaRewardRecipe(check, actor, reward, gameMode);
                 foreach (Item item in Main.item)
                     if (item.active && !existingItems.Contains(item)) item.TurnToAir();
             }
@@ -395,6 +399,62 @@ public partial class SummonAuditSystem
             Main.stackSplit = previousSplit;
             actor.AdjTiles();
             (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = priorInput;
+        }
+    }
+
+    private static void AuditCraftedArenaRewardRecipe(Action<bool, string> check, Player actor, int reward, int gameMode)
+    {
+        int output = ItemLoader.GetItem(reward) switch
+        {
+            LowGradeSpiritCore => ModContent.ItemType<FoundationPill>(),
+            GreenwoodRoot => ModContent.ItemType<AlchemyCauldron>(),
+            FurnaceSlagIron => ModContent.ItemType<BlackFurnaceWarhammer>(),
+            FoundationSeal => ModContent.ItemType<ArtifactQuenchingCrystal>(),
+            StarEclipseCrystal => ModContent.ItemType<StarAbyssEye>(),
+            SectTrialToken => ModContent.ItemType<NascentSoulJadeBox>(),
+            HeavenTabletSeal => ModContent.ItemType<HeavenLawArbalest>(),
+            StarCalamityCore => ModContent.ItemType<StarCalamityMechanismCase>(),
+            _ => throw new InvalidOperationException($"Missing progression recipe for reward {reward}.")
+        };
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+            && entry.createItem.type == output && entry.requiredItem.Any(item => item.type == reward));
+        int station = recipe.requiredTile.Single();
+        int cost = recipe.requiredItem.Single(item => item.type == reward).stack;
+        bool previousAdjacency = actor.adjTile[station];
+        var vanillaProgress = (NPC.downedGolemBoss, NPC.downedMoonlord);
+        bool Available()
+        {
+            Recipe.FindRecipes();
+            return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+        }
+
+        try
+        {
+            NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            int ingredientSlot = 20;
+            foreach (Item ingredient in recipe.requiredItem.Where(item => item.type != reward))
+                actor.inventory[ingredientSlot++] = ingredient.Clone();
+            actor.adjTile[station] = false;
+            check(!Available(), $"native {recipe.createItem.Name} needs its station in mode {gameMode}");
+            actor.adjTile[station] = true;
+            var earned = actor.inventory.Select((item, slot) => (item, slot)).Where(entry => entry.item.type == reward).ToArray();
+            foreach (var entry in earned)
+                actor.inventory[entry.slot] = new Item();
+            check(!Available(), $"native {recipe.createItem.Name} needs the actual boss reward in mode {gameMode}");
+            foreach (var entry in earned)
+                actor.inventory[entry.slot] = entry.item;
+            int count = earned.Sum(entry => entry.item.stack);
+            check(count >= cost && Available(), $"native {recipe.createItem.Name} unlocks with the earned boss reward in mode {gameMode}");
+            Main.CraftItem(recipe);
+            check(Main.mouseItem.type == output && Main.mouseItem.stack == recipe.createItem.stack
+                && actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == count - cost,
+                $"native {recipe.createItem.Name} produces its registered stack and consumes the earned reward in mode {gameMode}");
+            Main.mouseItem = new Item();
+        }
+        finally
+        {
+            actor.adjTile[station] = previousAdjacency;
+            (NPC.downedGolemBoss, NPC.downedMoonlord) = vanillaProgress;
         }
     }
 
