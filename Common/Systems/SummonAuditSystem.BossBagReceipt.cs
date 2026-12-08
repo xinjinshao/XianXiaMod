@@ -10,8 +10,10 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using Terraria.Utilities;
+using XianXia.Common.Players;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -196,6 +198,9 @@ public partial class SummonAuditSystem
                             int tablet = mod.Find<ModItem>("SilentTabletDecoration").Type;
                             check(Main.item.Take(Main.maxItems).Where(item => item.active && item.type == tablet).Sum(item => item.stack) == 1,
                                 $"native For the Worthy Core bag grants exactly one tablet beside its route material: {gameMode}/{peer}/{full}");
+                            var earned = Main.item.Take(Main.maxItems).Single(item => item.active && item.type == reward);
+                            var choice = (DownedBossSystem.EndgameRoute)(1 + (peer + (full ? 1 : 0)));
+                            AuditSpecialCoreRewardRoute(check, receiver, earned, choice);
                         }
                         check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == monument),
                             $"native bag opening does not duplicate the direct master monument: {name}/{gameMode}/{peer}/{full}");
@@ -214,5 +219,51 @@ public partial class SummonAuditSystem
         }
         check(Main.player.Take(peerCount).SequenceEqual(players) && Main.item.SequenceEqual(drops) && ReferenceEquals(Netplay.Connection,connection),
             "native bag receipt restores players complete item pool and connection");
+    }
+
+    private static void AuditSpecialCoreRewardRoute(Action<bool, string> check, Player actor, Item earned,
+        DownedBossSystem.EndgameRoute choice)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        var unchosen = new TagCompound();
+        world.SaveWorldData(unchosen);
+        unchosen["chosenRoute"] = 0;
+        int x = Main.maxTilesX / 2, y = 30;
+        Tile tile = Main.tile[x, y];
+        var original = AuditTileSnapshot.Capture(tile);
+        try
+        {
+            world.LoadWorldData(unchosen);
+            tile.HasTile = true;
+            tile.TileType = (ushort)ModContent.TileType<DaoSeveringAltarTile>();
+            actor.Center = new Vector2(x * 16 + 8, y * 16 + 8);
+            actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
+            int material = earned.type;
+            Item remainder = actor.GetItem(actor.whoAmI, earned.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == material && !item.IsAir);
+            check(remainder.IsAir && slot >= 0 && actor.inventory[slot].stack == 1,
+                $"native {choice} confirmation uses the one material earned by opening the Core bag");
+            earned.active = false;
+            actor.selectedItem = slot;
+            EndgameRouteTransactions.Handle(actor, slot, material, (byte)choice);
+            check(DownedBossSystem.ChosenRoute == choice && actor.inventory[slot].IsAir,
+                $"native special-world {choice} confirmation spends exactly the earned material");
+            var committed = new TagCompound();
+            world.SaveWorldData(committed);
+            world.LoadWorldData(committed);
+            actor.inventory[slot] = new Item(material);
+            actor.GetModPlayer<InscriptionPlayer>().Initialize();
+            EndgameRouteTransactions.Handle(actor, slot, material, (byte)((int)choice % 3 + 1));
+            check(DownedBossSystem.ChosenRoute == choice && actor.inventory[slot].stack == 1,
+                $"native saved special-world {choice} route rejects another funded selection");
+            actor.inventory[slot].TurnToAir();
+        }
+        finally
+        {
+            original.Restore(tile);
+            world.LoadWorldData(saved);
+        }
     }
 }
