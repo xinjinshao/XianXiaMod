@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
@@ -320,6 +321,8 @@ public partial class SummonAuditSystem
                         check(enemy.ModNPC.CanHitPlayer(actor, ref cooldownSlot) && cooldownSlot == -1,
                             "native ordinary hit check resumes after the wall is removed: " + enemy.ModNPC.Name);
                     }
+                    if (enemy.ModNPC is FurnaceAshGolem)
+                        AuditFurnaceGolemContact(check, enemy);
                 }
                 finally
                 {
@@ -1021,6 +1024,56 @@ public partial class SummonAuditSystem
             enemy.active = false;
             actor.Center = previousCenter;
             actor.velocity = previousVelocity;
+        }
+    }
+
+    private static void AuditFurnaceGolemContact(Action<bool, string> check, NPC golem)
+    {
+        var collide = typeof(Player).GetMethod("Update_NPCCollision", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        check(collide != null, "native furnace contact audit can call the engine NPC collision frame");
+        Player previous = Main.player[0];
+        Player observer = Main.player[1];
+        var context = (Main.netMode, Main.myPlayer, Netplay.Connection);
+        var hitText = Main.combatText;
+        int oldTarget = golem.target;
+        NPC[] otherNpcs = Main.npc.Where(npc => npc.active && npc != golem).ToArray();
+        try
+        {
+            foreach (NPC npc in otherNpcs) npc.active = false;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            golem.target = observer.whoAmI;
+            Main.myPlayer = 0;
+            Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
+            foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
+            {
+                Main.netMode = mode;
+                var victim = new Player { whoAmI = 0, active = true, statLife = 500, statLifeMax = 500, statLifeMax2 = 500 };
+                Main.player[0] = victim;
+                victim.Center = golem.Center + new Vector2(48, 0);
+                collide.Invoke(victim, null);
+                check(victim.statLife == 500 && !victim.HasBuff(BuffID.OnFire3),
+                    $"native furnace golem applies no contact damage or burn beyond its hitbox in mode {mode}");
+                victim.Center = golem.Center;
+                collide.Invoke(victim, null);
+                int burn = victim.FindBuffIndex(BuffID.OnFire3);
+                check(victim.statLife < 500 && burn >= 0
+                    && victim.buffTime[burn] == ExpectedLocalBuffDuration(BuffID.OnFire3, 180)
+                    && !observer.HasBuff(BuffID.OnFire3),
+                    $"native furnace golem collision burns the hit player for the effective three-second duration in mode {mode}");
+                victim.ClearBuff(BuffID.OnFire3);
+                int lifeAfterContact = victim.statLife;
+                collide.Invoke(victim, null);
+                check(victim.statLife == lifeAfterContact && !victim.HasBuff(BuffID.OnFire3),
+                    $"native contact invulnerability prevents another furnace golem burn in mode {mode}");
+            }
+        }
+        finally
+        {
+            golem.target = oldTarget;
+            foreach (NPC npc in otherNpcs) npc.active = true;
+            Main.player[0] = previous;
+            Main.combatText = hitText;
+            (Main.netMode, Main.myPlayer, Netplay.Connection) = context;
         }
     }
 
