@@ -22,21 +22,27 @@ public partial class SummonAuditSystem
     {
         const string inspector = "broken_heaven_inspector";
         var summon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
-        Item reloadedSummon = AuditCraftInspectorSummon(check, completed.Player, summon.Type);
+        int summonSlot = AuditCraftInspectorSummon(check, completed.Player, summon.Type);
         Item furnace = AuditCraftHeavenFireFurnace(check, completed.Player);
-        Player player = ReloadCultivationAuditPlayer(completed);
+        check(completed.Player.inventory[9].IsAir, "native Spirit Severing fixture has space for the crafted furnace");
+        completed.Player.inventory[9] = furnace;
+        Player player = ReloadEarnedCultivationFiles(check, completed, "SpiritSevering");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         bool moonLord = NPC.downedMoonlord;
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
             && state.TribulationSession == 0 && !state.CanRetryTribulation(),
-            "native earned Spirit Severing completion and spirit capacity survive compressed character reload");
+            "native earned Spirit Severing completion and spirit capacity survive reloading character files");
+        int rubbing = ModContent.ItemType<HeavenTabletRubbing>();
+        check(player.inventory[summonSlot].type == summon.Type && player.inventory[summonSlot].stack == 1
+            && player.inventory[9].type == furnace.type && player.inventory[9].stack == 1
+            && player.inventory.All(item => item.IsAir || item.type != rubbing),
+            "native Spirit Severing files preserve the crafted Inspector summon and furnace without restoring the spent rubbing");
 
         try
         {
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native earned Spirit Severing reconnect initializes authority");
-            player.inventory[9] = furnace;
             int moonbone = ModContent.ItemType<Moonbone>();
             DownedBossSystem.DownedBosses.Remove(inspector);
             int moonboneSlot = AuditPreInspectorMoonbone(check, player, moonbone);
@@ -57,8 +63,6 @@ public partial class SummonAuditSystem
 
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             check(player.InModBiome<FallenHeavenPalaceBiome>(), "native reloaded Spirit Severing can reuse the artificial Fallen Heaven Palace site");
-            int summonSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
-            player.inventory[summonSlot] = reloadedSummon;
             player.selectedItem = summonSlot;
             BossSummonTransactions.HandleRequest(player, summonSlot, summon.Type);
             NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
@@ -124,7 +128,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static Item AuditCraftInspectorSummon(Action<bool, string> check, Player player, int summon)
+    private static int AuditCraftInspectorSummon(Action<bool, string> check, Player player, int summon)
     {
         int mode = Main.netMode, local = Main.myPlayer;
         int fragment = ModContent.ItemType<HeavenDaoFragment>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
@@ -149,11 +153,9 @@ public partial class SummonAuditSystem
             int slot = CraftProgressionAuditItem(check, player, summon);
             check(Count(rubbing) == 0 && Count(stone) == 0,
                 "native distinct Inspector summon consumes the real rubbing and thirty-four stones");
-            Item loaded = ItemIO.Load(ItemIO.Save(player.inventory[slot]));
-            player.inventory[slot].TurnToAir();
-            check(loaded.type == summon && loaded.stack == 1,
-                "native crafted Inspector summon retains its own identity through item serialization");
-            return loaded;
+            check(player.inventory[slot].type == summon && player.inventory[slot].stack == 1,
+                "native crafting stores one distinct Inspector summon in the character inventory");
+            return slot;
         }
         finally
         {
