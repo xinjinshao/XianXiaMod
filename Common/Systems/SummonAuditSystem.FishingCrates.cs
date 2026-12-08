@@ -16,6 +16,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Fishing;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Guides;
@@ -518,6 +519,24 @@ public partial class SummonAuditSystem
                 $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
             int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
             check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
+            int summon = crate switch
+            {
+                StarAbyssFishingCrate => ModContent.ItemType<SummonStarAbyssMembrane>(),
+                HeavenFishingCrate => ModContent.ItemType<SummonHeavenTabletRubbing>(),
+                _ => 0
+            };
+            string materialName = Lang.GetItemNameValue(crate.BiomeMaterialType);
+            string crateName = Lang.GetItemNameValue(crateType);
+            var guidance = ModContent.GetInstance<SectLedger>();
+            string carryHint = guidance.GetLocalization("Guidance.SummonMaterialCarriedCrate").Format(materialName, crateName);
+            string catchHint = guidance.GetLocalization("Guidance.SummonMaterialCrate").Format(
+                materialName, crateName, ModContent.GetInstance<TBiome>().DisplayName.Value);
+            if (summon != 0)
+            {
+                string landed = SectLedger.RecipeGuidance(summon, actor);
+                check(landed.Contains(carryHint) && !landed.Contains(catchHint),
+                    $"native {crate.Name} catch switches its summon guidance from fishing to opening");
+            }
             if (starterGear)
             {
                 var ledger = ModContent.GetInstance<SectLedger>();
@@ -542,6 +561,12 @@ public partial class SummonAuditSystem
                 SetTier(crate.ProgressionTier - 1);
                 check(carried.type == crateType && carried.stack == 1 && !ItemLoader.CanRightClick(carried),
                     $"native caught {crate.Name} retains its identity and stays locked one world tier below its opening requirement");
+                if (summon != 0)
+                {
+                    string locked = SectLedger.RecipeGuidance(summon, actor);
+                    check(!locked.Contains(carryHint) && !locked.Contains(catchHint),
+                        $"native {crate.Name} summon guidance does not advise opening during the locked phase");
+                }
                 RightClickCrateSlot();
                 check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && Main.mouseItem.type == crateType
                     && Main.mouseItem.stack == 1 && Rewards().Length == 0,
@@ -576,6 +601,18 @@ public partial class SummonAuditSystem
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
             if (crateType == ModContent.ItemType<SpiritVeinFishingCrate>())
                 AuditFishedTalisman(check, actor, rewards, x + 4, y + 6);
+            if (summon != 0)
+            {
+                string opened = SectLedger.RecipeGuidance(summon, actor);
+                check(!opened.Contains(carryHint) && opened.Contains(catchHint),
+                    $"native {crate.Name} guidance still needs the material while it lies on the ground");
+                Item reward = rewards.Single(item => item.type == crate.BiomeMaterialType);
+                check(actor.GetItem(actor.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    $"native {crate.Name} component is picked up from actual opening rewards");
+                string pickedUp = SectLedger.RecipeGuidance(summon, actor);
+                check(!pickedUp.Contains(carryHint) && !pickedUp.Contains(catchHint) && pickedUp.Contains(materialName + " 1/1"),
+                    $"native {crate.Name} reward fulfills the registered summon component requirement");
+            }
             foreach (Item reward in rewards)
                 reward.active = false;
         }
