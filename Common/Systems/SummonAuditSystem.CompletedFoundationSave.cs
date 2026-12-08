@@ -1,10 +1,12 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.IO;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
@@ -30,7 +32,7 @@ public partial class SummonAuditSystem
         Player original = Main.player[owner];
         bool originalHardmode = Main.hardMode, originallyDowned = DownedBossSystem.DownedBosses.Contains(abyssalWomb);
         var expected = originalState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
-        Player reloaded = ReloadCultivationAuditPlayer(originalState, includeInventory: true);
+        Player reloaded = ReloadFoundationPlayerFiles(check, originalState.Player);
         var state = reloaded.GetModPlayer<XianXiaPlayer>();
         check(state.CaptureSnapshot() == expected && state.TribulationSession == 0 && !state.CanRetryTribulation()
             && state.maxSpiritualEnergy == originalState.maxSpiritualEnergy,
@@ -104,25 +106,45 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source, bool includeInventory = false)
+    private static Player ReloadFoundationPlayerFiles(Action<bool, string> check, Player original)
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia", "FoundationCharacter");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "Foundation-" + Guid.NewGuid().ToString("N") + ".plr");
+        var data = new PlayerFileData(path, false)
+        {
+            Player = original,
+            Metadata = FileMetadata.FromCurrentSettings(FileType.Player)
+        };
+        string companion = Path.ChangeExtension(path, ".tplr");
+        // Use the engine serializers without the client-only save orchestration.
+        Type playerIO = typeof(Mod).Assembly.GetType("Terraria.ModLoader.IO.PlayerIO", throwOnError: true)!;
+        var saveModData = playerIO.GetMethod("SaveData", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
+        File.WriteAllBytes(path, Player.SavePlayerFile_Vanilla(data));
+        TagIO.ToFile((TagCompound)saveModData.Invoke(null, new object[] { original }), companion);
+        check(new FileInfo(path).Length > 0 && new FileInfo(companion).Length > 0,
+            $"native foundation save writes both nonempty character files: {Path.GetFileName(path)}");
+        var loaded = Player.LoadPlayer(path, false);
+        check(loaded?.Player != null && loaded.customDataFail == null,
+            "native foundation character file and mod companion load without errors");
+        var player = loaded.Player;
+        player.whoAmI = original.whoAmI;
+        player.active = true;
+        player.selectedItem = 0;
+        player.Center = original.Center;
+        return player;
+    }
+
+    private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source)
     {
         var payload = new TagCompound();
         source.SaveData(payload);
-        if (includeInventory)
-            payload["auditInventory"] = source.Player.inventory.Select(ItemIO.Save).ToList();
         using var file = new MemoryStream();
         TagIO.ToStream(payload, file, true);
         file.Position = 0;
         var player = new Player { whoAmI = source.Player.whoAmI, active = true, selectedItem = 0, statLife = 100 };
         player.Center = source.Player.Center;
-        var saved = TagIO.FromStream(file, true);
-        player.GetModPlayer<XianXiaPlayer>().LoadData(saved);
-        if (includeInventory)
-        {
-            var inventory = saved.GetList<TagCompound>("auditInventory");
-            for (int slot = 0; slot < player.inventory.Length; slot++)
-                player.inventory[slot] = ItemIO.Load(inventory[slot]);
-        }
+        player.GetModPlayer<XianXiaPlayer>().LoadData(TagIO.FromStream(file, true));
         return player;
     }
 
