@@ -1,14 +1,17 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.ObjectData;
 using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Armor;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -83,15 +86,9 @@ public partial class SummonAuditSystem
                 "native core recipe consumes exact ingredients and delivers a quality-graded pill that survives item serialization");
             int pillSlot = Array.IndexOf(actor.inventory, craftedPill);
             int condensation = ModContent.ItemType<QiCondensingPill>();
-            int furnace = ModContent.TileType<EarthClayFurnaceTile>();
             actor.inventory[EmptySlot()] = new Item(root, QiCondensingPill.GreenwoodRootCost);
-            check(AvailableRecipe(condensation, stone) == null,
-                "native earned stones and roots cannot craft the condensation pill away from the clay furnace");
-            actor.adjTile[furnace] = true;
-            var condensationRecipe = AvailableRecipe(condensation, stone);
-            check(condensationRecipe != null, "native actual first-wyrm stones unlock condensation crafting at the clay furnace");
             int condensationStones = Count(stone);
-            Main.CraftItem(condensationRecipe!);
+            CraftCondensationAtPlacedFurnace(check, actor);
             Item earnedCondensation = CollectOutput();
             int condensationSlot = Array.IndexOf(actor.inventory, earnedCondensation);
             check(earnedCondensation.type == condensation && earnedCondensation.stack == 1
@@ -115,6 +112,76 @@ public partial class SummonAuditSystem
         {
             Main.netMode = oldMode;
             Main.myPlayer = oldLocal;
+        }
+    }
+
+    private static void CraftCondensationAtPlacedFurnace(Action<bool, string> check, Player actor)
+    {
+        int furnace = ModContent.TileType<EarthClayFurnaceTile>();
+        int furnaceItem = ModContent.ItemType<EarthClayFurnace>();
+        int pill = ModContent.ItemType<QiCondensingPill>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == pill);
+        TileObjectData data = TileObjectData.GetTileData(furnace, 0);
+        int x = Main.maxTilesX / 2, y = 55;
+        int left = x - data.Origin.X, top = y - data.Origin.Y;
+        var tiles = new AuditTileSnapshot[data.Width + 4, data.Height + 4];
+        for (int dx = 0; dx < tiles.GetLength(0); dx++)
+        for (int dy = 0; dy < tiles.GetLength(1); dy++)
+            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[left + dx - 2, top + dy - 2]);
+        Vector2 originalCenter = actor.Center;
+        var originalAdjacency = (bool[])actor.adjTile.Clone();
+
+        bool Available()
+        {
+            Recipe.FindRecipes();
+            return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+        }
+
+        void Place()
+        {
+            int slot = Array.FindIndex(actor.inventory, item => item.type == furnaceItem && item.stack == 1);
+            check(slot >= 0, "native starter carries a clay furnace before placement");
+            WorldGen.PlaceObject(x, y, actor.inventory[slot].createTile);
+            actor.AdjTiles();
+            check(actor.adjTile[furnace]
+                && Enumerable.Range(0, data.Width).All(dx => Enumerable.Range(0, data.Height).All(dy =>
+                    Main.tile[left + dx, top + dy].HasTile && Main.tile[left + dx, top + dy].TileType == furnace)),
+                "native clay furnace placement creates the complete footprint and enables adjacency");
+            actor.inventory[slot].TurnToAir();
+        }
+
+        try
+        {
+            int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+            actor.inventory[slot] = CraftArenaStationItem(check, actor, furnaceItem);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx - 2, top + dy - 2].ClearEverything();
+            for (int dx = 0; dx < data.Width; dx++)
+            {
+                Tile support = Main.tile[left + dx, top + data.Height];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            actor.Center = new Vector2(x * 16 + 8, y * 16 - 32);
+            actor.AdjTiles();
+            check(!Available(), "native earned stones and roots cannot craft condensation before placing the furnace");
+            Place();
+            check(Available(), "native placed clay furnace enables condensation crafting with the earned stones");
+            AuditPlacedItemRecovery(check, actor, x, y, furnaceItem);
+            actor.AdjTiles();
+            check(!actor.adjTile[furnace] && !Available(), "native furnace removal revokes condensation crafting");
+            Place();
+            check(Available(), "native placing the recovered furnace restores condensation crafting");
+            Main.CraftItem(recipe);
+        }
+        finally
+        {
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                tiles[dx, dy].Restore(Main.tile[left + dx - 2, top + dy - 2]);
+            actor.Center = originalCenter;
+            originalAdjacency.CopyTo(actor.adjTile, 0);
         }
     }
 
