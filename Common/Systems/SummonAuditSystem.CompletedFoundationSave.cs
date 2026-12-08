@@ -128,12 +128,64 @@ public partial class SummonAuditSystem
         check(loaded?.Player != null && loaded.customDataFail == null,
             "native foundation character file and mod companion load without errors");
         AuditStandalonePlayerFile(check, path, original);
+        AuditLegacyFoundationPlayerFile(check, path, original.GetModPlayer<XianXiaPlayer>());
         var player = loaded.Player;
         player.whoAmI = original.whoAmI;
         player.active = true;
         player.selectedItem = 0;
         player.Center = original.Center;
         return player;
+    }
+
+    private static void AuditLegacyFoundationPlayerFile(Action<bool, string> check, string pairedPath, XianXiaPlayer original)
+    {
+        // These are the fields written by XianXiaPlayer before the saveVersion tag was added.
+        string[] legacyFields = { "spiritualEnergy", "spiritPressure", "tribulationTimer", "tribulationIntensity",
+            "tribulationStage", "tribulationComprehension", "tribulationKind", "tribulationAttempts",
+            "clearedTribulationStages", "discoveredSpiritualEnergy", "cultivationStage" };
+        foreach (bool finished in new[] { true, false })
+        {
+            string legacyPath = Path.Combine(Path.GetDirectoryName(pairedPath),
+                Path.GetFileNameWithoutExtension(pairedPath) + (finished ? "-legacy-cleared.plr" : "-legacy-active.plr"));
+            File.Copy(pairedPath, legacyPath);
+            var modFile = TagIO.FromFile(Path.ChangeExtension(pairedPath, ".tplr"));
+            var entry = modFile.GetList<TagCompound>("modData")
+                .Single(tag => tag.GetString("mod") == original.Mod.Name && tag.GetString("name") == original.Name);
+            var current = entry.GetCompound("data");
+            var legacy = new TagCompound();
+            foreach (string key in legacyFields)
+                legacy[key] = current[key];
+            if (!finished)
+            {
+                legacy["clearedTribulationStages"] = Array.Empty<int>().ToList();
+                legacy["tribulationComprehension"] = 0;
+                legacy["tribulationTimer"] = 120;
+                legacy["tribulationStage"] = (int)CultivationStage.Foundation;
+                legacy["tribulationKind"] = (int)XianXiaPlayer.TribulationKind.Minor;
+                legacy["tribulationIntensity"] = 2;
+            }
+            entry["data"] = legacy;
+            TagIO.ToFile(modFile, Path.ChangeExtension(legacyPath, ".tplr"));
+            var loaded = Player.LoadPlayer(legacyPath, false);
+            check(loaded?.Player != null && loaded.customDataFail == null,
+                $"native loader accepts unversioned Foundation character data: finished={finished}");
+            var state = loaded.Player.GetModPlayer<XianXiaPlayer>();
+            var snapshot = state.CaptureSnapshot();
+            int baseEnergy = XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.Foundation);
+            check(state.cultivationStage == CultivationStage.Foundation && state.discoveredSpiritualEnergy
+                && state.maxSpiritualEnergy == baseEnergy + (finished ? 5 : 0)
+                && state.spiritualEnergy == Math.Min(original.spiritualEnergy, state.maxSpiritualEnergy)
+                && snapshot.ClearedStages == (finished ? 1 << (int)CultivationStage.Foundation : 0)
+                && state.tribulationComprehension == (finished ? 1 : 0)
+                && state.tribulationTimer == (finished ? 0 : 120)
+                && state.tribulationKind == (finished ? XianXiaPlayer.TribulationKind.None : XianXiaPlayer.TribulationKind.Minor),
+                $"native unversioned save reconstructs Foundation capacity, completed stages and trial timer: finished={finished}");
+            var currentFormat = new TagCompound();
+            state.SaveData(currentFormat);
+            check(currentFormat.GetInt("saveVersion") == 3 && currentFormat.GetInt("tribulationTimer") == (finished ? 0 : 120)
+                && !currentFormat.ContainsKey("tribulationSession"),
+                "native migrated character saves the current format without persisting a runtime trial identifier");
+        }
     }
 
     private static void AuditStandalonePlayerFile(Action<bool, string> check, string pairedPath, Player original)
