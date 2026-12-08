@@ -108,6 +108,16 @@ public partial class SummonAuditSystem
                     $"native furnished room satisfies housing for {npc.Name}");
 
             AuditTownHousingAssignment(check, residents.Select(resident => resident.Npc).ToArray(), center, floor);
+
+            foreach (var (npc, stage, item, _) in residents)
+            {
+                cultivation.cultivationStage = stage;
+                if (item != ItemID.None && stage == CultivationStage.None)
+                    player.inventory[0].SetDefaults(item);
+                check(npc.CanTownNPCSpawn(0), $"native town spawn fixture qualifies {npc.Name}");
+                AuditTownHousingSpawn(check, npc, center, floor);
+                player.inventory[0].TurnToAir();
+            }
         }
         finally
         {
@@ -120,6 +130,50 @@ public partial class SummonAuditSystem
             for (int x = 0; x < width + 2; x++)
                 for (int y = 0; y < height + 2; y++)
                     tiles[x, y].Restore(Main.tile[left + x - 1, top + y - 1]);
+        }
+    }
+
+    private static void AuditTownHousingSpawn(Action<bool, string> check, ModNPC template, int center, int floor)
+    {
+        int previousPriority = WorldGen.prioritizedTownNPCType;
+        bool previousCanSpawn = WorldGen.canSpawn;
+        bool[] savedQueue = (bool[])Main.townNPCCanSpawn.Clone();
+        NPC[] saved = (NPC[])Main.npc.Clone();
+        try
+        {
+            // Isolate existing townsfolk and protect slots that NewNPC might reuse.
+            for (int index = 0; index < Main.maxNPCs; index++)
+                if (!Main.npc[index].active || Main.npc[index].townNPC)
+                    Main.npc[index] = new NPC();
+
+            WorldGen.prioritizedTownNPCType = NPCID.None;
+            Array.Clear(Main.townNPCCanSpawn);
+            NPCLoader.CanTownNPCSpawn(0);
+            check(Main.townNPCCanSpawn[template.Type], $"native tModLoader queues eligible resident {template.Name}");
+            // Restrict the fixture to one candidate so earlier-stage residents cannot take the room.
+            Array.Clear(Main.townNPCCanSpawn, 0, template.Type);
+            Array.Clear(Main.townNPCCanSpawn, template.Type + 1, Main.townNPCCanSpawn.Length - template.Type - 1);
+            WorldGen.prioritizedTownNPCType = template.Type;
+            var result = WorldGen.SpawnTownNPC(center, floor - 2);
+            NPC resident = Main.npc.FirstOrDefault(npc => npc.active && npc.type == template.Type
+                && !ReferenceEquals(npc, saved[npc.whoAmI]));
+            check(resident != null && resident.townNPC && resident.friendly && !resident.homeless,
+                $"native prioritized town spawn creates and houses {template.Name}: {result}");
+            check(Math.Abs(resident.homeTileX - center) < 7 && resident.homeTileY <= floor && resident.homeTileY > floor - 7,
+                $"native prioritized town spawn anchors {template.Name} inside the fixture");
+            NPCLoader.CanTownNPCSpawn(1);
+            check(!Main.townNPCCanSpawn[template.Type],
+                $"native tModLoader does not queue another copy of the housed {template.Name}");
+        }
+        finally
+        {
+            for (int index = 0; index < Main.maxNPCs; index++)
+                if (!ReferenceEquals(Main.npc[index], saved[index]) && Main.npc[index].active && !Main.npc[index].homeless)
+                    WorldGen.kickOut(index);
+            saved.CopyTo(Main.npc, 0);
+            savedQueue.CopyTo(Main.townNPCCanSpawn, 0);
+            WorldGen.canSpawn = previousCanSpawn;
+            WorldGen.prioritizedTownNPCType = previousPriority;
         }
     }
 
