@@ -17,6 +17,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class CelestialPuppet : ModNPC
 
 {
+    private Player windupTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -87,7 +89,13 @@ public partial class CelestialPuppet : ModNPC
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
+            windupTarget = null;
             return;
+        }
+        if (!ReferenceEquals(windupTarget, target))
+        {
+            windupTarget = target;
+            NPC.localAI[0] = 0f;
         }
         if (++NPC.localAI[0] < 130f) return;
         NPC.localAI[0] = 0f;

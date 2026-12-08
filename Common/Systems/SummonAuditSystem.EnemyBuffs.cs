@@ -506,6 +506,29 @@ public partial class SummonAuditSystem
                 Projectile[] puppetBolts = NewBolts();
                 check(puppetBolts.Length == 1 && puppetBolts[0].hostile && puppetBolts[0].velocity.X > 0,
                     "native puppet rotation fires only the hostile aimed bolt from the jumping move");
+                enemy.velocity = Vector2.Zero;
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                int targetSlot = enemy.target;
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(120, 0);
+                Player original = Main.player[targetSlot];
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 1 && enemy.localAI[1] == 0 && enemy.velocity == Vector2.Zero,
+                        "native replacement in the same player slot cannot inherit a prepared puppet dash");
+                    for (int frame = 0; frame < windup - 2; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && enemy.velocity == Vector2.Zero,
+                        "native puppet waits the full windup for the replacement in the same slot");
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == 1 && enemy.velocity == new Vector2(-7, 0) && NewBolts().Length == 1,
+                        "native puppet preserves the attack phase and dashes toward the replacement");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = original;
+                }
                 return;
             }
             if (enemy.ModNPC is HerbGardenVineSpirit)

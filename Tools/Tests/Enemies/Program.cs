@@ -33,6 +33,20 @@ Check(enemy.NPC.localAI[0] == 129 && enemy.NPC.localAI[1] == 2 && Projectile.Spa
 Tick(1);
 Check(enemy.NPC.localAI[1] == 0 && enemy.NPC.velocity.X == -10 && Projectile.Spawns == 2,
     "The preserved aimed charge executes on frame 130 and wraps the rotation.");
+Tick(130);
+Tick(129);
+Main.player[0].dead = false;
+Main.player[1].dead = true;
+var previousPuppetVelocity = enemy.NPC.velocity;
+Tick(1);
+Check(enemy.NPC.target == 0 && enemy.NPC.localAI[0] == 1 && enemy.NPC.localAI[1] == 1
+    && enemy.NPC.velocity.X == previousPuppetVelocity.X && enemy.NPC.velocity.Y == previousPuppetVelocity.Y
+    && Projectile.Spawns == 2, "A living replacement target does not inherit a ready puppet attack.");
+Tick(128);
+Check(Projectile.Spawns == 2 && enemy.NPC.localAI[0] == 129, "Puppet waits the full windup for its replacement target.");
+Tick(1);
+Check(Projectile.Spawns == 3 && enemy.NPC.localAI[1] == 2, "The replacement windup preserves the jumping shot phase.");
+Main.player[1].dead = false;
 Console.WriteLine($"Actual CelestialPuppet PostAI regression passed: {checks} assertions; mocked native movement/network boundary.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;var npc=new NPC{target=-1};
