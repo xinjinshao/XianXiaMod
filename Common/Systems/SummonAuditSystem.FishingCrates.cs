@@ -700,7 +700,7 @@ public partial class SummonAuditSystem
         var state = actor.GetModPlayer<XianXiaPlayer>();
         int previousMode = Main.netMode;
         int previousDifficulty = Main.GameMode;
-        bool previousDay = Main.dayTime;
+        bool previousDay = Main.dayTime, previousMoonLord = NPC.downedMoonlord;
         string prerequisite = star ? "black_furnace_iron_golem" : "formless_sword_soul";
         string bossId = star ? "abyssal_star_womb" : "heaven_tablet_guardian";
         var worldProgress = ModContent.GetInstance<DownedBossSystem>();
@@ -787,9 +787,10 @@ public partial class SummonAuditSystem
                 LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
                 Main.netMode = NetmodeID.SinglePlayer;
                 actor.ItemCheck();
-                check(actor.inventory[followupSlot].IsAir && Main.npc.Count(npc =>
-                    npc.active && npc.type == inspectorType && !existing.Contains(npc)) == 1,
+                var inspectors = Main.npc.Where(npc => npc.active && npc.type == inspectorType && !existing.Contains(npc)).ToArray();
+                check(actor.inventory[followupSlot].IsAir && inspectors.Length == 1,
                     "native guardian victory enables the actually crafted inspector summon and consumes it once");
+                AuditFishedInspectorBreakthrough(check, actor, inspectors.Single(), followupSlot);
             }
         }
         finally
@@ -804,7 +805,45 @@ public partial class SummonAuditSystem
             Main.netMode = previousMode;
             Main.GameMode = previousDifficulty;
             Main.dayTime = previousDay;
+            NPC.downedMoonlord = previousMoonLord;
         }
+    }
+
+    private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector, int slot)
+    {
+        const string inspectorId = "broken_heaven_inspector";
+        DownedBossSystem.DownedBosses.Remove(inspectorId);
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.LoadData(new TagCompound
+        {
+            ["cultivationStage"] = (int)CultivationStage.SpiritSevering,
+            ["clearedTribulationStages"] = new List<int> { (int)CultivationStage.SpiritSevering }
+        });
+        NPC.downedMoonlord = true;
+        actor.inventory[slot] = new Item(ModContent.ItemType<Moonbone>());
+        check(state.GetBreakthroughFailure(CultivationStage.Tribulation) == "BreakthroughRequiresTrial",
+            "native post-Moon Lord character still needs the actually summoned Inspector defeat");
+
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        inspector.life = 1;
+        Main.netMode = NetmodeID.Server;
+        actor.ApplyDamageToNPC(inspector, 100, 0f, 1, false, DamageClass.Generic);
+        Main.netMode = NetmodeID.SinglePlayer;
+        check(!inspector.active && DownedBossSystem.DownedBosses.Contains(inspectorId)
+            && state.GetBreakthroughFailure(CultivationStage.Tribulation).Length == 0,
+            "native Inspector defeat unlocks the Tribulation breakthrough");
+        int decreeType = ModContent.ItemType<Content.Items.HandGenerated.ImperialDecreeItem>();
+        var decrees = Main.item.Where(item => item.active && item.type == decreeType && !existingItems.Contains(item)).ToArray();
+        check(decrees.Length == 1 && decrees[0].stack == 1
+            && actor.GetItem(actor.whoAmI, decrees[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+            "native Inspector defeat drops one decree that this character can collect");
+        actor.itemAnimation = actor.itemTime = 0;
+        actor.controlUseItem = actor.releaseUseItem = true;
+        actor.ItemCheck();
+        check(actor.inventory[slot].IsAir && state.cultivationStage == CultivationStage.Tribulation
+            && state.TribulationSession > 0 && state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering
+            && actor.inventory.Count(item => item.type == decreeType && item.stack == 1) == 1,
+            "native Moonbone use after the Inspector defeat starts the trial while preserving the collected decree");
     }
 
     private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
