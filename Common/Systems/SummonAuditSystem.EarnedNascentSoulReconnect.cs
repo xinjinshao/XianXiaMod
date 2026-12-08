@@ -189,11 +189,12 @@ public partial class SummonAuditSystem
             .FirstOrDefault(candidate => candidate.createItem.type == type);
         check(recipe != null, $"native progression recipe {type} is available with its earned materials and station");
         Main.CraftItem(recipe!);
-        int slot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
+        int slot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+        check(slot >= 0, $"native progression recipe {type} has space in the character inventory after consuming ingredients");
         Main.mouseLeft = Main.mouseLeftRelease = true;
         ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
         check(player.inventory[slot].type == type && player.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
-            $"native progression recipe {type} delivers one crafted item to the hotbar");
+            $"native progression recipe {type} delivers one crafted item to inventory slot {slot}");
         return slot;
     }
 }

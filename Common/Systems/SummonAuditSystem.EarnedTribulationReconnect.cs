@@ -29,12 +29,15 @@ public partial class SummonAuditSystem
         IReadOnlyDictionary<int, TagCompound> carriedRouteIngredients = null)
     {
         const string immortal = "moonbone_immortal", core = "old_heaven_dao_core";
-        Player player = ReloadCultivationAuditPlayer(completed);
+        Player player = ReloadEarnedCultivationFiles(check, completed, "Tribulation");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
             && state.TribulationSession == 0 && !state.CanRetryTribulation(),
-            "native earned Tribulation completion and earlier rewards survive compressed character reload");
+            "native earned Tribulation completion and earlier rewards survive reloading character files");
+        int spentSummon = ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>();
+        check(player.inventory.All(item => item.IsAir || item.type != spentSummon),
+            "native Tribulation character files do not restore the consumed Inspector summon");
 
         const int width = 20, height = 10;
         int x = Main.spawnTileX - 24, y = Main.spawnTileY + 4;
@@ -60,11 +63,8 @@ public partial class SummonAuditSystem
             check(state.TryInitializeNetwork(expected), "native earned Tribulation reconnect initializes authority");
             int moonbone = ModContent.ItemType<Moonbone>();
             Item carried = completed.Player.inventory.Single(item => item.type == moonbone && !item.IsAir);
-            player.inventory[2] = ItemIO.Load(ItemIO.Save(carried));
-            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 20,
-                "native unspent enemy moonbone survives inventory item serialization");
-            Item furnace = completed.Player.inventory[9];
-            player.inventory[9] = ItemIO.Load(ItemIO.Save(furnace));
+            check(player.inventory.Single(item => item.type == moonbone && !item.IsAir).stack == carried.stack && carried.stack >= 20,
+                "native unspent enemy moonbone survives reloading the character files");
             check(player.inventory[9].type == ModContent.ItemType<HeavenFireFurnace>() && player.inventory[9].stack == 1,
                 "native earned Heaven Fire Furnace is available after the Tribulation reconnect");
             ushort vein = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
@@ -96,9 +96,8 @@ public partial class SummonAuditSystem
             check(player.InModBiome<MoonboneAbyssBiome>(), "native reloaded Tribulation realm qualifies in the artificial Moonbone Abyss");
             var coreSummon = ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
             int coreSlot = CraftMoonboneSummon(check, player, coreSummon.Type, 40);
-            check(coreSlot == 0, "native first crafted Core summon reaches the slot used for rejection checks");
-            AuditCoreSummonRejections(check, player, coreSummon);
-            check(player.inventory[0].stack == 1 && !NPC.AnyNPCs(coreSummon.BossType)
+            AuditCoreSummonRejections(check, player, coreSummon, coreSlot);
+            check(player.inventory[coreSlot].stack == 1 && !NPC.AnyNPCs(coreSummon.BossType)
                 && state.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
                 "native core summon is preserved before the Moonbone Immortal and Dao Severing remains gated");
 
@@ -336,7 +335,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditCoreSummonRejections(Action<bool, string> check, Player player, CultivationBossSummonItem summon)
+    private static void AuditCoreSummonRejections(Action<bool, string> check, Player player, CultivationBossSummonItem summon, int slot)
     {
         const string prefix = "Mods.XianXia.Progression.", immortal = "moonbone_immortal";
         var state = player.GetModPlayer<XianXiaPlayer>();
@@ -354,7 +353,7 @@ public partial class SummonAuditSystem
         try
         {
             Netplay.Clients[player.whoAmI] = new RemoteClient { Id = player.whoAmI, Socket = socket, State = 10, IsActive = true };
-            player.selectedItem = 0;
+            player.selectedItem = slot;
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
@@ -414,11 +413,11 @@ public partial class SummonAuditSystem
                 Main.netMode = NetmodeID.MultiplayerClient;
                 Main.myPlayer = player.whoAmI;
                 var lines = new List<TooltipLine>();
-                player.inventory[0].ModItem.ModifyTooltips(lines);
+                player.inventory[slot].ModItem.ModifyTooltips(lines);
                 var previews = lines.Where(line => line.Name == "BossSummonEligibility").ToArray();
                 check(expected == null ? previews.Length == 0 : previews.Length == 1 && previews[0].Text == expected,
                     "native core item hover matches the summon refusal or hides it when eligible");
-                check(state.CaptureSnapshot() == before && player.inventory[0].type == summon.Type && player.inventory[0].stack == 1
+                check(state.CaptureSnapshot() == before && player.inventory[slot].type == summon.Type && player.inventory[slot].stack == 1
                     && !NPC.AnyNPCs(summon.BossType) && socket.Sent.Count == sent && state.SummonFailureSink == null,
                     "native core item hover leaves the character, inventory, NPCs and server reply state untouched");
             }
@@ -436,13 +435,13 @@ public partial class SummonAuditSystem
             using var payload = new MemoryStream();
             using var writer = new BinaryWriter(payload);
             writer.Write((byte)6);
-            writer.Write((byte)0);
+            writer.Write((byte)slot);
             writer.Write(summon.Type);
             payload.Position = 0;
             using var reader = new BinaryReader(payload);
             summon.Mod.HandlePacket(reader, player.whoAmI);
             var replies = socket.Sent.Where(packet => packet.Length > messageOffset && packet[messageOffset] == 7).ToArray();
-            check(replies.Length == 1 && player.inventory[0].type == summon.Type && player.inventory[0].stack == 1
+            check(replies.Length == 1 && player.inventory[slot].type == summon.Type && player.inventory[slot].stack == 1
                 && !NPC.AnyNPCs(summon.BossType) && state.SummonFailureSink == null,
                 "native rejected core request preserves the item and sends one reply: " + reason);
             if (replies.Length != 1) return;
