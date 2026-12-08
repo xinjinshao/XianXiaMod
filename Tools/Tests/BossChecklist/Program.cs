@@ -34,6 +34,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
  string baseNames = File.ReadAllText(Path.Combine(repo,"Localization",lang+".hjson"));
  string generatedNames = File.ReadAllText(Path.Combine(repo,"Localization/generated",lang+".hjson"));
  const string npcReference = @"\{\$Mods\.XianXia\.NPCs\.(\w+)\.DisplayName\}";
+ const string realmReference = @"\{\$Mods\.XianXia\.CultivationStatus\.Realms\.(\w+)\}";
+ using var status = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "Localization/cultivation-status", lang + ".hjson")));
+ var realms = status.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms");
  string NpcName(string npc)
  {
   var match = npc == "SpiritVeinWyrm"
@@ -46,8 +49,13 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
  {
   string key = "Mods.XianXia.BossChecklistIntegration." + entry.Name;
   if (entry.Value.ValueKind == JsonValueKind.String) Language.Values[key] = entry.Value.GetString();
-  else Language.Values[key + ".SpawnInfo"] = Regex.Replace(entry.Value.GetProperty("SpawnInfo").GetString(),
-   npcReference, match => NpcName(match.Groups[1].Value));
+  else
+  {
+   string spawn = Regex.Replace(entry.Value.GetProperty("SpawnInfo").GetString(),
+    npcReference, match => NpcName(match.Groups[1].Value));
+   Language.Values[key + ".SpawnInfo"] = Regex.Replace(spawn, realmReference,
+    match => realms.GetProperty(match.Groups[1].Value).GetString());
+  }
  }
  ModLoader.Checklist=new Mod();system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==12,"All twelve actual registrations accepted");
  for(int i=0;i<12;i++) {
@@ -149,16 +157,23 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   recipe.requiredTile.Add(Terraria.ID.TileID.DemonAltar);
   Check(!spawnInfo().Value.Contains("[i/s"), "A multi-station recipe does not display an incomplete station list");
   Terraria.Recipe.numRecipes = 0;
+  string rawHint = texts.GetProperty(entry.Boss).GetProperty("SpawnInfo").GetString();
+  var realmReferences = Regex.Matches(rawHint, realmReference);
   if (entry.Boss != "SpiritVeinWyrm")
   {
    var requirement = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?""([a-z_]+)""\)");
    string npc = expected.Single(boss => boss.Id == requirement.Groups[1].Value).Boss;
-   var references = Regex.Matches(texts.GetProperty(entry.Boss).GetProperty("SpawnInfo").GetString(), npcReference);
+   var references = Regex.Matches(rawHint, npcReference);
    Check(requirement.Success && references.Count == 1 && references[0].Groups[1].Value == npc && text.Value.Contains(NpcName(npc)),
     "Bilingual spawn hint names the actual prerequisite using the same name as the summon rejection");
+   var requiredRealm = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?CultivationStage\.(\w+)");
+   Check(requiredRealm.Success && realmReferences.Count == 1 && realmReferences[0].Groups[1].Value == requiredRealm.Groups[1].Value
+    && text.Value.Contains(realms.GetProperty(requiredRealm.Groups[1].Value).GetString()),
+    "Bilingual spawn hint uses the exact realm from the summon gate");
   }
   if (entry.Boss == "SpiritVeinWyrm")
   {
+   Check(realmReferences.Count == 0, "Unrestricted first summon has no realm requirement reference");
    Check(new[] { "SpiritVeinFishingCrate", "SpiritVeinBiomeBlock", "LowGradeSpiritCore", "SpiritVeinWyrmBag" }
     .All(item => text.Value.Contains("[i:XianXia/" + item + "]")),
     "First boss entry links renewable incense sources and the optional breakthrough reward");

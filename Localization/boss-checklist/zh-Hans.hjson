@@ -10,37 +10,37 @@
           "SpawnInfo": "可在任意地点及时间使用[i:XianXia/SpiritVeinIncense]，无境界限制。在浅层灵脉击败敌怪或钓取[i:XianXia/SpiritVeinFishingCrate]可获得制香材料。没有天然灵脉时，可以制作并放置[i:XianXia/SpiritVeinBiomeBlock]建造人工灵脉。经典模式下首领直接掉落[i:XianXia/LowGradeSpiritCore]，专家和大师模式从[i:XianXia/SpiritVeinWyrmBag]获得。灵核可用于筑基丹替代配方。{0}"
         },
         "GardenWarden": {
-          "SpawnInfo": "使用[i:XianXia/SummonGardenBrokenKey]。在青木药园。需启灵境并击败{$Mods.XianXia.NPCs.SpiritVeinWyrm.DisplayName}。可用[i:XianXia/GreenwoodBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonGardenBrokenKey]。在青木药园。需{$Mods.XianXia.CultivationStatus.Realms.QiAwakening}境并击败{$Mods.XianXia.NPCs.SpiritVeinWyrm.DisplayName}。可用[i:XianXia/GreenwoodBiomeBlock]建造人工生态。{0}"
         },
         "BlackFurnaceIronGolem": {
-          "SpawnInfo": "使用[i:XianXia/SummonOldFurnaceEmber]。在沉炉矿脉。需启灵境并击败{$Mods.XianXia.NPCs.SpiritVeinWyrm.DisplayName}。可用[i:XianXia/FurnaceBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonOldFurnaceEmber]。在沉炉矿脉。需{$Mods.XianXia.CultivationStatus.Realms.QiAwakening}境并击败{$Mods.XianXia.NPCs.SpiritVeinWyrm.DisplayName}。可用[i:XianXia/FurnaceBiomeBlock]建造人工生态。{0}"
         },
         "TribulationCloudAvatar": {
-          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJade]。在雷泽云层。需凝气境并击败{$Mods.XianXia.NPCs.GardenWarden.DisplayName}，无困难模式限制。可用[i:XianXia/ThunderBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJade]。在雷泽云层。需{$Mods.XianXia.CultivationStatus.Realms.QiCondensation}境并击败{$Mods.XianXia.NPCs.GardenWarden.DisplayName}，无困难模式限制。可用[i:XianXia/ThunderBiomeBlock]建造人工生态。{0}"
         },
         "ThunderMarshJiao": {
-          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJadeThunderMarshJiao]。在雷泽云层。需筑基境、困难模式并击败{$Mods.XianXia.NPCs.TribulationCloudAvatar.DisplayName}。可用[i:XianXia/ThunderBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonThunderCallingJadeThunderMarshJiao]。在雷泽云层。需{$Mods.XianXia.CultivationStatus.Realms.Foundation}境、困难模式并击败{$Mods.XianXia.NPCs.TribulationCloudAvatar.DisplayName}。可用[i:XianXia/ThunderBiomeBlock]建造人工生态。{0}"
         },
         "AbyssalStarWomb": {
-          "SpawnInfo": "使用[i:XianXia/SummonStarAbyssMembrane]。夜晚在星渊裂隙。需筑基境、困难模式并击败{$Mods.XianXia.NPCs.BlackFurnaceIronGolem.DisplayName}。可用[i:XianXia/StarAbyssBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonStarAbyssMembrane]。夜晚在星渊裂隙。需{$Mods.XianXia.CultivationStatus.Realms.Foundation}境、困难模式并击败{$Mods.XianXia.NPCs.BlackFurnaceIronGolem.DisplayName}。可用[i:XianXia/StarAbyssBiomeBlock]建造人工生态。{0}"
         },
         "FormlessSwordSoul": {
-          "SpawnInfo": "使用[i:XianXia/SummonSectTrialToken]。在万宗遗址。需金丹境、困难模式、世纪之花并击败{$Mods.XianXia.NPCs.ThunderMarshJiao.DisplayName}。可用[i:XianXia/SectRuinBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonSectTrialToken]。在万宗遗址。需{$Mods.XianXia.CultivationStatus.Realms.GoldenCore}境、困难模式、世纪之花并击败{$Mods.XianXia.NPCs.ThunderMarshJiao.DisplayName}。可用[i:XianXia/SectRuinBiomeBlock]建造人工生态。{0}"
         },
         "GreenwoodMedicineKingEcho": {
-          "SpawnInfo": "使用[i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho]。在青木药园。需金丹境、困难模式，并先击败世纪之花和{$Mods.XianXia.NPCs.GardenWarden.DisplayName}。可用[i:XianXia/GreenwoodBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho]。在青木药园。需{$Mods.XianXia.CultivationStatus.Realms.GoldenCore}境、困难模式，并先击败世纪之花和{$Mods.XianXia.NPCs.GardenWarden.DisplayName}。可用[i:XianXia/GreenwoodBiomeBlock]建造人工生态。{0}"
         },
         "HeavenTabletGuardian": {
-          "SpawnInfo": "使用[i:XianXia/SummonHeavenTabletRubbing]。在坠天宫阙。需元婴境、困难模式、世纪之花、石巨人并击败{$Mods.XianXia.NPCs.FormlessSwordSoul.DisplayName}。可用[i:XianXia/FallenHeavenBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonHeavenTabletRubbing]。在坠天宫阙。需{$Mods.XianXia.CultivationStatus.Realms.NascentSoul}境、困难模式、世纪之花、石巨人并击败{$Mods.XianXia.NPCs.FormlessSwordSoul.DisplayName}。可用[i:XianXia/FallenHeavenBiomeBlock]建造人工生态。{0}"
         },
         "BrokenHeavenInspector": {
-          "SpawnInfo": "使用[i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector]。在坠天宫阙。需元婴境、困难模式、世纪之花、石巨人并击败{$Mods.XianXia.NPCs.HeavenTabletGuardian.DisplayName}。可用[i:XianXia/FallenHeavenBiomeBlock]建造人工生态。{0}"
+          "SpawnInfo": "使用[i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector]。在坠天宫阙。需{$Mods.XianXia.CultivationStatus.Realms.NascentSoul}境、困难模式、世纪之花、石巨人并击败{$Mods.XianXia.NPCs.HeavenTabletGuardian.DisplayName}。可用[i:XianXia/FallenHeavenBiomeBlock]建造人工生态。{0}"
         },
         "MoonboneImmortal": {
-          "SpawnInfo": "使用[i:XianXia/SummonMoonboneRitualTalisman]。夜晚在月骨深渊。需渡劫境、困难模式、世纪之花、石巨人、月亮领主并击败{$Mods.XianXia.NPCs.BrokenHeavenInspector.DisplayName}。{0}可用[i:XianXia/MoonboneBiomeBlock]建造人工生态。"
+          "SpawnInfo": "使用[i:XianXia/SummonMoonboneRitualTalisman]。夜晚在月骨深渊。需{$Mods.XianXia.CultivationStatus.Realms.Tribulation}境、困难模式、世纪之花、石巨人、月亮领主并击败{$Mods.XianXia.NPCs.BrokenHeavenInspector.DisplayName}。{0}可用[i:XianXia/MoonboneBiomeBlock]建造人工生态。"
         },
         "OldHeavenDaoCore": {
-          "SpawnInfo": "夜晚在月骨深渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]。需渡劫境、困难模式，并先击败世纪之花、石巨人、月亮领主和{$Mods.XianXia.NPCs.MoonboneImmortal.DisplayName}。{0}[i:XianXia/DaoSeveringDust]和[i:XianXia/RouteMaterial]在经典模式由核心直接掉落，专家和大师模式从[i:XianXia/OldHeavenDaoCoreBag]获得。使用斩道尘并渡过突破天劫。在[i:XianXia/DaoSeveringAltar]附近使用路线材料可预览路线，确认后永久生效。可用[i:XianXia/MoonboneBiomeBlock]建造人工生态。"
+          "SpawnInfo": "夜晚在月骨深渊使用[i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore]。需{$Mods.XianXia.CultivationStatus.Realms.Tribulation}境、困难模式，并先击败世纪之花、石巨人、月亮领主和{$Mods.XianXia.NPCs.MoonboneImmortal.DisplayName}。{0}[i:XianXia/DaoSeveringDust]和[i:XianXia/RouteMaterial]在经典模式由核心直接掉落，专家和大师模式从[i:XianXia/OldHeavenDaoCoreBag]获得。使用斩道尘并渡过突破天劫。在[i:XianXia/DaoSeveringAltar]附近使用路线材料可预览路线，确认后永久生效。可用[i:XianXia/MoonboneBiomeBlock]建造人工生态。"
         }
       }
     }
