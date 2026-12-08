@@ -359,6 +359,7 @@ public partial class SummonAuditSystem
         bool previousMouseLeft = Main.mouseLeft, previousMouseLeftRelease = Main.mouseLeftRelease;
         int previousSelectedItem = actor.selectedItem;
         int[] previousRecipes = (int[])Main.availableRecipe.Clone();
+        bool[] previousAdjacency = (bool[])actor.adjTile.Clone();
         Vector2 previousCenter = actor.Center;
         var crate = ModContent.GetInstance<TCrate>();
         int crateType = crate.Type;
@@ -612,6 +613,37 @@ public partial class SummonAuditSystem
                 string pickedUp = SectLedger.RecipeGuidance(summon, actor);
                 check(!pickedUp.Contains(carryHint) && !pickedUp.Contains(catchHint) && pickedUp.Contains(materialName + " 1/1"),
                     $"native {crate.Name} reward fulfills the registered summon component requirement");
+
+                int stone = ModContent.ItemType<LowGradeSpiritStone>();
+                Item stoneReward = rewards.Single(item => item.type == stone);
+                check(actor.GetItem(actor.whoAmI, stoneReward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    $"native {crate.Name} spirit stones enter the angler's inventory");
+                var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == summon);
+                int cost = recipe.requiredItem.Single(item => item.type == stone).stack;
+                int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+                int stonesBefore = Count(stone);
+                int componentBefore = Count(crate.BiomeMaterialType);
+                int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
+                actor.inventory[reserveSlot] = new Item(stone, cost - stonesBefore - 1);
+                int altarX = x + 7, altarY = y + 2;
+                for (int dx = -2; dx <= 2; dx++)
+                {
+                    Main.tile[altarX + dx, altarY - 1].ClearEverything();
+                    Main.tile[altarX + dx, altarY].ClearEverything();
+                    Tile ground = Main.tile[altarX + dx, altarY + 1];
+                    ground.ClearEverything();
+                    ground.HasTile = true;
+                    ground.TileType = TileID.Stone;
+                }
+                WorldGen.PlaceObject(altarX, altarY, TileID.DemonAltar);
+                actor.AdjTiles();
+                Recipe.FindRecipes();
+                check(actor.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+                    $"native {crate.Name} summon recipe stays unavailable with one spirit stone missing at the altar");
+                actor.inventory[reserveSlot].stack++;
+                CraftProgressionAuditItem(check, actor, summon);
+                check(Count(crate.BiomeMaterialType) == componentBefore - 1 && Count(stone) == 0,
+                    $"native {crate.Name} summon craft consumes one fished component and the exact spirit stone cost");
             }
             foreach (Item reward in rewards)
                 reward.active = false;
@@ -644,6 +676,7 @@ public partial class SummonAuditSystem
             actor.selectedItem = previousSelectedItem;
             Main.stackSplit = previousStackSplit;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
+            previousAdjacency.CopyTo(actor.adjTile, 0);
             Main.numAvailableRecipes = previousRecipeCount;
             Main.focusRecipe = previousFocusRecipe;
             actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
