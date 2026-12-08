@@ -21,7 +21,6 @@ using XianXia.Content.Items.Stations;
 using XianXia.Content.NPCs.Town;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.NPCs.Enemies;
-using XianXia.Content.Tiles.Stations;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -34,7 +33,6 @@ public partial class SummonAuditSystem
         int core = ModContent.ItemType<LowGradeSpiritCore>(), scale = ModContent.ItemType<SpiritVeinScale>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
         int root = ModContent.ItemType<GreenwoodRoot>(), slag = ModContent.ItemType<FurnaceSlagIron>();
-        int cauldron = ModContent.TileType<AlchemyCauldronTile>();
         int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
         int EmptySlot() => Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
         Recipe AvailableRecipe(int product, int material)
@@ -77,7 +75,9 @@ public partial class SummonAuditSystem
             int condensation = ModContent.ItemType<QiCondensingPill>();
             BuyCondensationRoots(check, actor);
             int condensationStones = Count(stone);
-            CraftCondensationAtPlacedFurnace(check, actor);
+            Recipe condensationRecipe = Main.recipe.Take(Recipe.numRecipes)
+                .Single(entry => !entry.Disabled && entry.createItem.type == condensation);
+            CraftPillAtPlacedStation(check, actor, condensationRecipe, ModContent.ItemType<EarthClayFurnace>());
             Item earnedCondensation = CollectOutput();
             int condensationSlot = Array.IndexOf(actor.inventory, earnedCondensation);
             check(earnedCondensation.type == condensation && earnedCondensation.stack == 1
@@ -103,14 +103,9 @@ public partial class SummonAuditSystem
             int pill = ModContent.ItemType<FoundationPill>();
             int rootsBefore = Count(root), foundationStones = Count(stone), slagBefore = Count(slag);
             check(rootsBefore is >= 24 and <= 44, "native foundation crafter carries roots earned from the garden warden");
-            check(AvailableRecipe(pill, core) == null, "native core recipe is unavailable without an alchemy cauldron");
-            actor.adjTile[cauldron] = true;
-            Main.mouseItem = new Item(ItemID.DirtBlock);
-            check(AvailableRecipe(pill, core) == null, "native core recipe rejects a nonempty crafting cursor");
-            Main.mouseItem = new Item();
-            var pillRecipe = AvailableRecipe(pill, core);
-            check(pillRecipe != null, "native cauldron lists the alternate foundation pill with the actual wyrm core");
-            Main.CraftItem(pillRecipe!);
+            Recipe foundationRecipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+                && entry.createItem.type == pill && entry.requiredItem.Any(item => item.type == core));
+            CraftPillAtPlacedStation(check, actor, foundationRecipe, ModContent.ItemType<AlchemyCauldron>());
             Item craftedPill = CollectOutput();
             var quality = craftedPill.GetGlobalItem<PillQualitySystem>();
             Item restoredPill = ItemIO.Load(ItemIO.Save(craftedPill));
@@ -277,13 +272,11 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void CraftCondensationAtPlacedFurnace(Action<bool, string> check, Player actor)
+    private static void CraftPillAtPlacedStation(Action<bool, string> check, Player actor, Recipe recipe, int stationItem)
     {
-        int furnace = ModContent.TileType<EarthClayFurnaceTile>();
-        int furnaceItem = ModContent.ItemType<EarthClayFurnace>();
-        int pill = ModContent.ItemType<QiCondensingPill>();
-        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == pill);
-        TileObjectData data = TileObjectData.GetTileData(furnace, 0);
+        int station = recipe.requiredTile.Single();
+        string name = Lang.GetItemNameValue(stationItem);
+        TileObjectData data = TileObjectData.GetTileData(station, 0);
         int x = Main.maxTilesX / 2, y = 55;
         int left = x - data.Origin.X, top = y - data.Origin.Y;
         var tiles = new AuditTileSnapshot[data.Width + 4, data.Height + 4];
@@ -301,21 +294,21 @@ public partial class SummonAuditSystem
 
         void Place()
         {
-            int slot = Array.FindIndex(actor.inventory, item => item.type == furnaceItem && item.stack == 1);
-            check(slot >= 0, "native starter carries a clay furnace before placement");
+            int slot = Array.FindIndex(actor.inventory, item => item.type == stationItem && item.stack == 1);
+            check(slot >= 0, $"native starter carries {name} before placement");
             WorldGen.PlaceObject(x, y, actor.inventory[slot].createTile);
             actor.AdjTiles();
-            check(actor.adjTile[furnace]
+            check(actor.adjTile[station]
                 && Enumerable.Range(0, data.Width).All(dx => Enumerable.Range(0, data.Height).All(dy =>
-                    Main.tile[left + dx, top + dy].HasTile && Main.tile[left + dx, top + dy].TileType == furnace)),
-                "native clay furnace placement creates the complete footprint and enables adjacency");
+                    Main.tile[left + dx, top + dy].HasTile && Main.tile[left + dx, top + dy].TileType == station)),
+                $"native {name} placement creates the complete footprint and enables adjacency");
             actor.inventory[slot].TurnToAir();
         }
 
         try
         {
             int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
-            actor.inventory[slot] = CraftArenaStationItem(check, actor, furnaceItem);
+            actor.inventory[slot] = CraftArenaStationItem(check, actor, stationItem);
             for (int dx = 0; dx < tiles.GetLength(0); dx++)
             for (int dy = 0; dy < tiles.GetLength(1); dy++)
                 Main.tile[left + dx - 2, top + dy - 2].ClearEverything();
@@ -327,14 +320,17 @@ public partial class SummonAuditSystem
             }
             actor.Center = new Vector2(x * 16 + 8, y * 16 - 32);
             actor.AdjTiles();
-            check(!Available(), "native earned stones and roots cannot craft condensation before placing the furnace");
+            check(!Available(), $"native earned ingredients cannot craft {recipe.createItem.Name} before placing {name}");
             Place();
-            check(Available(), "native placed clay furnace enables condensation crafting with the earned stones");
-            AuditPlacedItemRecovery(check, actor, x, y, furnaceItem);
+            Main.mouseItem = new Item(ItemID.DirtBlock);
+            check(!Available(), $"native {recipe.createItem.Name} rejects a nonempty crafting cursor at the placed station");
+            Main.mouseItem = new Item();
+            check(Available(), $"native placed {name} enables crafting {recipe.createItem.Name} with earned materials");
+            AuditPlacedItemRecovery(check, actor, x, y, stationItem);
             actor.AdjTiles();
-            check(!actor.adjTile[furnace] && !Available(), "native furnace removal revokes condensation crafting");
+            check(!actor.adjTile[station] && !Available(), $"native {name} removal revokes {recipe.createItem.Name} crafting");
             Place();
-            check(Available(), "native placing the recovered furnace restores condensation crafting");
+            check(Available(), $"native placing the recovered {name} restores {recipe.createItem.Name} crafting");
             Main.CraftItem(recipe);
         }
         finally
