@@ -361,9 +361,13 @@ public class SectLedger : ModItem
         string materialName = Lang.GetItemNameValue(material);
         string guidance = "\n";
         if (player == null || CarriedCount(player, material, 1) == 0)
-            guidance += Guidance("RouteMaterialSource").Format(materialName,
+        {
+            string specificSource = player == null ? "" : RouteMaterialSourceHint(player).TrimStart('\n');
+            string source = specificSource.Length > 0 ? specificSource : Guidance("RouteMaterialSource").Format(materialName,
                 Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()),
-                Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>())) + " ";
+                Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()));
+            guidance += source + " ";
+        }
         guidance += Guidance("ChooseRoute").Format(materialName, altarName);
         if (player != null && EndgameRouteTransactions.NearAltar(player))
             return guidance;

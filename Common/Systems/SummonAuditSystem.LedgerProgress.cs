@@ -645,7 +645,7 @@ public partial class SummonAuditSystem
                         && result.LastIndexOf(reputation,StringComparison.Ordinal) == 0
                         && result.Contains(ledger.GetLocalization("Guidance." + branch.Item2).Value)
                         && result.Contains(SectLedger.RouteReadiness(actor))
-                        && result.Contains(SectLedger.RouteGuidance(DownedBossSystem.ChosenRoute))
+                        && result.Contains(SectLedger.RouteGuidance(DownedBossSystem.ChosenRoute, actor))
                         && !result.Contains("{0}"), "native ledger displays reputation once and retains terminal objective in each culture");
                 }
             }
@@ -1184,14 +1184,33 @@ public partial class SummonAuditSystem
             check(RouteHintReadiness() == ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
                 "native route guide tooltip names the missing material");
             string guideWithoutMaterial = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
-            string materialSource = ledger.GetLocalization("Guidance.RouteMaterialSource").Format(name,
-                Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()),
-                Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()));
+            int coreBagType = ModContent.ItemType<OldHeavenDaoCoreBag>();
+            string boss = Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>());
+            string bag = Lang.GetItemNameValue(coreBagType);
+            const string sourcePrefix = "Mods.XianXia.ClassPaths.BossMaterial";
+            string materialSource = Main.expertMode ? Language.GetTextValue(sourcePrefix + "Bag", name, bag, boss)
+                : Language.GetTextValue(sourcePrefix + "Direct", name, boss);
             check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(materialSource, StringComparison.Ordinal),
-                "native route guide reading names the registered Classic boss and Expert or Master bag for a missing material");
+                "native route guide reading names the registered material source for the current world");
             check(FrameDetail().StartsWith(RouteHintReadiness(), StringComparison.Ordinal)
                 && FrameDetail().Contains(materialSource, StringComparison.Ordinal) && actor.inventory[0].IsAir,
                 "native frame interaction explains the missing material and its sources without granting an item");
+            int sourceMode = Main.GameMode;
+            Item previousBagSlot = actor.inventory[57];
+            try
+            {
+                Main.GameMode = GameModeID.Expert;
+                actor.inventory[57] = new Item(coreBagType);
+                string carriedBag = Language.GetTextValue(sourcePrefix + "CarriedBag", name, bag);
+                check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(carriedBag, StringComparison.Ordinal)
+                    && FrameDetail().Contains(carriedBag, StringComparison.Ordinal) && actor.inventory[57].stack == 1,
+                    "native route item and frame point to a carried Core bag without opening it");
+            }
+            finally
+            {
+                Main.GameMode = sourceMode;
+                actor.inventory[57] = previousBagSlot;
+            }
             actor.inventory[58] = new Item(material);
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
                 "native route material in the mouse slot still shows acquisition sources");
@@ -1248,7 +1267,7 @@ public partial class SummonAuditSystem
                 transactions.Initialize();
                 Main.netMode = readinessMode;
             }
-            string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
+            string genericGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
             string carriedGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
             string preparation = HeavenDaoRouteHint.CurrentPreparation(actor);
             check(preparation.StartsWith(ready.TrimStart('\n'), StringComparison.Ordinal)
@@ -1258,12 +1277,14 @@ public partial class SummonAuditSystem
             check(guideWithoutMaterial.EndsWith(carriedGuidance.TrimStart('\n'), StringComparison.Ordinal)
                 && guideWithoutMaterial.Length > carriedGuidance.Length
                 && SectLedger.GetNextGuidance(actor).Contains(carriedGuidance)
-                && !SectLedger.GetNextGuidance(actor).Contains(fullGuidance),
+                && !SectLedger.GetNextGuidance(actor).Contains(genericGuidance),
                 "native ledger beside an altar retains preview instructions without repeating material sources or recipes");
             actor.inventory[0].TurnToAir();
             tile.HasTile = false;
             actor.adjTile[furnaceTile] = false;
-            check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == fullGuidance,
+            string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            string stationRecipes = genericGuidance[genericGuidance.IndexOf('\n', 1)..];
+            check(fullGuidance == guideWithoutMaterial + stationRecipes,
                 "native ledger retains both construction recipes away from an altar with an empty bag");
             check(HeavenDaoRouteHint.CurrentPreparation(actor).StartsWith(Language.GetTextValue("Mods.XianXia.Routes.NeedAltar"), StringComparison.Ordinal)
                 && HeavenDaoRouteHint.CurrentPreparation(actor).Contains(fullGuidance, StringComparison.Ordinal),
