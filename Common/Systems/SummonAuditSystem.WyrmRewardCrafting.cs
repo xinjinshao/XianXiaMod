@@ -13,6 +13,7 @@ using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Armor;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
@@ -287,13 +288,16 @@ public partial class SummonAuditSystem
         check(!NPC.AnyNPCs(bossType), "native condensation character starts the cloud avatar summon without a live copy");
         int previousSelection = actor.selectedItem;
         int slot = CraftFoundationSummonJade(check, actor, summonType);
+        int blockSlot = CraftFoundationThunderBlocks(check, actor);
         Vector2 previousCenter = actor.Center;
         var state = actor.GetModPlayer<XianXiaPlayer>();
         var scan = actor.GetModPlayer<ServerBiomePlayer>();
         int previousCooldown = state.BossSummonCooldown;
-        var tiles = new AuditTileSnapshot[ThunderMarshCloudsBiome.RequiredTiles];
-        for (int i = 0; i < tiles.Length; i++)
-            tiles[i] = AuditTileSnapshot.Capture(Main.tile[x + i % width, y + i / width]);
+        int height = ThunderMarshCloudsBiome.RequiredTiles / width;
+        var tiles = new AuditTileSnapshot[width + 4, height + 5];
+        for (int dx = 0; dx < tiles.GetLength(0); dx++)
+        for (int dy = 0; dy < tiles.GetLength(1); dy++)
+            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 2, y + dy - 2]);
         bool gardenWasDefeated = DownedBossSystem.DownedBosses.Remove(garden);
 
         void RequestSummon()
@@ -303,6 +307,15 @@ public partial class SummonAuditSystem
         }
         bool SummonRetained() => actor.inventory[slot].type == summonType && actor.inventory[slot].stack == 1
             && !NPC.AnyNPCs(bossType);
+        void PlaceBlock(int index)
+        {
+            int column = x + index % width, row = y + height - 1 - index / width;
+            WorldGen.PlaceTile(column, row, actor.inventory[blockSlot].createTile, mute: true);
+            check(Main.tile[column, row].HasTile && Main.tile[column, row].TileType == thunder,
+                $"native artificial thunder places crafted block {index + 1}");
+            if (--actor.inventory[blockSlot].stack == 0)
+                actor.inventory[blockSlot].TurnToAir();
+        }
 
         try
         {
@@ -311,13 +324,25 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Add(garden);
             RequestSummon();
             check(SummonRetained(), "native cloud avatar request outside the thunder biome preserves the jade");
-            for (int i = 0; i < tiles.Length; i++)
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[x + dx - 2, y + dy - 2].ClearEverything();
+            for (int dx = 0; dx < width; dx++)
             {
-                Tile tile = Main.tile[x + i % width, y + i / width];
-                tile.ClearEverything();
-                tile.TileType = (ushort)thunder;
-                tile.HasTile = true;
+                Tile support = Main.tile[x + dx, y + height];
+                support.TileType = TileID.Stone;
+                support.HasTile = true;
             }
+            int threshold = ThunderMarshCloudsBiome.RequiredTiles;
+            for (int i = 0; i < threshold - 1; i++)
+                PlaceBlock(i);
+            RequestSummon();
+            check(scan.Count(thunder) == threshold - 1 && SummonRetained(),
+                "native failed summon at one crafted block below the thunder threshold preserves the jade");
+            PlaceBlock(threshold - 1);
+            scan.ResetScan();
+            check(actor.inventory[blockSlot].IsAir && scan.Count(thunder) == threshold,
+                "native final crafted block reaches the artificial thunder threshold");
             DownedBossSystem.DownedBosses.Remove(garden);
             RequestSummon();
             check(SummonRetained(), "native artificial thunder cannot bypass the prerequisite garden boss");
@@ -330,14 +355,55 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            for (int i = 0; i < tiles.Length; i++)
-                tiles[i].Restore(Main.tile[x + i % width, y + i / width]);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                tiles[dx, dy].Restore(Main.tile[x + dx - 2, y + dy - 2]);
             if (!gardenWasDefeated) DownedBossSystem.DownedBosses.Remove(garden);
             actor.Center = previousCenter;
             actor.selectedItem = previousSelection;
             actor.inventory[slot].TurnToAir();
+            actor.inventory[blockSlot].TurnToAir();
             state.BossSummonCooldown = previousCooldown;
             scan.ResetScan();
+        }
+    }
+
+    private static int CraftFoundationThunderBlocks(Action<bool, string> check, Player actor)
+    {
+        int type = ModContent.ItemType<ThunderBiomeBlock>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == type);
+        int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+        check(slot >= 0, "native condensation character has room to craft a batch of thunder blocks");
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            actor.inventory[slot] = new Item(ItemID.Cloud, ThunderMarshCloudsBiome.RequiredTiles);
+            int stone = ModContent.ItemType<LowGradeSpiritStone>();
+            if (!actor.inventory.Any(item => item.type == stone && !item.IsAir))
+                actor.inventory[Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir)] = new Item(stone);
+            int before = actor.inventory.Where(item => item.type == ItemID.Cloud).Sum(item => item.stack);
+            int stonesBefore = actor.inventory.Where(item => item.type == stone).Sum(item => item.stack);
+            Recipe.FindRecipes();
+            check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+                "native workbench lists artificial thunder using clouds and a spirit stone");
+            Main.CraftItem(recipe);
+            int outputSlot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, outputSlot);
+            check(Main.mouseItem.IsAir && actor.inventory[outputSlot].type == type
+                && actor.inventory[outputSlot].stack == ThunderMarshCloudsBiome.RequiredTiles
+                && actor.inventory.Where(item => item.type == ItemID.Cloud).Sum(item => item.stack)
+                    == before - ThunderMarshCloudsBiome.RequiredTiles
+                && actor.inventory.Where(item => item.type == stone).Sum(item => item.stack) == stonesBefore - 1,
+                "native recipe transfers one full thunder biome threshold and consumes exact clouds and one spirit stone");
+            return outputSlot;
+        }
+        finally
+        {
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
         }
     }
 
