@@ -16,7 +16,7 @@ using XianXia.Content.Items.Guides;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
-    private static void AuditBossBagReceipt(Action<bool,string> check, bool currentWyrmOnly = false)
+    private static void AuditBossBagReceipt(Action<bool,string> check, bool currentWorldOnly = false)
     {
         var bosses = new[] {
             ("SpiritVeinWyrm", "spirit_vein_wyrm", "LowGradeSpiritCore", 1, 1),
@@ -54,8 +54,9 @@ public partial class SummonAuditSystem
             Main.showItemText = false; Main.rand = new UnifiedRandom(374);
             var outputs = Enumerable.Range(0, peerCount).Select(_ => new AuditOutputSocket(true)).ToArray();
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < peerCount ? outputs[i] : new AuditOutputSocket(), State = i < peerCount ? 10 : 0, IsActive = i < peerCount };
-            int[] modes = currentWyrmOnly ? [difficulty] : [0, 1, 2];
-            foreach (int gameMode in modes) foreach (var (name, progression, rewardName, minReward, maxReward) in currentWyrmOnly ? bosses.Take(1) : bosses) {
+            int[] modes = currentWorldOnly ? [difficulty] : [0, 1, 2];
+            var encounters = currentWorldOnly ? bosses.Where(boss => boss.Item1 is "SpiritVeinWyrm" or "OldHeavenDaoCore") : bosses;
+            foreach (int gameMode in modes) foreach (var (name, progression, rewardName, minReward, maxReward) in encounters) {
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.GameMode = gameMode; EmptyWorldItems();
                 for (int peer = 0; peer < peerCount; peer++) { Main.player[peer] = new Player { active = true,whoAmI = peer,statLife = 100 }; Main.player[peer].Center = new Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[peer].broadcast = true; }
                 int bag = mod.Find<ModItem>(name + "Bag").Type;
@@ -172,10 +173,10 @@ public partial class SummonAuditSystem
                         int bagSlot = Array.FindIndex(receiver.inventory, item => item.type == bag && item.stack == 1);
                         check(bagSlot >= 0, "native decoded boss bag is available for opening after pickup");
                         if (bagSlot < 0) continue;
-                        if (currentWyrmOnly)
+                        if (currentWorldOnly)
                             check(ClassPathManual.BossMaterialGuidance(receiver, reward) == Language.GetTextValue(
                                 "Mods.XianXia.ClassPaths.BossMaterialCarriedBag", Lang.GetItemNameValue(reward), Lang.GetItemNameValue(bag)),
-                                "native For the Worthy progression guide identifies the bag received from defeating the Wyrm");
+                                $"native For the Worthy progression guide identifies the bag received from defeating {name}");
 
                         // Exercise the inventory hook in isolation after the client decode and pickup.
                         Main.netMode = NetmodeID.SinglePlayer;
@@ -190,6 +191,12 @@ public partial class SummonAuditSystem
                         int rewardCount = Main.item.Take(Main.maxItems).Where(item => item.active && item.type == reward).Sum(item => item.stack);
                         check(rewardCount >= minReward && rewardCount <= maxReward,
                             $"native received bag grants the expected progression reward: {name}/{gameMode}/{peer}/{full}/{rewardCount}");
+                        if (currentWorldOnly && name == "OldHeavenDaoCore")
+                        {
+                            int tablet = mod.Find<ModItem>("SilentTabletDecoration").Type;
+                            check(Main.item.Take(Main.maxItems).Where(item => item.active && item.type == tablet).Sum(item => item.stack) == 1,
+                                $"native For the Worthy Core bag grants exactly one tablet beside its route material: {gameMode}/{peer}/{full}");
+                        }
                         check(!Main.item.Take(Main.maxItems).Any(item => item.active && item.type == monument),
                             $"native bag opening does not duplicate the direct master monument: {name}/{gameMode}/{peer}/{full}");
                     }
