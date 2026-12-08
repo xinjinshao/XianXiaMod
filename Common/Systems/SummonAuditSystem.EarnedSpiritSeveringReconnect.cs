@@ -200,7 +200,7 @@ public partial class SummonAuditSystem
             check(!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector") && enemy.SpawnChance(spawn) > 0f,
                 "native Moon Lord unlocks moonbone-dropping cultivators before the Inspector defeat");
 
-            const int required = 9; // One for the breakthrough and eight for the altar.
+            const int required = 13; // One for the breakthrough, four for the talisman, and eight for the altar.
             for (int attempt = 0; attempt < 64 && collected < required; attempt++)
             {
                 var existing = Main.item.Where(item => item.active).ToHashSet();
@@ -223,7 +223,7 @@ public partial class SummonAuditSystem
             }
             int hotbar = Array.FindIndex(player.inventory, 0, 10, item => item.type == moonbone && item.stack >= required);
             check(collected >= required && hotbar >= 0 && player.inventory[hotbar].stack == collected,
-                "native Moonbone Abyss loot supplies both the breakthrough and the later altar");
+                "native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar");
             return hotbar;
         }
         finally

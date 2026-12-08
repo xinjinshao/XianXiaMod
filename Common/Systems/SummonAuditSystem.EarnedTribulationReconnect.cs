@@ -49,7 +49,7 @@ public partial class SummonAuditSystem
             int moonbone = ModContent.ItemType<Moonbone>();
             Item carried = completed.Player.inventory.Single(item => item.type == moonbone && !item.IsAir);
             player.inventory[2] = ItemIO.Load(ItemIO.Save(carried));
-            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 8,
+            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 12,
                 "native unspent enemy moonbone survives inventory item serialization");
             Item furnace = completed.Player.inventory[9];
             player.inventory[9] = ItemIO.Load(ItemIO.Save(furnace));
@@ -162,9 +162,14 @@ public partial class SummonAuditSystem
             Main.myPlayer = player.whoAmI;
             Main.showItemText = false;
             Main.mouseItem = new Item();
-            int[] slots = Enumerable.Range(10, 40).Where(index => player.inventory[index].IsAir).Take(2).ToArray();
-            player.inventory[slots[0]] = new Item(ModContent.ItemType<MoonboneRitualTalisman>());
-            player.inventory[slots[1]] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 40);
+            int talisman = ModContent.ItemType<MoonboneRitualTalisman>();
+            int moonbone = ModContent.ItemType<Moonbone>();
+            int MoonboneCount() => player.inventory.Where(item => item.type == moonbone).Sum(item => item.stack);
+            int earnedMoonbone = MoonboneCount();
+            int stonesSlot = Enumerable.Range(10, 40).First(index => player.inventory[index].IsAir);
+            player.inventory[stonesSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 43);
+            var talismanRecipe = Main.recipe.Take(Recipe.numRecipes)
+                .Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
             var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == summon);
             for (int dx = 0; dx < savedTiles.GetLength(0); dx++)
                 for (int dy = 0; dy < savedTiles.GetLength(1); dy++)
@@ -178,6 +183,19 @@ public partial class SummonAuditSystem
 
             player.AdjTiles();
             Recipe.FindRecipes();
+            check(!player.adjTile[TileID.WorkBenches] &&
+                !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(talismanRecipe.RecipeIndex),
+                "native Moonbone Ritual Talisman is unavailable without a nearby work bench even with its ingredients");
+            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            player.AdjTiles();
+            check(player.adjTile[TileID.WorkBenches], "native placed work bench supplies the ritual talisman recipe station");
+            CraftProgressionAuditItem(check, player, talisman);
+            check(MoonboneCount() == earnedMoonbone - 4 && player.inventory[stonesSlot].stack == 40,
+                "native ritual talisman spends four earned Moonbone and three spirit stones");
+            WorldGen.KillTile(x, y, noItem: true);
+            WorldGen.KillTile(x + 1, y, noItem: true);
+            player.AdjTiles();
+            Recipe.FindRecipes();
             check(!player.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
                 "native Core rematch summon is unavailable without a nearby altar even with exact materials");
             WorldGen.PlaceObject(x, y, TileID.DemonAltar);
@@ -185,7 +203,7 @@ public partial class SummonAuditSystem
             check(player.adjTile[TileID.DemonAltar] && recipe.HasTile(TileID.DemonAltar),
                 "native placed demon altar supplies the Core rematch recipe station");
             int slot = CraftProgressionAuditItem(check, player, summon);
-            check(player.inventory[slots[0]].IsAir && player.inventory[slots[1]].IsAir,
+            check(player.inventory.All(item => item.type != talisman) && player.inventory[stonesSlot].IsAir,
                 "native Core rematch summons spend one talisman and forty spirit stones");
             return slot;
         }
