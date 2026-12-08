@@ -302,7 +302,8 @@ public class WorldAuditCommand : ModCommand
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Surface = Main.worldSurface, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
             GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
-            WorldDifficulty = Main.GameMode, DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld,
+            WorldDifficulty = Main.GameMode, WorldSeed = Main.ActiveWorldFileData?.SeedText,
+            DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

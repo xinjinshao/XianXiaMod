@@ -262,6 +262,15 @@ class AuditWaitTests(unittest.TestCase):
                 runner.validate_reload(master_report, wrong_report, 2, expected_difficulty=2)
         with self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
             runner.validate_reload(master_report, report, 2, expected_difficulty=2)
+        seeded_report = dict(master_report, WorldSeed="05162020")
+        runner.validate_generated_world(seeded_report, 2, expected_difficulty=2, expected_seed="05162020")
+        runner.validate_reload(seeded_report, dict(seeded_report), 2, expected_seed="05162020")
+        for wrong_seed in ("other seed", "5162020", 5162020, None):
+            substituted = dict(seeded_report, WorldSeed=wrong_seed)
+            with self.subTest(wrong_seed=wrong_seed), self.assertRaisesRegex(RuntimeError, "World seed mismatch"):
+                runner.validate_generated_world(substituted, 2, expected_seed="05162020")
+            with self.subTest(reload_seed=wrong_seed), self.assertRaisesRegex(RuntimeError, "World seed mismatch"):
+                runner.validate_reload(seeded_report, substituted, 2, expected_seed="05162020")
         for field, value in (("Surface", 351), ("ModTiles", 399), ("ModWalls", 81)):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"changed after reload: {field}"):
                 runner.validate_reload(report, dict(report, **{field: value}), 2)
