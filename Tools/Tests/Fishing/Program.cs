@@ -50,6 +50,13 @@ NPC.downedMoonlord=false;Check(Catch(normal)==ModContent.ItemType<HeavenFishingC
 Main.rand.Result=false;Check(Catch(normal)==ItemID.WoodenCrate,"Half-roll failure keeps original crate");Main.rand.Result=true;
 foreach(var attempt in new[]{new FishingAttempt{rare=true},new FishingAttempt{crate=true},new FishingAttempt{crate=true,rare=true,inLava=true},new FishingAttempt{crate=true,rare=true,inHoney=true},new FishingAttempt{crate=true,rare=true,veryrare=true},new FishingAttempt{crate=true,rare=true,legendary=true}}){int calls=Main.rand.Calls;Check(Catch(attempt)==ItemID.WoodenCrate&&Main.rand.Calls==calls,"Excluded catches untouched and do not roll");}
 Check(Catch(normal,-1)==-1&&Catch(normal,0)==0&&Catch(normal,ItemID.WoodenCrate,12)==ItemID.WoodenCrate,"Failed or enemy catches preserved");
+var honeyCrate = new FishingAttempt { crate = true, rare = true, inHoney = true };
+Main.notTheBeesWorld = true;
+Check(Catch(honeyCrate) == ModContent.ItemType<HeavenFishingCrate>(), "Honey world replaces eligible vanilla crates in honey");
+int honeyRolls = Main.rand.Calls;
+Check(Catch(honeyCrate, 50) == 50 && Catch(honeyCrate, ItemID.GoldenCrate) == ItemID.GoldenCrate
+    && Main.rand.Calls == honeyRolls, "Honey world preserves vanilla fish and golden crates without rolling");
+Main.notTheBeesWorld = false;
 foreach (int protectedCatch in new[] { 50, ItemID.GoldenCrate, ItemID.GoldenCrateHard, entries[0].Crate.Type, int.MaxValue })
 {
     int calls = Main.rand.Calls;

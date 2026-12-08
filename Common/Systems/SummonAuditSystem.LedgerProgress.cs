@@ -345,7 +345,8 @@ public partial class SummonAuditSystem
                 var ledger = ModContent.GetInstance<SectLedger>();
                 var incenseReader = new Player { active = true };
                 int veinCrate = ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>();
-                string fishingGel = ledger.GetLocalization("Guidance.SpiritGelFishingSource").Format(
+                string fishingGel = ledger.GetLocalization(Main.notTheBeesWorld
+                    ? "Guidance.SpiritGelHoneyFishingSource" : "Guidance.SpiritGelFishingSource").Format(
                     Lang.GetItemNameValue(veinCrate), ModContent.GetInstance<Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
                 string openGel = ledger.GetLocalization("Guidance.SpiritGelOpenCrate").Format(
                     Lang.GetItemNameValue(veinCrate), Lang.GetItemNameValue(spiritGel));
@@ -686,7 +687,8 @@ public partial class SummonAuditSystem
         string Materials(int stones, int gels) => ledger.GetLocalization("Guidance.TalismanMaterials").Format(
             Lang.GetItemNameValue(stone), stones, QiDrawingTalisman.SpiritStoneCost,
             Lang.GetItemNameValue(gel), gels, QiDrawingTalisman.SpiritGelCost);
-        string fishing = ledger.GetLocalization("Guidance.TalismanFishingSource").Format(
+        string fishing = ledger.GetLocalization(Main.notTheBeesWorld
+            ? "Guidance.TalismanHoneyFishingSource" : "Guidance.TalismanFishingSource").Format(
             Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>()),
             ModContent.GetInstance<global::XianXia.Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
         string empty = SectLedger.GetPreparation(beginner);

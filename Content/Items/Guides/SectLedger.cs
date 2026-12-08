@@ -138,7 +138,7 @@ public class SectLedger : ModItem
         if (CarriedCount(player, crate, 1) > 0)
             return materials + "\n" + Guidance("TalismanOpenCarriedCrate").Format(crateName);
 
-        string fishing = Guidance("TalismanFishingSource").Format(
+        string fishing = Guidance(Main.notTheBeesWorld ? "TalismanHoneyFishingSource" : "TalismanFishingSource").Format(
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
@@ -511,7 +511,7 @@ public class SectLedger : ModItem
                     if (CarriedCount(player, crate, 1) > 0)
                         result += "\n" + Guidance("SpiritGelOpenCrate").Format(Lang.GetItemNameValue(crate), Lang.GetItemNameValue(group.Key));
                     else
-                        result += "\n" + Guidance("SpiritGelFishingSource").Format(
+                        result += "\n" + Guidance(Main.notTheBeesWorld ? "SpiritGelHoneyFishingSource" : "SpiritGelFishingSource").Format(
                             Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
                 }
                 else if (group.Key == ItemID.Cloud)

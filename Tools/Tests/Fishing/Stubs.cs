@@ -6,7 +6,7 @@ public struct AdvancedPopupRequest {}
 public class Player {public bool active=true,dead;public HashSet<Type> Biomes=new();public bool InModBiome(Terraria.ModLoader.ModBiome biome)=>Biomes.Contains(biome.GetType());}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;}
 public class RandomStub {public bool Result=true;public int Calls;public bool NextBool(){Calls++;return Result;}}
-public static class Main {public static bool hardMode;public static RandomStub rand=new();}
+public static class Main {public static bool hardMode,notTheBeesWorld;public static RandomStub rand=new();}
 public class Item {public const int CommonMaxStack=9999;public int ResearchUnlockCount,width,height,maxStack,value,rare;public bool consumable;public static int buyPrice(int silver)=>silver*100;}
 }
 namespace Terraria.ID {public static class ItemID {public const int WoodenCrate=2334,GoldenCrate=2336,GoldenCrateHard=3981,Count=4000;public static class Sets {public static bool[] IsFishingCrate=new bool[5000],IsFishingCrateHardmode=new bool[5000];}}public static class ItemRarityID {public const int Green=2,LightRed=4;}}

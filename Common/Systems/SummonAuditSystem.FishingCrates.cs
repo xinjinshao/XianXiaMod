@@ -197,6 +197,24 @@ public partial class SummonAuditSystem
             foreach (int item in new[] { ItemID.Bass, ItemID.GoldenCrate, ItemID.GoldenCrateHard, modCrate, int.MaxValue })
                 check(Catch(item) == item, "native crate attempt flags cannot replace a non-crate, golden crate or modded catch");
             check(Catch(ItemID.WoodenCrate) == modCrate, "native eligible vanilla crate is replaced on the winning roll without prior excluded rolls consuming RNG");
+            bool honeyWorld = Main.notTheBeesWorld;
+            try
+            {
+                attempt.inHoney = true;
+                Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                Main.notTheBeesWorld = false;
+                check(Catch(ItemID.WoodenCrate) == ItemID.WoodenCrate,
+                    "native ordinary world does not replace a crate attempt in honey");
+                Main.notTheBeesWorld = true;
+                check(Catch(ItemID.Bass) == ItemID.Bass && Catch(ItemID.GoldenCrate) == ItemID.GoldenCrate
+                    && Catch(ItemID.WoodenCrate) == modCrate,
+                    "native hive world only converts the eligible crate caught in honey");
+            }
+            finally
+            {
+                attempt.inHoney = false;
+                Main.notTheBeesWorld = honeyWorld;
+            }
             var importedStarCrate = new Item(starCrate);
             check(!ItemLoader.CanRightClick(importedStarCrate),
                 "native imported Star Abyss crate cannot open in the pre-Hardmode overlap");
