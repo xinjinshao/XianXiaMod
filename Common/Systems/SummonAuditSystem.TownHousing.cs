@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -105,6 +106,8 @@ public partial class SummonAuditSystem
             foreach (var (npc, _, _, _) in residents)
                 check(WorldGen.StartRoomCheck(center, floor - 2) && WorldGen.RoomNeeds(npc.Type),
                     $"native furnished room satisfies housing for {npc.Name}");
+
+            AuditTownHousingAssignment(check, residents.Select(resident => resident.Npc).ToArray(), center, floor);
         }
         finally
         {
@@ -117,6 +120,65 @@ public partial class SummonAuditSystem
             for (int x = 0; x < width + 2; x++)
                 for (int y = 0; y < height + 2; y++)
                     tiles[x, y].Restore(Main.tile[left + x - 1, top + y - 1]);
+        }
+    }
+
+    private static void AuditTownHousingAssignment(Action<bool, string> check, ModNPC[] residents, int center, int floor)
+    {
+        int[] slots = Enumerable.Range(0, Main.maxNPCs).Where(index => !Main.npc[index].active).Take(2).ToArray();
+        check(slots.Length == 2, "native housing assignment has two isolated NPC slots");
+        if (slots.Length != 2)
+            return;
+
+        int residentSlot = slots[0];
+        int rivalSlot = slots[1];
+        NPC savedResident = Main.npc[residentSlot];
+        NPC savedRival = Main.npc[rivalSlot];
+
+        NPC CreateResident(ModNPC template, int slot)
+        {
+            var npc = new NPC();
+            npc.SetDefaults(template.Type);
+            npc.whoAmI = slot;
+            npc.active = true;
+            npc.homeless = true;
+            Main.npc[slot] = npc;
+            return npc;
+        }
+
+        try
+        {
+            for (int index = 0; index < residents.Length; index++)
+            {
+                NPC resident = CreateResident(residents[index], residentSlot);
+                NPC rival = CreateResident(residents[(index + 1) % residents.Length], rivalSlot);
+                WorldGen.moveRoom(center, floor - 2, residentSlot);
+                check(!resident.homeless
+                    && Math.Abs(resident.homeTileX - center) < 7 && resident.homeTileY <= floor
+                    && resident.homeTileY > floor - 7,
+                    $"native housing assignment establishes a room anchor for {resident.ModNPC.Name}: "
+                    + $"homeless={resident.homeless}, home=({resident.homeTileX}, {resident.homeTileY}), floor={floor}");
+                int homeX = resident.homeTileX;
+                int homeY = resident.homeTileY;
+                WorldGen.moveRoom(center, floor - 2, rivalSlot);
+                check(rival.homeless
+                    && !resident.homeless && resident.homeTileX == homeX && resident.homeTileY == homeY,
+                    $"native housing assignment protects {resident.ModNPC.Name} from a second resident");
+                WorldGen.kickOut(residentSlot);
+                check(resident.homeless, $"native housing eviction releases {resident.ModNPC.Name}");
+                WorldGen.moveRoom(center, floor - 2, rivalSlot);
+                check(!rival.homeless,
+                    $"native housing assignment lets {rival.ModNPC.Name} occupy the released room");
+                WorldGen.kickOut(rivalSlot);
+            }
+        }
+        finally
+        {
+            foreach (int slot in slots)
+                if (Main.npc[slot].active && !Main.npc[slot].homeless)
+                    WorldGen.kickOut(slot);
+            Main.npc[residentSlot] = savedResident;
+            Main.npc[rivalSlot] = savedRival;
         }
     }
 }
