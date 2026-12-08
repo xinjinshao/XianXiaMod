@@ -140,6 +140,32 @@ public partial class SummonAuditSystem
             check(actor.HasBuff(BuffID.Poisoned) && actor.buffTime[actor.FindBuffIndex(BuffID.Poisoned)] == 90 && BuffPackets() == 2,
                 "native singleplayer moth retains ninety-frame poison without packets");
             Main.netMode = NetmodeID.Server; actor.Center = larva.Center + new Vector2(20, 0);
+            larva.localAI[0] = larva.localAI[1] = 0;
+            larva.velocity = Vector2.Zero;
+            for (int frame = 0; frame < 89; frame++) larva.ModNPC.PostAI();
+            var newLarvaTarget = new Player { whoAmI = 0, active = true, statLife = 100 };
+            newLarvaTarget.Center = larva.Center - new Vector2(24, 0);
+            try
+            {
+                Main.player[0] = newLarvaTarget;
+                larva.netUpdate = false;
+                larva.ModNPC.PostAI();
+                check(larva.localAI[0] == 0 && larva.localAI[1] == 0 && larva.velocity == Vector2.Zero && larva.netUpdate,
+                    "native larva cancels its prepared leap and synchronizes the warning after slot reuse");
+                for (int frame = 0; frame < 90; frame++) larva.ModNPC.PostAI();
+                check(larva.localAI[1] == 90 && larva.velocity == new Vector2(-8, -4),
+                    "native larva prepares a complete new leap toward the replacement");
+                Main.player[0] = actor;
+                actor.ClearBuff(BuffID.Slow);
+                int priorSlowPackets = BuffPackets();
+                larva.ModNPC.PostAI();
+                check(larva.localAI[1] == 0 && !actor.HasBuff(BuffID.Slow) && BuffPackets() == priorSlowPackets,
+                    "native larva never transfers its in-flight slow window to the next player");
+            }
+            finally
+            {
+                Main.player[0] = actor;
+            }
             larva.target = -1; larva.netUpdate = false;
             check(EnemyTargeting.TryGetLivingTarget(larva, out var healthyTarget) && ReferenceEquals(healthyTarget, actor) && larva.netUpdate,
                 "native ordinary enemy retains healthy-table vanilla target acquisition");
@@ -752,6 +778,33 @@ public partial class SummonAuditSystem
                 && (enemy.ModNPC is ArchivedImmortalSoul ? bolts[0].velocity.Y > 0 : bolts[0].velocity.X > 0)
                 && (!attacksWithDash || System.Math.Abs(enemy.velocity.X - 12f) < 0.001f),
                 "native cleared wall allows exactly one hostile bolt with the expected direction on the firing frame");
+            if (enemy.ModNPC is MoonboneCultivator)
+            {
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                int targetSlot = enemy.target;
+                Player previous = Main.player[targetSlot];
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(160, 0);
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.velocity = Vector2.Zero;
+                    enemy.netUpdate = false;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 0 && enemy.velocity == Vector2.Zero && NewBolts().Length == 1 && enemy.netUpdate,
+                        "native Moonbone Cultivator cancels its warning after same-slot player replacement");
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 1 && enemy.velocity == Vector2.Zero,
+                        "native Moonbone Cultivator rebuilds the full warning before acting");
+                    enemy.ModNPC.PostAI();
+                    check(NewBolts().Length == 2 && NewBolts().Count(bolt => bolt.hostile && bolt.velocity.X < -8f) == 1
+                        && Math.Abs(enemy.velocity.X + 12f) < 0.001f, "native Moonbone Cultivator fires and dashes toward the replacement");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = previous;
+                }
+            }
             if (enemy.ModNPC is StarEclipsedCultivator)
             {
                 for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();

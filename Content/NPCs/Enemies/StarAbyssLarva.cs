@@ -20,6 +20,7 @@ public class StarAbyssLarva : ModNPC
 {
     private const int LeapWindup = 90;
     private const int LeapWarningDuration = 25;
+    private Player leapTarget;
     private int leapWarning;
     public override void SetStaticDefaults()
     {
@@ -89,13 +90,16 @@ public class StarAbyssLarva : ModNPC
             if (leapWarning > 0) leapWarning--;
             return;
         }
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || (leapTarget != null && !ReferenceEquals(leapTarget, target)))
         {
             if (NPC.localAI[1] > 0f) NPC.netUpdate = true;
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            leapTarget = null;
             SetLeapWarning(0);
             return;
         }
+        leapTarget = target;
         float distanceSquared = Vector2.DistanceSquared(target.Center, NPC.Center);
         bool canSeeTarget = distanceSquared < 260f * 260f
             && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);

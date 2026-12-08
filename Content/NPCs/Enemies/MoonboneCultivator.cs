@@ -20,6 +20,7 @@ public class MoonboneCultivator : ModNPC
 {
     private const int AttackInterval = 70;
     private const int WarningDuration = 25;
+    private Player attackTarget;
     private int attackWarning;
 
     public override void SetStaticDefaults()
@@ -92,12 +93,15 @@ public class MoonboneCultivator : ModNPC
             return;
         }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
-            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height)
+            || (attackTarget != null && !ReferenceEquals(attackTarget, target)))
         {
             NPC.localAI[0] = 0f;
+            attackTarget = null;
             SetAttackWarning(0);
             return;
         }
+        attackTarget = target;
         if (++NPC.localAI[0] < AttackInterval)
         {
             int remaining = AttackInterval - (int)NPC.localAI[0];
