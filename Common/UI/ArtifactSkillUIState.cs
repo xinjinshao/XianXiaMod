@@ -4,6 +4,7 @@ using Terraria.GameInput;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent.UI.Elements;
 using Terraria.Localization;
@@ -15,12 +16,15 @@ namespace XianXia.Common.UI;
 
 public class ArtifactSkillUIState : UIState
 {
-    private const int GridHeight = 274, ButtonHeight = 30;
+    private const int HeaderHeight = 28, GridHeight = 246, ButtonHeight = 30;
     private UIPanel panel;
     private UIList viewport;
     private UIElement grid;
     private UIScrollbar scrollbar;
     private ArtifactSkill? previousSelection;
+    private bool dragging;
+    private Vector2 configuredPosition, dragOffset;
+    private Vector2? sessionPosition;
     private UIText status;
     private readonly List<(UITextPanel<string> Button, ArtifactSkill Skill)> skillButtons = new();
     private string Text(string key, params object[] args) => Language.GetTextValue("Mods.XianXia.Skills." + key, args);
@@ -28,11 +32,11 @@ public class ArtifactSkillUIState : UIState
     {
         panel = new UIPanel(); panel.Left.Set(28,0); panel.Top.Set(140,0); panel.Width.Set(300,0); panel.Height.Set(300,0); Append(panel);
         panel.SetPadding(8);
-        viewport = new UIList(); viewport.Width.Set(-20, 1); viewport.Height.Set(0, 1); panel.Append(viewport);
-        scrollbar = new UIScrollbar(); scrollbar.Left.Set(-16, 1); scrollbar.Width.Set(16, 0); scrollbar.Height.Set(0, 1);
+        viewport = new UIList(); viewport.Top.Set(HeaderHeight, 0); viewport.Width.Set(-20, 1); viewport.Height.Set(-HeaderHeight, 1); panel.Append(viewport);
+        scrollbar = new UIScrollbar(); scrollbar.Top.Set(HeaderHeight, 0); scrollbar.Left.Set(-16, 1); scrollbar.Width.Set(16, 0); scrollbar.Height.Set(-HeaderHeight, 1);
         panel.Append(scrollbar); viewport.SetScrollbar(scrollbar);
         grid = new UIElement(); grid.Width.Set(0, 1); grid.Height.Set(GridHeight, 0); viewport.Add(grid);
-        status = new UIText("",0.75f); grid.Append(status);
+        status = new UIText("",0.75f); panel.Append(status);
         AddButton("Sword",0,ArtifactSkill.SwordBurst); AddButton("Array",92,ArtifactSkill.ArrayPulse); AddButton("Ward",184,ArtifactSkill.WardGuard);
         AddButton("Moon",0,ArtifactSkill.MoonCrescent,64);
         AddButton("Wheel",92,ArtifactSkill.WheelFormation,64);
@@ -54,22 +58,70 @@ public class ArtifactSkillUIState : UIState
     private void AddButton(string key,float left,ArtifactSkill skill,float top=28)
     {
         var button = new ResponsiveTextButton(Text(key),0.75f);
-        button.Left.Set(0, left / 276); button.Top.Set(top,0);
+        button.Left.Set(0, left / 276); button.Top.Set(top - HeaderHeight,0);
         button.Width.Set(-4, 1f / 3); button.Height.Set(ButtonHeight,0);
         skillButtons.Add((button, skill));
         button.OnLeftClick += (e, _) => {
-            if (viewport.ContainsPoint(e.MousePosition))
+            if (!dragging && viewport.ContainsPoint(e.MousePosition))
                 ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
         };
         grid.Append(button);
     }
+    internal void ResetPosition()
+    {
+        CancelDrag();
+        sessionPosition = null;
+    }
+
+    internal void CancelDrag() => dragging = false;
+
+    internal Vector2 PreferredPosition(Vector2 configured)
+    {
+        if (configured != configuredPosition)
+        {
+            configuredPosition = configured;
+            ResetPosition();
+        }
+        return sessionPosition ?? configured;
+    }
+
+    internal bool UpdatePositionDrag(Vector2 mouse, Vector2 origin, bool header, bool pressed, bool held, bool shift)
+    {
+        if (!held || !shift)
+        {
+            CancelDrag();
+            return false;
+        }
+        if (!dragging && header && pressed)
+        {
+            dragging = true;
+            dragOffset = mouse - origin;
+        }
+        if (dragging) sessionPosition = mouse - dragOffset;
+        return dragging;
+    }
+
     public override void Update(GameTime gameTime)
     {
         if (Main.gameMenu || Main.dedServ || !Main.LocalPlayer.active || Main.LocalPlayer.dead) return;
         var config = Terraria.ModLoader.ModContent.GetInstance<XianXiaClientConfig>();
         float scale = float.IsFinite(Main.UIScale) && Main.UIScale > 0 ? Main.UIScale : 1f;
+        Vector2 mouse = Main.MouseScreen / scale;
+        Vector2 configured = new(config.SkillPanelX, config.SkillPanelY);
+        Vector2 preferred = PreferredPosition(configured);
+        var oldBounds = panel.GetDimensions();
+        var header = panel.GetInnerDimensions();
+        bool overHeader = panel.ContainsPoint(mouse) && mouse.Y < header.Y + HeaderHeight;
+        bool shift = Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
+        if (!CultivationPanelFocus.CanInteractWithMaterialPanel(Main.LocalPlayer)) CancelDrag();
+        else if (UpdatePositionDrag(mouse, new Vector2(oldBounds.X, oldBounds.Y), overHeader,
+            Main.mouseLeftRelease, Main.mouseLeft, shift))
+        {
+            Main.LocalPlayer.mouseInterface = true;
+            preferred = PreferredPosition(configured);
+        }
         var bounds = CultivationPanelLayoutRules.SkillPanelBounds(Main.screenWidth, Main.screenHeight, scale,
-            config.SkillPanelX, config.SkillPanelY);
+            preferred.X, preferred.Y);
         bool resized = panel.Width.Pixels != bounds.Width || panel.Height.Pixels != bounds.Height;
         if (resized || panel.Left.Pixels != bounds.X || panel.Top.Pixels != bounds.Y)
         {
@@ -81,7 +133,6 @@ public class ArtifactSkillUIState : UIState
         var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
         status.SetText(state.wardGuardTimer > 0 ? Text("WardStatus",(state.activeSkillCooldown+59)/60,(state.wardGuardTimer+59)/60)
             : state.activeSkillCooldown > 0 ? Text("Cooldown", (state.activeSkillCooldown + 59)/60) : Text("Ready"));
-        Vector2 mouse = Main.MouseScreen / scale;
         if (panel.ContainsPoint(mouse)) Main.LocalPlayer.mouseInterface = true;
         var selected = Main.LocalPlayer.GetModPlayer<ArtifactInputPlayer>().SelectedPanelSkill;
         if (selected.HasValue && (resized || selected != previousSelection))
@@ -101,7 +152,8 @@ public class ArtifactSkillUIState : UIState
             if (insideViewport && entry.Button.ContainsPoint(mouse))
             { hovered = true; Main.instance.MouseText(SkillTooltip(entry.Skill, state)); }
         }
-        if (!hovered && selected is ArtifactSkill selectedSkill) Main.instance.MouseText(Text("PanelControls") + "\n" + SkillTooltip(selectedSkill,state));
+        if (!hovered && overHeader) Main.instance.MouseText(Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"));
+        else if (!hovered && selected is ArtifactSkill selectedSkill) Main.instance.MouseText(Text("PanelControls") + "\n" + SkillTooltip(selectedSkill,state));
     }
     private string SkillTooltip(ArtifactSkill skill, XianXiaPlayer state)
     {

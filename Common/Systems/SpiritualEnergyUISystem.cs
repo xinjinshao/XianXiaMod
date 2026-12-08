@@ -14,6 +14,7 @@ public class SpiritualEnergyUISystem : ModSystem
     private UserInterface? userInterface;
     private SpiritualEnergyUIState? state;
     private UserInterface? skillInterface;
+    private ArtifactSkillUIState? skillState;
 
     public override void Load()
     {
@@ -26,7 +27,7 @@ public class SpiritualEnergyUISystem : ModSystem
         state.Activate();
         userInterface = new UserInterface();
         userInterface.SetState(state);
-        var skills = new ArtifactSkillUIState(); skills.Activate(); skillInterface = new UserInterface(); skillInterface.SetState(skills);
+        skillState = new ArtifactSkillUIState(); skillState.Activate(); skillInterface = new UserInterface(); skillInterface.SetState(skillState);
     }
 
     public override void Unload()
@@ -34,14 +35,20 @@ public class SpiritualEnergyUISystem : ModSystem
         state = null;
         userInterface = null;
         skillInterface = null;
+        skillState = null;
     }
 
-    public override void OnWorldUnload() => state?.ResetPosition();
+    public override void OnWorldUnload()
+    {
+        state?.ResetPosition();
+        skillState?.ResetPosition();
+    }
 
     public override void UpdateUI(GameTime gameTime)
     {
         userInterface?.Update(gameTime);
         if (!Main.gameMenu && Main.LocalPlayer.active && !Main.LocalPlayer.dead && Main.LocalPlayer.GetModPlayer<Common.Players.XianXiaPlayer>().discoveredSpiritualEnergy && !CultivationPanelFocus.MaterialPanelOpen) skillInterface?.Update(gameTime);
+        else skillState?.CancelDrag();
     }
 
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)

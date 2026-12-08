@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.Localization;
@@ -22,6 +23,23 @@ public partial class SummonAuditSystem
         var direct = typeof(ArtifactSkillUIState).GetMethod("DirectControls", BindingFlags.Instance | BindingFlags.NonPublic)!;
         try {
             Main.myPlayer = 0; var ui = new ArtifactSkillUIState();
+            Vector2 configured = new(28, 140), start = new(48, 150), moved = new(128, 100);
+            check(ui.PreferredPosition(configured) == configured && !ui.UpdatePositionDrag(start, configured, false, true, true, true)
+                && !ui.UpdatePositionDrag(start, configured, true, true, true, false),
+                "native skill panel starts dragging only from the header with Shift held");
+            check(ui.UpdatePositionDrag(start, configured, true, true, true, true)
+                && ui.UpdatePositionDrag(moved, configured, false, false, true, true)
+                && ui.PreferredPosition(configured) == new Vector2(108, 90),
+                "native skill panel drag preserves the starting pointer offset outside the header");
+            check(!ui.UpdatePositionDrag(moved, configured, false, false, false, true)
+                && ui.PreferredPosition(configured) == new Vector2(108, 90),
+                "native released skill panel drag retains the session position");
+            Vector2 changed = new(80, 80);
+            check(ui.PreferredPosition(changed) == changed, "native skill panel config change replaces the session position");
+            ui.UpdatePositionDrag(start, changed, true, true, true, true);
+            ui.UpdatePositionDrag(moved, changed, false, false, true, true);
+            ui.ResetPosition();
+            check(ui.PreferredPosition(changed) == changed, "native leaving the world resets the skill panel session position");
             var skills = new[]
             {
                 (ArtifactSkill.SwordBurst, ModContent.ItemType<CloudpiercerFlyingSword>(), "Sword", 0),

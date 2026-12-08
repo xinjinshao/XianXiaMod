@@ -2024,9 +2024,9 @@ foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), 
         && panel.X + panel.Width <= width / safeZoom + .001f
         && panel.Y + panel.Height <= height / safeZoom + .001f,
         "Skill panel fits the scaled screen even when its saved position is outside the viewport.");
-    float visible = panel.Height - 16;
-    float lastSkill = CultivationPanelLayoutRules.RevealRow(0, visible, 274, 244, 30);
-    Check(lastSkill + visible >= 274 && lastSkill <= 244,
+    float visible = panel.Height - 16 - 28;
+    float lastSkill = CultivationPanelLayoutRules.RevealRow(0, visible, 246, 216, 30);
+    Check(lastSkill + visible >= 246 && lastSkill <= 216,
         "Keyboard selection can reveal the last skill inside the resized viewport.");
 }
 foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
