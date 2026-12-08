@@ -15,6 +15,29 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_gold_chest_reload_requires_distinct_scope_and_transfer_evidence(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            world_report = root / "reloaded-world-audit.json"
+            world_report.write_text("{}", encoding="utf-8")
+            child = Mock()
+            with patch.object(runner.subprocess, "Popen", return_value=child) as start:
+                for result in (
+                    {"scope": "full", "checks": ["native natural gold chest at 20,120"]},
+                    {"scope": "gold-chest", "checks": ["world progression restored"]},
+                ):
+                    with patch.object(runner, "wait_for_report", return_value=result), self.assertRaisesRegex(
+                        RuntimeError, "missing natural gold chest transfer evidence"
+                    ):
+                        runner.verify_reload([], root, {}, root, world_report, 5, verify_gold_chest=True)
+                valid = {"scope": "gold-chest", "checks": ["native natural gold chest at 20,120"]}
+                with patch.object(runner, "wait_for_report", return_value=valid) as wait:
+                    self.assertEqual(runner.verify_reload([], root, {}, root, world_report, 5, verify_gold_chest=True), {})
+                self.assertEqual(start.call_args.kwargs["env"]["XIANXIA_AUDIT_SCOPE"], "gold-chest")
+                self.assertEqual(start.call_args.kwargs["env"]["XIANXIA_AUDIT_SUMMONS"], "1")
+                self.assertEqual(wait.call_args.args[1], root / "reloaded-gold-chest-audit.json")
+                self.assertEqual(wait.call_args.kwargs["world_report"], world_report)
+
     def test_special_world_requires_the_requested_engine_flag(self):
         runner.validate_special_world({}, None)
         for expected, other in (("DrunkWorld", "GoodWorld"), ("GoodWorld", "DrunkWorld")):

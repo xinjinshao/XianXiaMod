@@ -1373,7 +1373,9 @@ public partial class SummonAuditSystem : ModSystem
         else checks.Add("world progression difficulty and kill counts restored");
         string directory = Path.Combine(Main.SavePath, "XianXia");
         Directory.CreateDirectory(directory);
-        File.WriteAllText(Path.Combine(directory, "summon-audit.json"), JsonSerializer.Serialize(new {
+        string reportName = scope == "gold-chest" && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_RELOADED_WORLD") == "1"
+            ? "reloaded-gold-chest-audit.json" : "summon-audit.json";
+        File.WriteAllText(Path.Combine(directory, reportName), JsonSerializer.Serialize(new {
             schema = 1,
             modVersion = Mod.Version.ToString(), calamityVersion, scope, worldDifficulty = originalGameMode,
             language = originalLanguage, passed = error == null, checks, error,

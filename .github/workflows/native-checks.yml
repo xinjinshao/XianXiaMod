@@ -150,6 +150,7 @@ jobs:
             .tml-test/**/summon-audit.json
             .tml-test/**/generated-world-audit.json
             .tml-test/**/reloaded-world-audit.json
+            .tml-test/**/reloaded-gold-chest-audit.json
             .tml-test/**/reload-server.log
             .tml-test/**/reenabled-world-audit.json
             .tml-test/**/reenabled-reload-server.log

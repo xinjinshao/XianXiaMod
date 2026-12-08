@@ -202,19 +202,30 @@ def validate_reload(generated, reloaded, size, *, require_greenwood_approach=Fal
             raise ValueError(f"World audit changed after reload: {field}")
 
 
-def verify_reload(command, tml, environment, root, report, timeout, *, reenabled=False):
-    env = dict(environment, XIANXIA_AUDIT_SUMMONS="0",
+def verify_reload(command, tml, environment, root, report, timeout, *, reenabled=False, verify_gold_chest=False):
+    env = dict(environment, XIANXIA_AUDIT_SUMMONS="1" if verify_gold_chest else "0",
                XIANXIA_AUDIT_GENERATED_WORLD="0", XIANXIA_AUDIT_RELOADED_WORLD="reenabled" if reenabled else "1")
+    if verify_gold_chest:
+        env["XIANXIA_AUDIT_SCOPE"] = "gold-chest"
     output_path = root / ("reenabled-reload-server.log" if reenabled else "reload-server.log")
     with output_path.open("w", encoding="utf-8") as output:
         process = subprocess.Popen(command, cwd=tml, env=env, stdin=subprocess.PIPE,
                                    stdout=output, stderr=subprocess.STDOUT)
         try:
-            deadline = time.monotonic() + timeout
-            while not report.exists():
-                if process.poll() is not None or time.monotonic() >= deadline:
-                    raise RuntimeError(f"Reload did not produce a world report; inspect {output_path}")
-                time.sleep(0.25)
+            if verify_gold_chest:
+                chest_report = report.with_name("reloaded-gold-chest-audit.json")
+                result = wait_for_report(process, chest_report, output_path, timeout, world_report=report)
+                if result.get("scope") != "gold-chest" or not any(
+                    check.startswith("native natural gold chest at ") for check in result["checks"]
+                ):
+                    raise RuntimeError(f"Reload is missing natural gold chest transfer evidence; inspect {chest_report}")
+                print(f"Reloaded natural gold chest transfer passed: {len(result['checks'])} checks. Report: {chest_report}")
+            else:
+                deadline = time.monotonic() + timeout
+                while not report.exists():
+                    if process.poll() is not None or time.monotonic() >= deadline:
+                        raise RuntimeError(f"Reload did not produce a world report; inspect {output_path}")
+                    time.sleep(0.25)
         finally:
             if process.poll() is None:
                 process.kill()
@@ -396,7 +407,8 @@ def main():
                 raise RuntimeError(f"Generated save is missing: {path}")
         config.write_text("\n".join(line for line in config.read_text(encoding="utf-8").splitlines()
                                      if not line.startswith("autocreate=")), encoding="utf-8")
-        reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout)
+        reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout,
+                                 verify_gold_chest=args.require_gold_supplies)
         validate_reload(generated, reloaded, args.world_size or 1,
                         require_greenwood_approach=args.require_greenwood_approach,
                         empty_world_generation_setting=empty_world_generation_setting)
