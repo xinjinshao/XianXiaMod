@@ -117,6 +117,16 @@ public class ArtifactSkillUIState : UIState
         }
         string reason = ArtifactInputPlayer.PanelUnavailableReason(Main.LocalPlayer, skill);
         return (reason == null ? Text("CanRequest") : Language.GetTextValue(reason)) + "\n" + requirement + "\n" + Text("SkillNumbers", cost, ArtifactSkillRules.Cooldown(skill) / 60)
-            + "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad));
+            + "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad))
+            + "\n" + PanelBindings(InputMode.Keyboard, "Keyboard")
+            + "\n" + PanelBindings(InputMode.XBoxGamepad, "Gamepad");
+    }
+
+    private string PanelBindings(InputMode mode, string device)
+    {
+        IReadOnlyList<string> Keys(ModKeybind binding) => binding?.GetAssignedKeys(mode);
+        return Text("PanelBindings", CultivationPanelFocus.BindingArguments(Text(device), Text("Unbound"),
+            Keys(ArtifactKeybindSystem.PanelPreviousKey), Keys(ArtifactKeybindSystem.PanelNextKey),
+            Keys(ArtifactKeybindSystem.PanelCastKey), Keys(ArtifactKeybindSystem.PanelCancelKey)));
     }
 }

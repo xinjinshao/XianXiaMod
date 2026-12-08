@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -29,6 +30,18 @@ public partial class SummonAuditSystem
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                string ExpectedPanelBindings(InputMode inputMode, string device)
+                {
+                    const string keyPrefix = "Mods.XianXia.Skills.";
+                    var bindings = new[] { ArtifactKeybindSystem.PanelPreviousKey, ArtifactKeybindSystem.PanelNextKey,
+                        ArtifactKeybindSystem.PanelCastKey, ArtifactKeybindSystem.PanelCancelKey };
+                    var parts = bindings.Select(binding => binding?.GetAssignedKeys(inputMode))
+                        .Select(keys => keys == null || keys.Count == 0 ? Language.GetTextValue(keyPrefix + "Unbound") : string.Join(", ", keys));
+                    return Language.GetTextValue(keyPrefix + "PanelBindings",
+                        new object[] { Language.GetTextValue(keyPrefix + device) }.Concat(parts.Cast<object>()).ToArray());
+                }
+                string keyboard = ExpectedPanelBindings(InputMode.Keyboard, "Keyboard");
+                string gamepad = ExpectedPanelBindings(InputMode.XBoxGamepad, "Gamepad");
                 foreach (int netMode in new[] { 0,1,2 }) foreach (var (skill, type, label, radius) in skills)
                 foreach (int record in new[] { 0,1,2,3 }) foreach (int route in new[] { 0,1,2,3 }) foreach (bool core in new[] { false,true }) {
                     Main.netMode = netMode; world.LoadWorldData(new TagCompound { ["chosenRoute"] = route }); if (core) DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
@@ -45,6 +58,9 @@ public partial class SummonAuditSystem
                     string healing = Language.GetTextValue("Mods.XianXia.Skills.HealingFieldTargets", radius);
                     check(text.Contains(healing) == (radius > 0) && (radius == 0 || healing.Contains(radius.ToString())),
                         "native skill panel shows the corresponding healing radius only for field healing skills");
+                    if (record == 0 && route == 0 && !core)
+                        check(keyboard != gamepad && text.EndsWith(keyboard + "\n" + gamepad, StringComparison.Ordinal),
+                            $"native {culture} skill tooltip shows independent keyboard and gamepad panel bindings for {skill}/{netMode}");
                     check(state.CaptureSnapshot().Equals(before) && (int)RefinedArtifact.GetDaoRoute(actor.HeldItem) == record && RefinedArtifact.IsAwakened(actor.HeldItem),
                         "native early artifact skill panel description preserves resources and item growth");
                 }

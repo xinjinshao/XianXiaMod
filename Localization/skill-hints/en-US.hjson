@@ -3,13 +3,16 @@
     "XianXia": {
       "Skills": {
         "Unbound": "Unbound",
+        "Keyboard": "Keyboard",
+        "Gamepad": "Gamepad",
+        "PanelBindings": "{0} panel controls: Previous {1} | Next {2} | Cast {3} | Clear {4}",
         "SwordRequirement": "Burst: hold an awakened Cloudpiercer Flying Sword. Aim, then use the artifact skill key or click this button.",
         "ArrayRequirement": "Pulse: hold an awakened Greenwood Array Plate near your own Greenwood array. A friendly player in range must need healing.",
         "HealingFieldTargets": "You and each healing target must be within {0} pixels of the field's center. If both players have PvP enabled, they must share a team.",
         "WardDaoRequirement": "Hold a matching-world Dao Heaven Tablet Ward Seal and meet Spirit Severing/Golem gates; Rebuild heals up to 20, Star Abyss adds 8 pressure; keeps 3 seconds, 35% reduction and 12 defense; jade ward cannot inherit another held weapon route",
         "WardRequirement": "Guard: equip Lightning Ward Jade in an unlocked functional accessory slot, or hold an awakened Heaven Tablet Ward Seal at Spirit Severing with Golem progression.",
         "SkillNumbers": "Current energy cost: {0} | Shared cooldown after casting: {1}s",
-        "AssignedControls": "Keyboard: {0} | Gamepad: {1}\nRebind in Mod Controls. The artifact skill key selects a skill from your held artifact.",
+        "AssignedControls": "Direct shortcut: Keyboard {0} | Gamepad {1}\nRebind in Mod Controls. The artifact skill key selects a skill from your held artifact.",
         "SwordDaoRequirement": "Hold the transformed Cloudpiercer in a matching-route world with its core defeated: three 200% weapon-damage swords, or 300% for Sever. Rebuild heals the owner up to 20; Star Abyss adds 8 pressure on success. Current cost is shown below; the shared skill cooldown still applies.",
         "ArrayDaoRequirement": "Hold the transformed Greenwood Array in a matching-route world with its core defeated, near your own valid array and injured friendly targets. Rebuild restores up to 40 per eligible target; Sever and Star Abyss restore up to 20. Star Abyss adds 8 pressure per successful cast. Current cost is shown below."
       }
