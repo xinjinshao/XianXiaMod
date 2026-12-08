@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Tiles.BossDecorations;
 
 namespace XianXia.Common.Systems;
 
@@ -205,6 +206,27 @@ public partial class SummonAuditSystem
         int[] rewards = [ModContent.ItemType<RebuiltHeavenHeart>(), ModContent.ItemType<SeveredHeavenEdge>(),
             ModContent.ItemType<StarAbyssPact>()];
         var recipes = rewards.Select(type => Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == type)).ToArray();
+        var frame = ModContent.GetInstance<EndgameRouteFrameTile>();
+        void CheckFrame(DownedBossSystem.EndgameRoute expected, int peer)
+        {
+            const string mapKey = "Mods.XianXia.Tiles.EndgameRouteFrameTile.MapEntry";
+            string name = Language.GetTextValue(mapKey);
+            string routeName = Language.GetTextValue(EndgameRouteTransactions.NameKey(expected));
+            float r = 1, g = 1, b = 1;
+            frame.ModifyLight(altar.X, altar.Y, ref r, ref g, ref b);
+            var expectedLight = expected switch
+            {
+                DownedBossSystem.EndgameRoute.RebuildHeaven => (.12f, .3f, .18f),
+                DownedBossSystem.EndgameRoute.SeverHeaven => (.32f, .08f, .06f),
+                DownedBossSystem.EndgameRoute.AcceptStarAbyss => (.18f, .1f, .35f),
+                _ => (.08f, .08f, .08f)
+            };
+            check(Main.tileLighted[frame.Type] && (r, g, b) == expectedLight
+                && EndgameRouteFrameTile.GetMapLabel(name) == name + " · " + routeName
+                && !name.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && !routeName.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                $"native registered route frame light and map label follow {expected} for peer {peer}");
+        }
         int Decode(byte[] snapshot)
         {
             byte[] payload = snapshot[2..];
@@ -236,6 +258,7 @@ public partial class SummonAuditSystem
             for (int peer = 0; peer < snapshots.Length; peer++)
             {
                 world.LoadWorldData(new TagCompound());
+                CheckFrame(DownedBossSystem.EndgameRoute.None, peer);
                 check(recipes.All(recipe => recipe.Conditions.All(condition => !condition.IsMet())),
                     $"native empty progress keeps all route recipes locked before peer {peer} receives {committed}");
                 Main.myPlayer = peer;
@@ -244,6 +267,7 @@ public partial class SummonAuditSystem
                     && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")
                     && EndgameRouteTransactions.PreviewRequirementFailure(requester) == EndgameRouteTransactions.WorldRouteLocked,
                     $"native world decoder restores {committed}, core defeat and selection lock for peer {peer}");
+                CheckFrame(committed, peer);
                 for (int i = 0; i < recipes.Length; i++)
                     check(recipes[i].Conditions.Single().IsMet() == ((int)committed == i + 1),
                         $"native {committed} snapshot gates {recipes[i].createItem.Name} for peer {peer}");
@@ -284,6 +308,7 @@ public partial class SummonAuditSystem
 
                 check(Decode(alternateSnapshot) == MessageID.WorldData && DownedBossSystem.ChosenRoute == alternate,
                     $"native client receives a different world route while wearing its crafted {committed} accessory");
+                CheckFrame(alternate, 2);
                 var inactive = ReadRouteAccessoryBonuses(actor);
                 CheckRouteAccessoryBonuses(check, committed, true, inactive, active);
                 CheckTooltip(false);
@@ -292,6 +317,7 @@ public partial class SummonAuditSystem
                     && ReadRouteAccessoryBonuses(actor) == active && ReferenceEquals(actor.armor[3], crafted)
                     && actor.inventory[slot].IsAir,
                     $"native returning {committed} snapshot restores the same equipped accessory bonuses without duplicating the item");
+                CheckFrame(committed, 2);
                 CheckTooltip(true);
             });
         }
