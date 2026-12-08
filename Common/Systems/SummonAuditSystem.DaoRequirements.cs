@@ -73,9 +73,70 @@ public partial class SummonAuditSystem
                 byte[] after=Inventory(actor);int packets=output.Sent.Count;DaoArtifactTransactions.Handle(actor,0,actor.inventory[0].type,1,target.type,target.prefix,kind,level,awake,previous,previewRoute);
                 check(Inventory(actor).SequenceEqual(after)&&output.Sent.Count==packets,"native Dao repeat confirmation cannot spend twice or repeat reply");
             }
+            AuditRouteAccessoryEffects(check, world);
         } finally {
             tile.HasTile=has;tile.TileType=oldType;world.LoadWorldData(savedWorld);Main.player[0]=original;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);NetMessage.buffer[0].broadcast=broadcast;
         }
         check(ReferenceEquals(Main.player[0],original)&&tile.HasTile==has&&tile.TileType==oldType,"native Dao readiness audit restores player tile world and connections");
+    }
+
+    private static void AuditRouteAccessoryEffects(Action<bool, string> check, DownedBossSystem world)
+    {
+        var mod = ModContent.GetInstance<global::XianXia.XianXia>();
+        var rewards = new[] { "RebuiltHeavenHeart", "SeveredHeavenEdge", "StarAbyssPact" };
+        var clock = typeof(Main).GetField("_gameUpdateCount", System.Reflection.BindingFlags.Static
+            | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
+        uint originalTick = Main.GameUpdateCount;
+        try
+        {
+            foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient, NetmodeID.Server })
+            {
+                Main.netMode = mode;
+                Main.myPlayer = mode == NetmodeID.Server ? Main.maxPlayers : 0;
+                var actor = new Player { whoAmI = 0, active = true, statLife = 100 };
+                Main.player[0] = actor;
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                for (int i = 0; i < rewards.Length; i++)
+                    actor.armor[3 + i] = ItemIO.Load(ItemIO.Save(new Item(mod.Find<ModItem>(rewards[i]).Type)));
+
+                void CheckFrame(int activeRoute, uint tick, int pressure, int expectedPressure)
+                {
+                    clock.SetValue(null, tick);
+                    actor.ResetEffects();
+                    PlayerLoader.ResetEffects(actor);
+                    state.spiritPressure = pressure;
+                    actor.UpdateEquips(actor.whoAmI);
+                    float damage = activeRoute == 2 ? 1.12f : activeRoute == 3 ? 1.08f : 1f;
+                    check(actor.statDefense == (activeRoute == 1 ? 8 : 0)
+                        && actor.lifeRegen == (activeRoute == 1 ? 2 : 0)
+                        && state.spiritualEnergyRegenBonus == (activeRoute == 1 ? 2 : activeRoute == 3 ? 4 : 0)
+                        && Math.Abs(actor.GetDamage(DamageClass.Generic).Additive - damage) < .001f
+                        && Math.Abs(actor.GetArmorPenetration(DamageClass.Generic) - (activeRoute == 2 ? 10 : 0)) < .001f
+                        && Math.Abs(state.spiritualEnergyCostMultiplier - (activeRoute == 2 ? 1.12f : 1f)) < .001f
+                        && state.spiritPressure == expectedPressure,
+                        $"native route accessories apply only the matching world's effects at the checked cadence: {mode}/{activeRoute}/{tick}");
+                }
+
+                for (int route = 0; route <= 3; route++)
+                {
+                    world.LoadWorldData(new TagCompound { ["chosenRoute"] = route });
+                    CheckFrame(0, 120, 50, 50);
+                    DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+                    CheckFrame(route, 120, 50, route == 3 && mode != NetmodeID.MultiplayerClient ? 52 : 50);
+                    CheckFrame(route, 121, 50, 50);
+                }
+                CheckFrame(3, 240, 99, mode == NetmodeID.MultiplayerClient ? 99 : 100);
+                for (int i = 0; i < rewards.Length; i++)
+                {
+                    actor.armor[13 + i] = actor.armor[3 + i];
+                    actor.armor[3 + i] = new Item();
+                }
+                CheckFrame(0, 360, 50, 50);
+            }
+        }
+        finally
+        {
+            clock.SetValue(null, originalTick);
+        }
     }
 }
