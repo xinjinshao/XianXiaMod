@@ -407,12 +407,77 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(actor, slot, material, (byte)routes[(i + 1) % routes.Length]);
                 check(DownedBossSystem.ChosenRoute == route && actor.inventory[slot].type == material && actor.inventory[slot].stack == 1,
                     $"native persisted {route} rejects a different choice without consuming another material");
+                AuditRouteRewardCraft(check, actor, world, saved, route, slot);
             }
         }
         finally
         {
             world.LoadWorldData(baseline);
             Main.player[player.whoAmI] = player;
+        }
+    }
+
+    private static void AuditRouteRewardCraft(Action<bool, string> check, Player actor, DownedBossSystem world,
+        TagCompound chosenWorld, DownedBossSystem.EndgameRoute route, int materialSlot)
+    {
+        var (reward, unique, ingredient, count) = route switch
+        {
+            DownedBossSystem.EndgameRoute.RebuildHeaven => (ModContent.ItemType<RebuiltHeavenHeart>(),
+                ModContent.ItemType<HeavenTabletSeal>(), ModContent.ItemType<HeavenDaoFragment>(), 8),
+            DownedBossSystem.EndgameRoute.SeverHeaven => (ModContent.ItemType<SeveredHeavenEdge>(),
+                ModContent.ItemType<ImperialDecreeItem>(), ModContent.ItemType<Moonbone>(), 8),
+            _ => (ModContent.ItemType<StarAbyssPact>(),
+                ModContent.ItemType<StarCalamityCore>(), ModContent.ItemType<StarEclipseCrystal>(), 12)
+        };
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == reward);
+        int[] slots = Enumerable.Range(10, 40).Where(index => actor.inventory[index].IsAir).Take(2).ToArray();
+        var previousContext = (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem);
+        var previousRecipeState = (Main.numAvailableRecipes, Main.focusRecipe);
+        int[] previousRecipes = (int[])Main.availableRecipe.Clone();
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Main.showItemText = false;
+            Main.mouseItem = new Item();
+            int routeMaterial = actor.inventory[materialSlot].type;
+            actor.inventory[slots[0]] = new Item(unique);
+            actor.inventory[slots[1]] = new Item(ingredient, count);
+            actor.AdjTiles();
+            int altar = ModContent.TileType<DaoSeveringAltarTile>();
+            check(actor.adjTile[altar] && recipe.HasTile(altar),
+                $"native {route} reward requires the same altar previously crafted and placed by this character");
+
+            bool Available()
+            {
+                Recipe.FindRecipes();
+                return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+            }
+
+            var otherRoute = new TagCompound { ["chosenRoute"] = (int)route % 3 + 1 };
+            world.LoadWorldData(otherRoute);
+            DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+            check(!Available(), $"native {route} reward stays out of the crafting list in a different world route with all materials");
+            world.LoadWorldData(chosenWorld);
+            actor.inventory[slots[1]].stack--;
+            check(!Available(), $"native {route} reward is unavailable one ingredient short even with the matching route");
+            actor.inventory[slots[1]].stack++;
+
+            int craftedSlot = CraftProgressionAuditItem(check, actor, reward);
+            check(!actor.inventory.Take(58).Any(item => item.type == routeMaterial)
+                && actor.inventory[slots[0]].IsAir && actor.inventory[slots[1]].IsAir
+                && actor.inventory[craftedSlot].accessory && !Available(),
+                $"native {route} reward consumes exactly its route material, boss material and ingredient batch");
+            Item restored = ItemIO.Load(ItemIO.Save(actor.inventory[craftedSlot]));
+            check(restored.type == reward && restored.accessory && restored.stack == 1,
+                $"native crafted {route} accessory survives item storage");
+        }
+        finally
+        {
+            world.LoadWorldData(chosenWorld);
+            (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem) = previousContext;
+            (Main.numAvailableRecipes, Main.focusRecipe) = previousRecipeState;
+            previousRecipes.CopyTo(Main.availableRecipe, 0);
         }
     }
 }
