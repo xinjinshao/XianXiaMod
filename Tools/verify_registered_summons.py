@@ -129,7 +129,7 @@ def validate_special_world(report, flag):
 
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
-                             empty_world_generation_setting=None):
+                             require_greenwood_approach=False, empty_world_generation_setting=None):
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
     if actual != dimensions[size]:
@@ -168,6 +168,10 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     counts = verify_all_structures(report, require_approaches=True)
     if require_moonbone_connector and not any(entry.get("Connector") for entry in report["MoonboneTerraces"]):
         raise ValueError("Required Moonbone terrace connector did not generate")
+    if require_greenwood_approach and not any(
+            garden.get("LeftSweepClear") is True or garden.get("RightSweepClear") is True
+            for garden in report["GreenwoodGardens"]):
+        raise ValueError("Required Greenwood garden entrance did not pass the player collision sweep")
     if empty_world_generation_setting is not None:
         if report["WorldGenerationEnabled"] is not empty_world_generation_setting:
             raise ValueError("Running mod did not load the expected world generation setting")
@@ -188,8 +192,9 @@ def describe_gold_chest_budget(supplies):
             f"Total lower-grade spirit stones: {sum(quantities)}.")
 
 
-def validate_reload(generated, reloaded, size, *, empty_world_generation_setting=None):
-    validate_generated_world(reloaded, size, empty_world_generation_setting=empty_world_generation_setting)
+def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, empty_world_generation_setting=None):
+    validate_generated_world(reloaded, size, require_greenwood_approach=require_greenwood_approach,
+                             empty_world_generation_setting=empty_world_generation_setting)
     for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
                   "ChestsWithSpiritStones", "ChestSpiritStoneTotal",
                   *verify_all_structures(generated)):
@@ -242,6 +247,8 @@ def main():
                         help="Dedicated server language to verify")
     parser.add_argument("--require-moonbone-connector", action="store_true",
                         help="Require at least one verified Moonbone terrace connector in the generated world")
+    parser.add_argument("--require-greenwood-approach", action="store_true",
+                        help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",
@@ -263,11 +270,14 @@ def main():
         parser.error("--require-special-world requires --generate-world")
     if args.require_moonbone_connector and not args.generate_world:
         parser.error("--require-moonbone-connector requires --generate-world")
+    if args.require_greenwood_approach and not args.generate_world:
+        parser.error("--require-greenwood-approach requires --generate-world")
     if args.require_structure and not args.generate_world:
         parser.error("--require-structure requires --generate-world")
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
-    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies or args.require_moonbone_connector):
+    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies
+                                      or args.require_moonbone_connector or args.require_greenwood_approach):
         parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
@@ -377,6 +387,7 @@ def main():
         counts = validate_generated_world(generated, args.world_size or 1, args.require_structure,
                                           require_gold_supplies=args.require_gold_supplies,
                                           require_moonbone_connector=args.require_moonbone_connector,
+                                          require_greenwood_approach=args.require_greenwood_approach,
                                           empty_world_generation_setting=empty_world_generation_setting)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         print(describe_gold_chest_budget(generated["GoldChestSupplies"]))
@@ -387,6 +398,7 @@ def main():
                                      if not line.startswith("autocreate=")), encoding="utf-8")
         reloaded = verify_reload(command, tml, environment, root, report.parent / "reloaded-world-audit.json", args.timeout)
         validate_reload(generated, reloaded, args.world_size or 1,
+                        require_greenwood_approach=args.require_greenwood_approach,
                         empty_world_generation_setting=empty_world_generation_setting)
         validate_special_world(reloaded, args.require_special_world)
         print("Reloaded world matches generated objects and registered structures.")
