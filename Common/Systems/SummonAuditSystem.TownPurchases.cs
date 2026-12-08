@@ -104,6 +104,8 @@ public partial class SummonAuditSystem
                         && frame.createTile == ModContent.TileType<Content.Tiles.BossDecorations.EndgameRouteFrameTile>()
                         && Coins(actor) == before - buying,
                         $"native purchased route frame reaches the backpack as one placeable item: {profile}/{wallet}");
+                    if (profile.Adjustment == 1.0 && wallet == 2)
+                        AuditPurchasedRouteFrameLifecycle(check, actor, destination);
                 }
 
                 if (seller.Item2 == "FoundationPill" && funded)

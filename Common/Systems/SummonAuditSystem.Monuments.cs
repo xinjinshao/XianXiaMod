@@ -13,6 +13,63 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditPurchasedRouteFrameLifecycle(Action<bool, string> check, Player actor, int slot)
+    {
+        Item purchased = actor.inventory[slot];
+        int itemType = purchased.type, tileType = purchased.createTile;
+        var data = TileObjectData.GetTileData(tileType, 0);
+        int x = Main.maxTilesX / 2, top = 40;
+        var tiles = new List<(int X, int Y, AuditTileSnapshot State)>();
+        for (int column = x - 2; column <= x + data.Width + 1; column++)
+            for (int row = top - 2; row <= top + data.Height + 2; row++)
+                tiles.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+        var items = (Item[])Main.item.Clone();
+        var existing = items.Where(item => item.active).ToHashSet();
+        var reuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        int InventoryCount() => actor.inventory.Take(58).Where(item => item.type == itemType).Sum(item => item.stack);
+        bool Occupied() => Enumerable.Range(0, data.Width).Any(dx => Enumerable.Range(0, data.Height)
+            .Any(dy => Main.tile[x + dx, top + dy].HasTile));
+        void Place()
+        {
+            using (MuteAuditItemInstruments())
+                UseCraftedArenaPlaceable(actor, slot, x + data.Origin.X, top + data.Origin.Y);
+        }
+        try
+        {
+            foreach (var tile in tiles)
+                Main.tile[tile.X, tile.Y].ClearEverything();
+            Place();
+            check(!Occupied() && ReferenceEquals(actor.inventory[slot], purchased) && InventoryCount() == 1,
+                "native purchased route frame is retained when placement lacks support");
+            for (int dx = 0; dx < data.Width; dx++)
+            {
+                Tile support = Main.tile[x + dx, top + data.Height];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            Place();
+            check(InventoryCount() == 0 && Enumerable.Range(0, data.Width).All(dx => Enumerable.Range(0, data.Height).All(dy =>
+            {
+                Tile cell = Main.tile[x + dx, top + dy];
+                return cell.HasTile && cell.TileType == tileType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
+            })), "native use of the purchased route frame consumes it and places all six cells");
+            WorldGen.KillTile(x + 1, top + 1);
+            var drops = Main.item.Where(item => item.active && item.type == itemType && !existing.Contains(item)).ToArray();
+            check(!Occupied() && drops.Length == 1 && drops[0].stack == 1,
+                "native removal clears the purchased frame footprint and returns exactly one item");
+            Item remainder = actor.GetItem(actor.whoAmI, drops.Single().Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+            check(remainder.IsAir && InventoryCount() == 1,
+                "native inventory pickup restores exactly one purchased route frame");
+        }
+        finally
+        {
+            foreach (var tile in tiles)
+                tile.State.Restore(Main.tile[tile.X, tile.Y]);
+            items.CopyTo(Main.item, 0);
+            reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+        }
+    }
+
     private static void AuditBossDecorations(Action<bool,string> check)
     {
         string[] names = { "SpiritVeinWyrm","GardenWarden","BlackFurnaceIronGolem","TribulationCloudAvatar","ThunderMarshJiao","AbyssalStarWomb","FormlessSwordSoul","MoonboneImmortal","GreenwoodMedicineKingEcho","HeavenTabletGuardian","BrokenHeavenInspector","OldHeavenDaoCore" };
