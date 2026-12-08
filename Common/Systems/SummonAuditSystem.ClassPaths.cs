@@ -14,6 +14,7 @@ using XianXia.Common.Players;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Armor;
+using XianXia.Content.Items.Stations;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -134,8 +135,34 @@ public partial class SummonAuditSystem
                 }
                 check(sourceHints > 0, $"native Four Paths verifies non-empty registered drop guidance: {language}");
                 var crafter = new Player { active = true };
+                var furnace = new Item(ModContent.ItemType<HeavenFireFurnace>());
+                var altar = new Item(ModContent.ItemType<DaoSeveringAltar>());
+                string furnaceName = Lang.GetItemNameValue(furnace.type);
+                string altarName = Lang.GetItemNameValue(altar.type);
+                string[] fullChain = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                crafter.adjTile[furnace.createTile] = true;
+                string[] nearFurnace = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                crafter.adjTile[altar.createTile] = true;
+                string[] nearAltar = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                crafter.adjTile[furnace.createTile] = crafter.adjTile[altar.createTile] = false;
+                check(fullChain.Except(nearFurnace).Count() == 1 && nearFurnace.Except(nearAltar).Count() == 1
+                    && fullChain.Except(nearAltar).First().Contains(furnaceName)
+                    && fullChain.Except(nearAltar).Last().Contains(altarName),
+                    $"native Four Paths lists the furnace before the altar and stops at nearby stations: {language}");
+                crafter.inventory[0] = furnace;
+                string furnacePlacement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", furnaceName);
+                string[] carriedFurnace = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                check(carriedFurnace.Except(nearFurnace).SequenceEqual(new[] { furnacePlacement })
+                    && carriedFurnace.Length == fullChain.Length && crafter.inventory[0].stack == 1,
+                    $"native Four Paths stops at a carried prerequisite and keeps the dependent station recipe: {language}");
+                crafter.inventory[0] = altar;
+                string altarPlacement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", altarName);
+                check(ClassPathManual.Guidance(crafter, 5, 1).Except(nearAltar).SequenceEqual(new[] { altarPlacement }),
+                    $"native Four Paths skips the entire prerequisite chain when the final station is carried: {language}");
+                crafter.inventory[0] = new Item();
                 foreach (var (stage, name) in new[] { (4, "HeavenFireFurnace"), (5, "DaoSeveringAltar") })
                 {
+                    crafter.adjTile[furnace.createTile] = stage == 5;
                     int stationType = ModLoader.GetMod("XianXia").Find<ModItem>(name).Type;
                     var station = new Item(stationType);
                     string stationName = Lang.GetItemNameValue(stationType);

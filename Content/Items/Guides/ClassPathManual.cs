@@ -55,21 +55,27 @@ public class ClassPathManual : ModItem
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
         ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
 
-    private static string StationGuidance(Player player, Recipe[] recipes, int tile)
+    private static IEnumerable<string> StationGuidance(Player player, Recipe[] recipes, int tile, HashSet<int> explainedStations)
     {
-        if (tile < TileID.Count || player.adjTile[tile] || StationItem(tile) is not Item station)
-            return null;
+        if (tile < TileID.Count || !explainedStations.Add(tile) || player.adjTile[tile] || StationItem(tile) is not Item station)
+            yield break;
         string name = Lang.GetItemNameValue(station.type);
         if (player.inventory.Take(58).Any(item => item.type == station.type && item.stack > 0))
-            return Text("PlaceStation", name);
+        {
+            yield return Text("PlaceStation", name);
+            yield break;
+        }
 
         Recipe recipe = recipes.FirstOrDefault(entry => entry.createItem.type == station.type
             && entry.Conditions.All(condition => condition.IsMet()))
             ?? recipes.FirstOrDefault(entry => entry.createItem.type == station.type);
         if (recipe == null)
-            return null;
+            yield break;
+        foreach (int prerequisite in recipe.requiredTile)
+            foreach (string hint in StationGuidance(player, recipes, prerequisite, explainedStations))
+                yield return hint;
         string text = Text("StationRecipe", name, RecipeIngredients(recipe), RecipeStations(recipe));
-        return recipe.Conditions.Count == 0 ? text
+        yield return recipe.Conditions.Count == 0 ? text
             : text + " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
@@ -100,7 +106,7 @@ public class ClassPathManual : ModItem
             yield return Text("Recipe", RecipeIngredients(recipe), RecipeStations(recipe));
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
             foreach (int tile in recipe.requiredTile)
-                if (explainedStations.Add(tile) && StationGuidance(player, recipes, tile) is string stationHint)
+                foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations))
                     yield return stationHint;
             foreach (Item ingredient in recipe.requiredItem)
             {
