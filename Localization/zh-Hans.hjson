@@ -610,6 +610,7 @@ Mods: {
 					LoveSpace: 这里宽敞得很，我很喜欢。
 					DislikeCrowded: 这儿有些挤，我不太习惯。
 					HateCrowded: 这儿实在太挤了，我受不了。
+					HateBiome: 住在{BiomeName}实在让人受不了。
 					LikeBiome: 我喜欢{BiomeName}。
 					DislikeBiome: 我不太喜欢{BiomeName}。
 					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
@@ -625,6 +626,7 @@ Mods: {
 					LoveSpace: 这里宽敞得很，我很喜欢。
 					DislikeCrowded: 这儿有些挤，我不太习惯。
 					HateCrowded: 这儿实在太挤了，我受不了。
+					HateBiome: 住在{BiomeName}实在让人受不了。
 					LoveBiome: 我特别喜欢{BiomeName}。
 					DislikeBiome: 我不太喜欢{BiomeName}。
 					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
@@ -640,6 +642,7 @@ Mods: {
 					LoveSpace: 这里宽敞得很，我很喜欢。
 					DislikeCrowded: 这儿有些挤，我不太习惯。
 					HateCrowded: 这儿实在太挤了，我受不了。
+					HateBiome: 住在{BiomeName}实在让人受不了。
 					LoveBiome: 我特别喜欢{BiomeName}。
 					LikeBiome: 我喜欢{BiomeName}。
 					DislikeBiome: 我不太喜欢{BiomeName}。
@@ -656,6 +659,7 @@ Mods: {
 					LoveSpace: 这里宽敞得很，我很喜欢。
 					DislikeCrowded: 这儿有些挤，我不太习惯。
 					HateCrowded: 这儿实在太挤了，我受不了。
+					HateBiome: 住在{BiomeName}实在让人受不了。
 					LikeBiome: 我喜欢{BiomeName}。
 					DislikeBiome: 我不太喜欢{BiomeName}。
 					LikeNPC_Princess: 我喜欢和{NPCName}做邻居。
@@ -671,6 +675,7 @@ Mods: {
 					LoveSpace: 这里宽敞得很，我很喜欢。
 					DislikeCrowded: 这儿有些挤，我不太习惯。
 					HateCrowded: 这儿实在太挤了，我受不了。
+					HateBiome: 住在{BiomeName}实在让人受不了。
 					LoveBiome: 我特别喜欢{BiomeName}。
 					LikeBiome: 我喜欢{BiomeName}。
 					DislikeBiome: 我不太喜欢{BiomeName}。

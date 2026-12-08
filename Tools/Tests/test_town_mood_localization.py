@@ -27,9 +27,12 @@ class TownMoodLocalizationTests(unittest.TestCase):
             "TribulationObserver", "WanderingArtificer",
         })
         self.assertEqual(english.keys(), chinese.keys())
-        self.assertEqual(sum(map(len, english.values())), 52)
+        self.assertEqual(sum(map(len, english.values())), 57)
         for npc, reports in english.items():
             self.assertEqual(reports.keys(), chinese[npc].keys())
+            for culture, translations in (("en-US", reports), ("zh-Hans", chinese[npc])):
+                with self.subTest(npc=npc, culture=culture):
+                    self.assertEqual(re.findall(r"\{[^}]+\}", translations["HateBiome"]), ["{BiomeName}"])
             for key, original in reports.items():
                 with self.subTest(npc=npc, key=key):
                     translated = chinese[npc][key]

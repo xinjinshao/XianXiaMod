@@ -40,7 +40,7 @@ def main() -> int:
     args = parser.parse_args()
     commands = [[sys.executable, str(ROOT / "Tools" / script)] for script in (
         "Tests/test_registered_audit_wait.py", "Tests/test_localization_scope.py", "Tests/test_png_native_scope.py", "Tests/test_economy_audit.py", "Tests/test_generator_ownership.py", "Tests/test_generated_summon_text.py",
-        "verify_generated_localization.py", "verify_content_contract.py",
+        "Tests/test_town_mood_localization.py", "verify_generated_localization.py", "verify_content_contract.py",
         "verify_localization_keys.py", "verify_png_assets.py",
     )]
     for project in PROJECTS:

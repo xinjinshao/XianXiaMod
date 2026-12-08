@@ -610,6 +610,7 @@ Mods: {
 					LoveSpace: I love having so much space.
 					DislikeCrowded: I dislike how crowded I am.
 					HateCrowded: I hate how crowded I am.
+					HateBiome: I can't stand living in {BiomeName}.
 					LikeBiome: I like {BiomeName}.
 					DislikeBiome: I dislike {BiomeName}.
 					LikeNPC_Princess: I like {NPCName}.
@@ -625,6 +626,7 @@ Mods: {
 					LoveSpace: I love having so much space.
 					DislikeCrowded: I dislike how crowded I am.
 					HateCrowded: I hate how crowded I am.
+					HateBiome: I can't stand living in {BiomeName}.
 					LoveBiome: I love {BiomeName}.
 					DislikeBiome: I dislike {BiomeName}.
 					LikeNPC_Princess: I like {NPCName}.
@@ -640,6 +642,7 @@ Mods: {
 					LoveSpace: I love having so much space.
 					DislikeCrowded: I dislike how crowded I am.
 					HateCrowded: I hate how crowded I am.
+					HateBiome: I can't stand living in {BiomeName}.
 					LoveBiome: I love {BiomeName}.
 					LikeBiome: I like {BiomeName}.
 					DislikeBiome: I dislike {BiomeName}.
@@ -656,6 +659,7 @@ Mods: {
 					LoveSpace: I love having so much space.
 					DislikeCrowded: I dislike how crowded I am.
 					HateCrowded: I hate how crowded I am.
+					HateBiome: I can't stand living in {BiomeName}.
 					LikeBiome: I like {BiomeName}.
 					DislikeBiome: I dislike {BiomeName}.
 					LikeNPC_Princess: I like {NPCName}.
@@ -671,6 +675,7 @@ Mods: {
 					LoveSpace: I love having so much space.
 					DislikeCrowded: I dislike how crowded I am.
 					HateCrowded: I hate how crowded I am.
+					HateBiome: I can't stand living in {BiomeName}.
 					LoveBiome: I love {BiomeName}.
 					LikeBiome: I like {BiomeName}.
 					DislikeBiome: I dislike {BiomeName}.

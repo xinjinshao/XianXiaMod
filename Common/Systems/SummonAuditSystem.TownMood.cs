@@ -1,6 +1,9 @@
 using System;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.GameContent;
 using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.Localization;
@@ -29,6 +32,7 @@ public partial class SummonAuditSystem
                 int count = 0;
                 foreach (var town in towns)
                 {
+                    AuditTownEvilBiomeMood(town, culture, check);
                     string prefix = Regex.Escape($"Mods.{mod.Name}.NPCs.{town.Name}.TownNPCMood.");
                     var reports = Language.FindAll(new Regex("^" + prefix + "[^.]+$"));
                     count += reports.Length;
@@ -43,12 +47,43 @@ public partial class SummonAuditSystem
                             $"native town mood report {report.Key} formats in {culture}: {text}");
                     }
                 }
-                check(count == 52, $"native town mood audit covers all 52 reports in {culture}, found {count}");
+                check(count == 57, $"native town mood audit covers all 57 reports in {culture}, found {count}");
             }
         }
         finally
         {
             LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
+    private static void AuditTownEvilBiomeMood(CultivationTownNPC town, GameCulture.CultureName culture,
+        Action<bool, string> check)
+    {
+        var resident = new NPC();
+        resident.SetDefaults(town.Type);
+        resident.Center = new Vector2(1600, 1600);
+        resident.homeless = false;
+        resident.homeTileX = 100;
+        resident.homeTileY = 100;
+        var shopper = new Player { Center = resident.Center };
+        var stock = new Item(ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>());
+        shopper.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(shopper, resident);
+        shopper.GetItemExpectedPrice(stock, out _, out long neutralPrice);
+
+        foreach (IShoppingBiome biome in new IShoppingBiome[] { new CorruptionBiome(), new CrimsonBiome(), new DungeonBiome() })
+        {
+            shopper.ZoneCorrupt = biome is CorruptionBiome;
+            shopper.ZoneCrimson = biome is CrimsonBiome;
+            shopper.ZoneDungeon = biome is DungeonBiome;
+            shopper.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(shopper, resident);
+            shopper.GetItemExpectedPrice(stock, out _, out long evilPrice);
+            string biomeName = ShopHelper.BiomeNameByKey(biome.NameKey);
+            string report = shopper.currentShoppingSettings.HappinessReport;
+            check(report.Contains(biomeName, StringComparison.Ordinal) && !report.Contains("TownNPCMood.", StringComparison.Ordinal)
+                && !report.Contains("{BiomeName}", StringComparison.Ordinal) && !report.Contains("the the ", StringComparison.Ordinal),
+                $"native evil-biome happiness reports the localized biome for {town.Name}/{culture}/{biome.GetType().Name}: {report}");
+            check(evilPrice > neutralPrice && neutralPrice > 0,
+                $"native evil-biome happiness raises the shop quote for {town.Name}/{culture}/{biome.GetType().Name}");
         }
     }
 }
