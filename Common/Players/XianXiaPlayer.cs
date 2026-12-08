@@ -69,6 +69,7 @@ public class XianXiaPlayer : ModPlayer
     private int networkSyncTimer;
     private int regenTimer;
     private uint? lastArrayRecoveryTick;
+    private uint? lastStarAbyssPactTick;
     private readonly HashSet<int> clearedTribulationStages = new();
 
     public override void Initialize()
@@ -78,6 +79,7 @@ public class XianXiaPlayer : ModPlayer
         tribulationSession = 0;
         artifactOwnerSession = 0;
         lastArrayRecoveryTick = null;
+        lastStarAbyssPactTick = null;
         maxSpiritualEnergy = BaseMaxSpiritualEnergy;
         spiritualEnergy = 0;
         spiritPressure = 0;
@@ -107,7 +109,15 @@ public class XianXiaPlayer : ModPlayer
         lastSentSnapshot = default;
     }
 
-    public override void OnEnterWorld() { tribulationSession = 0; tribulationEpoch.Reset(); artifactOwnerSession = 0; lastArrayRecoveryTick = null; IsResourceAuthority = Main.netMode != NetmodeID.MultiplayerClient; }
+    public override void OnEnterWorld()
+    {
+        tribulationSession = 0;
+        tribulationEpoch.Reset();
+        artifactOwnerSession = 0;
+        lastArrayRecoveryTick = null;
+        lastStarAbyssPactTick = null;
+        IsResourceAuthority = Main.netMode != NetmodeID.MultiplayerClient;
+    }
 
     public override void ResetEffects()
     {
@@ -223,6 +233,17 @@ public class XianXiaPlayer : ModPlayer
             return false;
         lastArrayRecoveryTick = engineTick;
         return true;
+    }
+
+    internal void ApplyStarAbyssPactPressure()
+    {
+        const uint interval = 120;
+        uint tick = Main.GameUpdateCount;
+        if (Main.netMode == NetmodeID.MultiplayerClient || tick % interval != 0
+            || (lastStarAbyssPactTick is uint previous && unchecked(tick - previous) < interval))
+            return;
+        lastStarAbyssPactTick = tick;
+        spiritPressure = Math.Min(100, spiritPressure + 2);
     }
 
     public int GetSpiritualEnergyCost(int amount)

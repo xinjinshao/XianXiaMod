@@ -20,10 +20,8 @@ public class StarAbyssPact : EndgameRouteReward
     {
         if (!Active) return;
         player.GetDamage(DamageClass.Generic) += 0.08f;
-        player.GetModPlayer<XianXiaPlayer>().spiritualEnergyRegenBonus += 4;
-        if (Main.netMode != NetmodeID.MultiplayerClient && Main.GameUpdateCount % 120 == 0) {
-            var state = player.GetModPlayer<XianXiaPlayer>();
-            state.spiritPressure = System.Math.Min(100, state.spiritPressure + 2);
-        }
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        state.spiritualEnergyRegenBonus += 4;
+        state.ApplyStarAbyssPactPressure();
     }
 }

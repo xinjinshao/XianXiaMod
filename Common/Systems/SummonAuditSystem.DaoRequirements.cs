@@ -158,6 +158,12 @@ public partial class SummonAuditSystem
                     CheckFrame(route, 121, 50, 50);
                 }
                 CheckFrame(3, 240, 99, mode == NetmodeID.MultiplayerClient ? 99 : 100);
+                CheckFrame(3, 240, 50, 50);
+                CheckFrame(3, uint.MaxValue - uint.MaxValue % 120, 50, mode == NetmodeID.MultiplayerClient ? 50 : 52);
+                CheckFrame(3, 0, 50, 50);
+                CheckFrame(3, 120, 50, mode == NetmodeID.MultiplayerClient ? 50 : 52);
+                state.OnEnterWorld();
+                CheckFrame(3, 120, 50, mode == NetmodeID.MultiplayerClient ? 50 : 52);
                 for (int i = 0; i < rewards.Length; i++)
                 {
                     actor.armor[13 + i] = actor.armor[3 + i];
