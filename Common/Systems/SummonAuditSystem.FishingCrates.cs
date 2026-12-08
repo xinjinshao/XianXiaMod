@@ -573,9 +573,20 @@ public partial class SummonAuditSystem
                     $"native caught {crate.Name} retains its identity and stays locked one world tier below its opening requirement");
                 if (summon != 0)
                 {
+                    string lockedHint = guidance.GetLocalization("Guidance.SummonMaterialLockedCrate")
+                        .Format(materialName, crateName, crate.OpeningStatusText());
                     string locked = SectLedger.RecipeGuidance(summon, actor);
-                    check(!locked.Contains(carryHint) && !locked.Contains(catchHint),
-                        $"native {crate.Name} summon guidance does not advise opening during the locked phase");
+                    check(locked.Contains(lockedHint) && !locked.Contains(carryHint) && !locked.Contains(catchHint)
+                        && ReferenceEquals(actor.inventory[crateSlot], carried) && carried.stack == 1,
+                        $"native carried {crate.Name} shows its current opening gate without consuming it");
+                    actor.inventory[crateSlot] = new Item();
+                    try
+                    {
+                        string withoutCrate = SectLedger.RecipeGuidance(summon, actor);
+                        check(!withoutCrate.Contains(lockedHint) && !withoutCrate.Contains(catchHint),
+                            $"native locked {crate.Name} is not advertised as a source with no crate in the backpack");
+                    }
+                    finally { actor.inventory[crateSlot] = carried; }
                 }
                 RightClickCrateSlot();
                 check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && Main.mouseItem.type == crateType

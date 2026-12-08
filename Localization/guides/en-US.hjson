@@ -31,6 +31,7 @@ Mods: {
 					SummonComponentBatches: "{0} in your inventory: {1}/{2}. Crafting batches needed: {3}."
 					SummonMaterialCrate: "You can also get {0} by fishing up and opening {1} in {2}."
 					SummonMaterialCarriedCrate: "Open {1} from your inventory to get {0}."
+					SummonMaterialLockedCrate: "Your {1} contains {0} but is locked. {2}"
 					GreenwoodRootSource: "Hunt {1} in the Greenwood Herb Garden for more {0}."
 					FurnaceSlagSource: "Hunt {1} or {2} in the Sunken Furnace Vein for more {0}."
 					StarCrystalSource: "Mine natural crystals in the Star Abyss Rift for {0}, or hunt {1} there in Hardmode."
