@@ -610,6 +610,21 @@ public partial class SummonAuditSystem
                         Lang.GetItemNameValue(uniqueIngredient.type), sources.Description(source))).Distinct().ToArray();
                 check(sourceLines.Length >= 2 && sourceLines.All(line => routeGuide.Contains(line, StringComparison.Ordinal)),
                     "native route reward names the direct boss drop and registered bag for its missing unique ingredient");
+                int sourceBag = sources.ForItem(uniqueIngredient.type)
+                    .First(source => source.BossType == sourceBoss && source.BagType > 0).BagType;
+                string carriedBagHint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.RouteRewardCarriedBag",
+                    Lang.GetItemNameValue(uniqueIngredient.type), Lang.GetItemNameValue(sourceBag));
+                try
+                {
+                    actor.inventory[slot] = new Item(sourceBag);
+                    string bagGuide = SectLedger.RouteGuidance(route, actor);
+                    int bagHintIndex = bagGuide.IndexOf(carriedBagHint, StringComparison.Ordinal);
+                    check(!routeGuide.Contains(carriedBagHint) && bagHintIndex >= 0
+                        && sourceLines.All(line => bagGuide.IndexOf(line, StringComparison.Ordinal) > bagHintIndex)
+                        && actor.inventory[slot].type == sourceBag && actor.inventory[slot].stack == 1,
+                        "native route reward prioritizes its carried bag as a source without opening it");
+                }
+                finally { actor.inventory[slot] = new Item(); }
                 check(SectLedger.RouteReadiness(actor).Length == 0 && routeGuide.StartsWith("\n" + committed + "\n", StringComparison.Ordinal)
                     && routeGuide.Contains(Lang.GetItemNameValue(rewardGuideType))
                     && routeGuide.Contains(Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>()))

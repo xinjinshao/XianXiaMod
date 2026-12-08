@@ -374,11 +374,19 @@ public class SectLedger : ModItem
                 ? CraftingStationGuidance(player.adjTile[rewardStation], rewardName, rewardStationName) : "";
             var bossSources = ModContent.GetInstance<BossRewardSources>();
             var enemySources = ModContent.GetInstance<MaterialDropSources>();
-            var missingSources = requirements.Where(group => CarriedCount(player, group.Type, group.Count) < group.Count)
-                .SelectMany(group => bossSources.ForItem(group.Type).Select(bossSources.Description)
-                    .Concat(enemySources.ForItem(group.Type).Select(enemySources.Description)).Distinct()
-                    .Select(source => Guidance("RouteRewardMaterialSource").Format(Lang.GetItemNameValue(group.Type), source)));
-            string sources = string.Concat(missingSources.Select(line => "\n" + line));
+            string sources = "";
+            foreach (var (type, count) in requirements)
+            {
+                if (CarriedCount(player, type, count) == count) continue;
+                string name = Lang.GetItemNameValue(type);
+                var bossDrops = bossSources.ForItem(type);
+                foreach (int bag in bossDrops.Select(source => source.BagType).Where(bag => bag > 0).Distinct())
+                    if (CarriedCount(player, bag, 1) > 0)
+                        sources += "\n" + Guidance("RouteRewardCarriedBag").Format(name, Lang.GetItemNameValue(bag));
+                foreach (string source in bossDrops.Select(bossSources.Description)
+                    .Concat(enemySources.ForItem(type).Select(enemySources.Description)).Distinct())
+                    sources += "\n" + Guidance("RouteRewardMaterialSource").Format(name, source);
+            }
             return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
         }
 
