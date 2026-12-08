@@ -10,6 +10,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.Net;
+using XianXia.Common.Players;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Materials;
@@ -262,6 +263,8 @@ public partial class SummonAuditSystem
             }
             check(RewardCount(ModContent.ItemType<SpiritTidePearl>())==1 && RewardCount(ModContent.ItemType<LowGradeSpiritStone>())==20 && RewardCount(ModContent.ItemType<SpiritHerbSeeds>())==5 && RewardCount(ModContent.ItemType<QiRecoveryPill>())==2,"native final tide death creates exact pearl stones seeds and pill completion reward");
             check(Main.item.Count(i => i.active && !existing.Contains(i))==4,"native completion produces only four expected item entities");
+            Item pearl = Main.item.Single(item => item.active && !existing.Contains(item) && item.type == ModContent.ItemType<SpiritTidePearl>());
+            AuditEarnedSpiritTidePearl(check, pearl);
             int rewards=Main.item.Count(i => i.active && !existing.Contains(i));
             NPC after=Spawn(types[0],new EntitySource_SpawnNPC()); after.GetGlobalNPC<SpiritTideEnemies>().OnKill(after); after.active=false;
             check(!SpiritTideSystem.Active && SpiritTideSystem.Kills==0 && Main.item.Count(i => i.active && !existing.Contains(i))==rewards,"native post-completion spawns cannot advance or duplicate event reward");
@@ -408,6 +411,67 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditEarnedSpiritTidePearl(Action<bool, string> check, Item droppedPearl)
+    {
+        Player previous = Main.player[0];
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        try
+        {
+            foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server })
+            {
+                Main.netMode = mode;
+                Main.myPlayer = mode == NetmodeID.Server ? Main.maxPlayers : 0;
+                var actor = new Player { whoAmI = 0, active = true, statLife = 100, statManaMax = 80 };
+                Main.player[0] = actor;
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.discoveredSpiritualEnergy = true;
+                if (mode == NetmodeID.Server)
+                    check(state.TryInitializeNetwork(state.CaptureSnapshot()), "native pearl wearer enters an initialized server session");
+
+                void RefreshEquipment()
+                {
+                    actor.ResetEffects();
+                    PlayerLoader.ResetEffects(actor);
+                    actor.UpdateEquips(actor.whoAmI);
+                }
+
+                int RecoverOnePulse()
+                {
+                    state.spiritualEnergy = 0;
+                    for (int tick = 0; tick < 60; tick++) state.PostUpdate();
+                    return state.spiritualEnergy;
+                }
+
+                RefreshEquipment();
+                int baseMana = actor.statManaMax2;
+                check(RecoverOnePulse() == 1, $"native pearl wearer has ordinary baseline spiritual recovery: {mode}");
+                actor.armor[3] = ItemIO.Load(ItemIO.Save(droppedPearl));
+                RefreshEquipment();
+                check(actor.armor[3].accessory && actor.armor[3].type == droppedPearl.type
+                    && actor.statManaMax2 == baseMana + 20 && state.spiritualEnergyRegenBonus == 1
+                    && RecoverOnePulse() == 2, $"native earned pearl retains its mana and recovery effects after ItemIO storage: {mode}");
+                RefreshEquipment();
+                check(actor.statManaMax2 == baseMana + 20 && state.spiritualEnergyRegenBonus == 1,
+                    $"native repeated equipment reset and update does not accumulate pearl effects: {mode}");
+                actor.armor[13] = actor.armor[3];
+                actor.armor[3] = new Item();
+                RefreshEquipment();
+                check(actor.statManaMax2 == baseMana && state.spiritualEnergyRegenBonus == 0 && RecoverOnePulse() == 1,
+                    $"native moving the earned pearl into vanity removes both functional effects: {mode}");
+                actor.armor[13] = new Item();
+                RefreshEquipment();
+                check(actor.statManaMax2 == baseMana && state.spiritualEnergyRegenBonus == 0,
+                    $"native removing the earned pearl leaves neither functional effect active: {mode}");
+            }
+        }
+        finally
+        {
+            Main.player[0] = previous;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+        }
     }
 
     private static void AuditTideRewardItemPackets(Action<bool, string> check, AuditOutputSocket[] output, Item[] rewards)
