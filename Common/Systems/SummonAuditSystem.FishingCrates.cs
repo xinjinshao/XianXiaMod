@@ -782,6 +782,9 @@ public partial class SummonAuditSystem
             }
             else
             {
+                Item furnace = AuditCraftHeavenFireFurnace(check, actor);
+                int furnaceSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
+                actor.inventory[furnaceSlot] = furnace;
                 Main.netMode = NetmodeID.Server;
                 actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
                 LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
@@ -850,16 +853,22 @@ public partial class SummonAuditSystem
 
         int decreeSlot = Array.FindIndex(actor.inventory, item => item.type == decreeType && item.stack == 1);
         var savedItem = ItemIO.Save(actor.inventory[decreeSlot]);
+        int furnaceType = ModContent.ItemType<Content.Items.Stations.HeavenFireFurnace>();
+        int furnaceSlot = Array.FindIndex(actor.inventory, item => item.type == furnaceType && item.stack == 1);
+        check(furnaceSlot >= 0, "native fishing-funded Guardian fragments supply the furnace after Inspector defeat");
+        var savedFurnace = ItemIO.Save(actor.inventory[furnaceSlot]);
         Player reloaded = ReloadCultivationAuditPlayer(state);
         var loadedState = reloaded.GetModPlayer<XianXiaPlayer>();
         reloaded.inventory[decreeSlot] = ItemIO.Load(savedItem);
+        reloaded.inventory[furnaceSlot] = ItemIO.Load(savedFurnace);
         var expected = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(loadedState.CaptureSnapshot() == expected && loadedState.maxSpiritualEnergy == state.maxSpiritualEnergy
             && loadedState.TribulationSession == 0 && !loadedState.CanRetryTribulation(),
             "native character reload preserves the earned Tribulation completion and cannot replay it");
         check(reloaded.inventory[decreeSlot].type == decreeType && reloaded.inventory[decreeSlot].stack == 1
+            && reloaded.inventory[furnaceSlot].type == furnaceType && reloaded.inventory[furnaceSlot].stack == 1
             && loadedState.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
-            "native reloaded player keeps the actual Inspector decree and still needs the final boss");
+            "native reloaded player keeps the earned furnace and Inspector decree and still needs the final boss");
     }
 
     private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
