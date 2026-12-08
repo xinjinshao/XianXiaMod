@@ -151,6 +151,7 @@ public partial class SummonAuditSystem
                     check(outputs.All(output => output.Sent.Count(IsCompletion) == 1),
                         "native route completion reaches the winner with an empty slot and the other participant");
                     AuditRouteMaterialSync(check, requester, outputs, offset, packetKind, material, mod);
+                    AuditCommittedRouteWorldSync(check, world, outputs, requester);
                     int winnerRefusals = outputs[0].Sent.Count(IsRejection);
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(outputs[0].Sent.Count(IsRejection) == winnerRefusals
@@ -182,6 +183,57 @@ public partial class SummonAuditSystem
             tile.HasTile=has;tile.TileType=oldType;world.LoadWorldData(savedWorld);for(int i=0;i<2;i++){Main.player[i]=originals[i];NetMessage.buffer[i].broadcast=broadcasts[i];}Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
         }
         check(Main.player.Take(2).SequenceEqual(originals)&&tile.HasTile==has&&tile.TileType==oldType,"native competing route audit restores both participants tile world and connections");
+    }
+
+    private static void AuditCommittedRouteWorldSync(Action<bool, string> check, DownedBossSystem world,
+        AuditOutputSocket[] outputs, Player requester)
+    {
+        bool IsWorldData(byte[] packet) => packet.Length > 2 && packet[2] == MessageID.WorldData;
+        var broadcasts = outputs.Select(output => output.Sent.Where(IsWorldData).ToArray()).ToArray();
+        check(broadcasts.All(packets => packets.Length == 1),
+            "native route confirmation broadcasts one world snapshot to each connected participant");
+        if (broadcasts.Any(packets => packets.Length != 1)) return;
+
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        var previousConnection = Netplay.Connection;
+        var previousClient = Netplay.Clients[2];
+        var joinOutput = new AuditOutputSocket(true);
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        var committed = DownedBossSystem.ChosenRoute;
+        try
+        {
+            Netplay.Clients[2] = new RemoteClient { Id = 2, Socket = joinOutput, State = 3, IsActive = true };
+            NetMessage.SendData(MessageID.WorldData, 2);
+            var joinPackets = joinOutput.Sent.Where(IsWorldData).ToArray();
+            check(joinPackets.Length == 1, "native server sends the committed world snapshot to a joining client");
+            if (joinPackets.Length != 1) return;
+
+            Main.netMode = NetmodeID.MultiplayerClient;
+            var snapshots = new[] { broadcasts[0][0], broadcasts[1][0], joinPackets[0] };
+            for (int peer = 0; peer < snapshots.Length; peer++)
+            {
+                world.LoadWorldData(new TagCompound());
+                Main.myPlayer = peer;
+                Netplay.Connection = new RemoteServer { State = 10 };
+                byte[] payload = snapshots[peer][2..];
+                using var reader = new BinaryReader(new MemoryStream(payload));
+                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                buffer.GetData(0, payload.Length, out int kind);
+                check(kind == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
+                    && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")
+                    && EndgameRouteTransactions.PreviewRequirementFailure(requester) == EndgameRouteTransactions.WorldRouteLocked,
+                    $"native world decoder restores the route, core defeat and selection lock for peer {peer}");
+            }
+        }
+        finally
+        {
+            world.LoadWorldData(saved);
+            Netplay.Clients[2] = previousClient;
+            Netplay.Connection = previousConnection;
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+        }
     }
 
     private static void AuditRouteMaterialSync(Action<bool, string> check, Player winner, AuditOutputSocket[] outputs,
