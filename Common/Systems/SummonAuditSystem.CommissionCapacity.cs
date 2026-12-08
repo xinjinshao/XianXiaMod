@@ -14,6 +14,45 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditLedgerCommissionProgress(Action<bool, string> check)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var saved = new TagCompound();
+        world.SaveWorldData(saved);
+        var cultureBefore = Language.ActiveCulture;
+        var fixtures = CommissionQuestFixtures();
+        var ledger = ModContent.GetInstance<SectLedger>();
+        var reader = new Player { active = true };
+        const string legacy = "retired_test_commission";
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                string none = ledger.GetLocalization("Guidance.CommissionNoneReady").Value;
+                foreach (int count in new[] { 0, 1, fixtures.Length - 1, fixtures.Length })
+                {
+                    string[] ids = fixtures.Take(count).Select(quest => quest.Id).Append(legacy).ToArray();
+                    world.LoadWorldData(new TagCompound { ["claimedCommissions"] = ids.ToList() });
+                    int reputation = DownedBossSystem.SectReputation;
+                    string guidance = SectLedger.GetNextGuidance(reader);
+                    string expected = count == fixtures.Length
+                        ? ledger.GetLocalization("Guidance.CommissionAllClaimed").Format(fixtures.Length)
+                        : ledger.GetLocalization("Guidance.CommissionProgress").Format(count, fixtures.Length);
+                    check(guidance.Contains(expected, StringComparison.Ordinal) && !guidance.Contains("CommissionAllClaimed")
+                        && (count == 0 ? guidance.Contains(none) : !guidance.Contains(none))
+                        && DownedBossSystem.ClaimedCommissions.SetEquals(ids) && DownedBossSystem.SectReputation == reputation,
+                        $"native {culture} ledger shows {count}/{fixtures.Length} registered claims after loading, ignoring an unknown legacy ID");
+                }
+            }
+        }
+        finally
+        {
+            world.LoadWorldData(saved);
+            LanguageManager.Instance.SetLanguage(cultureBefore);
+        }
+    }
+
     private static (string Npc,string Id,string Boss,int Reputation,string Reward1,int Stack1,string Reward2,int Stack2,string Prior,int PriorReputation)[] CommissionQuestFixtures() => new[]{
             ("HerbSectApprentice","herb_sect_apprentice_garden","garden_warden",8,"GreenwoodRoot",10,"SpringReturnPill",3,"",0),
             ("WanderingArtificer","wandering_artificer_furnace","black_furnace_iron_golem",8,"FurnaceSlagIron",10,"ArtifactBlankShard",3,"",0),

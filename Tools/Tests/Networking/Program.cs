@@ -46,6 +46,8 @@ void RoundTrip(ushort bosses, ushort commissions, byte route)
     byte[] bytes = Snapshot(bosses, commissions, route);
     using var reader = new BinaryReader(new MemoryStream(bytes));
     world.NetReceive(reader);
+    Check(DownedBossSystem.CommissionProgress == (System.Numerics.BitOperations.PopCount((uint)commissions), commissionReputation.Length),
+        "Commission progress counts the registered claims in the synchronized world.");
     Check(DownedBossSystem.SectReputation == Expected(bosses, bossReputation) + Expected(commissions, commissionReputation), "Reputation must derive from received flags.");
     Check(DownedBossSystem.DownedSpiritVeinWyrm == ((bosses & (1 << 9)) != 0), "Legacy wyrm flag must follow snapshot.");
     using var output = new MemoryStream();

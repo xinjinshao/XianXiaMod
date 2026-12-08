@@ -81,6 +81,8 @@ Mods: {
 					RouteReady: "Select {0} in your hotbar and use it to preview the routes."
 					RouteMoveMaterial: "Move {0} from your inventory to the hotbar, then select and use it to preview the routes."
 					CommissionNoneReady: "No sect commissions are ready to claim."
+					CommissionProgress: "{0}/{1} sect commissions claimed in this world."
+					CommissionAllClaimed: "All {0} sect commissions in this world have been claimed."
 				}
 			}
 			TribulationGauge: {

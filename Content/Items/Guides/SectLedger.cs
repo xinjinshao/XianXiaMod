@@ -662,11 +662,16 @@ public class SectLedger : ModItem
 
     private static string GetCommissionGuidance(Player player)
     {
-        string initial = CultivationTownNPC.InitialCommissionLedgerGuidance(player);
-        if (initial.Length > 0)
-            return initial;
-        string followup = FollowupCommissions.LedgerGuidance(player);
-        return followup.Length > 0 ? followup : GuidanceValue("CommissionNoneReady");
+        var (claimed, total) = DownedBossSystem.CommissionProgress;
+        if (claimed == total)
+            return Guidance("CommissionAllClaimed").Format(total);
+
+        string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player);
+        if (next.Length == 0)
+            next = FollowupCommissions.LedgerGuidance(player);
+        if (next.Length == 0)
+            next = GuidanceValue("CommissionNoneReady");
+        return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next;
     }
 
     private static LocalizedText Guidance(string key)

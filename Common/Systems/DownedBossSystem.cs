@@ -58,6 +58,9 @@ public class DownedBossSystem : ModSystem
         ["fallen_heaven_messenger_core"] = 30,
     };
 
+    internal static (int Claimed, int Total) CommissionProgress =>
+        (ReputationByCommission.Keys.Count(ClaimedCommissions.Contains), ReputationByCommission.Count);
+
     // Preserve the original five wire bits; append new commissions without reordering.
     private static readonly string[] CommissionWireOrder = {
         "archive_scroll_spirit_trial",
