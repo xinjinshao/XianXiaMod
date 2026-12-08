@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -28,6 +29,7 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = 0;
             var player = new Player { whoAmI = 0, active = true, chest = 0 };
+            player.Center = new Vector2(source.x * 16 + 16, source.y * 16 + 16);
             Main.player[0] = player;
 
             // Recipe refresh reads the open chest through Main.chest.
@@ -43,8 +45,12 @@ public partial class SummonAuditSystem
             Main.mouseItem = new Item();
             Main.mouseLeft = Main.mouseLeftRelease = true;
             ItemSlot.LeftClick(slots, ItemSlot.Context.ChestItem, supplySlot);
+            bool ordinaryLootPreserved = slots.Where((_, index) => index != supplySlot)
+                .Select(item => (item.type, item.stack, item.prefix))
+                .SequenceEqual(source.item.Where((_, index) => index != supplySlot)
+                    .Select(item => (item?.type ?? 0, item?.stack ?? 0, item?.prefix ?? 0)));
             check(slots[supplySlot].IsAir && Main.mouseItem.type == stoneType && Main.mouseItem.stack == amount
-                && slots[0].type == source.item[0].type && slots[0].stack == source.item[0].stack,
+                && ordinaryLootPreserved,
                 "native chest click moves the whole supply to the cursor and leaves ordinary loot intact");
             check(state.CaptureSnapshot() == before, "native cursor transfer alone does not discover cultivation");
 

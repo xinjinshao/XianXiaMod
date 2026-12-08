@@ -13,6 +13,20 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditNaturalChestSupplies(Action<bool, string> check)
+    {
+        int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
+        Chest naturalChest = Main.chest.FirstOrDefault(chest => SpiritChestSuppliesSystem.IsEligibleGoldChest(chest)
+            && chest.item.Any(item => item?.type == stoneType && item.stack is >= SpiritChestSuppliesSystem.StoneMin and <= SpiritChestSuppliesSystem.StoneMax));
+        check(naturalChest != null, "loaded world contains an intact supplied natural gold chest");
+        Item[] originalItems = (Item[])naturalChest.item.Clone();
+        int[] originalStacks = originalItems.Select(item => item?.stack ?? 0).ToArray();
+        AuditChestSlotTransfer(check, naturalChest, stoneType);
+        check(naturalChest.item.SequenceEqual(originalItems)
+            && naturalChest.item.Select(item => item?.stack ?? 0).SequenceEqual(originalStacks),
+            $"native natural gold chest at {naturalChest.x},{naturalChest.y} completes supply transfer and awakening with its saved inventory intact");
+    }
+
     private static void AuditChestSupplies(Action<bool, string> check)
     {
         var oldChests = Main.chest; var oldRandom = WorldGen.genRand; int oldMode = Main.netMode;

@@ -262,7 +262,7 @@ def main():
                         help="Require this engine world flag during generation and reload")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
-    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest"), default="full")
+    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest", "gold-chest"), default="full")
     args = parser.parse_args()
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
