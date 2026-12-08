@@ -880,8 +880,13 @@ public class XianXiaPlayer : ModPlayer
     internal void ObserveTribulationReplicaActivity()
     {
         if (tribulationReplicaWasActive && !Player.active)
-            tribulationEpoch.InvalidateReplica();
+            InvalidateTribulationEpochReplica();
         tribulationReplicaWasActive = Player.active;
+    }
+    internal void InvalidateTribulationEpochReplica()
+    {
+        tribulationEpoch.InvalidateReplica();
+        tribulationReplicaWasActive = false;
     }
 
     private void SyncServerChanges()

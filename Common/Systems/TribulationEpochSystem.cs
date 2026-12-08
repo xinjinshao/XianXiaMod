@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -12,6 +13,24 @@ public class TribulationEpochSystem : ModSystem
     public override void ClearWorld() => Array.Clear(ClientLastSeen);
     public override void OnWorldLoad() => Array.Clear(ClientLastSeen);
     public override void OnWorldUnload() => Array.Clear(ClientLastSeen);
+
+    public override bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber)
+    {
+        if (Main.netMode != NetmodeID.MultiplayerClient || playerNumber != Main.maxPlayers + 1
+            || messageType != MessageID.PlayerActive) return false;
+
+        Stream stream = reader.BaseStream;
+        long position = stream.Position;
+        if (stream.Length - position < 2) return false;
+        int slot = reader.ReadByte();
+        bool active = reader.ReadBoolean();
+        stream.Position = position;
+
+        if (!active && slot < Main.maxPlayers && slot != Main.myPlayer && Main.player[slot] is { active: true } actor
+            && actor.TryGetModPlayer<XianXiaPlayer>(out var state))
+            state.InvalidateTribulationEpochReplica();
+        return false;
+    }
     public override void PostUpdatePlayers()
     {
         if (Main.netMode == NetmodeID.SinglePlayer || Main.player == null) return;

@@ -74,6 +74,10 @@ public partial class SummonAuditSystem
                 NetMessage.SendData(MessageID.SyncProjectile, remoteClient: peer, number: nextShot.whoAmI);
             var expectedShots = new[] { (firstShot.identity, firstShot.owner, firstShot.type, Damaging: false),
                 (nextShot.identity, nextShot.owner, nextShot.type, Damaging: true) };
+            NetMessage.SendData(MessageID.PlayerActive, remoteClient: 1, number: 0, number2: 0);
+            byte[] deactivate = outputs[1].Sent.Last(packet => packet[2] == MessageID.PlayerActive);
+            NetMessage.SendData(MessageID.PlayerActive, remoteClient: 1, number: 0, number2: 1);
+            byte[] activate = outputs[1].Sent.Last(packet => packet[2] == MessageID.PlayerActive);
             firstShot.active = nextShot.active = false;
             foreach (int localClient in new[] { 0,1 }) {
                 Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = localClient; Array.Clear(TribulationEpochSystem.ClientLastSeen);
@@ -130,6 +134,22 @@ public partial class SummonAuditSystem
                 Decode(retry); check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false,"native death clears local trial source and refuses prior active identity after revival");
                 Main.player[0] = new Player { whoAmI = 0, active = true }; Main.player[0].GetModPlayer<XianXiaPlayer>().ApplySnapshot(active);
                 Decode(retry); check(Main.player[0].GetModPlayer<XianXiaPlayer>().TribulationSession == 0,"native replacement player in same slot refuses previous occupant identity replay");
+                if (localClient == 1)
+                {
+                    var slotReplica = Main.player[0].GetModPlayer<XianXiaPlayer>();
+                    Main.player[0].Center = authority.Center;
+                    Main.player[0].statLife = 100;
+                    Array.Clear(TribulationEpochSystem.ClientLastSeen);
+                    Decode(retry);
+                    check(receiver.ModProjectile.CanDamage() == true, "native observer initially sees active trial before slot packet transition");
+                    check(Decode(deactivate) == MessageID.PlayerActive && !Main.player[0].active && slotReplica.TribulationSession == 0,
+                        "native slot deactivation clears trial metadata immediately and vanilla still marks the slot inactive");
+                    check(Decode(activate) == MessageID.PlayerActive && Main.player[0].active,
+                        "native slot activation still reaches vanilla in the same update");
+                    Main.player[0].GetModPlayer<XianXiaPlayer>().ApplySnapshot(active);
+                    Decode(retry);
+                    check(receiver.ModProjectile.CanDamage() == false, "native same-update slot reuse rejects the old trial before the next world tick");
+                }
             }
             Main.netMode = NetmodeID.Server; Main.player[0] = authority;
             using var forged = new MemoryStream(); using (var writer = new BinaryWriter(forged,System.Text.Encoding.UTF8,true)) { writer.Write((byte)14); writer.Write((byte)0); writer.Write(long.MaxValue); }
