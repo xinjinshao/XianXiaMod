@@ -34,7 +34,7 @@ public class CultivationFishingPlayer : ModPlayer
         return crate == null
             ? Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")
             : Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value)
-                + " " + crate.OpeningStatusText();
+                + " " + crate.OpeningStatusText() + " " + crate.ContentsText();
     }
 
     private (CultivationFishingCrate Crate, ModBiome Biome) GetLocalCrate(bool includeLocked = false)

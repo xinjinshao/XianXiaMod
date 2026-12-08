@@ -70,7 +70,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  string BiomeName(Type biome) => Terraria.Localization.Language.GetTextValue("Biome." + biome.Name);
  string ExpectedLocal(int crate, int material, Type biome) =>
   Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate",Lang.GetItemNameValue(crate),BiomeName(biome)) + " "
-  + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
+  + ExpectedContents(material);
+ string ExpectedContents(int material) => Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateContents",
     Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),4,8,Lang.GetItemNameValue(material),2,4);
  hook.Player.active=true;
  hook.Player.Biomes.Clear();
@@ -93,6 +94,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  beforeRead=Main.rand.Calls;
  Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)))
   + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresGolem")
+  + " " + ExpectedContents(entries.Single(entry => entry.Crate is MoonboneFishingCrate).Material)
   && Catch(normal)==ItemID.WoodenCrate && Main.rand.Calls==beforeRead,
   "Overlapping locked biomes report the highest local crate without replacing a catch or rolling RNG");
  for(int tier=0;tier<=4;tier++) {
@@ -120,8 +122,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(hook.GetLocalCrateGuidance()==(expected=="Ready"
     ? ExpectedLocal(entry.Crate.Type,entry.Material,entry.Biome)
     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(entry.Crate.Type),BiomeName(entry.Biome))
-     + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected)),
-    "The local guide names the locked crate and first unmet requirement for every biome");
+     + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected) + " " + ExpectedContents(entry.Material)),
+    "The local guide names the locked crate, first unmet requirement and reward for every biome");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
    Check(lines.Count==4&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");

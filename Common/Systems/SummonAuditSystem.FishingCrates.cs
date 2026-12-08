@@ -174,8 +174,9 @@ public partial class SummonAuditSystem
             check(actor.InModBiome<StarAbyssRiftBiome>() && hook.GetLocalCrateGuidance() ==
                 Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate", Lang.GetItemNameValue(starCrate),
                     ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
-                + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode"),
-                "native constructed Star Abyss reports its exact fishing gate before Hardmode");
+                + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode")
+                + " " + ModContent.GetInstance<StarAbyssFishingCrate>().ContentsText(),
+                "native constructed Star Abyss reports its exact fishing gate and reward before Hardmode");
 
             for (int dx = 14; dx < width; dx++)
                 for (int dy = 0; dy < height; dy++)
