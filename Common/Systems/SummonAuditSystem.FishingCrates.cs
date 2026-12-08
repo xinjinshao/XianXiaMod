@@ -650,7 +650,7 @@ public partial class SummonAuditSystem
                 for (int dx = -2; dx <= 2; dx++)
                 for (int dy = -1; dy <= 1; dy++)
                     altarTiles[dx + 2, dy + 1].Restore(Main.tile[altarX + dx, altarY + dy]);
-                AuditUseFishedSummon(check, actor, summonSlot, crate is StarAbyssFishingCrate);
+                AuditUseFishedSummon(check, actor, summonSlot, crate is StarAbyssFishingCrate, altarX, altarY);
             }
             foreach (Item reward in rewards)
                 reward.active = false;
@@ -694,7 +694,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star)
+    private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY)
     {
         var actor = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
         var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -762,6 +762,7 @@ public partial class SummonAuditSystem
                     $"native inventory accepts the actual {bossId} material drop");
             check(actor.inventory.Where(item => item.type == material).Sum(item => item.stack) == count,
                 $"native pickup preserves the full {bossId} material stack total");
+            AuditCraftWithFishedBossLoot(check, actor, star, material, drops, stationX, stationY);
         }
         finally
         {
@@ -776,6 +777,50 @@ public partial class SummonAuditSystem
             Main.GameMode = previousDifficulty;
             Main.dayTime = previousDay;
         }
+    }
+
+    private static void AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
+        Item[] drops, int x, int y)
+    {
+        actor.controlUseItem = false;
+        actor.itemAnimation = actor.itemTime = 0;
+        Main.stackSplit = 0;
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int component = star ? ModContent.ItemType<StarAbyssMembrane>() : ModContent.ItemType<HeavenTabletRubbing>();
+        int target = star ? ModContent.ItemType<StarAbyssForbiddenTalisman>() : ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>();
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        foreach (Item reward in drops.Where(item => item.type == stone))
+            check(actor.GetItem(actor.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                "native angler picks up spirit stones from the actual boss defeat");
+
+        int materialsBefore = Count(material);
+        int stonesRequired = star ? 18 : 37;
+        int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
+        actor.inventory[reserveSlot] = new Item(stone, stonesRequired - Count(stone));
+        for (int dx = -2; dx <= 2; dx++)
+        {
+            Main.tile[x + dx, y - 1].ClearEverything();
+            Main.tile[x + dx, y].ClearEverything();
+            Tile ground = Main.tile[x + dx, y + 1];
+            ground.ClearEverything();
+            ground.HasTile = true;
+            ground.TileType = TileID.Stone;
+        }
+        WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+        actor.AdjTiles();
+        int componentsRequired = star ? 2 : 1;
+        for (int i = 0; i < componentsRequired; i++)
+            CraftProgressionAuditItem(check, actor, component);
+        check(Count(component) == componentsRequired && Count(material) == materialsBefore - 4 * componentsRequired,
+            "native work bench converts the fished boss's actual material rewards into both recipes' components");
+
+        WorldGen.KillTile(x, y, noItem: true);
+        WorldGen.KillTile(x + 1, y, noItem: true);
+        WorldGen.PlaceObject(x, y, TileID.DemonAltar);
+        actor.AdjTiles();
+        CraftProgressionAuditItem(check, actor, target);
+        check(Count(component) == 0 && Count(stone) == 0 && Count(material) == materialsBefore - (star ? 14 : 4),
+            "native altar craft spends the exact component, material and spirit stone amounts");
     }
 
     private static void AuditStarterFishingHabitatRecovery<TBiome>(
