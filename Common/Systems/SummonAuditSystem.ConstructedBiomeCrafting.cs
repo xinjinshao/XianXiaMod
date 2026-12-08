@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
@@ -60,16 +61,16 @@ public partial class SummonAuditSystem
             foreach (var block in ModContent.GetInstance<SpiritVeinBiomeBlock>().Mod.GetContent<ConstructedBiomeBlock>())
             {
                 var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == block.Type && !entry.Disabled);
-                var (summon, threshold) = block switch
+                var (summon, threshold, biome) = block switch
                 {
-                    SpiritVeinBiomeBlock => (ModContent.ItemType<SpiritVeinIncense>(), ShallowSpiritVeinsBiome.RequiredTiles),
-                    GreenwoodBiomeBlock => (ModContent.ItemType<SummonGardenBrokenKey>(), GreenwoodHerbGardenBiome.RequiredTiles),
-                    FurnaceBiomeBlock => (ModContent.ItemType<SummonOldFurnaceEmber>(), SunkenFurnaceVeinBiome.RequiredTiles),
-                    ThunderBiomeBlock => (ModContent.ItemType<SummonThunderCallingJade>(), ThunderMarshCloudsBiome.RequiredTiles),
-                    StarAbyssBiomeBlock => (ModContent.ItemType<SummonStarAbyssMembrane>(), StarAbyssRiftBiome.RequiredTiles),
-                    SectRuinBiomeBlock => (ModContent.ItemType<SummonSectTrialToken>(), TenThousandSectsRuinsBiome.RequiredTiles),
-                    FallenHeavenBiomeBlock => (ModContent.ItemType<SummonHeavenTabletRubbing>(), FallenHeavenPalaceBiome.RequiredTiles),
-                    MoonboneBiomeBlock => (ModContent.ItemType<SummonMoonboneRitualTalisman>(), MoonboneAbyssBiome.RequiredTiles),
+                    SpiritVeinBiomeBlock => (ModContent.ItemType<SpiritVeinIncense>(), ShallowSpiritVeinsBiome.RequiredTiles, (ModBiome)ModContent.GetInstance<ShallowSpiritVeinsBiome>()),
+                    GreenwoodBiomeBlock => (ModContent.ItemType<SummonGardenBrokenKey>(), GreenwoodHerbGardenBiome.RequiredTiles, ModContent.GetInstance<GreenwoodHerbGardenBiome>()),
+                    FurnaceBiomeBlock => (ModContent.ItemType<SummonOldFurnaceEmber>(), SunkenFurnaceVeinBiome.RequiredTiles, ModContent.GetInstance<SunkenFurnaceVeinBiome>()),
+                    ThunderBiomeBlock => (ModContent.ItemType<SummonThunderCallingJade>(), ThunderMarshCloudsBiome.RequiredTiles, ModContent.GetInstance<ThunderMarshCloudsBiome>()),
+                    StarAbyssBiomeBlock => (ModContent.ItemType<SummonStarAbyssMembrane>(), StarAbyssRiftBiome.RequiredTiles, ModContent.GetInstance<StarAbyssRiftBiome>()),
+                    SectRuinBiomeBlock => (ModContent.ItemType<SummonSectTrialToken>(), TenThousandSectsRuinsBiome.RequiredTiles, ModContent.GetInstance<TenThousandSectsRuinsBiome>()),
+                    FallenHeavenBiomeBlock => (ModContent.ItemType<SummonHeavenTabletRubbing>(), FallenHeavenPalaceBiome.RequiredTiles, ModContent.GetInstance<FallenHeavenPalaceBiome>()),
+                    MoonboneBiomeBlock => (ModContent.ItemType<SummonMoonboneRitualTalisman>(), MoonboneAbyssBiome.RequiredTiles, ModContent.GetInstance<MoonboneAbyssBiome>()),
                     _ => throw new InvalidOperationException("Missing arena guide case for " + block.Name)
                 };
                 string name = Lang.GetItemNameValue(block.Type);
@@ -140,6 +141,7 @@ public partial class SummonAuditSystem
                 AuditPlacedItemRecovery(check, actor, placementX, y, block.Type);
                 check(actor.inventory.Where(item => item.type == block.Type).Sum(item => item.stack) == craftedCount + carried,
                     $"native {block.Name} recovered block restores the crafted batch count");
+                AuditCraftedArenaPlacement(check, actor, biome, summon, block.Type, threshold, x - 20, y + 13);
             }
         }
         finally
@@ -155,6 +157,59 @@ public partial class SummonAuditSystem
             (Main.netMode, Main.myPlayer, Main.showItemText) = context;
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
             (Main.mouseLeft, Main.mouseLeftRelease) = mouseButtons;
+        }
+    }
+
+    private static void AuditCraftedArenaPlacement(Action<bool, string> check, Player actor, ModBiome biome,
+        int summon, int block, int threshold, int x, int y)
+    {
+        const int width = 40;
+        int rows = (threshold + width - 1) / width;
+        var tiles = new AuditTileSnapshot[width, rows + 1];
+        for (int dx = 0; dx < width; dx++)
+            for (int dy = 0; dy <= rows; dy++)
+                tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx, y - dy + 1]);
+        int mode = Main.netMode;
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        var loader = LoaderManager.Get<BiomeLoader>();
+        int Count() => actor.inventory.Take(58).Where(item => item.type == block).Sum(item => item.stack);
+        int inventoryBefore = Count();
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            for (int dx = 0; dx < width; dx++)
+            {
+                for (int dy = 0; dy <= rows; dy++) Main.tile[x + dx, y - dy + 1].ClearEverything();
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            for (int offset = 0; offset < threshold; offset++)
+            {
+                // Place the supplied blocks first so the last block must come from the actual crafted batch.
+                Item source = actor.inventory[2].type == block && !actor.inventory[2].IsAir
+                    ? actor.inventory[2] : actor.inventory[0];
+                int column = x + offset % width, row = y - offset / width;
+                if (source.type != block || source.IsAir || !WorldGen.PlaceTile(column, row, source.createTile, mute: true))
+                    throw new InvalidOperationException($"Could not build {biome.Name} from inventory at block {offset + 1}.");
+                if (--source.stack == 0) source.TurnToAir();
+                if (offset < threshold - 2) continue;
+                scan.ResetScan();
+                loader.UpdateBiomes(actor);
+                bool active = offset == threshold - 1;
+                check(actor.InModBiome(biome) == active && Count() == inventoryBefore - (offset + 1)
+                    && (SectLedger.ArenaRecipeGuidance(summon, actor).Length == 0) == active,
+                    $"native {biome.Name} crafted placement updates the biome and ledger at {offset + 1} blocks");
+            }
+        }
+        finally
+        {
+            for (int dx = 0; dx < width; dx++)
+                for (int dy = 0; dy <= rows; dy++)
+                    tiles[dx, dy].Restore(Main.tile[x + dx, y - dy + 1]);
+            scan.ResetScan();
+            loader.UpdateBiomes(actor);
+            Main.netMode = mode;
         }
     }
 }
