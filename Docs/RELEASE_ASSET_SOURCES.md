@@ -32,4 +32,10 @@
 
 > Generate one original 2D pixel-art inventory sprite for the XianXia Mod item Spirit Tide Pearl. A compact round sea-green pearl with a single pale jade crescent wave curling inside, deep blue-green one-virtual-pixel dark outline, distinct warm ivory glint in the upper-left, a narrow teal rim. Compact circular silhouette, no pedestal, text, symbols, particles, lens flare, drop shadow, UI frame, or backdrop. Exactly one centered item with clear margin on a genuinely transparent canvas. Use bold clusters of solid colors and very few tones so the item reads at 24 by 24 game pixels. Original sprite, do not copy any existing game art.
 
+- 第 1384 轮用内置 ImageGen 为法器淬炼晶新增独立图标。裁切后按最近邻缩放，导出 32×32 像素透明图。 [法器淬炼晶](../Content/Items/HandGenerated/ArtifactQuenchingCrystal.png)
+
+透明原图 SHA-256 为 `1b5997c301ce529370328fc534413ccb4298e5f8935ce2056af962372a507258`。
+
+> Generate a single original 2D pixel-art inventory icon for the XianXia Mod item Artifact Quenching Crystal. The item is a short, thick, faceted carnelian crystal with a pointed top, deep cooled slate-blue base, and an internal amber-hot seam shaped like a simple zigzag. It should look like a forge reagent going from glowing orange at the crown to cool steel at the base. Crisp dark pixel contour, readable silhouette, large color clusters, clear facets, restrained palette, front three-quarter view. One centered icon on a genuinely transparent background with ample margin, no pedestal, sparks, shadows, text or UI frame. Design for a 32-by-32-pixel game inventory and create original art.
+
 生成与参考约束、切图和动画验收步骤见现有美术文档。发布素材来源仍需逐项核查，尤其是经过重新导出后无法按哈希回连的文件。 [素材生成方案](ART_ASSET_GENERATION_PLAN.md) · [运行时素材处理规则](ART_RUNTIME_REFRESH_RULES.md)

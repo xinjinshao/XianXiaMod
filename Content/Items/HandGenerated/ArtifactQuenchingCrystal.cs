@@ -10,8 +10,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class ArtifactQuenchingCrystal : InscriptionToolItem
 {
-    // Reuse the existing artifact material icon until the dedicated art batch.
-    public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     public override InscriptionKind TargetKind => InscriptionKind.None;
     public override bool RefinesArtifact => true;
     public override void SetDefaults() => Configure(Item.buyPrice(silver: 50), ItemRarityID.Orange);

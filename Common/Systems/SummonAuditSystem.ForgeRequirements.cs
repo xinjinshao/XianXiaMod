@@ -22,6 +22,9 @@ public partial class SummonAuditSystem
         int x=Main.maxTilesX/2,y=12;Tile tile=Main.tile[x,y];bool has=tile.HasTile;ushort oldType=tile.TileType;
         var output=new AuditOutputSocket(true);var mod=ModContent.GetInstance<global::XianXia.XianXia>();using var probe=mod.GetPacket();int offset=(int)probe.BaseStream.Position;
         int Type(string name)=>mod.Find<ModItem>(name).Type;
+        check(new Item(Type("ArtifactQuenchingCrystal")).ModItem.Texture
+            == "XianXia/Content/Items/HandGenerated/ArtifactQuenchingCrystal",
+            "native forge quenching reagent uses a dedicated inventory sprite");
         byte[] Inventory(Player actor) {using var stream=new MemoryStream();TagIO.ToStream(new TagCompound {["items"]=actor.inventory.Take(58).Select(ItemIO.Save).ToList()},stream,false);return stream.ToArray();}
         int Stones(Player actor)=>actor.inventory.Take(58).Where(i=>i.type==Type("LowGradeSpiritStone")).Sum(i=>i.stack);
         var operations=new List<(string Tool,string Target,byte Level,InscriptionKind Before,InscriptionKind After,int Cost,bool Awake)>();
