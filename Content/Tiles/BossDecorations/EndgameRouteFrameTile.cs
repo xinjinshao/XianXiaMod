@@ -5,6 +5,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Systems;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Content.Tiles.BossDecorations;
@@ -59,7 +60,8 @@ public class EndgameRouteFrameTile : MasterBossMonumentTile
     internal static string InteractionDetail(Player player, DownedBossSystem.EndgameRoute route)
     {
         if (route != DownedBossSystem.EndgameRoute.None)
-            return Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description");
+            return Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description")
+                + SectLedger.RouteRewardGuidance(route, player is { active: true } ? player : null);
         return player is { active: true } ? HeavenDaoRouteHint.CurrentPreparation(player) : "";
     }
 }

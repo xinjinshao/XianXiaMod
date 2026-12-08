@@ -42,6 +42,10 @@ Main.LocalPlayer.active = true;
 Main.Chat.Clear();
 Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1] == "Current preparation for active player",
  "Uncommitted frame emits the current preparation after the world status");
+XianXia.Common.Systems.DownedBossSystem.ChosenRoute = XianXia.Common.Systems.DownedBossSystem.EndgameRoute.RebuildHeaven;
+Main.Chat.Clear();
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1].EndsWith("\nCurrent reward recipe"),
+ "Committed frame emits the recipe after the world ending description");
 Main.dedServ=true;Main.Chat.Clear();Check(frame.RightClick(0,0)&&Main.Chat.Count==0,"Dedicated server produces no chat");Main.dedServ=false;
 Console.WriteLine($"Master monument actual-hook regression passed: {assertions} assertions; mocked engine registration boundary.");
 class TestItem:MasterBossMonument { protected override int MonumentTile=>7; }

@@ -343,61 +343,8 @@ public class SectLedger : ModItem
     internal static string RouteGuidance(DownedBossSystem.EndgameRoute route, Player player = null)
     {
         if (route != DownedBossSystem.EndgameRoute.None)
-        {
-            string selected = "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
-            if (player == null || route != DownedBossSystem.ChosenRoute)
-                return selected;
-
-            int reward = route switch
-            {
-                DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),
-                DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.ItemType<SeveredHeavenEdge>(),
-                DownedBossSystem.EndgameRoute.AcceptStarAbyss => ModContent.ItemType<StarAbyssPact>(),
-                _ => 0
-            };
-            if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
-                return selected;
-
-            int rewardStation = ModContent.TileType<DaoSeveringAltarTile>();
-            int rewardStationItem = ModContent.ItemType<DaoSeveringAltar>();
-            string rewardStationName = Lang.GetItemNameValue(rewardStationItem);
-            string recipeText = FormatRecipe(reward, out Recipe rewardRecipe, allowMetConditions: true, stationOverride:
-                (rewardStation, rewardStationName));
-            if (rewardRecipe == null)
-                return selected;
-
-            var requirements = rewardRecipe.requiredItem.GroupBy(item => item.type)
-                .Select(group => (Type: group.Key, Count: group.Sum(item => item.stack))).ToArray();
-            string progress = string.Join(", ", requirements.Select(group =>
-                MaterialProgress(player, group.Type, group.Count)));
-            string rewardName = Lang.GetItemNameValue(reward);
-            string readiness = "";
-            if (rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count))
-            {
-                bool nearby = player.adjTile[rewardStation];
-                readiness = !nearby && CarriedCount(player, rewardStationItem, 1) > 0
-                    ? "\n" + Guidance("PlaceCarriedRewardAltar").Format(rewardName, rewardStationName)
-                    : CraftingStationGuidance(nearby, rewardName, rewardStationName);
-                if (!nearby && CarriedCount(player, rewardStationItem, 1) == 0)
-                    readiness += RouteAltarRecipeGuidance(player, rewardStationItem, rewardStationName);
-            }
-            var bossSources = ModContent.GetInstance<BossRewardSources>();
-            var enemySources = ModContent.GetInstance<MaterialDropSources>();
-            string sources = "";
-            foreach (var (type, count) in requirements)
-            {
-                if (CarriedCount(player, type, count) == count) continue;
-                string name = Lang.GetItemNameValue(type);
-                var bossDrops = bossSources.ForItem(type);
-                foreach (int bag in bossDrops.Select(source => source.BagType).Where(bag => bag > 0).Distinct())
-                    if (CarriedCount(player, bag, 1) > 0)
-                        sources += "\n" + Guidance("RouteRewardCarriedBag").Format(name, Lang.GetItemNameValue(bag));
-                foreach (string source in bossDrops.Select(bossSources.Description)
-                    .Concat(enemySources.ForItem(type).Select(enemySources.Description)).Distinct())
-                    sources += "\n" + Guidance("RouteRewardMaterialSource").Format(name, source);
-            }
-            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
-        }
+            return "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)))
+                + RouteRewardGuidance(route, player);
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
         string altarName = Lang.GetItemNameValue(altar);
@@ -415,6 +362,62 @@ public class SectLedger : ModItem
             return guidance + "\n" + Guidance("PlaceCarriedRouteAltar").Format(altarName);
 
         return guidance + RouteAltarRecipeGuidance(player, altar, altarName);
+    }
+
+    internal static string RouteRewardGuidance(DownedBossSystem.EndgameRoute route, Player player)
+    {
+        if (player == null || route != DownedBossSystem.ChosenRoute)
+            return "";
+
+        int reward = route switch
+        {
+            DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),
+            DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.ItemType<SeveredHeavenEdge>(),
+            DownedBossSystem.EndgameRoute.AcceptStarAbyss => ModContent.ItemType<StarAbyssPact>(),
+            _ => 0
+        };
+        if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
+            return "";
+
+        int rewardStation = ModContent.TileType<DaoSeveringAltarTile>();
+        int rewardStationItem = ModContent.ItemType<DaoSeveringAltar>();
+        string rewardStationName = Lang.GetItemNameValue(rewardStationItem);
+        string recipeText = FormatRecipe(reward, out Recipe rewardRecipe, allowMetConditions: true, stationOverride:
+            (rewardStation, rewardStationName));
+        if (rewardRecipe == null)
+            return "";
+
+        var requirements = rewardRecipe.requiredItem.GroupBy(item => item.type)
+            .Select(group => (Type: group.Key, Count: group.Sum(item => item.stack))).ToArray();
+        string progress = string.Join(", ", requirements.Select(group =>
+            MaterialProgress(player, group.Type, group.Count)));
+        string rewardName = Lang.GetItemNameValue(reward);
+        string readiness = "";
+        if (rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count))
+        {
+            bool nearby = player.adjTile[rewardStation];
+            readiness = !nearby && CarriedCount(player, rewardStationItem, 1) > 0
+                ? "\n" + Guidance("PlaceCarriedRewardAltar").Format(rewardName, rewardStationName)
+                : CraftingStationGuidance(nearby, rewardName, rewardStationName);
+            if (!nearby && CarriedCount(player, rewardStationItem, 1) == 0)
+                readiness += RouteAltarRecipeGuidance(player, rewardStationItem, rewardStationName);
+        }
+        var bossSources = ModContent.GetInstance<BossRewardSources>();
+        var enemySources = ModContent.GetInstance<MaterialDropSources>();
+        string sources = "";
+        foreach (var (type, count) in requirements)
+        {
+            if (CarriedCount(player, type, count) == count) continue;
+            string name = Lang.GetItemNameValue(type);
+            var bossDrops = bossSources.ForItem(type);
+            foreach (int bag in bossDrops.Select(source => source.BagType).Where(bag => bag > 0).Distinct())
+                if (CarriedCount(player, bag, 1) > 0)
+                    sources += "\n" + Guidance("RouteRewardCarriedBag").Format(name, Lang.GetItemNameValue(bag));
+            foreach (string source in bossDrops.Select(bossSources.Description)
+                .Concat(enemySources.ForItem(type).Select(enemySources.Description)).Distinct())
+                sources += "\n" + Guidance("RouteRewardMaterialSource").Format(name, source);
+        }
+        return recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
     }
 
     private static string RouteAltarRecipeGuidance(Player player, int altar, string altarName)

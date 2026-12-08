@@ -18,6 +18,14 @@ namespace XianXia.Content.Items.HandGenerated
 }
 
 namespace Terraria.Localization { public static class Language { public static string GetTextValue(string key,params object[] args)=>key+":"+string.Join(",",args); } }
+namespace XianXia.Content.Items.Guides
+{
+    public static class SectLedger
+    {
+        internal static string RouteRewardGuidance(XianXia.Common.Systems.DownedBossSystem.EndgameRoute route,
+            Terraria.Player player) => player == null ? "" : "\nCurrent reward recipe";
+    }
+}
 namespace XianXia.Common.Systems {
  public static class DownedBossSystem { public enum EndgameRoute { None,RebuildHeaven,SeverHeaven,AcceptStarAbyss } public static EndgameRoute ChosenRoute; }
  public static class EndgameRouteTransactions { public static string NameKey(DownedBossSystem.EndgameRoute route)=>"Mods.XianXia.Routes."+route; }

@@ -1306,8 +1306,21 @@ public partial class SummonAuditSystem
                     "native route guide tooltip reads the chosen route from the current world");
                 check(RouteMaterialStatus() == Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked),
                     "native route material tooltip reports the permanent selection lock for each chosen route");
-                check(FrameDetail() == Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description"),
-                    $"native committed frame interaction displays only the {route} description");
+                string description = Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description");
+                int reward = route switch
+                {
+                    DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),
+                    DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.ItemType<SeveredHeavenEdge>(),
+                    _ => ModContent.ItemType<StarAbyssPact>()
+                };
+                string crafting = SectLedger.RouteRewardGuidance(route, actor);
+                check(crafting.Contains(Lang.GetItemNameValue(reward), StringComparison.Ordinal)
+                    && FrameDetail() == description + crafting && ReferenceEquals(actor.inventory[0], carriedAltar)
+                    && carriedAltar.stack == 1 && actor.armor[3].IsAir,
+                    $"native committed frame interaction gives the registered {route} accessory recipe without granting it");
+                actor.armor[3] = new Item(reward);
+                check(FrameDetail() == description, $"native frame hides {route} crafting guidance once its reward is equipped");
+                actor.armor[3].TurnToAir();
             }
             unselected["chosenRoute"] = 0;
             world.LoadWorldData(unselected);
