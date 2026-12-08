@@ -6,6 +6,8 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using Terraria.ModLoader.IO;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
@@ -232,6 +234,7 @@ public partial class SummonAuditSystem
                     check(visitorGuide.Contains(progress) && visitorGuide.Contains(craft) && !visitorGuide.Contains(finish),
                         $"native {biome.Name} visitor without carried blocks only needs one batch for the nearly complete site");
                 }
+                else AuditCraftedArenaSummon(check, actor, summon, x + width / 2 + 3, y - 13);
             }
         }
         finally
@@ -242,6 +245,74 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             Main.netMode = mode;
+        }
+    }
+
+    private static void AuditCraftedArenaSummon(Action<bool, string> check, Player actor, int summonType, int x, int y)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var progression = new TagCompound();
+        world.SaveWorldData(progression);
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        var previousStage = state.cultivationStage;
+        int mode = Main.netMode;
+        bool day = Main.dayTime;
+        int previousSplit = Main.stackSplit;
+        var priorInput = (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
+        var existing = Main.npc.Where(npc => npc.active).ToHashSet();
+        var summon = (CultivationBossSummonItem)ItemLoader.GetItem(summonType);
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == summonType);
+        var stationTiles = new AuditTileSnapshot[5, 3];
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                for (int dy = -1; dy <= 1; dy++)
+                {
+                    Tile tile = Main.tile[x + dx, y + dy];
+                    stationTiles[dx + 2, dy + 1] = AuditTileSnapshot.Capture(tile);
+                    tile.ClearEverything();
+                }
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x, y, recipe.requiredTile.Single());
+            actor.AdjTiles();
+            int slot = 10;
+            foreach (Item ingredient in recipe.requiredItem)
+                actor.inventory[slot++] = ingredient.Clone();
+            int craftedSlot = CraftProgressionAuditItem(check, actor, summonType);
+            DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
+                "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
+            state.cultivationStage = CultivationStage.Tribulation;
+            Main.dayTime = false;
+            var crafted = (CultivationBossSummonItem)actor.inventory[craftedSlot].ModItem;
+            var eligibility = BossSummonTransactions.PreviewEligibilityFailure(actor, crafted);
+            check(eligibility == null, $"native {summon.Name} is eligible after crafting and activating the artificial site: {eligibility}");
+            actor.selectedItem = craftedSlot;
+            actor.itemAnimation = actor.itemTime = 0;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            actor.ItemCheck();
+            check(actor.inventory[craftedSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == summon.BossType
+                && !existing.Contains(npc)) == 1,
+                $"native {summon.Name} craft is consumed and spawns its actual boss at the completed site");
+        }
+        finally
+        {
+            for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                stationTiles[dx + 2, dy + 1].Restore(Main.tile[x + dx, y + dy]);
+            foreach (NPC npc in Main.ActiveNPCs)
+                if (npc.type == summon.BossType && !existing.Contains(npc)) npc.active = false;
+            world.LoadWorldData(progression);
+            state.cultivationStage = previousStage;
+            Main.netMode = mode;
+            Main.dayTime = day;
+            Main.stackSplit = previousSplit;
+            actor.AdjTiles();
+            (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = priorInput;
         }
     }
 
