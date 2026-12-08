@@ -78,12 +78,13 @@ public partial class SummonAuditSystem
                 SunkenFurnaceVeinBiome.RequiredTiles);
             AuditFishingPond<ThunderMarshCloudsBiome, ThunderConstructedTile, ThunderFishingCrate>(check, actor,
                 ThunderMarshCloudsBiome.RequiredTiles);
+            var carriedRouteIngredients = new Dictionary<int, TagCompound>();
             AuditFishingPond<StarAbyssRiftBiome, StarAbyssConstructedTile, StarAbyssFishingCrate>(check, actor,
-                StarAbyssRiftBiome.RequiredTiles);
+                StarAbyssRiftBiome.RequiredTiles, carriedRouteIngredients);
             AuditFishingPond<TenThousandSectsRuinsBiome, SectRuinConstructedTile, SectFishingCrate>(check, actor,
                 TenThousandSectsRuinsBiome.RequiredTiles);
             AuditFishingPond<FallenHeavenPalaceBiome, FallenHeavenConstructedTile, HeavenFishingCrate>(check, actor,
-                FallenHeavenPalaceBiome.RequiredTiles);
+                FallenHeavenPalaceBiome.RequiredTiles, carriedRouteIngredients);
             AuditFishingPond<MoonboneAbyssBiome, MoonboneConstructedTile, MoonboneFishingCrate>(check, actor,
                 MoonboneAbyssBiome.RequiredTiles);
         } finally {
@@ -329,7 +330,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles)
+    private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
+        Dictionary<int, TagCompound> carriedRouteIngredients = null)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
@@ -650,7 +652,7 @@ public partial class SummonAuditSystem
                 for (int dx = -2; dx <= 2; dx++)
                 for (int dy = -1; dy <= 1; dy++)
                     altarTiles[dx + 2, dy + 1].Restore(Main.tile[altarX + dx, altarY + dy]);
-                AuditUseFishedSummon(check, actor, summonSlot, crate is StarAbyssFishingCrate, altarX, altarY);
+                AuditUseFishedSummon(check, actor, summonSlot, crate is StarAbyssFishingCrate, altarX, altarY, carriedRouteIngredients);
             }
             foreach (Item reward in rewards)
                 reward.active = false;
@@ -694,7 +696,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY)
+    private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY,
+        Dictionary<int, TagCompound> carriedRouteIngredients)
     {
         var actor = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
         var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -763,6 +766,15 @@ public partial class SummonAuditSystem
                     $"native inventory accepts the actual {bossId} material drop");
             check(actor.inventory.Where(item => item.type == material).Sum(item => item.stack) == count,
                 $"native pickup preserves the full {bossId} material stack total");
+            if (star)
+            {
+                Item carried = angler.inventory.First(item => item.type == ModContent.ItemType<StarAbyssMembrane>());
+                Item oneMembrane = carried.Clone();
+                oneMembrane.stack = 1;
+                check(actor.GetItem(actor.whoAmI, oneMembrane, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native forbidden talisman prep reuses a membrane from the same fishing crate");
+                if (--carried.stack == 0) carried.TurnToAir();
+            }
             int followupSlot = AuditCraftWithFishedBossLoot(check, actor, star, material, drops, stationX, stationY);
             actor.selectedItem = followupSlot;
             actor.controlUseItem = actor.releaseUseItem = true;
@@ -779,6 +791,12 @@ public partial class SummonAuditSystem
                 check(actor.inventory[followupSlot].IsAir && state.spiritualEnergy == 100 && state.spiritPressure == 80
                     && actor.HasBuff(ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>()),
                     "native crafted forbidden talisman restores energy to its cap, reaches the disorder threshold and is consumed");
+                Item[] crystalStacks = actor.inventory.Take(58).Where(item => item.type == material && !item.IsAir).ToArray();
+                Item crystals = crystalStacks.First();
+                foreach (Item other in crystalStacks.Skip(1))
+                    ItemLoader.TryStackItems(crystals, other, out _, false);
+                check(crystals.stack >= 12, "native Star Abyss boss rewards leave enough crystals for its endgame route accessory");
+                carriedRouteIngredients[material] = ItemIO.Save(crystals);
             }
             else
             {
@@ -797,7 +815,7 @@ public partial class SummonAuditSystem
                 var inspectors = Main.npc.Where(npc => npc.active && npc.type == inspectorType && !existing.Contains(npc)).ToArray();
                 check(actor.inventory[followupSlot].IsAir && inspectors.Length == 1,
                     "native guardian victory enables the actually crafted inspector summon and consumes it once");
-                AuditFishedInspectorBreakthrough(check, actor, inspectors.Single());
+                AuditFishedInspectorBreakthrough(check, actor, inspectors.Single(), carriedRouteIngredients);
             }
         }
         finally
@@ -816,7 +834,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector)
+    private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector,
+        Dictionary<int, TagCompound> carriedRouteIngredients)
     {
         const string inspectorId = "broken_heaven_inspector";
         DownedBossSystem.DownedBosses.Remove(inspectorId);
@@ -884,7 +903,10 @@ public partial class SummonAuditSystem
         reloaded.inventory[slot] = ItemIO.Load(savedMoonbone);
         int fragmentType = ModContent.ItemType<HeavenDaoFragment>();
         int sealType = ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>();
-        var routeIngredients = new Dictionary<int, TagCompound> { [decreeType] = ItemIO.Save(reloaded.inventory[decreeSlot]) };
+        var routeIngredients = new Dictionary<int, TagCompound>(carriedRouteIngredients)
+        {
+            [decreeType] = ItemIO.Save(reloaded.inventory[decreeSlot])
+        };
         foreach (int type in new[] { fragmentType, sealType })
         {
             int ingredientSlot = Array.FindIndex(actor.inventory, item => item.type == type && !item.IsAir);
@@ -940,9 +962,13 @@ public partial class SummonAuditSystem
                 "native angler picks up spirit stones from the actual boss defeat");
 
         int materialsBefore = Count(material);
-        int stonesRequired = star ? 18 : 37;
-        int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
-        actor.inventory[reserveSlot] = new Item(stone, stonesRequired - Count(stone));
+        int stonesRequired = star ? 15 : 37;
+        int excessStones = Math.Max(0, Count(stone) - stonesRequired);
+        if (Count(stone) < stonesRequired)
+        {
+            int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
+            actor.inventory[reserveSlot] = new Item(stone, stonesRequired - Count(stone));
+        }
         var stationTiles = new AuditTileSnapshot[5, 3];
         for (int dx = -2; dx <= 2; dx++)
         {
@@ -958,9 +984,10 @@ public partial class SummonAuditSystem
         WorldGen.PlaceObject(x, y, TileID.WorkBenches);
         actor.AdjTiles();
         int componentsRequired = star ? 2 : 1;
-        for (int i = 0; i < componentsRequired; i++)
+        int toCraft = componentsRequired - Count(component);
+        for (int i = 0; i < toCraft; i++)
             CraftProgressionAuditItem(check, actor, component);
-        check(Count(component) == componentsRequired && Count(material) == materialsBefore - 4 * componentsRequired,
+        check(Count(component) == componentsRequired && Count(material) == materialsBefore - 4 * toCraft,
             "native work bench converts the fished boss's actual material rewards into both recipes' components");
 
         WorldGen.KillTile(x, y, noItem: true);
@@ -968,7 +995,7 @@ public partial class SummonAuditSystem
         WorldGen.PlaceObject(x, y, TileID.DemonAltar);
         actor.AdjTiles();
         int slot = CraftProgressionAuditItem(check, actor, target);
-        check(Count(component) == 0 && Count(stone) == 0 && Count(material) == materialsBefore - (star ? 14 : 4),
+        check(Count(component) == 0 && Count(stone) == excessStones && Count(material) == materialsBefore - (star ? 10 : 4),
             "native altar craft spends the exact component, material and spirit stone amounts");
         for (int dx = -2; dx <= 2; dx++)
         for (int dy = -1; dy <= 1; dy++)
