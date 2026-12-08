@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -11,13 +10,16 @@ using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Biomes;
 using XianXia.Content.Items.Armor;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.NPCs.Town;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Tiles.Stations;
+using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
 
@@ -274,6 +276,73 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static NPC SummonFoundationPrerequisite(Action<bool, string> check, Player actor)
+    {
+        const string garden = "garden_warden";
+        const int width = 10;
+        int x = Main.maxTilesX / 2, y = 75;
+        int thunder = ModContent.TileType<ThunderConstructedTile>();
+        int summonType = ModContent.ItemType<SummonThunderCallingJade>();
+        int bossType = ModContent.NPCType<TribulationCloudAvatar>();
+        int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+        check(slot >= 0 && !NPC.AnyNPCs(bossType), "native condensation character has room for the cloud avatar summon fixture");
+        Item previousItem = actor.inventory[slot];
+        int previousSelection = actor.selectedItem;
+        Vector2 previousCenter = actor.Center;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        int previousCooldown = state.BossSummonCooldown;
+        var tiles = new AuditTileSnapshot[ThunderMarshCloudsBiome.RequiredTiles];
+        for (int i = 0; i < tiles.Length; i++)
+            tiles[i] = AuditTileSnapshot.Capture(Main.tile[x + i % width, y + i / width]);
+        bool gardenWasDefeated = DownedBossSystem.DownedBosses.Remove(garden);
+
+        void RequestSummon()
+        {
+            state.BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(actor, slot, summonType);
+        }
+        bool SummonRetained() => actor.inventory[slot].type == summonType && actor.inventory[slot].stack == 1
+            && !NPC.AnyNPCs(bossType);
+
+        try
+        {
+            actor.inventory[slot] = new Item(summonType);
+            actor.selectedItem = slot;
+            actor.Center = new Vector2((x + width / 2) * 16, (y - 3) * 16);
+            DownedBossSystem.DownedBosses.Add(garden);
+            RequestSummon();
+            check(SummonRetained(), "native cloud avatar request outside the thunder biome preserves the jade");
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                Tile tile = Main.tile[x + i % width, y + i / width];
+                tile.ClearEverything();
+                tile.TileType = (ushort)thunder;
+                tile.HasTile = true;
+            }
+            DownedBossSystem.DownedBosses.Remove(garden);
+            RequestSummon();
+            check(SummonRetained(), "native artificial thunder cannot bypass the prerequisite garden boss");
+
+            DownedBossSystem.DownedBosses.Add(garden);
+            RequestSummon();
+            check(actor.inventory[slot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
+                "native server consumes one jade and summons the actual cloud avatar in artificial thunder");
+            return Main.npc.Single(npc => npc.active && npc.type == bossType);
+        }
+        finally
+        {
+            for (int i = 0; i < tiles.Length; i++)
+                tiles[i].Restore(Main.tile[x + i % width, y + i / width]);
+            if (!gardenWasDefeated) DownedBossSystem.DownedBosses.Remove(garden);
+            actor.Center = previousCenter;
+            actor.selectedItem = previousSelection;
+            actor.inventory[slot] = previousItem;
+            state.BossSummonCooldown = previousCooldown;
+            scan.ResetScan();
+        }
+    }
+
     private static void AuditCraftedFoundationUse(Action<bool, string> check, Player actor, int slot, Item pill)
     {
         const string requiredTrial = "tribulation_cloud_avatar";
@@ -296,10 +365,7 @@ public partial class SummonAuditSystem
             "native authority preserves the actual crafted pill and its quality when the prerequisite trial is missing");
 
         var previousLoot = Main.item.Where(item => item.active).ToHashSet();
-        int bossSlot = NPC.NewNPC(new EntitySource_Misc("FoundationPrerequisiteAudit"),
-            (int)actor.Center.X, (int)actor.Center.Y, ModContent.NPCType<TribulationCloudAvatar>());
-        check(bossSlot < Main.maxNPCs, "native foundation prerequisite has room to spawn its registered cloud avatar");
-        NPC avatar = Main.npc[bossSlot];
+        NPC avatar = SummonFoundationPrerequisite(check, actor);
         avatar.life = 1;
         actor.ApplyDamageToNPC(avatar, 100, 0f, 1, false, DamageClass.Generic);
         Item[] loot = Main.item.Where(item => item.active && !previousLoot.Contains(item)).ToArray();
