@@ -33,6 +33,7 @@ public partial class SummonAuditSystem
                 foreach (var town in towns)
                 {
                     AuditTownEvilBiomeMood(town, culture, check);
+                    AuditTownBiomePreferences(town, culture, check);
                     string prefix = Regex.Escape($"Mods.{mod.Name}.NPCs.{town.Name}.TownNPCMood.");
                     var reports = Language.FindAll(new Regex("^" + prefix + "[^.]+$"));
                     count += reports.Length;
@@ -53,6 +54,62 @@ public partial class SummonAuditSystem
         finally
         {
             LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
+    private static void AuditTownBiomePreferences(CultivationTownNPC town, GameCulture.CultureName culture,
+        Action<bool, string> check)
+    {
+        (IShoppingBiome Biome, AffectionLevel Affection)[] preferences = town switch
+        {
+            HerbSectApprentice => [(new JungleBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
+                (new DesertBiome(), AffectionLevel.Dislike)],
+            WanderingArtificer => [(new UndergroundBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
+                (new OceanBiome(), AffectionLevel.Dislike)],
+            TribulationObserver => [(new HallowBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
+            ArchiveScrollSpirit => [(new ForestBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
+            FallenHeavenMessenger => [(new HallowBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Dislike)],
+            _ => throw new InvalidOperationException($"Missing shopping-biome audit for {town.Name}")
+        };
+
+        int surface = (int)Main.worldSurface - 10;
+        var resident = new NPC();
+        resident.SetDefaults(town.Type);
+        var shopper = new Player();
+        var stock = new Item(ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>());
+
+        long QuoteAt(IShoppingBiome biome)
+        {
+            int y = biome is UndergroundBiome ? surface + 30 : surface;
+            resident.homeTileX = 100;
+            resident.homeTileY = y;
+            resident.Center = new Vector2(1600, y * 16);
+            resident.homeless = false;
+            shopper.Center = resident.Center;
+            shopper.ZoneSnow = biome is SnowBiome;
+            shopper.ZoneJungle = biome is JungleBiome;
+            shopper.ZoneDesert = biome is DesertBiome;
+            shopper.ZoneBeach = biome is OceanBiome;
+            shopper.ZoneHallow = biome is HallowBiome;
+            shopper.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(shopper, resident);
+            shopper.GetItemExpectedPrice(stock, out _, out long price);
+            return price;
+        }
+
+        long neutralPrice = QuoteAt(new SnowBiome());
+        foreach (var (biome, affection) in preferences)
+        {
+            long price = QuoteAt(biome);
+            string scenario = $"{town.Name}/{culture}/{biome.GetType().Name}";
+            string biomeName = ShopHelper.BiomeNameByKey(biome.NameKey);
+            string expected = Language.GetText($"Mods.XianXia.NPCs.{town.Name}.TownNPCMood.{affection}Biome")
+                .FormatWith(new { BiomeName = biomeName });
+            string report = shopper.currentShoppingSettings.HappinessReport;
+            check(biome.IsInBiome(shopper) && expected.Contains(biomeName, StringComparison.Ordinal)
+                && report.Contains(expected, StringComparison.Ordinal),
+                $"native town mood describes the registered biome preference for {scenario}: {report}");
+            check(neutralPrice > 0 && (affection == AffectionLevel.Dislike ? price > neutralPrice : price < neutralPrice),
+                $"native shop quote follows the registered biome preference for {scenario}: {price} vs {neutralPrice}");
         }
     }
 
