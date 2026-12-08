@@ -36,13 +36,12 @@ public class ArchiveStarCodex : global::XianXia.Common.Items.CultivationWeaponIt
     {
         if (global::XianXia.Common.Items.RefinedArtifact.IsAwakened(Item)) damage += 0.1f;
     }
+    internal override CultivationStage RequiredWorldRealm => CultivationStage.Tribulation;
     public override bool CanUseItem(Player player)
     {
         if (player.altFunctionUse == 2) return global::XianXia.Common.Systems.ArtifactSkillTransactions.CanUseAlternative(player, Item);
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
-        return state.cultivationStage >= CultivationStage.Tribulation
-            && CultivationRules.GetWorldFailure(CultivationStage.Tribulation, Main.hardMode,
-                NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord).Length == 0
+        return MeetsWorldRealm(player)
             && state.CanConsumeSpiritualEnergy(GetSpiritCost(player));
     }
     public override void AddRecipes() => CreateRecipe().AddIngredient<Moonbone>(12)

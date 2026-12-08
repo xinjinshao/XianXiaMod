@@ -135,6 +135,7 @@ public partial class SummonAuditSystem
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathBossMaterials(check);
             AuditClassPathSummonBlockers(check);
+            AuditClassPathWeaponBlockers(check);
             AuditClassPathCombatBaseline(check);
             AuditClassPathEndurance(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
@@ -144,6 +145,61 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedSpiritVeinWyrm = wyrm; Main.netMode = mode; Main.myPlayer = local; Main.player[0] = previous;
         }
     }
+    private static void AuditClassPathWeaponBlockers(Action<bool, string> check)
+    {
+        var flags = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        try
+        {
+            foreach (var (stage, path, realm) in new[]
+            {
+                (3, 1, CultivationStage.NascentSoul), (3, 2, CultivationStage.NascentSoul),
+                (4, 0, CultivationStage.SpiritSevering), (4, 1, CultivationStage.SpiritSevering),
+                (5, 1, CultivationStage.Tribulation), (5, 2, CultivationStage.Tribulation)
+            })
+            {
+                var actor = new Player { active = true };
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                var item = new Item(ClassPathManual.Candidate(stage, path));
+                var weapon = (CultivationWeaponItem)item.ModItem;
+                string[] Hints() => ClassPathManual.Guidance(actor, stage, path).ToArray();
+                state.cultivationStage = realm - 1;
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                int cost = state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
+                state.spiritualEnergy = cost;
+                string realmHint = Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponRealm", CultivationStatusText.StageName(realm));
+                check(Hints().Contains(realmHint) && !weapon.CanUseItem(actor),
+                    $"native Four Paths identifies the same realm gate as weapon {item.type}");
+                state.cultivationStage = realm;
+                NPC.downedPlantBoss = stage > 3;
+                NPC.downedGolemBoss = stage > 4;
+                NPC.downedMoonlord = false;
+                string worldKey = stage == 3 ? "BreakthroughRequiresPlantera" : stage == 4 ? "BreakthroughRequiresGolem" : "BreakthroughRequiresMoonLord";
+                string worldHint = Language.GetTextValue("Mods.XianXia.Progression." + worldKey);
+                check(Hints().Contains(worldHint) && !weapon.CanUseItem(actor),
+                    $"native Four Paths identifies the same world gate as weapon {item.type}");
+                NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                state.spiritualEnergy = cost - 1;
+                string energyHint = Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponEnergy", state.spiritualEnergy, cost);
+                check(Hints().Contains(energyHint) && !weapon.CanUseItem(actor) && state.spiritualEnergy == cost - 1,
+                    $"native Four Paths identifies the same energy shortage as weapon {item.type}");
+                state.spiritualEnergy = cost;
+                check(weapon.CanUseItem(actor) && !Hints().Any(line => line == energyHint || line == realmHint || line == worldHint)
+                    && state.spiritualEnergy == cost,
+                    $"native Four Paths suppresses resolved weapon gates without consuming energy for {item.type}");
+                if (weapon.DeploysArray)
+                {
+                    actor.ownedProjectileCounts[item.shoot] = 1;
+                    check(Hints().Contains(Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponArray")) && !weapon.CanUseItem(actor),
+                        "native Four Paths reports a live formation blocking redeployment");
+                }
+            }
+        }
+        finally
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = flags;
+        }
+    }
+
     private static void AuditClassPathSummonBlockers(Action<bool, string> check)
     {
         var flags = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);

@@ -8,6 +8,9 @@
         }
       }
       ClassPaths: {
+        WeaponRealm: "Using this weapon requires the {0} realm."
+        WeaponEnergy: "Current spiritual energy is {0}. This weapon requires {1} per use."
+        WeaponArray: "Wait for the active formation to expire and the shared deployment cooldown to end."
         BossMaterialDirect: "Defeat {1} for {0}."
         BossMaterialBag: "Defeat {2} and open its {1} for {0}."
         BossMaterialCarriedBag: "Open the {1} in your inventory for {0}."

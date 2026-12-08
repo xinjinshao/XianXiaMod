@@ -145,7 +145,24 @@ public class ClassPathManual : ModItem
             }
         }
         if (item.ModItem is CultivationWeaponItem weapon)
-            yield return Text("Spirit",player.GetModPlayer<XianXiaPlayer>().GetSpiritualEnergyCost(weapon.GetSpiritCost(player)));
+        {
+            var state = player.GetModPlayer<XianXiaPlayer>();
+            int baseCost = weapon.GetSpiritCost(player);
+            int cost = state.GetSpiritualEnergyCost(baseCost);
+            yield return Text("Spirit", cost);
+            if (weapon.RequiredWorldRealm != CultivationStage.None)
+            {
+                if (state.cultivationStage < weapon.RequiredWorldRealm)
+                    yield return Text("WeaponRealm", CultivationStatusText.StageName(weapon.RequiredWorldRealm));
+                string progression = weapon.WorldProgressionFailure();
+                if (progression.Length > 0)
+                    yield return Language.GetTextValue("Mods.XianXia.Progression." + progression);
+            }
+            if (!state.CanConsumeSpiritualEnergy(baseCost))
+                yield return Text("WeaponEnergy", state.spiritualEnergy, cost);
+            else if (weapon.DeploysArray && !state.CanDeployArray(item.shoot, baseCost))
+                yield return Text("WeaponArray");
+        }
         else if (item.useAmmo > 0) yield return Text("Arrows");
         else if (item.DamageType == DamageClass.Summon && ContentSamples.ProjectilesByType.TryGetValue(item.shoot,out var projectile))
         {

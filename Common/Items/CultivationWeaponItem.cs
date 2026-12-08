@@ -4,6 +4,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Common.Players;
 
 namespace XianXia.Common.Items;
 
@@ -12,6 +13,13 @@ public abstract class CultivationWeaponItem : ModItem
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public abstract int GetSpiritCost(Player player);
     public virtual bool DeploysArray => false;
+    internal virtual CultivationStage RequiredWorldRealm => CultivationStage.None;
+
+    internal string WorldProgressionFailure() => CultivationRules.GetWorldFailure(RequiredWorldRealm,
+        Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+
+    protected bool MeetsWorldRealm(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= RequiredWorldRealm
+        && WorldProgressionFailure().Length == 0;
     public override bool AltFunctionUse(Player player) => Common.Items.RefinedArtifact.IsAwakened(Item) && ArtifactSkillTransactions.HeldSkill(Item).HasValue;
 
     public sealed override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source,
