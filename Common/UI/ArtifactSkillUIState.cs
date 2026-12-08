@@ -62,7 +62,7 @@ public class ArtifactSkillUIState : UIState
         button.Width.Set(-4, 1f / 3); button.Height.Set(ButtonHeight,0);
         skillButtons.Add((button, skill));
         button.OnLeftClick += (e, _) => {
-            if (!dragging && viewport.ContainsPoint(e.MousePosition))
+            if (!CultivationPanelFocus.HudDragActive && viewport.ContainsPoint(e.MousePosition))
                 ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
         };
         grid.Append(button);
@@ -73,7 +73,11 @@ public class ArtifactSkillUIState : UIState
         sessionPosition = null;
     }
 
-    internal void CancelDrag() => dragging = false;
+    internal void CancelDrag()
+    {
+        dragging = false;
+        CultivationPanelFocus.EndHudDrag(CultivationPanelFocus.HudDragTarget.SkillPanel);
+    }
 
     internal Vector2 PreferredPosition(Vector2 configured)
     {
@@ -92,7 +96,7 @@ public class ArtifactSkillUIState : UIState
             CancelDrag();
             return false;
         }
-        if (!dragging && header && pressed)
+        if (!dragging && header && pressed && CultivationPanelFocus.TryBeginHudDrag(CultivationPanelFocus.HudDragTarget.SkillPanel))
         {
             dragging = true;
             dragOffset = mouse - origin;

@@ -22,7 +22,13 @@ public class SpiritualEnergyUIState : UIState
     private Vector2 dragOffset, configuredPosition;
     private Vector2? sessionPosition;
 
-    public void ResetPosition() { dragging = false; sessionPosition = null; }
+    public void ResetPosition() { CancelDrag(); sessionPosition = null; }
+
+    private void CancelDrag()
+    {
+        dragging = false;
+        CultivationPanelFocus.EndHudDrag(CultivationPanelFocus.HudDragTarget.EnergyBar);
+    }
 
     private Vector2 Position()
     {
@@ -39,18 +45,20 @@ public class SpiritualEnergyUIState : UIState
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
-        if (Main.gameMenu || Main.dedServ || !Main.LocalPlayer.active || Main.LocalPlayer.dead
-            || !Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) { dragging = false; return; }
+        if (Main.dedServ || !CultivationPanelFocus.CanInteractWithMaterialPanel(Main.LocalPlayer)
+            || CultivationPanelFocus.MaterialPanelOpen
+            || !Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) { CancelDrag(); return; }
         Vector2 position = Position();
         Vector2 mouse = Main.MouseScreen / Math.Max(0.01f, Main.UIScale);
         bool shift = Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
         if (!dragging && shift && Main.mouseLeft && Main.mouseLeftRelease
-            && new Rectangle((int)position.X, (int)position.Y, frameTexture.Value.Width, frameTexture.Value.Height).Contains(mouse.ToPoint()))
+            && new Rectangle((int)position.X, (int)position.Y, frameTexture.Value.Width, frameTexture.Value.Height).Contains(mouse.ToPoint())
+            && CultivationPanelFocus.TryBeginHudDrag(CultivationPanelFocus.HudDragTarget.EnergyBar))
         { dragging = true; dragOffset = mouse - position; }
         if (dragging)
         {
             Main.LocalPlayer.mouseInterface = true;
-            if (!Main.mouseLeft || !shift) dragging = false;
+            if (!Main.mouseLeft || !shift) CancelDrag();
             else sessionPosition = mouse - dragOffset;
         }
     }

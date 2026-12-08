@@ -2218,6 +2218,20 @@ foreach (bool otherWasOpen in new[] { false, true })
 }
 InscriptionUISystem.OpenState = EndgameRouteUISystem.OpenState = false;
 Check(ArtifactKeybindSystem.ForgeScrollUpKey!=null&&ArtifactKeybindSystem.ForgeScrollDownKey!=null,"Forging page has independently bindable text scrolling");
+foreach (var owner in new[] { CultivationPanelFocus.HudDragTarget.SkillPanel, CultivationPanelFocus.HudDragTarget.EnergyBar })
+{
+    var other = owner == CultivationPanelFocus.HudDragTarget.SkillPanel
+        ? CultivationPanelFocus.HudDragTarget.EnergyBar : CultivationPanelFocus.HudDragTarget.SkillPanel;
+    Check(CultivationPanelFocus.TryBeginHudDrag(owner) && !CultivationPanelFocus.TryBeginHudDrag(other),
+        "An overlapping HUD cannot start a second drag in the same input frame.");
+    CultivationPanelFocus.EndHudDrag(other);
+    Check(CultivationPanelFocus.HudDragActive && !CultivationPanelFocus.TryBeginHudDrag(other),
+        "Cancelling the non-owner leaves the first HUD drag in control.");
+    CultivationPanelFocus.EndHudDrag(owner);
+    Check(!CultivationPanelFocus.HudDragActive && CultivationPanelFocus.TryBeginHudDrag(other),
+        "Releasing a HUD drag allows the other to acquire the next drag.");
+    CultivationPanelFocus.EndHudDrag(other);
+}
 foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
 {
     SetupSkill();

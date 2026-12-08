@@ -5,6 +5,23 @@ namespace XianXia.Common.Systems;
 
 public static class CultivationPanelFocus
 {
+    internal enum HudDragTarget { None, SkillPanel, EnergyBar }
+    private static HudDragTarget activeHudDrag;
+
+    internal static bool HudDragActive => activeHudDrag != HudDragTarget.None;
+
+    internal static bool TryBeginHudDrag(HudDragTarget target)
+    {
+        if (HudDragActive || target == HudDragTarget.None) return false;
+        activeHudDrag = target;
+        return true;
+    }
+
+    internal static void EndHudDrag(HudDragTarget target)
+    {
+        if (activeHudDrag == target) activeHudDrag = HudDragTarget.None;
+    }
+
     internal static bool CanInteractWithMaterialPanel(Player player) =>
         !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && Main.mouseItem is { IsAir: true }
         && player is { active: true, dead: false, noItems: false, CCed: false };

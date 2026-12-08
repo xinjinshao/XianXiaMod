@@ -32,6 +32,7 @@ public class SpiritualEnergyUISystem : ModSystem
 
     public override void Unload()
     {
+        OnWorldUnload();
         state = null;
         userInterface = null;
         skillInterface = null;
@@ -46,9 +47,9 @@ public class SpiritualEnergyUISystem : ModSystem
 
     public override void UpdateUI(GameTime gameTime)
     {
-        userInterface?.Update(gameTime);
         if (!Main.gameMenu && Main.LocalPlayer.active && !Main.LocalPlayer.dead && Main.LocalPlayer.GetModPlayer<Common.Players.XianXiaPlayer>().discoveredSpiritualEnergy && !CultivationPanelFocus.MaterialPanelOpen) skillInterface?.Update(gameTime);
         else skillState?.CancelDrag();
+        userInterface?.Update(gameTime);
     }
 
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
