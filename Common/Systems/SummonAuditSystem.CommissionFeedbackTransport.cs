@@ -101,7 +101,7 @@ public partial class SummonAuditSystem
             {
                 NetworkText.FromKey(feedback + "NeedRealm", NetworkText.FromKey("Mods.XianXia.CultivationStatus.Realms.Tribulation")),
                 NetworkText.FromKey("Mods.XianXia.Progression.BreakthroughRequiresMoonLord"),
-                NetworkText.FromKey(feedback + "NeedBoss", NetworkText.FromKey("Mods.XianXia.Progression.TrialNames." + boss))
+                NetworkText.FromKey(feedback + "NeedBoss", NetworkText.FromKey("Mods.XianXia.NPCs.MoonboneImmortal.DisplayName"))
             };
             for (int i = 0; i < blockers.Length; i++)
             {
@@ -143,6 +143,7 @@ public partial class SummonAuditSystem
                         string ledger = SectLedger.GetNextGuidance(actor);
                         check(ledger.Contains(decoded, StringComparison.Ordinal)
                             && decoded.Contains(Preview(), StringComparison.Ordinal)
+                            && (i != 2 || decoded.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.MoonboneImmortal>()), StringComparison.Ordinal))
                             && !decoded.Contains("Mods.XianXia.", StringComparison.Ordinal),
                             "native ledger shows the same localized blocker as the dedicated server feedback");
                     }

@@ -32,7 +32,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
  string progression = File.ReadAllText(Path.Combine(args[0], "Localization/cultivation-rules", lang + ".hjson"));
  foreach (string gate in new[] { "Hardmode", "Plantera", "Golem", "MoonLord" })
   LoadProgression("", "BreakthroughRequires" + gate);
- foreach (var entry in entries) LoadProgression("TrialNames.", entry.Boss);
+ string[] bossNames = ["GreenwoodMedicineKingEcho", "FormlessSwordSoul", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore"];
+ for (int i = 0; i < bossNames.Length; i++)
+  Language.Texts[$"Mods.XianXia.NPCs.{bossNames[i]}.DisplayName"] = $"{lang} {bossNames[i]}";
  void LoadProgression(string group, string key)
  {
   var match = Regex.Match(progression, @"(?m)^\s*" + Regex.Escape(key) + @":\s*""([^""]+)""");
@@ -64,6 +66,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
    var reason = (NetworkText)blocked.Args[1];
    Check(blocked.Key == feedback + "Blocked" && reason.Key == key && !blocked.ToString().Contains("Mods.XianXia.")
     && blocked.ToString().Contains(rewardText)
+    && (key != feedback + "NeedBoss" || reason.ToString().Contains($"{lang} {bossNames[i]}"))
     && entry.Town.GetChat().Contains(reason.ToString())
     && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == blocked.ToString(),
     "Ledger, chat and claim agree on the localized first unmet requirement");

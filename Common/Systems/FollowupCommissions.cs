@@ -11,13 +11,13 @@ namespace XianXia.Common.Systems;
 
 public static class FollowupCommissions
 {
-    private sealed record Entry(string Prior, string Id, CultivationStage Stage, string Boss, int Reputation, (int Type, int Stack)[] Rewards);
+    private sealed record Entry(string Prior, string Id, CultivationStage Stage, string Boss, string BossName, int Reputation, (int Type, int Stack)[] Rewards);
     private static Entry Find(string npc) => npc switch {
-        "HerbSectApprentice" => new("herb_sect_apprentice_garden", "herb_sect_apprentice_king", CultivationStage.NascentSoul, "greenwood_medicine_king_echo", 12, new[] { (ModContent.ItemType<QiRecoveryPill>(), 5), (ModContent.ItemType<WindStepPill>(), 3) }),
-        "WanderingArtificer" => new("wandering_artificer_furnace", "wandering_artificer_sword", CultivationStage.NascentSoul, "formless_sword_soul", 16, new[] { (ModContent.ItemType<ArtifactQuenchingCrystal>(), 2), (ModContent.ItemType<ArtifactBlankShard>(), 6) }),
-        "TribulationObserver" => new("tribulation_observer_thunder", "tribulation_observer_inspector", CultivationStage.SpiritSevering, "broken_heaven_inspector", 18, new[] { (ModContent.ItemType<ThunderBurstPill>(), 3), (ModContent.ItemType<TribulationResistingPill>(), 4) }),
-        "ArchiveScrollSpirit" => new("archive_scroll_spirit_trial", "archive_scroll_spirit_moon", CultivationStage.Tribulation, "moonbone_immortal", 24, new[] { (ModContent.ItemType<ArchiveRemnantLight>(), 4), (ModContent.ItemType<ColdMoonDust>(), 6) }),
-        "FallenHeavenMessenger" => new("fallen_heaven_messenger_tablet", "fallen_heaven_messenger_core", CultivationStage.Tribulation, "old_heaven_dao_core", 30, new[] { (ModContent.ItemType<HeavenDaoFragment>(), 8), (ModContent.ItemType<QiRecoveryPill>(), 6) }),
+        "HerbSectApprentice" => new("herb_sect_apprentice_garden", "herb_sect_apprentice_king", CultivationStage.NascentSoul, "greenwood_medicine_king_echo", "GreenwoodMedicineKingEcho", 12, new[] { (ModContent.ItemType<QiRecoveryPill>(), 5), (ModContent.ItemType<WindStepPill>(), 3) }),
+        "WanderingArtificer" => new("wandering_artificer_furnace", "wandering_artificer_sword", CultivationStage.NascentSoul, "formless_sword_soul", "FormlessSwordSoul", 16, new[] { (ModContent.ItemType<ArtifactQuenchingCrystal>(), 2), (ModContent.ItemType<ArtifactBlankShard>(), 6) }),
+        "TribulationObserver" => new("tribulation_observer_thunder", "tribulation_observer_inspector", CultivationStage.SpiritSevering, "broken_heaven_inspector", "BrokenHeavenInspector", 18, new[] { (ModContent.ItemType<ThunderBurstPill>(), 3), (ModContent.ItemType<TribulationResistingPill>(), 4) }),
+        "ArchiveScrollSpirit" => new("archive_scroll_spirit_trial", "archive_scroll_spirit_moon", CultivationStage.Tribulation, "moonbone_immortal", "MoonboneImmortal", 24, new[] { (ModContent.ItemType<ArchiveRemnantLight>(), 4), (ModContent.ItemType<ColdMoonDust>(), 6) }),
+        "FallenHeavenMessenger" => new("fallen_heaven_messenger_tablet", "fallen_heaven_messenger_core", CultivationStage.Tribulation, "old_heaven_dao_core", "OldHeavenDaoCore", 30, new[] { (ModContent.ItemType<HeavenDaoFragment>(), 8), (ModContent.ItemType<QiRecoveryPill>(), 6) }),
         _ => null,
     };
     private static NetworkText Blocker(Player player, Entry entry)
@@ -32,7 +32,7 @@ public static class FollowupCommissions
         if (worldFailure.Length != 0) return NetworkText.FromKey("Mods.XianXia.Progression." + worldFailure);
         return DownedBossSystem.DownedBosses.Contains(entry.Boss) ? null
             : NetworkText.FromKey("Mods.XianXia.FollowupCommissions.Feedback.NeedBoss",
-                NetworkText.FromKey("Mods.XianXia.Progression.TrialNames." + entry.Boss));
+                NetworkText.FromKey($"Mods.XianXia.NPCs.{entry.BossName}.DisplayName"));
     }
 
     private const string Feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
