@@ -1,4 +1,4 @@
-namespace Terraria.Localization {public record LocalizedText(string Key,string Value);public static class Language {public static Dictionary<string,string> Values=new();public static LocalizedText GetText(string key)=>new(key,Values.GetValueOrDefault(key,key));}}
+namespace Terraria.Localization {public record LocalizedText(string Key,string Value) { public LocalizedText WithFormatArgs(params object[] args) => new(Key, string.Format(Value, args)); }public static class Language {public static Dictionary<string,string> Values=new();public static string GetTextValue(string key, params object[] args) => string.Format(GetText(key).Value, args);public static LocalizedText GetText(string key)=>new(key,Values.GetValueOrDefault(key,key));}}
 namespace Terraria.ModLoader {
 public class LoggerStub {public List<string> Warnings=new(),Infos=new();public void Warn(string text)=>Warnings.Add(text);public void Info(string text)=>Infos.Add(text);}
 public class Mod {public Version Version=new(2,2,4);public LoggerStub Logger=new();public List<object[]> Calls=new();public bool ThrowFirst,RejectFirst;public virtual object Call(params object[] args){Calls.Add(args);if(Calls.Count==1&&ThrowFirst)throw new InvalidOperationException("External API failure");return Calls.Count==1&&RejectFirst?"Failure":"Success";}}
@@ -28,7 +28,18 @@ namespace XianXia.Content.Items.HandGenerated
 
 namespace Terraria
 {
-    public static class Main { public static int netMode; }
+    public static class Main { public static int netMode; public static Recipe[] recipe = []; }
+    public record Item(int type, int Stack) { public int stack = Stack; }
+    public class Recipe
+    {
+        public static int numRecipes;
+        public bool Disabled;
+        public Item createItem;
+        public List<Item> requiredItem = new();
+        public List<int> requiredTile = new();
+        public List<object> Conditions = new();
+        public bool ProcessGroupsForText(int type, out string group) { group = null; return false; }
+    }
     public static class NetMessage { public static void SendData(int type) { } }
 }
 namespace Terraria.ID
@@ -45,3 +56,5 @@ namespace Terraria.ModLoader.IO
         public IList<T> GetList<T>(string key) => this.GetValueOrDefault(key) as IList<T> ?? Array.Empty<T>();
     }
 }
+
+namespace Terraria.ID { public static class TileID { public const int WorkBenches = 18, DemonAltar = 26; } }

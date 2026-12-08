@@ -31,14 +31,19 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
  string trialNames = File.ReadAllText(Path.Combine(repo,"Localization/cultivation-rules",lang+".hjson"));
- foreach(var entry in texts.EnumerateObject())Language.Values["Mods.XianXia.BossChecklistIntegration."+entry.Name+".SpawnInfo"]=entry.Value.GetProperty("SpawnInfo").GetString();
+ foreach(var entry in texts.EnumerateObject())
+ {
+  string key = "Mods.XianXia.BossChecklistIntegration." + entry.Name;
+  if (entry.Value.ValueKind == JsonValueKind.String) Language.Values[key] = entry.Value.GetString();
+  else Language.Values[key + ".SpawnInfo"] = entry.Value.GetProperty("SpawnInfo").GetString();
+ }
  ModLoader.Checklist=new Mod();system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==12,"All twelve actual registrations accepted");
  for(int i=0;i<12;i++) {
   var call=ModLoader.Checklist.Calls[i];var entry=expected[i];
   Check(call.Length==7&&(string)call[0]=="LogBoss"&&ReferenceEquals(call[1],system.Mod),"Native seven-argument LogBoss layout");
   Check((string)call[2]==entry.Boss&&(float)call[3]==entry.Order&&ModContent.Name((int)call[5])==entry.Boss,"Correct stable name, order and main NPC");
   var data=(Dictionary<string,object>)call[6];Check(ModContent.Name((int)data["spawnItems"])==entry.Summon,"Summon item links to its actual boss");
-  var text=(LocalizedText)data["spawnInfo"];Check(text.Value!=text.Key&&text.Value.Contains("[i:XianXia/"+entry.Summon+"]"),"Both real languages contain source item and resolved hint");
+  var spawnInfo=(Func<LocalizedText>)data["spawnInfo"]; var text=spawnInfo();Check(text.Value!=text.Key&&text.Value.Contains("[i:XianXia/"+entry.Summon+"]"),"Both real languages contain source item and resolved hint");
   Check(Regex.Matches(text.Value, @"\[i:XianXia/(\w+BiomeBlock)\]").Select(match => match.Groups[1].Value)
     .SequenceEqual(new[] { arenaBlocks[i] }),
    "Both languages link only the artificial block for that boss's arena or material source");
@@ -81,19 +86,36 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     "Checklist collectible matches both the direct boss drop and its expert bag loot");
   }
   string summonSource=File.ReadAllText(Path.Combine(repo,"Content/Items/BossSummons",entry.Summon+".cs"));Check(summonSource.Contains("NPCType<"+entry.Boss+">()")||summonSource.Contains("Bosses."+entry.Boss+">()"),"Registered source item targets correct native NPC");
-  if (entry.Boss is not ("MoonboneImmortal" or "OldHeavenDaoCore"))
+  var ingredients = Regex.Matches(summonSource, @"\.AddIngredient<(?:[\w:.]+\.)?(\w+)>\((\d*)\)");
+  bool workBench = summonSource.Contains(".AddTile(TileID.WorkBenches)");
+  Check(ingredients.Count == 2 && (workBench || summonSource.Contains(".AddTile(TileID.DemonAltar)")),
+   "Summon has the expected ingredient list and station");
+  var recipe = new Terraria.Recipe
   {
-   var ingredients = Regex.Matches(summonSource, @"\.AddIngredient<(?:[\w:.]+\.)?(\w+)>\((\d*)\)");
-   bool workBench = summonSource.Contains(".AddTile(TileID.WorkBenches)");
-   Check(ingredients.Count == 2 && (workBench || summonSource.Contains(".AddTile(TileID.DemonAltar)")),
-    "Summon has the expected ingredient list and station");
-   var costs = ingredients.Select(match =>
-    $"{(match.Groups[2].Length == 0 ? "1" : match.Groups[2].Value)} [i:XianXia/{match.Groups[1].Value}]");
-   string recipeHint = lang == "zh-Hans"
-    ? $"在{(workBench ? "工作台" : "恶魔祭坛或猩红祭坛")}用{string.Join("和", costs)}制作召唤物。"
-    : $"Craft the summon at {(workBench ? "a Work Bench" : "a Demon or Crimson Altar")} with {string.Join(" and ", costs)}.";
-   Check(text.Value.Contains(recipeHint), $"Crafting instructions match {entry.Summon} in {lang}");
-  }
+   createItem = new Terraria.Item((int)data["spawnItems"], 1),
+   requiredTile = { workBench ? Terraria.ID.TileID.WorkBenches : Terraria.ID.TileID.DemonAltar }
+  };
+  int ingredientType = 500;
+  foreach (Match ingredient in ingredients)
+   recipe.requiredItem.Add(new Terraria.Item(ingredientType++, ingredient.Groups[2].Length == 0 ? 1 : int.Parse(ingredient.Groups[2].Value)));
+  Terraria.Main.recipe = new[] { recipe };
+  Terraria.Recipe.numRecipes = 1;
+  text = spawnInfo();
+  string station = lang == "zh-Hans" ? (workBench ? "工作台" : "恶魔祭坛或猩红祭坛")
+   : (workBench ? "a Work Bench" : "a Demon or Crimson Altar");
+  Check(text.Value.Contains(station) && recipe.requiredItem.All(item => text.Value.Contains($"[i/s{item.stack}:{item.type}]")),
+   $"Live recipe text matches production quantities for {entry.Summon} in {lang}");
+  recipe.requiredItem[0].stack++;
+  Check(spawnInfo().Value.Contains($"[i/s{recipe.requiredItem[0].stack}:500]"), "A recipe change is reflected without re-registering");
+  recipe.Disabled = true;
+  Check(!spawnInfo().Value.Contains("[i/s") && !spawnInfo().Value.Contains("{0}"), "Disabled recipes leave only the base hint");
+  recipe.Disabled = false;
+  recipe.Conditions.Add(new object());
+  Check(!spawnInfo().Value.Contains("[i/s"), "A conditional recipe is not advertised as unconditional");
+  recipe.Conditions.Clear();
+  recipe.requiredTile.Add(Terraria.ID.TileID.DemonAltar);
+  Check(!spawnInfo().Value.Contains("[i/s"), "A multi-station recipe does not display an incomplete station list");
+  Terraria.Recipe.numRecipes = 0;
   if (entry.Boss != "SpiritVeinWyrm")
   {
    var requirement = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?""([a-z_]+)""\)");
@@ -127,12 +149,8 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
    string talismanRecipe = lang == "zh-Hans"
     ? "在工作台用4份[i:XianXia/Moonbone]和3枚[i:XianXia/LowGradeSpiritStone]制作1张[i:XianXia/MoonboneRitualTalisman]"
     : "At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone]";
-   string summonRecipe = lang == "zh-Hans"
-    ? $"到恶魔祭坛或猩红祭坛用该符和{stoneCount}枚[i:XianXia/LowGradeSpiritStone]制作{(core ? "核心" : "月骨仙君")}召唤物"
-    : $"At a Demon or Crimson Altar, turn the talisman and {stoneCount} [i:XianXia/LowGradeSpiritStone] into the {(core ? "Core" : "Moonbone Immortal")} summon";
-   int talismanHint = text.Value.IndexOf(talismanRecipe, StringComparison.Ordinal);
-   Check(talismanHint >= 0 && text.Value.IndexOf(summonRecipe, StringComparison.Ordinal) > talismanHint,
-    "Moonbone boss hint shows both recipes in crafting order with their exact inputs and stations");
+   Check(text.Value.Contains(talismanRecipe) && !text.Value.Contains("{0}"),
+    "Moonbone boss hint keeps the upstream work bench recipe");
    string materials = File.ReadAllText(Path.Combine(repo, "Common/Systems/BossSummonMaterialRecipes.cs"));
    Check(materials.Contains("Register<MoonboneRitualTalisman>(ModContent.ItemType<Moonbone>(), 4)") &&
     materials.Contains(".AddIngredient<LowGradeSpiritStone>(3).AddTile(TileID.WorkBenches)") &&

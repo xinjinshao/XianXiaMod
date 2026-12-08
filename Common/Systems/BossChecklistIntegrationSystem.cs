@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Terraria;
+using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Content.NPCs.Bosses;
@@ -11,6 +14,7 @@ namespace XianXia.Common.Systems;
 
 public class BossChecklistIntegrationSystem : ModSystem
 {
+    private const string TextPrefix = "Mods.XianXia.BossChecklistIntegration.";
     public static int RegisteredBossCount { get; private set; }
     public override void PostSetupContent()
     {
@@ -42,9 +46,11 @@ public class BossChecklistIntegrationSystem : ModSystem
         string name = typeof(TBoss).Name;
         var collectibles = new List<int> { ModContent.ItemType<TMonument>() };
         collectibles.AddRange(extraCollectibles);
+        int summon = ModContent.ItemType<TSummon>();
         var data = new Dictionary<string, object> {
-            ["spawnItems"] = ModContent.ItemType<TSummon>(),
-            ["spawnInfo"] = Language.GetText($"Mods.XianXia.BossChecklistIntegration.{name}.SpawnInfo"),
+            ["spawnItems"] = summon,
+            ["spawnInfo"] = (Func<LocalizedText>)(() => Language.GetText($"{TextPrefix}{name}.SpawnInfo")
+                .WithFormatArgs(FormatSummonRecipe(summon))),
             ["collectibles"] = collectibles,
         };
         try
@@ -58,6 +64,31 @@ public class BossChecklistIntegrationSystem : ModSystem
         {
             Mod.Logger.Warn($"Boss Checklist failed to register XianXia entry {name}: {error}");
         }
+    }
+
+    private static string FormatSummonRecipe(int summon)
+    {
+        foreach (Recipe recipe in Main.recipe.Take(Recipe.numRecipes))
+        {
+            if (recipe.Disabled || recipe.createItem.type != summon || recipe.Conditions.Count != 0
+                || recipe.requiredTile.Count != 1) continue;
+
+            string station = recipe.requiredTile[0] switch
+            {
+                TileID.WorkBenches => "WorkBench",
+                TileID.DemonAltar => "DemonAltar",
+                _ => null
+            };
+            if (station == null) continue;
+
+            var ingredients = recipe.requiredItem.Select(item =>
+                recipe.ProcessGroupsForText(item.type, out string group)
+                    ? $"{item.stack} × {group}"
+                    : $"[i/s{item.stack}:{item.type}]");
+            return Language.GetTextValue(TextPrefix + "Recipe", Language.GetTextValue(TextPrefix + station),
+                string.Join(", ", ingredients));
+        }
+        return "";
     }
     public override void Unload() => RegisteredBossCount = 0;
 }
