@@ -98,11 +98,9 @@ public class SectLedger : ModItem
         };
         if (item == 0) return Language.GetTextValue("Mods.XianXia.Progression.InvalidBreakthroughItem");
         string failure = cultivation.GetBreakthroughFailure(target);
-        string boss = CultivationRules.GetRequiredBoss(target);
         string availability = failure.Length == 0
             ? Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Ready")
-            : Language.GetTextValue("Mods.XianXia.Progression." + failure,
-                failure == "BreakthroughRequiresTrial" ? Language.GetTextValue("Mods.XianXia.Progression.TrialNames." + boss) : "");
+            : BreakthroughFailureText.Format(target, failure);
         string source = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(target), Lang.GetItemNameValue(item))
             + "\n" + availability + "\n" + CultivationStatusText.BreakthroughSource(target);

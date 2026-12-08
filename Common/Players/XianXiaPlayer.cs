@@ -345,12 +345,7 @@ public class XianXiaPlayer : ModPlayer
         string failure = GetBreakthroughFailure(targetStage);
         bool canAdvance = failure.Length == 0;
         if (!canAdvance && Main.myPlayer == Player.whoAmI)
-        {
-            string boss = CultivationRules.GetRequiredBoss(targetStage);
-            string name = failure == "BreakthroughRequiresTrial"
-                ? Language.GetTextValue($"Mods.XianXia.Progression.TrialNames.{boss}") : "";
-            Main.NewText(Language.GetTextValue($"Mods.XianXia.Progression.{failure}", name), 255, 210, 120);
-        }
+            Main.NewText(BreakthroughFailureText.Format(targetStage, failure), 255, 210, 120);
 
         return canAdvance;
     }

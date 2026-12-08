@@ -15,6 +15,28 @@ public partial class SummonAuditSystem
 {
     private static void AuditPillBenefits(Action<bool,string> check)
     {
+        const string progression = "Mods.XianXia.Progression.";
+        foreach (var (stage, npc) in new (CultivationStage, string)[] {
+            (CultivationStage.Foundation, "TribulationCloudAvatar"),
+            (CultivationStage.GoldenCore, "AbyssalStarWomb"),
+            (CultivationStage.NascentSoul, "FormlessSwordSoul"),
+            (CultivationStage.SpiritSevering, "HeavenTabletGuardian"),
+            (CultivationStage.Tribulation, "BrokenHeavenInspector"),
+            (CultivationStage.DaoSevering, "OldHeavenDaoCore")
+        }) {
+            string displayKey = $"Mods.XianXia.NPCs.{npc}.DisplayName";
+            string name = Terraria.Localization.Language.GetTextValue(displayKey);
+            check(name != displayKey && BreakthroughFailureText.Format(stage, "BreakthroughRequiresTrial")
+                == Terraria.Localization.Language.GetTextValue(progression + "BreakthroughRequiresTrial", name),
+                $"native breakthrough trial guidance uses registered NPC name for {stage}");
+        }
+        string invalid = Terraria.Localization.Language.GetTextValue(progression + "InvalidBreakthroughItem");
+        check(BreakthroughFailureText.Format(CultivationStage.None, "BreakthroughRequiresTrial") == invalid,
+            "native invalid trial guidance avoids unresolved NPC and format keys");
+        string hardmode = Terraria.Localization.Language.GetTextValue(progression + "BreakthroughRequiresHardmode");
+        check(BreakthroughFailureText.Format(CultivationStage.GoldenCore, "BreakthroughRequiresHardmode") == hardmode,
+            "native world gate guidance uses the world failure rather than the trial name");
+
         Player previous=Main.player[0];int mode=Main.netMode,local=Main.myPlayer;var clients=(RemoteClient[])Netplay.Clients.Clone();var connection=Netplay.Connection;var random=Main.rand;bool broadcast=NetMessage.buffer[0].broadcast;
         var world=ModContent.GetInstance<DownedBossSystem>();var savedWorld=new TagCompound();world.SaveWorldData(savedWorld);
         var mod=ModContent.GetInstance<global::XianXia.XianXia>();using var probe=mod.GetPacket();int offset=(int)probe.BaseStream.Position;var output=new AuditOutputSocket(true);
@@ -83,7 +105,7 @@ public partial class SummonAuditSystem
                     string failure = previewState.GetBreakthroughFailure((CultivationStage)target);
                     string expectedText = failure.Length == 0 ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.PillQuality.BreakthroughReady")
                         : Terraria.Localization.Language.GetTextValue("Mods.XianXia.Progression." + failure, failure == "BreakthroughRequiresTrial"
-                            ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.Progression.TrialNames.tribulation_cloud_avatar") : "");
+                            ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.NPCs.TribulationCloudAvatar.DisplayName") : "");
                     check(tips.Single(tip => tip.Name == "PillBreakthroughRequirement").Text == expectedText
                         && previewState.CaptureSnapshot().Equals(beforePreview) && preview.inventory[0].stack == 2,
                         "native breakthrough pill preview matches current gate without mutation: " + target + "/" + quality + "/" + scenario + " " + expectedText);

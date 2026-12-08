@@ -103,9 +103,7 @@ public class PillQualitySystem : GlobalItem
             ? global::XianXia.Common.Players.CultivationStage.QiCondensation : global::XianXia.Common.Players.CultivationStage.Foundation;
         string failure = player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().GetBreakthroughFailure(target);
         string reason = failure.Length == 0 ? Language.GetTextValue("Mods.XianXia.PillQuality.BreakthroughReady")
-            : Language.GetTextValue("Mods.XianXia.Progression." + failure,
-                failure == "BreakthroughRequiresTrial" ? Language.GetTextValue("Mods.XianXia.Progression.TrialNames."
-                    + global::XianXia.Common.Players.CultivationRules.GetRequiredBoss(target)) : "");
+            : global::XianXia.Common.Players.BreakthroughFailureText.Format(target, failure);
         tooltips.Add(new TooltipLine(item.ModItem.Mod, "PillBreakthroughRequirement", reason));
     }
 
