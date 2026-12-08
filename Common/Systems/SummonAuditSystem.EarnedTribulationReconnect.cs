@@ -24,7 +24,8 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedTribulationReconnect(Action<bool, string> check, XianXiaPlayer completed)
+    private static void AuditEarnedTribulationReconnect(Action<bool, string> check, XianXiaPlayer completed,
+        TagCompound earnedDecree = null)
     {
         const string immortal = "moonbone_immortal", core = "old_heaven_dao_core";
         Player player = ReloadCultivationAuditPlayer(completed);
@@ -115,7 +116,7 @@ public partial class SummonAuditSystem
             var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
             check(secondDrop.Length == 1 && secondDrop[0].stack == 1,
                 "native second Core defeat grants a separate route material for accessory crafting");
-            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()));
+            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()), earnedDecree);
         }
         finally
         {
@@ -354,7 +355,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone,
-        TagCompound secondCoreReward)
+        TagCompound secondCoreReward, TagCompound earnedDecree)
     {
         var center = player.Center.ToTileCoordinates();
         int x = center.X + 3, y = center.Y;
@@ -428,7 +429,7 @@ public partial class SummonAuditSystem
 
             Main.netMode = mode;
             Main.myPlayer = local;
-            AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward);
+            AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward, earnedDecree);
         }
         finally
         {
@@ -444,7 +445,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditEarnedRouteBranches(Action<bool, string> check, Player player, int slot, int material,
-        TagCompound secondCoreReward)
+        TagCompound secondCoreReward, TagCompound earnedDecree)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var baseline = new TagCompound();
@@ -505,7 +506,7 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(actor, secondSlot, material, (byte)routes[(i + 1) % routes.Length]);
                 check(DownedBossSystem.ChosenRoute == route && actor.inventory[secondSlot].type == material && actor.inventory[secondSlot].stack == 1,
                     $"native persisted {route} rejects a different choice without consuming another material");
-                AuditRouteRewardCraft(check, actor, world, saved, route, secondSlot);
+                AuditRouteRewardCraft(check, actor, world, saved, route, secondSlot, earnedDecree);
             }
         }
         finally
@@ -516,7 +517,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditRouteRewardCraft(Action<bool, string> check, Player actor, DownedBossSystem world,
-        TagCompound chosenWorld, DownedBossSystem.EndgameRoute route, int materialSlot)
+        TagCompound chosenWorld, DownedBossSystem.EndgameRoute route, int materialSlot, TagCompound earnedDecree)
     {
         var (reward, unique, ingredient, count) = route switch
         {
@@ -539,7 +540,13 @@ public partial class SummonAuditSystem
             Main.showItemText = false;
             Main.mouseItem = new Item();
             int routeMaterial = actor.inventory[materialSlot].type;
-            actor.inventory[slots[0]] = new Item(unique);
+            if (route == DownedBossSystem.EndgameRoute.SeverHeaven && earnedDecree != null)
+            {
+                actor.inventory[slots[0]] = ItemIO.Load(earnedDecree);
+                check(actor.inventory[slots[0]].type == unique && actor.inventory[slots[0]].stack == 1,
+                    "native Sever Heaven reward uses the actual Inspector decree carried from the fishing progression");
+            }
+            else actor.inventory[slots[0]] = new Item(unique);
             actor.inventory[slots[1]] = new Item(ingredient, count);
             actor.AdjTiles();
             int altar = ModContent.TileType<DaoSeveringAltarTile>();

@@ -887,6 +887,25 @@ public partial class SummonAuditSystem
             && reloaded.inventory[slot].type == moonbone && reloaded.inventory[slot].stack == moonboneBefore - 1
             && loadedState.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
             "native reloaded player keeps the earned furnace, Inspector decree and unspent moonbone and still needs the final boss");
+        // The terminal route audit uses the same spawn-area construction site as the normal progression audit.
+        reloaded.Center = new Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 32);
+        (reloaded.inventory[9], reloaded.inventory[furnaceSlot]) = (reloaded.inventory[furnaceSlot], reloaded.inventory[9]);
+        int previousLocal = Main.myPlayer;
+        RemoteClient previousClient = Netplay.Clients[reloaded.whoAmI];
+        try
+        {
+            Main.myPlayer = Main.maxPlayers;
+            Netplay.Clients[reloaded.whoAmI] = new RemoteClient
+            {
+                Id = reloaded.whoAmI, Socket = new AuditOutputSocket(false), State = 10, IsActive = true
+            };
+            AuditEarnedTribulationReconnect(check, loadedState, ItemIO.Save(reloaded.inventory[decreeSlot]));
+        }
+        finally
+        {
+            Main.myPlayer = previousLocal;
+            Netplay.Clients[reloaded.whoAmI] = previousClient;
+        }
     }
 
     private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
