@@ -44,8 +44,18 @@ public partial class SummonAuditSystem
                 tiles[column, row] = AuditTileSnapshot.Capture(Main.tile[x + column, y + row]);
         bool day = Main.dayTime;
         int mode = Main.netMode, local = Main.myPlayer;
+        var savedItems = (Item[])Main.item.Clone();
+        var savedReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         try
         {
+            // Scripted kills can lock empty slots because the audit does not advance world ticks.
+            for (int itemSlot = 0; itemSlot < Main.maxItems; itemSlot++)
+            {
+                if (savedItems[itemSlot].active)
+                    continue;
+                Main.item[itemSlot] = new Item { whoAmI = itemSlot };
+                Main.timeItemSlotCannotBeReusedFor[itemSlot] = 0;
+            }
             Main.player[player.whoAmI] = player;
             check(state.TryInitializeNetwork(expected), "native earned Tribulation reconnect initializes authority");
             int moonbone = ModContent.ItemType<Moonbone>();
@@ -164,7 +174,11 @@ public partial class SummonAuditSystem
             Main.dayTime = day;
             Main.netMode = mode;
             Main.myPlayer = local;
+            savedItems.CopyTo(Main.item, 0);
+            savedReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
         }
+        check(Main.item.SequenceEqual(savedItems) && Main.timeItemSlotCannotBeReusedFor.SequenceEqual(savedReuse),
+            "native endgame loot audit restores item slots and reuse timers");
 
         void Defeat(CultivationBossSummonItem summon, int slot, string bossId)
         {
@@ -195,6 +209,8 @@ public partial class SummonAuditSystem
         var random = Main.rand;
         var kills = (int[])NPC.killCount.Clone();
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        int CountCarriedStones() => player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
+        int before = CountCarriedStones();
         int collected = 0;
         try
         {
@@ -208,8 +224,11 @@ public partial class SummonAuditSystem
                 player.ApplyDamageToNPC(enemy, enemy.life + 100, 0f, 1, false, DamageClass.Generic);
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.myPlayer = player.whoAmI;
-                foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                for (int itemSlot = 0; itemSlot < Main.maxItems; itemSlot++)
                 {
+                    Item drop = Main.item[itemSlot];
+                    if (!drop.active || existingItems.Contains(drop))
+                        continue;
                     if (drop.type == stone)
                     {
                         collected += drop.stack;
@@ -217,13 +236,13 @@ public partial class SummonAuditSystem
                             "native player picks up an actual ordinary-enemy spirit stone drop");
                     }
                     drop.TurnToAir();
+                    Main.timeItemSlotCannotBeReusedFor[itemSlot] = 0;
                 }
                 Main.netMode = mode;
                 Main.myPlayer = local;
             }
-            int collectedSlot = Array.FindIndex(player.inventory, item => item.type == stone && item.stack == collected);
-            check(collected >= required && collectedSlot >= 0, "native ordinary-enemy loot supplies the planned stone reserve");
-            (player.inventory[collectedSlot], player.inventory[10]) = (player.inventory[10], player.inventory[collectedSlot]);
+            check(collected >= required && CountCarriedStones() == before + collected,
+                $"native ordinary-enemy loot supplies the planned stone reserve (earned {collected}, required {required})");
         }
         finally
         {
@@ -231,8 +250,6 @@ public partial class SummonAuditSystem
             Main.myPlayer = local;
             Main.rand = random;
             kills.CopyTo(NPC.killCount, 0);
-            foreach (Item item in Main.item)
-                if (item.active && !existingItems.Contains(item)) item.TurnToAir();
         }
     }
 
