@@ -268,6 +268,8 @@ public partial class SummonAuditSystem
                     }
                 }
             }
+
+            AuditNativeWallPursuit(check, x, y, width, height, wallColumn, npcSlot, right);
         }
         finally
         {
@@ -284,6 +286,61 @@ public partial class SummonAuditSystem
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
             Main.dayTime = previousDay;
+        }
+    }
+
+    private static void AuditNativeWallPursuit(Action<bool, string> check, int x, int y, int width, int height,
+        int wallColumn, int npcSlot, Player player)
+    {
+        const int floorRow = 15;
+        for (int col = 0; col < width; col++)
+            for (int row = 0; row < height; row++)
+            {
+                Tile tile = Main.tile[x + col, y + row];
+                tile.ClearEverything();
+                tile.TileType = TileID.Stone;
+                tile.HasTile = row == floorRow;
+            }
+        int wallX = (x + wallColumn) * 16;
+        int floorY = (y + floorRow) * 16;
+        player.Bottom = new Vector2(wallX + 112, floorY);
+        foreach (int type in new[] { ModContent.NPCType<FurnaceAshGolem>(), ModContent.NPCType<WanderingSpiritSlime>() })
+        {
+            SetWall(true);
+            var npc = new NPC();
+            npc.SetDefaults(type);
+            npc.whoAmI = npcSlot;
+            npc.active = true;
+            npc.target = player.whoAmI;
+            npc.Bottom = new Vector2(wallX - 72, floorY);
+            npc.oldPosition = npc.position;
+            npc.collideY = true;
+            Main.npc[npcSlot] = npc;
+            var wall = new Rectangle(wallX, y * 16, 16, floorRow * 16);
+            bool reachedWall = false, crossedWall = false;
+            for (int frame = 0; frame < 300 && npc.active && !reachedWall; frame++)
+            {
+                npc.UpdateNPC(npcSlot);
+                reachedWall |= npc.collideX && npc.Hitbox.Right == wall.Left;
+                crossedWall |= npc.Hitbox.Right > wall.Left || npc.Hitbox.Intersects(wall);
+            }
+            check(npc.active && npc.target == player.whoAmI && reachedWall && !crossedWall,
+                $"native {npc.ModNPC.Name} pursues the player up to the tall wall without crossing it; position={npc.position}");
+            SetWall(false);
+            for (int frame = 0; frame < 300 && npc.active && npc.Center.X < wall.Right + 32; frame++)
+                npc.UpdateNPC(npcSlot);
+            check(npc.active && npc.target == player.whoAmI && npc.Center.X >= wall.Right + 32,
+                $"native {npc.ModNPC.Name} resumes pursuit through the opened passage; position={npc.position}; target={npc.target}; active={npc.active}");
+            npc.active = false;
+        }
+
+        void SetWall(bool present)
+        {
+            for (int row = 0; row < floorRow; row++)
+            {
+                Tile tile = Main.tile[x + wallColumn, y + row];
+                tile.HasTile = present;
+            }
         }
     }
     private static void AdvanceGroundEnemy(NPC npc, int frames)
