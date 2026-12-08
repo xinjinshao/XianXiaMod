@@ -19,6 +19,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.Weapons;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -155,7 +156,7 @@ public partial class SummonAuditSystem
                 check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + enough,
                     $"native {block.Name} ledger switches to placement after inventory receives the crafted batch");
                 int tileType = crafted.createTile;
-                UseCraftedArenaBlock(actor, 0, placementX, y);
+                UseCraftedArenaPlaceable(actor, 0, placementX, y);
                 var placed = Main.tile[placementX, y];
                 check(placed.HasTile && placed.TileType == tileType && actor.inventory[0].stack == craftedCount - 1,
                     $"native {block.Name} crafted output uses and consumes one block at the cleared fixture");
@@ -214,7 +215,7 @@ public partial class SummonAuditSystem
                 if (source.type != block || source.IsAir)
                     throw new InvalidOperationException($"Could not build {biome.Name} from inventory at block {offset + 1}.");
                 int tileType = source.createTile, before = Count();
-                UseCraftedArenaBlock(actor, sourceSlot, column, row);
+                UseCraftedArenaPlaceable(actor, sourceSlot, column, row);
                 check(Main.tile[column, row].HasTile && Main.tile[column, row].TileType == tileType && Count() == before - 1,
                     $"native item use places and consumes {biome.Name} block {offset + 1}");
                 if (offset < threshold - 2) continue;
@@ -420,6 +421,17 @@ public partial class SummonAuditSystem
         Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
             && entry.createItem.type == output && entry.requiredItem.Any(item => item.type == reward));
         int station = recipe.requiredTile.Single();
+        int stationItem = station == TileID.WorkBenches ? ItemID.WorkBench
+            : ModContent.GetModTile(station) switch
+            {
+                AlchemyCauldronTile => ModContent.ItemType<AlchemyCauldron>(),
+                ArtifactForgeTile => ModContent.ItemType<ArtifactForge>(),
+                StarPatternCauldronTile => ModContent.ItemType<StarPatternCauldron>(),
+                SectTrialAltarTile => ModContent.ItemType<SectTrialAltar>(),
+                HeavenFireFurnaceTile => ModContent.ItemType<HeavenFireFurnace>(),
+                DaoSeveringAltarTile => ModContent.ItemType<DaoSeveringAltar>(),
+                _ => throw new InvalidOperationException($"Missing placeable item for station {station}.")
+            };
         int cost = recipe.requiredItem.Single(item => item.type == reward).stack;
         TileObjectData data = TileObjectData.GetTileData(station, 0);
         int left = x - data.Origin.X;
@@ -436,7 +448,9 @@ public partial class SummonAuditSystem
         }
         void PlaceStation()
         {
-            WorldGen.PlaceObject(x, y, station);
+            int slot = Array.FindIndex(actor.inventory, item => item.type == stationItem && item.stack == 1);
+            check(slot >= 0, $"native station item for {recipe.createItem.Name} is carried before placement");
+            UseCraftedArenaPlaceable(actor, slot, x, y);
             actor.AdjTiles();
             bool Complete()
             {
@@ -449,13 +463,14 @@ public partial class SummonAuditSystem
                 }
                 return true;
             }
-            check(Complete() && actor.adjTile[station],
-                $"native station {station} for {recipe.createItem.Name} is fully placed and detected in mode {gameMode}");
+            check(Complete() && actor.adjTile[station] && actor.inventory[slot].IsAir,
+                $"native station {station} for {recipe.createItem.Name} places every tile and consumes one item in mode {gameMode}");
         }
 
         try
         {
             NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            actor.inventory[30] = CraftArenaStationItem(check, actor, stationItem);
             int ingredientSlot = 20;
             foreach (Item ingredient in recipe.requiredItem.Where(item => item.type != reward))
                 actor.inventory[ingredientSlot++] = ingredient.Clone();
@@ -472,7 +487,7 @@ public partial class SummonAuditSystem
             check(!Available(), $"native {recipe.createItem.Name} needs its station in mode {gameMode}");
             PlaceStation();
             check(Available(), $"native placed station exposes {recipe.createItem.Name} in mode {gameMode}");
-            WorldGen.KillTile(x, y, noItem: true);
+            AuditPlacedItemRecovery(check, actor, x, y, stationItem);
             actor.AdjTiles();
             check(!actor.adjTile[station] && !Available(),
                 $"native station demolition removes {recipe.createItem.Name} from nearby recipes in mode {gameMode}");
@@ -501,7 +516,38 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void UseCraftedArenaBlock(Player actor, int slot, int x, int y)
+    private static Item CraftArenaStationItem(Action<bool, string> check, Player actor, int itemType)
+    {
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => !entry.Disabled && entry.createItem.type == itemType);
+        Item[] inventory = (Item[])actor.inventory.Clone();
+        bool[] adjacency = (bool[])actor.adjTile.Clone();
+        try
+        {
+            for (int slot = 0; slot < inventory.Length; slot++)
+                actor.inventory[slot] = new Item();
+            int ingredientSlot = 10;
+            foreach (Item ingredient in recipe.requiredItem)
+                actor.inventory[ingredientSlot++] = ingredient.Clone();
+            foreach (int station in recipe.requiredTile)
+                actor.adjTile[station] = true;
+            Recipe.FindRecipes();
+            check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+                $"native station recipe for {recipe.createItem.Name} accepts the registered ingredients");
+            Main.CraftItem(recipe);
+            Item crafted = Main.mouseItem;
+            check(crafted.type == itemType && crafted.stack == 1,
+                $"native station recipe produces one {recipe.createItem.Name}");
+            Main.mouseItem = new Item();
+            return crafted;
+        }
+        finally
+        {
+            inventory.CopyTo(actor.inventory, 0);
+            adjacency.CopyTo(actor.adjTile, 0);
+        }
+    }
+
+    private static void UseCraftedArenaPlaceable(Player actor, int slot, int x, int y)
     {
         var context = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.playerInventory, Main.screenPosition, Main.mouseX, Main.mouseY);
         var target = (Player.tileTargetX, Player.tileTargetY);
