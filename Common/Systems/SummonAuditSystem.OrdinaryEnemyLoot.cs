@@ -72,6 +72,7 @@ public partial class SummonAuditSystem
                         $"native ordinary enemy {entry.Npc} preserves guaranteed and chance-based drops in difficulty {difficulty}; samples={trials}, primary={primaryDrops}, secondary={secondaryDrops}");
                 }
             }
+            AuditSharedOrdinaryEnemyDrop(check, actor);
         }
         finally
         {
@@ -81,6 +82,68 @@ public partial class SummonAuditSystem
             kills.CopyTo(NPC.killCount, 0);
             Main.player[0] = previous;
             (Main.netMode, Main.myPlayer, Main.GameMode, Main.rand, Main.combatText) = context;
+        }
+    }
+
+    private static void AuditSharedOrdinaryEnemyDrop(Action<bool, string> check, Player first)
+    {
+        var savedClients = (RemoteClient[])Netplay.Clients.Clone();
+        var savedBroadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
+        Player previousSecond = Main.player[1];
+        var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+        var second = new Player { whoAmI = 1, active = true, statLife = 100 };
+        second.Center = first.Center;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Main.player[1] = second;
+            for (int peer = 0; peer < Netplay.Clients.Length; peer++)
+                Netplay.Clients[peer] = new RemoteClient
+                {
+                    Id = peer, State = peer < 2 ? 10 : 0, IsActive = peer < 2,
+                    Socket = peer < 2 ? outputs[peer] : new AuditOutputSocket(),
+                };
+            for (int peer = 0; peer < 2; peer++) NetMessage.buffer[peer].broadcast = true;
+            int gelType = ModContent.ItemType<SpiritGel>();
+            foreach (int finisher in new[] { 0, 1 })
+            {
+                foreach (var output in outputs) output.Sent.Clear();
+                int npcSlot = NPC.NewNPC(new EntitySource_Misc("SharedEnemyLootAudit"),
+                    (int)first.Center.X, (int)first.Center.Y, ModContent.NPCType<WanderingSpiritSlime>());
+                check(npcSlot >= 0 && npcSlot < Main.maxNPCs, "native shared loot fixture allocates one slime");
+                NPC enemy = Main.npc[npcSlot];
+                enemy.PlayerInteraction(1 - finisher);
+                enemy.StrikeNPC(new NPC.HitInfo { Damage = 1, HitDirection = 1 }, noPlayerInteraction: true);
+                check(enemy.active && enemy.playerInteraction[1 - finisher] && !Main.item.Any(item => item.active && item.type == gelType),
+                    "native first player's nonlethal hit records participation without spawning the shared drop");
+                enemy.PlayerInteraction(finisher);
+                enemy.StrikeNPC(new NPC.HitInfo { Damage = enemy.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
+                Item[] drops = Main.item.Where(item => item.active && item.type == gelType).ToArray();
+                check(!enemy.active && enemy.playerInteraction[0] && enemy.playerInteraction[1]
+                    && drops.Length == 1 && drops[0].stack is >= 1 and <= 3,
+                    $"native two participants create one shared slime gel stack when player {finisher} finishes");
+                Item gel = drops.Single();
+                int itemSlot = Array.IndexOf(Main.item, gel);
+                foreach (var output in outputs)
+                    check(output.Sent.Count(packet => packet.Length >= 5 && packet[2] == MessageID.SyncItem
+                        && BitConverter.ToInt16(packet, 3) == itemSlot) == 1
+                        && !output.Sent.Any(packet => packet.Length > 2 && packet[2] == MessageID.InstancedItem),
+                        "native shared gel occupies the same synchronized item slot for both clients");
+                enemy.StrikeNPC(new NPC.HitInfo { Damage = 100, HitDirection = 1 }, noPlayerInteraction: true);
+                check(Main.item.Where(item => item.active && item.type == gelType).SequenceEqual(drops)
+                    && outputs.Select(output => output.Sent.Count(packet => packet.Length >= 5 && packet[2] == MessageID.SyncItem
+                        && BitConverter.ToInt16(packet, 3) == itemSlot)).All(count => count == 1),
+                    "native extra strike on the defeated shared enemy cannot duplicate the gel");
+                foreach (Item item in Main.item.Where(item => item.active)) item.TurnToAir();
+                Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            }
+        }
+        finally
+        {
+            savedClients.CopyTo(Netplay.Clients, 0);
+            for (int peer = 0; peer < 2; peer++) NetMessage.buffer[peer].broadcast = savedBroadcast[peer];
+            Main.player[1] = previousSecond;
         }
     }
 }
