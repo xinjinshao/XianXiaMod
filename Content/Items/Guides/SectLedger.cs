@@ -393,6 +393,7 @@ public class SectLedger : ModItem
         var materials = recipe.requiredItem.Select(item => (Type: item.type, Count: item.stack));
         Item component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
         int missingComponentType = 0;
+        Recipe nextRecipe = recipe;
         if (component != null)
         {
             string componentGuide = FormatRecipe(component.type, out Recipe componentRecipe);
@@ -404,6 +405,7 @@ public class SectLedger : ModItem
                 && !componentRecipe.acceptedGroups.Any() && missing > 0)
             {
                 missingComponentType = component.type;
+                nextRecipe = componentRecipe;
                 int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
                 result += "\n" + Guidance("SummonComponentBatches").Format(
                     Lang.GetItemNameValue(component.type), required - missing, required, batches);
@@ -452,12 +454,12 @@ public class SectLedger : ModItem
                     result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()));
             }
-            if (missingMaterials.Count == 0 && missingComponentType == 0 && recipe.requiredTile.Count == 1)
+            if (missingMaterials.Count == 0 && nextRecipe.requiredTile.Count == 1)
             {
-                int tile = recipe.requiredTile[0];
+                int tile = nextRecipe.requiredTile[0];
                 string station = GuidanceValue(tile == TileID.WorkBenches ? "WorkBench" : "DemonAltar");
                 result += "\n" + Guidance(player.adjTile[tile] ? "SummonMaterialsAtStation" : "SummonMaterialsNeedStation")
-                    .Format(Lang.GetItemNameValue(itemType), station);
+                    .Format(Lang.GetItemNameValue(nextRecipe.createItem.type), station);
             }
             foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             {

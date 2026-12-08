@@ -88,13 +88,20 @@ public partial class SummonAuditSystem
             check(fullyFunded.Contains(Lang.GetItemNameValue(gardenStone) + " 13/13")
                 && stoneHints.All(hint => !fullyFunded.Contains(hint.Text)) && actor.inventory[7].stack == 3,
                 "native ledger hides spirit stone sourcing at the exact requirement across stacks without consuming them");
+            string workbench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.WorkBench");
+            string needKeyBench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation",
+                Lang.GetItemNameValue(gardenKey), workbench);
+            actor.inventory[1].stack = 4;
+            string readyForKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            check(readyForKey.Contains(needKeyBench) && !fullyFunded.Contains(needKeyBench) && actor.inventory[1].stack == 4,
+                "native ledger directs the player to craft the missing key when all materials are funded without consuming any");
+            actor.inventory[1].stack = 2;
             actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
-            string workbench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.WorkBench");
             string needWorkbench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation",
                 Lang.GetItemNameValue(gardenSummon), workbench);
-            check(withKey.Contains(needWorkbench) && !fullyFunded.Contains(needWorkbench),
+            check(withKey.Contains(needWorkbench) && !readyForKey.Contains(needWorkbench) && !withKey.Contains(needKeyBench),
                 "native ledger directs the player to a work bench only after the final component is carried");
             string keyRecipe = SectLedger.RecipeGuidance(gardenKey);
             check(keyRecipe.Length > 0 && withoutKey.Contains(keyRecipe)
