@@ -1,8 +1,12 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Town;
@@ -188,6 +192,7 @@ public partial class SummonAuditSystem
         int rivalSlot = slots[1];
         NPC savedResident = Main.npc[residentSlot];
         NPC savedRival = Main.npc[rivalSlot];
+        TownRoomManager savedRooms = WorldGen.TownManager;
 
         NPC CreateResident(ModNPC template, int slot)
         {
@@ -202,6 +207,7 @@ public partial class SummonAuditSystem
 
         try
         {
+            WorldGen.TownManager = new TownRoomManager();
             for (int index = 0; index < residents.Length; index++)
             {
                 NPC resident = CreateResident(residents[index], residentSlot);
@@ -218,6 +224,7 @@ public partial class SummonAuditSystem
                 check(rival.homeless
                     && !resident.homeless && resident.homeTileX == homeX && resident.homeTileY == homeY,
                     $"native housing assignment protects {resident.ModNPC.Name} from a second resident");
+                AuditTownHousingReload(check, resident, rival.type, center, floor);
                 WorldGen.kickOut(residentSlot);
                 check(resident.homeless, $"native housing eviction releases {resident.ModNPC.Name}");
                 WorldGen.moveRoom(center, floor - 2, rivalSlot);
@@ -233,6 +240,63 @@ public partial class SummonAuditSystem
                     WorldGen.kickOut(slot);
             Main.npc[residentSlot] = savedResident;
             Main.npc[rivalSlot] = savedRival;
+            WorldGen.TownManager = savedRooms;
+        }
+    }
+
+    private static void AuditTownHousingReload(Action<bool, string> check, NPC resident, int rivalType, int center, int floor)
+    {
+        const BindingFlags worldSection = BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
+        Type worldIO = typeof(Mod).Assembly.GetType("Terraria.ModLoader.IO.WorldIO", throwOnError: true);
+        MethodInfo saveNpcs = worldIO.GetMethod("SaveNPCs", worldSection);
+        MethodInfo loadNpcs = worldIO.GetMethod("LoadNPCs", worldSection);
+        MethodInfo saveRooms = worldIO.GetMethod("SaveTownManager", worldSection);
+        MethodInfo loadRooms = worldIO.GetMethod("LoadTownManager", worldSection);
+        NPC[] savedNpcs = Main.npc;
+        TownRoomManager savedRooms = WorldGen.TownManager;
+        bool shimmered = NPC.ShimmeredTownNPCs[resident.type];
+        int homeX = resident.homeTileX;
+        int homeY = resident.homeTileY;
+        string name = resident.ModNPC.Name;
+
+        var isolated = Enumerable.Range(0, savedNpcs.Length).Select(index => new NPC { whoAmI = index }).ToArray();
+        try
+        {
+            Main.npc = (NPC[])isolated.Clone();
+            Main.npc[resident.whoAmI] = resident;
+            using var stream = new MemoryStream();
+            TagIO.ToStream(new TagCompound
+            {
+                ["npcs"] = saveNpcs.Invoke(null, null),
+                ["rooms"] = saveRooms.Invoke(null, null)
+            }, stream, true);
+
+            Main.npc = isolated;
+            WorldGen.TownManager = new TownRoomManager();
+            stream.Position = 0;
+            TagCompound sections = TagIO.FromStream(stream, true);
+            loadNpcs.Invoke(null, new object[] { sections.GetList<TagCompound>("npcs") });
+            loadRooms.Invoke(null, new object[] { sections.GetList<TagCompound>("rooms") });
+            NPC reloaded = Main.npc.SingleOrDefault(npc => npc.active && npc.type == resident.type);
+            check(reloaded != null && !ReferenceEquals(reloaded, resident) && !reloaded.homeless
+                && reloaded.homeTileX == homeX && reloaded.homeTileY == homeY,
+                $"native mod world NPC section restores {name} and its housing coordinates");
+            check(WorldGen.TownManager.HasRoom(resident.type, out var home) && home.X == homeX && home.Y == homeY,
+                $"native mod world housing section restores the room registration for {name}");
+
+            NPC rival = Main.npc.First(npc => !npc.active);
+            rival.SetDefaults(rivalType);
+            rival.active = true;
+            rival.homeless = true;
+            WorldGen.moveRoom(center, floor - 2, rival.whoAmI);
+            check(rival.homeless && !reloaded.homeless && reloaded.homeTileX == homeX && reloaded.homeTileY == homeY,
+                $"native housing rejects a second occupant after {name} is restored");
+        }
+        finally
+        {
+            Main.npc = savedNpcs;
+            WorldGen.TownManager = savedRooms;
+            NPC.ShimmeredTownNPCs[resident.type] = shimmered;
         }
     }
 }
