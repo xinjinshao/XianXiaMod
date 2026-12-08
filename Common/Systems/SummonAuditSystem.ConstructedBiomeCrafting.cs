@@ -27,6 +27,9 @@ public partial class SummonAuditSystem
 {
     private static void AuditConstructedBiomeCrafting(Action<bool, string> check)
     {
+        if (Main.notTheBeesWorld)
+            AuditHoneyWorldConstructionMaterials(check);
+
         int x = Main.maxTilesX / 2;
         const int y = 30;
         var tiles = new AuditTileSnapshot[11, 7];
@@ -70,6 +73,7 @@ public partial class SummonAuditSystem
             placementGround.TileType = TileID.Stone;
             var ledger = ModContent.GetInstance<SectLedger>();
             string bench = ledger.GetLocalization("Guidance.WorkBench").Value;
+            AuditHoneyWorldStoneRecipe(check, actor, x, y);
             foreach (var block in ModContent.GetInstance<SpiritVeinBiomeBlock>().Mod.GetContent<ConstructedBiomeBlock>())
             {
                 var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == block.Type && !entry.Disabled);
@@ -179,6 +183,78 @@ public partial class SummonAuditSystem
             (Main.netMode, Main.myPlayer, Main.showItemText) = context;
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
             (Main.mouseLeft, Main.mouseLeftRelease) = mouseButtons;
+        }
+    }
+
+    private static void AuditHoneyWorldConstructionMaterials(Action<bool, string> check)
+    {
+        var materials = new[]
+        {
+            (Block: ModContent.ItemType<SpiritVeinBiomeBlock>(), Item: ItemID.StoneBlock,
+                Tile: TileID.Mud, Threshold: ShallowSpiritVeinsBiome.RequiredTiles),
+            (Block: ModContent.ItemType<GreenwoodBiomeBlock>(), Item: ItemID.DirtBlock,
+                Tile: TileID.Dirt, Threshold: GreenwoodHerbGardenBiome.RequiredTiles)
+        };
+        foreach (var material in materials)
+        {
+            var recipe = Main.recipe.Take(Recipe.numRecipes)
+                .Single(entry => entry.createItem.type == material.Block && !entry.Disabled);
+            int cost = recipe.requiredItem.Single(item => item.type == material.Item).stack;
+            int required = cost * ((material.Threshold + recipe.createItem.stack - 1) / recipe.createItem.stack);
+            int found = 0;
+            for (int x = 10; x < Main.maxTilesX - 10 && found < required; x++)
+                for (int y = 10; y < Main.maxTilesY - 10 && found < required; y++)
+                {
+                    Tile tile = Main.tile[x, y];
+                    if (tile.HasTile && tile.TileType == material.Tile)
+                        found++;
+                }
+            check(found >= required, $"native honey world contains terrain for {Lang.GetItemNameValue(material.Block)}: {found}/{required}, tile type {material.Tile}");
+        }
+    }
+
+    private static void AuditHoneyWorldStoneRecipe(Action<bool, string> check, Player actor, int x, int y)
+    {
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry =>
+            entry.createItem.type == ItemID.StoneBlock && entry.Conditions.Contains(HoneyWorldConstructionRecipes.HoneyWorld));
+        int incense = ModContent.ItemType<SpiritVeinIncense>();
+        string source = HoneyWorldConstructionRecipes.StoneSource();
+        bool original = Main.notTheBeesWorld;
+        bool Available()
+        {
+            Recipe.FindRecipes();
+            return Array.IndexOf(Main.availableRecipe, recipe.RecipeIndex, 0, Main.numAvailableRecipes) >= 0;
+        }
+        try
+        {
+            Main.notTheBeesWorld = true;
+            check(recipe.createItem.stack == 1 && recipe.requiredItem.Single().type == ItemID.MudBlock
+                && recipe.requiredItem.Single().stack == 1, "native honey world conversion gives one stone per mud");
+            check(SectLedger.ArenaRecipeGuidance(incense, actor).Contains(source)
+                && !source.Contains("Mods.XianXia."), "native honey world explains the missing stone source");
+            actor.inventory[0] = new Item(ItemID.MudBlock);
+            check(!Available(), "native honey world conversion requires a Work Bench");
+            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            actor.AdjTiles();
+            check(Available(), "native honey world conversion is listed with mud and a Work Bench");
+            Main.mouseItem = new Item();
+            Main.CraftItem(recipe);
+            check(actor.inventory[0].IsAir && Main.mouseItem.type == ItemID.StoneBlock && Main.mouseItem.stack == 1,
+                "native honey world crafting spends one mud and yields one stone");
+            check(!Available(), "native honey world conversion requires mud");
+            actor.inventory[0] = new Item(ItemID.MudBlock);
+            Main.notTheBeesWorld = false;
+            check(!Available() && !SectLedger.ArenaRecipeGuidance(incense, actor).Contains(source),
+                "native ordinary world omits the honey conversion and guidance");
+        }
+        finally
+        {
+            Main.notTheBeesWorld = original;
+            Main.mouseItem = new Item();
+            actor.inventory[0] = new Item();
+            Main.tile[x, y].ClearEverything();
+            Main.tile[x + 1, y].ClearEverything();
+            actor.AdjTiles();
         }
     }
 

@@ -2,6 +2,8 @@
   "Mods": {
     "XianXia": {
       "ConstructionGuide": {
+        "HoneyWorld": "在蜂巢种子世界",
+        "HoneyWorldStoneSource": "在这个蜂巢世界，可在{2}用{0}制作{1}。",
         "Activation": "将至少{0}块方块集中放置，并站在方块群中心附近以激活该生态。在{3}制作{1}批，每批{2}块。",
         "Materials": "从零建造所需材料：{0}×{1}、{2}×{3}。",
         "RecipeGate": "制作条件：{0}",

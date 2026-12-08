@@ -621,8 +621,12 @@ public class SectLedger : ModItem
                 .ToArray();
             var missing = needs.Where(entry => entry.Carried < entry.Required).ToArray();
             if (missing.Length > 0)
+            {
                 inventory = "\n" + Guidance("ArtificialArenaInventory").Format(string.Join(", ", missing.Select(entry =>
                     $"{Lang.GetItemNameValue(entry.Type)} {entry.Carried}/{entry.Required}")));
+                if (Main.notTheBeesWorld && missing.Any(entry => entry.Type == ItemID.StoneBlock))
+                    inventory += "\n" + HoneyWorldConstructionRecipes.StoneSource();
+            }
             else
             {
                 bool workBench = found.HasTile(TileID.WorkBenches);
