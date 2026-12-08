@@ -12,7 +12,13 @@ internal static class CommissionRequests
     }
 
     private static readonly ConditionalWeakTable<Player, Pending> Requests = new();
+    private static readonly ConditionalWeakTable<Player, Accepted> ServerRequests = new();
     private static uint sequence;
+
+    private sealed class Accepted
+    {
+        public uint Id;
+    }
 
     internal static uint Begin(Player player, short npc)
     {
@@ -40,5 +46,26 @@ internal static class CommissionRequests
     {
         lock (Requests)
             Requests.Remove(player);
+    }
+
+    internal static bool TryAcceptOnServer(Player player, uint id)
+    {
+        if (id == 0)
+            return false;
+        lock (ServerRequests)
+        {
+            var accepted = ServerRequests.GetValue(player, static _ => new Accepted());
+            // Compare in sequence space so wrapping past uint.MaxValue preserves ordering.
+            if (accepted.Id != 0 && unchecked((int)(id - accepted.Id)) <= 0)
+                return false;
+            accepted.Id = id;
+            return true;
+        }
+    }
+
+    internal static void ResetServerSession(Player player)
+    {
+        lock (ServerRequests)
+            ServerRequests.Remove(player);
     }
 }

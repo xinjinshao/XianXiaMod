@@ -45,6 +45,7 @@ public partial class SummonAuditSystem
         var bystander = new AuditOutputSocket(true);
         var previousConnection = Netplay.Connection;
         var outbound = new AuditOutputSocket(true);
+        byte[] lastRequest = null;
         bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == packetKind && packet[offset] == 2;
         uint Request(int sender)
         {
@@ -71,7 +72,8 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
             Netplay.Connection = previousConnection;
-            using var reader = new BinaryReader(new MemoryStream(packet[offset..]));
+            lastRequest = packet[offset..];
+            using var reader = new BinaryReader(new MemoryStream(lastRequest));
             mod.HandlePacket(reader, sender);
             return BitConverter.ToUInt32(packet, offset + 3);
         }
@@ -339,6 +341,7 @@ public partial class SummonAuditSystem
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             foreach (var output in reconnected) output.Sent.Clear();
             Request(1);
+            byte[] initialRequest = lastRequest;
             var initialDrops = Main.item.Where(item => item.active).ToArray();
             check(initialDrops.Length == 2 && initialDrops.All(item => item.playerIndexTheItemIsReservedFor == 1)
                 && !reconnected[0].Sent.Any(IsReply), "native initial commission reserves both drops and sends a receipt only to the winning peer");
@@ -364,6 +367,20 @@ public partial class SummonAuditSystem
                 && DownedBossSystem.SectReputation == initialReputation + 16
                 && Main.item.Where(item => item.active).SequenceEqual(initialDrops),
                 "native competing initial request receives follow-up guidance without a duplicate reward");
+            DownedBossSystem.MarkDowned(boss);
+            int beforeReplay = DownedBossSystem.SectReputation;
+            reconnected[1].Sent.Clear();
+            using (var replay = new BinaryReader(new MemoryStream(initialRequest))) mod.HandlePacket(replay, 1);
+            check(!reconnected[1].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { prior })
+                && DownedBossSystem.SectReputation == beforeReplay
+                && Main.item.Where(item => item.active).SequenceEqual(initialDrops),
+                "native replay of the initial click cannot claim the now-ready next commission");
+            Request(1);
+            check(DownedBossSystem.ClaimedCommissions.Contains(followup)
+                && DownedBossSystem.SectReputation == beforeReplay + rewardReputation
+                && Main.item.Count(item => item.active) == initialDrops.Length + 2
+                && Reply(reconnected[1]).Contains(Preview(), StringComparison.Ordinal),
+                "native fresh click still claims the ready follow-up with its exact rewards");
         }
         finally
         {

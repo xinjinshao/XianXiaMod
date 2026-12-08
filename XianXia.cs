@@ -175,10 +175,13 @@ public class XianXia : Mod
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
-            if (Main.netMode != NetmodeID.Server || request == 0
-                || !TryGetCommissionConversation(Main.player[whoAmI], npcIndex, out var town))
+            if (Main.netMode != NetmodeID.Server)
                 return;
-            NetworkText response = town.ClaimCommissionOnServer(Main.player[whoAmI]);
+            Player player = Main.player[whoAmI];
+            if (!TryGetCommissionConversation(player, npcIndex, out var town)
+                || !CommissionRequests.TryAcceptOnServer(player, request))
+                return;
+            NetworkText response = town.ClaimCommissionOnServer(player);
             ModPacket reply = GetPacket();
             reply.Write((byte)2);
             reply.Write(npcIndex);

@@ -184,7 +184,7 @@ Game.netMode = NetmodeID.Server;
 
 var town = new CultivationTownNPC();
 Game.npc[0].ModNPC = town;
-void Claim(short index) => Packet(0, writer => { writer.Write((byte)1); writer.Write(index); writer.Write(1u); });
+void Claim(short index, uint request = 1) => Packet(0, writer => { writer.Write((byte)1); writer.Write(index); writer.Write(request); });
 Claim(-1); Claim(4); Claim(0);
 Check(town.Claims == 0, "Reject invalid index or absent conversation.");
 Game.player[0].talkNPC = 0;
@@ -196,9 +196,21 @@ Check(town.Claims == 0, "Reject distant or dead players.");
 Game.player[0].dead = false;
 Claim(0);
 Check(town.Claims == 1 && ModPacket.Sent.Last().Recipient == 0, "Valid commission runs on server and responds only to requester.");
+int commissionReplies = ModPacket.Sent.Count;
+Claim(0); Claim(0, 0);
+Check(town.Claims == 1 && ModPacket.Sent.Count == commissionReplies,
+    "The server ignores a duplicate or zero-ID commission request without issuing a second reply.");
+Claim(0, 2); Claim(0);
+Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
+    "A new commission click proceeds and an older request stays consumed.");
+var wraparound = new Terraria.Player();
+Check(CommissionRequests.TryAcceptOnServer(wraparound, uint.MaxValue)
+    && CommissionRequests.TryAcceptOnServer(wraparound, 1)
+    && !CommissionRequests.TryAcceptOnServer(wraparound, uint.MaxValue),
+    "Commission IDs remain ordered around wraparound and independent between players.");
 Game.netMode = NetmodeID.MultiplayerClient;
 Claim(0);
-Check(town.Claims == 1, "Client cannot execute server request locally.");
+Check(town.Claims == 2, "Client cannot execute server request locally.");
 Game.netMode = NetmodeID.Server;
 var sessions = new CultivationNetworkingSystem();
 Game.player[0].active = false;
@@ -214,6 +226,8 @@ Game.player[0].active = true;
 FullState(0, 3, 0, initial);
 Check(Game.player[0].State.NetworkInitialized && Game.player[0].State.cultivationStage == CultivationStage.QiAwakening,
     "A reconnect can import its saved character after the previous active session ended.");
+Claim(0);
+Check(town.Claims == 3, "The same player object can use a restarted commission sequence after disconnect.");
 // Actual boss transaction + base item code, with Terraria NPC creation stubbed.
 foreach (var npc in Game.npc) npc.active = false;
 var boss = new TestBossSummon { Mod = mod, Name = "TestSummon" };

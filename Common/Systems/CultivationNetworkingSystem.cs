@@ -17,6 +17,7 @@ public class CultivationNetworkingSystem : ModSystem
             if (player.active) state.NetworkWasActive = true;
             else if (state.NetworkWasActive)
             {
+                CommissionRequests.ResetServerSession(player);
                 state.RetireDisconnectedTribulationEpoch();
                 state.ResetNetworkSession();
             }
