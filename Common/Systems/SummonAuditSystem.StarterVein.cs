@@ -101,6 +101,8 @@ public partial class SummonAuditSystem
                 + "\n" + ledger.GetLocalization("Guidance.ArtificialArenaFinish").Format(blockName, 1);
             check(SectLedger.ArenaRecipeGuidance(summon, actor) == nearlyReady,
                 "native ledger keeps the placement instruction below the actual biome threshold");
+            check(SectLedger.GetPreparation(actor).EndsWith(nearlyReady, StringComparison.Ordinal),
+                "native starter preparation counts the same thirty-nine placed bricks and asks for just one more");
             PlaceBrick(brickCount - 1);
             scan.ResetScan();
             check(scan.Count(tileType) == brickCount && biome.IsBiomeActive(actor),
@@ -110,6 +112,8 @@ public partial class SummonAuditSystem
                 "native artificial vein activates the registered starter slime spawn candidate");
             check(SectLedger.ArenaRecipeGuidance(summon, actor).Length == 0,
                 "native ledger hides placement guidance after the final brick activates the biome");
+            check(!SectLedger.GetPreparation(actor).Contains(nearlyReady),
+                "native starter preparation stops recommending construction inside the active vein");
 
             var drops = new List<DropRateInfo>();
             foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(slime.Type, false))

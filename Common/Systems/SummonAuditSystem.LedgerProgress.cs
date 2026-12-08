@@ -443,8 +443,10 @@ public partial class SummonAuditSystem
                     var before = beginnerState.CaptureSnapshot();
                     string[] lines = SectLedger.GetPreparation(beginner).Split('\n');
                     if (station == 0) {
-                        int expectedLines = stage == CultivationStage.None ? 8 : 3;
-                        check(lines.Length == expectedLines && beginnerState.CaptureSnapshot() == before,
+                        bool expected = stage == CultivationStage.None
+                            ? string.Join("\n", lines).EndsWith(SectLedger.ArenaRecipeGuidance(items[0], beginner), StringComparison.Ordinal)
+                            : lines.Length == 3;
+                        check(expected && beginnerState.CaptureSnapshot() == before,
                             "native preparation includes starter materials and their fishing and construction routes without unrelated station recipes");
                         continue;
                     }
@@ -643,12 +645,11 @@ public partial class SummonAuditSystem
         Recipe artificialRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == artificialBlock);
         Item stoneInput = artificialRecipe.requiredItem.Single(item => item.type == ItemID.StoneBlock);
         Item starInput = artificialRecipe.requiredItem.Single(item => item.type == ItemID.FallenStar);
-        string construction = Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
-            artificialRecipe.createItem.stack, 40, Lang.GetItemNameValue(artificialBlock),
-            Lang.GetItemNameValue(stoneInput.type), Lang.GetItemNameValue(starInput.type), Lang.GetItemNameValue(ItemID.WorkBench));
+        string construction = SectLedger.ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), beginner);
         check(stoneInput.stack == artificialRecipe.createItem.stack && starInput.stack == 1
             && artificialRecipe.HasTile(TileID.WorkBenches), "native artificial vein hint matches the registered recipe inputs and station");
-        check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && empty.Contains(construction) && !fishing.Contains("Mods.XianXia."),
+        check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && construction.Length > 0
+            && empty.EndsWith(construction, StringComparison.Ordinal) && !fishing.Contains("Mods.XianXia."),
             "native beginner ledger shows the localized fishing and artificial habitat routes when materials are missing");
         string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(
             Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
