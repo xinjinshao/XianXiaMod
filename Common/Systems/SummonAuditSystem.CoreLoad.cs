@@ -62,6 +62,30 @@ public partial class SummonAuditSystem
                 check(slot >= 0 && slot < Main.maxNPCs, $"native core load allocates final boss: peers={peers}");
                 NPC core = Main.npc[slot];
                 core.Center = center;
+                core.target = 0;
+                var coreModule = (OldHeavenDaoCore)core.ModNPC;
+                Player firstTarget = Main.player[0];
+                core.ai[2] = 270 - OldHeavenDaoCore.ModuleWarningTicks;
+                coreModule.AI();
+                check(core.ai[1] == OldHeavenDaoCore.ModuleWarningTicks - 1,
+                    "native final boss starts a complete warning for its original target");
+                for (int frame = 0; frame < OldHeavenDaoCore.ModuleWarningTicks - 2; frame++)
+                    coreModule.AI();
+                check(core.ai[1] == 1, "native final boss reaches the last warning frame before target replacement");
+
+                var beforeHandoffShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+                Main.player[0] = new Player { whoAmI = 0, active = true, Center = firstTarget.Center + new Vector2(0, 32) };
+                coreModule.AI();
+                check(core.ai[1] == 0 && core.ai[2] == 0 && core.netUpdate
+                    && !Main.projectile.Any(shot => shot.active && !beforeHandoffShots.Contains(shot)),
+                    "native same-slot replacement cancels the warning on its last frame without releasing an attack");
+                core.ai[2] = 270 - OldHeavenDaoCore.ModuleWarningTicks;
+                coreModule.AI();
+                check(core.ai[1] == OldHeavenDaoCore.ModuleWarningTicks - 1
+                    && core.ai[0] == MathF.Floor(Main.player[0].Center.X) && core.ai[3] == MathF.Floor(Main.player[0].Center.Y),
+                    "native replacement target receives the full warning at the replacement position");
+                Main.player[0] = firstTarget;
+                coreModule.AI();
                 core.life = core.lifeMax / 4;
                 int compression = ModContent.ProjectileType<CoreArchiveCompressionProjectile>();
                 int blade = ModContent.ProjectileType<CoreSeveranceBladeProjectile>();
