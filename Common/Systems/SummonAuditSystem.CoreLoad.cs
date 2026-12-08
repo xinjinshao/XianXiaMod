@@ -209,12 +209,14 @@ public partial class SummonAuditSystem
                     && npc.ModNPC is Content.NPCs.Enemies.CoreArchiveLockNPC).ToArray();
                 var itemsBeforeRetreat = Main.item.Where(item => item.active).ToHashSet();
                 int[] killsBeforeRetreat = (int[])NPC.killCount.Clone();
+                foreach (var socket in sockets) socket.Sent.Clear();
                 for (int peer = 0; peer < peers; peer++)
                     Main.player[peer].active = false;
                 archive.AI();
                 check(!archiveNpc.immortal && !archiveNpc.dontTakeDamage && !archive.ArchiveShieldActive
                     && archiveLocks.All(npc => !npc.active && npc.damage == 0),
                     "native target loss removes the active archive shield and retires all lock NPCs");
+                AuditArchiveRemovalPackets(check, sockets, archiveLocks);
                 check(activeCompression.ModProjectile.CanDamage() == false,
                     "native orphaned compression cannot deal damage before its next update");
                 for (int frame = 0; frame < 8 && activeCompression.active; frame++)
@@ -235,6 +237,46 @@ public partial class SummonAuditSystem
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
             (Main.netMode, Main.myPlayer, Main.rand) = (mode, local, random);
+        }
+    }
+
+    private static void AuditArchiveRemovalPackets(Action<bool, string> check, AuditOutputSocket[] sockets, NPC[] locks)
+    {
+        int[] slots = locks.Select(npc => npc.whoAmI).OrderBy(slot => slot).ToArray();
+        int mode = Main.netMode, local = Main.myPlayer;
+        var connection = Netplay.Connection;
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            for (int peer = 0; peer < sockets.Length; peer++)
+            {
+                byte[][] removals = sockets[peer].Sent.Where(packet => packet.Length >= 5 && packet[2] == MessageID.SyncNPC).ToArray();
+                check(removals.Select(packet => (int)BitConverter.ToInt16(packet, 3)).OrderBy(slot => slot).SequenceEqual(slots),
+                    $"native archive cleanup sends one packet per lock to observer {peer}");
+                Main.myPlayer = peer;
+                Netplay.Connection = new RemoteServer();
+                foreach (int slot in slots)
+                    Main.npc[slot] = new NPC { whoAmI = slot, active = true, life = 1 };
+                for (int replay = 0; replay < 2; replay++)
+                {
+                    foreach (byte[] packet in removals)
+                    {
+                        byte[] payload = packet[2..];
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        var buffer = new MessageBuffer { whoAmI = Main.maxPlayers + 1, readBuffer = payload, reader = reader };
+                        buffer.GetData(0, payload.Length, out int kind);
+                        check(kind == MessageID.SyncNPC, "official NPC decoder accepts the archive removal packet");
+                    }
+                    check(slots.All(slot => !Main.npc[slot].active),
+                        $"official observer {peer} clears all retired locks after archive packet replay {replay}");
+                }
+            }
+        }
+        finally
+        {
+            foreach (NPC archive in locks) Main.npc[archive.whoAmI] = archive;
+            Netplay.Connection = connection;
+            (Main.netMode, Main.myPlayer) = (mode, local);
         }
     }
 }
