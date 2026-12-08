@@ -46,7 +46,7 @@ public partial class SummonAuditSystem
         var previousConnection = Netplay.Connection;
         var outbound = new AuditOutputSocket(true);
         bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == packetKind && packet[offset] == 2;
-        void Request(int sender)
+        uint Request(int sender)
         {
             Main.netMode = NetmodeID.MultiplayerClient;
             Main.myPlayer = sender;
@@ -64,7 +64,7 @@ public partial class SummonAuditSystem
             check(outbound.Sent.Count == 1 && shopName == null && Main.npcChatText == previousChat,
                 "native commission button sends one request and waits for the server reply");
             byte[] packet = outbound.Sent.Single();
-            check(packet.Length == offset + 3 && packet[2] == packetKind
+            check(packet.Length == offset + 7 && packet[2] == packetKind
                 && packet[offset] == 1 && BitConverter.ToInt16(packet, offset + 1) == slot,
                 "native commission button addresses the same NPC in the actual mod packet");
 
@@ -73,6 +73,7 @@ public partial class SummonAuditSystem
             Netplay.Connection = previousConnection;
             using var reader = new BinaryReader(new MemoryStream(packet[offset..]));
             mod.HandlePacket(reader, sender);
+            return BitConverter.ToUInt32(packet, offset + 3);
         }
         try
         {
@@ -111,7 +112,7 @@ public partial class SummonAuditSystem
                 NPC.downedMoonlord = i == 2;
                 owner.Sent.Clear();
                 bystander.Sent.Clear();
-                Request(0);
+                uint request = Request(0);
 
                 var replies = owner.Sent.Where(IsReply).ToArray();
                 check(replies.Length == 1 && bystander.Sent.Count == 0,
@@ -121,7 +122,8 @@ public partial class SummonAuditSystem
                     NetworkText.FromKey(quest + "Locked", Preview(), rewardReputation), blockers[i]).ToString();
                 using (var reader = new BinaryReader(new MemoryStream(payload)))
                 {
-                    check(reader.ReadByte() == 2 && reader.ReadInt16() == slot && NetworkText.Deserialize(reader).ToString() == expected,
+                    check(reader.ReadByte() == 2 && reader.ReadInt16() == slot && reader.ReadUInt32() == request
+                        && NetworkText.Deserialize(reader).ToString() == expected,
                         "native serialized commission feedback retains the NPC and localized first blocker");
                 }
                 check(DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(followup)
@@ -139,6 +141,7 @@ public partial class SummonAuditSystem
                         using var reader = new BinaryReader(new MemoryStream(payload));
                         reader.ReadByte();
                         reader.ReadInt16();
+                        reader.ReadUInt32();
                         string decoded = NetworkText.Deserialize(reader).ToString();
                         string ledger = SectLedger.GetNextGuidance(actor);
                         check(ledger.Contains(decoded, StringComparison.Ordinal)
@@ -158,25 +161,44 @@ public partial class SummonAuditSystem
                 Main.npcChatText = "unchanged";
                 using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 1);
                 check(Main.npcChatText == "unchanged", "native client accepts commission feedback only from the server");
+                if (i == 0)
+                {
+                    byte[] superseded = payload;
+                    owner.Sent.Clear();
+                    check(Request(0) != request, "native consecutive commission clicks carry distinct request identifiers");
+                    payload = owner.Sent.Single(IsReply)[offset..];
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Main.myPlayer = 0;
+                    using var replay = new BinaryReader(new MemoryStream(superseded));
+                    mod.HandlePacket(replay, 256);
+                    check(Main.npcChatText == "unchanged", "native older commission reply cannot overtake a newer click on the same NPC");
+                }
                 using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
                 check(Main.npcChatText == expected, "native client displays the decoded blocker in the matching NPC conversation");
-                actor.SetTalkNPC(-1);
                 Main.npcChatText = "unchanged";
                 using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
-                check(Main.npcChatText == "unchanged", "native late commission feedback cannot overwrite another conversation");
+                check(Main.npcChatText == "unchanged", "native accepted commission reply cannot be applied twice");
+
+                void DeliverLate(Action invalidate, string assertion)
+                {
+                    owner.Sent.Clear();
+                    Request(0);
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Main.myPlayer = 0;
+                    invalidate();
+                    using var reader = new BinaryReader(new MemoryStream(owner.Sent.Single(IsReply)[offset..]));
+                    mod.HandlePacket(reader, 256);
+                    check(Main.npcChatText == "unchanged", assertion);
+                }
+                DeliverLate(() => actor.SetTalkNPC(-1), "native late commission feedback cannot overwrite another conversation");
                 actor.SetTalkNPC(slot);
                 Vector2 previousCenter = actor.Center;
-                actor.Center = Main.npc[slot].Center + new Vector2(601, 0);
-                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
-                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat outside interaction range");
+                DeliverLate(() => actor.Center = Main.npc[slot].Center + new Vector2(601, 0),
+                    "native late commission feedback cannot update chat outside interaction range");
                 actor.Center = previousCenter;
-                actor.dead = true;
-                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
-                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat for a dead reader");
+                DeliverLate(() => actor.dead = true, "native late commission feedback cannot update chat for a dead reader");
                 actor.dead = false;
-                Main.npc[slot].active = false;
-                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
-                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat for a vanished NPC");
+                DeliverLate(() => Main.npc[slot].active = false, "native late commission feedback cannot update chat for a vanished NPC");
                 Main.npc[slot].active = true;
             }
 
@@ -351,6 +373,7 @@ public partial class SummonAuditSystem
             byte[] packet = output.Sent.Single(IsReply);
             using var reader = new BinaryReader(new MemoryStream(packet[(offset + 1)..]));
             check(reader.ReadInt16() == slot, "native commission confirmation identifies the same NPC");
+            reader.ReadUInt32();
             return NetworkText.Deserialize(reader).ToString();
         }
     }

@@ -210,7 +210,9 @@ public abstract class CultivationTownNPC : ModNPC
         {
             ModPacket packet = Mod.GetPacket();
             packet.Write((byte)1);
-            packet.Write((short)NPC.whoAmI);
+            short npc = (short)NPC.whoAmI;
+            packet.Write(npc);
+            packet.Write(CommissionRequests.Begin(Main.LocalPlayer, npc));
             packet.Send();
             return;
         }

@@ -184,7 +184,7 @@ Game.netMode = NetmodeID.Server;
 
 var town = new CultivationTownNPC();
 Game.npc[0].ModNPC = town;
-void Claim(short index) => Packet(0, writer => { writer.Write((byte)1); writer.Write(index); });
+void Claim(short index) => Packet(0, writer => { writer.Write((byte)1); writer.Write(index); writer.Write(1u); });
 Claim(-1); Claim(4); Claim(0);
 Check(town.Claims == 0, "Reject invalid index or absent conversation.");
 Game.player[0].talkNPC = 0;
@@ -1778,7 +1778,7 @@ foreach(int shape in Enumerable.Range(0,4)) {
 }
 Game.player=new Terraria.Player[]{new(){active=true,whoAmI=0}};Game.netMode=NetmodeID.Server;
 foreach(var unavailableNpcTable in new Terraria.NPC[][]{null,Array.Empty<Terraria.NPC>(),new Terraria.NPC[]{null}}) {
- Game.npc=unavailableNpcTable;Packet(0,w=>{w.Write((byte)1);w.Write((short)0);});
+ Game.npc=unavailableNpcTable;Claim(0);
  Check(true,"Commission packets safely skip absent NPC table and entries");
 }
 Game.netMode = NetmodeID.MultiplayerClient;
@@ -1786,14 +1786,22 @@ var commissionReader = new Terraria.Player { active = true, whoAmI = 0, talkNPC 
 Game.player[0] = commissionReader;
 var commissionNpc = new Terraria.NPC { ModNPC = new XianXia.Content.NPCs.Town.CultivationTownNPC() };
 Game.npc = [commissionNpc];
-string ReadCommissionReply(short slot)
+string ReadCommissionReply(short slot, uint? id = null)
 {
     Game.npcChatText = "previous";
-    Packet(256, writer => { writer.Write((byte)2); writer.Write(slot); writer.Write("commission response"); });
+    uint request = id ?? CommissionRequests.Begin(commissionReader, slot);
+    Packet(256, writer => { writer.Write((byte)2); writer.Write(slot); writer.Write(request); writer.Write("commission response"); });
     return Game.npcChatText;
 }
 commissionReader.Center = new(600, 0);
 Check(ReadCommissionReply(0) == "commission response", "Commission reply applies at the exact interaction boundary.");
+uint superseded = CommissionRequests.Begin(commissionReader, 0);
+uint latest = CommissionRequests.Begin(commissionReader, 0);
+Check(ReadCommissionReply(0, superseded) == "previous", "A superseded reply cannot update the same NPC conversation.");
+Check(ReadCommissionReply(0, latest) == "commission response" && ReadCommissionReply(0, latest) == "previous",
+    "Only the latest matching reply is applied, once.");
+uint otherNpc = CommissionRequests.Begin(commissionReader, 1);
+Check(ReadCommissionReply(0, otherNpc) == "previous", "A reply identifier cannot match a different NPC slot.");
 commissionReader.Center = new(601, 0);
 Check(ReadCommissionReply(0) == "previous", "A commission reply no longer applies outside conversation range.");
 commissionReader.Center = new(float.NaN, 0);

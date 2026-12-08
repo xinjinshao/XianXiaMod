@@ -5,6 +5,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Localization;
 using XianXia.Common.Players;
+using XianXia.Common.Systems;
 using XianXia.Content.NPCs.Town;
 
 namespace XianXia;
@@ -173,12 +174,15 @@ public class XianXia : Mod
         if (message == 1)
         {
             short npcIndex = reader.ReadInt16();
-            if (Main.netMode != NetmodeID.Server || !TryGetCommissionConversation(Main.player[whoAmI], npcIndex, out var town))
+            uint request = reader.ReadUInt32();
+            if (Main.netMode != NetmodeID.Server || request == 0
+                || !TryGetCommissionConversation(Main.player[whoAmI], npcIndex, out var town))
                 return;
             NetworkText response = town.ClaimCommissionOnServer(Main.player[whoAmI]);
             ModPacket reply = GetPacket();
             reply.Write((byte)2);
             reply.Write(npcIndex);
+            reply.Write(request);
             response.Serialize(reply);
             reply.Send(whoAmI);
             return;
@@ -189,9 +193,12 @@ public class XianXia : Mod
             if (Main.netMode != NetmodeID.MultiplayerClient)
                 return;
             short npcIndex = reader.ReadInt16();
+            uint request = reader.ReadUInt32();
+            NetworkText response = NetworkText.Deserialize(reader);
             if (TryGetPacketPlayer(Main.myPlayer, out Player local)
+                && CommissionRequests.TryConsume(local, npcIndex, request)
                 && TryGetCommissionConversation(local, npcIndex, out _))
-                Main.npcChatText = NetworkText.Deserialize(reader).ToString();
+                Main.npcChatText = response.ToString();
             return;
         }
 
