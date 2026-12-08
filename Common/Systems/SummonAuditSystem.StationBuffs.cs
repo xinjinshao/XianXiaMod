@@ -96,6 +96,41 @@ public partial class SummonAuditSystem
             cache.PostUpdateEquips();
             check(nearby.buffTime[leaseSlot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold && output.Sent.Count == messages,
                 "native stepping outside the station range immediately stops renewing its existing lease");
+
+            nearby.Center -= new Vector2(1600, 0);
+            foreach (var cell in cells)
+            {
+                Tile station = Main.tile[cell.X, cell.Y];
+                station.IsActuated = false;
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                var stationary = Main.player[i];
+                var effects = stationary.GetModPlayer<BiomeObjectEffectsPlayer>();
+                effects.ResetScan();
+                effects.PostUpdateEquips();
+                check(stationary.HasBuff(alchemy) && stationary.HasBuff(forge),
+                    "native both stationary players have both station leases before mining");
+            }
+            foreach (var (tileType, buff) in new[] { (alchemyTile, alchemy), (forgeTile, forge) })
+            {
+                var frame = cells.Last(cell => cell.Type == tileType);
+                WorldGen.KillTile(frame.X, frame.Y, noItem: true);
+                check(cells.Where(cell => cell.Type == tileType).All(cell => !Main.tile[cell.X, cell.Y].HasTile),
+                    "native mining removes every frame of the registered station");
+                for (int i = 0; i < 2; i++)
+                {
+                    var stationary = Main.player[i];
+                    var receiver = (AuditOutputSocket)Netplay.Clients[i].Socket;
+                    int previousBuffMessages = receiver.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff);
+                    int slot = stationary.FindBuffIndex(buff);
+                    stationary.buffTime[slot] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
+                    stationary.GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
+                    check(stationary.buffTime[slot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold
+                        && receiver.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == previousBuffMessages,
+                        "native mined station stops lease renewal and sends no extra owner buff packet to a stationary player");
+                }
+            }
         } finally {
             for (int dx = 0; dx < oldTiles.GetLength(0); dx++)
                 for (int dy = 0; dy < oldTiles.GetLength(1); dy++)
