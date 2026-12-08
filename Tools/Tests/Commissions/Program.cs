@@ -44,7 +44,10 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
   Main.LocalPlayer.Rewards.Clear();int before=DownedBossSystem.SectReputation;Check(entry.Town.GetChat().Contains(ExpectedReady(i))
    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedReady(i),
    "Actual GetChat and ledger preview the actual configured stacks and reputation in both languages");
-  var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Claimed")&&result.ToString().Contains((before+entry.Reputation).ToString()),"Actual server NPC uses localized formatted completion");
+  string rewardText = $"{entry.R1} ×{entry.S1}, {entry.R2} ×{entry.S2}";
+  var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
+  Check(result.Key.EndsWith(".Claimed") && result.ToString().Contains((before+entry.Reputation).ToString())
+   && result.ToString().Contains(rewardText), "Actual server NPC completion includes the configured items and totals");
   Check(DownedBossSystem.SectReputation==before+entry.Reputation&&DownedBossSystem.ClaimedCommissions.Contains(entry.Id),"Authoritative world reward tracked once");
   Check(Main.LocalPlayer.Rewards.Count==2&&Main.LocalPlayer.Rewards[0].Stack==entry.S1&&ModContent.ItemName(Main.LocalPlayer.Rewards[0].Type)==entry.R1&&Main.LocalPlayer.Rewards[1].Stack==entry.S2&&ModContent.ItemName(Main.LocalPlayer.Rewards[1].Type)==entry.R2,"Exact personal rewards from actual NPC hooks");
   var another=new Player{talkNPC=i};another.State.cultivationStage=entry.Stage;Check(entry.Town.ClaimCommissionOnServer(another).Key.EndsWith(".Completed")&&another.Rewards.Count==0,"Another eligible player cannot duplicate world reward");
@@ -60,6 +63,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
    var blocked = entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
    var reason = (NetworkText)blocked.Args[1];
    Check(blocked.Key == feedback + "Blocked" && reason.Key == key && !blocked.ToString().Contains("Mods.XianXia.")
+    && blocked.ToString().Contains(rewardText)
     && entry.Town.GetChat().Contains(reason.ToString())
     && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == blocked.ToString(),
     "Ledger, chat and claim agree on the localized first unmet requirement");

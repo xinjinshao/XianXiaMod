@@ -36,16 +36,17 @@ public static class FollowupCommissions
                 NetworkText.FromKey("Mods.XianXia.Progression.TrialNames." + entry.Boss));
     }
 
-    private static NetworkText Locked(string key, NetworkText reason) => NetworkText.FromKey(
-        "Mods.XianXia.FollowupCommissions.Feedback.Blocked", NetworkText.FromKey(key + "Locked"), reason);
+    private const string Feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
 
-    private static string Ready(string key, Entry entry)
-    {
-        string rewards = string.Join(", ", entry.Rewards.Select(reward =>
-            Language.GetTextValue("Mods.XianXia.FollowupCommissions.Feedback.RewardStack",
-                Lang.GetItemNameValue(reward.Type), reward.Stack)));
-        return Language.GetTextValue(key + "Ready", rewards, entry.Reputation);
-    }
+    private static NetworkText RewardList(Entry entry) => entry.Rewards.Select(reward =>
+        NetworkText.FromKey(Feedback + "RewardStack", NetworkText.FromKey(Lang.GetItemName(reward.Type).Key), reward.Stack))
+        .Aggregate((list, reward) => NetworkText.FromKey(Feedback + "RewardList", list, reward));
+
+    private static NetworkText Locked(string key, Entry entry, NetworkText reason) => NetworkText.FromKey(
+        Feedback + "Blocked", NetworkText.FromKey(key + "Locked", RewardList(entry), entry.Reputation), reason);
+
+    private static string Ready(string key, Entry entry) =>
+        NetworkText.FromKey(key + "Ready", RewardList(entry), entry.Reputation).ToString();
 
     public static string LedgerGuidance(Player player)
     {
@@ -57,7 +58,7 @@ public static class FollowupCommissions
             string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
             NetworkText reason = Blocker(player, entry);
             if (reason == null) return Ready(key, entry);
-            if (blocked.Length == 0) blocked = Locked(key, reason).ToString();
+            if (blocked.Length == 0) blocked = Locked(key, entry, reason).ToString();
         }
         return blocked;
     }
@@ -68,7 +69,7 @@ public static class FollowupCommissions
         string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
         if (DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) return "\n\n" + Language.GetTextValue(key + "Completed");
         NetworkText reason = Blocker(player, entry);
-        return "\n\n" + (reason == null ? Ready(key, entry) : Locked(key, reason).ToString());
+        return "\n\n" + (reason == null ? Ready(key, entry) : Locked(key, entry, reason).ToString());
     }
     public static bool TryClaim(Player player, NPC npc, string npcName, out NetworkText response)
     {
@@ -88,7 +89,7 @@ public static class FollowupCommissions
         NetworkText reason = Blocker(player, entry);
         if (reason != null)
         {
-            response = Locked(key, reason); return false;
+            response = Locked(key, entry, reason); return false;
         }
         int missingSlots = CommissionRewards.MissingSlots(entry.Rewards.Length);
         if (missingSlots > 0) {
@@ -96,7 +97,7 @@ public static class FollowupCommissions
         }
         if (!DownedBossSystem.TryClaimCommission(entry.Id, entry.Reputation)) return false;
         foreach (var reward in entry.Rewards) CommissionRewards.Spawn(player, npc, reward.Type, reward.Stack);
-        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation);
+        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation, RewardList(entry));
         return true;
     }
 }

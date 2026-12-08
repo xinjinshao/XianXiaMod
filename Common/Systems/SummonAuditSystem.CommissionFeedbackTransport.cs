@@ -20,6 +20,10 @@ public partial class SummonAuditSystem
     {
         const string prior = "archive_scroll_spirit_trial", followup = "archive_scroll_spirit_moon", boss = "moonbone_immortal";
         const string feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
+        const string quest = "Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.";
+        const int rewardReputation = 24;
+        string Preview() => $"{Lang.GetItemNameValue(ModContent.ItemType<ArchiveRemnantLight>())} ×4, "
+            + $"{Lang.GetItemNameValue(ModContent.ItemType<ColdMoonDust>())} ×6";
         int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
         NPC originalNpc = Main.npc[slot];
         Player[] originalPlayers = Main.player.Take(2).ToArray();
@@ -114,7 +118,7 @@ public partial class SummonAuditSystem
                     "native rejected commission sends exactly one feedback packet and only to its requester");
                 byte[] payload = replies.Single()[offset..];
                 string expected = NetworkText.FromKey(feedback + "Blocked",
-                    NetworkText.FromKey("Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.Locked"), blockers[i]).ToString();
+                    NetworkText.FromKey(quest + "Locked", Preview(), rewardReputation), blockers[i]).ToString();
                 using (var reader = new BinaryReader(new MemoryStream(payload)))
                 {
                     check(reader.ReadByte() == 2 && reader.ReadInt16() == slot && NetworkText.Deserialize(reader).ToString() == expected,
@@ -138,6 +142,7 @@ public partial class SummonAuditSystem
                         string decoded = NetworkText.Deserialize(reader).ToString();
                         string ledger = SectLedger.GetNextGuidance(actor);
                         check(ledger.Contains(decoded, StringComparison.Ordinal)
+                            && decoded.Contains(Preview(), StringComparison.Ordinal)
                             && !decoded.Contains("Mods.XianXia.", StringComparison.Ordinal),
                             "native ledger shows the same localized blocker as the dedicated server feedback");
                     }
@@ -175,18 +180,28 @@ public partial class SummonAuditSystem
             second.Center = actor.Center;
             second.SetTalkNPC(slot);
             second.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
-            const int rewardReputation = 24;
-            const string quest = "Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.";
-            string preview = $"{Lang.GetItemNameValue(ModContent.ItemType<ArchiveRemnantLight>())} ×4, "
-                + $"{Lang.GetItemNameValue(ModContent.ItemType<ColdMoonDust>())} ×6";
-            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready", preview, rewardReputation), StringComparison.Ordinal),
+            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready", Preview(), rewardReputation), StringComparison.Ordinal),
                 "native ledger changes from a blocker to ready guidance once the final boss requirement is met");
             owner.Sent.Clear();
             bystander.Sent.Clear();
             Request(0);
-            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, eligibleReputation + rewardReputation).ToString()
+            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, eligibleReputation + rewardReputation, Preview()).ToString()
                 && !bystander.Sent.Any(IsReply),
                 "native winning commission packet returns a formatted acknowledgement only to its claimant");
+            var claimCulture = Language.ActiveCulture;
+            try
+            {
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    check(Reply(owner) == Language.GetTextValue(quest + "Claimed", rewardReputation,
+                        eligibleReputation + rewardReputation, Preview()), $"native claim acknowledgement localizes item names on the {culture} receiver");
+                }
+            }
+            finally
+            {
+                LanguageManager.Instance.SetLanguage(claimCulture);
+            }
             Item[] rewards = Main.item.Take(Main.maxItems).Where(item => item.active).ToArray();
             check(DownedBossSystem.ClaimedCommissions.Contains(followup) && DownedBossSystem.SectReputation == eligibleReputation + rewardReputation
                 && rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == actor.whoAmI)
