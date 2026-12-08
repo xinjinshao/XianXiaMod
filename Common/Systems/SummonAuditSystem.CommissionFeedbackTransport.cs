@@ -200,6 +200,22 @@ public partial class SummonAuditSystem
                 actor.dead = false;
                 DeliverLate(() => Main.npc[slot].active = false, "native late commission feedback cannot update chat for a vanished NPC");
                 Main.npc[slot].active = true;
+                if (i == 0)
+                {
+                    DeliverLate(() =>
+                    {
+                        actor.SetTalkNPC(-1, false);
+                        actor.SetTalkNPC(slot, false);
+                    }, "native closing and reopening the same NPC conversation discards its previous reply");
+                    owner.Sent.Clear();
+                    Request(0);
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Main.myPlayer = 0;
+                    actor.SetTalkNPC(slot, false);
+                    using var reopenedReply = new BinaryReader(new MemoryStream(owner.Sent.Single(IsReply)[offset..]));
+                    mod.HandlePacket(reopenedReply, 256);
+                    check(Main.npcChatText == expected, "native new request after reopening the same NPC still displays its reply");
+                }
             }
 
             Main.netMode = NetmodeID.Server;

@@ -35,4 +35,10 @@ internal static class CommissionRequests
                 && Requests.Remove(player);
         }
     }
+
+    internal static void Cancel(Player player)
+    {
+        lock (Requests)
+            Requests.Remove(player);
+    }
 }

@@ -1802,6 +1802,10 @@ Check(ReadCommissionReply(0, latest) == "commission response" && ReadCommissionR
     "Only the latest matching reply is applied, once.");
 uint otherNpc = CommissionRequests.Begin(commissionReader, 1);
 Check(ReadCommissionReply(0, otherNpc) == "previous", "A reply identifier cannot match a different NPC slot.");
+uint previousConversation = CommissionRequests.Begin(commissionReader, 0);
+CommissionRequests.Cancel(commissionReader);
+Check(ReadCommissionReply(0, previousConversation) == "previous", "Closing a conversation discards its pending commission reply.");
+Check(ReadCommissionReply(0) == "commission response", "A fresh request can complete after the old conversation closes.");
 commissionReader.Center = new(601, 0);
 Check(ReadCommissionReply(0) == "previous", "A commission reply no longer applies outside conversation range.");
 commissionReader.Center = new(float.NaN, 0);
