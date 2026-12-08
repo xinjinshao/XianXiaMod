@@ -18,6 +18,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public class HeavenTabletGuard : ModNPC
 
 {
+    private Player pushTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -84,10 +86,12 @@ public class HeavenTabletGuard : ModNPC
     {
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
         int oldDefense = NPC.defense;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+            || (NPC.localAI[1] > 0f && pushTarget != null && !ReferenceEquals(pushTarget, target)))
         {
             if (NPC.localAI[1] > 0f) NPC.netUpdate = true;
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            pushTarget = null;
             NPC.defense = NPC.velocity.X == 0f ? 62 : 54;
         }
         else if (NPC.localAI[1] > 0f)
@@ -113,6 +117,7 @@ public class HeavenTabletGuard : ModNPC
                 NPC.netUpdate = true;
             }
             NPC.defense = NPC.localAI[1] > 0f ? 82 : NPC.velocity.X == 0f ? 62 : 54;
+            if (NPC.localAI[1] == 0f) pushTarget = null;
         }
         else
         {
@@ -121,6 +126,7 @@ public class HeavenTabletGuard : ModNPC
             {
                 NPC.localAI[0] = 0f;
                 NPC.localAI[1] = 180f;
+                pushTarget = target;
                 NPC.defense = 82;
                 NPC.netUpdate = true;
             }

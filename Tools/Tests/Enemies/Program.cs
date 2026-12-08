@@ -401,6 +401,30 @@ Main.player[0].Center = new(-30, 0);
 guard.PostAI();
 Check(Main.player[0].velocity.X == 0 && HeavenTabletGuardPush.Sent.Count == 1,
     "Single player keeps the normal push in either direction without emitting packets.");
+Main.netMode = NetmodeID.Server;
+Main.player[0].Center = new(100, 0);
+var previousGuardBystander = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, active = true, Center = new(30, 0) };
+guard = new HeavenTabletGuard();
+guard.SetDefaults();
+guard.NPC.velocity = new(1, 0);
+guard.NPC.target = 0;
+for (int tick = 0; tick < 160; tick++) guard.PostAI();
+Check(guard.NPC.localAI[1] == 180, "Guard starts a new advance against the original target.");
+Main.player[0].dead = true;
+guard.NPC.netUpdate = false;
+guard.PostAI();
+Check(guard.NPC.target == 1 && guard.NPC.localAI[1] == 0 && guard.NPC.localAI[0] == 0
+    && guard.NPC.defense == 54 && guard.NPC.netUpdate && Main.player[1].velocity.X == 0 && HeavenTabletGuardPush.Sent.Count == 1,
+    "Retargeting after death cancels the previous advance without transferring its push.");
+for (int tick = 0; tick < 159; tick++) guard.PostAI();
+Check(guard.NPC.localAI[1] == 0 && HeavenTabletGuardPush.Sent.Count == 1, "Replacement target gets a full advance buildup.");
+guard.PostAI();
+guard.PostAI();
+Check(Main.player[1].velocity.X == 2 && HeavenTabletGuardPush.Sent.Last().Target == Main.player[1]
+    && HeavenTabletGuardPush.Sent.Count == 2, "A fresh advance may push the replacement target.");
+Main.player[0].dead = false;
+Main.player[1] = previousGuardBystander;
 using(var stream=new MemoryStream()){guard.NPC.localAI[1]=180;guard.NPC.defense=82;guard.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;var replica=new HeavenTabletGuard();replica.ReceiveExtraAI(new BinaryReader(stream));int before=Projectile.Spawns;replica.PostAI();Check(replica.NPC.localAI[1]==180&&replica.NPC.defense==82&&Projectile.Spawns==before,"Client receives defense and cannot independently execute push");}
 Console.WriteLine($"Enemy assertions total: {checks}.");
 

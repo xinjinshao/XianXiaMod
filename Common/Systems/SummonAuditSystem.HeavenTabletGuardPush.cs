@@ -76,6 +76,21 @@ public partial class SummonAuditSystem
             Main.player[0].dead = false;
             Deliver(payload, 256);
             check(Main.player[0].velocity == new Vector2(2, -1), "native target applies the received guard impulse to current local velocity");
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Main.player[0].Center = guard.NPC.Center + new Vector2(80, 0);
+            Main.player[1].Center = guard.NPC.Center + new Vector2(30, 0);
+            for (int tick = 0; tick < 159; tick++) guard.PostAI();
+            check(guard.NPC.localAI[1] == 180, "native guard starts a new advance bound to its current target");
+            Main.player[0].active = false;
+            guard.PostAI();
+            check(guard.NPC.target == 1 && guard.NPC.localAI[1] == 0 && guard.NPC.localAI[0] == 0
+                && Main.player[1].velocity == Vector2.Zero && bystander.Sent.Count == 0,
+                "native disconnect cancels the advance without redirecting a push to the replacement target");
+            for (int tick = 0; tick < 161; tick++) guard.PostAI();
+            check(Main.player[1].velocity == new Vector2(2, 0) && bystander.Sent.Count == 1 && owner.Sent.Count == 1,
+                "native guard sends a separate push to the replacement only after a fresh advance");
         }
         finally
         {
