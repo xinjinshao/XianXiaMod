@@ -138,9 +138,19 @@ public partial class SummonAuditSystem
             authority.active = true;
             check(state.TryInitializeNetwork(active), "native same-slot reconnect accepts its trial snapshot");
             long reconnectSession = state.TribulationSession;
-            system.PostUpdatePlayers();
+            counts = outputs.Select(output => output.Sent.Count).ToArray();
+            authority.GetModPlayer<TribulationEpochSyncPlayer>().SyncPlayer(1, -1, true);
             byte[] reconnect = LastEpoch(outputs[1]);
-            check(reconnectSession > -disconnectEpoch, "native reconnect session advances beyond the disconnect retirement");
+            check(reconnectSession > -disconnectEpoch && BitConverter.ToInt64(reconnect, reconnect.Length - sizeof(long)) == reconnectSession
+                && outputs[1].Sent.Count == counts[1] + 1 && outputs[0].Sent.Count == counts[0] && outputs[2].Sent.Count == counts[2],
+                "native reconnect session advances past prior retirement and reaches only the joining client before broadcast");
+            networking.PostUpdatePlayers();
+            authority.active = false;
+            networking.PostUpdatePlayers();
+            byte[] directedRetirement = LastEpoch(outputs[1]);
+            check(BitConverter.ToInt64(directedRetirement, directedRetirement.Length - sizeof(long)) < -reconnectSession
+                && LastEpoch(outputs[2]).SequenceEqual(directedRetirement),
+                "native disconnect retires an active session sent only to a joining client before its first broadcast");
 
             Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 1;
             Array.Clear(TribulationEpochSystem.ClientLastSeen);
@@ -160,6 +170,10 @@ public partial class SummonAuditSystem
             Decode(disconnect);
             check(staleState.TribulationSession == reconnectSession && receiver.ModProjectile.CanDamage() == false,
                 "native delayed disconnect does not clear a newer session or rearm the old projectile");
+            Decode(directedRetirement);
+            Decode(reconnect);
+            check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active,
+                "native joining client retires directed trial metadata and rejects a delayed copy");
         } finally {
             foreach (Projectile shot in shots) { shot.damage = 0; shot.active = false; }
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; clients.CopyTo(Netplay.Clients,0);
