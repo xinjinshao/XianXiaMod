@@ -395,22 +395,20 @@ public class SectLedger : ModItem
         int missingComponentType = 0;
         if (component != null)
         {
-            result += FormatRecipe(component.type, out Recipe componentRecipe);
+            string componentGuide = FormatRecipe(component.type, out Recipe componentRecipe);
+            int required = recipe.requiredItem.Where(item => item.type == component.type).Sum(item => item.stack);
+            int missing = showMaterials ? required - CarriedCount(player, component.type, required) : required;
+            if (missing > 0)
+                result += componentGuide;
             if (showMaterials && componentRecipe != null && componentRecipe.createItem.stack > 0
-                && !componentRecipe.acceptedGroups.Any())
+                && !componentRecipe.acceptedGroups.Any() && missing > 0)
             {
-                int required = recipe.requiredItem.Where(item => item.type == component.type).Sum(item => item.stack);
-                int carried = CarriedCount(player, component.type, required);
-                int missing = required - carried;
-                if (missing > 0)
-                {
-                    missingComponentType = component.type;
-                    int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
-                    result += "\n" + Guidance("SummonComponentBatches").Format(
-                        Lang.GetItemNameValue(component.type), carried, required, batches);
-                    materials = materials.Where(material => material.Type != component.type).Concat(
-                        componentRecipe.requiredItem.Select(item => (Type: item.type, Count: item.stack * batches)));
-                }
+                missingComponentType = component.type;
+                int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
+                result += "\n" + Guidance("SummonComponentBatches").Format(
+                    Lang.GetItemNameValue(component.type), required - missing, required, batches);
+                materials = materials.Where(material => material.Type != component.type).Concat(
+                    componentRecipe.requiredItem.Select(item => (Type: item.type, Count: item.stack * batches)));
             }
         }
         if (showMaterials)

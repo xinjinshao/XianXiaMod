@@ -91,6 +91,10 @@ public partial class SummonAuditSystem
             actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            string keyRecipe = SectLedger.RecipeGuidance(gardenKey);
+            check(keyRecipe.Length > 0 && withoutKey.Contains(keyRecipe)
+                && !withKey.Contains(keyRecipe) && SectLedger.RecipeGuidance(gardenSummon).Contains(keyRecipe),
+                "native ledger hides the component recipe only when known inventory meets the exact requirement");
             string KeyBatchHint(int carried, int required, int batches) => Language.GetTextValue(
                 "Mods.XianXia.Items.SectLedger.Guidance.SummonComponentBatches",
                 Lang.GetItemNameValue(gardenKey), carried, required, batches);
