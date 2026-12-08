@@ -312,10 +312,11 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
-                                           "gold-chest", "route-world", "town-world", "tide-world"), default="full")
+                                           "gold-chest", "route-world", "town-world", "tide-world", "frame-world"), default="full")
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
+    parser.add_argument("--save-frame-archive", action="store_true")
     tide_state = parser.add_mutually_exclusive_group()
     tide_state.add_argument("--expect-tide-pending", action="store_true")
     tide_state.add_argument("--expect-tide-settled", action="store_true")
@@ -332,6 +333,10 @@ def main():
         parser.error("--save-tide-archive requires --scope full and --vanilla-world")
     if args.scope == "tide-world" and not args.world:
         parser.error("--scope tide-world requires --world")
+    if args.save_frame_archive and (args.scope != "full" or not args.vanilla_world):
+        parser.error("--save-frame-archive requires --scope full and --vanilla-world")
+    if args.scope == "frame-world" and not args.world:
+        parser.error("--scope frame-world requires --world")
     if args.expect_tide_pending and args.scope != "tide-world":
         parser.error("--expect-tide-pending requires --scope tide-world")
     if args.expect_tide_settled and args.scope != "tide-world":
@@ -437,6 +442,7 @@ def main():
     environment["XIANXIA_AUDIT_TOWN_ARCHIVES"] = "1" if args.save_town_archives else "0"
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
+    environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_PENDING"] = "1" if args.expect_tide_pending else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_SETTLED"] = "1" if args.expect_tide_settled else "0"
     environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
@@ -466,6 +472,8 @@ def main():
                 validate_world_archive_pairs(report.parent / "TownWorlds", TOWN_RESIDENTS)
             if args.save_tide_archive:
                 validate_world_archive_pairs(report.parent / "TideWorld", ("MidnightTide", "PendingTide"))
+            if args.save_frame_archive:
+                validate_world_archive_pairs(report.parent / "FrameWorld", ("PlacedFrame",))
             if args.expect_tide_pending:
                 validate_world_archive_pairs(report.parent / "TideWorld", ("SettledTide",))
             if expected_difficulty is not None:

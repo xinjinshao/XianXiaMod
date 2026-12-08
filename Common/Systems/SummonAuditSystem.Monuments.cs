@@ -13,12 +13,14 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private const int PurchasedFrameTop = 40;
+
     private static void AuditPurchasedRouteFrameLifecycle(Action<bool, string> check, Player actor, int slot)
     {
         Item purchased = actor.inventory[slot];
         int itemType = purchased.type, tileType = purchased.createTile;
         var data = TileObjectData.GetTileData(tileType, 0);
-        int x = Main.maxTilesX / 2, top = 40;
+        int x = Main.maxTilesX / 2, top = PurchasedFrameTop;
         var tiles = new List<(int X, int Y, AuditTileSnapshot State)>();
         for (int column = x - 2; column <= x + data.Width + 1; column++)
             for (int row = top - 2; row <= top + data.Height + 2; row++)
@@ -53,6 +55,25 @@ public partial class SummonAuditSystem
                 Tile cell = Main.tile[x + dx, top + dy];
                 return cell.HasTile && cell.TileType == tileType && cell.TileFrameX == dx * 16 && cell.TileFrameY == dy * 16;
             })), "native use of the purchased route frame consumes it and places all six cells");
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_FRAME_ARCHIVE") == "1")
+            {
+                var world = ModContent.GetInstance<DownedBossSystem>();
+                var previous = new TagCompound();
+                world.SaveWorldData(previous);
+                try
+                {
+                    world.LoadWorldData(new TagCompound
+                    {
+                        ["chosenRoute"] = (int)DownedBossSystem.EndgameRoute.SeverHeaven,
+                        ["downedBosses"] = new List<string> { "old_heaven_dao_core", "moonbone_immortal" }
+                    });
+                    SaveAuditWorldArchive(check, System.IO.Path.Combine(Main.SavePath, "XianXia", "FrameWorld"), "PlacedFrame");
+                }
+                finally
+                {
+                    world.LoadWorldData(previous);
+                }
+            }
             WorldGen.KillTile(x + 1, top + 1);
             var drops = Main.item.Where(item => item.active && item.type == itemType && !existing.Contains(item)).ToArray();
             check(!Occupied() && drops.Length == 1 && drops[0].stack == 1,
@@ -68,6 +89,32 @@ public partial class SummonAuditSystem
             items.CopyTo(Main.item, 0);
             reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
         }
+    }
+
+    private static void AuditReloadedRouteFrame(Action<bool, string> check)
+    {
+        int x = Main.maxTilesX / 2, top = PurchasedFrameTop;
+        var frame = ModContent.GetInstance<EndgameRouteFrameTile>();
+        check(DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.SeverHeaven
+            && DownedBossSystem.DownedBosses.Contains("moonbone_immortal"),
+            "native reloaded frame archive retains the world route and shop unlock");
+        for (int dx = 0; dx < 2; dx++)
+        {
+            Tile support = Main.tile[x + dx, top + 3];
+            check(support.HasTile && support.TileType == TileID.Stone, $"native reloaded frame retains support {dx}");
+            for (int dy = 0; dy < 3; dy++)
+            {
+                Tile tile = Main.tile[x + dx, top + dy];
+                check(tile.HasTile && tile.TileType == frame.Type && tile.TileFrameX == dx * 16 && tile.TileFrameY == dy * 16,
+                    $"native reloaded purchased frame retains cell {dx}/{dy}");
+            }
+        }
+        float r = 0, g = 0, b = 0;
+        frame.ModifyLight(x, top, ref r, ref g, ref b);
+        string name = frame.GetLocalization("MapEntry").Value;
+        check((r, g, b) == (.32f, .08f, .06f)
+            && EndgameRouteFrameTile.GetMapLabel(name) == name + " · " + Language.GetTextValue("Mods.XianXia.Routes.SeverHeaven"),
+            "native reloaded frame reads the saved route for its light and map name");
     }
 
     private static void AuditBossDecorations(Action<bool,string> check)
