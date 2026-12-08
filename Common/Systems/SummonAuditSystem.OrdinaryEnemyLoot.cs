@@ -1,5 +1,7 @@
 using System;
+using System.IO;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
@@ -135,6 +137,7 @@ public partial class SummonAuditSystem
                     && outputs.Select(output => output.Sent.Count(packet => packet.Length >= 5 && packet[2] == MessageID.SyncItem
                         && BitConverter.ToInt16(packet, 3) == itemSlot)).All(count => count == 1),
                     "native extra strike on the defeated shared enemy cannot duplicate the gel");
+                AuditSharedGelPickup(check, outputs, finisher, itemSlot, gel);
                 foreach (Item item in Main.item.Where(item => item.active)) item.TurnToAir();
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             }
@@ -144,6 +147,97 @@ public partial class SummonAuditSystem
             savedClients.CopyTo(Netplay.Clients, 0);
             for (int peer = 0; peer < 2; peer++) NetMessage.buffer[peer].broadcast = savedBroadcast[peer];
             Main.player[1] = previousSecond;
+        }
+    }
+
+    private static void AuditSharedGelPickup(Action<bool, string> check, AuditOutputSocket[] serverOutput, int collector, int slot, Item gel)
+    {
+        var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic);
+        check(grab != null, "native shared pickup fixture can run the engine pickup frame");
+        int full = 1 - collector;
+        int type = gel.type, quantity = gel.stack;
+        var world = (Item[])Main.item.Clone();
+        var players = Main.player.Take(2).ToArray();
+        var context = (Main.netMode, Main.myPlayer, Main.showItemText, Netplay.Connection);
+        var recipes = (int[])Main.availableRecipe.Clone();
+        var recipeState = (Main.numAvailableRecipes, Main.focusRecipe);
+        var outbound = new AuditOutputSocket(true);
+        byte[][] spawn = serverOutput.Select(output => output.Sent.Single(IsSharedGelPacket)).ToArray();
+        try
+        {
+            Main.showItemText = false;
+            var fullPlayer = Connect(full);
+            for (int i = 0; i < 58; i++) fullPlayer.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+            Decode(spawn[full], 256);
+            EnablePickup(fullPlayer);
+            grab.Invoke(fullPlayer, new object[] { full });
+            check(Main.item[slot].active && Main.item[slot].stack == quantity && CountGel(fullPlayer) == 0,
+                $"native full client keeps decoded shared gel; inventory={CountGel(fullPlayer)}, active={Main.item[slot].active}, stack={Main.item[slot].stack}");
+            Item fullClientGel = Main.item[slot];
+
+            var collectingPlayer = Connect(collector);
+            Decode(spawn[collector], 256);
+            EnablePickup(collectingPlayer);
+            grab.Invoke(collectingPlayer, new object[] { collector });
+            check(!Main.item[slot].active && CountGel(collectingPlayer) == quantity,
+                $"native collecting client receives decoded shared gel once; inventory={CountGel(collectingPlayer)}, active={Main.item[slot].active}, owner={Main.item[slot].playerIndexTheItemIsReservedFor}, delay={Main.item[slot].noGrabDelay}");
+            var removals = outbound.Sent.Where(IsSharedGelPacket).ToArray();
+            check(removals.Length == 1, "native successful shared pickup sends one item removal");
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Main.item[slot] = gel;
+            foreach (var output in serverOutput) output.Sent.Clear();
+            Decode(removals.Single(), collector);
+            check(!Main.item[slot].active, "native server applies the collecting client's shared gel removal");
+            byte[][] relayed = serverOutput[full].Sent.Where(IsSharedGelPacket).ToArray();
+            check(relayed.Length == 1, "native server relays the shared gel removal to the other client");
+
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = full;
+            Main.item[slot] = fullClientGel;
+            Decode(relayed.Single(), 256);
+            fullPlayer.inventory[0].TurnToAir();
+            grab.Invoke(fullPlayer, new object[] { full });
+            check(!Main.item[slot].active && CountGel(fullPlayer) == 0 && CountGel(collectingPlayer) == quantity,
+                "native other client cannot pick up the removed shared gel after freeing its inventory");
+        }
+        finally
+        {
+            world.CopyTo(Main.item, 0);
+            players.CopyTo(Main.player, 0);
+            recipes.CopyTo(Main.availableRecipe, 0);
+            (Main.numAvailableRecipes, Main.focusRecipe) = recipeState;
+            (Main.netMode, Main.myPlayer, Main.showItemText, Netplay.Connection) = context;
+        }
+
+        bool IsSharedGelPacket(byte[] packet) => packet.Length >= 5 && packet[2] == MessageID.SyncItem
+            && BitConverter.ToInt16(packet, 3) == slot;
+        int CountGel(Player player) => player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        Player Connect(int index)
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = index;
+            Netplay.Connection = new RemoteServer { Socket = outbound };
+            outbound.Sent.Clear();
+            for (int itemSlot = 0; itemSlot < Main.item.Length; itemSlot++) Main.item[itemSlot] = new Item();
+            return Main.player[index] = new Player { active = true, whoAmI = index, statLife = 100 };
+        }
+        void EnablePickup(Player player)
+        {
+            check(Main.item[slot].active && Main.item[slot].type == type && Main.item[slot].stack == quantity,
+                "native client decodes the shared gel with its original slot and quantity");
+            player.Center = Main.item[slot].Center;
+            Main.item[slot].noGrabDelay = 0;
+            Main.item[slot].playerIndexTheItemIsReservedFor = player.whoAmI;
+        }
+        void Decode(byte[] packet, int sender)
+        {
+            byte[] payload = packet[2..];
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = sender, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            check(kind == MessageID.SyncItem, "official shared pickup decoder reads the original item sync message");
         }
     }
 }
