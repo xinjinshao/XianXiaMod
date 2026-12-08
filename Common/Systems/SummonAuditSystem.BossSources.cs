@@ -8,7 +8,10 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
@@ -40,6 +43,7 @@ public partial class SummonAuditSystem
                         check(catalog.ForItem(type).Any(s => s.BossType == boss.Type && s.BagType == bag),"native reward source follows actual bag content rules back to its boss");
                 }
             }
+            AuditRefinementMaterialTooltips(check, catalog);
             var rewards = mod.GetContent<ModItem>().Select(i => new Item(i.Type)).Where(i => catalog.ForItem(i.type).Count > 0).ToArray();
             foreach (int gameMode in new[] { 0,1,2 }) foreach (var item in rewards) {
                 Main.GameMode = gameMode; Main.keyState = new KeyboardState(Keys.LeftShift); var sources = catalog.ForItem(item.type); var lines = new List<TooltipLine>();
@@ -68,6 +72,47 @@ public partial class SummonAuditSystem
             check(Main.item.Where(i => i.active).ToHashSet().SetEquals(items) && Main.projectile.Where(p => p.active).ToHashSet().SetEquals(shots),
                 "native boss source reporting creates no loot or projectiles");
         } finally { Main.GameMode = difficulty; Main.keyState = keys; }
+    }
+
+    private static void AuditRefinementMaterialTooltips(Action<bool, string> check, BossRewardSources catalog)
+    {
+        var cases = new[]
+        {
+            (ModContent.ItemType<FoundationSeal>(), ModContent.NPCType<TribulationCloudAvatar>(),
+                ModContent.ItemType<ArtifactQuenchingCrystal>(), ModContent.ItemType<ArtifactForge>()),
+            (ModContent.ItemType<MedicineKingWoodHeart>(), ModContent.NPCType<GreenwoodMedicineKingEcho>(),
+                ModContent.ItemType<ArtifactAwakeningSeal>(), ModContent.ItemType<StarPatternCauldron>())
+        };
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                bool chinese = culture == GameCulture.CultureName.Chinese;
+                foreach (var (material, boss, output, station) in cases)
+                {
+                    var tooltip = new Item(material).ModItem.GetLocalization("Tooltip").Value;
+                    var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+                        && entry.createItem.type == output && entry.HasIngredient(material));
+                    string Amount(Item item) => item.stack + (chinese ? "份" : " ") + Lang.GetItemNameValue(item.type);
+                    check(catalog.ForItem(material).Any(source => source.BossType == boss && source.BagType == 0)
+                        && catalog.ForItem(material).Any(source => source.BossType == boss && source.BagType != 0)
+                        && tooltip.Contains(Lang.GetNPCNameValue(boss))
+                        && tooltip.Contains(chinese ? "专家和大师模式" : "Expert and Master"),
+                        $"native {culture} refinement material hint distinguishes direct boss loot and treasure bags");
+                    check(recipe.HasTile(new Item(station).createTile) && tooltip.Contains(Lang.GetItemNameValue(station))
+                        && tooltip.Contains(recipe.createItem.stack > 1 ? Amount(recipe.createItem) : Lang.GetItemNameValue(output))
+                        && recipe.requiredItem.Where(item => item.type != material).All(item => tooltip.Contains(Amount(item)))
+                        && !tooltip.Contains("{$"),
+                        $"native {culture} refinement material hint matches the registered station, quantities and output");
+                }
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
     }
 
     private static void AuditBossRewardLocalization(Action<bool, string> check, ModNPC boss, int bag, int monument)

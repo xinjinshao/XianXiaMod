@@ -651,7 +651,7 @@ public partial class SummonAuditSystem
                     && tooltip.Contains((chinese ? "1份" : "1 ") + Lang.GetItemNameValue(routeMaterialType))
                     && recipe.HasIngredient(unique) && recipe.HasIngredient(routeMaterialType)
                     && recipe.requiredItem.Single(item => item.type == ingredient).stack == count,
-                    $"native {route} boss material tooltip resolves its source and actual route recipe in {culture}");
+                    $"native {route} boss material tooltip resolves its source and actual route recipe in {culture}: {tooltip}");
             }
         }
         finally

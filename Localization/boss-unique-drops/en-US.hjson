@@ -3,11 +3,11 @@ Mods: {
 		Items: {
 			FoundationSeal: {
 			 DisplayName: "Foundation Seal"
-			 Tooltip: "Guaranteed drop from the Tribulation Cloud Avatar; combine with 4 Furnace Slag Iron at an Artifact Forge for 3 Quenching Crystals."
+			 Tooltip: "Drops from the {$Mods.XianXia.NPCs.TribulationCloudAvatar.DisplayName} in Classic or from its Treasure Bag in Expert and Master.\nAt a {$Mods.XianXia.Items.ArtifactForge.DisplayName}, combine with 4 {$Mods.XianXia.Items.FurnaceSlagIron.DisplayName} to craft 3 {$Mods.XianXia.Items.ArtifactQuenchingCrystal.DisplayName}."
 			}
 			MedicineKingWoodHeart: {
 			 DisplayName: "Medicine King Wood Heart"
-			 Tooltip: "Guaranteed drop from the Greenwood Medicine King Echo; required to craft an Artifact Awakening Seal."
+			 Tooltip: "Drops from the {$Mods.XianXia.NPCs.GreenwoodMedicineKingEcho.DisplayName} in Classic or from its Treasure Bag in Expert and Master.\nAt a {$Mods.XianXia.Items.StarPatternCauldron.DisplayName}, combine with 2 {$Mods.XianXia.Items.ArtifactBlankShard.DisplayName}, 6 {$Mods.XianXia.Items.TribulationCloudDew.DisplayName}, and 4 {$Mods.XianXia.Items.GreenwoodRoot.DisplayName} to craft an {$Mods.XianXia.Items.ArtifactAwakeningSeal.DisplayName}.\nAlso used to craft the {$Mods.XianXia.Items.GreenwoodMedicineCauldron.DisplayName}."
 			}
 			StarCalamityCore: {
 			 DisplayName: "Star Calamity Core"

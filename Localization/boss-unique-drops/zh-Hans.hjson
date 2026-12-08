@@ -3,11 +3,11 @@ Mods: {
 		Items: {
 			FoundationSeal: {
 			 DisplayName: "筑基印"
-			 Tooltip: "劫云化身必掉；在器胚炉配合4炉渣铁制作3淬灵晶。"
+			 Tooltip: "经典模式由{$Mods.XianXia.NPCs.TribulationCloudAvatar.DisplayName}直接掉落，专家和大师模式从对应宝藏袋获得。\n在{$Mods.XianXia.Items.ArtifactForge.DisplayName}用此物和4份{$Mods.XianXia.Items.FurnaceSlagIron.DisplayName}制作3份{$Mods.XianXia.Items.ArtifactQuenchingCrystal.DisplayName}。"
 			}
 			MedicineKingWoodHeart: {
 			 DisplayName: "药王木心"
-			 Tooltip: "青木药王残影必掉；制作法器觉醒印的核心材料。"
+			 Tooltip: "经典模式由{$Mods.XianXia.NPCs.GreenwoodMedicineKingEcho.DisplayName}直接掉落，专家和大师模式从对应宝藏袋获得。\n在{$Mods.XianXia.Items.StarPatternCauldron.DisplayName}用此物、2份{$Mods.XianXia.Items.ArtifactBlankShard.DisplayName}、6份{$Mods.XianXia.Items.TribulationCloudDew.DisplayName}和4份{$Mods.XianXia.Items.GreenwoodRoot.DisplayName}制作{$Mods.XianXia.Items.ArtifactAwakeningSeal.DisplayName}。\n也可用于制作{$Mods.XianXia.Items.GreenwoodMedicineCauldron.DisplayName}。"
 			}
 			StarCalamityCore: {
 			 DisplayName: "星灾灵核"
