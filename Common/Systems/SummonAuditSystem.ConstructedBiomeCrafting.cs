@@ -7,6 +7,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using Terraria.ModLoader.IO;
+using Terraria.ObjectData;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
@@ -375,7 +376,7 @@ public partial class SummonAuditSystem
                         $"native {bossId} progression reward can be picked up at the completed site");
                 check(actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == before + total,
                     $"native {bossId} progression rewards reach the builder's inventory intact");
-                AuditCraftedArenaRewardRecipe(check, actor, reward, gameMode);
+                AuditCraftedArenaRewardRecipe(check, actor, reward, gameMode, x, y);
                 foreach (Item item in Main.item)
                     if (item.active && !existingItems.Contains(item)) item.TurnToAir();
             }
@@ -402,7 +403,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditCraftedArenaRewardRecipe(Action<bool, string> check, Player actor, int reward, int gameMode)
+    private static void AuditCraftedArenaRewardRecipe(Action<bool, string> check, Player actor, int reward, int gameMode, int x, int y)
     {
         int output = ItemLoader.GetItem(reward) switch
         {
@@ -420,12 +421,36 @@ public partial class SummonAuditSystem
             && entry.createItem.type == output && entry.requiredItem.Any(item => item.type == reward));
         int station = recipe.requiredTile.Single();
         int cost = recipe.requiredItem.Single(item => item.type == reward).stack;
-        bool previousAdjacency = actor.adjTile[station];
+        TileObjectData data = TileObjectData.GetTileData(station, 0);
+        int left = x - data.Origin.X;
+        int top = y - data.Origin.Y;
+        var tiles = new AuditTileSnapshot[data.Width + 4, data.Height + 4];
+        for (int dx = 0; dx < tiles.GetLength(0); dx++)
+        for (int dy = 0; dy < tiles.GetLength(1); dy++)
+            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[left + dx - 2, top + dy - 2]);
         var vanillaProgress = (NPC.downedGolemBoss, NPC.downedMoonlord);
         bool Available()
         {
             Recipe.FindRecipes();
             return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+        }
+        void PlaceStation()
+        {
+            WorldGen.PlaceObject(x, y, station);
+            actor.AdjTiles();
+            bool Complete()
+            {
+                for (int dx = 0; dx < data.Width; dx++)
+                for (int dy = 0; dy < data.Height; dy++)
+                {
+                    Tile tile = Main.tile[left + dx, top + dy];
+                    if (!tile.HasTile || tile.TileType != station)
+                        return false;
+                }
+                return true;
+            }
+            check(Complete() && actor.adjTile[station],
+                $"native station {station} for {recipe.createItem.Name} is fully placed and detected in mode {gameMode}");
         }
 
         try
@@ -434,9 +459,24 @@ public partial class SummonAuditSystem
             int ingredientSlot = 20;
             foreach (Item ingredient in recipe.requiredItem.Where(item => item.type != reward))
                 actor.inventory[ingredientSlot++] = ingredient.Clone();
-            actor.adjTile[station] = false;
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx - 2, top + dy - 2].ClearEverything();
+            for (int dx = 0; dx < data.Width; dx++)
+            {
+                Tile ground = Main.tile[left + dx, top + data.Height];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            actor.AdjTiles();
             check(!Available(), $"native {recipe.createItem.Name} needs its station in mode {gameMode}");
-            actor.adjTile[station] = true;
+            PlaceStation();
+            check(Available(), $"native placed station exposes {recipe.createItem.Name} in mode {gameMode}");
+            WorldGen.KillTile(x, y, noItem: true);
+            actor.AdjTiles();
+            check(!actor.adjTile[station] && !Available(),
+                $"native station demolition removes {recipe.createItem.Name} from nearby recipes in mode {gameMode}");
+            PlaceStation();
             var earned = actor.inventory.Select((item, slot) => (item, slot)).Where(entry => entry.item.type == reward).ToArray();
             foreach (var entry in earned)
                 actor.inventory[entry.slot] = new Item();
@@ -453,7 +493,10 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            actor.adjTile[station] = previousAdjacency;
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                tiles[dx, dy].Restore(Main.tile[left + dx - 2, top + dy - 2]);
+            actor.AdjTiles();
             (NPC.downedGolemBoss, NPC.downedMoonlord) = vanillaProgress;
         }
     }
