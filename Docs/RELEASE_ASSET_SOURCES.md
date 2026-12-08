@@ -26,6 +26,14 @@
 
 ## 后续新增素材
 
+- 第 1385 轮为法器觉醒印和道化印分别使用内置 ImageGen 生成透明原图，按主体裁切并用最近邻导出 32×32 运行图。 [觉醒印](../Content/Items/HandGenerated/ArtifactAwakeningSeal.png) · [道化印](../Content/Items/HandGenerated/DaoTransformationSeal.png)
+
+觉醒印与道化印的透明原图 SHA-256 依次为 `ac8718f14ec9e53228ece7ac38740c9702c18284ffb7173792caa86d65ea49e1` 和 `36d12e0920052abfc75046f02592ef8a4208d3f32e6925ca5eba34e589151af9`。
+
+> Generate one original 2D pixel-art inventory icon for XianXia Mod, an Artifact Awakening Seal. A compact rectangular jade-green carved stamp, standing upright with gently beveled corners, thick deep pine-green outline, prominent pale gold central seal impression in the shape of a simple sprouting flame and restrained amber studs at the corners. Unequivocally a rectangular stamp, designed to read as bold color clusters at 32 by 32 game pixels. One isolated object centered on a genuinely transparent canvas with ample margin, no text, background, glow, cast shadow, frame, or particles. Original art.
+
+> Generate one original 2D pixel-art inventory icon for XianXia Mod, a Dao Transformation Seal. A broad octagonal disc made of deep aubergine and indigo stone, dark contour, a thin old-gold octagonal inlay around one bold central ivory-violet three-branched mark, chunky color clusters, a strong silhouette, centered and isolated. It must read clearly as an octagonal seal at 32 by 32 game pixels. Genuinely transparent canvas with margin, no text or real characters, background, shine outside the silhouette, shadows or particles. Original art.
+
 - 第 1383 轮为灵潮残珠新增独立图标。使用内置 ImageGen 生成透明原图，按不透明主体裁切，以最近邻缩放并保留透明边缘，导出 24×24 像素运行图。 [灵潮残珠](../Content/Items/Accessories/SpiritTidePearl.png)
 
 透明原图 SHA-256 为 `c3eb38caa1651e7b015610562a310cca0703e60722c74e4811960eb91623c96b`。

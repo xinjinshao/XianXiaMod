@@ -10,7 +10,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class ArtifactAwakeningSeal : InscriptionToolItem
 {
-    public override string Texture => "XianXia/Content/Items/Materials/ThunderCallingJade";
     public override InscriptionKind TargetKind => InscriptionKind.None;
     public override bool AwakensArtifact => true;
     public override void SetDefaults() => Configure(Item.buyPrice(gold: 1), ItemRarityID.Lime);

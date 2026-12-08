@@ -10,7 +10,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class DaoTransformationSeal : InscriptionToolItem
 {
-    public override string Texture => "XianXia/Content/Items/HandGenerated/RouteMaterial";
     public override InscriptionKind TargetKind => InscriptionKind.None;
     public override bool TransformsArtifact => true;
     public override void SetDefaults() => Configure(Item.buyPrice(gold: 3), ItemRarityID.Purple);
