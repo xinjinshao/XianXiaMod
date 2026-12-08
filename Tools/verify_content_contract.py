@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from verify_boss_summons import verify as verify_boss_summons
 from verify_cultivation_weapons import verify as verify_cultivation_weapons
 from verify_pill_quality import main as verify_pill_quality
@@ -243,6 +244,16 @@ def main() -> None:
         require_text(f"Localization/skills/{language}.hjson", "ArtifactSkill", "WardSkill", "Sword:", "Array:", "Ward:", "Ready:", "Cooldown:", "WardStatus:", "Unavailable:", "CoolingDown:", "NeedArray:", "NoHealing:", "NeedEnergy:", "Success:", "Capacity:", "WardTooltip:")
     for boss, material in (("TribulationCloudAvatar", "FoundationSeal"), ("GreenwoodMedicineKingEcho", "MedicineKingWoodHeart"), ("MoonboneImmortal", "StarCalamityCore"), ("BrokenHeavenInspector", "ImperialDecreeItem"), ("HeavenTabletGuardian", "HeavenTabletSeal"), ("OldHeavenDaoCore", "RouteMaterial")):
         require_text(f"Content/NPCs/Bosses/{boss}.cs", f"ItemDropRule.Common(ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.{material}>(), 1)")
+        for language in ("en-US", "zh-Hans"):
+            expected = ROOT / "Localization" / "boss-unique-drops" / f"{language}.hjson"
+            key = re.compile(rf"^\s*{material}:\s*\{{", re.MULTILINE)
+            definitions = [
+                path for path in (ROOT / "Localization").rglob(f"{language}.hjson")
+                for _ in key.finditer(path.read_text(encoding="utf-8-sig"))
+            ]
+            if definitions != [expected]:
+                paths = ", ".join(str(path.relative_to(ROOT)) for path in definitions) or "none"
+                raise SystemExit(f"Expected one {language} localization definition for {material}, found {paths}")
     require_text("Content/Items/HandGenerated/ArtifactAwakeningSeal.cs", "AddIngredient<MedicineKingWoodHeart>()")
     require_text("Content/Items/HandGenerated/ArtifactQuenchingCrystal.cs", "CreateRecipe(3).AddIngredient<FoundationSeal>()")
     require_text("Common/Systems/BossMaterialRecipeSystem.cs", "ItemType<MoonboneDharmaSword>()", "AddIngredient<StarCalamityCore>()", "AddIngredient<HeavenTabletSeal>()", "AddIngredient<ImperialDecreeItem>()", "ItemType<BrokenHeavenDecree>()", "TileType<DaoSeveringAltarTile>()", "TileType<HeavenFireFurnaceTile>()")

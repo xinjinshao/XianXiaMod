@@ -467,18 +467,8 @@ Mods: {
 				// Tooltip: ""
 			}
 
-			FoundationSeal: {
-				// DisplayName: Foundation Seal
-				// Tooltip: ""
-			}
-
 			FurnaceCharcoal: {
 				// DisplayName: Furnace Charcoal
-				// Tooltip: ""
-			}
-
-			HeavenTabletSeal: {
-				// DisplayName: Heaven Tablet Seal
 				// Tooltip: ""
 			}
 
@@ -487,23 +477,8 @@ Mods: {
 				// Tooltip: ""
 			}
 
-			ImperialDecreeItem: {
-				// DisplayName: Imperial Decree Item
-				// Tooltip: ""
-			}
-
 			LowGradeSpiritCore: {
 				// DisplayName: Low Grade Spirit Core
-				// Tooltip: ""
-			}
-
-			MedicineKingWoodHeart: {
-				// DisplayName: Medicine King Wood Heart
-				// Tooltip: ""
-			}
-
-			RouteMaterial: {
-				// DisplayName: Route Material
 				// Tooltip: ""
 			}
 
@@ -519,11 +494,6 @@ Mods: {
 
 			SpiritVeinScale: {
 				// DisplayName: Spirit Vein Scale
-				// Tooltip: ""
-			}
-
-			StarCalamityCore: {
-				// DisplayName: Star Calamity Core
 				// Tooltip: ""
 			}
 
