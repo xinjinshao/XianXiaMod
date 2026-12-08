@@ -17,6 +17,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class HerbGardenVineSpirit : ModNPC
 
 {
+    private Player shotTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -85,6 +87,7 @@ public partial class HerbGardenVineSpirit : ModNPC
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             NPC.localAI[1] = 0f;
+            shotTarget = null;
             return;
         }
         float distance = Vector2.Distance(NPC.Center, target.Center);
@@ -105,7 +108,13 @@ public partial class HerbGardenVineSpirit : ModNPC
         if (!Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[1] = 0f;
+            shotTarget = null;
             return;
+        }
+        if (!ReferenceEquals(shotTarget, target))
+        {
+            shotTarget = target;
+            NPC.localAI[1] = 0f;
         }
         if (++NPC.localAI[1] >= 130f && distance > 160f && distance < 480f)
         {

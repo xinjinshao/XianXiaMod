@@ -555,6 +555,30 @@ public partial class SummonAuditSystem
                 Projectile[] vineBolts = NewBolts();
                 check(enemy.localAI[1] == 0 && vineBolts.Length == 1 && vineBolts[0].hostile && vineBolts[0].velocity.X > 0,
                     "native vine fires one hostile spirit bolt at the visible player on frame 130");
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                int targetSlot = enemy.target;
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(200, 0);
+                Player original = Main.player[targetSlot];
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.life = enemy.lifeMax - 2;
+                    enemy.localAI[0] = 89;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == 1 && NewBolts().Length == 1 && enemy.life == enemy.lifeMax,
+                        "native same-slot vine retarget restarts shot windup and still completes its scheduled heal");
+                    for (int frame = 0; frame < windup - 2; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == windup - 1 && NewBolts().Length == 1,
+                        "native vine waits the full shot windup for its replacement target");
+                    enemy.ModNPC.PostAI();
+                    check(NewBolts().Length == 2 && NewBolts().Count(bolt => bolt.hostile && bolt.velocity.X < 0) == 1,
+                        "native vine fires the fresh hostile bolt toward the replacement target");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = original;
+                }
                 return;
             }
             if (enemy.ModNPC is TalismanBat)

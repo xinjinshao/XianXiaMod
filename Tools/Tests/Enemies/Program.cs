@@ -80,10 +80,24 @@ Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts, "Replica doe
 Main.netMode = NetmodeID.Server;
 vine.PostAI();
 Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 1, "A visible target in range receives the scheduled vine shot.");
+Player previousVineTarget = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, Center = new(-200, 0) };
+for (int frame = 0; frame < 129; frame++) vine.PostAI();
+Main.player[0].dead = true;
+vine.NPC.localAI[0] = 89;
+vine.NPC.life = vine.NPC.lifeMax - 2;
+vine.PostAI();
+Check(vine.NPC.target == 1 && vine.NPC.localAI[1] == 1 && Projectile.Spawns == vineBolts + 1
+    && vine.NPC.life == vine.NPC.lifeMax, "Vine retargeting cancels the prepared shot while the heal resolves on schedule.");
+for (int frame = 0; frame < 128; frame++) vine.PostAI();
+Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts + 1, "Vine waits the full windup against the replacement.");
+vine.PostAI();
+Check(Projectile.Spawns == vineBolts + 2, "Vine fires after preparing a fresh shot against the replacement.");
+Main.player[1] = previousVineTarget;
 vine.NPC.localAI[1] = 129;
 Main.player[0].dead = Main.player[1].dead = true;
 vine.PostAI();
-Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 1, "Losing all targets clears the vine's attack timer.");
+Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 2, "Losing all targets clears the vine's attack timer.");
 Main.player[0].dead = false;
 Main.player[0].Center = new(0, 0);
 var moth=new MiasmaFlowerMoth();moth.SetDefaults();Main.player[1].active=true;Main.player[1].dead=true;Main.player[1].Center=new(0,0);moth.NPC.localAI[0]=44;int dust=Dust.Calls;moth.PostAI();Check(Main.player[0].Buffs==1&&Main.player[1].Buffs==0&&Dust.Calls==dust,"Server poison affects nearby living players and no particles");
