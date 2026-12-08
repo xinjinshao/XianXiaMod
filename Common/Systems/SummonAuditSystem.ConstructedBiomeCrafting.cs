@@ -260,6 +260,7 @@ public partial class SummonAuditSystem
         int mode = Main.netMode;
         bool day = Main.dayTime;
         int difficulty = Main.GameMode;
+        var combatText = Main.combatText;
         int previousSplit = Main.stackSplit;
         var priorInput = (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
@@ -283,7 +284,7 @@ public partial class SummonAuditSystem
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
-            Main.GameMode = GameModeID.Normal;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             for (int dx = -2; dx <= 2; dx++)
             {
                 for (int dy = -1; dy <= 1; dy++)
@@ -298,41 +299,82 @@ public partial class SummonAuditSystem
             }
             WorldGen.PlaceObject(x, y, recipe.requiredTile.Single());
             actor.AdjTiles();
-            int slot = 10;
-            foreach (Item ingredient in recipe.requiredItem)
-                actor.inventory[slot++] = ingredient.Clone();
-            int craftedSlot = CraftProgressionAuditItem(check, actor, summonType);
-            DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
-                "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
-            DownedBossSystem.DownedBosses.Remove(bossId);
-            state.cultivationStage = CultivationStage.Tribulation;
-            Main.dayTime = false;
-            var crafted = (CultivationBossSummonItem)actor.inventory[craftedSlot].ModItem;
-            var eligibility = BossSummonTransactions.PreviewEligibilityFailure(actor, crafted);
-            check(eligibility == null, $"native {summon.Name} is eligible after crafting and activating the artificial site: {eligibility}");
-            actor.selectedItem = craftedSlot;
-            actor.itemAnimation = actor.itemTime = 0;
-            actor.controlUseItem = actor.releaseUseItem = true;
-            actor.ItemCheck();
-            var spawned = Main.npc.Where(npc => npc.active && npc.type == summon.BossType && !existing.Contains(npc)).ToArray();
-            check(actor.inventory[craftedSlot].IsAir && spawned.Length == 1,
-                $"native {summon.Name} craft is consumed and spawns its actual boss at the completed site");
-            NPC boss = spawned.Single();
-            boss.life = 1;
-            Main.netMode = NetmodeID.Server;
-            actor.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
-            check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
-                $"native defeat of {bossId} at the completed artificial site updates world progression");
-            Item[] drops = Main.item.Where(item => item.active && item.type == reward && !existingItems.Contains(item)).ToArray();
-            int total = drops.Sum(item => item.stack);
-            check(total >= min && total <= max, $"native {bossId} drops the expected classic progression reward");
-            Main.netMode = NetmodeID.SinglePlayer;
-            int before = actor.inventory.Where(item => item.type == reward).Sum(item => item.stack);
-            foreach (Item drop in drops)
-                check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                    $"native {bossId} progression reward can be picked up at the completed site");
-            check(actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == before + total,
-                $"native {bossId} progression rewards reach the builder's inventory intact");
+            Item[] startingInventory = actor.inventory.Select(item => item.Clone()).ToArray();
+            foreach (int gameMode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
+            {
+                Main.GameMode = gameMode;
+                Main.stackSplit = 0;
+                actor.itemAnimation = actor.itemTime = 0;
+                actor.controlUseItem = false;
+                for (int index = 0; index < startingInventory.Length; index++)
+                    actor.inventory[index] = startingInventory[index].Clone();
+                int slot = 10;
+                foreach (Item ingredient in recipe.requiredItem)
+                    actor.inventory[slot++] = ingredient.Clone();
+                int craftedSlot = CraftProgressionAuditItem(check, actor, summonType);
+                DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
+                    "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
+                DownedBossSystem.DownedBosses.Remove(bossId);
+                state.cultivationStage = CultivationStage.Tribulation;
+                Main.dayTime = false;
+                var crafted = (CultivationBossSummonItem)actor.inventory[craftedSlot].ModItem;
+                var eligibility = BossSummonTransactions.PreviewEligibilityFailure(actor, crafted);
+                check(eligibility == null, $"native {summon.Name} is eligible after crafting and activating the artificial site: {eligibility}");
+                actor.selectedItem = craftedSlot;
+                actor.itemAnimation = actor.itemTime = 0;
+                actor.controlUseItem = actor.releaseUseItem = true;
+                actor.ItemCheck();
+                var spawned = Main.npc.Where(npc => npc.active && npc.type == summon.BossType && !existing.Contains(npc)).ToArray();
+                check(actor.inventory[craftedSlot].IsAir && spawned.Length == 1,
+                    $"native {summon.Name} craft is consumed and spawns its actual boss at the completed site");
+                NPC boss = spawned.Single();
+                boss.life = 1;
+                if (gameMode == GameModeID.Normal)
+                    Main.netMode = NetmodeID.Server;
+                actor.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+                check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                    $"native defeat of {bossId} at the completed artificial site updates world progression in mode {gameMode}");
+                Main.netMode = NetmodeID.SinglePlayer;
+                if (gameMode != GameModeID.Normal)
+                {
+                    var mod = summon.Mod;
+                    string bossName = NPCLoader.GetNPC(summon.BossType).Name;
+                    int bagType = mod.Find<ModItem>(bossName + "Bag").Type;
+                    int monumentType = mod.Find<ModItem>(bossName + "Monument").Type;
+                    var victoryDrops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+                    check(victoryDrops.All(item => item.type != reward),
+                        $"native {bossId} does not duplicate progression materials as shared loot in mode {gameMode}");
+                    check(victoryDrops.Where(item => item.type == monumentType).Sum(item => item.stack)
+                        == (gameMode == GameModeID.Master ? 1 : 0),
+                        $"native {bossId} drops one monument only in Master");
+                    Item[] bags = victoryDrops.Where(item => item.type == bagType).ToArray();
+                    check(bags.Length == 1 && bags[0].stack == 1,
+                        $"native {bossId} defeat awards exactly one matching bag in mode {gameMode}");
+                    Item bag = bags.Single();
+                    Item remainder = actor.GetItem(actor.whoAmI, bag.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                    int bagSlot = Array.FindIndex(actor.inventory, item => item.type == bagType && item.stack == 1);
+                    check(remainder.IsAir && bagSlot >= 0,
+                        $"native {bossId} bag from the completed site enters inventory in mode {gameMode}");
+                    foreach (Item item in victoryDrops)
+                        item.TurnToAir();
+                    actor.OpenBossBag(actor.inventory[bagSlot].type);
+                    actor.inventory[bagSlot].TurnToAir();
+                    check(!Main.item.Any(item => item.active && !existingItems.Contains(item) && ItemID.Sets.BossBag[item.type]),
+                        $"native {bossId} bag does not yield another boss bag in mode {gameMode}");
+                }
+                Item[] drops = Main.item.Where(item => item.active && item.type == reward && !existingItems.Contains(item)).ToArray();
+                int total = drops.Sum(item => item.stack);
+                check(total >= min && total <= max, $"native {bossId} yields the expected progression reward in mode {gameMode}");
+                Main.netMode = NetmodeID.SinglePlayer;
+                int before = actor.inventory.Where(item => item.type == reward).Sum(item => item.stack);
+                foreach (Item drop in drops)
+                    check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        $"native {bossId} progression reward can be picked up at the completed site");
+                check(actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == before + total,
+                    $"native {bossId} progression rewards reach the builder's inventory intact");
+                foreach (Item item in Main.item)
+                    if (item.active && !existingItems.Contains(item)) item.TurnToAir();
+            }
         }
         finally
         {
@@ -348,6 +390,7 @@ public partial class SummonAuditSystem
             state.cultivationStage = previousStage;
             Main.netMode = mode;
             Main.GameMode = difficulty;
+            Main.combatText = combatText;
             Main.dayTime = day;
             Main.stackSplit = previousSplit;
             actor.AdjTiles();
