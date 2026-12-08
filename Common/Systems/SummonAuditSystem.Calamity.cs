@@ -16,23 +16,42 @@ public partial class SummonAuditSystem
     {
         AuditSpiritStoneShimmerEligibility(check);
         var ingredientTooltips = ModContent.GetInstance<CalamityEssenceTooltips>();
-        if (!ModContent.GetInstance<XianXiaConfig>().EnableSoftCompatibilityHooks || !ModLoader.TryGetMod("CalamityMod", out var calamity)) {
+        string[] essenceNames = ["EssenceofEleum", "EssenceofHavoc", "EssenceofSunlight"];
+        bool calamityLoaded = ModLoader.TryGetMod("CalamityMod", out var calamity);
+        int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
+        if (!ModContent.GetInstance<XianXiaConfig>().EnableSoftCompatibilityHooks || !calamityLoaded) {
             check(CalamityRecipeSystem.RegisteredRecipeCount == 0, "native standalone or disabled compatibility has no registered Calamity bridge recipes");
-            var stone = new Item(); stone.SetDefaults(ModContent.ItemType<LowGradeSpiritStone>());
+            var stone = new Item(stoneType);
             var lines = new System.Collections.Generic.List<TooltipLine>(); stone.ModItem.ModifyTooltips(lines);
             check(CalamityRecipeSystem.GetSourceHint().Length == 0 && lines.All(line => line.Name != "CalamitySource"),
                 "native standalone spirit stone does not advertise unavailable optional recipes");
             lines.Clear();
             ingredientTooltips.ModifyTooltips(stone, lines);
             check(lines.Count == 0, "native standalone bridge leaves item tooltips alone");
+            if (calamityLoaded)
+            {
+                int resolved = 0;
+                foreach (string name in essenceNames)
+                {
+                    if (!calamity.TryFind<ModItem>(name, out var essence)) continue;
+                    resolved++;
+                    check(!Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled
+                        && recipe.createItem.type == stoneType && recipe.requiredItem.Any(item => item.type == essence.Type)),
+                        $"native disabled compatibility has no active conversion from {name} to spirit stones");
+                    lines.Clear();
+                    ingredientTooltips.ModifyTooltips(new Item(essence.Type), lines);
+                    check(lines.Count == 0, $"native disabled compatibility hides the XianXia conversion tooltip on {name}");
+                }
+                check(resolved > 0, "native disabled compatibility was tested with a supported Calamity ingredient");
+            }
             return;
         }
         int found = 0;
-        foreach (string name in new[] { "EssenceofEleum", "EssenceofHavoc", "EssenceofSunlight" }) {
+        foreach (string name in essenceNames) {
             if (!calamity.TryFind<ModItem>(name, out var item)) continue;
             found++;
             Recipe bridge = Main.recipe.Take(Recipe.numRecipes).SingleOrDefault(recipe => !recipe.Disabled
-                && recipe.createItem.type == ModContent.ItemType<LowGradeSpiritStone>() && recipe.createItem.stack == CalamityRecipeSystem.StonesPerEssence
+                && recipe.createItem.type == stoneType && recipe.createItem.stack == CalamityRecipeSystem.StonesPerEssence
                 && recipe.requiredItem.Count == 1
                 && recipe.requiredItem[0].type == item.Type && recipe.requiredItem[0].stack == 1
                 && recipe.requiredTile.Count == 1 && recipe.requiredTile[0] == ModContent.TileType<AlchemyCauldronTile>()
