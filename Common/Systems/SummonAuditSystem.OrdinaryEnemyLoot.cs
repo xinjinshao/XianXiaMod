@@ -8,6 +8,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
+using XianXia.Common.Players;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
@@ -263,6 +264,23 @@ public partial class SummonAuditSystem
             grab.Invoke(waitingPlayer, new object[] { waitingPeer });
             check(!Main.item[slot].active && CountGel(waitingPlayer) == 0 && CountGel(collectingPlayer) == quantity,
                 "native other client cannot pick up the removed shared gel");
+
+            Player reloadedCollector = ReloadEarnedCultivationFiles(check, collectingPlayer.GetModPlayer<XianXiaPlayer>(), "SharedGelCollector");
+            Player reloadedObserver = ReloadEarnedCultivationFiles(check, waitingPlayer.GetModPlayer<XianXiaPlayer>(), "SharedGelObserver");
+            Main.player[pickupPeer] = reloadedCollector;
+            Main.player[waitingPeer] = reloadedObserver;
+            check(CountGel(reloadedCollector) == quantity && CountGel(reloadedObserver) == 0 && !Main.item[slot].active,
+                "native shared gel character files restore only the actual collector's inventory stack");
+            foreach (Player returningPlayer in new[] { reloadedCollector, reloadedObserver })
+            {
+                Main.myPlayer = returningPlayer.whoAmI;
+                outbound.Sent.Clear();
+                Decode(relayed.Single(), 256);
+                grab.Invoke(returningPlayer, new object[] { returningPlayer.whoAmI });
+                check(!Main.item[slot].active && CountGel(returningPlayer) == (returningPlayer.whoAmI == pickupPeer ? quantity : 0)
+                    && !outbound.Sent.Any(IsSharedGelPacket),
+                    "native a returning character keeps its saved gel count after replay of the removal and another pickup frame");
+            }
         }
         finally
         {
