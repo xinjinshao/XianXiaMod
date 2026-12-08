@@ -49,6 +49,18 @@ public partial class SummonAuditSystem
                 if(capacity>=3)Main.timeItemSlotCannotBeReusedFor[0]=10;if(capacity==4)Main.timeItemSlotCannotBeReusedFor[1]=10;
                 bool ready=capacity==2||capacity==5;
                 Main.myPlayer=netMode==NetmodeID.SinglePlayer?0:Main.maxPlayers;
+                if (capacity == 0 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length > 0)
+                {
+                    string name1 = Lang.GetItemNameValue(Type(q.Reward1));
+                    string name2 = Lang.GetItemNameValue(Type(q.Reward2));
+                    string rewards = $"{name1} ×{q.Stack1}, {name2} ×{q.Stack2}";
+                    string expected = Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{q.Npc}.Ready", rewards, q.Reputation);
+                    check(FollowupCommissions.Hint(q.Npc, actor).TrimStart() == expected
+                        && FollowupCommissions.LedgerGuidance(actor) == expected
+                        && expected.Contains(rewards) && DownedBossSystem.SectReputation == reputation
+                        && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
+                        $"native {q.Npc} chat and ledger preview the two registered reward stacks before claiming");
+                }
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
                 check(DownedBossSystem.ClaimedCommissions.Contains(q.Item2)==ready&&DownedBossSystem.SectReputation==reputation+(ready?q.Item4:0),"native commission claim and reputation commit only when every reward has reusable capacity");

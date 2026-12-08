@@ -1,6 +1,7 @@
 using System.IO;
 namespace Microsoft.Xna.Framework {public record struct Vector2(float X,float Y){public static float DistanceSquared(Vector2 a,Vector2 b)=>(a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y);}}
 namespace Terraria {
+public static class Lang {public static string GetItemNameValue(int type)=>Terraria.ModLoader.ModContent.ItemName(type);}
 public class Player {public bool active=true,dead,CCed,noItems;public int talkNPC=-1;public Microsoft.Xna.Framework.Vector2 Center;public XianXia.Common.Players.XianXiaPlayer State=new();public List<(int Type,int Stack)> Rewards=new();public T GetModPlayer<T>()=>(T)(object)State;public bool HasItem(int type)=>false;public int whoAmI;public object getRect()=>this;public void QuickSpawnItem(object source,int type,int stack)=>Rewards.Add((type,stack));}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;public bool active=true,townNPC,friendly;public int whoAmI,width,height,aiStyle,damage,defense,lifeMax;public float knockBackResist;public object HitSound,DeathSound;public Terraria.ModLoader.ModNPC ModNPC;public Microsoft.Xna.Framework.Vector2 Center;public HappinessStub Happiness=new();public object GetSource_FromThis()=>this;}
 public class HappinessStub {public void SetBiomeAffection<T>(Terraria.GameContent.Personalities.AffectionLevel level){}}

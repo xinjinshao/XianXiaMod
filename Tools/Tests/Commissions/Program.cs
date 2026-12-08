@@ -17,6 +17,12 @@ var entries=new (CultivationTownNPC Town,string Prior,string PrimaryBoss,string 
  (new ArchiveScrollSpirit(),"archive_scroll_spirit_trial","formless_sword_soul","archive_scroll_spirit_moon","moonbone_immortal",CultivationStage.Tribulation,24,"ArchiveRemnantLight",4,"ColdMoonDust",6),
  (new FallenHeavenMessenger(),"fallen_heaven_messenger_tablet","heaven_tablet_guardian","fallen_heaven_messenger_core","old_heaven_dao_core",CultivationStage.Tribulation,30,"HeavenDaoFragment",8,"QiRecoveryPill",6)};
 void Prepare(int index,bool prior=true){foreach(var item in Main.item)item.active=false;Array.Clear(Main.timeItemSlotCannotBeReusedFor);world.ClearWorld();Main.netMode=2;Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;Main.LocalPlayer=new();Main.LocalPlayer.State.cultivationStage=entries[index].Stage;var entry=entries[index];entry.Town.NPC.active=true;entry.Town.NPC.Center=new(0,0);entry.Town.NPC.whoAmI=index;Main.LocalPlayer.Center=new(0,0);Main.LocalPlayer.talkNPC=index;DownedBossSystem.MarkDowned(entry.PrimaryBoss);DownedBossSystem.MarkDowned(entry.Boss);if(prior)DownedBossSystem.ClaimedCommissions.Add(entry.Prior);}
+string ExpectedReady(int index)
+{
+ var entry = entries[index];
+ return Language.GetTextValue($"Mods.XianXia.FollowupCommissions.{entry.Town.Name}.Ready",
+  $"{entry.R1} ×{entry.S1}, {entry.R2} ×{entry.S2}", entry.Reputation);
+}
 foreach(string lang in new[]{"en-US","zh-Hans"}){
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(args[0],"Localization/followup-commissions",lang+".hjson")));
  foreach(var npc in json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FollowupCommissions").EnumerateObject())foreach(var key in npc.Value.EnumerateObject())Language.Texts["Mods.XianXia.FollowupCommissions."+npc.Name+"."+key.Name]=key.Value.GetString();
@@ -35,7 +41,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
  }
  for(int i=0;i<entries.Length;i++){
   var entry=entries[i];Prepare(i,false);Check(!entry.Town.GetChat().Contains("FollowupCommissions"),"No followup hint before first quest");var primary=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)&&!DownedBossSystem.ClaimedCommissions.Contains(entry.Id)&&Main.LocalPlayer.Rewards.Count==2,"Actual NPC first click preserves legacy reward only");
-  Main.LocalPlayer.Rewards.Clear();int before=DownedBossSystem.SectReputation;Check(entry.Town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Ready")),"Actual GetChat includes localized ready hint");
+  Main.LocalPlayer.Rewards.Clear();int before=DownedBossSystem.SectReputation;Check(entry.Town.GetChat().Contains(ExpectedReady(i))
+   && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedReady(i),
+   "Actual GetChat and ledger preview the actual configured stacks and reputation in both languages");
   var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Claimed")&&result.ToString().Contains((before+entry.Reputation).ToString()),"Actual server NPC uses localized formatted completion");
   Check(DownedBossSystem.SectReputation==before+entry.Reputation&&DownedBossSystem.ClaimedCommissions.Contains(entry.Id),"Authoritative world reward tracked once");
   Check(Main.LocalPlayer.Rewards.Count==2&&Main.LocalPlayer.Rewards[0].Stack==entry.S1&&ModContent.ItemName(Main.LocalPlayer.Rewards[0].Type)==entry.R1&&Main.LocalPlayer.Rewards[1].Stack==entry.S2&&ModContent.ItemName(Main.LocalPlayer.Rewards[1].Type)==entry.R2,"Exact personal rewards from actual NPC hooks");
@@ -76,7 +84,7 @@ for(int i=0;i<entries.Length;i++){
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i]; Prepare(i);
  int reputation=DownedBossSystem.SectReputation,rewards=Main.LocalPlayer.Rewards.Count,claimed=DownedBossSystem.ClaimedCommissions.Count;
- Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==Language.GetTextValue("Mods.XianXia.FollowupCommissions."+entry.Town.Name+".Ready"),"Ledger-ready guidance finds each eligible followup using its actual localized hint");
+ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==ExpectedReady(i),"Ledger-ready guidance finds each eligible followup using its actual localized hint");
  Check(DownedBossSystem.SectReputation==reputation&&Main.LocalPlayer.Rewards.Count==rewards&&DownedBossSystem.ClaimedCommissions.Count==claimed,"Reading ready guidance grants no reputation items or claim flags");
  DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ledger guidance");
  Prepare(i,false); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Guidance requires the primary commission first");
@@ -86,7 +94,7 @@ Check(FollowupCommissions.LedgerGuidance(null)=="","Absent reader has no ledger 
 Prepare(1);
 DownedBossSystem.ClaimedCommissions.Add(entries[0].Prior);
 DownedBossSystem.DownedBosses.Remove(entries[0].Boss);
-Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == Language.GetTextValue("Mods.XianXia.FollowupCommissions.WanderingArtificer.Ready"),
+Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedReady(1),
     "A ready later commission takes priority over an earlier blocked commission.");
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i];

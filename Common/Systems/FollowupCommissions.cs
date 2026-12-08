@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -37,6 +38,15 @@ public static class FollowupCommissions
 
     private static NetworkText Locked(string key, NetworkText reason) => NetworkText.FromKey(
         "Mods.XianXia.FollowupCommissions.Feedback.Blocked", NetworkText.FromKey(key + "Locked"), reason);
+
+    private static string Ready(string key, Entry entry)
+    {
+        string rewards = string.Join(", ", entry.Rewards.Select(reward =>
+            Language.GetTextValue("Mods.XianXia.FollowupCommissions.Feedback.RewardStack",
+                Lang.GetItemNameValue(reward.Type), reward.Stack)));
+        return Language.GetTextValue(key + "Ready", rewards, entry.Reputation);
+    }
+
     public static string LedgerGuidance(Player player)
     {
         if (player == null || !player.active || player.dead) return "";
@@ -46,7 +56,7 @@ public static class FollowupCommissions
             if (!DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) || DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) continue;
             string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
             NetworkText reason = Blocker(player, entry);
-            if (reason == null) return Language.GetTextValue(key + "Ready");
+            if (reason == null) return Ready(key, entry);
             if (blocked.Length == 0) blocked = Locked(key, reason).ToString();
         }
         return blocked;
@@ -58,7 +68,7 @@ public static class FollowupCommissions
         string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
         if (DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) return "\n\n" + Language.GetTextValue(key + "Completed");
         NetworkText reason = Blocker(player, entry);
-        return "\n\n" + (reason == null ? Language.GetTextValue(key + "Ready") : Locked(key, reason).ToString());
+        return "\n\n" + (reason == null ? Ready(key, entry) : Locked(key, reason).ToString());
     }
     public static bool TryClaim(Player player, NPC npc, string npcName, out NetworkText response)
     {

@@ -177,7 +177,9 @@ public partial class SummonAuditSystem
             second.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
             const int rewardReputation = 24;
             const string quest = "Mods.XianXia.FollowupCommissions.ArchiveScrollSpirit.";
-            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
+            string preview = $"{Lang.GetItemNameValue(ModContent.ItemType<ArchiveRemnantLight>())} ×4, "
+                + $"{Lang.GetItemNameValue(ModContent.ItemType<ColdMoonDust>())} ×6";
+            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready", preview, rewardReputation), StringComparison.Ordinal),
                 "native ledger changes from a blocker to ready guidance once the final boss requirement is met");
             owner.Sent.Clear();
             bystander.Sent.Clear();
