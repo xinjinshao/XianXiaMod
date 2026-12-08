@@ -200,6 +200,30 @@ public partial class SummonAuditSystem
                 archive.AI();
                 check(archive.ArchiveShieldActive && OwnedLocks() == 4 && HasCompression(),
                     "native archive shield starts only after the replacement target receives the complete warning");
+                Projectile activeCompression = Main.projectile.Single(shot => shot.active && !oldShots.Contains(shot)
+                    && shot.type == compression);
+                activeCompression.timeLeft = CoreArchiveCompressionProjectile.Lifetime - CoreArchiveCompressionProjectile.WarningTicks;
+                check(activeCompression.ModProjectile.CanDamage() == true,
+                    "native compression has finished its own warning and can damage before the retreat");
+                var archiveLocks = Main.npc.Where(npc => npc.active && !oldNpcs.Contains(npc)
+                    && npc.ModNPC is Content.NPCs.Enemies.CoreArchiveLockNPC).ToArray();
+                var itemsBeforeRetreat = Main.item.Where(item => item.active).ToHashSet();
+                int[] killsBeforeRetreat = (int[])NPC.killCount.Clone();
+                for (int peer = 0; peer < peers; peer++)
+                    Main.player[peer].active = false;
+                archive.AI();
+                check(!archiveNpc.immortal && !archiveNpc.dontTakeDamage && !archive.ArchiveShieldActive
+                    && archiveLocks.All(npc => !npc.active && npc.damage == 0),
+                    "native target loss removes the active archive shield and retires all lock NPCs");
+                check(activeCompression.ModProjectile.CanDamage() == false,
+                    "native orphaned compression cannot deal damage before its next update");
+                for (int frame = 0; frame < 8 && activeCompression.active; frame++)
+                    activeCompression.Update(activeCompression.whoAmI);
+                check(!activeCompression.active && NPC.killCount.SequenceEqual(killsBeforeRetreat)
+                    && Main.item.Where(item => item.active).ToHashSet().SetEquals(itemsBeforeRetreat),
+                    "native compression fades and archive cleanup grants neither loot nor kill credit");
+                for (int peer = 0; peer < peers; peer++)
+                    Main.player[peer].active = activePeers[peer];
                 ClearFixture();
             }
         }
