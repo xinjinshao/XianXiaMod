@@ -69,11 +69,13 @@ public partial class SummonAuditSystem
             Set("confirmationFeedback", "Previous rejection");
             Set("revealRequirement", true);
             check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute)
-                && (int)Read("confirmationWait") == 0 && (uint)Read("confirmationId") == 0
+                && (int)Read("confirmationWait") == 0 && (uint)Read("confirmationId") == 7
                 && Read("confirmationFeedback") == null && !(bool)Read("revealRequirement")
                 && (DownedBossSystem.EndgameRoute)Read("selected") == DownedBossSystem.EndgameRoute.None
-                && !ui.ReceiveRejection(7u, "Late rejection"),
-                "native route lock replaces the pending preview and ignores a late rejection");
+                && !ui.ReceiveRejection(8u, "Unrelated rejection")
+                && ui.ReceiveRejection(7u, "Late rejection")
+                && (uint)Read("confirmationId") == 0 && Read("confirmationFeedback") == null,
+                "native route lock consumes the late matching rejection without replacing the locked summary");
             check(!ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
                 "native repeated route lock does not reset the panel again");
             locked["chosenRoute"] = 3;

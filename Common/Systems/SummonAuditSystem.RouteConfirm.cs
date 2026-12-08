@@ -130,6 +130,16 @@ public partial class SummonAuditSystem
                             && (int)waiting.GetValue(ui)! == 0 && item.stack == 1
                             && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                             "native matching rejection after timeout replaces the timeout once without changing inventory or world progress");
+                        typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                        uint lockId = (uint)typeof(EndgameRouteUIState).GetField("confirmationId",flags)!.GetValue(ui)!;
+                        string lockReason = Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen");
+                        check(lockId != 0 && ui.ReceiveRejection(lockId, lockReason)
+                            && (int)waiting.GetValue(ui)! == 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                            "native lock rejection arrives before the client world update");
+                        ui.TrackRequirement("changed local requirement");
+                        typeof(EndgameRouteUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
+                        check(output.Sent.Count == 4 && item.stack == 1 && Equals(feedback.GetValue(ui), lockReason),
+                            "native server lock feedback survives local refresh and blocks retry before world sync");
                     }
                     continue;
                 }

@@ -29,6 +29,7 @@ public class EndgameRouteUIState : UIState
     private static uint nextConfirmationId;
     private uint confirmationId;
     private string confirmationFeedback;
+    private bool serverRouteLocked;
     private UIList description;
     private UIScrollbar scrollbar;
     private readonly System.Collections.Generic.Dictionary<DownedBossSystem.EndgameRoute,ResponsiveTextButton> routeButtons = new();
@@ -57,6 +58,7 @@ public class EndgameRouteUIState : UIState
         confirmationWait = 0;
         confirmationId = 0;
         confirmationFeedback = null;
+        serverRouteLocked = false;
         foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
         RefreshSummary(true); scrollbar.ViewPosition = 0;
         return true;
@@ -86,7 +88,7 @@ public class EndgameRouteUIState : UIState
     }
     private void SelectRoute(DownedBossSystem.EndgameRoute route)
     {
-        if (confirmationWait > 0 || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None || DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None) return;
+        if (serverRouteLocked || confirmationWait > 0 || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None || DaoArtifactRules.Normalize((int)route) == DownedBossSystem.EndgameRoute.None) return;
         selected = route;
         confirmationId = 0;
         confirmationFeedback = null;
@@ -97,7 +99,7 @@ public class EndgameRouteUIState : UIState
     {
         if (failure == lastRequirement) return false;
         lastRequirement = failure;
-        confirmationFeedback = null;
+        if (!serverRouteLocked) confirmationFeedback = null;
         return true;
     }
 
@@ -106,12 +108,12 @@ public class EndgameRouteUIState : UIState
         string failure = EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer);
         if (!TrackRequirement(failure) && !force) return;
         bool waiting = confirmationWait > 0;
-        bool canConfirm = !waiting && EndgameRouteTransactions.CanConfirmPreview(selected, failure);
-        string label = waiting ? Text("ConfirmPending") : selected == DownedBossSystem.EndgameRoute.None ? Text("ChooseFirst")
+        bool canConfirm = !serverRouteLocked && !waiting && EndgameRouteTransactions.CanConfirmPreview(selected, failure);
+        string label = serverRouteLocked ? Text("AlreadyChosen") : waiting ? Text("ConfirmPending") : selected == DownedBossSystem.EndgameRoute.None ? Text("ChooseFirst")
             : canConfirm ? Text("Confirm", Text(selected.ToString())) : Text("ConfirmUnavailable");
         confirm.SetFullText(label);
         confirm.BackgroundColor = canConfirm ? new Color(45, 75, 105) : new Color(45, 45, 50);
-        string detail = selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
+        string detail = serverRouteLocked || selected == DownedBossSystem.EndgameRoute.None ? "" : "\n\n" + Text(selected + "Description");
         string status = waiting ? Text("ConfirmPending") : confirmationFeedback
             ?? Language.GetTextValue(EndgameRouteTransactions.PreviewStatusKey(selected,failure));
         summary.SetText(Text("Warning") + detail + "\n\n" + status
@@ -139,7 +141,7 @@ public class EndgameRouteUIState : UIState
     }
     private void ConfirmSelection()
     {
-        if (confirmationWait > 0 || DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
+        if (serverRouteLocked || confirmationWait > 0 || DaoArtifactRules.Normalize((int)selected) == DownedBossSystem.EndgameRoute.None || !ValidSelection() || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return;
         confirmationFeedback = null;
         if (!EndgameRouteTransactions.CanConfirmPreview(selected, EndgameRouteTransactions.PreviewRequirementFailure(Main.LocalPlayer)))
         {
@@ -163,10 +165,11 @@ public class EndgameRouteUIState : UIState
 
     internal bool ReceiveRejection(uint requestId, string reason)
     {
-        if (requestId == 0 || requestId != confirmationId
-            || DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return false;
+        if (requestId == 0 || requestId != confirmationId) return false;
         confirmationId = 0;
         confirmationWait = 0;
+        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return true;
+        serverRouteLocked = reason == Text("AlreadyChosen");
         confirmationFeedback = reason;
         revealRequirement = true;
         return true;
@@ -182,7 +185,6 @@ public class EndgameRouteUIState : UIState
         if (route == displayedWorldRoute || route == DownedBossSystem.EndgameRoute.None) return false;
         displayedWorldRoute = route;
         confirmationWait = 0;
-        confirmationId = 0;
         confirmationFeedback = null;
         revealRequirement = false;
         selected = DownedBossSystem.EndgameRoute.None;
