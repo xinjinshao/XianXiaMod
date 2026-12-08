@@ -107,6 +107,9 @@ public partial class SummonAuditSystem
             Item[] routeDrops = Main.item.Where(item => item.active && item.type == routeMaterial && !existing.Contains(item)).ToArray();
             Item[] immortalStones = Main.item.Where(item => item.active && item.type == stone
                 && !beforeImmortal.Contains(item) && existing.Contains(item)).ToArray();
+            int starCore = ModContent.ItemType<StarCalamityCore>();
+            Item[] immortalMaterials = Main.item.Where(item => item.active && (item.type == moonbone || item.type == starCore)
+                && !beforeImmortal.Contains(item) && existing.Contains(item)).ToArray();
             Item[] coreStones = Main.item.Where(item => item.active && item.type == stone && !existing.Contains(item)).ToArray();
             int count = drops.Sum(item => item.stack);
             check(count > 0, "native Old Heaven Dao Core defeat yields actual Dao Severing dust");
@@ -121,6 +124,12 @@ public partial class SummonAuditSystem
             foreach (Item drop in immortalStones.Concat(coreStones))
                 check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native reloaded character picks up the actual boss spirit stones for the rematch");
+            check(immortalMaterials.Where(item => item.type == moonbone).Sum(item => item.stack) is >= 16 and <= 28
+                && immortalMaterials.Single(item => item.type == starCore).stack == 1,
+                "native Moonbone Immortal provides the actual moonbone and Star Calamity Core for route rewards");
+            foreach (Item drop in immortalMaterials)
+                check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native reloaded character picks up the Moonbone Immortal route ingredients");
             check(player.GetItem(player.whoAmI, routeDrops.Single().Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                 "native reloaded character accepts the actual Core route material");
             Main.netMode = mode;
@@ -513,7 +522,14 @@ public partial class SummonAuditSystem
 
             Main.netMode = mode;
             Main.myPlayer = local;
-            AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward, earnedDecree);
+            int starCore = ModContent.ItemType<StarCalamityCore>();
+            var earnedIngredients = new Dictionary<int, TagCompound>
+            {
+                [starCore] = ItemIO.Save(player.inventory.Take(58).Single(item => item.type == starCore)),
+                [moonbone] = ItemIO.Save(player.inventory.Take(58).First(item => item.type == moonbone && item.stack >= 8))
+            };
+            if (earnedDecree != null) earnedIngredients[ModContent.ItemType<ImperialDecreeItem>()] = earnedDecree;
+            AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward, earnedIngredients);
         }
         finally
         {
@@ -529,7 +545,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditEarnedRouteBranches(Action<bool, string> check, Player player, int slot, int material,
-        TagCompound secondCoreReward, TagCompound earnedDecree)
+        TagCompound secondCoreReward, IReadOnlyDictionary<int, TagCompound> earnedIngredients)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var baseline = new TagCompound();
@@ -590,7 +606,7 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(actor, secondSlot, material, (byte)routes[(i + 1) % routes.Length]);
                 check(DownedBossSystem.ChosenRoute == route && actor.inventory[secondSlot].type == material && actor.inventory[secondSlot].stack == 1,
                     $"native persisted {route} rejects a different choice without consuming another material");
-                AuditRouteRewardCraft(check, actor, world, saved, route, secondSlot, earnedDecree);
+                AuditRouteRewardCraft(check, actor, world, saved, route, secondSlot, earnedIngredients);
             }
         }
         finally
@@ -601,7 +617,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditRouteRewardCraft(Action<bool, string> check, Player actor, DownedBossSystem world,
-        TagCompound chosenWorld, DownedBossSystem.EndgameRoute route, int materialSlot, TagCompound earnedDecree)
+        TagCompound chosenWorld, DownedBossSystem.EndgameRoute route, int materialSlot, IReadOnlyDictionary<int, TagCompound> earnedIngredients)
     {
         var (reward, unique, ingredient, count) = route switch
         {
@@ -624,18 +640,22 @@ public partial class SummonAuditSystem
             Main.showItemText = false;
             Main.mouseItem = new Item();
             int routeMaterial = actor.inventory[materialSlot].type;
-            if (route == DownedBossSystem.EndgameRoute.SeverHeaven && earnedDecree != null)
-            {
-                actor.inventory[slots[0]] = ItemIO.Load(earnedDecree);
-                check(actor.inventory[slots[0]].type == unique && actor.inventory[slots[0]].stack == 1,
-                    "native Sever Heaven reward uses the actual Inspector decree carried from the fishing progression");
-            }
-            else actor.inventory[slots[0]] = new Item(unique);
-            actor.inventory[slots[1]] = new Item(ingredient, count);
+            actor.inventory[slots[0]] = LoadIngredient(unique, 1);
+            actor.inventory[slots[1]] = LoadIngredient(ingredient, count);
             actor.AdjTiles();
             int altar = ModContent.TileType<DaoSeveringAltarTile>();
             check(actor.adjTile[altar] && recipe.HasTile(altar),
                 $"native {route} reward requires the same altar previously crafted and placed by this character");
+
+            Item LoadIngredient(int type, int required)
+            {
+                if (!earnedIngredients.TryGetValue(type, out TagCompound saved)) return new Item(type, required);
+                Item item = ItemIO.Load(saved);
+                check(item.type == type && item.stack >= required,
+                    $"native {route} reload supplies the actual earned {Lang.GetItemNameValue(type)}");
+                item.stack = required;
+                return item;
+            }
 
             bool Available()
             {
