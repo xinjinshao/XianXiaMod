@@ -8,6 +8,8 @@
         }
       }
       ClassPaths: {
+        StationRecipe: "制作{0}需要在{2}使用{1}。"
+        PlaceStation: "你携带了{0}，放置后站在附近即可使用该制作站。"
         Header: "四艺兵录 · {0} · {1}：{2}"
         Stage0: "入门探索"
         Stage1: "肉山前试炼"

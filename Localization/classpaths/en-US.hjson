@@ -8,6 +8,8 @@
         }
       }
       ClassPaths: {
+        StationRecipe: "To craft {0}, use {1} at {2}."
+        PlaceStation: "You carry {0}. Place it and stand nearby to craft."
         Header: "Four Paths · {0} · {1}: {2}"
         Stage0: "Early exploration"
         Stage1: "Pre-Hardmode trials"

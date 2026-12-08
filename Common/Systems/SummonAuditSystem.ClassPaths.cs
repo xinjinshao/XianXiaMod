@@ -133,6 +133,32 @@ public partial class SummonAuditSystem
                     }
                 }
                 check(sourceHints > 0, $"native Four Paths verifies non-empty registered drop guidance: {language}");
+                var crafter = new Player { active = true };
+                foreach (var (stage, name) in new[] { (4, "HeavenFireFurnace"), (5, "DaoSeveringAltar") })
+                {
+                    int stationType = ModLoader.GetMod("XianXia").Find<ModItem>(name).Type;
+                    var station = new Item(stationType);
+                    string stationName = Lang.GetItemNameValue(stationType);
+                    Recipe stationRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                        && recipe.createItem.type == stationType);
+                    string placement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", stationName);
+                    string[] missing = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
+                    crafter.inventory[0] = station;
+                    string[] carried = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
+                    string[] acquisition = missing.Except(carried).ToArray();
+                    check(acquisition.Length == 1 && acquisition[0].Contains(stationName)
+                        && stationRecipe.requiredItem.All(item => acquisition[0].Contains($"×{item.stack}"))
+                        && !acquisition[0].Contains("Mods.XianXia.") && !acquisition[0].Contains("{0}"),
+                        $"native Four Paths shows one localized station recipe for a missing {name}: {language}");
+                    check(carried.Contains(placement) && carried.Length == missing.Length,
+                        $"native Four Paths replaces the acquisition hint with placement for carried {name}: {language}");
+                    crafter.adjTile[station.createTile] = true;
+                    string[] nearby = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
+                    check(!nearby.Contains(placement) && nearby.Length == carried.Length - 1 && crafter.inventory[0].stack == 1,
+                        $"native Four Paths omits station acquisition when already in range of {name}: {language}");
+                    crafter.adjTile[station.createTile] = false;
+                    crafter.inventory[0] = new Item();
+                }
             }
         }
         finally

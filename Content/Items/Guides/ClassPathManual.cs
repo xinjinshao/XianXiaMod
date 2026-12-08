@@ -38,10 +38,39 @@ public class ClassPathManual : ModItem
     internal static int CurrentStage() => !Main.hardMode ? DownedBossSystem.DownedSpiritVeinWyrm ? 1 : 0
         : !NPC.downedPlantBoss ? 2 : !NPC.downedGolemBoss ? 3 : !NPC.downedMoonlord ? 4 : 5;
     private static string Text(string key,params object[] args) => Language.GetTextValue("Mods.XianXia.ClassPaths." + key,args);
-    private static string StationName(int tile)
+    private static Item StationItem(int tile) => ContentSamples.ItemsByType.Values
+        .Where(item => item.createTile == tile).MinBy(item => item.type);
+
+    private static string StationName(int tile) => StationItem(tile) is Item station
+        ? Lang.GetItemNameValue(station.type) : Text("SpecialStation");
+
+    private static string RecipeIngredients(Recipe recipe) => string.Join(", ", recipe.requiredItem
+        .Where(item => !item.IsAir).Select(item =>
+        {
+            string name = recipe.ProcessGroupsForText(item.type, out string groupName)
+                ? groupName : Lang.GetItemNameValue(item.type);
+            return $"[i:{item.type}] {name} ×{item.stack}";
+        }));
+
+    private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
+        ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
+
+    private static string StationGuidance(Player player, Recipe[] recipes, int tile)
     {
-        Item station = ContentSamples.ItemsByType.Values.Where(item => item.createTile == tile).OrderBy(item => item.type).FirstOrDefault();
-        return station == null ? Text("SpecialStation") : Lang.GetItemNameValue(station.type);
+        if (tile < TileID.Count || player.adjTile[tile] || StationItem(tile) is not Item station)
+            return null;
+        string name = Lang.GetItemNameValue(station.type);
+        if (player.inventory.Take(58).Any(item => item.type == station.type && item.stack > 0))
+            return Text("PlaceStation", name);
+
+        Recipe recipe = recipes.FirstOrDefault(entry => entry.createItem.type == station.type
+            && entry.Conditions.All(condition => condition.IsMet()))
+            ?? recipes.FirstOrDefault(entry => entry.createItem.type == station.type);
+        if (recipe == null)
+            return null;
+        string text = Text("StationRecipe", name, RecipeIngredients(recipe), RecipeStations(recipe));
+        return recipe.Conditions.Count == 0 ? text
+            : text + " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
         (0,0) => ModContent.ItemType<WoodgrainFlyingSword>(), (0,1) => ModContent.ItemType<SpiritwoodCrossbow>(),
@@ -65,14 +94,14 @@ public class ClassPathManual : ModItem
         var explainedMaterials = new HashSet<int>();
         var dropSources = ModContent.GetInstance<MaterialDropSources>();
         yield return Text("Header",Text("Stage" + stage),Text("Path" + path),Lang.GetItemNameValue(type));
-        foreach (Recipe recipe in Main.recipe.Take(Recipe.numRecipes).Where(r => !r.Disabled && r.createItem.type == type)) {
-            var ingredients = recipe.requiredItem.Where(i => !i.IsAir).Select(i => {
-                int group = recipe.acceptedGroups.FirstOrDefault(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(i.type),-1);
-                return "[i:" + i.type + "] " + (group < 0 ? Lang.GetItemNameValue(i.type) : RecipeGroup.recipeGroups[group].GetText()) + " ×" + i.stack;
-            });
-            string stations = string.Join(", ",recipe.requiredTile.Select(StationName));
-            yield return Text("Recipe",string.Join(", ",ingredients),stations.Length == 0 ? Text("ByHand") : stations);
+        Recipe[] recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled).ToArray();
+        var explainedStations = new HashSet<int>();
+        foreach (Recipe recipe in recipes.Where(recipe => recipe.createItem.type == type)) {
+            yield return Text("Recipe", RecipeIngredients(recipe), RecipeStations(recipe));
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
+            foreach (int tile in recipe.requiredTile)
+                if (explainedStations.Add(tile) && StationGuidance(player, recipes, tile) is string stationHint)
+                    yield return stationHint;
             foreach (Item ingredient in recipe.requiredItem)
             {
                 if (ingredient.IsAir || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))
