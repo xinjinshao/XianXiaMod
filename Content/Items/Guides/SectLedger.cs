@@ -359,7 +359,8 @@ public class SectLedger : ModItem
                 return selected;
 
             int rewardStation = ModContent.TileType<DaoSeveringAltarTile>();
-            string rewardStationName = Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>());
+            int rewardStationItem = ModContent.ItemType<DaoSeveringAltar>();
+            string rewardStationName = Lang.GetItemNameValue(rewardStationItem);
             string recipeText = FormatRecipe(reward, out Recipe rewardRecipe, allowMetConditions: true, stationOverride:
                 (rewardStation, rewardStationName));
             if (rewardRecipe == null)
@@ -370,8 +371,14 @@ public class SectLedger : ModItem
             string progress = string.Join(", ", requirements.Select(group =>
                 MaterialProgress(player, group.Type, group.Count)));
             string rewardName = Lang.GetItemNameValue(reward);
-            string readiness = rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count)
-                ? CraftingStationGuidance(player.adjTile[rewardStation], rewardName, rewardStationName) : "";
+            string readiness = "";
+            if (rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count))
+            {
+                bool nearby = player.adjTile[rewardStation];
+                readiness = !nearby && CarriedCount(player, rewardStationItem, 1) > 0
+                    ? "\n" + Guidance("PlaceCarriedRewardAltar").Format(rewardName, rewardStationName)
+                    : CraftingStationGuidance(nearby, rewardName, rewardStationName);
+            }
             var bossSources = ModContent.GetInstance<BossRewardSources>();
             var enemySources = ModContent.GetInstance<MaterialDropSources>();
             string sources = "";

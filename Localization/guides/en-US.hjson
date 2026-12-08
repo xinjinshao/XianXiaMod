@@ -74,6 +74,7 @@ Mods: {
 					RouteMaterialSource: "Get {0} from {1} in Classic mode or from {2} in Expert and Master modes."
 					ChooseRoute: "Use {0} near a {1} to review the route effects and costs. Your choice is permanent for this world."
 					PlaceCarriedRouteAltar: "You carry {0}. Place it nearby to review the world routes."
+					PlaceCarriedRewardAltar: "You have the materials for {0}. Place the {1} from your inventory nearby."
 					PlaceCarriedRouteFurnace: "You carry {0}. Place it and stand nearby to craft {1}."
 					CurrentRoute: "This world's endgame route is {0}."
 					RouteNeedMaterial: "Put {0} in your inventory before choosing an endgame route."

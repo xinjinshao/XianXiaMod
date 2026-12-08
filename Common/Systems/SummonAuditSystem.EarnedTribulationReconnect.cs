@@ -668,24 +668,35 @@ public partial class SummonAuditSystem
                 string rewardName = Lang.GetItemNameValue(rewardGuideType);
                 string needAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation", rewardName, altarName);
                 string atAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsAtStation", rewardName, altarName);
+                string placeAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.PlaceCarriedRewardAltar", rewardName, altarName);
+                Item oldAltarSlot = actor.inventory[slot];
                 try
                 {
-                    check(!routeGuide.Contains(needAltar) && !routeGuide.Contains(atAltar),
+                    actor.inventory[slot] = new Item(ModContent.ItemType<DaoSeveringAltar>());
+                    check(!routeGuide.Contains(needAltar) && !routeGuide.Contains(atAltar)
+                        && !SectLedger.RouteGuidance(route, actor).Contains(placeAltar),
                         "native route reward with missing materials has no readiness line");
                     for (int ingredient = 0; ingredient < materialSlots.Length; ingredient++)
                         actor.inventory[materialSlots[ingredient]] = rewardRecipe.requiredItem[ingredient].Clone();
                     actor.adjTile[altarTile] = false;
+                    string carryingAltar = SectLedger.RouteGuidance(route, actor);
+                    check(carryingAltar.Contains(placeAltar) && !carryingAltar.Contains(needAltar) && actor.inventory[slot].stack == 1,
+                        "native funded route reward directs the player to place the carried altar without consuming it");
+                    actor.inventory[slot] = oldAltarSlot;
                     check(SectLedger.RouteGuidance(route, actor).Contains(needAltar),
                         "native funded route reward directs the player to the Dao Severing Altar");
+                    actor.inventory[slot] = new Item(ModContent.ItemType<DaoSeveringAltar>());
                     actor.adjTile[altarTile] = true;
                     string readyAtAltar = SectLedger.RouteGuidance(route, actor);
-                    check(readyAtAltar.Contains(atAltar) && sourceLines.All(line => !readyAtAltar.Contains(line, StringComparison.Ordinal))
+                    check(readyAtAltar.Contains(atAltar) && !readyAtAltar.Contains(placeAltar)
+                        && sourceLines.All(line => !readyAtAltar.Contains(line, StringComparison.Ordinal))
                         && actor.inventory[materialSlots[0]].stack == rewardRecipe.requiredItem[0].stack,
                         "native funded route reward confirms the nearby altar without consuming materials");
                 }
                 finally
                 {
                     actor.adjTile[altarTile] = oldAdjacency;
+                    actor.inventory[slot] = oldAltarSlot;
                     for (int ingredient = 0; ingredient < materialSlots.Length; ingredient++)
                         actor.inventory[materialSlots[ingredient]] = oldMaterials[ingredient];
                 }
