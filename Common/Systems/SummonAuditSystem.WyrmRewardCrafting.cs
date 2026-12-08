@@ -61,9 +61,6 @@ public partial class SummonAuditSystem
                 reward.TurnToAir();
             }
             actor.inventory[EmptySlot()] = new Item(ItemID.Wood, 24);
-            actor.inventory[EmptySlot()] = new Item(root, FoundationPill.GreenwoodRootCost);
-            actor.inventory[EmptySlot()] = new Item(slag, FoundationPill.FurnaceSlagCost);
-
             int scalesBefore = Count(scale), gelBefore = Count(gel), stonesBefore = Count(stone);
             int robe = ModContent.ItemType<SpiritweaveRobe>();
             var robeRecipe = AvailableRecipe(robe, scale);
@@ -75,25 +72,6 @@ public partial class SummonAuditSystem
                 && Count(ItemID.Wood) == 0 && Count(stone) == stonesBefore,
                 "native robe crafting consumes exact alternate ingredients and puts one functional robe in inventory");
 
-            int pill = ModContent.ItemType<FoundationPill>();
-            check(AvailableRecipe(pill, core) == null, "native core recipe is unavailable without an alchemy cauldron");
-            actor.adjTile[cauldron] = true;
-            Main.mouseItem = new Item(ItemID.DirtBlock);
-            check(AvailableRecipe(pill, core) == null, "native core recipe rejects a nonempty crafting cursor");
-            Main.mouseItem = new Item();
-            var pillRecipe = AvailableRecipe(pill, core);
-            check(pillRecipe != null, "native cauldron lists the alternate foundation pill with the actual wyrm core");
-            Main.CraftItem(pillRecipe!);
-            Item craftedPill = CollectOutput();
-            var quality = craftedPill.GetGlobalItem<PillQualitySystem>();
-            Item restoredPill = ItemIO.Load(ItemIO.Save(craftedPill));
-            var restoredQuality = restoredPill.GetGlobalItem<PillQualitySystem>();
-            check(craftedPill.type == pill && craftedPill.stack == 1 && Main.mouseItem.IsAir
-                && quality.Crafted && restoredQuality.Crafted && restoredQuality.Quality == quality.Quality
-                && Count(core) == 0 && Count(root) == 0 && Count(slag) == 0
-                && Count(stone) == stonesBefore - FoundationPill.CoreRecipeStoneCost,
-                "native core recipe consumes exact ingredients and delivers a quality-graded pill that survives item serialization");
-            int pillSlot = Array.IndexOf(actor.inventory, craftedPill);
             int condensation = ModContent.ItemType<QiCondensingPill>();
             BuyCondensationRoots(check, actor);
             int condensationStones = Count(stone);
@@ -113,9 +91,34 @@ public partial class SummonAuditSystem
                 "native character still holds the realm reached with the artificial vein talisman");
             CultivationItemTransactions.HandleRequest(actor, condensationSlot, condensation);
             check(actor.inventory[condensationSlot].IsAir && cultivation.cultivationStage == CultivationStage.QiCondensation
-                && cultivation.tribulationTimer == 0 && actor.inventory[pillSlot] == craftedPill,
-                "native server consumes the earned pill to reach condensation while retaining the later foundation pill");
-            AuditCraftedFoundationUse(check, actor, pillSlot, restoredPill);
+                && cultivation.tribulationTimer == 0 && Count(core) == 1,
+                "native server consumes the earned pill to reach condensation while retaining the wyrm core");
+
+            NPC avatar = SummonFoundationPrerequisite(check, actor);
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            actor.inventory[EmptySlot()] = new Item(slag, FoundationPill.FurnaceSlagCost);
+            int pill = ModContent.ItemType<FoundationPill>();
+            int rootsBefore = Count(root), foundationStones = Count(stone);
+            check(rootsBefore is >= 24 and <= 44, "native foundation crafter carries roots earned from the garden warden");
+            check(AvailableRecipe(pill, core) == null, "native core recipe is unavailable without an alchemy cauldron");
+            actor.adjTile[cauldron] = true;
+            Main.mouseItem = new Item(ItemID.DirtBlock);
+            check(AvailableRecipe(pill, core) == null, "native core recipe rejects a nonempty crafting cursor");
+            Main.mouseItem = new Item();
+            var pillRecipe = AvailableRecipe(pill, core);
+            check(pillRecipe != null, "native cauldron lists the alternate foundation pill with the actual wyrm core");
+            Main.CraftItem(pillRecipe!);
+            Item craftedPill = CollectOutput();
+            var quality = craftedPill.GetGlobalItem<PillQualitySystem>();
+            Item restoredPill = ItemIO.Load(ItemIO.Save(craftedPill));
+            var restoredQuality = restoredPill.GetGlobalItem<PillQualitySystem>();
+            check(craftedPill.type == pill && craftedPill.stack == 1 && Main.mouseItem.IsAir
+                && quality.Crafted && restoredQuality.Crafted && restoredQuality.Quality == quality.Quality
+                && Count(core) == 0 && Count(root) == rootsBefore - FoundationPill.GreenwoodRootCost && Count(slag) == 0
+                && Count(stone) == foundationStones - FoundationPill.CoreRecipeStoneCost,
+                "native core recipe spends the exact earned roots and preserves crafted pill quality across serialization");
+            AuditCraftedFoundationUse(check, actor, Array.IndexOf(actor.inventory, craftedPill), restoredPill, avatar);
         }
         finally
         {
@@ -409,7 +412,12 @@ public partial class SummonAuditSystem
                 && loot.Where(item => item.type == ModContent.ItemType<GreenwoodRoot>()).Sum(item => item.stack) is >= 24 and <= 44,
                 "native garden warden victory records the prerequisite and drops normal greenwood roots");
             foreach (Item drop in loot)
+            {
+                if (drop.type == ModContent.ItemType<GreenwoodRoot>())
+                    check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        "native inventory receives the garden warden roots for the later foundation recipe");
                 drop.TurnToAir();
+            }
         }
         finally
         {
@@ -481,7 +489,8 @@ public partial class SummonAuditSystem
             Recipe summonRecipe = Registered(summonType);
             check(actor.adjTile[TileID.WorkBenches] && Count(component) == 0 && Count(summonType) == 0,
                 "native condensation crafter starts with workbench access and neither form of the jade");
-            foreach (var (type, required) in new[] { (ItemID.Cloud, 8), (gel, 3), (stone, 19) })
+            foreach (var (type, required) in new[] { (ItemID.Cloud, 8), (gel, 3),
+                (stone, 19 + FoundationPill.CoreRecipeStoneCost + 1) })
             {
                 int deficit = required - Count(type);
                 if (deficit > 0)
@@ -510,7 +519,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditCraftedFoundationUse(Action<bool, string> check, Player actor, int slot, Item pill)
+    private static void AuditCraftedFoundationUse(Action<bool, string> check, Player actor, int slot, Item pill, NPC avatar)
     {
         const string requiredTrial = "tribulation_cloud_avatar";
         Main.netMode = NetmodeID.Server;
@@ -532,7 +541,6 @@ public partial class SummonAuditSystem
             "native authority preserves the actual crafted pill and its quality when the prerequisite trial is missing");
 
         var previousLoot = Main.item.Where(item => item.active).ToHashSet();
-        NPC avatar = SummonFoundationPrerequisite(check, actor);
         avatar.life = 1;
         actor.ApplyDamageToNPC(avatar, 100, 0f, 1, false, DamageClass.Generic);
         Item[] loot = Main.item.Where(item => item.active && !previousLoot.Contains(item)).ToArray();
