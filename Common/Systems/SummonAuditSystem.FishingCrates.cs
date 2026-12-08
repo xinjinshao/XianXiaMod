@@ -626,8 +626,11 @@ public partial class SummonAuditSystem
                 int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
                 actor.inventory[reserveSlot] = new Item(stone, cost - stonesBefore - 1);
                 int altarX = x + 7, altarY = y + 2;
+                var altarTiles = new AuditTileSnapshot[5, 3];
                 for (int dx = -2; dx <= 2; dx++)
                 {
+                    for (int dy = -1; dy <= 1; dy++)
+                        altarTiles[dx + 2, dy + 1] = AuditTileSnapshot.Capture(Main.tile[altarX + dx, altarY + dy]);
                     Main.tile[altarX + dx, altarY - 1].ClearEverything();
                     Main.tile[altarX + dx, altarY].ClearEverything();
                     Tile ground = Main.tile[altarX + dx, altarY + 1];
@@ -641,9 +644,13 @@ public partial class SummonAuditSystem
                 check(actor.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
                     $"native {crate.Name} summon recipe stays unavailable with one spirit stone missing at the altar");
                 actor.inventory[reserveSlot].stack++;
-                CraftProgressionAuditItem(check, actor, summon);
+                int summonSlot = CraftProgressionAuditItem(check, actor, summon);
                 check(Count(crate.BiomeMaterialType) == componentBefore - 1 && Count(stone) == 0,
                     $"native {crate.Name} summon craft consumes one fished component and the exact spirit stone cost");
+                for (int dx = -2; dx <= 2; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    altarTiles[dx + 2, dy + 1].Restore(Main.tile[altarX + dx, altarY + dy]);
+                AuditUseFishedSummon(check, actor, summonSlot, crate is StarAbyssFishingCrate);
             }
             foreach (Item reward in rewards)
                 reward.active = false;
@@ -684,6 +691,58 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
+        }
+    }
+
+    private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star)
+    {
+        var actor = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        int previousMode = Main.netMode;
+        bool previousDay = Main.dayTime;
+        string prerequisite = star ? "black_furnace_iron_golem" : "formless_sword_soul";
+        bool previouslyDowned = DownedBossSystem.DownedBosses.Remove(prerequisite);
+        Item crafted = angler.inventory[slot];
+        var summon = (CultivationBossSummonItem)crafted.ModItem;
+        int bossType = summon.BossType;
+        var existing = Main.npc.Where(npc => npc.active).ToHashSet();
+        try
+        {
+            Main.player[actor.whoAmI] = actor;
+            actor.inventory[slot] = crafted;
+            angler.inventory[slot] = new Item();
+            Main.netMode = NetmodeID.Server;
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            Main.netMode = NetmodeID.SinglePlayer;
+            state.cultivationStage = star ? CultivationStage.Foundation : CultivationStage.NascentSoul;
+            Main.dayTime = false;
+            var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
+            check(failure != null && crafted.stack == 1, "native fished summon remains intact when the prerequisite boss is missing");
+            DownedBossSystem.DownedBosses.Add(prerequisite);
+            if (star)
+            {
+                Main.dayTime = true;
+                check(BossSummonTransactions.PreviewEligibilityFailure(actor, summon) != null,
+                    "native fished Star Abyss summon still requires night");
+                Main.dayTime = false;
+            }
+            failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
+            check(failure == null, $"native fished summon meets its world and arena gates: {failure}");
+            actor.selectedItem = slot;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            actor.ItemCheck();
+            check(actor.inventory[slot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType && !existing.Contains(npc)) == 1,
+                "native use consumes the crafted fishing-funded summon and creates the expected boss");
+        }
+        finally
+        {
+            foreach (NPC npc in Main.ActiveNPCs)
+                if (!existing.Contains(npc) && npc.type == bossType) npc.active = false;
+            if (previouslyDowned) DownedBossSystem.DownedBosses.Add(prerequisite);
+            else DownedBossSystem.DownedBosses.Remove(prerequisite);
+            Main.player[actor.whoAmI] = angler;
+            Main.netMode = previousMode;
+            Main.dayTime = previousDay;
         }
     }
 
