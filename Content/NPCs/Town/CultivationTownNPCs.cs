@@ -612,11 +612,14 @@ public class FallenHeavenMessenger : CultivationTownNPC
 
     public override string GetChat()
     {
-        if (TryRouteChat(nameof(FallenHeavenMessenger), out string routeChat)) return routeChat;
+        var viewer = Main.LocalPlayer;
+        bool canReadProgress = viewer is { active: true, dead: false };
+        if (TryRouteChat(nameof(FallenHeavenMessenger), out string routeChat))
+            return canReadProgress ? routeChat + SectLedger.RouteRewardGuidance(DownedBossSystem.ChosenRoute, viewer) : routeChat;
         if (Downed("old_heaven_dao_core"))
         {
             string chat = ServiceChat(nameof(FallenHeavenMessenger), "CoreDefeated");
-            return Main.LocalPlayer is { active: true, dead: false } viewer
+            return canReadProgress
                 ? chat + SectLedger.RouteMaterialSourceHint(viewer) + SectLedger.RouteReadiness(viewer) : chat;
         }
         if (!LocalAtStage(CultivationStage.NascentSoul))

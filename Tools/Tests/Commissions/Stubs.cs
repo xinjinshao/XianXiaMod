@@ -65,6 +65,8 @@ namespace XianXia.Content.Items.Guides {public class SectLedger : Terraria.ModLo
     {
         internal static string RouteReadiness(Terraria.Player player) => "";
         internal static string RouteMaterialSourceHint(Terraria.Player player) => "";
+        internal static string RouteRewardGuidance(XianXia.Common.Systems.DownedBossSystem.EndgameRoute route,
+            Terraria.Player player) => "";
     }
     public class ClassPathManual : Terraria.ModLoader.ModItem{}}
 namespace XianXia.Content.Items.Materials {public class SectTrialToken : Terraria.ModLoader.ModItem{}}

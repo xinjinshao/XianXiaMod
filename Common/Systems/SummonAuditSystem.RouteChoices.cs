@@ -550,6 +550,32 @@ public partial class SummonAuditSystem
                                     actor.inventory[57] = savedItem;
                                 }
                             }
+                            if (route != 0 && npc.Name == "FallenHeavenMessenger")
+                            {
+                                var actor = Main.LocalPlayer;
+                                int reward = route switch
+                                {
+                                    1 => ModContent.ItemType<RebuiltHeavenHeart>(),
+                                    2 => ModContent.ItemType<SeveredHeavenEdge>(),
+                                    _ => ModContent.ItemType<StarAbyssPact>()
+                                };
+                                string crafting = SectLedger.RouteRewardGuidance(DownedBossSystem.ChosenRoute, actor);
+                                check(crafting.Contains(Lang.GetItemNameValue(reward), StringComparison.Ordinal)
+                                    && chat.EndsWith(crafting, StringComparison.Ordinal),
+                                    $"native messenger gives the current world reward recipe: {language}/{route}/{viewer}");
+                                Item original = actor.armor[3];
+                                try
+                                {
+                                    actor.armor[3] = new Item(reward);
+                                    string equippedChat = npc.GetChat();
+                                    check(equippedChat == chat[..^crafting.Length] && actor.armor[3].stack == 1,
+                                        $"native messenger omits the recipe when the route reward is already equipped: {language}/{route}/{viewer}");
+                                }
+                                finally
+                                {
+                                    actor.armor[3] = original;
+                                }
+                            }
                         }
                         check(state.CaptureSnapshot() == snapshot && DownedBossSystem.SectReputation == reputation
                             && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.ClaimedCommissions.Count == 0,
