@@ -28,6 +28,11 @@ var arenaBlocks = new[] {
  "FallenHeavenBiomeBlock", "FallenHeavenBiomeBlock", "MoonboneBiomeBlock", "MoonboneBiomeBlock"
 };
 new BossSummonMaterialRecipes().AddRecipes();
+string summonRules = File.ReadAllText(Path.Combine(repo, "Common/Systems/BossSummonRules.cs"));
+var requiredSites = Regex.Matches(summonRules, @"(?m)^\s*((?:""[a-z_]+""(?: or )?)+) => ModContent.GetInstance<(\w+Biome)>\(\),")
+ .SelectMany(match => Regex.Matches(match.Groups[1].Value, @"""([a-z_]+)""")
+  .Select(id => (Id: id.Groups[1].Value, Biome: match.Groups[2].Value)))
+ .ToDictionary(site => site.Id, site => site.Biome);
 foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
@@ -35,6 +40,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
  string generatedNames = File.ReadAllText(Path.Combine(repo,"Localization/generated",lang+".hjson"));
  const string npcReference = @"\{\$Mods\.XianXia\.NPCs\.(\w+)\.DisplayName\}";
  const string realmReference = @"\{\$Mods\.XianXia\.CultivationStatus\.Realms\.(\w+)\}";
+ const string biomeReference = @"\{\$Mods\.XianXia\.Biomes\.(\w+)\.DisplayName\}";
  using var status = JsonDocument.Parse(File.ReadAllText(Path.Combine(repo, "Localization/cultivation-status", lang + ".hjson")));
  var realms = status.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms");
  string NpcName(string npc)
@@ -45,6 +51,12 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   Check(match.Success, $"NPC reference {npc} has an actual display name in {lang}");
   return match.Groups[1].Value;
  }
+ string BiomeName(string biome)
+ {
+  var match = Regex.Match(generatedNames, @"(?m)^\s*" + Regex.Escape(biome) + @": \{\s*DisplayName: ""([^""]+)""");
+  Check(match.Success, $"Biome reference {biome} has an actual display name in {lang}");
+  return match.Groups[1].Value;
+ }
  foreach(var entry in texts.EnumerateObject())
  {
   string key = "Mods.XianXia.BossChecklistIntegration." + entry.Name;
@@ -53,8 +65,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   {
    string spawn = Regex.Replace(entry.Value.GetProperty("SpawnInfo").GetString(),
     npcReference, match => NpcName(match.Groups[1].Value));
-   Language.Values[key + ".SpawnInfo"] = Regex.Replace(spawn, realmReference,
+   spawn = Regex.Replace(spawn, realmReference,
     match => realms.GetProperty(match.Groups[1].Value).GetString());
+   Language.Values[key + ".SpawnInfo"] = Regex.Replace(spawn, biomeReference, match => BiomeName(match.Groups[1].Value));
   }
  }
  ModLoader.Checklist=new Mod();system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==12,"All twelve actual registrations accepted");
@@ -158,6 +171,10 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   Check(!spawnInfo().Value.Contains("[i/s"), "A multi-station recipe does not display an incomplete station list");
   Terraria.Recipe.numRecipes = 0;
   string rawHint = texts.GetProperty(entry.Boss).GetProperty("SpawnInfo").GetString();
+  var biomeReferences = Regex.Matches(rawHint, biomeReference);
+  string biome = entry.Boss == "SpiritVeinWyrm" ? "ShallowSpiritVeinsBiome" : requiredSites[entry.Id];
+  Check(biomeReferences.Count == 1 && biomeReferences[0].Groups[1].Value == biome && text.Value.Contains(BiomeName(biome)),
+   "Summon help resolves the gated biome, or the material source biome for the unrestricted first summon");
   var realmReferences = Regex.Matches(rawHint, realmReference);
   if (entry.Boss != "SpiritVeinWyrm")
   {
