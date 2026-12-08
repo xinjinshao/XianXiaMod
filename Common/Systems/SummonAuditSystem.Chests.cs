@@ -133,8 +133,8 @@ public partial class SummonAuditSystem
                         global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost, global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
                         Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>()))
                     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
-                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()))
-                        + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()));
+                expectedHint += " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
                             40, 40, Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Construction.SpiritVeinBiomeBlock>()),
                             Lang.GetItemNameValue(ItemID.StoneBlock), Lang.GetItemNameValue(ItemID.FallenStar),
                             Lang.GetItemNameValue(ItemID.WorkBench));

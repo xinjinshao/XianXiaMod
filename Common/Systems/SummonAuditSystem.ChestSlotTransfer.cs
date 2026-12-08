@@ -62,6 +62,8 @@ public partial class SummonAuditSystem
             ItemLoader.UpdateInventory(carried, player);
             check(state.CaptureSnapshot() == (before with { Discovered = true, Revision = before.Revision + 1u })
                 && carried.stack == amount, "native chest to inventory transfer discovers cultivation once without spending stones");
+            check(CultivationStatusText.Summary(state).Contains(CultivationStatusText.ArtificialSpiritVeinHint(), StringComparison.Ordinal),
+                "native chest discovery retains the artificial habitat instructions needed to obtain spirit gel");
             AuditChestSupplyCrafting(check, player, carried, amount);
         }
         finally

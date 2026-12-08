@@ -32,7 +32,7 @@ public static class CultivationStatusText
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
                     NpcName("WanderingSpiritSlime"))
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
-                    ItemName("SpiritVeinFishingCrate")) + " " + ArtificialSpiritVeinHint());
+                    ItemName("SpiritVeinFishingCrate"))) + " " + ArtificialSpiritVeinHint();
         return summary;
     }
 
