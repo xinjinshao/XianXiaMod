@@ -1781,6 +1781,34 @@ foreach(var unavailableNpcTable in new Terraria.NPC[][]{null,Array.Empty<Terrari
  Game.npc=unavailableNpcTable;Packet(0,w=>{w.Write((byte)1);w.Write((short)0);});
  Check(true,"Commission packets safely skip absent NPC table and entries");
 }
+Game.netMode = NetmodeID.MultiplayerClient;
+var commissionReader = new Terraria.Player { active = true, whoAmI = 0, talkNPC = 0 };
+Game.player[0] = commissionReader;
+var commissionNpc = new Terraria.NPC { ModNPC = new XianXia.Content.NPCs.Town.CultivationTownNPC() };
+Game.npc = [commissionNpc];
+string ReadCommissionReply(short slot)
+{
+    Game.npcChatText = "previous";
+    Packet(256, writer => { writer.Write((byte)2); writer.Write(slot); writer.Write("commission response"); });
+    return Game.npcChatText;
+}
+commissionReader.Center = new(600, 0);
+Check(ReadCommissionReply(0) == "commission response", "Commission reply applies at the exact interaction boundary.");
+commissionReader.Center = new(601, 0);
+Check(ReadCommissionReply(0) == "previous", "A commission reply no longer applies outside conversation range.");
+commissionReader.Center = new(float.NaN, 0);
+Check(ReadCommissionReply(0) == "previous", "A commission reply ignores nonfinite conversation positions.");
+commissionReader.Center = new(0, 0);
+commissionReader.dead = true;
+Check(ReadCommissionReply(0) == "previous", "A commission reply cannot update dialogue after the local player dies.");
+commissionReader.dead = false;
+commissionNpc.active = false;
+Check(ReadCommissionReply(0) == "previous", "A commission reply cannot update dialogue after the NPC leaves.");
+commissionNpc.active = true;
+commissionNpc.ModNPC = null;
+Check(ReadCommissionReply(0) == "previous", "A commission reply cannot update dialogue when the slot is reused by a non-service NPC.");
+commissionReader.talkNPC = -1;
+Check(ReadCommissionReply(-1) == "previous", "An invalid NPC slot cannot match the absence of a conversation.");
 
 // Normal server ticks must tolerate the same slot states as packet dispatch.
 foreach(int mode in new[]{0,1,2})foreach(int shape in Enumerable.Range(0,5)) {

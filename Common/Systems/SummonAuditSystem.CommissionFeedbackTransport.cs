@@ -165,6 +165,19 @@ public partial class SummonAuditSystem
                 using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
                 check(Main.npcChatText == "unchanged", "native late commission feedback cannot overwrite another conversation");
                 actor.SetTalkNPC(slot);
+                Vector2 previousCenter = actor.Center;
+                actor.Center = Main.npc[slot].Center + new Vector2(601, 0);
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
+                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat outside interaction range");
+                actor.Center = previousCenter;
+                actor.dead = true;
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
+                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat for a dead reader");
+                actor.dead = false;
+                Main.npc[slot].active = false;
+                using (var reader = new BinaryReader(new MemoryStream(payload))) mod.HandlePacket(reader, 256);
+                check(Main.npcChatText == "unchanged", "native late commission feedback cannot update chat for a vanished NPC");
+                Main.npc[slot].active = true;
             }
 
             Main.netMode = NetmodeID.Server;

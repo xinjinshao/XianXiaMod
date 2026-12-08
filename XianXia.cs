@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -28,6 +29,21 @@ public class XianXia : Mod
         if (Main.player == null || index < 0 || index >= Main.maxPlayers || index >= Main.player.Length
             || Main.player[index] is not Player candidate || !candidate.TryGetModPlayer<XianXiaPlayer>(out _)) return false;
         player = candidate; return true;
+    }
+
+    private static bool TryGetCommissionConversation(Player player, int npcIndex, out CultivationTownNPC town)
+    {
+        town = null;
+        if (!player.active || player.dead || player.talkNPC != npcIndex
+            || Main.npc == null || npcIndex < 0 || npcIndex >= Main.maxNPCs || npcIndex >= Main.npc.Length
+            || Main.npc[npcIndex] is not { active: true, ModNPC: CultivationTownNPC current } npc)
+            return false;
+
+        float distance = Vector2.DistanceSquared(player.Center, npc.Center);
+        if (!float.IsFinite(distance) || distance > 600f * 600f)
+            return false;
+        town = current;
+        return true;
     }
 
     private void ReadPacket(BinaryReader reader, int whoAmI)
@@ -157,19 +173,9 @@ public class XianXia : Mod
         if (message == 1)
         {
             short npcIndex = reader.ReadInt16();
-            if (Main.netMode != NetmodeID.Server || whoAmI < 0 || whoAmI >= Main.maxPlayers
-                || npcIndex < 0 || Main.npc == null || npcIndex >= Main.npc.Length || npcIndex >= Main.maxNPCs)
+            if (Main.netMode != NetmodeID.Server || !TryGetCommissionConversation(Main.player[whoAmI], npcIndex, out var town))
                 return;
-
-            Player player = Main.player[whoAmI];
-            NPC npc = Main.npc[npcIndex];
-            if (!player.active || player.dead || npc == null || !npc.active
-                || npc.ModNPC is not CultivationTownNPC town
-                || player.talkNPC != npcIndex
-                || Microsoft.Xna.Framework.Vector2.DistanceSquared(player.Center, npc.Center) > 600f * 600f)
-                return;
-
-            NetworkText response = town.ClaimCommissionOnServer(player);
+            NetworkText response = town.ClaimCommissionOnServer(Main.player[whoAmI]);
             ModPacket reply = GetPacket();
             reply.Write((byte)2);
             reply.Write(npcIndex);
@@ -183,9 +189,9 @@ public class XianXia : Mod
             if (Main.netMode != NetmodeID.MultiplayerClient)
                 return;
             short npcIndex = reader.ReadInt16();
-            NetworkText response = NetworkText.Deserialize(reader);
-            if (TryGetPacketPlayer(Main.myPlayer, out Player local) && local.talkNPC == npcIndex)
-                Main.npcChatText = response.ToString();
+            if (TryGetPacketPlayer(Main.myPlayer, out Player local)
+                && TryGetCommissionConversation(local, npcIndex, out _))
+                Main.npcChatText = NetworkText.Deserialize(reader).ToString();
             return;
         }
 
