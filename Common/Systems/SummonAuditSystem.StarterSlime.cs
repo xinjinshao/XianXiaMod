@@ -146,17 +146,35 @@ public partial class SummonAuditSystem
             int bossType = incense.BossType, incenseType = incense.Type;
             check(cultivation.TryInitializeNetwork(cultivation.CaptureSnapshot()) && !NPC.AnyNPCs(bossType),
                 "native first boss summon starts from a joined character and a world without a live wyrm");
-            void DeliverSummon(Player sender, int slot)
+            void DeliverRequest(Player sender, byte opcode, int slot, int type)
             {
                 using var payload = new MemoryStream();
                 using var writer = new BinaryWriter(payload);
-                writer.Write((byte)6);
+                writer.Write(opcode);
                 writer.Write((byte)slot);
-                writer.Write(incenseType);
+                writer.Write(type);
                 payload.Position = 0;
                 using var reader = new BinaryReader(payload);
                 incense.Mod.HandlePacket(reader, sender.whoAmI);
             }
+            void DeliverSummon(Player sender, int slot) => DeliverRequest(sender, 6, slot, incenseType);
+
+            var beforeAwakening = cultivation.CaptureSnapshot();
+            DeliverRequest(actor, 5, openSlot, talismanType);
+            check(cultivation.CaptureSnapshot() == beforeAwakening && actor.inventory[openSlot].type == talismanType,
+                "native starter awakening refuses the earned talisman until the actor holds it");
+            actor.selectedItem = openSlot;
+            DeliverRequest(actor, 5, openSlot, talismanType);
+            check(actor.inventory[openSlot].IsAir && cultivation.cultivationStage == CultivationStage.QiAwakening
+                && cultivation.spiritualEnergy == Math.Min(40, beforeAwakening.Energy + 30)
+                && actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1,
+                "native server consumes the talisman earned from the artificial vein and awakens before the first boss summon");
+            var awakened = cultivation.CaptureSnapshot();
+            cultivation.ProgressionItemCooldown = 0;
+            DeliverRequest(actor, 5, openSlot, talismanType);
+            check(actor.inventory[openSlot].IsAir && cultivation.CaptureSnapshot() == awakened,
+                "native replay cannot consume the incense or grant another awakening after the talisman is spent");
+            actor.selectedItem = incenseSlot;
 
             using var probe = incense.Mod.GetPacket();
             int messageOffset = (int)probe.BaseStream.Position;
