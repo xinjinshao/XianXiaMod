@@ -33,8 +33,10 @@ public partial class SummonAuditSystem
             found++;
             Recipe bridge = Main.recipe.Take(Recipe.numRecipes).SingleOrDefault(recipe => !recipe.Disabled
                 && recipe.createItem.type == ModContent.ItemType<LowGradeSpiritStone>() && recipe.createItem.stack == CalamityRecipeSystem.StonesPerEssence
-                && recipe.requiredItem.Any(ingredient => ingredient.type == item.Type && ingredient.stack == 1)
-                && recipe.requiredTile.Contains(ModContent.TileType<AlchemyCauldronTile>()) && recipe.Conditions.Contains(Condition.Hardmode)
+                && recipe.requiredItem.Count == 1
+                && recipe.requiredItem[0].type == item.Type && recipe.requiredItem[0].stack == 1
+                && recipe.requiredTile.Count == 1 && recipe.requiredTile[0] == ModContent.TileType<AlchemyCauldronTile>()
+                && recipe.Conditions.Count == 1 && recipe.Conditions.Contains(Condition.Hardmode)
                 && recipe.DecraftDisabled);
             check(bridge != null, "native present Calamity material has the expected registered one-way Hardmode bridge recipe");
             AuditCalamityCrafting(check, bridge!, item);
@@ -112,6 +114,10 @@ public partial class SummonAuditSystem
             check(!IsAvailable(), $"native pre-Hardmode cauldron refuses the essence exchange: {essence.Name}");
             Main.hardMode = true;
             check(IsAvailable(), $"native Hardmode cauldron lists the essence exchange: {essence.Name}");
+            actor.inventory[0] = new Item(ItemID.DirtBlock, 1);
+            check(!IsAvailable(), $"native essence exchange does not accept an unrelated item at the cauldron: {essence.Name}");
+            actor.inventory[0] = new Item(essence.Type);
+            check(IsAvailable(), $"native essence exchange returns when the correct input is restored: {essence.Name}");
             Main.CraftItem(recipe);
             check(actor.inventory[0].IsAir && Main.mouseItem.type == recipe.createItem.type
                 && Main.mouseItem.stack == CalamityRecipeSystem.StonesPerEssence,
