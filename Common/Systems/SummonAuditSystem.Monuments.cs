@@ -98,10 +98,14 @@ public partial class SummonAuditSystem
         check(DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.SeverHeaven
             && DownedBossSystem.DownedBosses.Contains("moonbone_immortal"),
             "native reloaded frame archive retains the world route and shop unlock");
+        bool removed = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_FRAME_REMOVED") == "1";
+        bool EmptyFootprint() => Enumerable.Range(0, 2).All(dx => Enumerable.Range(0, 3)
+            .All(dy => !Main.tile[x + dx, top + dy].HasTile));
         for (int dx = 0; dx < 2; dx++)
         {
             Tile support = Main.tile[x + dx, top + 3];
             check(support.HasTile && support.TileType == TileID.Stone, $"native reloaded frame retains support {dx}");
+            if (removed) continue;
             for (int dy = 0; dy < 3; dy++)
             {
                 Tile tile = Main.tile[x + dx, top + dy];
@@ -109,12 +113,30 @@ public partial class SummonAuditSystem
                     $"native reloaded purchased frame retains cell {dx}/{dy}");
             }
         }
+        if (removed)
+        {
+            check(EmptyFootprint(), "native second restart retains the empty footprint after frame removal");
+            return;
+        }
         float r = 0, g = 0, b = 0;
         frame.ModifyLight(x, top, ref r, ref g, ref b);
         string name = frame.GetLocalization("MapEntry").Value;
         check((r, g, b) == (.32f, .08f, .06f)
             && EndgameRouteFrameTile.GetMapLabel(name) == name + " · " + Language.GetTextValue("Mods.XianXia.Routes.SeverHeaven"),
             "native reloaded frame reads the saved route for its light and map name");
+        if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_REMOVE_FRAME_ARCHIVE") != "1") return;
+        int itemType = ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.EndgameRouteFrame>();
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        bool IsFrameDrop(Item item) => item.active && item.type == itemType && !existing.Contains(item);
+        WorldGen.KillTile(x + 1, top + 1);
+        check(EmptyFootprint() && Main.item.Where(IsFrameDrop).Sum(item => item.stack) == 1,
+            "native dedicated removal of the reloaded frame clears all six cells and returns one frame");
+        WorldGen.KillTile(x, top);
+        check(Main.item.Where(IsFrameDrop).Sum(item => item.stack) == 1,
+            "native repeated removal from the same reloaded footprint creates no extra frame");
+        foreach (Item drop in Main.item.Where(IsFrameDrop))
+            drop.active = false;
+        SaveAuditWorldArchive(check, System.IO.Path.Combine(Main.SavePath, "XianXia", "FrameWorld"), "RemovedFrame");
     }
 
     private static void AuditBossDecorations(Action<bool,string> check)

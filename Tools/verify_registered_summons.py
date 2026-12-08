@@ -317,6 +317,9 @@ def main():
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
     parser.add_argument("--save-frame-archive", action="store_true")
+    frame_state = parser.add_mutually_exclusive_group()
+    frame_state.add_argument("--save-removed-frame-archive", action="store_true")
+    frame_state.add_argument("--expect-frame-removed", action="store_true")
     tide_state = parser.add_mutually_exclusive_group()
     tide_state.add_argument("--expect-tide-pending", action="store_true")
     tide_state.add_argument("--expect-tide-settled", action="store_true")
@@ -337,6 +340,8 @@ def main():
         parser.error("--save-frame-archive requires --scope full and --vanilla-world")
     if args.scope == "frame-world" and not args.world:
         parser.error("--scope frame-world requires --world")
+    if (args.save_removed_frame_archive or args.expect_frame_removed) and args.scope != "frame-world":
+        parser.error("frame removal options require --scope frame-world")
     if args.expect_tide_pending and args.scope != "tide-world":
         parser.error("--expect-tide-pending requires --scope tide-world")
     if args.expect_tide_settled and args.scope != "tide-world":
@@ -443,6 +448,8 @@ def main():
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
+    environment["XIANXIA_AUDIT_REMOVE_FRAME_ARCHIVE"] = "1" if args.save_removed_frame_archive else "0"
+    environment["XIANXIA_AUDIT_EXPECT_FRAME_REMOVED"] = "1" if args.expect_frame_removed else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_PENDING"] = "1" if args.expect_tide_pending else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_SETTLED"] = "1" if args.expect_tide_settled else "0"
     environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
@@ -474,6 +481,8 @@ def main():
                 validate_world_archive_pairs(report.parent / "TideWorld", ("MidnightTide", "PendingTide"))
             if args.save_frame_archive:
                 validate_world_archive_pairs(report.parent / "FrameWorld", ("PlacedFrame",))
+            if args.save_removed_frame_archive:
+                validate_world_archive_pairs(report.parent / "FrameWorld", ("RemovedFrame",))
             if args.expect_tide_pending:
                 validate_world_archive_pairs(report.parent / "TideWorld", ("SettledTide",))
             if expected_difficulty is not None:
