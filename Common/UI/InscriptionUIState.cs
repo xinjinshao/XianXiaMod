@@ -24,6 +24,7 @@ public class InscriptionUIState : UIState
     private UIText navigationHint;
     private UIText title, summary, pageLabel;
     private int toolSlot, toolType, page, targetSlot = -1, targetType;
+    private Item selectedTool;
     private int targetPrefix;
     private byte previousKind;
     private byte previousLevel;
@@ -65,9 +66,14 @@ public class InscriptionUIState : UIState
     }
     public void SelectTool(int slot)
     {
-        toolSlot = slot; toolType = Main.LocalPlayer.inventory[slot].type;
+        toolSlot = slot; selectedTool = Main.LocalPlayer.inventory[slot]; toolType = selectedTool.type;
         targetSlot = -1; targetChanged = false; revealConfirmationFailure = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
     }
+    internal bool MatchesSelectedTool(Player player, int slot) =>
+        slot == toolSlot && slot >= 0 && slot < Math.Min(58, player.inventory.Length)
+        && player.inventory[slot] is { IsAir: false, ModItem: InscriptionToolItem } item
+        && item.type == toolType && ReferenceEquals(item, selectedTool);
+
     private void Refresh()
     {
         Player player = Main.LocalPlayer;
@@ -167,9 +173,7 @@ public class InscriptionUIState : UIState
     }
     private bool ToolStillMatches(Player player) => !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat
         && player.active && !player.dead && Main.playerInventory && !player.noItems && !player.CCed
-        && toolSlot >= 0 && toolSlot < Math.Min(58,player.inventory.Length) && Main.mouseItem.IsAir
-        && player.selectedItem == toolSlot && player.inventory[toolSlot].type == toolType
-        && player.inventory[toolSlot].ModItem is InscriptionToolItem;
+        && Main.mouseItem.IsAir && player.selectedItem == toolSlot && MatchesSelectedTool(player, toolSlot);
     private void ConfirmSelection()
     {
         Player player = Main.LocalPlayer;

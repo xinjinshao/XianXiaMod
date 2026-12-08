@@ -174,6 +174,7 @@ public partial class SummonAuditSystem
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var panelType = typeof(InscriptionUIState);
         panelType.GetField("toolType", fields)!.SetValue(preview, needle.type);
+        panelType.GetField("selectedTool", fields)!.SetValue(preview, needle);
         var targetSlot = panelType.GetField("targetSlot", fields)!;
         targetSlot.SetValue(preview, 1);
         panelType.GetField("targetType", fields)!.SetValue(preview, weapon.type);

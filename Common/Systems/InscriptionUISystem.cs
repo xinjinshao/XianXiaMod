@@ -18,7 +18,8 @@ public class InscriptionUISystem : ModSystem
             || Main.LocalPlayer.dead || Main.LocalPlayer.noItems || Main.LocalPlayer.CCed
             || toolSlot < 0 || toolSlot >= System.Math.Min(58, Main.LocalPlayer.inventory.Length)
             || toolSlot != Main.LocalPlayer.selectedItem
-            || Main.LocalPlayer.inventory[toolSlot].ModItem is not global::XianXia.Common.Items.InscriptionToolItem) return;
+            || Main.LocalPlayer.inventory[toolSlot] is not { IsAir: false, ModItem: global::XianXia.Common.Items.InscriptionToolItem }) return;
+        if (IsOpen && state.MatchesSelectedTool(Main.LocalPlayer, toolSlot)) return;
         state.SelectTool(toolSlot);
         CultivationPanelFocus.CloseOtherMaterialPanel(openingRoutePanel: false);
         userInterface.SetState(state);

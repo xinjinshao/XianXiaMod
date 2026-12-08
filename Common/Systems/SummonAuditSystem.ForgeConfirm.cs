@@ -59,6 +59,7 @@ public partial class SummonAuditSystem
                     var ui = new InscriptionUIState();
                     void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags)!.SetValue(ui,value);
                     Set("toolSlot",0); Set("toolType",actor.inventory[0].type); Set("targetSlot",1); Set("targetType",target.type); Set("targetPrefix",target.prefix);
+                    Set("selectedTool", actor.inventory[0]);
                     Set("previousKind",(byte)InscribedEquipment.GetKind(target)); Set("previousLevel",RefinedArtifact.GetLevel(target)); Set("previousAwakened",RefinedArtifact.IsAwakened(target));
                     Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)0);
                     var before = state.CaptureSnapshot();

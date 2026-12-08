@@ -23,11 +23,12 @@ public partial class SummonAuditSystem
             actor.inventory[2].SetDefaults(ModContent.ItemType<ThunderPatternSwordCase>());
             var growth = actor.inventory[2].GetGlobalItem<RefinedArtifact>(); growth.SetLevel(3); growth.TryAwaken();
             actor.inventory[2].GetGlobalItem<InscribedEquipment>().SetKind(InscriptionKind.Greenwood);
-            Item target = actor.inventory[2].Clone(), tool = actor.inventory[1].Clone();
+            Item target = actor.inventory[2].Clone(), tool = actor.inventory[1];
             var ui = new InscriptionUIState(); const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags).SetValue(ui,value);
             bool Read(string method) => (bool)typeof(InscriptionUIState).GetMethod(method,flags).Invoke(ui,new object[] { actor });
             Set("toolSlot",1); Set("toolType",tool.type); Set("targetSlot",2); Set("targetType",target.type); Set("targetPrefix",target.prefix);
+            Set("selectedTool", tool);
             Set("previousKind",(byte)InscriptionKind.Greenwood); Set("previousLevel",(byte)3); Set("previousAwakened",true);
             Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)DownedBossSystem.ChosenRoute);
             check(Read("ToolStillMatches") && Read("TargetStillMatches"),"native forge navigation shares valid tool and equipment preview predicates without activating graphics");
@@ -46,7 +47,7 @@ public partial class SummonAuditSystem
                 world.LoadWorldData(saved);
             }
             actor.inventory[2] = target.Clone();
-            for (int invalid = 0; invalid < 8; invalid++) {
+            for (int invalid = 0; invalid < 9; invalid++) {
                 switch (invalid) {
                     case 0: Main.playerInventory = false; break;
                     case 1: Main.blockInput = true; break;
@@ -55,12 +56,16 @@ public partial class SummonAuditSystem
                     case 4: actor.noItems = true; break;
                     case 5: actor.selectedItem = 2; break;
                     case 6: Main.mouseItem = target.Clone(); break;
-                    case 7: actor.inventory[1].TurnToAir(); break;
+                    case 7: actor.inventory[1] = new Item(); break;
+                    case 8: actor.inventory[1] = tool.Clone(); break;
                 }
-                check(!Read("ToolStillMatches"),"native forge confirmation rejects closed inventory blocked input chat death disabled use switched tool or occupied cursor");
-                Main.playerInventory = true; Main.blockInput = Main.drawingPlayerChat = false; actor.dead = actor.noItems = false; actor.selectedItem = 1; Main.mouseItem = new Item(); actor.inventory[1] = tool.Clone();
+                check(!Read("ToolStillMatches"),"native forge confirmation rejects invalid input and an empty or identically replaced tool");
+                Main.playerInventory = true; Main.blockInput = Main.drawingPlayerChat = false; actor.dead = actor.noItems = false; actor.selectedItem = 1; Main.mouseItem = new Item(); actor.inventory[1] = tool;
             }
             check(Read("ToolStillMatches") && Read("TargetStillMatches"),"native forge predicate fixture restores its valid local preview");
+            check(ui.MatchesSelectedTool(actor, 1) && !ui.MatchesSelectedTool(actor, 2)
+                && !ui.MatchesSelectedTool(actor, -1) && !ui.MatchesSelectedTool(actor, 58)
+                && Read("TargetStillMatches"), "native repeated open with the same tool preserves the bound target");
         } finally { world.LoadWorldData(saved); Main.player[0] = previous; Main.myPlayer = local; Main.gameMenu = menu; Main.blockInput = blocked; Main.drawingPlayerChat = chat; Main.playerInventory = inventory; Main.mouseItem = mouse; }
         check(ReferenceEquals(Main.player[0],previous) && ReferenceEquals(Main.mouseItem,mouse),"native forge navigation fixture restores player and cursor item context");
     }
