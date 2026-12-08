@@ -1295,6 +1295,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditOrdinaryEnemyLoot(Check);
             AuditOrdinaryEnemyFatalLoot(Check);
             AuditEnemySpawnMatrix(Check);
+            AuditOrdinaryEnemyPlayerKills(Check);
             AuditOrdinaryGroundEnemyCollision(Check);
             AuditBossSources(Check);
             AuditArmorPreview(Check);
