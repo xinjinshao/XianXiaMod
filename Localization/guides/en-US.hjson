@@ -24,6 +24,7 @@ Mods: {
 					TalismanFishingCatchBait: "Use your {0} to catch a {1} for bait."
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
 					SummonComponentBatches: "{0} in your inventory: {1}/{2}. Crafting batches needed: {3}."
+					SummonMaterialCrate: "You can also get {0} by fishing up and opening {1} in {2}."
 					GreenwoodRootSource: "Hunt {1} in the Greenwood Herb Garden for more {0}."
 					FurnaceSlagSource: "Hunt {1} or {2} in the Sunken Furnace Vein for more {0}."
 					StarCrystalSource: "Mine natural crystals in the Star Abyss Rift for {0}, or hunt {1} there in Hardmode."

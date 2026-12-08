@@ -206,6 +206,30 @@ public partial class SummonAuditSystem
                 && missingToken.Contains(tokenSource) && !carriedToken.Contains(tokenSource)
                 && carriedToken.Contains(stoneShopHint) && actor.inventory[3].stack == 1,
                 "native ledger suppresses the carried token's source independently of the remaining stone shop hint");
+            (int Summon, CultivationFishingCrate Crate, int Amount)[] fishingCases =
+            {
+                (incense, ModContent.GetInstance<SpiritVeinFishingCrate>(), 6),
+                (gardenSummon, ModContent.GetInstance<GreenwoodFishingCrate>(), 4),
+                (furnaceSummon, ModContent.GetInstance<FurnaceFishingCrate>(), 4),
+                (starSummon, ModContent.GetInstance<StarAbyssFishingCrate>(), 1),
+                (swordSummonType, ModContent.GetInstance<SectFishingCrate>(), 1),
+                (ModContent.ItemType<SummonHeavenTabletRubbing>(), ModContent.GetInstance<HeavenFishingCrate>(), 1)
+            };
+            foreach (var (summon, crate, amount) in fishingCases)
+            {
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
+                var fisher = new Player { active = true };
+                string hint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialCrate",
+                    Lang.GetItemNameValue(crate.BiomeMaterialType), Lang.GetItemNameValue(crate.Type), crate.CatchBiome().DisplayName.Value);
+                check(SectLedger.RecipeGuidance(summon, fisher).Contains(hint) == (crate.ProgressionTier == 0),
+                    "native ledger gates summon crate hints against the current world's progression");
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
+                check(SectLedger.RecipeGuidance(summon, fisher).Contains(hint),
+                    "native ledger names the registered fishing alternative and exact catch biome once unlocked");
+                fisher.inventory[0] = new Item(crate.BiomeMaterialType, amount);
+                check(!SectLedger.RecipeGuidance(summon, fisher).Contains(hint) && fisher.inventory[0].stack == amount,
+                    "native ledger drops an unneeded crate hint without changing inventory");
+            }
             actor.GetModPlayer<XianXiaPlayer>().LoadData(new TagCompound {
                 ["cultivationStage"] = (int)CultivationStage.DaoSevering,
                 ["clearedTribulationStages"] = new List<int> { 3, 4, 5, 6, 7, 8 }

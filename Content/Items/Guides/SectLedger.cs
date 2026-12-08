@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -392,6 +393,7 @@ public class SectLedger : ModItem
             && !recipe.acceptedGroups.Any();
         var materials = recipe.requiredItem.Select(item => (Type: item.type, Count: item.stack));
         Item component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
+        int missingComponentType = 0;
         if (component != null)
         {
             result += FormatRecipe(component.type, out Recipe componentRecipe);
@@ -403,6 +405,7 @@ public class SectLedger : ModItem
                 int missing = required - carried;
                 if (missing > 0)
                 {
+                    missingComponentType = component.type;
                     int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
                     result += "\n" + Guidance("SummonComponentBatches").Format(
                         Lang.GetItemNameValue(component.type), carried, required, batches);
@@ -421,10 +424,12 @@ public class SectLedger : ModItem
             var requirements = materials.GroupBy(ingredient => ingredient.Type).ToArray();
             string progress = string.Join(", ", requirements.Select(IngredientCount));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
+            var missingMaterials = new HashSet<int>();
             foreach (var group in requirements)
             {
                 int required = group.Sum(ingredient => ingredient.Count);
                 if (CarriedCount(player, group.Key, required) == required) continue;
+                missingMaterials.Add(group.Key);
                 if (group.Key == ModContent.ItemType<LowGradeSpiritStone>())
                     foreach (var (_, text) in ModContent.GetInstance<MaterialDropSources>().SpiritStoneSourceHints())
                         result += "\n" + text;
@@ -449,6 +454,13 @@ public class SectLedger : ModItem
                 else if (group.Key == ModContent.ItemType<Moonbone>())
                     result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()));
+            }
+            foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
+            {
+                int material = crate.BiomeMaterialType;
+                if ((material == missingComponentType || missingMaterials.Contains(material)) && crate.CanRightClick())
+                    result += "\n" + Guidance("SummonMaterialCrate").Format(
+                        Lang.GetItemNameValue(material), Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value);
             }
             int trialToken = ModContent.ItemType<SectTrialToken>();
             if (recipe.requiredItem.Any(ingredient => ingredient.type == trialToken) && CarriedCount(player, trialToken, 1) == 0)
