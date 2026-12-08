@@ -13,6 +13,8 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
@@ -257,15 +259,31 @@ public partial class SummonAuditSystem
         var previousStage = state.cultivationStage;
         int mode = Main.netMode;
         bool day = Main.dayTime;
+        int difficulty = Main.GameMode;
         int previousSplit = Main.stackSplit;
         var priorInput = (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        var kills = (int[])NPC.killCount.Clone();
         var summon = (CultivationBossSummonItem)ItemLoader.GetItem(summonType);
+        var (bossId, reward, min, max) = summon switch
+        {
+            SpiritVeinIncense => ("spirit_vein_wyrm", ModContent.ItemType<LowGradeSpiritCore>(), 1, 1),
+            SummonGardenBrokenKey => ("garden_warden", ModContent.ItemType<GreenwoodRoot>(), 24, 44),
+            SummonOldFurnaceEmber => ("black_furnace_iron_golem", ModContent.ItemType<FurnaceSlagIron>(), 16, 28),
+            SummonThunderCallingJade => ("tribulation_cloud_avatar", ModContent.ItemType<FoundationSeal>(), 1, 1),
+            SummonStarAbyssMembrane => ("abyssal_star_womb", ModContent.ItemType<StarEclipseCrystal>(), 24, 44),
+            SummonSectTrialToken => ("formless_sword_soul", ModContent.ItemType<SectTrialToken>(), 16, 28),
+            SummonHeavenTabletRubbing => ("heaven_tablet_guardian", ModContent.ItemType<HeavenTabletSeal>(), 1, 1),
+            SummonMoonboneRitualTalisman => ("moonbone_immortal", ModContent.ItemType<StarCalamityCore>(), 1, 1),
+            _ => throw new InvalidOperationException("Missing boss loot case for " + summon.Name)
+        };
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == summonType);
         var stationTiles = new AuditTileSnapshot[5, 3];
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
+            Main.GameMode = GameModeID.Normal;
             for (int dx = -2; dx <= 2; dx++)
             {
                 for (int dy = -1; dy <= 1; dy++)
@@ -286,6 +304,7 @@ public partial class SummonAuditSystem
             int craftedSlot = CraftProgressionAuditItem(check, actor, summonType);
             DownedBossSystem.DownedBosses.UnionWith(new[] { "spirit_vein_wyrm", "garden_warden", "black_furnace_iron_golem",
                 "thunder_marsh_jiao", "formless_sword_soul", "broken_heaven_inspector" });
+            DownedBossSystem.DownedBosses.Remove(bossId);
             state.cultivationStage = CultivationStage.Tribulation;
             Main.dayTime = false;
             var crafted = (CultivationBossSummonItem)actor.inventory[craftedSlot].ModItem;
@@ -295,9 +314,25 @@ public partial class SummonAuditSystem
             actor.itemAnimation = actor.itemTime = 0;
             actor.controlUseItem = actor.releaseUseItem = true;
             actor.ItemCheck();
-            check(actor.inventory[craftedSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == summon.BossType
-                && !existing.Contains(npc)) == 1,
+            var spawned = Main.npc.Where(npc => npc.active && npc.type == summon.BossType && !existing.Contains(npc)).ToArray();
+            check(actor.inventory[craftedSlot].IsAir && spawned.Length == 1,
                 $"native {summon.Name} craft is consumed and spawns its actual boss at the completed site");
+            NPC boss = spawned.Single();
+            boss.life = 1;
+            Main.netMode = NetmodeID.Server;
+            actor.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                $"native defeat of {bossId} at the completed artificial site updates world progression");
+            Item[] drops = Main.item.Where(item => item.active && item.type == reward && !existingItems.Contains(item)).ToArray();
+            int total = drops.Sum(item => item.stack);
+            check(total >= min && total <= max, $"native {bossId} drops the expected classic progression reward");
+            Main.netMode = NetmodeID.SinglePlayer;
+            int before = actor.inventory.Where(item => item.type == reward).Sum(item => item.stack);
+            foreach (Item drop in drops)
+                check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    $"native {bossId} progression reward can be picked up at the completed site");
+            check(actor.inventory.Where(item => item.type == reward).Sum(item => item.stack) == before + total,
+                $"native {bossId} progression rewards reach the builder's inventory intact");
         }
         finally
         {
@@ -306,9 +341,13 @@ public partial class SummonAuditSystem
                 stationTiles[dx + 2, dy + 1].Restore(Main.tile[x + dx, y + dy]);
             foreach (NPC npc in Main.ActiveNPCs)
                 if (npc.type == summon.BossType && !existing.Contains(npc)) npc.active = false;
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item)) item.TurnToAir();
+            kills.CopyTo(NPC.killCount, 0);
             world.LoadWorldData(progression);
             state.cultivationStage = previousStage;
             Main.netMode = mode;
+            Main.GameMode = difficulty;
             Main.dayTime = day;
             Main.stackSplit = previousSplit;
             actor.AdjTiles();
