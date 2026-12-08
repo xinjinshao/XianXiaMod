@@ -101,7 +101,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditRouteCraft(Action<bool, string> check, DownedBossSystem.EndgameRoute route, Point altar,
-        int? receivingPlayer = null)
+        int? receivingPlayer = null, Action<Player, int> onCrafted = null)
     {
         var rewards = new[]
         {
@@ -149,6 +149,7 @@ public partial class SummonAuditSystem
                 $"native altar crafts one {route} accessory and spends exactly its registered materials");
             if (!receivingPlayer.HasValue)
                 AuditSavedRouteAccessory(check, actor, result, route);
+            onCrafted?.Invoke(actor, result);
         }
         finally
         {

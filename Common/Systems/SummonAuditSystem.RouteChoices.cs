@@ -205,6 +205,14 @@ public partial class SummonAuditSystem
         int[] rewards = [ModContent.ItemType<RebuiltHeavenHeart>(), ModContent.ItemType<SeveredHeavenEdge>(),
             ModContent.ItemType<StarAbyssPact>()];
         var recipes = rewards.Select(type => Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == type)).ToArray();
+        int Decode(byte[] snapshot)
+        {
+            byte[] payload = snapshot[2..];
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            return kind;
+        }
         try
         {
             Netplay.Clients[2] = new RemoteClient { Id = 2, Socket = joinOutput, State = 3, IsActive = true };
@@ -212,6 +220,16 @@ public partial class SummonAuditSystem
             var joinPackets = joinOutput.Sent.Where(IsWorldData).ToArray();
             check(joinPackets.Length == 1, "native server sends the committed world snapshot to a joining client");
             if (joinPackets.Length != 1) return;
+
+            var alternate = (DownedBossSystem.EndgameRoute)((int)committed % 3 + 1);
+            var alternateProgress = new TagCompound();
+            world.SaveWorldData(alternateProgress);
+            alternateProgress["chosenRoute"] = (int)alternate;
+            world.LoadWorldData(alternateProgress);
+            joinOutput.Sent.Clear();
+            NetMessage.SendData(MessageID.WorldData, 2);
+            byte[] alternateSnapshot = joinOutput.Sent.Single(IsWorldData);
+            world.LoadWorldData(saved);
 
             Main.netMode = NetmodeID.MultiplayerClient;
             var snapshots = new[] { broadcasts[0][0], broadcasts[1][0], joinPackets[0] };
@@ -222,11 +240,7 @@ public partial class SummonAuditSystem
                     $"native empty progress keeps all route recipes locked before peer {peer} receives {committed}");
                 Main.myPlayer = peer;
                 Netplay.Connection = new RemoteServer { State = 10 };
-                byte[] payload = snapshots[peer][2..];
-                using var reader = new BinaryReader(new MemoryStream(payload));
-                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
-                buffer.GetData(0, payload.Length, out int kind);
-                check(kind == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
+                check(Decode(snapshots[peer]) == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
                     && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")
                     && EndgameRouteTransactions.PreviewRequirementFailure(requester) == EndgameRouteTransactions.WorldRouteLocked,
                     $"native world decoder restores {committed}, core defeat and selection lock for peer {peer}");
@@ -234,7 +248,23 @@ public partial class SummonAuditSystem
                     check(recipes[i].Conditions.Single().IsMet() == ((int)committed == i + 1),
                         $"native {committed} snapshot gates {recipes[i].createItem.Name} for peer {peer}");
             }
-            AuditRouteCraft(check, committed, altar, receivingPlayer: 2);
+            AuditRouteCraft(check, committed, altar, receivingPlayer: 2, onCrafted: (actor, slot) =>
+            {
+                Item crafted = actor.inventory[slot];
+                actor.armor[3] = crafted;
+                actor.inventory[slot] = new Item();
+                var active = ReadRouteAccessoryBonuses(actor);
+
+                check(Decode(alternateSnapshot) == MessageID.WorldData && DownedBossSystem.ChosenRoute == alternate,
+                    $"native client receives a different world route while wearing its crafted {committed} accessory");
+                var inactive = ReadRouteAccessoryBonuses(actor);
+                CheckRouteAccessoryBonuses(check, committed, true, inactive, active);
+
+                check(Decode(joinPackets[0]) == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
+                    && ReadRouteAccessoryBonuses(actor) == active && ReferenceEquals(actor.armor[3], crafted)
+                    && actor.inventory[slot].IsAir,
+                    $"native returning {committed} snapshot restores the same equipped accessory bonuses without duplicating the item");
+            });
         }
         finally
         {
