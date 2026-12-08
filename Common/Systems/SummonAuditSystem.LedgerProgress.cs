@@ -91,12 +91,17 @@ public partial class SummonAuditSystem
             actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            string KeyBatchHint(int carried, int required, int batches) => Language.GetTextValue(
+                "Mods.XianXia.Items.SectLedger.Guidance.SummonComponentBatches",
+                Lang.GetItemNameValue(gardenKey), carried, required, batches);
             check(withKey.Contains(Lang.GetItemNameValue(gardenStone) + " 10/10")
                 && withKey.Contains(Lang.GetItemNameValue(gardenKey) + " 1/1")
                 && !withKey.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4") && !withKey.Contains(vineName)
                 && stoneHints.All(hint => !withKey.Contains(hint.Text))
                 && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
                 "native garden ledger counts only the remaining craft once the key is carried");
+            check(withoutKey.Contains(KeyBatchHint(0, 1, 1)) && !withKey.Contains(KeyBatchHint(1, 1, 0)),
+                "native garden ledger announces the missing key batch only when needed");
             var gardenSummonRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenSummon);
             var gardenKeyRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenKey);
             Item requiredKeys = gardenSummonRecipe.requiredItem.Single(item => item.type == gardenKey);
@@ -107,11 +112,13 @@ public partial class SummonAuditSystem
                 gardenKeyRecipe.createItem.stack = 2;
                 string partial = SectLedger.RecipeGuidance(gardenSummon, actor);
                 check(partial.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/8")
+                    && partial.Contains(KeyBatchHint(1, 4, 2))
                     && partial.Contains(Lang.GetItemNameValue(gardenStone) + " 10/16") && actor.inventory[2].stack == 1,
                     "native ledger rounds three missing keys up to two batches without consuming the carried key");
                 actor.inventory[2].stack = 2;
                 string exactBatch = SectLedger.RecipeGuidance(gardenSummon, actor);
                 check(exactBatch.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4")
+                    && exactBatch.Contains(KeyBatchHint(2, 4, 1))
                     && exactBatch.Contains(Lang.GetItemNameValue(gardenStone) + " 10/13") && actor.inventory[2].stack == 2,
                     "native ledger counts one batch when the missing keys match the recipe output exactly");
             }
@@ -275,6 +282,11 @@ public partial class SummonAuditSystem
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
                 var ledger = ModContent.GetInstance<SectLedger>();
+                string keyBatchHint = KeyBatchHint(0, 1, 1);
+                check(SectLedger.RecipeGuidance(gardenSummon, new Player { active = true }).Contains(keyBatchHint)
+                    && keyBatchHint.Contains(culture == GameCulture.CultureName.Chinese ? "还需制作 1 批" : "Crafting batches needed: 1")
+                    && !keyBatchHint.Contains("{"),
+                    "native summon batch hint resolves the material, inventory ratio and batch count in both cultures");
                 foreach (var (stage, crate) in new[] {
                     (CultivationStage.QiAwakening, ModContent.ItemType<SpiritVeinFishingCrate>()),
                     (CultivationStage.QiCondensation, ModContent.ItemType<GreenwoodFishingCrate>()),

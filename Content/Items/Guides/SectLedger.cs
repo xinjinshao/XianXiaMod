@@ -399,10 +399,13 @@ public class SectLedger : ModItem
                 && !componentRecipe.acceptedGroups.Any())
             {
                 int required = recipe.requiredItem.Where(item => item.type == component.type).Sum(item => item.stack);
-                int missing = required - CarriedCount(player, component.type, required);
+                int carried = CarriedCount(player, component.type, required);
+                int missing = required - carried;
                 if (missing > 0)
                 {
                     int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
+                    result += "\n" + Guidance("SummonComponentBatches").Format(
+                        Lang.GetItemNameValue(component.type), carried, required, batches);
                     materials = materials.Where(material => material.Type != component.type).Concat(
                         componentRecipe.requiredItem.Select(item => (Type: item.type, Count: item.stack * batches)));
                 }
