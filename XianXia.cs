@@ -35,6 +35,11 @@ public class XianXia : Mod
         byte message = reader.ReadByte();
         if (Main.netMode == NetmodeID.MultiplayerClient && whoAmI != 256) return;
         if (Main.netMode == NetmodeID.Server && !TryGetPacketPlayer(whoAmI, out _)) return;
+        if (message == Common.Systems.HeavenTabletGuardPush.Message)
+        {
+            Common.Systems.HeavenTabletGuardPush.Receive(reader, whoAmI);
+            return;
+        }
         if (message == 14)
         {
             byte index = reader.ReadByte();

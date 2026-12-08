@@ -82,3 +82,11 @@ namespace XianXia.Content.NPCs.Enemies{public partial class CelestialPuppet{priv
 
 namespace Terraria {public static class NetMessage {public static List<(int Message,int Target,int Owner,int Buff,int Time)> Sent=new();public static void SendData(int message,int target,int excluded,object text,int owner,float buff,float time)=>Sent.Add((message,target,owner,(int)buff,(int)time));}}
 namespace Terraria.ID {public static class MessageID {public const int AddPlayerBuff=55;}}
+namespace XianXia.Common.Systems
+{
+    internal static class HeavenTabletGuardPush
+    {
+        internal static readonly List<(Terraria.Player Target, Microsoft.Xna.Framework.Vector2 Impulse)> Sent = new();
+        internal static void Send(Terraria.Player target, Microsoft.Xna.Framework.Vector2 impulse) => Sent.Add((target, impulse));
+    }
+}

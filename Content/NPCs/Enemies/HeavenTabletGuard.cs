@@ -11,6 +11,7 @@ using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 
 using Terraria.ModLoader;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.NPCs.Enemies;
 
@@ -104,7 +105,10 @@ public class HeavenTabletGuard : ModNPC
             }
             if (canSeeTarget && Vector2.Distance(NPC.Center, target.Center) < 48f)
             {
-                target.velocity += (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 2f;
+                Vector2 impulse = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 2f;
+                target.velocity += impulse;
+                if (Main.netMode == NetmodeID.Server)
+                    HeavenTabletGuardPush.Send(target, impulse);
                 NPC.localAI[1] = 0f;
                 NPC.netUpdate = true;
             }

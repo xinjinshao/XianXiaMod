@@ -1257,6 +1257,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditRouteTownDialogue(Check);
             AuditCommissionCapacity(Check);
             AuditCommissionFeedbackTransport(Check);
+            AuditHeavenTabletGuardPush(Check);
             AuditCommissionOwners(Check);
             AuditLightningRune(Check);
             AuditForbiddenTalisman(Check);

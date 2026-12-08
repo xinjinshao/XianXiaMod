@@ -1,5 +1,6 @@
 using Terraria;
 using Terraria.ID;
+using XianXia.Common.Systems;
 using XianXia.Content.NPCs.Enemies;
 int checks=0;
 void Check(bool value,string text){checks++;if(!value)throw new Exception(text);}
@@ -377,9 +378,11 @@ Main.player[0].Center = new(30, 0);
 Main.player[0].velocity = new(0, 0);
 guard.NPC.localAI[1] = 136;
 projectiles = Projectile.Spawns;
+HeavenTabletGuardPush.Sent.Clear();
 Collision.LineBlocked = true;
 guard.PostAI();
-Check(Projectile.Spawns == projectiles && Main.player[0].velocity.X == 0 && guard.NPC.localAI[1] == 135 && guard.NPC.defense == 82,
+Check(Projectile.Spawns == projectiles && Main.player[0].velocity.X == 0 && guard.NPC.localAI[1] == 135 && guard.NPC.defense == 82
+    && HeavenTabletGuardPush.Sent.Count == 0,
     "A wall blocks the guard's scheduled pulse and close push while its guarded advance continues.");
 Collision.LineBlocked = false;
 Main.player[0].Center = new(100, 0);
@@ -388,6 +391,16 @@ Check(Projectile.Spawns == projectiles, "The guard does not replay a skipped pul
 for (int frame = 0; frame < 44; frame++) guard.PostAI();
 Check(Projectile.Spawns == projectiles + 1 && guard.NPC.localAI[1] == 90, "The next scheduled visible guard pulse fires.");
 Main.player[0].dead=false;Main.player[0].Center=new(30,0);guard.NPC.localAI[1]=100;Main.player[0].velocity=new(0,0);guard.PostAI();Check(guard.NPC.localAI[1]==0&&guard.NPC.defense==54&&Main.player[0].velocity.X==2,"Close contact ends push in server simulation");
+Check(HeavenTabletGuardPush.Sent.Single().Target == Main.player[0] && HeavenTabletGuardPush.Sent.Single().Impulse.X == 2,
+    "Guard sends the same displacement impulse to the targeted player only.");
+guard.PostAI();
+Check(HeavenTabletGuardPush.Sent.Count == 1, "Finished push does not send another impulse on the next tick.");
+Main.netMode = 0;
+guard.NPC.localAI[1] = 100;
+Main.player[0].Center = new(-30, 0);
+guard.PostAI();
+Check(Main.player[0].velocity.X == 0 && HeavenTabletGuardPush.Sent.Count == 1,
+    "Single player keeps the normal push in either direction without emitting packets.");
 using(var stream=new MemoryStream()){guard.NPC.localAI[1]=180;guard.NPC.defense=82;guard.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;var replica=new HeavenTabletGuard();replica.ReceiveExtraAI(new BinaryReader(stream));int before=Projectile.Spawns;replica.PostAI();Check(replica.NPC.localAI[1]==180&&replica.NPC.defense==82&&Projectile.Spawns==before,"Client receives defense and cannot independently execute push");}
 Console.WriteLine($"Enemy assertions total: {checks}.");
 
