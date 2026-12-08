@@ -342,6 +342,27 @@ public partial class SummonAuditSystem
         return player;
     }
 
+    private static Player ReloadEarnedCultivationFiles(Action<bool, string> check, XianXiaPlayer completed, string realm)
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia", realm + "Character");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, realm + "-" + Guid.NewGuid().ToString("N") + ".plr");
+        WriteCultivationPlayerFiles(completed.Player, path);
+        var file = Player.LoadPlayer(path, false);
+        check(file?.Player != null && file.customDataFail == null && new FileInfo(path).Length > 0
+            && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
+            $"native {realm} character saves and reloads both files: {Path.GetFileName(path)}");
+        Player player = file.Player;
+        player.whoAmI = completed.Player.whoAmI;
+        player.active = true;
+        player.selectedItem = 0;
+        player.Center = completed.Player.Center;
+        check(completed.Player.inventory.Select(item => (item.type, item.stack, item.prefix))
+            .SequenceEqual(player.inventory.Select(item => (item.type, item.stack, item.prefix))),
+            $"native {realm} file reload preserves actual inventory slots and counts");
+        return player;
+    }
+
     private static void AuditGoldenCoreReconnect(Action<bool, string> check, XianXiaPlayer completed)
     {
         const string swordSoul = "formless_sword_soul";
@@ -350,27 +371,12 @@ public partial class SummonAuditSystem
         var world = ModContent.GetInstance<DownedBossSystem>();
         var worldData = new TagCompound();
         world.SaveWorldData(worldData);
-        string directory = Path.Combine(Main.SavePath, "XianXia", "GoldenCoreCharacter");
-        Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, "GoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
-        WriteCultivationPlayerFiles(completed.Player, path);
-        var file = Player.LoadPlayer(path, false);
-        check(file?.Player != null && file.customDataFail == null && new FileInfo(path).Length > 0
-            && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
-            $"native Golden Core character saves and reloads both files: {Path.GetFileName(path)}");
-        Player player = file.Player;
-        player.whoAmI = completed.Player.whoAmI;
-        player.active = true;
-        player.selectedItem = 0;
-        player.Center = completed.Player.Center;
+        Player player = ReloadEarnedCultivationFiles(check, completed, "GoldenCore");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
             && state.TribulationSession == 0 && !state.CanRetryTribulation(),
             "native Golden Core reload preserves both earned completions and their spirit capacity");
-        check(completed.Player.inventory.Select(item => (item.type, item.stack, item.prefix))
-            .SequenceEqual(player.inventory.Select(item => (item.type, item.stack, item.prefix))),
-            "native Golden Core file reload preserves actual inventory slots and the remaining crystal quantity");
         try
         {
             Main.player[player.whoAmI] = player;

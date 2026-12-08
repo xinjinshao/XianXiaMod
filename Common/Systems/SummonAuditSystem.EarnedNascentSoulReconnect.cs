@@ -10,6 +10,7 @@ using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
@@ -20,12 +21,15 @@ public partial class SummonAuditSystem
     private static void AuditEarnedNascentSoulReconnect(Action<bool, string> check, XianXiaPlayer completed)
     {
         const string guardian = "heaven_tablet_guardian";
-        Player player = ReloadCultivationAuditPlayer(completed);
+        Player player = ReloadEarnedCultivationFiles(check, completed, "NascentSoul");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
             && state.TribulationSession == 0 && !state.CanRetryTribulation(),
-            "native earned Nascent Soul completion and capacity survive compressed character reload");
+            "native earned Nascent Soul completion and capacity survive reloading character files");
+        int spentScroll = ModContent.ItemType<OldHeavenDaoScroll>();
+        check(player.inventory.All(item => item.IsAir || item.type != spentScroll),
+            "native Nascent Soul file reload does not restore the consumed commission scroll");
 
         int x = Main.spawnTileX + 4, y = Main.spawnTileY + 4;
         const int width = 16, height = 10;
