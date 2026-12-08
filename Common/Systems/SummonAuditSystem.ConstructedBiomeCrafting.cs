@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -187,12 +188,25 @@ public partial class SummonAuditSystem
             for (int offset = 0; offset < threshold; offset++)
             {
                 // Place the supplied blocks first so the last block must come from the actual crafted batch.
-                Item source = actor.inventory[2].type == block && !actor.inventory[2].IsAir
-                    ? actor.inventory[2] : actor.inventory[0];
+                int sourceSlot = actor.inventory[2].type == block && !actor.inventory[2].IsAir ? 2 : 0;
+                Item source = actor.inventory[sourceSlot];
                 int column = x + offset % width, row = y - offset / width;
-                if (source.type != block || source.IsAir || !WorldGen.PlaceTile(column, row, source.createTile, mute: true))
+                if (source.type != block || source.IsAir)
                     throw new InvalidOperationException($"Could not build {biome.Name} from inventory at block {offset + 1}.");
-                if (--source.stack == 0) source.TurnToAir();
+                if (offset == threshold - 1)
+                {
+                    int tileType = source.createTile, before = Count();
+                    UseCraftedArenaBlock(actor, sourceSlot, column, row);
+                    check(sourceSlot == 0 && Main.tile[column, row].HasTile && Main.tile[column, row].TileType == tileType
+                        && Count() == before - 1,
+                        $"native item use places the final crafted {biome.Name} block and consumes exactly one");
+                }
+                else
+                {
+                    if (!WorldGen.PlaceTile(column, row, source.createTile, mute: true))
+                        throw new InvalidOperationException($"Could not prepare {biome.Name} at block {offset + 1}.");
+                    if (--source.stack == 0) source.TurnToAir();
+                }
                 if (offset < threshold - 2) continue;
                 scan.ResetScan();
                 loader.UpdateBiomes(actor);
@@ -226,6 +240,37 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             loader.UpdateBiomes(actor);
             Main.netMode = mode;
+        }
+    }
+
+    private static void UseCraftedArenaBlock(Player actor, int slot, int x, int y)
+    {
+        using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",
+            BindingFlags.Instance | BindingFlags.NonPublic)!, (Action<Action<Player, Item>, Player, Item>)((_, _, _) => { }));
+        var context = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.playerInventory, Main.screenPosition, Main.mouseX, Main.mouseY);
+        var target = (Player.tileTargetX, Player.tileTargetY);
+        var actorInput = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Main.gameMenu = Main.playerInventory = false;
+            Vector2 mouse = new(x * 16 + 8, y * 16 + 8);
+            actor.Center = mouse - new Vector2(0, 40);
+            Main.screenPosition = actor.Center - new Vector2(400, 300);
+            Main.mouseX = (int)(mouse.X - Main.screenPosition.X);
+            Main.mouseY = (int)(mouse.Y - Main.screenPosition.Y);
+            (Player.tileTargetX, Player.tileTargetY) = (x, y);
+            actor.selectedItem = slot;
+            actor.itemAnimation = actor.itemTime = 0;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            actor.ItemCheck();
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.playerInventory, Main.screenPosition, Main.mouseX, Main.mouseY) = context;
+            (Player.tileTargetX, Player.tileTargetY) = target;
+            (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = actorInput;
         }
     }
 }
