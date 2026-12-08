@@ -5,6 +5,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.IO;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -14,6 +15,24 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    public override void Load()
+    {
+        if (Main.dedServ && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SCOPE") == "tide-world")
+            On_WorldFile.SetOngoingToTemps += AuditAfterWorldClockLoad;
+    }
+
+    public override void Unload()
+    {
+        if (Main.dedServ && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SCOPE") == "tide-world")
+            On_WorldFile.SetOngoingToTemps -= AuditAfterWorldClockLoad;
+    }
+
+    private void AuditAfterWorldClockLoad(On_WorldFile.orig_SetOngoingToTemps original)
+    {
+        original();
+        RunOnce();
+    }
+
     private static void AuditSpiritTidePackets(Action<bool,string> check)
     {
         int slot = Enumerable.Range(0,Main.maxNPCs).First(i => !Main.npc[i].active);
@@ -150,6 +169,8 @@ public partial class SummonAuditSystem
                 Main.dayTime = day;
                 Main.time = clock;
                 system.LoadWorldData(new TagCompound { ["spiritTideActive"] = !day, ["spiritTideWave"] = wave, ["spiritTideKills"] = kills });
+                if (wave == 2 && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_TIDE_ARCHIVE") == "1")
+                    SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TideWorld"), "MidnightTide");
                 byte[][] packets = [Capture(0), Capture(1)];
                 for (int peer = 0; peer < packets.Length; peer++)
                 {
@@ -190,5 +211,23 @@ public partial class SummonAuditSystem
                 LanguageManager.Instance.SetLanguage(cultureBefore);
             }
         }
+    }
+
+    private static void AuditReloadedSpiritTideWorld(Action<bool, string> check)
+    {
+        var system = ModContent.GetInstance<SpiritTideSystem>();
+        check(!Main.dayTime && Main.time == Main.nightLength / 2,
+            $"fresh server restores the Spirit Tide world clock at midpoint, day={Main.dayTime}, time={Main.time}");
+        check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
+            "fresh server restores the active second wave and its five kills");
+        string clock = Language.GetTextValue("Mods.XianXia.SpiritTide.TimeUntilDawn", 4, 30);
+        check(system.HudText() == SpiritTideSystem.ProgressText() + "\n" + clock
+            && SpiritTideSystem.GetGuidance().Contains(clock, StringComparison.Ordinal),
+            "fresh server HUD and ledger derive remaining time from the restored clock");
+        Main.dayTime = true;
+        Main.time = 0;
+        system.PostUpdateWorld();
+        check(!SpiritTideSystem.Active && SpiritTideSystem.Wave == 0 && SpiritTideSystem.Kills == 0 && system.HudText() == null,
+            "first dawn update after reload clears the unfinished event and countdown");
     }
 }

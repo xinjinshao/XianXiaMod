@@ -312,9 +312,10 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
-                                           "gold-chest", "route-world", "town-world"), default="full")
+                                           "gold-chest", "route-world", "town-world", "tide-world"), default="full")
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--save-town-archives", action="store_true")
+    parser.add_argument("--save-tide-archive", action="store_true")
     parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
     parser.add_argument("--expect-resident", choices=TOWN_RESIDENTS)
     parser.add_argument("--route-character", action="append", type=Path, default=[],
@@ -324,6 +325,10 @@ def main():
         parser.error("--save-route-archives requires --scope full and --vanilla-world")
     if args.save_town_archives and (args.scope != "full" or not args.vanilla_world):
         parser.error("--save-town-archives requires --scope full and --vanilla-world")
+    if args.save_tide_archive and (args.scope != "full" or not args.vanilla_world):
+        parser.error("--save-tide-archive requires --scope full and --vanilla-world")
+    if args.scope == "tide-world" and not args.world:
+        parser.error("--scope tide-world requires --world")
     if (args.scope == "route-world") != bool(args.expect_route) or (args.expect_route and not args.world):
         parser.error("--scope route-world requires --world and --expect-route")
     if (args.scope == "town-world") != bool(args.expect_resident) or (args.expect_resident and not args.world):
@@ -424,6 +429,7 @@ def main():
     environment["XIANXIA_AUDIT_ROUTE_ARCHIVES"] = "1" if args.save_route_archives else "0"
     environment["XIANXIA_AUDIT_TOWN_ARCHIVES"] = "1" if args.save_town_archives else "0"
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
+    environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
     environment["XIANXIA_AUDIT_ROUTE_CHARACTERS"] = "1" if args.route_character else "0"
     report = save / "XianXia" / "summon-audit.json"
@@ -449,6 +455,8 @@ def main():
                 validate_world_archive_pairs(report.parent / "RouteWorlds", ENDGAME_ROUTES)
             if args.save_town_archives:
                 validate_world_archive_pairs(report.parent / "TownWorlds", TOWN_RESIDENTS)
+            if args.save_tide_archive:
+                validate_world_archive_pairs(report.parent / "TideWorld", ("MidnightTide",))
             if expected_difficulty is not None:
                 validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.

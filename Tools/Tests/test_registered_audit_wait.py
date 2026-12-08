@@ -462,6 +462,19 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Missing world archive pair for ArchiveScrollSpirit"):
             runner.validate_world_archive_pairs(self.root, runner.TOWN_RESIDENTS)
 
+    def test_tide_world_requires_a_paired_world_and_full_scope_to_export(self):
+        script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
+        base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
+        for options, message in (
+            (["--vanilla-world", "unused.wld", "--scope", "tide-world"], "--scope tide-world requires --world"),
+            (["--world", "unused.wld", "--scope", "tide-world", "--save-tide-archive"],
+             "--save-tide-archive requires --scope full and --vanilla-world"),
+        ):
+            with self.subTest(options=options):
+                result = subprocess.run(base + options, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn(message, result.stderr)
+
     def test_all_scopes_validate_the_loaded_calamity_environment(self):
         for scope in ("full", "class-paths", "calamity-recipes"):
             report = {**self.valid, "scope": scope}
