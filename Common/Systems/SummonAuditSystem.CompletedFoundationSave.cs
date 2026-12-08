@@ -185,6 +185,35 @@ public partial class SummonAuditSystem
             check(currentFormat.GetInt("saveVersion") == 3 && currentFormat.GetInt("tribulationTimer") == (finished ? 0 : 120)
                 && !currentFormat.ContainsKey("tribulationSession"),
                 "native migrated character saves the current format without persisting a runtime trial identifier");
+            if (!finished)
+                AuditLegacyFoundationResume(check, original.Player, snapshot);
+        }
+    }
+
+    private static void AuditLegacyFoundationResume(Action<bool, string> check, Player original, CultivationSnapshot saved)
+    {
+        int owner = original.whoAmI;
+        Player previous = Main.player[owner];
+        var random = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1542);
+            var actor = new Player { whoAmI = owner, active = true, statLife = 100 };
+            actor.Center = original.Center;
+            Main.player[owner] = actor;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            check(state.TryInitializeNetwork(saved) && state.CaptureSnapshot() == saved && state.TribulationSession > 0,
+                "native server accepts the unfinished old disk snapshot and allocates a new trial identity");
+            AuditFullMinorTrial(check, state, CultivationStage.Foundation, resumedTicks: saved.Timer);
+            var completed = state.CaptureSnapshot();
+            check(!state.TryInitializeNetwork(saved) && state.CaptureSnapshot() == completed
+                && state.TribulationSession == 0 && !state.CanRetryTribulation(),
+                "native repeated old character import cannot restart the completed migrated trial");
+        }
+        finally
+        {
+            Main.player[owner] = previous;
+            Main.rand = random;
         }
     }
 

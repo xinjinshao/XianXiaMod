@@ -15,7 +15,8 @@ public partial class SummonAuditSystem
         AuditCompletedFoundationSave(check, state);
     }
 
-    private static void AuditFullMinorTrial(Action<bool, string> check, XianXiaPlayer state, CultivationStage stage)
+    private static void AuditFullMinorTrial(Action<bool, string> check, XianXiaPlayer state, CultivationStage stage,
+        int? resumedTicks = null)
     {
         var update = typeof(XianXiaPlayer).GetMethod("UpdateTribulation", BindingFlags.Instance | BindingFlags.NonPublic)!;
         int[] freeSlots = Enumerable.Range(0, Main.maxProjectiles).Where(i => !Main.projectile[i].active).ToArray();
@@ -31,9 +32,9 @@ public partial class SummonAuditSystem
             && shot.ModProjectile is TribulationLightningProjectile).ToArray();
         try
         {
-            check(session > 0 && duration == 60 * (18 + intensity * 4)
+            check(session > 0 && duration == (resumedTicks ?? 60 * (18 + intensity * 4))
                 && state.tribulationStage == (int)stage && state.tribulationKind == XianXiaPlayer.TribulationKind.Minor,
-                $"native {stage} breakthrough starts one full-length authority minor trial");
+                $"native {stage} authority minor trial starts with the expected remaining duration: {duration}");
             Projectile finalWarning = null;
             for (int tick = 1; tick < duration; tick++)
             {
