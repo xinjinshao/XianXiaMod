@@ -378,6 +378,8 @@ public class SectLedger : ModItem
                 readiness = !nearby && CarriedCount(player, rewardStationItem, 1) > 0
                     ? "\n" + Guidance("PlaceCarriedRewardAltar").Format(rewardName, rewardStationName)
                     : CraftingStationGuidance(nearby, rewardName, rewardStationName);
+                if (!nearby && CarriedCount(player, rewardStationItem, 1) == 0)
+                    readiness += RouteAltarRecipeGuidance(player, rewardStationItem, rewardStationName);
             }
             var bossSources = ModContent.GetInstance<BossRewardSources>();
             var enemySources = ModContent.GetInstance<MaterialDropSources>();
@@ -412,10 +414,15 @@ public class SectLedger : ModItem
         if (player != null && CarriedCount(player, altar, 1) > 0)
             return guidance + "\n" + Guidance("PlaceCarriedRouteAltar").Format(altarName);
 
+        return guidance + RouteAltarRecipeGuidance(player, altar, altarName);
+    }
+
+    private static string RouteAltarRecipeGuidance(Player player, int altar, string altarName)
+    {
         int furnace = ModContent.ItemType<HeavenFireFurnace>();
         int furnaceTile = ModContent.TileType<HeavenFireFurnaceTile>();
         string furnaceName = Lang.GetItemNameValue(furnace);
-        guidance += FormatRecipe(altar, out _, stationOverride: (furnaceTile, furnaceName));
+        string guidance = FormatRecipe(altar, out _, stationOverride: (furnaceTile, furnaceName));
         if (player != null && player.adjTile[furnaceTile])
             return guidance;
         if (player != null && CarriedCount(player, furnace, 1) > 0)

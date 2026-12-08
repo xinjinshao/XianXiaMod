@@ -669,6 +669,9 @@ public partial class SummonAuditSystem
                 string needAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation", rewardName, altarName);
                 string atAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsAtStation", rewardName, altarName);
                 string placeAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.PlaceCarriedRewardAltar", rewardName, altarName);
+                string[] altarPlan = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None)
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries);
+                string altarRecipeHint = altarPlan[1], furnaceRecipeHint = altarPlan[2];
                 Item oldAltarSlot = actor.inventory[slot];
                 try
                 {
@@ -680,15 +683,23 @@ public partial class SummonAuditSystem
                         actor.inventory[materialSlots[ingredient]] = rewardRecipe.requiredItem[ingredient].Clone();
                     actor.adjTile[altarTile] = false;
                     string carryingAltar = SectLedger.RouteGuidance(route, actor);
-                    check(carryingAltar.Contains(placeAltar) && !carryingAltar.Contains(needAltar) && actor.inventory[slot].stack == 1,
+                    check(carryingAltar.Contains(placeAltar) && !carryingAltar.Contains(needAltar)
+                        && !carryingAltar.Contains(altarRecipeHint) && actor.inventory[slot].stack == 1,
                         "native funded route reward directs the player to place the carried altar without consuming it");
                     actor.inventory[slot] = oldAltarSlot;
-                    check(SectLedger.RouteGuidance(route, actor).Contains(needAltar),
-                        "native funded route reward directs the player to the Dao Severing Altar");
+                    string altarPreparation = SectLedger.RouteGuidance(route, actor);
+                    check(altarPreparation.Contains(needAltar) && altarPreparation.Contains(altarRecipeHint)
+                        && !routeGuide.Contains(altarRecipeHint),
+                        "native funded route reward shows the altar recipe only when altar preparation is needed");
+                    actor.inventory[slot] = new Item(ModContent.ItemType<HeavenFireFurnace>());
+                    string carriedFurnace = SectLedger.RouteGuidance(route, actor);
+                    check(carriedFurnace.Contains(altarRecipeHint) && !carriedFurnace.Contains(furnaceRecipeHint),
+                        "native carried furnace replaces the furnace crafting recipe in altar preparation");
                     actor.inventory[slot] = new Item(ModContent.ItemType<DaoSeveringAltar>());
                     actor.adjTile[altarTile] = true;
                     string readyAtAltar = SectLedger.RouteGuidance(route, actor);
                     check(readyAtAltar.Contains(atAltar) && !readyAtAltar.Contains(placeAltar)
+                        && !readyAtAltar.Contains(altarRecipeHint)
                         && sourceLines.All(line => !readyAtAltar.Contains(line, StringComparison.Ordinal))
                         && actor.inventory[materialSlots[0]].stack == rewardRecipe.requiredItem[0].stack,
                         "native funded route reward confirms the nearby altar without consuming materials");
