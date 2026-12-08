@@ -205,7 +205,7 @@ public abstract class CultivationTownNPC : ModNPC
             CommissionRewards.Spawn(player, NPC, type, stack);
         }
 
-        CommissionText(textKey, reputation, DownedBossSystem.SectReputation);
+        CommissionText(textKey, reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(rewards));
         return true;
     }
 }

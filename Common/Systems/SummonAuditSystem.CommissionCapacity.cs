@@ -63,6 +63,14 @@ public partial class SummonAuditSystem
                 }
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
+                if (capacity == 2 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length == 0)
+                {
+                    string rewards = $"{Lang.GetItemNameValue(first)} ×{q.Stack1}, {Lang.GetItemNameValue(second)} ×{q.Stack2}";
+                    string expected = Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{q.Npc}.Claimed",
+                        q.Reputation, reputation + q.Reputation, rewards);
+                    check(response.ToString() == expected && expected.Contains(rewards),
+                        $"native {q.Npc} initial commission receipt lists the rewards that were actually delivered");
+                }
                 check(DownedBossSystem.ClaimedCommissions.Contains(q.Item2)==ready&&DownedBossSystem.SectReputation==reputation+(ready?q.Item4:0),"native commission claim and reputation commit only when every reward has reusable capacity");
                 check(Count(actor,first)==(ready?q.Item6:0)&&Count(actor,second)==(ready?q.Item8:0),"native actual commission rewards are exact across inventory and world drops without partial delivery");
                 check(Main.item.Take(Main.maxItems).Count(i=>i.active&&i.type==ItemID.DirtBlock)==Main.maxItems-free,"native commission claim never replaces existing world drops under capacity pressure");

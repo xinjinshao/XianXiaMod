@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -38,15 +37,11 @@ public static class FollowupCommissions
 
     private const string Feedback = "Mods.XianXia.FollowupCommissions.Feedback.";
 
-    private static NetworkText RewardList(Entry entry) => entry.Rewards.Select(reward =>
-        NetworkText.FromKey(Feedback + "RewardStack", NetworkText.FromKey(Lang.GetItemName(reward.Type).Key), reward.Stack))
-        .Aggregate((list, reward) => NetworkText.FromKey(Feedback + "RewardList", list, reward));
-
     private static NetworkText Locked(string key, Entry entry, NetworkText reason) => NetworkText.FromKey(
-        Feedback + "Blocked", NetworkText.FromKey(key + "Locked", RewardList(entry), entry.Reputation), reason);
+        Feedback + "Blocked", NetworkText.FromKey(key + "Locked", CommissionRewards.Describe(entry.Rewards), entry.Reputation), reason);
 
     private static string Ready(string key, Entry entry) =>
-        NetworkText.FromKey(key + "Ready", RewardList(entry), entry.Reputation).ToString();
+        NetworkText.FromKey(key + "Ready", CommissionRewards.Describe(entry.Rewards), entry.Reputation).ToString();
 
     public static string LedgerGuidance(Player player)
     {
@@ -97,7 +92,7 @@ public static class FollowupCommissions
         }
         if (!DownedBossSystem.TryClaimCommission(entry.Id, entry.Reputation)) return false;
         foreach (var reward in entry.Rewards) CommissionRewards.Spawn(player, npc, reward.Type, reward.Stack);
-        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation, RewardList(entry));
+        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(entry.Rewards));
         return true;
     }
 }

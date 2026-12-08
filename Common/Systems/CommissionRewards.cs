@@ -1,11 +1,21 @@
 using System;
+using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 
 namespace XianXia.Common.Systems;
 
 public static class CommissionRewards
 {
+    internal static NetworkText Describe((int Type, int Stack)[] rewards)
+    {
+        const string prefix = "Mods.XianXia.FollowupCommissions.Feedback.";
+        return rewards.Select(reward => NetworkText.FromKey(prefix + "RewardStack",
+            NetworkText.FromKey(Lang.GetItemName(reward.Type).Key), reward.Stack))
+            .Aggregate((list, reward) => NetworkText.FromKey(prefix + "RewardList", list, reward));
+    }
+
     // QuickSpawnItem needs an allocatable world slot for each reward stack, even with inventory space.
     public static bool HasCapacity(int stacks) => stacks >= 0 && MissingSlots(stacks) == 0;
 
