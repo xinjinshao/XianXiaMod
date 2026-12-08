@@ -13,6 +13,14 @@ public partial class SummonAuditSystem
 {
     private static void AuditGreenwoodGardens(Action<bool,string> check)
     {
+        var source = new Rectangle(800, 400, 68, 32);
+        var shallow = GreenwoodGardenSystem.ShallowFallbackBounds(source);
+        check(shallow.Left == 600 && shallow.Right == source.Right + 200
+            && shallow.Top == 260 && shallow.Bottom - GreenwoodGardenSystem.Height < source.Top - 20,
+            "native garden fallback searches shallower distinct origins with the same horizontal reach");
+        check(GreenwoodGardenSystem.ShallowFallbackBounds(new Rectangle(800, 80, 68, 32)) == Rectangle.Empty
+            && GreenwoodGardenSystem.ShallowFallbackBounds(new Rectangle(800, 110, 68, 32)).Top == 60,
+            "native garden fallback is bounded by the sky border");
         var area = new Rectangle(Main.maxTilesX / 2 + 280,30,GreenwoodGardenSystem.Width,GreenwoodGardenSystem.Height);
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>(); bool dry = true;
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {

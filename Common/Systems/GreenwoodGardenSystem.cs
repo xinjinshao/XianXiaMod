@@ -13,6 +13,7 @@ namespace XianXia.Common.Systems;
 public class GreenwoodGardenSystem : ModSystem
 {
     internal const int Width = 31, Height = 13, SoilDepth = 4, CoastBuffer = 360;
+    private const int MinimumSearchY = 60, ShallowSearchHeight = 120;
     internal static readonly int[] CropOffsets = { 3, 7, 11, 19, 23, 27 };
     internal readonly List<Rectangle> Gardens = new();
     // A broken five-column roof and non-solid posts leave both approaches and crops open.
@@ -93,12 +94,28 @@ public class GreenwoodGardenSystem : ModSystem
                 && !TryBuildIn(inner, requireExterior: false))
                 TryBuildIn(outer, requireExterior: false, alreadySearched: inner);
         }
+        // If all local sites were rejected, look above the existing domains for one exposed dry clearing.
+        if (Gardens.Count == 0)
+        {
+            foreach (Rectangle source in regions)
+                if (TryBuildIn(ShallowFallbackBounds(source), requireExterior: true))
+                    break;
+        }
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
+    }
+
+    internal static Rectangle ShallowFallbackBounds(Rectangle source)
+    {
+        int localTop = source.Top - 20;
+        int top = System.Math.Max(MinimumSearchY, localTop - ShallowSearchHeight);
+        if (top >= localTop)
+            return Rectangle.Empty;
+        return new Rectangle(source.X - 200, top, source.Width + 400, localTop - top + Height - 1);
     }
 
     private bool TryBuildIn(Rectangle search, bool requireExterior, Rectangle? alreadySearched = null)
     {
-        var bounds = new Rectangle(CoastBuffer, 60, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
+        var bounds = new Rectangle(CoastBuffer, MinimumSearchY, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
         Rectangle region = Rectangle.Intersect(search, bounds);
         for (int y = region.Top; y <= region.Bottom - Height; y += 3)
         for (int x = region.Left; x <= region.Right - Width; x += 3)
