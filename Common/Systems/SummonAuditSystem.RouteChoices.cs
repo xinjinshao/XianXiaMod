@@ -7,6 +7,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Tiles.BossDecorations;
 
@@ -504,8 +505,14 @@ public partial class SummonAuditSystem
                                 }
                             }
                             if (route == 0 && npc.Name == "FallenHeavenMessenger")
+                            {
                                 check(chat.StartsWith(Language.GetTextValue(prefix + "CoreDefeated"), StringComparison.Ordinal),
                                     "native messenger restores route-selection guidance in the world with no choice");
+                                string reason = viewer == 0 ? "NeedRealm" : "NeedAltar";
+                                check(chat.EndsWith("\n" + Language.GetTextValue("Mods.XianXia.Routes." + reason), StringComparison.Ordinal)
+                                    && chat.EndsWith(SectLedger.RouteReadiness(Main.LocalPlayer), StringComparison.Ordinal),
+                                    $"native messenger gives the current visitor's own route blocker: {language}/{viewer}");
+                            }
                         }
                         check(state.CaptureSnapshot() == snapshot && DownedBossSystem.SectReputation == reputation
                             && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.ClaimedCommissions.Count == 0,
