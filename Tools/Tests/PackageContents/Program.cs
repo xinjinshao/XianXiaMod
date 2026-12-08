@@ -62,6 +62,32 @@ foreach (string document in new[] { "INSTALL_AND_UPGRADE.md", "CHANGELOG.md" })
     Check(descriptionText.Split('\n').Any(line => line.Trim() == link),
         "Packaged description must link to " + document);
 }
+
+using var compiledMod = new MemoryStream((byte[])getBytes.Invoke(file, new object[] { "XianXia.dll" }));
+var modAssembly = AssemblyLoadContext.Default.LoadFromStream(compiledMod);
+var contentTypes = modAssembly.GetTypes().Where(type => !type.IsAbstract).ToArray();
+int CountContent(string contentNamespace, Type parent) =>
+    contentTypes.Count(type => type.Namespace == contentNamespace && parent.IsAssignableFrom(type));
+int CountEnumValues(string name) => Enum.GetNames(modAssembly.GetType(name, throwOnError: true))
+    .Count(value => value != "None");
+var npcType = engine.GetType("Terraria.ModLoader.ModNPC", throwOnError: true);
+// Encounter seals and locks live with hostile NPC content but are counted as boss mechanics.
+int ordinaryEnemies = contentTypes.Count(type => type.Namespace == "XianXia.Content.NPCs.Enemies"
+    && npcType.IsAssignableFrom(type) && type.Name is not ("CoreArchiveLockNPC" or "HeavenTabletSealNPC"));
+var bossBagType = modAssembly.GetType("XianXia.Common.Items.CultivationBossBag", throwOnError: true);
+foreach (var (label, count) in new[]
+{
+    ("cultivation realms", CountEnumValues("XianXia.Common.Players.CultivationStage")),
+    ("tribulation types", CountEnumValues("XianXia.Common.Players.XianXiaPlayer+TribulationKind")),
+    ("bosses", CountContent("XianXia.Content.Items.TreasureBags", bossBagType)),
+    ("ordinary enemies", ordinaryEnemies),
+    ("biomes", CountContent("XianXia.Content.Biomes", engine.GetType("Terraria.ModLoader.ModBiome", throwOnError: true))),
+    ("friendly NPCs", CountContent("XianXia.Content.NPCs.Town", npcType)),
+    ("crafting stations", CountContent("XianXia.Content.Tiles.Stations", engine.GetType("Terraria.ModLoader.ModTile", throwOnError: true)))
+})
+    Check(System.Text.RegularExpressions.Regex.IsMatch(descriptionText, $@"\b{count} {label}\b"),
+        $"Packaged description should list {count} {label}.");
+
 int resources = 0;
 foreach (string folder in new[] { "Common", "Content", "Localization" }) {
     foreach (string path in Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories)) {
