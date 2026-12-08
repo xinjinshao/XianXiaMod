@@ -11,6 +11,7 @@
         "RewardDelivered": "保留的灵潮夜奖励已掉落在世界地块（{0}，{1}）。",
         "RewardDeliveredAtSpawn": "保留的灵潮夜奖励已掉落在世界出生点附近的地块（{0}，{1}）。",
         "Progress": "灵潮夜 第{0}/3波：{1}/{2}",
+        "TimeUntilDawn": "距黎明还有 {0} 小时 {1:00} 分钟（世界时间）。",
         "Optional": "可选事件：灵潮夜（非主线必需）",
         "NeedHardmode": "本世界进入困难模式后才可能触发灵潮夜。",
         "ConflictingEvent": "当前的月亮事件或入侵会阻止灵潮夜触发。",

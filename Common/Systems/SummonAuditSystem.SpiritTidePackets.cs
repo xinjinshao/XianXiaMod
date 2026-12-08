@@ -5,6 +5,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Content.NPCs.Enemies;
@@ -25,6 +26,7 @@ public partial class SummonAuditSystem
         try {
             Main.dayTime = false;
             foreach (var boss in bosses) boss.active = false;
+            AuditSpiritTideClock(system, check);
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
             for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>(),moth }) {
                 if (type == moth && wave != 3) continue;
@@ -57,5 +59,39 @@ public partial class SummonAuditSystem
             history.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0); foreach (var field in eventFields) field.Field.SetValue(null,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && SpiritTideSystem.Active == (bool)eventFields.First(f => f.Field.Name.Contains("<Active>")).Value,"native tide packet audit restores event NPC and networking context");
+    }
+
+    private static void AuditSpiritTideClock(SpiritTideSystem system, Action<bool, string> check)
+    {
+        const string key = "Mods.XianXia.SpiritTide.TimeUntilDawn";
+        double timeBefore = Main.time;
+        bool dayBefore = Main.dayTime;
+        var cultureBefore = Language.ActiveCulture;
+        try
+        {
+            system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 2, ["spiritTideKills"] = 5 });
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                Main.dayTime = false;
+                foreach (var (clock, hours, minutes) in new[] { (0d, 9, 0), (Main.nightLength / 2, 4, 30), (Main.nightLength - 1, 0, 1) })
+                {
+                    Main.time = clock;
+                    string expected = Language.GetTextValue(key, hours, minutes);
+                    check(SpiritTideSystem.GetGuidance().Contains(expected, StringComparison.Ordinal)
+                        && !expected.Contains(key, StringComparison.Ordinal) && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
+                        $"native {culture} spirit tide ledger displays {hours}:{minutes:00} until dawn without changing progress");
+                }
+                Main.dayTime = true;
+                check(!SpiritTideSystem.GetGuidance().Contains(Language.GetTextValue(key, 0, 1), StringComparison.Ordinal),
+                    $"native {culture} spirit tide ledger hides the night clock at dawn");
+            }
+        }
+        finally
+        {
+            Main.time = timeBefore;
+            Main.dayTime = dayBefore;
+            LanguageManager.Instance.SetLanguage(cultureBefore);
+        }
     }
 }

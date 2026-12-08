@@ -277,6 +277,27 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Terraria.Localization.Language.Text["Mods.XianXia.CultivationStatus.Realms.Foundation"]=realms.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("CultivationStatus").GetProperty("Realms").GetProperty("Foundation").GetString();
  Main.npc = Array.Empty<NPC>();
  ImportWorld(WorldPacket(false,0,0));string idle=SpiritTideSystem.GetGuidance();
+ bool oldDay = Main.dayTime;
+ double oldTime = Main.time;
+ const string dawnClock = "Mods.XianXia.SpiritTide.TimeUntilDawn";
+ string fullNight = Terraria.Localization.Language.GetTextValue(dawnClock, 9, 0);
+ string lastMinute = Terraria.Localization.Language.GetTextValue(dawnClock, 0, 1);
+ Check(!idle.Contains(fullNight), "Idle tide guidance does not display an active-night clock.");
+ Main.dayTime = false;
+ ImportWorld(WorldPacket(true,2,5));
+ Main.time = 0;
+ Check(SpiritTideSystem.GetGuidance().Contains(fullNight) && fullNight.Contains("9") && fullNight.Contains("00"),
+  "Both languages show the full nine-hour night at the start.");
+ Main.time = Main.nightLength - 1;
+ Main.bloodMoon = true;
+ Check(SpiritTideSystem.GetGuidance().Contains(lastMinute) && lastMinute.Contains("01"),
+  "The final partial minute rounds up while a conflicting event pauses kills.");
+ Main.bloodMoon = false;
+ Main.dayTime = true;
+ Check(!SpiritTideSystem.GetGuidance().Contains(lastMinute), "Daytime guidance hides the previous night clock.");
+ Main.dayTime = oldDay;
+ Main.time = oldTime;
+ ImportWorld(WorldPacket(false,0,0));
  Check(idle.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Optional")),"Idle guide clearly marks the event optional");
  Check(idle.Contains("1/8")&&idle.Contains("12/18/24")&&!idle.Contains("{0}")&&!idle.Contains("Mods.XianXia."),"Real bilingual event guide formats current chance and all wave targets without raw keys");
  string expectedRewards=string.Join(culture=="en-US"?", ":"、",

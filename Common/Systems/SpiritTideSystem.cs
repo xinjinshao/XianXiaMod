@@ -52,6 +52,13 @@ public class SpiritTideSystem : ModSystem
         string status = Active ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
+        if (Active && !Main.dayTime && double.IsFinite(Main.time))
+        {
+            const double clockUnitsPerMinute = 60;
+            double units = Main.nightLength - Math.Clamp(Main.time, 0, Main.nightLength);
+            int minutes = (int)Math.Ceiling(units / clockUnitsPerMinute);
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.TimeUntilDawn", minutes / 60, minutes % 60);
+        }
         if (CanProgress && IsLiving(player) && LocationBlocker(player) is string location)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
