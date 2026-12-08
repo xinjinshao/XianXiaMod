@@ -28,7 +28,7 @@
       "Items": {
         "SpiritTidePearl": {
           "DisplayName": "灵潮残珠",
-          "Tooltip": "灵潮夜三波完成奖励\n魔力上限+20，每次灵气恢复额外+1"
+          "Tooltip": "魔力上限+20，每次灵气恢复额外+1"
         }
       }
     }

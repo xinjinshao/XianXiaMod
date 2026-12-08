@@ -5,6 +5,7 @@
         Scope: "Ordinary enemy sources (other acquisition paths may exist):"
         Source: "{0} · {1} · {2} ({3})"
         SpiritTideEnemySource: "In Hardmode, {0} can also appear on the surface from wave {1} of Spirit Tide Night."
+        SpiritTideCompletionSource: "Completing wave three of Spirit Tide Night awards ×{0}."
         FishingSource: "Fishing source: {0} (contains {1}–{2}). {3}"
         FishingSourceAtBiome: "Fish in water in {4} for {0} (contains {1}–{2}). {3}"
         FishingStoneSource: "Each cultivation fishing crate contains {0}–{1} stones. This world can open {2} of {3} crate types."

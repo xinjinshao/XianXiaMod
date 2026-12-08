@@ -7,6 +7,7 @@ using Terraria.GameContent.ItemDropRules;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
+using XianXia.Content.Items.Accessories;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.NPCs.Enemies;
@@ -50,6 +51,13 @@ public partial class SummonAuditSystem
             int ironShard = ModContent.NPCType<IronShardSpirit>();
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
             var catchBiomes = CultivationFishingRules.CrateSites().ToDictionary(site => site.Crate.Type, site => site.Biome.DisplayName.Value);
+            var tideRewards = new Dictionary<int, int>
+            {
+                [ModContent.ItemType<SpiritTidePearl>()] = 1,
+                [stone] = 20,
+                [ModContent.ItemType<SpiritHerbSeeds>()] = 5,
+                [ModContent.ItemType<QiRecoveryPill>()] = 2
+            };
             foreach (var item in materials) for (int flags = 0; flags < 16; flags++) {
                 Main.hardMode = (flags & 1) != 0; NPC.downedPlantBoss = (flags & 2) != 0;
                 NPC.downedGolemBoss = (flags & 4) != 0; NPC.downedMoonlord = (flags & 8) != 0;
@@ -60,7 +68,8 @@ public partial class SummonAuditSystem
                 bool stoneTooltip = item.type == stone;
                 bool tideSource = item.type == ModContent.ItemType<ArtifactBlankShard>() || item.type == ModContent.ItemType<FurnaceSlagIron>();
                 bool mothSource = item.type == ModContent.ItemType<HerbDew>() || item.type == ModContent.ItemType<CinnabarPowder>();
-                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 3 : fishing.Count) + (tideSource ? 1 : 0) + (mothSource ? 1 : 0)
+                check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 3 : fishing.Count)
+                    + (tideSource ? 1 : 0) + (mothSource ? 1 : 0) + (tideRewards.ContainsKey(item.type) ? 1 : 0)
                     && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 if (tideSource)
@@ -101,6 +110,29 @@ public partial class SummonAuditSystem
                         && line.Contains(crate.OpeningStatusText()) && line.Contains(catchBiomes[crate.Type]) && !line.Contains("{4}"),
                         "native material tooltip displays its registered fishing crate, catch biome, yield and current world opening gate");
                 }
+            }
+            var previousCulture = Language.ActiveCulture;
+            try
+            {
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    foreach (var (type, stack) in tideRewards.Append(new KeyValuePair<int, int>(ModContent.ItemType<SpiritGel>(), 0)))
+                    {
+                        var item = new Item(type);
+                        var lines = new List<TooltipLine>();
+                        item.GetGlobalItem<MaterialSourceHelp>().ModifyTooltips(item, lines);
+                        var completion = lines.Where(line => line.Name == "SpiritTideCompletionSource").ToArray();
+                        string expected = Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideCompletionSource", stack);
+                        check(stack == 0 ? completion.Length == 0 : completion.Length == 1
+                            && completion[0].Text == expected && !expected.StartsWith("Mods.XianXia."),
+                            $"native {item.Name} shows exactly its localized completion quantity when awarded by Spirit Tide");
+                    }
+                }
+            }
+            finally
+            {
+                LanguageManager.Instance.SetLanguage(previousCulture);
             }
             var before = catalog.ForItem(stone).ToArray();
             catalog.OnWorldUnload(); check(catalog.ForItem(stone).SequenceEqual(before),"native source cache rebuilds after world unload without duplicate entries");

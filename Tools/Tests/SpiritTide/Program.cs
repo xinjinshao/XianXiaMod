@@ -7,6 +7,8 @@ using Terraria.Chat;
 using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string message){count++;if(!ok)throw new Exception(message);}
 var system=ModContent.GetInstance<SpiritTideSystem>();
+Check(new[] { 4, 5, 6, 7, 8 }.Select(SpiritTideSystem.CompletionRewardStack).SequenceEqual(new[] { 1, 20, 5, 2, 0 }),
+    "Item source lookup reports exact completion quantities and excludes unrelated items.");
 void Start(){Main.netMode=2;Main.dayTime=true;system.OnWorldLoad();Main.dayTime=false;system.PostUpdateWorld();}
 var originalPlayers = Main.player;
 var loadingPlayer = new Player { State = null };

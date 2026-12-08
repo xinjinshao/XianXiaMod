@@ -5,6 +5,7 @@
         Scope: "普通敌怪来源（不包含全部获得途径）："
         Source: "{0} · {1} · {2}（{3}）"
         SpiritTideEnemySource: "困难模式下，{0}也会从灵潮夜第{1}波起在地表出现。"
+        SpiritTideCompletionSource: "完成灵潮夜第三波可获得此物品 ×{0}。"
         FishingSource: "钓鱼来源：{0}（内含{1}–{2}份）。{3}"
         FishingSourceAtBiome: "在{4}的水中钓鱼可获得{0}（内含{1}–{2}份）。{3}"
         FishingStoneSource: "每种修行钓鱼匣均含{0}–{1}枚灵石，本世界可开启其中{2}/{3}种。"

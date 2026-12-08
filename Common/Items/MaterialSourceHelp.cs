@@ -23,6 +23,10 @@ public class MaterialSourceHelp : GlobalItem
                 tooltips.Add(new TooltipLine(Mod, "SpiritTideEnemySource" + source.NpcType,
                     Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(source.NpcType), wave)));
         }
+        int tideReward = SpiritTideSystem.CompletionRewardStack(item.type);
+        if (tideReward > 0)
+            tooltips.Add(new TooltipLine(Mod, "SpiritTideCompletionSource",
+                Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideCompletionSource", tideReward)));
         if (item.type == ModContent.ItemType<LowGradeSpiritStone>())
         {
             foreach (var (key, text) in catalog.SpiritStoneSourceHints())

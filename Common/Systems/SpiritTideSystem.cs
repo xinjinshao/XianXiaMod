@@ -244,6 +244,13 @@ public class SpiritTideSystem : ModSystem
         (ModContent.ItemType<QiRecoveryPill>(), 2)
     ];
 
+    internal static int CompletionRewardStack(int itemType)
+    {
+        foreach (var reward in CompletionRewards())
+            if (reward.Type == itemType) return reward.Stack;
+        return 0;
+    }
+
     private bool DeliverRewards(IEntitySource source)
     {
         if (pendingReward is not Rectangle position) return false;

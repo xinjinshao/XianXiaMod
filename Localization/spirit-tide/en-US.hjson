@@ -28,7 +28,7 @@
       "Items": {
         "SpiritTidePearl": {
           "DisplayName": "Spirit Tide Pearl",
-          "Tooltip": "Reward for completing three Spirit Tide waves\n+20 maximum mana and +1 energy per regeneration pulse"
+          "Tooltip": "+20 maximum mana and +1 energy per regeneration pulse"
         }
       }
     }
