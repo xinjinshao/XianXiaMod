@@ -54,7 +54,7 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(Main.player[0],0,material,first);
                 check(DownedBossSystem.ChosenRoute==(gate==0?(DownedBossSystem.EndgameRoute)first:DownedBossSystem.EndgameRoute.None)&&Main.player[0].inventory[0].IsAir==(gate==0)&&Main.player[1].inventory[0].type==material,"native first route request only commits and spends when all requirements are met");
                 if (netMode == NetmodeID.Server && stage == (int)CultivationStage.Tribulation && gate == 0 && second == 1)
-                    AuditCommittedRouteWorldSync(check, world, outputs, Main.player[0]);
+                    AuditCommittedRouteWorldSync(check, world, outputs, Main.player[0], new Microsoft.Xna.Framework.Point(x, y));
                 if(gate!=0&&netMode==NetmodeID.Server)check(ReplyIs(0,expected),"native route server refusal uses exact shared preview reason");
                 byte[] afterFirst=Inventory(Main.player[0]);int sent=outputs.Sum(o=>o.Sent.Count);EndgameRouteTransactions.Handle(Main.player[0],0,material,first);
                 check(Inventory(Main.player[0]).SequenceEqual(afterFirst)&&outputs.Sum(o=>o.Sent.Count)==sent,"native repeated first route request cannot repeat spending or output");
@@ -187,7 +187,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditCommittedRouteWorldSync(Action<bool, string> check, DownedBossSystem world,
-        AuditOutputSocket[] outputs, Player requester)
+        AuditOutputSocket[] outputs, Player requester, Microsoft.Xna.Framework.Point altar)
     {
         bool IsWorldData(byte[] packet) => packet.Length > 2 && packet[2] == MessageID.WorldData;
         var broadcasts = outputs.Select(output => output.Sent.Where(IsWorldData).ToArray()).ToArray();
@@ -234,6 +234,7 @@ public partial class SummonAuditSystem
                     check(recipes[i].Conditions.Single().IsMet() == ((int)committed == i + 1),
                         $"native {committed} snapshot gates {recipes[i].createItem.Name} for peer {peer}");
             }
+            AuditRouteCraft(check, committed, altar, receivingPlayer: 2);
         }
         finally
         {

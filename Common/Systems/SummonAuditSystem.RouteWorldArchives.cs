@@ -61,7 +61,7 @@ public partial class SummonAuditSystem
         check(DownedBossSystem.ChosenRoute == expected, $"native world file reload restores {expected}");
         check(DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"), "native world file reload retains the Core defeat");
         Point altar = AuditReloadedRouteAltar(check);
-        AuditReloadedRouteCraft(check, expected, altar);
+        AuditRouteCraft(check, expected, altar);
         if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_CHARACTERS") == "1")
             AuditVisitingRouteCharacters(check, expected);
         var other = expected == DownedBossSystem.EndgameRoute.RebuildHeaven
@@ -100,7 +100,8 @@ public partial class SummonAuditSystem
         return origin;
     }
 
-    private static void AuditReloadedRouteCraft(Action<bool, string> check, DownedBossSystem.EndgameRoute route, Point altar)
+    private static void AuditRouteCraft(Action<bool, string> check, DownedBossSystem.EndgameRoute route, Point altar,
+        int? receivingPlayer = null)
     {
         var rewards = new[]
         {
@@ -113,7 +114,7 @@ public partial class SummonAuditSystem
         Recipe chosen = recipes[route];
         var materials = recipes.Values.SelectMany(recipe => recipe.requiredItem).GroupBy(item => item.type)
             .ToDictionary(group => group.Key, group => group.Max(item => item.stack));
-        var actor = new Player { whoAmI = 0, active = true };
+        var actor = new Player { whoAmI = receivingPlayer ?? 0, active = true };
         int slot = 0;
         foreach (var (type, count) in materials)
             actor.inventory[slot++] = new Item(type, count);
@@ -125,7 +126,7 @@ public partial class SummonAuditSystem
         try
         {
             Main.player[actor.whoAmI] = actor;
-            Main.netMode = NetmodeID.SinglePlayer;
+            Main.netMode = receivingPlayer.HasValue ? NetmodeID.MultiplayerClient : NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
             Main.showItemText = false;
             Main.mouseItem = new Item();
@@ -134,19 +135,20 @@ public partial class SummonAuditSystem
             actor.AdjTiles();
             Recipe.FindRecipes();
             check(!actor.adjTile[altarType] && recipes.Values.All(recipe => !Available(recipe)),
-                "native funded route recipes are unavailable away from the reloaded altar");
+                "native funded route recipes are unavailable away from the altar");
             actor.Center = new Point(altar.X - 2, altar.Y + 1).ToWorldCoordinates();
             actor.AdjTiles();
             Recipe.FindRecipes();
             check(actor.adjTile[altarType] && recipes.Values.All(recipe => Available(recipe) == (recipe == chosen)),
-                $"native reloaded altar only enables the funded {route} recipe");
+                $"native altar only enables the funded {route} recipe");
 
             int result = CraftProgressionAuditItem(check, actor, chosen.createItem.type);
             check(actor.inventory[result].accessory && materials.All(entry =>
                 actor.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack)
                 == entry.Value - chosen.requiredItem.Where(item => item.type == entry.Key).Sum(item => item.stack)),
-                $"native reloaded altar crafts one {route} accessory and spends exactly its registered materials");
-            AuditSavedRouteAccessory(check, actor, result, route);
+                $"native altar crafts one {route} accessory and spends exactly its registered materials");
+            if (!receivingPlayer.HasValue)
+                AuditSavedRouteAccessory(check, actor, result, route);
         }
         finally
         {
