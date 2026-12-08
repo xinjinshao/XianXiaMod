@@ -57,6 +57,8 @@ public partial class SummonAuditSystem
         check(DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"), "native world file reload retains the Core defeat");
         Point altar = AuditReloadedRouteAltar(check);
         AuditReloadedRouteCraft(check, expected, altar);
+        if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_CHARACTERS") == "1")
+            AuditVisitingRouteCharacters(check, expected);
         var other = expected == DownedBossSystem.EndgameRoute.RebuildHeaven
             ? DownedBossSystem.EndgameRoute.SeverHeaven : DownedBossSystem.EndgameRoute.RebuildHeaven;
         check(!DownedBossSystem.TryChooseRoute(other) && DownedBossSystem.ChosenRoute == expected,
@@ -178,5 +180,48 @@ public partial class SummonAuditSystem
         // Neutralize the rolled prefix in a disposable copy to measure the route effect by itself.
         equipped.armor[3] = new Item(accessory.type);
         CheckRouteAccessoryBonuses(check, route, true, unequipped, ReadRouteAccessoryBonuses(equipped));
+    }
+
+    private static void AuditVisitingRouteCharacters(Action<bool, string> check, DownedBossSystem.EndgameRoute worldRoute)
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia", "RouteCharacterInputs");
+        var remaining = new Dictionary<int, DownedBossSystem.EndgameRoute>
+        {
+            [ModContent.ItemType<RebuiltHeavenHeart>()] = DownedBossSystem.EndgameRoute.RebuildHeaven,
+            [ModContent.ItemType<SeveredHeavenEdge>()] = DownedBossSystem.EndgameRoute.SeverHeaven,
+            [ModContent.ItemType<StarAbyssPact>()] = DownedBossSystem.EndgameRoute.AcceptStarAbyss,
+        };
+        var previous = Main.player[0];
+        int local = Main.myPlayer;
+        try
+        {
+            Main.myPlayer = 0;
+            for (int index = 0; index < 3; index++)
+            {
+                var file = Player.LoadPlayer(Path.Combine(directory, index + ".plr"), false);
+                check(file?.Player != null && file.customDataFail == null, $"native visiting character {index} loads from its files");
+                Player actor = file.Player;
+                actor.whoAmI = 0;
+                actor.active = true;
+                Main.player[0] = actor;
+                Item original = actor.armor[3];
+                check(original.accessory && original.stack == 1 && remaining.ContainsKey(original.type),
+                    $"native {worldRoute} visits with a distinct equipped route accessory in character {index}");
+                var itemRoute = remaining[original.type];
+                remaining.Remove(original.type);
+                actor.armor[3] = new Item();
+                var baseline = ReadRouteAccessoryBonuses(actor);
+                actor.armor[3] = new Item(original.type);
+                CheckRouteAccessoryBonuses(check, itemRoute, itemRoute == worldRoute, baseline, ReadRouteAccessoryBonuses(actor));
+                actor.armor[3] = original;
+                check(DownedBossSystem.ChosenRoute == worldRoute && actor.inventory.All(item => item.IsAir || item.type != original.type),
+                    $"native equipped {itemRoute} character retains a single copy when visiting {worldRoute}");
+            }
+        }
+        finally
+        {
+            Main.player[0] = previous;
+            Main.myPlayer = local;
+        }
     }
 }

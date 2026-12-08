@@ -304,11 +304,15 @@ def main():
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest", "gold-chest", "route-world"), default="full")
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
+    parser.add_argument("--route-character", action="append", type=Path, default=[],
+                        help="For route-world, load three equipped .plr/.tplr pairs, one per route")
     args = parser.parse_args()
     if args.save_route_archives and (args.scope != "full" or not args.vanilla_world):
         parser.error("--save-route-archives requires --scope full and --vanilla-world")
     if (args.scope == "route-world") != bool(args.expect_route) or (args.expect_route and not args.world):
         parser.error("--scope route-world requires --world and --expect-route")
+    if args.route_character and (args.scope != "route-world" or len(args.route_character) != len(ENDGAME_ROUTES)):
+        parser.error("--route-character requires --scope route-world and exactly three character files")
     if args.require_foundation_archives and args.scope != "full":
         parser.error("--require-foundation-archives requires --scope full")
     if args.world_size is not None and not args.generate_world:
@@ -367,6 +371,16 @@ def main():
         shutil.copy2(source, world)
     if companion:
         shutil.copy2(companion, world.with_suffix(".twld"))
+    for index, character in enumerate(args.route_character):
+        character = character.resolve(strict=True)
+        pair = (character, character.with_suffix(".tplr"))
+        if character.suffix.lower() != ".plr" or any(not path.is_file() or path.stat().st_size == 0 for path in pair):
+            parser.error("--route-character requires a nonempty .plr and its .tplr companion")
+        directory = save / "XianXia" / "RouteCharacterInputs"
+        directory.mkdir(parents=True, exist_ok=True)
+        for path in pair:
+            original_hashes[path] = hashlib.sha256(path.read_bytes()).hexdigest()
+            shutil.copy2(path, directory / f"{index}{path.suffix.lower()}")
     shutil.copy2(package, mods / "XianXia.tmod")
     for name, dependency in dependencies.items():
         shutil.copy2(dependency, mods / (name + ".tmod"))
@@ -392,6 +406,7 @@ def main():
     environment["XIANXIA_AUDIT_RELOADED_WORLD"] = "0"
     environment["XIANXIA_AUDIT_ROUTE_ARCHIVES"] = "1" if args.save_route_archives else "0"
     environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
+    environment["XIANXIA_AUDIT_ROUTE_CHARACTERS"] = "1" if args.route_character else "0"
     report = save / "XianXia" / "summon-audit.json"
     world_report = report.parent / "generated-world-audit.json" if args.generate_world else None
     print(f"Isolated summon run: {root}", flush=True)

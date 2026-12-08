@@ -109,6 +109,14 @@ jobs:
               python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --world $archive --scope route-world --expect-route $route --timeout 420
               if ($LASTEXITCODE -ne 0) { throw "Endgame route archive failed to reload: $route" }
             }
+            $characters = @(Get-ChildItem -File -Path '.tml-test/summons-*/save/XianXia/RouteRewardEquippedCharacter/*.plr')
+            if ($characters.Count -ne 3) { throw 'Expected three equipped endgame character archives' }
+            $characterArgs = foreach ($character in $characters) { '--route-character'; $character.FullName }
+            foreach ($route in @('RebuildHeaven', 'SeverHeaven', 'AcceptStarAbyss')) {
+              $archive = Join-Path $archives[0].FullName "$route.wld"
+              python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --world $archive --scope route-world --expect-route $route @characterArgs --timeout 420
+              if ($LASTEXITCODE -ne 0) { throw "Equipped characters failed to load in route world: $route" }
+            }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --language zh-Hans --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Simplified Chinese standalone class paths audit failed' }
           }
