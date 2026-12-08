@@ -109,7 +109,15 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
-            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone);
+            int repeatSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
+            check(repeatSlot >= 0, "native completed character has room for another Core summon");
+            player.inventory[repeatSlot] = new Item(coreSummon.Type);
+            var beforeSecondCore = Main.item.Where(item => item.active).ToHashSet();
+            Defeat(coreSummon, repeatSlot, core);
+            var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
+            check(secondDrop.Length == 1 && secondDrop[0].stack == 1,
+                "native second Core defeat grants a separate route material for accessory crafting");
+            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()));
         }
         finally
         {
@@ -272,7 +280,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone)
+    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone,
+        TagCompound secondCoreReward)
     {
         var center = player.Center.ToTileCoordinates();
         int x = center.X + 3, y = center.Y;
@@ -346,7 +355,7 @@ public partial class SummonAuditSystem
 
             Main.netMode = mode;
             Main.myPlayer = local;
-            AuditEarnedRouteBranches(check, player, slot, material);
+            AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward);
         }
         finally
         {
@@ -361,7 +370,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditEarnedRouteBranches(Action<bool, string> check, Player player, int slot, int material)
+    private static void AuditEarnedRouteBranches(Action<bool, string> check, Player player, int slot, int material,
+        TagCompound secondCoreReward)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var baseline = new TagCompound();
@@ -403,11 +413,26 @@ public partial class SummonAuditSystem
 
                 var inscription = actor.GetModPlayer<InscriptionPlayer>();
                 while (inscription.TransactionCooldown > 0) inscription.PostUpdate();
-                actor.inventory[slot] = ItemIO.Load(earned);
-                EndgameRouteTransactions.Handle(actor, slot, material, (byte)routes[(i + 1) % routes.Length]);
-                check(DownedBossSystem.ChosenRoute == route && actor.inventory[slot].type == material && actor.inventory[slot].stack == 1,
+                int mode = Main.netMode, local = Main.myPlayer;
+                try
+                {
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = actor.whoAmI;
+                    check(actor.GetItem(actor.whoAmI, ItemIO.Load(secondCoreReward), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        "native committed character picks up the separate Core reward for crafting");
+                }
+                finally
+                {
+                    Main.netMode = mode;
+                    Main.myPlayer = local;
+                }
+                int secondSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == material && item.stack == 1);
+                check(secondSlot >= 0, "native separate Core reward reaches the committed character's inventory");
+                actor.selectedItem = secondSlot;
+                EndgameRouteTransactions.Handle(actor, secondSlot, material, (byte)routes[(i + 1) % routes.Length]);
+                check(DownedBossSystem.ChosenRoute == route && actor.inventory[secondSlot].type == material && actor.inventory[secondSlot].stack == 1,
                     $"native persisted {route} rejects a different choice without consuming another material");
-                AuditRouteRewardCraft(check, actor, world, saved, route, slot);
+                AuditRouteRewardCraft(check, actor, world, saved, route, secondSlot);
             }
         }
         finally
