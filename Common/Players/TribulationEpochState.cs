@@ -7,6 +7,7 @@ public sealed class TribulationEpochState
 {
     private long serverEpoch, clientEpoch;
     public long LastBroadcast { get; private set; }
+    internal bool NeedsRetirement => serverEpoch > 0 || (LastBroadcast > 0 && serverEpoch != LastBroadcast);
     public long ClientSession(bool timerActive) => timerActive && clientEpoch > 0 ? clientEpoch : 0;
     public void Reset() { serverEpoch = clientEpoch = LastBroadcast = 0; }
     public void InvalidateReplica() => clientEpoch = 0;

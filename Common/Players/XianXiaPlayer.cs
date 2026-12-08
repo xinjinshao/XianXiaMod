@@ -854,7 +854,17 @@ public class XianXiaPlayer : ModPlayer
     internal void SendTribulationEpoch(int toWho,int fromWho)
     {
         if (Main.netMode != NetmodeID.Server || !NetworkInitialized || !Player.active) return;
-        long epoch = CaptureTribulationEpoch();
+        SendTribulationEpochPacket(CaptureTribulationEpoch(), toWho, fromWho);
+    }
+    internal void RetireDisconnectedTribulationEpoch()
+    {
+        if (Main.netMode != NetmodeID.Server || Player.active || !NetworkInitialized || !tribulationEpoch.NeedsRetirement) return;
+        long epoch = tribulationEpoch.Prepare(false, 0,
+            () => System.Threading.Interlocked.Increment(ref nextTribulationSession));
+        SendTribulationEpochPacket(epoch, -1, Player.whoAmI);
+    }
+    private void SendTribulationEpochPacket(long epoch, int toWho, int fromWho)
+    {
         if (epoch == 0) return;
         ModPacket packet = Mod.GetPacket(); packet.Write((byte)14); packet.Write((byte)Player.whoAmI); packet.Write(epoch);
         packet.Send(toWho,fromWho);

@@ -122,6 +122,44 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server; Main.player[0] = authority;
             using var forged = new MemoryStream(); using (var writer = new BinaryWriter(forged,System.Text.Encoding.UTF8,true)) { writer.Write((byte)14); writer.Write((byte)0); writer.Write(long.MaxValue); }
             Deliver(forged.ToArray(),0); check(state.TribulationSession == secondSession,"native server ignores client-forged trial epoch");
+            var networking = new CultivationNetworkingSystem();
+            networking.PostUpdatePlayers();
+            counts = outputs.Select(output => output.Sent.Count).ToArray();
+            authority.active = false;
+            networking.PostUpdatePlayers();
+            byte[] disconnect = LastEpoch(outputs[1]);
+            long disconnectEpoch = BitConverter.ToInt64(disconnect, disconnect.Length - sizeof(long));
+            check(disconnectEpoch < -secondSession && LastEpoch(outputs[2]).SequenceEqual(disconnect)
+                && outputs[0].Sent.Count == counts[0] && !state.NetworkInitialized,
+                "native disconnect retires the last trial for remaining observers before clearing authority state");
+            counts = outputs.Select(output => output.Sent.Count).ToArray();
+            networking.PostUpdatePlayers();
+            check(outputs.Select(output => output.Sent.Count).SequenceEqual(counts), "native inactive source does not repeatedly send retirement");
+            authority.active = true;
+            check(state.TryInitializeNetwork(active), "native same-slot reconnect accepts its trial snapshot");
+            long reconnectSession = state.TribulationSession;
+            system.PostUpdatePlayers();
+            byte[] reconnect = LastEpoch(outputs[1]);
+            check(reconnectSession > -disconnectEpoch, "native reconnect session advances beyond the disconnect retirement");
+
+            Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 1;
+            Array.Clear(TribulationEpochSystem.ClientLastSeen);
+            var stale = new Player { whoAmI = 0, active = true, statLife = 100 };
+            stale.Center = authority.Center;
+            Main.player[0] = stale;
+            var staleState = stale.GetModPlayer<XianXiaPlayer>();
+            staleState.ApplySnapshot(active);
+            ReadShot(receiver, nextWire);
+            Decode(retry);
+            check(receiver.ModProjectile.CanDamage() == true, "native stale observer first sees the prior trial as active");
+            Decode(disconnect);
+            Decode(retry);
+            check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active && receiver.ModProjectile.CanDamage() == false,
+                "native disconnect packet stops stale trial damage before player activity or resources synchronize");
+            Decode(reconnect);
+            Decode(disconnect);
+            check(staleState.TribulationSession == reconnectSession && receiver.ModProjectile.CanDamage() == false,
+                "native delayed disconnect does not clear a newer session or rearm the old projectile");
         } finally {
             foreach (Projectile shot in shots) { shot.damage = 0; shot.active = false; }
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; clients.CopyTo(Netplay.Clients,0);

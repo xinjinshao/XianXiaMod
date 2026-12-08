@@ -15,7 +15,11 @@ public class CultivationNetworkingSystem : ModSystem
             Player player = Main.player[i];
             if (player == null || !player.TryGetModPlayer<XianXiaPlayer>(out var state)) continue;
             if (player.active) state.NetworkWasActive = true;
-            else if (state.NetworkWasActive) state.ResetNetworkSession();
+            else if (state.NetworkWasActive)
+            {
+                state.RetireDisconnectedTribulationEpoch();
+                state.ResetNetworkSession();
+            }
         }
     }
 }
