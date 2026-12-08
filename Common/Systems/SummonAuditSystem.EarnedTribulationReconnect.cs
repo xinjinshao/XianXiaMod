@@ -571,9 +571,9 @@ public partial class SummonAuditSystem
         var world = ModContent.GetInstance<DownedBossSystem>();
         var baseline = new TagCompound();
         world.SaveWorldData(baseline);
-        TagCompound earned = ItemIO.Save(player.inventory[slot]);
         var source = player.GetModPlayer<XianXiaPlayer>();
         var state = source.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+        string path = WriteEarnedCultivationFiles(source, "DaoSevering");
         var routes = new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven,
             DownedBossSystem.EndgameRoute.AcceptStarAbyss };
         try
@@ -582,15 +582,24 @@ public partial class SummonAuditSystem
             {
                 world.LoadWorldData(baseline);
                 var route = routes[i];
-                Player actor = ReloadCultivationAuditPlayer(source);
+                Player actor = ReloadEarnedCultivationFiles(check, source, "DaoSevering", path);
                 Main.player[player.whoAmI] = actor;
-                check(actor.GetModPlayer<XianXiaPlayer>().TryInitializeNetwork(state),
-                    $"native independent {route} branch restores the completed Dao Severing character");
-                actor.inventory[slot] = ItemIO.Load(earned);
+                var restored = actor.GetModPlayer<XianXiaPlayer>();
+                check(restored.CaptureSnapshot() == state && restored.maxSpiritualEnergy == source.maxSpiritualEnergy
+                    && restored.TribulationSession == 0 && !restored.CanRetryTribulation()
+                    && restored.TryInitializeNetwork(state),
+                    $"native independent {route} branch restores the completed Dao Severing character from the shared save");
+                check(actor.inventory[slot].type == material && actor.inventory[slot].stack == 1
+                    && !actor.HasItem(ModContent.ItemType<HeavenFireFurnace>())
+                    && !actor.HasItem(ModContent.ItemType<DaoSeveringAltar>()),
+                    $"native {route} reload holds the first Core reward with the furnace and altar already placed");
                 actor.selectedItem = slot;
                 EndgameRouteTransactions.Handle(actor, slot, material, (byte)route);
                 check(actor.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
                     $"native crafted altar commits {route} and consumes the earned Core material");
+                // The guidance and recipe boundaries below stage precise shortages on this disposable branch.
+                for (int itemSlot = 0; itemSlot < actor.inventory.Length; itemSlot++)
+                    actor.inventory[itemSlot] = new Item();
                 string committed = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.CurrentRoute")
                     .Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
                 int rewardGuideType = route switch

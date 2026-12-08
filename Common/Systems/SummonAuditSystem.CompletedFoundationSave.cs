@@ -344,10 +344,21 @@ public partial class SummonAuditSystem
 
     private static Player ReloadEarnedCultivationFiles(Action<bool, string> check, XianXiaPlayer completed, string realm)
     {
+        string path = WriteEarnedCultivationFiles(completed, realm);
+        return ReloadEarnedCultivationFiles(check, completed, realm, path);
+    }
+
+    private static string WriteEarnedCultivationFiles(XianXiaPlayer completed, string realm)
+    {
         string directory = Path.Combine(Main.SavePath, "XianXia", realm + "Character");
         Directory.CreateDirectory(directory);
         string path = Path.Combine(directory, realm + "-" + Guid.NewGuid().ToString("N") + ".plr");
         WriteCultivationPlayerFiles(completed.Player, path);
+        return path;
+    }
+
+    private static Player ReloadEarnedCultivationFiles(Action<bool, string> check, XianXiaPlayer completed, string realm, string path)
+    {
         var file = Player.LoadPlayer(path, false);
         check(file?.Player != null && file.customDataFail == null && new FileInfo(path).Length > 0
             && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
