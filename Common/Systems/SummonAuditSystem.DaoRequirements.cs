@@ -102,6 +102,34 @@ public partial class SummonAuditSystem
                 for (int i = 0; i < rewards.Length; i++)
                     actor.armor[3 + i] = ItemIO.Load(ItemIO.Save(new Item(mod.Find<ModItem>(rewards[i]).Type)));
 
+                void LoadScenario(int route, bool coreDefeated)
+                {
+                    world.LoadWorldData(new TagCompound { ["chosenRoute"] = route });
+                    if (coreDefeated) DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+                    if (mode != NetmodeID.MultiplayerClient) return;
+
+                    using var payload = new MemoryStream();
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        using var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, leaveOpen: true);
+                        world.NetSend(writer);
+                    }
+                    finally
+                    {
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                    }
+                    // Simulate a receiver still holding the previous world's route and boss flags.
+                    world.LoadWorldData(new TagCompound { ["chosenRoute"] = (route + 1) % 4 });
+                    if (!coreDefeated) DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+                    payload.Position = 0;
+                    using var reader = new BinaryReader(payload);
+                    world.NetReceive(reader);
+                    check(payload.Length == 5 && payload.Position == payload.Length && (int)DownedBossSystem.ChosenRoute == route
+                        && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core") == coreDefeated,
+                        "native encoded world progress replaces stale client route and core state without changing packet size");
+                }
+
                 void CheckTooltips(int worldRoute, bool coreDefeated)
                 {
                     foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
@@ -149,12 +177,12 @@ public partial class SummonAuditSystem
 
                 for (int route = 0; route <= 3; route++)
                 {
-                    world.LoadWorldData(new TagCompound { ["chosenRoute"] = route });
+                    LoadScenario(route, false);
                     CheckFrame(0, 120, 50, 50);
-                    if (mode == NetmodeID.Server) CheckTooltips(route, false);
-                    DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+                    if (mode != NetmodeID.SinglePlayer) CheckTooltips(route, false);
+                    LoadScenario(route, true);
                     CheckFrame(route, 120, 50, route == 3 && mode != NetmodeID.MultiplayerClient ? 52 : 50);
-                    if (mode == NetmodeID.Server) CheckTooltips(route, true);
+                    if (mode != NetmodeID.SinglePlayer) CheckTooltips(route, true);
                     CheckFrame(route, 121, 50, 50);
                 }
                 CheckFrame(3, 240, 99, mode == NetmodeID.MultiplayerClient ? 99 : 100);
