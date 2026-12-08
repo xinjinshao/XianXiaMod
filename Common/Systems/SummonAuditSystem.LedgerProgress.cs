@@ -343,6 +343,25 @@ public partial class SummonAuditSystem
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");
                 var ledger = ModContent.GetInstance<SectLedger>();
+                var incenseReader = new Player { active = true };
+                int veinCrate = ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>();
+                string fishingGel = ledger.GetLocalization("Guidance.SpiritGelFishingSource").Format(
+                    Lang.GetItemNameValue(veinCrate), ModContent.GetInstance<Content.Biomes.ShallowSpiritVeinsBiome>().DisplayName.Value);
+                string openGel = ledger.GetLocalization("Guidance.SpiritGelOpenCrate").Format(
+                    Lang.GetItemNameValue(veinCrate), Lang.GetItemNameValue(spiritGel));
+                incenseReader.inventory[0] = new Item(spiritGel, 5);
+                string lackingGel = SectLedger.RecipeGuidance(incense, incenseReader);
+                check(lackingGel.Contains(fishingGel) && !lackingGel.Contains(openGel) && !fishingGel.Contains("Mods.XianXia."),
+                    $"native incense ledger explains vein fishing when one gel is missing in {culture}");
+                incenseReader.inventory[1] = new Item(veinCrate);
+                string withCrate = SectLedger.RecipeGuidance(incense, incenseReader);
+                check(withCrate.Contains(openGel) && !withCrate.Contains(fishingGel) && !openGel.Contains("Mods.XianXia.")
+                    && incenseReader.inventory[1].stack == 1,
+                    $"native incense ledger directs the reader to open an existing crate without consuming it in {culture}");
+                incenseReader.inventory[0].stack = 6;
+                string fundedGel = SectLedger.RecipeGuidance(incense, incenseReader);
+                check(!fundedGel.Contains(openGel) && !fundedGel.Contains(fishingGel),
+                    $"native incense ledger omits gel fishing guidance when funded in {culture}");
                 string keyBatchHint = KeyBatchHint(0, 1, 1);
                 check(SectLedger.RecipeGuidance(gardenSummon, new Player { active = true }).Contains(keyBatchHint)
                     && keyBatchHint.Contains(culture == GameCulture.CultureName.Chinese ? "还需制作 1 批" : "Crafting batches needed: 1")

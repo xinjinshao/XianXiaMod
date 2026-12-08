@@ -40,6 +40,8 @@ Mods: {
 					FurnaceSlagSource: "缺少{0}时，可在沉炉矿脉击败{1}或{2}获取。"
 					StarCrystalSource: "缺少{0}时，可在星渊裂隙挖掘天然晶块，或在困难模式下于当地击败{1}。"
 					SpiritGelSource: "缺少{0}时，可在浅层灵脉击败{1}获取。"
+					SpiritGelFishingSource: "也可在{1}的水中钓鱼，打开钓到的{0}可得灵凝胶。"
+					SpiritGelOpenCrate: "打开背包中的{0}即可获得{1}。"
 					CloudSource: "可前往空岛采集{0}。"
 					HeavenFragmentSource: "缺少{0}时，可在坠天宫阙挖掘坠天玉，或在击败石巨人后于当地击败{1}。"
 					MoonboneSource: "缺少{0}时，可在月骨深渊挖掘月骸地块，或在击败月亮领主后于当地击败{1}。"

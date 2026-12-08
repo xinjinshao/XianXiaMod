@@ -504,8 +504,16 @@ public class SectLedger : ModItem
                     foreach (var (_, text) in ModContent.GetInstance<MaterialDropSources>().SpiritStoneSourceHints())
                         result += "\n" + text;
                 else if (group.Key == ModContent.ItemType<SpiritGel>())
+                {
                     result += "\n" + Guidance("SpiritGelSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
+                    int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+                    if (CarriedCount(player, crate, 1) > 0)
+                        result += "\n" + Guidance("SpiritGelOpenCrate").Format(Lang.GetItemNameValue(crate), Lang.GetItemNameValue(group.Key));
+                    else
+                        result += "\n" + Guidance("SpiritGelFishingSource").Format(
+                            Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+                }
                 else if (group.Key == ItemID.Cloud)
                     result += "\n" + Guidance("CloudSource").Format(Lang.GetItemNameValue(group.Key));
                 else if (group.Key == ModContent.ItemType<GreenwoodRoot>())
