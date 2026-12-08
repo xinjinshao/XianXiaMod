@@ -142,11 +142,15 @@ public partial class SummonAuditSystem
                 Item overflow = actor.GetItem(0, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
                 check(overflow.IsAir, $"native harvest enters the inventory on support {support}");
             }
-            Item recoveredSeed = actor.inventory.Single(item => item.type == seed);
-            WorldGen.PlaceObject(x, y, recoveredSeed.createTile, mute: true);
+            int seedSlot = Array.FindIndex(actor.inventory, item => item.type == seed);
+            check(seedSlot >= 0, $"native harvest provides a usable seed on support {support}");
+            int before = actor.inventory[seedSlot].stack;
+            using (MuteAuditItemInstruments())
+                UseCraftedArenaPlaceable(actor, seedSlot, x, y);
             check(crop.HasTile && crop.TileType == herb.Type && crop.TileFrameX == 0
-                && Main.tile[x, y + 1].HasTile && Main.tile[x, y + 1].TileType == support,
-                $"native recovered seed places a fresh seedling on the intact support {support}");
+                && Main.tile[x, y + 1].HasTile && Main.tile[x, y + 1].TileType == support
+                && actor.inventory.Where(item => item.type == seed).Sum(item => item.stack) == before - 1,
+                $"native recovered seed places a fresh seedling and consumes exactly one on intact support {support}");
         }
         finally
         {

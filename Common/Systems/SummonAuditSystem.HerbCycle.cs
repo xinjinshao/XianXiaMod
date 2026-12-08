@@ -12,13 +12,16 @@ using XianXia.Content.Items.Materials;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
+    private static MonoMod.RuntimeDetour.Hook MuteAuditItemInstruments() =>
+        new(typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!,
+            (Action<Action<Player, Item>, Player, Item>)((original, actor, item) => { }));
+
     private static void AuditHerbCycle(Action<bool,string> check)
     {
         int x = Main.maxTilesX / 2,y = 20,mode = Main.netMode,local = Main.myPlayer,tx = Player.tileTargetX,ty = Player.tileTargetY,mx = Main.mouseX,my = Main.mouseY;
         var previous = Main.player[0]; var items = (Item[])Main.item.Clone(); bool text = Main.showItemText,menu = Main.gameMenu,inventory = Main.playerInventory;
         var screen = Main.screenPosition; var mouse = Main.mouseItem;
-        using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",BindingFlags.Instance | BindingFlags.NonPublic)!,
-            (Action<Action<Player,Item>,Player,Item>)((original,actor,item) => { }));
+        using var audio = MuteAuditItemInstruments();
         var cells = new List<(int X,int Y,AuditTileSnapshot Saved)>();
         for (int dx = -3; dx <= 3; dx++) for (int dy = -3; dy <= 3; dy++) cells.Add((x+dx,y+dy,AuditTileSnapshot.Capture(Main.tile[x+dx,y+dy])));
         var grab = typeof(Player).GetMethod("GrabItems",BindingFlags.Instance | BindingFlags.NonPublic)!;
