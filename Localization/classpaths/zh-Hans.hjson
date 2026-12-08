@@ -10,7 +10,9 @@
       ClassPaths: {
         WeaponRealm: "使用这件武器需要达到{0}。"
         WeaponEnergy: "当前灵气为 {0}，这件武器每次使用需要 {1} 点灵气。"
-        WeaponArray: "请等待已布置的法阵消失，并等到共用布阵冷却结束。"
+        WeaponArrayActive: "这件武器布置的法阵仍在生效。"
+        WeaponArrayCooldown: "共用布阵冷却还剩 {0} 秒。"
+        NoArrows: "在背包或弹药栏中放入箭矢后才能使用这件武器射击。"
         BossMaterialDirect: "击败{1}可获得{0}。"
         BossMaterialBag: "击败{2}并打开其{1}可获得{0}。"
         BossMaterialCarriedBag: "打开背包里的{1}可获得{0}。"

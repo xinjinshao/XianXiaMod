@@ -189,15 +189,49 @@ public partial class SummonAuditSystem
                 if (weapon.DeploysArray)
                 {
                     actor.ownedProjectileCounts[item.shoot] = 1;
-                    check(Hints().Contains(Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponArray")) && !weapon.CanUseItem(actor),
+                    check(Hints().Contains(Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponArrayActive")) && !weapon.CanUseItem(actor),
                         "native Four Paths reports a live formation blocking redeployment");
                 }
             }
+            AuditClassPathEarlyWeaponBlockers(check);
         }
         finally
         {
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = flags;
         }
+    }
+
+    private static void AuditClassPathEarlyWeaponBlockers(Action<bool, string> check)
+    {
+        var actor = new Player { active = true };
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        var hammer = (CultivationWeaponItem)new Item(ClassPathManual.Candidate(1, 0)).ModItem;
+        state.spiritualEnergy = state.GetSpiritualEnergyCost(hammer.GetSpiritCost(actor));
+        state.cultivationStage = CultivationStage.QiAwakening;
+        string realm = Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponRealm", CultivationStatusText.StageName(CultivationStage.QiCondensation));
+        check(ClassPathManual.Guidance(actor, 1, 0).Contains(realm) && !hammer.CanUseItem(actor),
+            "native Four Paths identifies the hammer's actual early use realm");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        check(!ClassPathManual.Guidance(actor, 1, 0).Contains(realm) && hammer.CanUseItem(actor),
+            "native Four Paths identifies the hammer's exact realm boundary");
+        string noArrows = Language.GetTextValue("Mods.XianXia.ClassPaths.NoArrows");
+        check(ClassPathManual.Guidance(actor, 1, 1).Contains(noArrows), "native Four Paths reports missing normal arrows");
+        actor.inventory[54] = new Item(ItemID.WoodenArrow);
+        check(!ClassPathManual.Guidance(actor, 1, 1).Contains(noArrows) && actor.inventory[54].stack == 1,
+            "native Four Paths sees the ammo slot without spending the arrow");
+        var array = (CultivationWeaponItem)new Item(ClassPathManual.Candidate(2, 2)).ModItem;
+        state.spiritualEnergy = state.GetSpiritualEnergyCost(array.GetSpiritCost(actor));
+        state.arrayDeploymentCooldown = 61;
+        string cooldown = Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponArrayCooldown", 2);
+        string active = Language.GetTextValue("Mods.XianXia.ClassPaths.WeaponArrayActive");
+        var cooling = ClassPathManual.Guidance(actor, 2, 2).ToArray();
+        check(cooling.Contains(cooldown) && !cooling.Contains(active) && !array.CanUseItem(actor),
+            "native Four Paths rounds a cooldown-only array lock up to the next second");
+        actor.ownedProjectileCounts[array.Item.shoot] = 1;
+        state.arrayDeploymentCooldown = 0;
+        var deployed = ClassPathManual.Guidance(actor, 2, 2).ToArray();
+        check(deployed.Contains(active) && !deployed.Contains(cooldown) && !array.CanUseItem(actor),
+            "native Four Paths separates an active formation from cooldown");
     }
 
     private static void AuditClassPathSummonBlockers(Action<bool, string> check)

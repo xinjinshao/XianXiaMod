@@ -31,7 +31,7 @@ public class GreenwoodMedicineCauldron : global::XianXia.Common.Items.Cultivatio
     {
         if (global::XianXia.Common.Items.RefinedArtifact.IsAwakened(Item)) damage += 0.1f;
     }
-    internal override CultivationStage RequiredWorldRealm => CultivationStage.NascentSoul;
+    internal override CultivationStage RequiredRealm => CultivationStage.NascentSoul;
     public override bool CanUseItem(Player player)
     {
         if (player.altFunctionUse == 2) return global::XianXia.Common.Systems.ArtifactSkillTransactions.CanUseAlternative(player, Item);

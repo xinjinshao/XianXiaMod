@@ -150,20 +150,30 @@ public class ClassPathManual : ModItem
             int baseCost = weapon.GetSpiritCost(player);
             int cost = state.GetSpiritualEnergyCost(baseCost);
             yield return Text("Spirit", cost);
-            if (weapon.RequiredWorldRealm != CultivationStage.None)
+            if (weapon.RequiredRealm != CultivationStage.None)
             {
-                if (state.cultivationStage < weapon.RequiredWorldRealm)
-                    yield return Text("WeaponRealm", CultivationStatusText.StageName(weapon.RequiredWorldRealm));
+                if (state.cultivationStage < weapon.RequiredRealm)
+                    yield return Text("WeaponRealm", CultivationStatusText.StageName(weapon.RequiredRealm));
                 string progression = weapon.WorldProgressionFailure();
                 if (progression.Length > 0)
                     yield return Language.GetTextValue("Mods.XianXia.Progression." + progression);
             }
             if (!state.CanConsumeSpiritualEnergy(baseCost))
                 yield return Text("WeaponEnergy", state.spiritualEnergy, cost);
-            else if (weapon.DeploysArray && !state.CanDeployArray(item.shoot, baseCost))
-                yield return Text("WeaponArray");
+            if (weapon.DeploysArray)
+            {
+                if (player.ownedProjectileCounts[item.shoot] > 0)
+                    yield return Text("WeaponArrayActive");
+                if (state.arrayDeploymentCooldown > 0)
+                    yield return Text("WeaponArrayCooldown", (state.arrayDeploymentCooldown + 59) / 60);
+            }
         }
-        else if (item.useAmmo > 0) yield return Text("Arrows");
+        else if (item.useAmmo == AmmoID.Arrow)
+        {
+            yield return Text("Arrows");
+            if (!player.HasAmmo(item))
+                yield return Text("NoArrows");
+        }
         else if (item.DamageType == DamageClass.Summon && ContentSamples.ProjectilesByType.TryGetValue(item.shoot,out var projectile))
         {
             yield return Text("Summon",item.mana,projectile.minionSlots);

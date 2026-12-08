@@ -29,7 +29,7 @@ public class HeavenTabletWardSeal : global::XianXia.Common.Items.CultivationWeap
     {
         if (global::XianXia.Common.Items.RefinedArtifact.IsAwakened(Item)) damage += 0.1f;
     }
-    internal override CultivationStage RequiredWorldRealm => CultivationStage.SpiritSevering;
+    internal override CultivationStage RequiredRealm => CultivationStage.SpiritSevering;
     public override bool CanUseItem(Player player)
     {
         if (player.altFunctionUse == 2) return global::XianXia.Common.Systems.ArtifactSkillTransactions.HasAwakenedWardSeal(player)

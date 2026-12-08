@@ -13,12 +13,12 @@ public abstract class CultivationWeaponItem : ModItem
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public abstract int GetSpiritCost(Player player);
     public virtual bool DeploysArray => false;
-    internal virtual CultivationStage RequiredWorldRealm => CultivationStage.None;
+    internal virtual CultivationStage RequiredRealm => CultivationStage.None;
 
-    internal string WorldProgressionFailure() => CultivationRules.GetWorldFailure(RequiredWorldRealm,
+    internal string WorldProgressionFailure() => CultivationRules.GetWorldFailure(RequiredRealm,
         Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
 
-    protected bool MeetsWorldRealm(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= RequiredWorldRealm
+    protected bool MeetsWorldRealm(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= RequiredRealm
         && WorldProgressionFailure().Length == 0;
     public override bool AltFunctionUse(Player player) => Common.Items.RefinedArtifact.IsAwakened(Item) && ArtifactSkillTransactions.HeldSkill(Item).HasValue;
 

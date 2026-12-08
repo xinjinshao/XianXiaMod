@@ -30,10 +30,11 @@ public class BlackFurnaceWarhammer : global::XianXia.Common.Items.CultivationWea
     {
         if (global::XianXia.Common.Items.RefinedArtifact.IsAwakened(Item)) damage += 0.1f;
     }
+    internal override CultivationStage RequiredRealm => CultivationStage.QiCondensation;
     public override bool CanUseItem(Player player)
     {
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
-        if (state.cultivationStage < CultivationStage.QiCondensation || state.cultivationStage > CultivationStage.DaoSevering) return false;
+        if (state.cultivationStage < RequiredRealm || state.cultivationStage > CultivationStage.DaoSevering) return false;
         if (player.altFunctionUse == 2) return global::XianXia.Common.Systems.ArtifactSkillTransactions.CanUseAlternative(player, Item);
         return state.CanConsumeSpiritualEnergy(GetSpiritCost(player));
     }

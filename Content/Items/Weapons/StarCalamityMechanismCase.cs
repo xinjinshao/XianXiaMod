@@ -30,7 +30,7 @@ public class StarCalamityMechanismCase : global::XianXia.Common.Items.Cultivatio
     {
         if (global::XianXia.Common.Items.RefinedArtifact.IsAwakened(Item)) damage += 0.1f;
     }
-    internal override CultivationStage RequiredWorldRealm => CultivationStage.Tribulation;
+    internal override CultivationStage RequiredRealm => CultivationStage.Tribulation;
     public override bool CanUseItem(Player player)
     {
         if (player.altFunctionUse == 2) return global::XianXia.Common.Systems.ArtifactSkillTransactions.CanUseAlternative(player, Item);
