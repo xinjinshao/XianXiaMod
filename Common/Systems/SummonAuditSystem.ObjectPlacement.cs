@@ -90,12 +90,20 @@ public partial class SummonAuditSystem
         for (int column = x - 2; column <= x + 3; column++)
             for (int row = floor - 8; row <= floor + 2; row++)
                 saved.Add((column, row, AuditTileSnapshot.Capture(Main.tile[column, row])));
+        int distantX = x + 80;
+        var distantTile = AuditTileSnapshot.Capture(Main.tile[distantX, floor]);
+        Player oldActor = Main.player[0], oldObserver = Main.player[1], oldDistant = Main.player[2];
         int mode = Main.netMode;
         try
         {
             Main.netMode = NetmodeID.Server;
-            var actor = new Player { active = true, Center = new Vector2((x + 1) * 16, (floor - 3) * 16) };
-            var observer = new Player { active = true, Center = actor.Center + new Vector2(16, 0) };
+            var actor = new Player { whoAmI = 0, active = true, Center = new Vector2((x + 1) * 16, (floor - 3) * 16) };
+            var observer = new Player { whoAmI = 1, active = true };
+            var distant = new Player { whoAmI = 2, active = true, Center = new Vector2(distantX * 16, floor * 16) };
+            Main.player[0] = actor;
+            Main.player[1] = observer;
+            Main.player[2] = distant;
+            int thunderType = ModContent.TileType<SingingThunderStoneTile>();
             foreach (var (itemType, requiredPick) in new[] { (ModContent.ItemType<SwordTabletPlaceable>(), 150),
                 (ModContent.ItemType<SingingThunderStonePlaceable>(), 110), (ModContent.ItemType<RiftMembranePlaceable>(), 110),
                 (ModContent.ItemType<BrokenHeavenTabletPlaceable>(), 200), (ModContent.ItemType<ArchiveLightPillarPlaceable>(), 225) })
@@ -128,15 +136,26 @@ public partial class SummonAuditSystem
 
                 AuditPlacedObjectRange(check, actor, x, top, type);
                 AuditPlacedObjectEffects(check, actor, type, expected: true, "before mining without moving");
+                observer.Center = new Vector2((x - BiomeObjectEffectsPlayer.RadiusX) * 16, top * 16);
                 observer.GetModPlayer<BiomeObjectEffectsPlayer>().ResetScan();
-                AuditPlacedObjectEffects(check, observer, type, expected: true, "for a second stationary player before mining");
-                uint revision = BiomeObjectEffectsPlayer.RemovalRevision;
+                AuditPlacedObjectEffects(check, observer, type, expected: true, "for a stationary player at the outer edge before mining");
                 WorldGen.KillTile(x, top, fail: true);
-                check(BiomeObjectEffectsPlayer.RemovalRevision == revision,
-                    $"native failed {name} mining does not invalidate nearby object scans");
+                AuditPlacedObjectEffects(check, observer, type, expected: true, "after failed mining");
+                if (type == thunderType)
+                {
+                    Tile marker = Main.tile[distantX, floor];
+                    marker.ClearEverything();
+                    marker.HasTile = true;
+                    marker.TileType = (ushort)thunderType;
+                    AuditPlacedObjectEffects(check, distant, thunderType, expected: true, "while warming the distant cache");
+                    // Change the distant fixture without firing a removal hook to detect an unnecessary rescan.
+                    marker.HasTile = false;
+                }
                 AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType, requiredPick);
                 AuditPlacedObjectEffects(check, actor, type, expected: false, "after the entire object is mined");
                 AuditPlacedObjectEffects(check, observer, type, expected: false, "for a second stationary player after mining");
+                if (type == thunderType)
+                    AuditPlacedObjectEffects(check, distant, thunderType, expected: true, "while retaining the distant cache after unrelated mining");
                 for (int column = 0; column < data.Width; column++)
                 {
                     for (int row = 0; row < data.Height; row++)
@@ -150,6 +169,10 @@ public partial class SummonAuditSystem
         {
             foreach (var cell in saved)
                 cell.Original.Restore(Main.tile[cell.X, cell.Y]);
+            distantTile.Restore(Main.tile[distantX, floor]);
+            Main.player[0] = oldActor;
+            Main.player[1] = oldObserver;
+            Main.player[2] = oldDistant;
             Main.netMode = mode;
         }
     }

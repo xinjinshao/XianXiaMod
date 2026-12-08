@@ -1,6 +1,7 @@
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ObjectData;
 using XianXia.Common.Players;
 using XianXia.Content.Tiles;
 using XianXia.Content.Tiles.Stations;
@@ -17,6 +18,11 @@ public sealed class BiomeObjectRemoval : GlobalTile
         if (type == ModContent.TileType<SwordTabletTile>() || type == ModContent.TileType<SingingThunderStoneTile>()
             || type == ModContent.TileType<RiftMembraneTile>() || type == ModContent.TileType<AlchemyCauldronTile>()
             || type == ModContent.TileType<ArtifactForgeTile>())
-            BiomeObjectEffectsPlayer.NotifyTileRemoved();
+        {
+            var data = TileObjectData.GetTileData(type, 0);
+            for (int slot = 0; slot < Main.maxPlayers; slot++)
+                if (Main.player[slot] is { active: true } player && player.TryGetModPlayer<BiomeObjectEffectsPlayer>(out var effects))
+                    effects.InvalidateNearRemoval(i, j, data?.Width ?? 1, data?.Height ?? 1);
+        }
     }
 }

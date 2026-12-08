@@ -12,11 +12,8 @@ public class BiomeObjectEffectsPlayer : ModPlayer
 {
     public const int RadiusX = 20, RadiusY = 15;
     public const int SwordBuffDuration = 30, SwordBuffRefreshThreshold = 15;
-    internal static uint RemovalRevision { get; private set; }
-    internal static void NotifyTileRemoved() => RemovalRevision = unchecked(RemovalRevision + 1);
     private Point lastCenter;
     private uint lastScan;
-    private uint lastRemovalRevision;
     private bool scanned, sword, thunder, rift, alchemy, forge;
 
     internal void ResetScan()
@@ -27,6 +24,14 @@ public class BiomeObjectEffectsPlayer : ModPlayer
     public override void Initialize() => ResetScan();
     public override void OnEnterWorld() => ResetScan();
     public override void UpdateDead() => ResetScan();
+
+    internal void InvalidateNearRemoval(int x, int y, int width, int height)
+    {
+        // A removal callback may describe any frame of a multi-tile object.
+        if (scanned && Math.Abs(lastCenter.X - x) <= RadiusX + width - 1
+            && Math.Abs(lastCenter.Y - y) <= RadiusY + height - 1)
+            scanned = false;
+    }
 
     private void ApplyStationBuff(int buff) => global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(Player, buff,
         Main.netMode == NetmodeID.Server ? SwordBuffDuration : 2, Main.netMode == NetmodeID.Server ? SwordBuffRefreshThreshold : -1);
@@ -39,12 +44,11 @@ public class BiomeObjectEffectsPlayer : ModPlayer
             return;
         }
         uint tick = Main.GameUpdateCount;
-        if (!scanned || center != lastCenter || lastRemovalRevision != RemovalRevision || unchecked(tick - lastScan) >= 15)
+        if (!scanned || center != lastCenter || unchecked(tick - lastScan) >= 15)
         {
             scanned = true;
             lastCenter = center;
             lastScan = tick;
-            lastRemovalRevision = RemovalRevision;
             sword = thunder = rift = alchemy = forge = false;
             int swordType = ModContent.TileType<SwordTabletTile>();
             int thunderType = ModContent.TileType<SingingThunderStoneTile>();
