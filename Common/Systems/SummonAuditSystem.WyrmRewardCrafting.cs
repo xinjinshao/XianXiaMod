@@ -1,7 +1,9 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -12,6 +14,7 @@ using XianXia.Content.Items.Armor;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
+using XianXia.Content.NPCs.Town;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -45,7 +48,8 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
-            foreach (Item reward in rewards.Where(item => item.type == core || item.type == scale || item.type == stone || item.type == gel))
+            foreach (Item reward in rewards.Where(item => item.type == core || item.type == scale || item.type == stone
+                || item.type == gel || CoinValue(item) > 0))
             {
                 Item remainder = actor.GetItem(actor.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings);
                 check(remainder.IsAir, "native inventory accepts the actual wyrm recipe material");
@@ -86,7 +90,7 @@ public partial class SummonAuditSystem
                 "native core recipe consumes exact ingredients and delivers a quality-graded pill that survives item serialization");
             int pillSlot = Array.IndexOf(actor.inventory, craftedPill);
             int condensation = ModContent.ItemType<QiCondensingPill>();
-            actor.inventory[EmptySlot()] = new Item(root, QiCondensingPill.GreenwoodRootCost);
+            BuyCondensationRoots(check, actor);
             int condensationStones = Count(stone);
             CraftCondensationAtPlacedFurnace(check, actor);
             Item earnedCondensation = CollectOutput();
@@ -112,6 +116,89 @@ public partial class SummonAuditSystem
         {
             Main.netMode = oldMode;
             Main.myPlayer = oldLocal;
+        }
+    }
+
+    private static long CoinValue(Item item) => item.type switch
+    {
+        ItemID.CopperCoin => item.stack,
+        ItemID.SilverCoin => 100L * item.stack,
+        ItemID.GoldCoin => 10000L * item.stack,
+        ItemID.PlatinumCoin => 1000000L * item.stack,
+        _ => 0
+    };
+
+    private static void BuyCondensationRoots(Action<bool, string> check, Player actor)
+    {
+        int slot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        check(slot >= 0, "native apprentice shop fixture has a free NPC slot");
+        NPC oldNpc = Main.npc[slot];
+        int oldTalk = actor.talkNPC, oldShop = Main.npcShop, oldPreviousShop = Main.oldNPCShop, oldSplit = Main.stackSplit;
+        var oldSettings = actor.currentShoppingSettings;
+        var shops = Main.instance.shop;
+        var sellback = Main.shopSellbackHelper;
+        Item mouse = Main.mouseItem;
+        bool left = Main.mouseLeft, release = Main.mouseLeftRelease;
+        try
+        {
+            int apprenticeType = ModContent.NPCType<HerbSectApprentice>();
+            var apprentice = new NPC();
+            apprentice.SetDefaults(apprenticeType);
+            apprentice.whoAmI = slot;
+            apprentice.active = true;
+            apprentice.Center = actor.Center;
+            Main.npc[slot] = apprentice;
+            check(apprentice.ModNPC.CanTownNPCSpawn(0),
+                "native apprentice can appear after the same starter character awakens without already owning roots");
+            actor.SetTalkNPC(slot, false);
+            actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1 };
+            Main.instance.shop = new Chest[100];
+            Main.shopSellbackHelper = new ItemShopSellbackHelper();
+            Main.SetNPCShopIndex(1);
+            string shopName = null;
+            apprentice.ModNPC.OnChatButtonClicked(true, ref shopName);
+            NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                .Single(entry => entry.NpcType == apprenticeType && entry.Name == shopName);
+            var rows = new List<Item>();
+            shop.FillShop(rows, apprentice);
+            var chest = new Chest();
+            rows.CopyTo(chest.item, 0);
+            NPCLoader.ModifyActiveShop(apprentice, shopName, chest.item);
+            Main.instance.shop[1] = chest;
+            int root = ModContent.ItemType<GreenwoodRoot>();
+            int shopSlot = Array.FindIndex(chest.item, item => item?.type == root);
+            check(shopSlot >= 0, "native apprentice offers greenwood roots to the awakened starter");
+            actor.GetItemExpectedPrice(chest.item[shopSlot], out _, out long cost);
+            long before = actor.inventory.Sum(CoinValue);
+            check(cost > 0 && before >= cost * QiCondensingPill.GreenwoodRootCost,
+                "native coins earned from the first boss cover all of the condensation roots");
+            for (int i = 0; i < QiCondensingPill.GreenwoodRootCost; i++)
+            {
+                Main.mouseItem = new Item();
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Main.stackSplit = 0;
+                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ShopItem, shopSlot);
+                check(Main.mouseItem.type == root && Main.mouseItem.stack == 1
+                    && actor.GetItem(actor.whoAmI, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native shop purchase delivers one root into the starter inventory");
+            }
+            check(actor.inventory.Sum(CoinValue) == before - cost * QiCondensingPill.GreenwoodRootCost
+                && actor.inventory.Where(item => item.type == root).Sum(item => item.stack) == QiCondensingPill.GreenwoodRootCost,
+                "native root purchases debit exact coins and provide the complete condensation ingredient stack");
+        }
+        finally
+        {
+            actor.SetTalkNPC(oldTalk, false);
+            actor.currentShoppingSettings = oldSettings;
+            Main.npc[slot] = oldNpc;
+            Main.instance.shop = shops;
+            Main.shopSellbackHelper = sellback;
+            Main.SetNPCShopIndex(oldShop);
+            Main.oldNPCShop = oldPreviousShop;
+            Main.stackSplit = oldSplit;
+            Main.mouseItem = mouse;
+            Main.mouseLeft = left;
+            Main.mouseLeftRelease = release;
         }
     }
 
