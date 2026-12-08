@@ -34,12 +34,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string gardenBlock = Language.NpcPrefix + "GreenwoodBiomeBlock";
  string gardenEnemy = Language.NpcPrefix + "HerbGardenVineSpirit";
  Check(condensation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensation",
-    3, 5, Language.NpcPrefix + "GreenwoodFishingCrate", gardenBlock, 120, gardenEnemy),
+    3, 5, Language.NpcPrefix + "GreenwoodFishingCrate", gardenBlock, 120, gardenEnemy,
+    Language.NpcPrefix + "HerbSectApprentice", CultivationStatusText.StageName(CultivationStage.QiAwakening)),
     "Condensation source formats shared recipe quantities, localized crate, construction block and enemy");
  Check(condensation.Contains(gardenBlock) && condensation.Contains(gardenEnemy)
     && condensation.Contains(culture == "zh-Hans" ? "至少120块" : "at least 120")
     && !CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening).Contains(gardenBlock),
     "Artificial Greenwood Garden alternative appears at condensation with the activation threshold");
+ Check(condensation.Contains(Language.NpcPrefix + "HerbSectApprentice")
+    && condensation.Contains(CultivationStatusText.StageName(CultivationStage.QiAwakening))
+    && condensation.Contains(culture == "zh-Hans" ? "合适的房屋" : "suitable housing")
+    && !condensation.Contains("{6}") && !condensation.Contains("{7}"),
+    "Condensation guide links the root seller to the localized first realm and housing.");
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
  Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
   Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm",

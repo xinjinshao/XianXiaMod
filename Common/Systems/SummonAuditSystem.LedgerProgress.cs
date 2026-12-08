@@ -364,6 +364,10 @@ public partial class SummonAuditSystem
                     && condensationSource.Contains(Lang.GetNPCNameValue(vineSpirit))
                     && condensationSource.Contains(Content.Biomes.GreenwoodHerbGardenBiome.RequiredTiles.ToString()),
                     "native bilingual condensation guide names the constructed garden block, threshold and root-dropping enemy");
+                check(condensationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Town.HerbSectApprentice>()))
+                    && condensationSource.Contains(CultivationStatusText.StageName(CultivationStage.QiAwakening))
+                    && !condensationSource.Contains("{"),
+                    "native bilingual condensation guide names the actual root seller and the realm that permits arrival");
                 check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == gardenBlock
                     && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.Count == 0
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
