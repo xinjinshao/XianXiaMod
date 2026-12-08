@@ -490,6 +490,33 @@ public partial class SummonAuditSystem
                         "native arena crafting rounds up the shortfall and ignores the mouse slot");
                     check(partialGuidance.Split('\n').Count(line => line == TotalMaterials(2)) == (missing > amount ? 1 : 0),
                         "native bilingual ledger bases material totals on remaining batches after subtracting carried blocks");
+                    int remainingBatches = (missing + amount - 1) / amount;
+                    for (int i = 0; i < recipe.requiredItem.Count; i++)
+                    {
+                        Item ingredient = recipe.requiredItem[i];
+                        builder.inventory[10 + i] = new Item(ingredient.type, ingredient.stack * remainingBatches);
+                    }
+                    Item lastIngredient = builder.inventory[9 + recipe.requiredItem.Count];
+                    int needed = lastIngredient.stack;
+                    lastIngredient.stack--;
+                    builder.inventory[58] = new Item(lastIngredient.type, 1);
+                    string shortage = ledger.GetLocalization("Guidance.ArtificialArenaInventory")
+                        .Format($"{Lang.GetItemNameValue(lastIngredient.type)} {needed - 1}/{needed}");
+                    check(SectLedger.ArenaRecipeGuidance(summon, builder).Contains(shortage),
+                        "native artificial arena shows only the missing ingredient and ignores the mouse slot");
+                    lastIngredient.stack++;
+                    string bench = ledger.GetLocalization("Guidance.WorkBench").Value;
+                    string blockName = Lang.GetItemNameValue(block);
+                    string needsStation = ledger.GetLocalization("Guidance.ArtificialArenaNeedsStation").Format(bench, blockName);
+                    string readyAtStation = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(bench, blockName);
+                    string funded = SectLedger.ArenaRecipeGuidance(summon, builder);
+                    check(funded.Contains(needsStation) && !funded.Contains(shortage) && !funded.Contains(readyAtStation),
+                        "native arena guidance recommends going to the station once the exact remaining materials are carried");
+                    builder.adjTile[TileID.WorkBenches] = true;
+                    string atStation = SectLedger.ArenaRecipeGuidance(summon, builder);
+                    check(atStation.Contains(readyAtStation) && !atStation.Contains(needsStation)
+                        && lastIngredient.stack == needed,
+                        "native arena readiness recognizes station adjacency and does not spend inventory");
                     builder.inventory[0].stack = tiles - 1;
                     check(!SectLedger.ArenaRecipeGuidance(summon, builder).Contains(TotalMaterials(1)),
                         "native ledger omits a duplicate total when only one more batch is needed");

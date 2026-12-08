@@ -519,7 +519,27 @@ public class SectLedger : ModItem
             ? "\n" + Guidance("ArtificialArenaMaterials").Format(string.Join(", ",
                 found.requiredItem.Select(item => FormatIngredient(found, item, batches))))
             : "";
-        return "\n" + hint + recipe + total;
+        string inventory = "";
+        if (player != null && !found.acceptedGroups.Any())
+        {
+            var needs = found.requiredItem.GroupBy(item => item.type)
+                .Select(group => (Type: group.Key, Required: group.Sum(item => item.stack) * batches))
+                .Select(entry => (entry.Type, entry.Required, Carried: CarriedCount(player, entry.Type, entry.Required)))
+                .ToArray();
+            var missing = needs.Where(entry => entry.Carried < entry.Required).ToArray();
+            if (missing.Length > 0)
+                inventory = "\n" + Guidance("ArtificialArenaInventory").Format(string.Join(", ", missing.Select(entry =>
+                    $"{Lang.GetItemNameValue(entry.Type)} {entry.Carried}/{entry.Required}")));
+            else
+            {
+                bool workBench = found.HasTile(TileID.WorkBenches);
+                int tile = workBench ? TileID.WorkBenches : TileID.DemonAltar;
+                string station = GuidanceValue(workBench ? "WorkBench" : "DemonAltar");
+                string readiness = player.adjTile[tile] ? "ReadyToCraftAtStation" : "ArtificialArenaNeedsStation";
+                inventory = "\n" + Guidance(readiness).Format(station, name);
+            }
+        }
+        return "\n" + hint + recipe + total + inventory;
     }
 
     private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false,
