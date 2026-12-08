@@ -103,6 +103,28 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed after reload"):
             runner.validate_reload(report, {**report, "MoonboneTerraces": [{**terrace, "Connector": None}]}, 1)
 
+    def test_greenwood_seed_regression_requires_a_complete_dry_garden(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=6400, Height=1800, Surface=400, ModTiles=400, ModWalls=80, GoldChestSupplies=[],
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
+                          dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
+                               Cells=count * height * 2)
+                          for name, (height, count) in world.EXPECTED.items()
+                      ])
+        with self.assertRaisesRegex(ValueError, "Required structure did not generate: GreenwoodGardens"):
+            runner.validate_generated_world(report, 2, required=("GreenwoodGardens",))
+        garden = dict(X=2445, Y=473, Width=31, Height=13, SoilTiles=124,
+                      Crops=6, CropFrames=[0, 18, 36, 0, 18, 36], BiomeActive=True,
+                      BedIntact=True, WalkwayClear=True, Dry=True, ShelterIntact=True)
+        report["GreenwoodGardens"] = [garden]
+        self.assertEqual(runner.validate_generated_world(report, 2, required=("GreenwoodGardens",))["GreenwoodGardens"], 1)
+        runner.validate_reload(report, dict(report), 2)
+        with self.assertRaises(AssertionError):
+            runner.validate_reload(report, dict(report, GreenwoodGardens=[dict(garden, Dry=False)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: GreenwoodGardens"):
+            runner.validate_reload(report, dict(report, GreenwoodGardens=[]), 2)
+
     def test_disabled_world_checks_effective_config_and_absence_of_mod_content(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])

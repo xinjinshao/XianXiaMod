@@ -52,16 +52,33 @@ public class GreenwoodGardenSystem : ModSystem
     internal void Generate(List<Rectangle> regions)
     {
         Gardens.Clear();
-        foreach (Rectangle source in regions) {
-            var region = Rectangle.Intersect(new Rectangle(source.X - 40,source.Y - 20,source.Width + 80,source.Height + 40), new Rectangle(12,60,Main.maxTilesX - 24,Main.maxTilesY - 260));
-            bool built = false;
-            for (int y = region.Top; y <= region.Bottom - Height && !built; y += 3)
-                for (int x = region.Left; x <= region.Right - Width && !built; x += 3) {
-                    var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area,GenVars.structures)) { Gardens.Add(area); built = true; }
-                }
+        foreach (Rectangle source in regions)
+        {
+            var inner = new Rectangle(source.X - 40, source.Y - 20, source.Width + 80, source.Height + 40);
+            if (!TryBuildIn(inner))
+            {
+                var outer = inner;
+                outer.Inflate(160, 0);
+                TryBuildIn(outer, inner);
+            }
         }
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
+    }
+
+    private bool TryBuildIn(Rectangle search, Rectangle? alreadySearched = null)
+    {
+        var bounds = new Rectangle(CoastBuffer, 60, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
+        Rectangle region = Rectangle.Intersect(search, bounds);
+        for (int y = region.Top; y <= region.Bottom - Height; y += 3)
+        for (int x = region.Left; x <= region.Right - Width; x += 3)
+        {
+            var area = new Rectangle(x, y, Width, Height);
+            if (alreadySearched is Rectangle inner && inner.Contains(area) || !TryBuild(area, GenVars.structures))
+                continue;
+            Gardens.Add(area);
+            return true;
+        }
+        return false;
     }
     internal static bool TryBuild(Rectangle area, StructureMap structures)
     {
