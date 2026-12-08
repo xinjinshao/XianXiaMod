@@ -18,8 +18,13 @@ public partial class SummonAuditSystem
     private static void SaveRouteWorldArchive(Action<bool, string> check, DownedBossSystem.EndgameRoute route)
     {
         string directory = Path.Combine(Main.SavePath, "XianXia", "RouteWorlds");
+        SaveAuditWorldArchive(check, directory, route.ToString());
+    }
+
+    private static void SaveAuditWorldArchive(Action<bool, string> check, string directory, string name)
+    {
         Directory.CreateDirectory(directory);
-        string path = Path.Combine(directory, route + ".wld");
+        string path = Path.Combine(directory, name + ".wld");
         if (File.Exists(path)) return;
 
         WorldFileData original = Main.ActiveWorldFileData;
@@ -44,7 +49,7 @@ public partial class SummonAuditSystem
             Main.ActiveWorldFileData = original;
         }
         check(new FileInfo(path).Length > 0 && new FileInfo(Path.ChangeExtension(path, ".twld")).Length > 0,
-            $"native {route} choice writes both world archive files");
+            $"native {name} writes both world archive files");
     }
 
     private static void AuditReloadedRouteWorld(Action<bool, string> check)

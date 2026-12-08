@@ -440,6 +440,28 @@ class AuditWaitTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "scope mismatch"):
                     runner.validate_scope({**self.valid, "scope": wrong}, scope)
 
+    def test_town_world_requires_resident_and_paired_world(self):
+        script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
+        base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
+        for options in (
+            ["--world", "unused.wld", "--scope", "town-world"],
+            ["--vanilla-world", "unused.wld", "--scope", "town-world", "--expect-resident", "HerbSectApprentice"],
+            ["--world", "unused.wld", "--expect-resident", "HerbSectApprentice"],
+        ):
+            with self.subTest(options=options):
+                result = subprocess.run(base + options, capture_output=True, text=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn("town-world requires --world and --expect-resident", result.stderr)
+
+    def test_all_town_archives_need_both_nonempty_files(self):
+        for name in runner.TOWN_RESIDENTS:
+            (self.root / f"{name}.wld").write_bytes(b"world")
+            (self.root / f"{name}.twld").write_bytes(b"mod world")
+        runner.validate_world_archive_pairs(self.root, runner.TOWN_RESIDENTS)
+        (self.root / "ArchiveScrollSpirit.twld").write_bytes(b"")
+        with self.assertRaisesRegex(RuntimeError, "Missing world archive pair for ArchiveScrollSpirit"):
+            runner.validate_world_archive_pairs(self.root, runner.TOWN_RESIDENTS)
+
     def test_all_scopes_validate_the_loaded_calamity_environment(self):
         for scope in ("full", "class-paths", "calamity-recipes"):
             report = {**self.valid, "scope": scope}

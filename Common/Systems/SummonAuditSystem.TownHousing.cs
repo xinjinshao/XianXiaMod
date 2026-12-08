@@ -15,6 +15,10 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private const int TownHousingWidth = 14;
+    private const int TownHousingTop = 80;
+    private const int TownHousingHeight = 8;
+
     private static void AuditTownHousing(Action<bool, string> check)
     {
         var residents = new (ModNPC Npc, CultivationStage Stage, int Item, string Boss)[]
@@ -25,10 +29,10 @@ public partial class SummonAuditSystem
             (ModContent.GetInstance<ArchiveScrollSpirit>(), CultivationStage.GoldenCore, ModContent.ItemType<SectTrialToken>(), null),
             (ModContent.GetInstance<FallenHeavenMessenger>(), CultivationStage.NascentSoul, ItemID.None, "heaven_tablet_guardian"),
         };
-        const int width = 14;
-        const int height = 8;
+        const int width = TownHousingWidth;
+        const int height = TownHousingHeight;
         int left = Main.maxTilesX / 2 - width / 2;
-        const int top = 80;
+        const int top = TownHousingTop;
         int floor = top + height - 1;
         int center = left + width / 2;
         var tiles = new AuditTileSnapshot[width + 2, height + 2];
@@ -225,6 +229,18 @@ public partial class SummonAuditSystem
                     && !resident.homeless && resident.homeTileX == homeX && resident.homeTileY == homeY,
                     $"native housing assignment protects {resident.ModNPC.Name} from a second resident");
                 AuditTownHousingReload(check, resident, rival.type, center, floor);
+                if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_TOWN_ARCHIVES") == "1")
+                {
+                    rival.active = false;
+                    try
+                    {
+                        SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TownWorlds"), resident.ModNPC.Name);
+                    }
+                    finally
+                    {
+                        rival.active = true;
+                    }
+                }
                 WorldGen.kickOut(residentSlot);
                 check(resident.homeless, $"native housing eviction releases {resident.ModNPC.Name}");
                 WorldGen.moveRoom(center, floor - 2, rivalSlot);
@@ -298,5 +314,22 @@ public partial class SummonAuditSystem
             WorldGen.TownManager = savedRooms;
             NPC.ShimmeredTownNPCs[resident.type] = shimmered;
         }
+    }
+
+    private static void AuditReloadedTownWorld(Action<bool, string> check)
+    {
+        string name = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_RESIDENT");
+        int center = Main.maxTilesX / 2;
+        int floor = TownHousingTop + TownHousingHeight - 1;
+        NPC resident = Main.npc.SingleOrDefault(npc => npc.active && npc.ModNPC is CultivationTownNPC && npc.ModNPC.Name == name);
+        check(resident != null && !resident.homeless, $"fresh server restores housed {name} from the world files");
+        check(Math.Abs(resident.homeTileX - center) < TownHousingWidth / 2
+            && resident.homeTileY > TownHousingTop && resident.homeTileY <= floor,
+            $"fresh server restores the housing anchor inside the room for {name}");
+        check(WorldGen.TownManager.HasRoom(resident.type, out var home)
+            && home.X == resident.homeTileX && home.Y == resident.homeTileY,
+            $"fresh server restores room ownership for {name} at the NPC's anchor");
+        check(WorldGen.StartRoomCheck(center, floor - 2) && WorldGen.RoomNeeds(resident.type),
+            $"fresh server loads a furnished room for {name}");
     }
 }
