@@ -452,6 +452,13 @@ public class SectLedger : ModItem
                     result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()));
             }
+            if (missingMaterials.Count == 0 && missingComponentType == 0 && recipe.requiredTile.Count == 1)
+            {
+                int tile = recipe.requiredTile[0];
+                string station = GuidanceValue(tile == TileID.WorkBenches ? "WorkBench" : "DemonAltar");
+                result += "\n" + Guidance(player.adjTile[tile] ? "SummonMaterialsAtStation" : "SummonMaterialsNeedStation")
+                    .Format(Lang.GetItemNameValue(itemType), station);
+            }
             foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             {
                 int material = crate.BiomeMaterialType;

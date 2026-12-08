@@ -28,6 +28,8 @@ Mods: {
 					TalismanFishingBait: "没有鱼饵时，可向{1}购买{0}（基础价格为{3}银币），捕捉{2}作鱼饵。"
 					TalismanFishingCatchBait: "使用背包中的{0}捕捉{1}作鱼饵。"
 					SummonMaterials: "备齐一份{0}所需的背包材料：{1}。"
+					SummonMaterialsAtStation: "已备齐{0}的材料，且附近有制作站（{1}）。"
+					SummonMaterialsNeedStation: "已备齐{0}的材料。请前往{1}制作。"
 					SummonComponentBatches: "背包中的{0}：{1}/{2}，还需制作 {3} 批。"
 					SummonMaterialCrate: "也可在{2}钓取并开启{1}，获得{0}。"
 					SummonMaterialCarriedCrate: "开启背包中的{1}可获得{0}。"

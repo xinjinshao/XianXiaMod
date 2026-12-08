@@ -91,6 +91,11 @@ public partial class SummonAuditSystem
             actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
             string withKey = SectLedger.RecipeGuidance(gardenSummon, actor);
+            string workbench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.WorkBench");
+            string needWorkbench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation",
+                Lang.GetItemNameValue(gardenSummon), workbench);
+            check(withKey.Contains(needWorkbench) && !fullyFunded.Contains(needWorkbench),
+                "native ledger directs the player to a work bench only after the final component is carried");
             string keyRecipe = SectLedger.RecipeGuidance(gardenKey);
             check(keyRecipe.Length > 0 && withoutKey.Contains(keyRecipe)
                 && !withKey.Contains(keyRecipe) && SectLedger.RecipeGuidance(gardenSummon).Contains(keyRecipe),

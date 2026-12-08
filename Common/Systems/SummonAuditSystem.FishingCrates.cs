@@ -661,9 +661,15 @@ public partial class SummonAuditSystem
                 WorldGen.PlaceObject(altarX, altarY, TileID.DemonAltar);
                 actor.AdjTiles();
                 Recipe.FindRecipes();
+                string nearAltar = guidance.GetLocalization("Guidance.SummonMaterialsAtStation")
+                    .Format(Lang.GetItemNameValue(summon), guidance.GetLocalization("Guidance.DemonAltar").Value);
                 check(actor.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
                     $"native {crate.Name} summon recipe stays unavailable with one spirit stone missing at the altar");
+                check(!SectLedger.RecipeGuidance(summon, actor).Contains(nearAltar),
+                    $"native {crate.Name} summon guidance stays unready with one material missing");
                 actor.inventory[reserveSlot].stack++;
+                check(SectLedger.RecipeGuidance(summon, actor).Contains(nearAltar),
+                    $"native {crate.Name} summon guidance confirms the materials and nearby altar");
                 int summonSlot = CraftProgressionAuditItem(check, actor, summon);
                 check(Count(crate.BiomeMaterialType) == componentBefore - 1 && Count(stone) == 0,
                     $"native {crate.Name} summon craft consumes one fished component and the exact spirit stone cost");
