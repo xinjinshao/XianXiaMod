@@ -26,8 +26,8 @@ var nameSet = names.ToHashSet(StringComparer.Ordinal);
 int checks = 0;
 void Check(bool value, string message) { checks++; if (!value) throw new Exception(message); }
 Check((string)fileType.GetProperty("Name").GetValue(file) == "XianXia", "Incorrect package internal name");
-string version = File.ReadAllLines(Path.Combine(root, "build.txt"))
-    .Single(line => line.StartsWith("version = ")).Split('=', 2)[1].Trim();
+string[] metadata = File.ReadAllLines(Path.Combine(root, "build.txt"));
+string version = metadata.Single(line => line.StartsWith("version = ")).Split('=', 2)[1].Trim();
 Check(fileType.GetProperty("Version").GetValue(file).ToString() == version, "Package version differs from build.txt");
 Check((bool)fileType.GetMethod("VerifyHash", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(file, null), "Package hash failed");
 foreach (string name in names) {
@@ -46,13 +46,22 @@ Check(smallIcon.Length >= 33 &&
     "The small icon must be 30 by 30 pixels");
 byte[] description = (byte[])getBytes.Invoke(file, new object[] { "description.txt" });
 Check(description.SequenceEqual(File.ReadAllBytes(Path.Combine(root, "description.txt"))), "Stale packaged description");
-using var descriptionReader = new StringReader(System.Text.Encoding.UTF8.GetString(description));
+string descriptionText = System.Text.Encoding.UTF8.GetString(description);
+using var descriptionReader = new StringReader(descriptionText);
 var versionLines = new List<string>();
 while (descriptionReader.ReadLine() is { } line)
     if (line.StartsWith("Development version", StringComparison.Ordinal))
         versionLines.Add(line);
 Check(versionLines.SequenceEqual(new[] { $"Development version: {version}" }),
     "Packaged description must declare the release version from build.txt exactly once.");
+string homepage = metadata.Single(line => line.StartsWith("homepage = ")).Split('=', 2)[1].Trim().TrimEnd('/');
+foreach (string document in new[] { "INSTALL_AND_UPGRADE.md", "CHANGELOG.md" })
+{
+    Check(File.Exists(Path.Combine(root, "Docs", document)), "Missing release document: " + document);
+    string link = $"{homepage}/blob/main/Docs/{document}";
+    Check(descriptionText.Split('\n').Any(line => line.Trim() == link),
+        "Packaged description must link to " + document);
+}
 int resources = 0;
 foreach (string folder in new[] { "Common", "Content", "Localization" }) {
     foreach (string path in Directory.EnumerateFiles(Path.Combine(root, folder), "*", SearchOption.AllDirectories)) {

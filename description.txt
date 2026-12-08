@@ -7,6 +7,12 @@ Spirit energy, pills and quality, inscriptions, weapon refinement, summon contra
 commissions, fishing crates and an optional Spirit Tide Night event are implemented.
 Supports en-US and zh-Hans. Boss Checklist integration is optional.
 
+Use the Sect Ledger for the next cultivation step, starter fishing and Spirit Tide rewards.
+Install and upgrade guide
+https://github.com/xinjinshao/XianXiaMod/blob/main/Docs/INSTALL_AND_UPGRADE.md
+Development changelog
+https://github.com/xinjinshao/XianXiaMod/blob/main/Docs/CHANGELOG.md
+
 Debug drops are disabled by default. Permanent growth multiplier defaults to 1.0.
 Native build and dedicated-server content loading are checked automatically.
 Full playthrough, real multiplayer, combat balance and final artwork remain under validation.
