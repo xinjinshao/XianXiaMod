@@ -331,6 +331,8 @@ public partial class SummonAuditSystem
                     && Main.item.Take(3).All(item => !item.active),
                     "native tide completion queues all rewards without using partial capacity or replacing prior items");
                 Main.dayTime = true;
+                if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_TIDE_ARCHIVE") == "1")
+                    SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TideWorld"), "PendingTide");
                 var valid = ReloadPayout(pending);
                 check(valid.GetBool("spiritTideRewardPending") && valid.GetInt("spiritTideRewardX") == pending.GetInt("spiritTideRewardX")
                     && valid.GetInt("spiritTideRewardY") == pending.GetInt("spiritTideRewardY"),

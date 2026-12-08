@@ -216,6 +216,11 @@ public partial class SummonAuditSystem
     private static void AuditReloadedSpiritTideWorld(Action<bool, string> check)
     {
         var system = ModContent.GetInstance<SpiritTideSystem>();
+        if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_TIDE_PENDING") == "1")
+        {
+            AuditReloadedSpiritTideReward(system, check);
+            return;
+        }
         check(!Main.dayTime && Main.time == Main.nightLength / 2,
             $"fresh server restores the Spirit Tide world clock at midpoint, day={Main.dayTime}, time={Main.time}");
         check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
@@ -229,5 +234,41 @@ public partial class SummonAuditSystem
         system.PostUpdateWorld();
         check(!SpiritTideSystem.Active && SpiritTideSystem.Wave == 0 && SpiritTideSystem.Kills == 0 && system.HudText() == null,
             "first dawn update after reload clears the unfinished event and countdown");
+    }
+
+    private static void AuditReloadedSpiritTideReward(SpiritTideSystem system, Action<bool, string> check)
+    {
+        var saved = new TagCompound();
+        system.SaveWorldData(saved);
+        int x = saved.GetInt("spiritTideRewardX"), y = saved.GetInt("spiritTideRewardY");
+        string pending = Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud");
+        check(Main.dayTime && !SpiritTideSystem.Active && saved.GetBool("spiritTideRewardPending")
+            && x > 0 && y >= 0 && system.HudText() == pending,
+            "fresh server restores the unpaid Spirit Tide reward and pending HUD in daytime");
+
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        system.PostUpdateWorld();
+        check(system.HudText() == pending && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+            "reloaded Spirit Tide reward waits while no living player is present");
+
+        Main.player[0] = new Player { whoAmI = 0, active = true, statLife = 100 };
+        system.PostUpdateWorld();
+        Item[] drops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
+        var expected = new[]
+        {
+            (ModContent.ItemType<Content.Items.Accessories.SpiritTidePearl>(), 1),
+            (ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>(), 20),
+            (ModContent.ItemType<Content.Items.HandGenerated.SpiritHerbSeeds>(), 5),
+            (ModContent.ItemType<Content.Items.Materials.QiRecoveryPill>(), 2),
+        };
+        check(drops.Length == expected.Length && expected.All(reward => drops.Any(item => item.type == reward.Item1 && item.stack == reward.Item2))
+            && drops.All(item => Math.Abs(item.position.X - x) <= 32 && Math.Abs(item.position.Y - y) <= 32),
+            "reloaded Spirit Tide pays all four reward stacks near the saved position");
+        var delivered = new TagCompound();
+        system.SaveWorldData(delivered);
+        system.PostUpdateWorld();
+        check(!delivered.GetBool("spiritTideRewardPending") && system.HudText() == null
+            && Main.item.Where(item => item.active && !existing.Contains(item)).SequenceEqual(drops),
+            "reloaded payout clears its persisted marker and cannot be repeated on the next update");
     }
 }

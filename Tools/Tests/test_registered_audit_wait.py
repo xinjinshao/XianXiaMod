@@ -469,6 +469,8 @@ class AuditWaitTests(unittest.TestCase):
             (["--vanilla-world", "unused.wld", "--scope", "tide-world"], "--scope tide-world requires --world"),
             (["--world", "unused.wld", "--scope", "tide-world", "--save-tide-archive"],
              "--save-tide-archive requires --scope full and --vanilla-world"),
+            (["--world", "unused.wld", "--expect-tide-pending"],
+             "--expect-tide-pending requires --scope tide-world"),
         ):
             with self.subTest(options=options):
                 result = subprocess.run(base + options, capture_output=True, text=True)
