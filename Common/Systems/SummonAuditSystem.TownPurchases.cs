@@ -3,11 +3,14 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 
@@ -61,8 +64,7 @@ public partial class SummonAuditSystem
                 int product=mod.Find<ModItem>(seller.Item2).Type,index=Array.FindIndex(chest.item,i=>i!=null&&i.type==product);Item item=chest.item[index];actor.GetItemExpectedPrice(item,out _,out long buying);
                 check(buying>0&&buying<10000000,"native town purchase quote is positive and within funded wallet fixture: "+seller.Item1+"/"+profile);
                 long value=wallet switch { 0=>0L,1=>buying-1,2=>buying,_=>10000000L };
-                int[] denominations={ItemID.CopperCoin,ItemID.SilverCoin,ItemID.GoldCoin,ItemID.PlatinumCoin};
-                for(int unit=0;unit<4;unit++) { int amount=(int)(unit==3?value:value%100);actor.inventory[50+unit]=amount>0?new Item(denominations[unit],amount):new Item();value/=100; }
+                SetAuditCoinWallet(actor, value);
                 long before=Coins(actor);bool funded=wallet>=2;int stock=item.stack;
                 Main.mouseItem=new Item();Main.mouseLeft=Main.mouseLeftRelease=true;Main.stackSplit=0;
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
@@ -130,11 +132,87 @@ public partial class SummonAuditSystem
                 }
             }
 
+            AuditTownBiomePurchases(check, npcSlot, Coins, existing);
         } finally {
             Main.npc[npcSlot]=oldNpc;Main.player[0]=oldPlayer;Main.netMode=mode;Main.myPlayer=local;Main.SetNPCShopIndex(npcShop);Main.oldNPCShop=oldShop;Main.stackSplit=split;Main.mouseLeft=left;Main.mouseLeftRelease=release;Main.mouseItem=mouse;Main.instance.shop=shops;Main.shopSellbackHelper=sellback;Main.rand=random;Main.npcChatText=chat;Main.playerInventory=inventory;
             recipes.CopyTo(Main.availableRecipe,0);Main.numAvailableRecipes=recipeCount;Main.focusRecipe=focus;
         }
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
+    }
+
+    private static void AuditTownBiomePurchases(Action<bool, string> check, int npcSlot, Func<Player, long> coins,
+        HashSet<Item> existingDrops)
+    {
+        int product = ModContent.ItemType<LowGradeSpiritStone>();
+        foreach (var template in ModContent.GetInstance<HerbSectApprentice>().Mod.GetContent<CultivationTownNPC>())
+        {
+            foreach (var (biome, affection) in AuditShoppingPreferences(template))
+            {
+                var seller = new NPC { whoAmI = npcSlot };
+                seller.SetDefaults(template.Type);
+                seller.active = true;
+                Main.npc[npcSlot] = seller;
+                var buyer = new Player { whoAmI = 0, active = true, statLife = 100 };
+                Main.player[0] = buyer;
+                buyer.SetTalkNPC(npcSlot, false);
+                Main.SetNPCShopIndex(1);
+
+                string shopName = null;
+                seller.ModNPC.OnChatButtonClicked(true, ref shopName);
+                NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                    .Single(candidate => candidate.FullName == $"XianXia/{template.Name}/{shopName}");
+                var rows = new List<Item>();
+                shop.FillShop(rows, seller);
+                var chest = new Chest();
+                rows.CopyTo(chest.item, 0);
+                NPCLoader.ModifyActiveShop(seller, shopName, chest.item);
+                Main.instance.shop[1] = chest;
+                int slot = Array.FindIndex(chest.item, item => item?.type == product);
+                check(slot >= 0, $"native biome purchase finds registered spirit stone stock for {template.Name}");
+                SetAuditShoppingBiome(buyer, seller, new SnowBiome());
+                buyer.GetItemExpectedPrice(chest.item[slot], out _, out long neutralPrice);
+                SetAuditShoppingBiome(buyer, seller, biome);
+                buyer.GetItemExpectedPrice(chest.item[slot], out _, out long price);
+                string scenario = $"{template.Name}/{biome.GetType().Name}/{price}";
+                check(price > 1 && price < 10_000_000
+                    && (affection == AffectionLevel.Dislike ? price > neutralPrice : price < neutralPrice),
+                    $"native biome purchase uses the adjusted quote: {scenario} vs {neutralPrice}");
+                Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                int stock = chest.item[slot].stack;
+
+                void ClickWithBalance(long balance)
+                {
+                    SetAuditCoinWallet(buyer, balance);
+                    Main.mouseItem = new Item();
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    Main.stackSplit = 0;
+                    ItemSlot.LeftClick(chest.item, ItemSlot.Context.ShopItem, slot);
+                }
+
+                ClickWithBalance(price - 1);
+                check(Main.mouseItem.IsAir && coins(buyer) == price - 1,
+                    $"native biome purchase refuses a wallet one copper short: {scenario}");
+                ClickWithBalance(price);
+                check(Main.mouseItem.type == product && Main.mouseItem.stack == 1 && coins(buyer) == 0,
+                    $"native biome purchase deducts the quoted amount and delivers one spirit stone: {scenario}");
+                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ShopItem, slot);
+                check(Main.mouseItem.type == product && Main.mouseItem.stack == 1 && coins(buyer) == 0
+                    && chest.item[slot].type == product && chest.item[slot].stack == stock
+                    && Main.item.Where(item => item.active).ToHashSet().SetEquals(existingDrops),
+                    $"native biome purchase repeat creates no extra stone, charge, stock change or drop: {scenario}");
+            }
+        }
+    }
+
+    private static void SetAuditCoinWallet(Player player, long value)
+    {
+        int[] denominations = [ItemID.CopperCoin, ItemID.SilverCoin, ItemID.GoldCoin, ItemID.PlatinumCoin];
+        for (int unit = 0; unit < denominations.Length; unit++)
+        {
+            int amount = (int)(unit == denominations.Length - 1 ? value : value % 100);
+            player.inventory[50 + unit] = amount > 0 ? new Item(denominations[unit], amount) : new Item();
+            value /= 100;
+        }
     }
 
     private static void AuditPurchasedFoundationEligibility(Action<bool, string> check, Player actor, Item pill)

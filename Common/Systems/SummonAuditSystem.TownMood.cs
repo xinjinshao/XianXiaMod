@@ -60,19 +60,6 @@ public partial class SummonAuditSystem
     private static void AuditTownBiomePreferences(CultivationTownNPC town, GameCulture.CultureName culture,
         Action<bool, string> check)
     {
-        (IShoppingBiome Biome, AffectionLevel Affection)[] preferences = town switch
-        {
-            HerbSectApprentice => [(new JungleBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
-                (new DesertBiome(), AffectionLevel.Dislike)],
-            WanderingArtificer => [(new UndergroundBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
-                (new OceanBiome(), AffectionLevel.Dislike)],
-            TribulationObserver => [(new HallowBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
-            ArchiveScrollSpirit => [(new ForestBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
-            FallenHeavenMessenger => [(new HallowBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Dislike)],
-            _ => throw new InvalidOperationException($"Missing shopping-biome audit for {town.Name}")
-        };
-
-        int surface = (int)Main.worldSurface - 10;
         var resident = new NPC();
         resident.SetDefaults(town.Type);
         var shopper = new Player();
@@ -80,24 +67,13 @@ public partial class SummonAuditSystem
 
         long QuoteAt(IShoppingBiome biome)
         {
-            int y = biome is UndergroundBiome ? surface + 30 : surface;
-            resident.homeTileX = 100;
-            resident.homeTileY = y;
-            resident.Center = new Vector2(1600, y * 16);
-            resident.homeless = false;
-            shopper.Center = resident.Center;
-            shopper.ZoneSnow = biome is SnowBiome;
-            shopper.ZoneJungle = biome is JungleBiome;
-            shopper.ZoneDesert = biome is DesertBiome;
-            shopper.ZoneBeach = biome is OceanBiome;
-            shopper.ZoneHallow = biome is HallowBiome;
-            shopper.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(shopper, resident);
+            SetAuditShoppingBiome(shopper, resident, biome);
             shopper.GetItemExpectedPrice(stock, out _, out long price);
             return price;
         }
 
         long neutralPrice = QuoteAt(new SnowBiome());
-        foreach (var (biome, affection) in preferences)
+        foreach (var (biome, affection) in AuditShoppingPreferences(town))
         {
             long price = QuoteAt(biome);
             string scenario = $"{town.Name}/{culture}/{biome.GetType().Name}";
@@ -111,6 +87,36 @@ public partial class SummonAuditSystem
             check(neutralPrice > 0 && (affection == AffectionLevel.Dislike ? price > neutralPrice : price < neutralPrice),
                 $"native shop quote follows the registered biome preference for {scenario}: {price} vs {neutralPrice}");
         }
+    }
+
+    private static (IShoppingBiome Biome, AffectionLevel Affection)[] AuditShoppingPreferences(CultivationTownNPC town) =>
+        town switch
+        {
+            HerbSectApprentice => [(new JungleBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
+                (new DesertBiome(), AffectionLevel.Dislike)],
+            WanderingArtificer => [(new UndergroundBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Like),
+                (new OceanBiome(), AffectionLevel.Dislike)],
+            TribulationObserver => [(new HallowBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
+            ArchiveScrollSpirit => [(new ForestBiome(), AffectionLevel.Like), (new UndergroundBiome(), AffectionLevel.Dislike)],
+            FallenHeavenMessenger => [(new HallowBiome(), AffectionLevel.Love), (new ForestBiome(), AffectionLevel.Dislike)],
+            _ => throw new InvalidOperationException($"Missing shopping-biome audit for {town.Name}")
+        };
+
+    private static void SetAuditShoppingBiome(Player shopper, NPC resident, IShoppingBiome biome)
+    {
+        int surface = (int)Main.worldSurface;
+        int y = biome is UndergroundBiome ? surface + 20 : surface - 10;
+        resident.homeTileX = 100;
+        resident.homeTileY = y;
+        resident.Center = new Vector2(1600, y * 16);
+        resident.homeless = false;
+        shopper.Center = resident.Center;
+        shopper.ZoneSnow = biome is SnowBiome;
+        shopper.ZoneJungle = biome is JungleBiome;
+        shopper.ZoneDesert = biome is DesertBiome;
+        shopper.ZoneBeach = biome is OceanBiome;
+        shopper.ZoneHallow = biome is HallowBiome;
+        shopper.currentShoppingSettings = Main.ShopHelper.GetShoppingSettings(shopper, resident);
     }
 
     private static void AuditTownEvilBiomeMood(CultivationTownNPC town, GameCulture.CultureName culture,
