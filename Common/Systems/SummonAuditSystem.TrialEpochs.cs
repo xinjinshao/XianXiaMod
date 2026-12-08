@@ -17,6 +17,7 @@ public partial class SummonAuditSystem
     private static void AuditTrialEpochs(Action<bool,string> check)
     {
         Player previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer;
+        var connection = Netplay.Connection;
         var clients = (RemoteClient[])Netplay.Clients.Clone(); var broadcast = NetMessage.buffer.Take(3).Select(b => b.broadcast).ToArray();
         long[] history = (long[])TribulationEpochSystem.ClientLastSeen.Clone(); var shots = new List<Projectile>();
         var mod = ModContent.GetInstance<global::XianXia.XianXia>();
@@ -50,12 +51,19 @@ public partial class SummonAuditSystem
                 "native registered late-join sync resends current trial identity only to requested peer");
             Projectile firstShot = Spawn(authority.GetSource_FromThis()); byte[] firstShotWire = ShotWire(firstShot);
             check(firstShot.ModProjectile.CanDamage() == true && BitConverter.ToInt64(firstShotWire,11) == firstSession,"native trial hazard captures the same authority identity as synchronization");
+            for (int peer = 0; peer < outputs.Length; peer++)
+                NetMessage.SendData(MessageID.SyncProjectile, remoteClient: peer, number: firstShot.whoAmI);
             state.tribulationTimer = 0; system.PostUpdatePlayers(); byte[] retired = LastEpoch(outputs[0]);
             check(BitConverter.ToInt64(retired,2) < -firstSession && firstShot.ModProjectile.CanDamage() == false,"native trial retirement advances identity and immediately stops old authority hazards");
             check(state.TryRetryTribulation(),"native actual trial retry starts another session");
             long secondSession = state.TribulationSession; system.PostUpdatePlayers(); byte[] retry = LastEpoch(outputs[0]);
             check(secondSession > Math.Abs(BitConverter.ToInt64(retired,2)) && BitConverter.ToInt64(retry,2) == secondSession,"native actual retry emits a new active identity beyond retired session");
             Projectile nextShot = Spawn(authority.GetSource_FromThis()), receiver = Spawn(new EntitySource_Misc("TrialEpochReceiver")); byte[] nextWire = ShotWire(nextShot);
+            for (int peer = 0; peer < outputs.Length; peer++)
+                NetMessage.SendData(MessageID.SyncProjectile, remoteClient: peer, number: nextShot.whoAmI);
+            var expectedShots = new[] { (firstShot.identity, firstShot.owner, firstShot.type, Damaging: false),
+                (nextShot.identity, nextShot.owner, nextShot.type, Damaging: true) };
+            firstShot.active = nextShot.active = false;
             foreach (int localClient in new[] { 0,1 }) {
                 Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = localClient; Array.Clear(TribulationEpochSystem.ClientLastSeen);
                 var client = new Player { whoAmI = 0, active = true, statLife = 100 }; client.Center = authority.Center; Main.player[0] = client;
@@ -71,6 +79,28 @@ public partial class SummonAuditSystem
                 Deliver(first); check(receiver.ModProjectile.CanDamage() == false,"native old active trial packet cannot replay after retirement");
                 Deliver(retry); check(replica.TribulationSession == secondSession && receiver.ModProjectile.CanDamage() == false,"native new trial identity cannot take over old trial projectile");
                 ReadShot(receiver,nextWire); check(receiver.ModProjectile.CanDamage() == true,"native matching current trial projectile remains damaging");
+                var output = outputs[localClient];
+                byte[][] sync = expectedShots.Select(source => output.Sent.LastOrDefault(packet => packet.Length >= 5
+                    && packet[2] == MessageID.SyncProjectile && BitConverter.ToInt16(packet, 3) == source.identity)).ToArray();
+                check(sync.All(packet => packet != null),
+                    $"native trial observer {localClient} receives both projectile identities ({string.Join(",", output.Sent.Select(packet => packet[2]))})");
+                Netplay.Connection = new RemoteServer();
+                foreach (byte[] packet in sync)
+                {
+                    byte[] payload = packet[2..];
+                    using var reader = new BinaryReader(new MemoryStream(payload));
+                    var buffer = new MessageBuffer { whoAmI = Main.maxPlayers + 1, readBuffer = payload, reader = reader };
+                    buffer.GetData(0, payload.Length, out int kind);
+                    check(kind == MessageID.SyncProjectile, "official trial projectile decoder accepts authority packet");
+                }
+                foreach (var source in expectedShots)
+                {
+                    var decoded = Main.projectile.Where(shot => shot.active && shot.type == source.type && shot.owner == source.owner
+                        && shot.identity == source.identity).ToArray();
+                    check(decoded.Length == 1 && decoded[0].ModProjectile.CanDamage() == source.Damaging,
+                        $"native observer {localClient} permits only matching trial projectiles after retry");
+                    foreach (Projectile shot in decoded) { shots.Add(shot); shot.active = false; }
+                }
                 replica.OnEnterWorld(); Deliver(retry);
                 check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false,"native world entry invalidates trial replica and rejects previous identity replay");
                 Array.Clear(TribulationEpochSystem.ClientLastSeen); Deliver(retry);
@@ -85,6 +115,7 @@ public partial class SummonAuditSystem
         } finally {
             foreach (Projectile shot in shots) { shot.damage = 0; shot.active = false; }
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; clients.CopyTo(Netplay.Clients,0);
+            Netplay.Connection = connection;
             for (int i = 0; i < 3; i++) NetMessage.buffer[i].broadcast = broadcast[i]; history.CopyTo(TribulationEpochSystem.ClientLastSeen,0);
         }
         check(ReferenceEquals(Main.player[0],previous) && shots.All(p => !p.active) && history.SequenceEqual(TribulationEpochSystem.ClientLastSeen),"native trial epoch audit restores player projectile and replay context");
