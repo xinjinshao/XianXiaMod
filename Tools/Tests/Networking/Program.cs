@@ -880,6 +880,10 @@ Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor) == "Mods.Xi
 routeTransactions.UpdateDead();
 Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor).Length == 0,
     "The route becomes available again when the shared cooldown expires.");
+void ConfirmRoute(uint id) => Packet(0, writer =>
+{
+    writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(id);
+});
 foreach (Action incapacitate in new Action[]
 {
     () => Game.player[0].dead = true,
@@ -891,18 +895,36 @@ foreach (Action incapacitate in new Action[]
     incapacitate();
     Check(EndgameRouteTransactions.PreviewRequirementFailure(Game.player[0]) == "Mods.XianXia.Routes.PlayerUnavailable",
         "An eligible route preview reports when the player is unable to act.");
+    var actor = Game.player[0];
+    var transactions = actor.GetModPlayer<InscriptionPlayer>();
+    int before = ModPacket.Sent.Count;
+    ChooseRoute();
+    Check(ModPacket.Sent.Count == before, "Legacy unavailable confirmation remains silent.");
+    ConfirmRoute(54);
+    for (int tick = 0; tick < 59; tick++) transactions.UpdateDead();
+    ConfirmRoute(55);
+    var refusal = ModPacket.Sent.Skip(before).Single();
+    using (var reader = new BinaryReader(new MemoryStream(refusal.Data)))
+        Check(refusal.Recipient == 0 && reader.ReadByte() == 15 && reader.ReadUInt32() == 54
+            && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Routes.PlayerUnavailable"
+            && transactions.TransactionCooldown == 0 && actor.inventory[0].stack == 1
+            && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+            "Unavailable authority replies once without changing equipment cooldown, inventory or route.");
+    transactions.UpdateDead();
+    ConfirmRoute(56);
+    Check(ModPacket.Sent.Count == before + 2, "Unavailable feedback opens again on the sixtieth tick.");
+    actor.dead = actor.noItems = actor.CCed = false;
+    ConfirmRoute(57);
+    Check(actor.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+        "Valid confirmation can immediately follow recovery.");
 }
 SetupRoute();
 var coolingActor = Game.player[0];
 var coolingRoute = coolingActor.GetModPlayer<InscriptionPlayer>();
 Check(coolingRoute.BeginTransaction(), "Authority begins a shared transaction before the route request arrives.");
-void ConfirmRouteDuringCooldown(uint id) => Packet(0, writer =>
-{
-    writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(id);
-});
 int beforeCooldownReply = ModPacket.Sent.Count;
-ConfirmRouteDuringCooldown(51);
-ConfirmRouteDuringCooldown(52);
+ConfirmRoute(51);
+ConfirmRoute(52);
 var cooldownReply = ModPacket.Sent.Skip(beforeCooldownReply).Single();
 using (var reader = new BinaryReader(new MemoryStream(cooldownReply.Data)))
     Check(cooldownReply.Recipient == 0 && reader.ReadByte() == 15 && reader.ReadUInt32() == 51
@@ -910,7 +932,7 @@ using (var reader = new BinaryReader(new MemoryStream(cooldownReply.Data)))
         && coolingActor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
         "Authority returns one correlated cooldown refusal and keeps the item and route unchanged.");
 for (int tick = 0; tick < 60; tick++) coolingRoute.UpdateDead();
-ConfirmRouteDuringCooldown(53);
+ConfirmRoute(53);
 Check(DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven && coolingActor.inventory[0].IsAir,
     "A fresh confirmation succeeds after the shared server cooldown expires.");
 SetupRoute();

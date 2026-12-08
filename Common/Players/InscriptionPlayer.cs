@@ -11,10 +11,11 @@ public class InscriptionPlayer : ModPlayer
     private int accessoryKinds;
     private int activeKinds;
     private int pollutionTimer;
+    private int routeUnavailableReplyCooldown;
     private bool routeCooldownReported;
     public int TransactionCooldown { get; private set; }
     internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
-    public override void Initialize() { accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0; routeCooldownReported = false; }
+    public override void Initialize() { accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = routeUnavailableReplyCooldown = 0; routeCooldownReported = false; }
     public override void ResetEffects() { accessoryKinds = activeKinds = 0; }
     public void RegisterAccessory(InscriptionKind kind)
     {
@@ -38,6 +39,14 @@ public class InscriptionPlayer : ModPlayer
         routeCooldownReported = true;
         return true;
     }
+
+    internal bool TryReportRouteUnavailable()
+    {
+        if (routeUnavailableReplyCooldown > 0)
+            return false;
+        routeUnavailableReplyCooldown = 60;
+        return true;
+    }
     public override void PostUpdateEquips()
     {
         if (!Player.active || Player.dead) return;
@@ -59,7 +68,7 @@ public class InscriptionPlayer : ModPlayer
     public override void PostUpdate()
     {
         if (Main.netMode == NetmodeID.MultiplayerClient) return;
-        if (TransactionCooldown > 0) TransactionCooldown--;
+        TickTransactionCooldowns();
         if (!Player.active || Player.dead) { pollutionTimer = 0; return; }
         if (!Has(InscriptionKind.StarAbyss)) return;
         if (++pollutionTimer < 120) return;
@@ -68,5 +77,15 @@ public class InscriptionPlayer : ModPlayer
         state.spiritPressure = System.Math.Min(100, state.spiritPressure + 4);
     }
     public override void UpdateLifeRegen() { if (Has(InscriptionKind.Greenwood)) Player.lifeRegen += 2; }
-    public override void UpdateDead() { pollutionTimer = 0; if (TransactionCooldown > 0) TransactionCooldown--; }
+    public override void UpdateDead()
+    {
+        pollutionTimer = 0;
+        TickTransactionCooldowns();
+    }
+
+    private void TickTransactionCooldowns()
+    {
+        if (TransactionCooldown > 0) TransactionCooldown--;
+        if (routeUnavailableReplyCooldown > 0) routeUnavailableReplyCooldown--;
+    }
 }

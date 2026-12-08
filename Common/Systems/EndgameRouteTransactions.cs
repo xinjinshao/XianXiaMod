@@ -69,11 +69,18 @@ public static class EndgameRouteTransactions
     }
     public static void Handle(Player player, int slot, int type, byte route, uint requestId = 0)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !CanAct(player)
+        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active
             || slot < 0 || slot >= Math.Min(58, player.inventory.Length) || (requestId == 0 && slot != player.selectedItem)
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || route < 1 || route > 3) return;
         var transactions = player.GetModPlayer<InscriptionPlayer>();
+        if (!CanAct(player))
+        {
+            if (requestId != 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
+                && transactions.TryReportRouteUnavailable())
+                Reject(player.whoAmI, requestId, UnavailablePlayer);
+            return;
+        }
         if (!transactions.BeginTransaction())
         {
             if (requestId != 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None

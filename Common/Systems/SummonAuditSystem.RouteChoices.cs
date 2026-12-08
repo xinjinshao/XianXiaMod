@@ -70,14 +70,19 @@ public partial class SummonAuditSystem
             }
             Main.netMode = NetmodeID.Server;
             byte packetKind = ((MemoryStream)probe.BaseStream).ToArray()[2];
-            foreach (var (requestId, changedSlot, cooldown) in new[] { (41u, false, false), (42u, true, false), (43u, false, true) })
+            foreach (var (requestId, changedSlot, cooldown, unavailable) in new[]
+            {
+                (41u, false, false, false), (42u, true, false, false),
+                (43u, false, true, false), (44u, false, false, true)
+            })
             {
                 world.LoadWorldData(new TagCompound());
                 DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 var requester = new Player { whoAmI = 0, active = true, statLife = 100, selectedItem = changedSlot ? 1 : 0 };
                 requester.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8, y * 16 + 8);
                 Main.player[0] = requester;
-                requester.inventory[0] = new Item(changedSlot || cooldown ? material : ItemID.StoneBlock);
+                requester.inventory[0] = new Item(changedSlot || cooldown || unavailable ? material : ItemID.StoneBlock);
+                requester.noItems = unavailable;
                 requester.inventory[1] = new Item(material);
                 var state = requester.GetModPlayer<XianXiaPlayer>();
                 state.cultivationStage = CultivationStage.Tribulation;
@@ -103,11 +108,11 @@ public partial class SummonAuditSystem
                 bool IsRejection(byte[] bytes) => bytes.Length > offset && bytes[2] == packetKind && bytes[offset] == 15;
                 var refusals = outputs[0].Sent.Where(IsRejection).ToArray();
                 check(refusals.Length == 1 && !outputs[1].Sent.Any(IsRejection),
-                    "native route refusal reaches only the requester for a changed material or shared cooldown");
+                    "native correlated route refusal reaches only the requester");
                 if (refusals.Length == 1)
                 {
                     using var reply = new BinaryReader(new MemoryStream(refusals[0][(offset + 1)..]));
-                    string reason = cooldown ? "TransactionCoolingDown" : "MaterialChanged";
+                    string reason = unavailable ? "PlayerUnavailable" : cooldown ? "TransactionCoolingDown" : "MaterialChanged";
                     check(reply.ReadUInt32() == requestId
                         && NetworkText.Deserialize(reply).ToString() == Language.GetTextValue("Mods.XianXia.Routes." + reason),
                         $"native route refusal carries the original request ID and {reason} reason");
@@ -124,6 +129,17 @@ public partial class SummonAuditSystem
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(requester.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
                         "native fresh route confirmation succeeds after the cooldown expires");
+                }
+                if (unavailable)
+                {
+                    payload.Position = 0;
+                    mod.HandlePacket(packet, 0);
+                    check(outputs[0].Sent.Count(IsRejection) == 1 && transactions.TransactionCooldown == 0,
+                        "native unavailable route replay does not spam replies or start a shared cooldown");
+                    requester.noItems = false;
+                    EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
+                    check(requester.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+                        "native recovery allows immediate route confirmation");
                 }
             }
         } finally {
