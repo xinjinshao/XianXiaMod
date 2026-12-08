@@ -191,7 +191,7 @@ public class EndgameRouteUIState : UIState
         return true;
     }
     internal static string LockedRouteSummary(DownedBossSystem.EndgameRoute route) =>
-        Text("AlreadyChosen") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route);
+        Text("WorldRouteLocked") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route);
 
     internal static float ScrollPosition(float position, CultivationPanelFocus.NavigationAction action) => action switch
     {
@@ -223,7 +223,7 @@ public class EndgameRouteUIState : UIState
         if (worldRoute != DownedBossSystem.EndgameRoute.None) {
             if (ApplyWorldRouteLock(worldRoute)) {
                 summary.SetText(LockedRouteSummary(worldRoute));
-                confirm.SetFullText(Text("AlreadyChosen"));
+                confirm.SetFullText(Text("WorldRouteLocked"));
                 confirm.BackgroundColor = new Color(45, 45, 50);
                 foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
                 LayoutContent();

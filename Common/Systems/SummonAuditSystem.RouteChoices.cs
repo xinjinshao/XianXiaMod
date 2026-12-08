@@ -140,9 +140,20 @@ public partial class SummonAuditSystem
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(requester.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
                         "native recovery allows immediate route confirmation");
+                    string completion = NetworkText.FromKey("Mods.XianXia.Routes.Completed",
+                        NetworkText.FromKey(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute))).ToString();
+                    bool IsCompletion(byte[] bytes)
+                    {
+                        if (bytes.Length <= offset || bytes[2] != packetKind || bytes[offset] != 7) return false;
+                        using var message = new BinaryReader(new MemoryStream(bytes[(offset + 1)..]));
+                        return NetworkText.Deserialize(message).ToString() == completion;
+                    }
+                    check(outputs.All(output => output.Sent.Count(IsCompletion) == 1),
+                        "native route completion reaches the winner with an empty slot and the other participant");
                     int winnerRefusals = outputs[0].Sent.Count(IsRejection);
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
-                    check(outputs[0].Sent.Count(IsRejection) == winnerRefusals,
+                    check(outputs[0].Sent.Count(IsRejection) == winnerRefusals
+                        && outputs.All(output => output.Sent.Count(IsCompletion) == 1),
                         "native replay of the winning correlated confirmation remains silent");
                     Player competitor = Main.player[1];
                     competitor.inventory[0] = new Item(material);

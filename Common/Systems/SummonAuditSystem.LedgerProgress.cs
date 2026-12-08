@@ -1260,7 +1260,7 @@ public partial class SummonAuditSystem
                     "native guides suppress readiness once the world route is chosen");
                 check(RouteHintTooltip("CurrentRoute") == Language.GetTextValue("Mods.XianXia.RouteGuide.Current", routeName),
                     "native route guide tooltip reads the chosen route from the current world");
-                check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"),
+                check(RouteMaterialStatus() == Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked),
                     "native route material tooltip reports the permanent selection lock for each chosen route");
             }
             unselected["chosenRoute"] = 0;

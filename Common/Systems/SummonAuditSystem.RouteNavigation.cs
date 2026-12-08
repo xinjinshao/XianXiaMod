@@ -84,8 +84,10 @@ public partial class SummonAuditSystem
                 "native route panel refreshes for a different committed world route");
             string lockedSummary = EndgameRouteUIState.LockedRouteSummary(DownedBossSystem.ChosenRoute);
             check(lockedSummary.Contains(HeavenDaoRouteHint.DescribeRoute(DownedBossSystem.ChosenRoute))
-                && lockedSummary.Contains(Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen")),
-                "native locked route summary retains the committed route's reward description");
+                && lockedSummary.Contains(Terraria.Localization.Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked))
+                && !lockedSummary.Contains(Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"))
+                && EndgameRouteTransactions.PreviewRequirementFailure(actor) == EndgameRouteTransactions.WorldRouteLocked,
+                "native locked route summary and held-item preview use neutral world status after confirmation");
             check(EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollUp) == 0
                 && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollDown) == 80
                 && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.Ignore) == 20,
