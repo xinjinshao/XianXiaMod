@@ -12,7 +12,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class RebuiltHeavenHeart : EndgameRouteReward
 {
-    public override string Texture => "XianXia/Content/Items/HandGenerated/HeavenTabletSeal";
     protected override DownedBossSystem.EndgameRoute Route => DownedBossSystem.EndgameRoute.RebuildHeaven;
     protected override int UniqueMaterial => ModContent.ItemType<HeavenTabletSeal>();
     protected override int Material => ModContent.ItemType<HeavenDaoFragment>();

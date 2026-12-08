@@ -26,6 +26,16 @@
 
 ## 后续新增素材
 
+- 第 1386 轮使用内置 ImageGen 为三条终局路线奖励生成透明像素图。裁切主体后以最近邻缩放至 32×32。 [重天道心](../Content/Items/HandGenerated/RebuiltHeavenHeart.png) · [断天锋](../Content/Items/HandGenerated/SeveredHeavenEdge.png) · [星渊契](../Content/Items/HandGenerated/StarAbyssPact.png)
+
+透明原图 SHA-256 按上方顺序为 `a86f2fb0b862c9a8acb0c9b4364b1d6c4a72f634ce8923a4326cf76b665d965a`、`29cb90aabe9f7eb24b2dce56630a77dae85af07b7d801e97248c0ee4feee4c79` 和 `b60afcb5a42b2f103f3e65b01661c4e733d7d00a2872fb70e294a6674403443a`。
+
+> Create an original pixel-art 2D inventory sprite for XianXia Mod's Rebuilt Heaven Heart, a healing and defensive endgame accessory. One compact symmetrical heart-shaped chunk of pale sky-blue jade held together by a wide warm gold repair seam running through its center, with two broad ivory facets and a dark blue outline. Readable as a heart-shaped stone at 32 by 32 game pixels. Bold solid color clusters, no external frame, no glow outside the object, no sparks, no shadow, no letters or background. Center one isolated item on a genuinely transparent canvas with margin.
+
+> Create an original pixel-art 2D inventory sprite for XianXia Mod's Severed Heaven Edge, an offensive endgame accessory. One short red-orange broken blade shard angled diagonally from lower left to upper right, with a pale ivory cutting edge, dark oxblood fractured back and a black-red contour. The silhouette is a compact jagged wedge, no handle. Readable as a sharp shard at 32 by 32 game pixels. Bold solid color clusters, no external frame, glow, shadow, sparks, writing or background. Center one isolated item on a genuinely transparent canvas with margin.
+
+> Create an original pixel-art 2D inventory sprite for XianXia Mod's Star Abyss Pact, a mysterious endgame accessory. One compact indigo-violet crescent clasp wrapped around a small pale lilac four-point star, with a pointed hook and a dark imperial violet contour. Clear crescent-and-star silhouette, few bold color clusters, readable at 32 by 32 game pixels. No text, no background, no hanging chain, no shadows, no decoration outside the item. Center one isolated item on a genuinely transparent canvas with margin.
+
 - 第 1385 轮为法器觉醒印和道化印分别使用内置 ImageGen 生成透明原图，按主体裁切并用最近邻导出 32×32 运行图。 [觉醒印](../Content/Items/HandGenerated/ArtifactAwakeningSeal.png) · [道化印](../Content/Items/HandGenerated/DaoTransformationSeal.png)
 
 觉醒印与道化印的透明原图 SHA-256 依次为 `ac8718f14ec9e53228ece7ac38740c9702c18284ffb7173792caa86d65ea49e1` 和 `36d12e0920052abfc75046f02592ef8a4208d3f32e6925ca5eba34e589151af9`。

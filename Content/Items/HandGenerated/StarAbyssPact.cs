@@ -12,7 +12,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class StarAbyssPact : EndgameRouteReward
 {
-    public override string Texture => "XianXia/Content/Items/HandGenerated/StarCalamityCore";
     protected override DownedBossSystem.EndgameRoute Route => DownedBossSystem.EndgameRoute.AcceptStarAbyss;
     protected override int UniqueMaterial => ModContent.ItemType<StarCalamityCore>();
     protected override int Material => ModContent.ItemType<StarEclipseCrystal>();

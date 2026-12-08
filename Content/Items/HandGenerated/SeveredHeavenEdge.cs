@@ -12,7 +12,6 @@ namespace XianXia.Content.Items.HandGenerated;
 
 public class SeveredHeavenEdge : EndgameRouteReward
 {
-    public override string Texture => "XianXia/Content/Items/HandGenerated/ImperialDecreeItem";
     protected override DownedBossSystem.EndgameRoute Route => DownedBossSystem.EndgameRoute.SeverHeaven;
     protected override int UniqueMaterial => ModContent.ItemType<ImperialDecreeItem>();
     protected override int Material => ModContent.ItemType<Moonbone>();

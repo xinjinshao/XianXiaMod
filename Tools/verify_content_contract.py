@@ -251,7 +251,8 @@ def main() -> None:
     require_text("Common/UI/EndgameRouteUIState.cs", 'Text("Warning")', 'Text("Confirm"', "ValidSelection")
     require_text("Common/Items/EndgameRouteReward.cs", "AddIngredient<RouteMaterial>()", "ChosenRoute == Route", "AddCondition")
     for reward in ("RebuiltHeavenHeart", "SeveredHeavenEdge", "StarAbyssPact"):
-        require_text(f"Content/Items/HandGenerated/{reward}.cs", f"class {reward} : EndgameRouteReward", "override string Texture", "if (!Active) return")
+        require_text(f"Content/Items/HandGenerated/{reward}.cs", f"class {reward} : EndgameRouteReward", "if (!Active) return")
+        require_file(f"Content/Items/HandGenerated/{reward}.png")
     for material in ("HeavenTabletSeal", "ImperialDecreeItem", "StarCalamityCore"):
         require_file(f"Content/Items/HandGenerated/{material}.png")
     for language in ("zh-Hans", "en-US"):

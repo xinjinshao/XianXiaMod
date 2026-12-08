@@ -21,6 +21,12 @@ public partial class SummonAuditSystem
         int x=Main.maxTilesX/2,y=12;Tile tile=Main.tile[x,y];bool has=tile.HasTile;ushort oldType=tile.TileType;
         var output=new AuditOutputSocket(true);var mod=ModContent.GetInstance<global::XianXia.XianXia>();using var probe=mod.GetPacket();int offset=(int)probe.BaseStream.Position;
         int Type(string name)=>mod.Find<ModItem>(name).Type;
+        foreach (string reward in new[] { "RebuiltHeavenHeart", "SeveredHeavenEdge", "StarAbyssPact" })
+        {
+            var restored = ItemIO.Load(ItemIO.Save(new Item(Type(reward))));
+            check(restored.ModItem is EndgameRouteReward && restored.ModItem.Texture == $"XianXia/Content/Items/HandGenerated/{reward}",
+                $"native route reward retains its dedicated accessory texture after ItemIO storage: {reward}");
+        }
         byte[] Inventory(Player actor) {using var stream=new MemoryStream();TagIO.ToStream(new TagCompound {["items"]=actor.inventory.Take(58).Select(ItemIO.Save).ToList()},stream,false);return stream.ToArray();}
         try {
             for(int i=0;i<Netplay.Clients.Length;i++)Netplay.Clients[i]=new RemoteClient {Id=i,Socket=i==0?output:new AuditOutputSocket(),State=i==0?10:0,IsActive=i==0};NetMessage.buffer[0].broadcast=true;
