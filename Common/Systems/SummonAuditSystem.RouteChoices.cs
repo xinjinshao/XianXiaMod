@@ -415,14 +415,17 @@ public partial class SummonAuditSystem
             Netplay.Clients[0] = new RemoteClient { Id = 0, Socket = socket, State = 3, IsActive = true };
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
-            byte[][] snapshots = new byte[4][];
-            for (int route = 0; route < snapshots.Length; route++)
+            byte[,][] snapshots = new byte[4, 2][];
+            for (int route = 0; route < snapshots.GetLength(0); route++)
+            for (int moonbone = 0; moonbone < 2; moonbone++)
             {
+                var bosses = new System.Collections.Generic.List<string> { "old_heaven_dao_core" };
+                if (moonbone != 0) bosses.Add("moonbone_immortal");
                 system.LoadWorldData(new TagCompound { ["chosenRoute"] = route,
-                    ["downedBosses"] = new System.Collections.Generic.List<string> { "old_heaven_dao_core" } });
+                    ["downedBosses"] = bosses });
                 socket.Sent.Clear();
                 NetMessage.SendData(MessageID.WorldData, 0);
-                snapshots[route] = socket.Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
+                snapshots[route, moonbone] = socket.Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
             }
             Main.netMode = NetmodeID.MultiplayerClient;
             Main.player[0] = new Player { active = true, whoAmI = 0 };
@@ -434,6 +437,29 @@ public partial class SummonAuditSystem
                 npc.SetDefaults(mod.Find<ModNPC>(name).Type);
                 return npc.ModNPC;
             }).ToArray();
+            var messenger = npcs.Single(npc => npc.Name == "FallenHeavenMessenger").NPC;
+            var messengerShop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                .Single(shop => shop.FullName == "XianXia/FallenHeavenMessenger/Shop");
+            void CheckFrameStock(bool unlocked, int route, int viewer)
+            {
+                var filled = new System.Collections.Generic.List<Item>();
+                messengerShop.FillShop(filled, messenger);
+                var stock = Enumerable.Range(0, 40).Select(_ => new Item()).ToArray();
+                filled.CopyTo(stock, 0);
+                NPCLoader.ModifyActiveShop(messenger, "Shop", stock);
+                var offers = stock.Where(item => item?.type == ModContent.ItemType<EndgameRouteFrame>()).ToArray();
+                check(offers.Length == (unlocked ? 1 : 0)
+                    && offers.All(item => item.value == Item.buyPrice(gold: 15))
+                    && stock.Any(item => item?.type == ModContent.ItemType<HeavenDaoRouteHint>()),
+                    $"native synchronized Moonbone progress gates the frame and preserves the route guide: {route}/{viewer}/{unlocked}");
+            }
+            int ReceiveTownSnapshot(byte[] payload)
+            {
+                using var reader = new BinaryReader(new MemoryStream(payload));
+                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                buffer.GetData(0, payload.Length, out int kind);
+                return kind;
+            }
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
@@ -443,10 +469,7 @@ public partial class SummonAuditSystem
                     {
                         Main.myPlayer = viewer;
                         Netplay.Connection = new RemoteServer { State = 10 };
-                        using var reader = new BinaryReader(new MemoryStream(snapshots[route]));
-                        var buffer = new MessageBuffer { whoAmI = 256, readBuffer = snapshots[route], reader = reader };
-                        buffer.GetData(0, snapshots[route].Length, out int kind);
-                        check(kind == MessageID.WorldData && (int)DownedBossSystem.ChosenRoute == route
+                        check(ReceiveTownSnapshot(snapshots[route, 0]) == MessageID.WorldData && (int)DownedBossSystem.ChosenRoute == route
                             && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"),
                             $"native town visitor receives route {route} and core progress from a server snapshot: {language}/{viewer}");
                         int reputation = DownedBossSystem.SectReputation;
@@ -487,6 +510,11 @@ public partial class SummonAuditSystem
                         check(state.CaptureSnapshot() == snapshot && DownedBossSystem.SectReputation == reputation
                             && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.ClaimedCommissions.Count == 0,
                             "native route dialogue does not progress the viewer or alter the world route");
+                        CheckFrameStock(false, route, viewer);
+                        check(ReceiveTownSnapshot(snapshots[route, 1]) == MessageID.WorldData
+                            && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.DownedBosses.Contains("moonbone_immortal"),
+                            $"native messenger shop receives Moonbone progress alongside route {route}");
+                        CheckFrameStock(true, route, viewer);
                     }
                 }
             }
