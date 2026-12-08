@@ -97,6 +97,30 @@ public partial class SummonAuditSystem
                 && stoneHints.All(hint => !withKey.Contains(hint.Text))
                 && actor.inventory[0].stack == 10 && actor.inventory[2].stack == 1,
                 "native garden ledger counts only the remaining craft once the key is carried");
+            var gardenSummonRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenSummon);
+            var gardenKeyRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenKey);
+            Item requiredKeys = gardenSummonRecipe.requiredItem.Single(item => item.type == gardenKey);
+            int originalRequirement = requiredKeys.stack, originalOutput = gardenKeyRecipe.createItem.stack;
+            try
+            {
+                requiredKeys.stack = 4;
+                gardenKeyRecipe.createItem.stack = 2;
+                string partial = SectLedger.RecipeGuidance(gardenSummon, actor);
+                check(partial.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/8")
+                    && partial.Contains(Lang.GetItemNameValue(gardenStone) + " 10/16") && actor.inventory[2].stack == 1,
+                    "native ledger rounds three missing keys up to two batches without consuming the carried key");
+                actor.inventory[2].stack = 2;
+                string exactBatch = SectLedger.RecipeGuidance(gardenSummon, actor);
+                check(exactBatch.Contains(Lang.GetItemNameValue(gardenRoot) + " 2/4")
+                    && exactBatch.Contains(Lang.GetItemNameValue(gardenStone) + " 10/13") && actor.inventory[2].stack == 2,
+                    "native ledger counts one batch when the missing keys match the recipe output exactly");
+            }
+            finally
+            {
+                requiredKeys.stack = originalRequirement;
+                gardenKeyRecipe.createItem.stack = originalOutput;
+                actor.inventory[2].stack = 1;
+            }
             int furnaceSummon = ModContent.ItemType<SummonOldFurnaceEmber>();
             string ashName = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.FurnaceAshGolem>());
             check(SectLedger.RecipeGuidance(furnaceSummon, actor).Contains(ashName), "native furnace ledger names a source for missing slag iron");

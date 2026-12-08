@@ -390,29 +390,37 @@ public class SectLedger : ModItem
         if (recipe == null) return result;
         bool showMaterials = player != null && recipe.createItem.ModItem is CultivationBossSummonItem
             && !recipe.acceptedGroups.Any();
-        var materials = recipe.requiredItem.AsEnumerable();
-        foreach (Item ingredient in recipe.requiredItem) {
-            if (BossSummonMaterialRecipes.IsCraftableComponent(ingredient.type)) {
-                result += FormatRecipe(ingredient.type, out Recipe componentRecipe);
-                if (showMaterials && componentRecipe != null && !componentRecipe.acceptedGroups.Any()
-                    && CarriedCount(player, ingredient.type, ingredient.stack) == 0)
-                    materials = materials.Where(material => material.type != ingredient.type).Concat(componentRecipe.requiredItem);
-                break;
+        var materials = recipe.requiredItem.Select(item => (Type: item.type, Count: item.stack));
+        Item component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
+        if (component != null)
+        {
+            result += FormatRecipe(component.type, out Recipe componentRecipe);
+            if (showMaterials && componentRecipe != null && componentRecipe.createItem.stack > 0
+                && !componentRecipe.acceptedGroups.Any())
+            {
+                int required = recipe.requiredItem.Where(item => item.type == component.type).Sum(item => item.stack);
+                int missing = required - CarriedCount(player, component.type, required);
+                if (missing > 0)
+                {
+                    int batches = 1 + (missing - 1) / componentRecipe.createItem.stack;
+                    materials = materials.Where(material => material.Type != component.type).Concat(
+                        componentRecipe.requiredItem.Select(item => (Type: item.type, Count: item.stack * batches)));
+                }
             }
         }
         if (showMaterials)
         {
-            string IngredientCount(IGrouping<int, Item> group)
+            string IngredientCount(IGrouping<int, (int Type, int Count)> group)
             {
-                int required = group.Sum(ingredient => ingredient.stack);
+                int required = group.Sum(ingredient => ingredient.Count);
                 return $"{Lang.GetItemNameValue(group.Key)} {CarriedCount(player, group.Key, required)}/{required}";
             }
-            var requirements = materials.GroupBy(ingredient => ingredient.type).ToArray();
+            var requirements = materials.GroupBy(ingredient => ingredient.Type).ToArray();
             string progress = string.Join(", ", requirements.Select(IngredientCount));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
             foreach (var group in requirements)
             {
-                int required = group.Sum(ingredient => ingredient.stack);
+                int required = group.Sum(ingredient => ingredient.Count);
                 if (CarriedCount(player, group.Key, required) == required) continue;
                 if (group.Key == ModContent.ItemType<LowGradeSpiritStone>())
                     foreach (var (_, text) in ModContent.GetInstance<MaterialDropSources>().SpiritStoneSourceHints())
