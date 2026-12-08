@@ -53,6 +53,8 @@ public partial class SummonAuditSystem
                 check(Main.player.Take(2).Select((p,i)=>Inventory(p).SequenceEqual(before[i])).All(v=>v)&&DownedBossSystem.ChosenRoute==DownedBossSystem.EndgameRoute.None,"native route browsing requirements neither spend materials nor choose a world route");
                 EndgameRouteTransactions.Handle(Main.player[0],0,material,first);
                 check(DownedBossSystem.ChosenRoute==(gate==0?(DownedBossSystem.EndgameRoute)first:DownedBossSystem.EndgameRoute.None)&&Main.player[0].inventory[0].IsAir==(gate==0)&&Main.player[1].inventory[0].type==material,"native first route request only commits and spends when all requirements are met");
+                if (netMode == NetmodeID.Server && stage == (int)CultivationStage.Tribulation && gate == 0 && second == 1)
+                    AuditCommittedRouteWorldSync(check, world, outputs, Main.player[0]);
                 if(gate!=0&&netMode==NetmodeID.Server)check(ReplyIs(0,expected),"native route server refusal uses exact shared preview reason");
                 byte[] afterFirst=Inventory(Main.player[0]);int sent=outputs.Sum(o=>o.Sent.Count);EndgameRouteTransactions.Handle(Main.player[0],0,material,first);
                 check(Inventory(Main.player[0]).SequenceEqual(afterFirst)&&outputs.Sum(o=>o.Sent.Count)==sent,"native repeated first route request cannot repeat spending or output");
@@ -151,7 +153,6 @@ public partial class SummonAuditSystem
                     check(outputs.All(output => output.Sent.Count(IsCompletion) == 1),
                         "native route completion reaches the winner with an empty slot and the other participant");
                     AuditRouteMaterialSync(check, requester, outputs, offset, packetKind, material, mod);
-                    AuditCommittedRouteWorldSync(check, world, outputs, requester);
                     int winnerRefusals = outputs[0].Sent.Count(IsRejection);
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(outputs[0].Sent.Count(IsRejection) == winnerRefusals
@@ -201,6 +202,9 @@ public partial class SummonAuditSystem
         var saved = new TagCompound();
         world.SaveWorldData(saved);
         var committed = DownedBossSystem.ChosenRoute;
+        int[] rewards = [ModContent.ItemType<RebuiltHeavenHeart>(), ModContent.ItemType<SeveredHeavenEdge>(),
+            ModContent.ItemType<StarAbyssPact>()];
+        var recipes = rewards.Select(type => Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == type)).ToArray();
         try
         {
             Netplay.Clients[2] = new RemoteClient { Id = 2, Socket = joinOutput, State = 3, IsActive = true };
@@ -214,6 +218,8 @@ public partial class SummonAuditSystem
             for (int peer = 0; peer < snapshots.Length; peer++)
             {
                 world.LoadWorldData(new TagCompound());
+                check(recipes.All(recipe => recipe.Conditions.All(condition => !condition.IsMet())),
+                    $"native empty progress keeps all route recipes locked before peer {peer} receives {committed}");
                 Main.myPlayer = peer;
                 Netplay.Connection = new RemoteServer { State = 10 };
                 byte[] payload = snapshots[peer][2..];
@@ -223,7 +229,10 @@ public partial class SummonAuditSystem
                 check(kind == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
                     && DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")
                     && EndgameRouteTransactions.PreviewRequirementFailure(requester) == EndgameRouteTransactions.WorldRouteLocked,
-                    $"native world decoder restores the route, core defeat and selection lock for peer {peer}");
+                    $"native world decoder restores {committed}, core defeat and selection lock for peer {peer}");
+                for (int i = 0; i < recipes.Length; i++)
+                    check(recipes[i].Conditions.Single().IsMet() == ((int)committed == i + 1),
+                        $"native {committed} snapshot gates {recipes[i].createItem.Name} for peer {peer}");
             }
         }
         finally
