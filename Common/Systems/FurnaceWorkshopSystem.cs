@@ -27,16 +27,24 @@ public class FurnaceWorkshopSystem : ModSystem {
             if (Workshops.Count == 3) break;
             var region = Rectangle.Intersect(new Rectangle(source.X - 40,source.Y - 20,source.Width + 80,source.Height + 40),
                 new Rectangle(12,(int)Main.rockLayer,Main.maxTilesX - 24,Main.maxTilesY - 260 - (int)Main.rockLayer));
-            bool built = false;
-            for (int y = region.Top; y <= region.Bottom - Height && !built; y += 3)
-                for (int x = region.Left; x <= region.Right - Width && !built; x += 3) {
-                    var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area,GenVars.structures,registerProtection:false)) {
-                        Workshops.Add(area); built = true;
-                        if (FurnaceWorkshopPathSystem.TryConnect(area,GenVars.structures,out Rectangle path)) ModContent.GetInstance<FurnaceWorkshopPathSystem>().Paths.Add(path);
-                        GenVars.structures.AddProtectedStructure(area,2);
-                    }
-                }
+            Rectangle fallback = default;
+            Rectangle selected = default;
+            for (int y = region.Top; y <= region.Bottom - Height && selected.IsEmpty; y += 3)
+            for (int x = region.Left; x <= region.Right - Width && selected.IsEmpty; x += 3)
+            {
+                var area = new Rectangle(x, y, Width, Height);
+                if (!CanBuild(area, GenVars.structures)) continue;
+                if (fallback.IsEmpty) fallback = area;
+                if (!FurnaceWorkshopPathSystem.FindPath(area, GenVars.structures).IsEmpty)
+                    selected = area;
+            }
+
+            if (selected.IsEmpty) selected = fallback;
+            if (selected.IsEmpty || !TryBuild(selected, GenVars.structures, registerProtection: false)) continue;
+            Workshops.Add(selected);
+            if (FurnaceWorkshopPathSystem.TryConnect(selected, GenVars.structures, out Rectangle path))
+                ModContent.GetInstance<FurnaceWorkshopPathSystem>().Paths.Add(path);
+            GenVars.structures.AddProtectedStructure(selected, 2);
         }
         Mod.Logger.Info($"Furnace workshops: {Workshops.Count}/{regions.Count} safely placed.");
     }
@@ -71,18 +79,24 @@ public class FurnaceWorkshopSystem : ModSystem {
         => HasOpenEntranceApproach(area, left) && WorldGenerationAccess.HasHorizontalClearance(area, area.Bottom - 4, left);
 
     internal static bool IsSlag(int x,int y) => y < 2 || y >= Height - 4 || ((x < 2 || x >= Width - 2) && y < Height - 8);
-    internal static bool TryBuild(Rectangle area,StructureMap structures,bool registerProtection = true) {
+    private static bool CanBuild(Rectangle area, StructureMap structures) {
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.X,area.Y,12)
             || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12) return false;
         var allowed = SectRuinHallSystem.NaturalTiles(); allowed[ModContent.TileType<SectRuinBrickTile>()] = false;
-        int slag = ModContent.TileType<FurnaceSlagTile>(); allowed[slag] = true;
+        allowed[ModContent.TileType<FurnaceSlagTile>()] = true;
         if (!structures.CanPlace(area,allowed,2)) return false;
         for (int x = area.Left - 2; x < area.Right + 2; x++) for (int y = area.Top - 2; y < area.Bottom + 2; y++) {
             Tile tile = Main.tile[x,y];
             if (tile.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
                 || tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType])) return false;
         }
+        return true;
+    }
+
+    internal static bool TryBuild(Rectangle area,StructureMap structures,bool registerProtection = true) {
+        if (!CanBuild(area, structures)) return false;
+        int slag = ModContent.TileType<FurnaceSlagTile>();
         for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.HasTile = IsSlag(x,y);
             if (tile.HasTile) tile.TileType = (ushort)slag;

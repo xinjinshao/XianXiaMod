@@ -25,12 +25,11 @@ public class FurnaceWorkshopPathSystem : ModSystem
                 && path.X <= Main.maxTilesX - path.Width - 12 && path.Y <= Main.maxTilesY - Height - 12 && !Paths.Exists(other => other.Intersects(path))) Paths.Add(path);
         }
     }
-    internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)
+    internal static Rectangle FindPath(Rectangle hall, StructureMap structures)
     {
-        path = default;
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || hall.Width != FurnaceWorkshopSystem.Width || hall.Height != FurnaceWorkshopSystem.Height
-            || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return false;
+            || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return default;
         int floor = hall.Bottom - 4; var allowed = SectRuinHallSystem.NaturalTiles(); allowed[ModContent.TileType<SectRuinBrickTile>()] = false; allowed[ModContent.TileType<FurnaceSlagTile>()] = true;
         Rectangle best = default;
         foreach (int direction in new[] { -1, 1 }) {
@@ -48,7 +47,14 @@ public class FurnaceWorkshopPathSystem : ModSystem
                 break;
             }
         }
-        if (best.Width == 0) return false;
+        return best;
+    }
+
+    internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)
+    {
+        path = FindPath(hall, structures);
+        if (path.Width == 0) return false;
+        Rectangle best = path;
         int brick = ModContent.TileType<FurnaceSlagTile>();
         for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) {
             Tile tile = Main.tile[x,y]; tile.HasTile = y == best.Top || y == best.Bottom - 1;
@@ -56,7 +62,7 @@ public class FurnaceWorkshopPathSystem : ModSystem
             tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
         }
         for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) WorldGen.SquareTileFrame(x,y);
-        structures.AddProtectedStructure(best,2); path = best;
+        structures.AddProtectedStructure(best,2);
         return true;
     }
     internal static bool HasOpenWorkshopEntrance(Rectangle path, Rectangle room)
