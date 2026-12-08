@@ -47,9 +47,8 @@ public class ArtifactSkillUIState : UIState
         var button = new UITextPanel<string>(Text(key),0.75f); button.Left.Set(left,0); button.Top.Set(top,0);
         button.Width.Set(86,0); button.Height.Set(30,0);
         skillButtons.Add((button, skill));
-        button.OnLeftClick += (_,_) => {
-            if (ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer,skill) == null) ArtifactSkillTransactions.Request(Main.LocalPlayer,skill);
-        }; panel.Append(button);
+        button.OnLeftClick += (_,_) => ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
+        panel.Append(button);
     }
     public override void Update(GameTime gameTime)
     {

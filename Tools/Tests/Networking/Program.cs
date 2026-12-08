@@ -2205,6 +2205,35 @@ foreach (bool otherWasOpen in new[] { false, true })
 }
 InscriptionUISystem.OpenState = EndgameRouteUISystem.OpenState = false;
 Check(ArtifactKeybindSystem.ForgeScrollUpKey!=null&&ArtifactKeybindSystem.ForgeScrollDownKey!=null,"Forging page has independently bindable text scrolling");
+foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
+{
+    SetupSkill();
+    Game.netMode = mode;
+    Game.myPlayer = 0;
+    var actor = Game.player[0];
+    int sent = ModPacket.Sent.Count;
+    var before = actor.State.CaptureSnapshot();
+    foreach (var (inventory, cursor, chat, materialPanel) in new[]
+    {
+        (true, false, false, false), (false, true, false, false),
+        (false, false, true, false), (false, false, false, true)
+    })
+    {
+        Game.playerInventory = inventory;
+        Game.mouseItem = cursor ? new Terraria.Item { type = 200, stack = 1 } : new Terraria.Item();
+        Game.drawingPlayerChat = chat;
+        EndgameRouteUISystem.OpenState = materialPanel;
+        XianXia.Common.Players.ArtifactInputPlayer.RequestPanelSkill(actor, ArtifactSkill.SwordBurst);
+        Check(ModPacket.Sent.Count == sent && actor.State.CaptureSnapshot() == before && !Game.projectile.Any(p => p.active),
+            "Skill panel clicks cannot cast through inventory, occupied cursor, chat, or a material panel.");
+    }
+    EndgameRouteUISystem.OpenState = false;
+    XianXia.Common.Players.ArtifactInputPlayer.RequestPanelSkill(actor, ArtifactSkill.SwordBurst);
+    Check(mode == NetmodeID.SinglePlayer
+            ? actor.State.spiritualEnergy == 76 && Game.projectile.Count(p => p.active) == 3
+            : ModPacket.Sent.Count == sent + 1 && actor.State.CaptureSnapshot() == before,
+        "An unobstructed skill panel click uses the usual local or network path.");
+}
 foreach(int mode in new[]{0,1})foreach(int panels in new[]{1,2,3}) {
  SetupSkill();Game.netMode=mode;Game.myPlayer=0;Game.playerInventory=false;InscriptionUISystem.OpenState=EndgameRouteUISystem.OpenState=false;
  var actor=Game.player[0];actor.armor[3]=new Terraria.Item{type=200,stack=1};var input=new XianXia.Common.Players.ArtifactInputPlayer{Player=actor};input.Initialize();

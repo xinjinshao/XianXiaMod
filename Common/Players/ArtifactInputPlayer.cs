@@ -11,11 +11,24 @@ public class ArtifactInputPlayer : ModPlayer
     public override void Initialize() => SelectedPanelSkill = null;
     public override void OnEnterWorld() => SelectedPanelSkill = null;
     public override void UpdateDead() => SelectedPanelSkill = null;
+
+    internal static void RequestPanelSkill(Player player, ArtifactSkill skill)
+    {
+        if (Main.dedServ || player.whoAmI != Main.myPlayer || !CanUseSkillPanel(player)
+            || CultivationPanelFocus.MaterialPanelOpen || ArtifactSkillTransactions.UnavailableReason(player, skill) != null)
+            return;
+        ArtifactSkillTransactions.Request(player, skill);
+    }
+
+    private static bool CanUseSkillPanel(Player player) =>
+        CultivationPanelFocus.CanInteractWithMaterialPanel(player) && !Main.playerInventory
+        && player.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy;
+
     public override void ProcessTriggers(TriggersSet triggersSet)
     {
         if (Main.dedServ || Player.whoAmI != Main.myPlayer || Main.gameMenu || Main.blockInput || Main.drawingPlayerChat || !Player.active || Player.dead || Player.noItems || Player.CCed) { SelectedPanelSkill = null; return; }
         if (CultivationPanelFocus.MaterialPanelOpen) { SelectedPanelSkill = null; return; }
-        if (Main.playerInventory || !Player.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) SelectedPanelSkill = null;
+        if (!CanUseSkillPanel(Player)) SelectedPanelSkill = null;
         else {
             bool next = ArtifactKeybindSystem.PanelNextKey?.JustPressed == true, previous = ArtifactKeybindSystem.PanelPreviousKey?.JustPressed == true;
             if (ArtifactKeybindSystem.PanelCancelKey?.JustPressed == true || next && previous) { SelectedPanelSkill = null; return; }
@@ -26,7 +39,7 @@ public class ArtifactInputPlayer : ModPlayer
                 return;
             }
             if (ArtifactKeybindSystem.PanelCastKey?.JustPressed == true && SelectedPanelSkill is ArtifactSkill panelSkill) {
-                if (ArtifactSkillTransactions.UnavailableReason(Player,panelSkill) == null) ArtifactSkillTransactions.Request(Player,panelSkill);
+                RequestPanelSkill(Player, panelSkill);
                 return;
             }
         }
