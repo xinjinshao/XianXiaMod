@@ -149,6 +149,15 @@ public partial class SummonAuditSystem
                 check(!string.IsNullOrWhiteSpace(shopButton) && !string.IsNullOrWhiteSpace(commissionButton)
                     && shopButton != commissionButton && commissionButton != "Mods.XianXia.NPCs.Commission.Button",
                     $"native town chat offers distinct shop and commission buttons: {npc.Name}/{language}");
+                if (npc is Content.NPCs.Town.HerbSectApprentice)
+                {
+                    string shopHint = language == GameCulture.CultureName.Chinese
+                        ? "达到凝气境后，商店会上架筑基丹"
+                        : "Foundation Pills appear in the shop at Qi Condensation";
+                    check(service.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>()))
+                        && service.Contains(shopHint, StringComparison.Ordinal),
+                        $"native apprentice service chat advertises roots and the actual foundation pill stock boundary: {language}");
+                }
             }
         }
         finally

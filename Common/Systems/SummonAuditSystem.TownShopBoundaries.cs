@@ -90,6 +90,12 @@ public partial class SummonAuditSystem
                     check(shop.Entries.Count(e=>e.Item.type==item)==1,"native town shop boundary leaves one unchanged registered product template");
                     Item[] otherSlots = ViewShop(1 - viewer);
                     Item[] reopenedSlots = ViewShop(viewer);
+                    if (rule.Seller == "HerbSectApprentice")
+                    {
+                        int root = ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>();
+                        check(new[] { slots, otherSlots, reopenedSlots }.All(stock => stock.Count(entry => entry?.type == root) == 1),
+                            $"native apprentice roots remain available on both sides of the foundation pill boundary: {scenario.Name}/{viewer}");
+                    }
                     bool otherAllowed = scenario.Rep >= rule.Reputation && scenario.Boss;
                     check(otherSlots.Count(entry => entry?.type == item) == (otherAllowed ? 1 : 0)
                         && reopenedSlots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0)
