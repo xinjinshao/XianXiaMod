@@ -813,6 +813,7 @@ public partial class SummonAuditSystem
     {
         const string inspectorId = "broken_heaven_inspector";
         DownedBossSystem.DownedBosses.Remove(inspectorId);
+        DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
         var state = actor.GetModPlayer<XianXiaPlayer>();
         state.LoadData(new TagCompound
         {
@@ -844,6 +845,21 @@ public partial class SummonAuditSystem
             && state.TribulationSession > 0 && state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering
             && actor.inventory.Count(item => item.type == decreeType && item.stack == 1) == 1,
             "native Moonbone use after the Inspector defeat starts the trial while preserving the collected decree");
+        Main.netMode = NetmodeID.Server;
+        AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
+
+        int decreeSlot = Array.FindIndex(actor.inventory, item => item.type == decreeType && item.stack == 1);
+        var savedItem = ItemIO.Save(actor.inventory[decreeSlot]);
+        Player reloaded = ReloadCultivationAuditPlayer(state);
+        var loadedState = reloaded.GetModPlayer<XianXiaPlayer>();
+        reloaded.inventory[decreeSlot] = ItemIO.Load(savedItem);
+        var expected = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+        check(loadedState.CaptureSnapshot() == expected && loadedState.maxSpiritualEnergy == state.maxSpiritualEnergy
+            && loadedState.TribulationSession == 0 && !loadedState.CanRetryTribulation(),
+            "native character reload preserves the earned Tribulation completion and cannot replay it");
+        check(reloaded.inventory[decreeSlot].type == decreeType && reloaded.inventory[decreeSlot].stack == 1
+            && loadedState.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
+            "native reloaded player keeps the actual Inspector decree and still needs the final boss");
     }
 
     private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
