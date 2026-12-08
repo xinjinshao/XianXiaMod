@@ -37,6 +37,11 @@ for(int route=0;route<4;route++){
  if(route>0)Check(Main.Chat[1].Contains(XianXia.Common.Systems.DownedBossSystem.ChosenRoute+"Description"),"Uses route effect key "+route);
  Check((int)XianXia.Common.Systems.DownedBossSystem.ChosenRoute==route,"Read does not change route "+route);
 }
+XianXia.Common.Systems.DownedBossSystem.ChosenRoute = XianXia.Common.Systems.DownedBossSystem.EndgameRoute.None;
+Main.LocalPlayer.active = true;
+Main.Chat.Clear();
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1] == "Current preparation for active player",
+ "Uncommitted frame emits the current preparation after the world status");
 Main.dedServ=true;Main.Chat.Clear();Check(frame.RightClick(0,0)&&Main.Chat.Count==0,"Dedicated server produces no chat");Main.dedServ=false;
 Console.WriteLine($"Master monument actual-hook regression passed: {assertions} assertions; mocked engine registration boundary.");
 class TestItem:MasterBossMonument { protected override int MonumentTile=>7; }

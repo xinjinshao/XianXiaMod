@@ -20,6 +20,7 @@ using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Tiles.BossDecorations;
 
 namespace XianXia.Common.Systems;
 
@@ -1166,6 +1167,12 @@ public partial class SummonAuditSystem
                 "native route guide tooltip displays the first unmet requirement");
             check(HeavenDaoRouteHint.CurrentPreparation(actor).StartsWith(RouteHintReadiness(), StringComparison.Ordinal),
                 "native route guide reading starts with the same live blocker as its tooltip");
+            string FrameDetail() => EndgameRouteFrameTile.InteractionDetail(actor, DownedBossSystem.ChosenRoute);
+            var framePreview = state.CaptureSnapshot();
+            check(FrameDetail().StartsWith(RouteHintReadiness(), StringComparison.Ordinal)
+                && EndgameRouteFrameTile.InteractionDetail(null, DownedBossSystem.ChosenRoute).Length == 0
+                && state.CaptureSnapshot() == framePreview && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                "native frame provides the viewer's realm blocker without applying progress or selecting a route");
             check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
                 "native route material tooltip displays the current realm requirement");
             state.cultivationStage = CultivationStage.Tribulation;
@@ -1182,6 +1189,9 @@ public partial class SummonAuditSystem
                 Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()));
             check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(materialSource, StringComparison.Ordinal),
                 "native route guide reading names the registered Classic boss and Expert or Master bag for a missing material");
+            check(FrameDetail().StartsWith(RouteHintReadiness(), StringComparison.Ordinal)
+                && FrameDetail().Contains(materialSource, StringComparison.Ordinal) && actor.inventory[0].IsAir,
+                "native frame interaction explains the missing material and its sources without granting an item");
             actor.inventory[58] = new Item(material);
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
                 "native route material in the mouse slot still shows acquisition sources");
@@ -1249,6 +1259,8 @@ public partial class SummonAuditSystem
             check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(placement, StringComparison.Ordinal)
                 && !HeavenDaoRouteHint.CurrentPreparation(actor).Contains(fullGuidance, StringComparison.Ordinal),
                 "native route guide reading gives placement guidance instead of construction recipes when an altar is carried");
+            check(FrameDetail().Contains(placement, StringComparison.Ordinal) && !FrameDetail().Contains(fullGuidance, StringComparison.Ordinal),
+                "native frame interaction recommends placing an altar already in the viewer's bag");
             foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
                 DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
             {
@@ -1262,6 +1274,8 @@ public partial class SummonAuditSystem
                     "native route guide tooltip reads the chosen route from the current world");
                 check(RouteMaterialStatus() == Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked),
                     "native route material tooltip reports the permanent selection lock for each chosen route");
+                check(FrameDetail() == Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description"),
+                    $"native committed frame interaction displays only the {route} description");
             }
             unselected["chosenRoute"] = 0;
             world.LoadWorldData(unselected);
