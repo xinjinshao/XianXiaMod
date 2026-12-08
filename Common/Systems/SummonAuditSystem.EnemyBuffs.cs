@@ -724,6 +724,36 @@ public partial class SummonAuditSystem
                 && (enemy.ModNPC is ArchivedImmortalSoul ? bolts[0].velocity.Y > 0 : bolts[0].velocity.X > 0)
                 && (!attacksWithDash || System.Math.Abs(enemy.velocity.X - 12f) < 0.001f),
                 "native cleared wall allows exactly one hostile bolt with the expected direction on the firing frame");
+            if (enemy.ModNPC is ArchivedImmortalSoul)
+            {
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                int targetSlot = enemy.target;
+                Player previous = Main.player[targetSlot];
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = previous.Center;
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 1 && NewBolts().Length == 1,
+                        "native archive soul drops its prepared trajectory when the same slot receives another player");
+                    for (int frame = 1; frame < windup - 1; frame++)
+                    {
+                        replacement.Center -= new Vector2(0.5f, 0);
+                        enemy.ModNPC.PostAI();
+                    }
+                    check(enemy.localAI[0] == windup - 1 && NewBolts().Length == 1,
+                        "native archive soul waits a full tracking interval for the replacement");
+                    replacement.Center -= new Vector2(0.5f, 0);
+                    enemy.ModNPC.PostAI();
+                    check(NewBolts().Length == 2 && NewBolts().Count(bolt => bolt.hostile && bolt.velocity == new Vector2(-7, 0)) == 1,
+                        "native archive soul fires along the replacement's freshly sampled path");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = previous;
+                }
+            }
         }
         finally
         {

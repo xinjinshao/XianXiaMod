@@ -80,7 +80,8 @@ public partial class ArchivedImmortalSoul : ModNPC
 
 
     private readonly Vector2[] recentPositions = new Vector2[20];
-    private int positionIndex, positionCount, historyTarget = -1;
+    private int positionIndex, positionCount;
+    private Player historyTarget;
 
     public override void PostAI()
     {
@@ -92,10 +93,10 @@ public partial class ArchivedImmortalSoul : ModNPC
             ResetHistory();
             return;
         }
-        if (historyTarget != NPC.target)
+        if (!ReferenceEquals(historyTarget, target))
         {
             ResetHistory();
-            historyTarget = NPC.target;
+            historyTarget = target;
         }
         recentPositions[positionIndex] = target.Center;
         positionIndex = (positionIndex + 1) % recentPositions.Length;
@@ -113,7 +114,7 @@ public partial class ArchivedImmortalSoul : ModNPC
     private void ResetHistory()
     {
         positionIndex = positionCount = 0;
-        historyTarget = -1;
+        historyTarget = null;
         NPC.localAI[0] = 0f;
     }
 

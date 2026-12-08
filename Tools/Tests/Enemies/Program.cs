@@ -554,6 +554,17 @@ for (int frame = 0; frame < 94; frame++) soul.PostAI();
 Check(soul.NPC.localAI[0] == 94 && Projectile.Spawns == projectiles, "Restoring sight requires a full new archive windup.");
 soul.PostAI();
 Check(Projectile.Spawns == projectiles + 1 && soul.NPC.localAI[0] == 0, "The archive soul fires on frame 95 after restoring sight.");
+for (int frame = 0; frame < 94; frame++) soul.PostAI();
+Player previousSoulTarget = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, Center = new(200, 0) };
+soul.PostAI();
+Check(soul.NPC.localAI[0] == 1 && (int)countField.GetValue(soul) == 1 && Projectile.Spawns == projectiles + 1,
+    "Replacing the player in the same slot clears the archive trajectory and its prepared shot.");
+for (int frame = 1; frame < 94; frame++) soul.PostAI();
+Check(soul.NPC.localAI[0] == 94 && Projectile.Spawns == projectiles + 1, "Replacement player gets a full archive tracking interval.");
+soul.PostAI();
+Check(soul.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles + 2, "Archive soul fires after tracking the replacement for 95 frames.");
+Main.player[1] = previousSoulTarget;
 for(int i=0;i<10000;i++)soul.PostAI();Check((int)indexField.GetValue(soul)>=0&&(int)indexField.GetValue(soul)<20&&(int)countField.GetValue(soul)==20,"Ring index remains bounded under prolonged update");
 Main.player[0].dead=true;Main.player[1].dead=true;soul.PostAI();Check((int)countField.GetValue(soul)==0&&soul.NPC.localAI[0]==0,"Losing all targets clears samples");
 Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=false;projectiles=Projectile.Spawns;for(int i=0;i<100;i++)soul.PostAI();Check((int)countField.GetValue(soul)==0&&Projectile.Spawns==projectiles,"Client never records or fires trajectory attack");
