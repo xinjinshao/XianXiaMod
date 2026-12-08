@@ -709,6 +709,7 @@ public partial class SummonAuditSystem
         Item crafted = angler.inventory[slot];
         var summon = (CultivationBossSummonItem)crafted.ModItem;
         int bossType = summon.BossType;
+        int inspectorType = ModContent.NPCType<Content.NPCs.Bosses.BrokenHeavenInspector>();
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         var killCounts = (int[])NPC.killCount.Clone();
@@ -762,12 +763,39 @@ public partial class SummonAuditSystem
                     $"native inventory accepts the actual {bossId} material drop");
             check(actor.inventory.Where(item => item.type == material).Sum(item => item.stack) == count,
                 $"native pickup preserves the full {bossId} material stack total");
-            AuditCraftWithFishedBossLoot(check, actor, star, material, drops, stationX, stationY);
+            int followupSlot = AuditCraftWithFishedBossLoot(check, actor, star, material, drops, stationX, stationY);
+            actor.selectedItem = followupSlot;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            if (star)
+            {
+                state.spiritualEnergy = state.maxSpiritualEnergy = 100;
+                state.spiritPressure = 55;
+                actor.ItemCheck();
+                check(actor.inventory[followupSlot].stack == 1 && state.spiritualEnergy == 100 && state.spiritPressure == 55,
+                    "native crafted forbidden talisman stays intact when spiritual energy is already full");
+                state.spiritualEnergy = 40;
+                actor.controlUseItem = actor.releaseUseItem = true;
+                actor.ItemCheck();
+                check(actor.inventory[followupSlot].IsAir && state.spiritualEnergy == 100 && state.spiritPressure == 80
+                    && actor.HasBuff(ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>()),
+                    "native crafted forbidden talisman restores energy to its cap, reaches the disorder threshold and is consumed");
+            }
+            else
+            {
+                Main.netMode = NetmodeID.Server;
+                actor.GetModPlayer<ServerBiomePlayer>().ResetScan();
+                LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+                Main.netMode = NetmodeID.SinglePlayer;
+                actor.ItemCheck();
+                check(actor.inventory[followupSlot].IsAir && Main.npc.Count(npc =>
+                    npc.active && npc.type == inspectorType && !existing.Contains(npc)) == 1,
+                    "native guardian victory enables the actually crafted inspector summon and consumes it once");
+            }
         }
         finally
         {
             foreach (NPC npc in Main.ActiveNPCs)
-                if (!existing.Contains(npc) && npc.type == bossType) npc.active = false;
+                if (!existing.Contains(npc) && (npc.type == bossType || npc.type == inspectorType)) npc.active = false;
             foreach (Item item in Main.item)
                 if (item.active && !existingItems.Contains(item)) item.active = false;
             killCounts.CopyTo(NPC.killCount, 0);
@@ -779,7 +807,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
+    private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
         Item[] drops, int x, int y)
     {
         actor.controlUseItem = false;
@@ -797,8 +825,11 @@ public partial class SummonAuditSystem
         int stonesRequired = star ? 18 : 37;
         int reserveSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
         actor.inventory[reserveSlot] = new Item(stone, stonesRequired - Count(stone));
+        var stationTiles = new AuditTileSnapshot[5, 3];
         for (int dx = -2; dx <= 2; dx++)
         {
+            for (int dy = -1; dy <= 1; dy++)
+                stationTiles[dx + 2, dy + 1] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
             Main.tile[x + dx, y - 1].ClearEverything();
             Main.tile[x + dx, y].ClearEverything();
             Tile ground = Main.tile[x + dx, y + 1];
@@ -818,9 +849,13 @@ public partial class SummonAuditSystem
         WorldGen.KillTile(x + 1, y, noItem: true);
         WorldGen.PlaceObject(x, y, TileID.DemonAltar);
         actor.AdjTiles();
-        CraftProgressionAuditItem(check, actor, target);
+        int slot = CraftProgressionAuditItem(check, actor, target);
         check(Count(component) == 0 && Count(stone) == 0 && Count(material) == materialsBefore - (star ? 14 : 4),
             "native altar craft spends the exact component, material and spirit stone amounts");
+        for (int dx = -2; dx <= 2; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+            stationTiles[dx + 2, dy + 1].Restore(Main.tile[x + dx, y + dy]);
+        return slot;
     }
 
     private static void AuditStarterFishingHabitatRecovery<TBiome>(
