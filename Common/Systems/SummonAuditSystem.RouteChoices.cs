@@ -253,17 +253,46 @@ public partial class SummonAuditSystem
                 Item crafted = actor.inventory[slot];
                 actor.armor[3] = crafted;
                 actor.inventory[slot] = new Item();
+                void CheckTooltip(bool enabled)
+                {
+                    var previousCulture = Language.ActiveCulture;
+                    try
+                    {
+                        foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                        {
+                            LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                            var lines = new System.Collections.Generic.List<TooltipLine>();
+                            crafted.ModItem.ModifyTooltips(lines);
+                            string required = Language.GetTextValue(EndgameRouteTransactions.NameKey(committed));
+                            string current = Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
+                            string expected = enabled ? Language.GetTextValue("Mods.XianXia.Routes.RewardActive", required)
+                                : Language.GetTextValue("Mods.XianXia.Routes.RewardWrongRoute", required, current);
+                            check(lines.Count == 1 && lines[0].Name == "RouteRewardStatus" && lines[0].Text == expected
+                                && !expected.Contains("Mods.XianXia.", StringComparison.Ordinal)
+                                && expected.Contains(required, StringComparison.Ordinal)
+                                && (enabled || expected.Contains(current, StringComparison.Ordinal)),
+                                $"native crafted {committed} tooltip follows the world snapshot in {culture}; enabled={enabled}");
+                        }
+                    }
+                    finally
+                    {
+                        LanguageManager.Instance.SetLanguage(previousCulture);
+                    }
+                }
                 var active = ReadRouteAccessoryBonuses(actor);
+                CheckTooltip(true);
 
                 check(Decode(alternateSnapshot) == MessageID.WorldData && DownedBossSystem.ChosenRoute == alternate,
                     $"native client receives a different world route while wearing its crafted {committed} accessory");
                 var inactive = ReadRouteAccessoryBonuses(actor);
                 CheckRouteAccessoryBonuses(check, committed, true, inactive, active);
+                CheckTooltip(false);
 
                 check(Decode(joinPackets[0]) == MessageID.WorldData && DownedBossSystem.ChosenRoute == committed
                     && ReadRouteAccessoryBonuses(actor) == active && ReferenceEquals(actor.armor[3], crafted)
                     && actor.inventory[slot].IsAir,
                     $"native returning {committed} snapshot restores the same equipped accessory bonuses without duplicating the item");
+                CheckTooltip(true);
             });
         }
         finally
