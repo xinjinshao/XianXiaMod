@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.IO;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.HandGenerated;
@@ -61,6 +62,7 @@ public partial class SummonAuditSystem
         check(DownedBossSystem.ChosenRoute == expected, $"native world file reload restores {expected}");
         check(DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"), "native world file reload retains the Core defeat");
         Point altar = AuditReloadedRouteAltar(check);
+        AuditReloadedRouteRefusal(check, expected, altar);
         AuditRouteCraft(check, expected, altar);
         if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_CHARACTERS") == "1")
             AuditVisitingRouteCharacters(check, expected);
@@ -68,6 +70,64 @@ public partial class SummonAuditSystem
             ? DownedBossSystem.EndgameRoute.SeverHeaven : DownedBossSystem.EndgameRoute.RebuildHeaven;
         check(!DownedBossSystem.TryChooseRoute(other) && DownedBossSystem.ChosenRoute == expected,
             "native reloaded world refuses replacing its committed route");
+    }
+
+    private static void AuditReloadedRouteRefusal(Action<bool, string> check, DownedBossSystem.EndgameRoute committed, Point altar)
+    {
+        const int peer = 0;
+        var previousPlayer = Main.player[peer];
+        var previousClient = Netplay.Clients[peer];
+        var socket = new AuditOutputSocket(true);
+        var mod = ModContent.GetInstance<global::XianXia.XianXia>();
+        using var probe = mod.GetPacket();
+        int offset = (int)probe.BaseStream.Position;
+        int type = ModContent.ItemType<RouteMaterial>();
+        try
+        {
+            Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = socket, IsActive = true, State = 10 };
+            var actor = new Player { whoAmI = peer, active = true, selectedItem = 0 };
+            Main.player[peer] = actor;
+            actor.Center = altar.ToWorldCoordinates();
+            var material = new Item(type) { favorited = true };
+            actor.inventory[0] = material;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            state.cultivationStage = CultivationStage.Tribulation;
+            state.discoveredSpiritualEnergy = true;
+            check(state.TryInitializeNetwork(state.CaptureSnapshot()) && EndgameRouteTransactions.NearAltar(actor),
+                "native restarted route refusal starts with a funded and initialized visitor beside the altar");
+            var before = state.CaptureSnapshot();
+            foreach (var other in Enum.GetValues<DownedBossSystem.EndgameRoute>()
+                .Where(route => route != committed && route != DownedBossSystem.EndgameRoute.None))
+            {
+                actor.GetModPlayer<InscriptionPlayer>().Initialize();
+                socket.Sent.Clear();
+                uint requestId = 100u + (uint)other;
+                using var payload = new MemoryStream();
+                using var writer = new BinaryWriter(payload);
+                writer.Write((byte)16);
+                writer.Write((byte)0);
+                writer.Write(type);
+                writer.Write((byte)other);
+                writer.Write(requestId);
+                payload.Position = 0;
+                using var reader = new BinaryReader(payload);
+                mod.HandlePacket(reader, peer);
+                check(socket.Sent.Count == 1 && socket.Sent[0].Length > offset && socket.Sent[0][offset] == 15,
+                    $"native restarted route replies only with a refusal for the funded {other} request");
+                using var reply = new BinaryReader(new MemoryStream(socket.Sent[0][(offset + 1)..]));
+                check(reply.ReadUInt32() == requestId && NetworkText.Deserialize(reply).ToString()
+                    == Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"),
+                    "native restarted route replies with the original request number and permanent lock");
+                check(ReferenceEquals(actor.inventory[0], material) && material.stack == 1 && material.favorited
+                    && state.CaptureSnapshot() == before && DownedBossSystem.ChosenRoute == committed,
+                    $"native restarted {committed} world preserves the competing material and visitor progress");
+            }
+        }
+        finally
+        {
+            Main.player[peer] = previousPlayer;
+            Netplay.Clients[peer] = previousClient;
+        }
     }
 
     private static Point AuditReloadedRouteAltar(Action<bool, string> check)
