@@ -1,6 +1,7 @@
 param(
     [Parameter(Mandatory)][string]$TModLoaderDir,
     [string]$PackagePath,
+    [string]$BossChecklistPackagePath,
     [switch]$Baseline,
     [string]$DotNetPath = "dotnet",
     [string]$SaveDir = (Join-Path $PSScriptRoot "../.tml-test"),
@@ -11,6 +12,15 @@ $ErrorActionPreference = "Stop"
 $engine = (Resolve-Path -LiteralPath $TModLoaderDir).Path
 if ([bool]$PackagePath -eq [bool]$Baseline) {
     throw "Specify either PackagePath or Baseline."
+}
+if ($Baseline -and $BossChecklistPackagePath) {
+    throw "Boss Checklist compatibility requires the XianXia package."
+}
+if ($BossChecklistPackagePath) {
+    $checklistPackage = (Resolve-Path -LiteralPath $BossChecklistPackagePath).Path
+    if (!(Test-Path -LiteralPath $checklistPackage -PathType Leaf) -or [IO.Path]::GetExtension($checklistPackage) -ne ".tmod") {
+        throw "Expected a Boss Checklist .tmod package: $checklistPackage"
+    }
 }
 $dotnetExe = (Get-Command $DotNetPath -CommandType Application -ErrorAction Stop).Source
 if (!(Test-Path -LiteralPath (Join-Path $engine "tModLoader.dll") -PathType Leaf)) {
@@ -29,6 +39,10 @@ $enabled = '[]'
 if (!$Baseline) {
     Copy-Item -LiteralPath $package -Destination (Join-Path $mods "XianXia.tmod")
     $enabled = '["XianXia"]'
+}
+if ($BossChecklistPackagePath) {
+    Copy-Item -LiteralPath $checklistPackage -Destination (Join-Path $mods "BossChecklist.tmod")
+    $enabled = '["BossChecklist","XianXia"]'
 }
 $enabled | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
 $stdout = Join-Path $runRoot "client.log"
@@ -49,9 +63,18 @@ try {
     do {
         Start-Sleep -Milliseconds 500
         $log = Read-ClientLog $stdout
+        if ($BossChecklistPackagePath) {
+            $engineLog = Read-ClientLog (Join-Path $engine "tModLoader-Logs/client.log")
+            if ($engineLog.Contains($runRoot)) { $log += "`n$engineLog" }
+        }
         $failed = ($log + (Read-ClientLog $stderr)) -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia"
         $loaded = $log -match "Adding Recipes" -and $log -match "Mod Load Completed" -and (
             $Baseline -or ($log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia"))
+        if ($BossChecklistPackagePath -and $loaded) {
+            if ($log -notmatch "Adding Content: Boss ?Checklist\b" -or $log -notmatch "Boss Checklist registered 12/12 XianXia bosses\.") {
+                throw "Boss Checklist did not register all twelve XianXia bosses. See isolated logs in $runRoot"
+            }
+        }
         if ($Baseline -and $log -match "Adding Content: (?!tModLoader(?:\s|$))") {
             throw "The baseline unexpectedly loaded a mod. See isolated logs in $runRoot"
         }
@@ -68,6 +91,8 @@ try {
     }
     if ($Baseline) {
         Write-Output "tModLoader client baseline passed with no XianXia package."
+    } elseif ($BossChecklistPackagePath) {
+        Write-Output "tModLoader client smoke test passed: Boss Checklist registered all twelve XianXia bosses."
     } else {
         Write-Output "tModLoader client smoke test passed: XianXia loaded successfully."
     }

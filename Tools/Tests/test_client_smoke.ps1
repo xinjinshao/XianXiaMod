@@ -7,8 +7,12 @@ $engine = Join-Path $root "engine"
 New-Item -ItemType File -Path (Join-Path $engine "tModLoader.dll") | Out-Null
 $package = Join-Path $root "fixture.tmod"
 Set-Content -LiteralPath $package -Value "fixture package"
+$checklist = Join-Path $root "checklist.tmod"
+Set-Content -LiteralPath $checklist -Value "fixture checklist"
 $engineLog = Join-Path $engine "client.log"
 Set-Content -LiteralPath $engineLog -Value "unrelated log"
+$nativeLog = Join-Path $engine "tModLoader-Logs/client.log"
+[IO.Directory]::CreateDirectory((Split-Path $nativeLog)) | Out-Null
 $dotnet = (Get-Process -Id $PID).Path
 $fixture = @{ Launches = 0; Client = $null }
 function Start-Process {
@@ -20,7 +24,13 @@ function Start-Process {
     }
     $staged = Join-Path $run "Mods/XianXia.tmod"
     $enabled = (Get-Content -Raw -LiteralPath (Join-Path $run "Mods/enabled.json")).Trim()
-    if ($fixture.Launches -le 4) {
+    if ($fixture.Launches -ge 7) {
+        if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or
+            (Get-Content -Raw -LiteralPath (Join-Path $run "Mods/BossChecklist.tmod")).Trim() -ne "fixture checklist" -or
+            $enabled -ne '["BossChecklist","XianXia"]') {
+            throw "Compatibility run must stage and enable both packages"
+        }
+    } elseif ($fixture.Launches -le 4) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -31,6 +41,14 @@ function Start-Process {
     if ($fixture.Launches -eq 3) { $messages = $messages[0..2] }
     if ($fixture.Launches -eq 5) { $messages = @("Adding Content: tModLoader v2026.10.3.1") + $messages[2..3] }
     if ($fixture.Launches -eq 6) { $messages[0] = "Adding Content: Unexpected Workshop Mod" }
+    if ($fixture.Launches -ge 7) {
+        $messages += "Adding Content: Boss Checklist v2.2.4"
+        if ($fixture.Launches -eq 7) {
+            Set-Content -LiteralPath $nativeLog -Value @("Launch Parameters: -tmlsavedirectory $run", "Boss Checklist registered 12/12 XianXia bosses.")
+        } else {
+            $messages += "Boss Checklist registered 11/12 XianXia bosses."
+        }
+    }
     Set-Content -LiteralPath $RedirectStandardOutput -Value $messages
     if ($fixture.Launches -eq 2) { Set-Content -LiteralPath $RedirectStandardError -Value "MissingResourceException" }
     $fixture.Client = [pscustomobject]@{ HasExited = ($fixture.Launches -eq 4); ExitCode = 7; Disposed = $false }
@@ -63,9 +81,18 @@ try {
         if (!$_.Exception.Message.Contains("baseline unexpectedly loaded a mod")) { throw }
     }
     if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Failed baseline leaked its client process" }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 6) { throw "Runs shared a save directory" }
+    $output = & $tool @options -BossChecklistPackagePath $checklist
+    if ($output[-1] -notmatch "registered all twelve") { throw "Expected successful compatibility load" }
+    try {
+        & $tool @options -BossChecklistPackagePath $checklist | Out-Null
+        throw "Expected incomplete registrations to fail"
+    } catch {
+        if (!$_.Exception.Message.Contains("did not register all twelve")) { throw }
+    }
+    if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Compatibility run leaked its client process" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 8) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
-    Write-Output "Client smoke isolation, success, resource error, timeout, failed exit and baseline contamination verified."
+    Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {
     $resolved = (Resolve-Path -LiteralPath $root).Path
     if ($resolved -eq $root) { Remove-Item -LiteralPath $resolved -Recurse -Force }
