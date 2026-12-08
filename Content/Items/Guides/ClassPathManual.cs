@@ -11,6 +11,8 @@ using XianXia.Common.Players;
 using XianXia.Common.Systems;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Content.Items.Guides;
 
@@ -54,6 +56,28 @@ public class ClassPathManual : ModItem
 
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
         ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
+
+    private static string BossMaterialGuidance(Player player, Item ingredient)
+    {
+        var (boss, bag) = ingredient.ModItem switch
+        {
+            MedicineKingWoodHeart => (ModContent.NPCType<GreenwoodMedicineKingEcho>(), ModContent.ItemType<GreenwoodMedicineKingEchoBag>()),
+            HeavenTabletSeal => (ModContent.NPCType<HeavenTabletGuardian>(), ModContent.ItemType<HeavenTabletGuardianBag>()),
+            StarCalamityCore => (ModContent.NPCType<MoonboneImmortal>(), ModContent.ItemType<MoonboneImmortalBag>()),
+            ImperialDecreeItem => (ModContent.NPCType<BrokenHeavenInspector>(), ModContent.ItemType<BrokenHeavenInspectorBag>()),
+            _ => (0, 0)
+        };
+        if (boss == 0)
+            return null;
+        string materialName = Lang.GetItemNameValue(ingredient.type);
+        string bossName = Lang.GetNPCNameValue(boss);
+        if (!Main.expertMode)
+            return Text("BossMaterialDirect", materialName, bossName);
+        string bagName = Lang.GetItemNameValue(bag);
+        return player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0)
+            ? Text("BossMaterialCarriedBag", materialName, bagName)
+            : Text("BossMaterialBag", materialName, bagName, bossName);
+    }
 
     private static IEnumerable<string> StationGuidance(Player player, Recipe[] recipes, int tile, HashSet<int> explainedStations)
     {
@@ -112,6 +136,11 @@ public class ClassPathManual : ModItem
             {
                 if (ingredient.IsAir || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))
                     || !explainedMaterials.Add(ingredient.type)) continue;
+                if (BossMaterialGuidance(player, ingredient) is string bossHint)
+                {
+                    yield return bossHint;
+                    continue;
+                }
                 var source = dropSources.ForItem(ingredient.type).OrderByDescending(MaterialDropSources.IsUnlocked)
                     .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
                 if (source.NpcType > 0)

@@ -25,6 +25,54 @@ public partial class SummonAuditSystem
             CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
             CultivationStage.Tribulation };
 
+    private static void AuditClassPathBossMaterials(Action<bool, string> check)
+    {
+        var mod = ModLoader.GetMod("XianXia");
+        var previousCulture = Language.ActiveCulture;
+        int previousMode = Main.GameMode;
+        try
+        {
+            foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                foreach (var (stage, path, material, boss) in new[]
+                {
+                    (3, 2, "MedicineKingWoodHeart", "GreenwoodMedicineKingEcho"),
+                    (4, 1, "HeavenTabletSeal", "HeavenTabletGuardian"),
+                    (5, 1, "StarCalamityCore", "MoonboneImmortal"),
+                    (5, 2, "ImperialDecreeItem", "BrokenHeavenInspector")
+                })
+                {
+                    var player = new Player();
+                    string materialName = Lang.GetItemNameValue(mod.Find<ModItem>(material).Type);
+                    string bossName = Lang.GetNPCNameValue(mod.Find<ModNPC>(boss).Type);
+                    var bag = new Item(mod.Find<ModItem>(boss + "Bag").Type);
+                    string direct = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialDirect", materialName, bossName);
+                    string fromBag = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialBag", materialName, bag.Name, bossName);
+                    string carried = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag", materialName, bag.Name);
+                    foreach (int mode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
+                    {
+                        Main.GameMode = mode;
+                        string expected = mode == GameModeID.Normal ? direct : fromBag;
+                        var hints = ClassPathManual.Guidance(player, stage, path).Where(line => line == direct || line == fromBag || line == carried);
+                        check(hints.SequenceEqual(new[] { expected }) && !expected.Contains("Mods.XianXia."),
+                            $"native Four Paths names the correct reward source for {material}: {language}/{mode}");
+                        player.inventory[57] = bag;
+                        expected = mode == GameModeID.Normal ? direct : carried;
+                        check(hints.SequenceEqual(new[] { expected }) && player.inventory[57] == bag && bag.stack == 1,
+                            $"native Four Paths accounts for a carried {boss} bag without consuming it: {language}/{mode}");
+                        player.inventory[57] = new Item();
+                    }
+                }
+            }
+        }
+        finally
+        {
+            Main.GameMode = previousMode;
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
     private static void AuditClassPaths(Action<bool,string> check)
     {
         bool hard = Main.hardMode, plant = NPC.downedPlantBoss, golem = NPC.downedGolemBoss, moon = NPC.downedMoonlord;
@@ -69,6 +117,7 @@ public partial class SummonAuditSystem
                     "native Four Paths guidance is read-only and does not claim candidate readiness");
             }
             AuditClassPathRecipeText(check, Main.player[0]);
+            AuditClassPathBossMaterials(check);
             AuditClassPathCombatBaseline(check);
             AuditClassPathEndurance(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
