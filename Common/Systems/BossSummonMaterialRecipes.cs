@@ -8,6 +8,14 @@ namespace XianXia.Common.Systems;
 // These materials must be obtainable before their corresponding bosses.
 public class BossSummonMaterialRecipes : ModSystem
 {
+    internal static bool IsCraftableComponent(int type) =>
+        type == ModContent.ItemType<GardenBrokenKey>()
+        || type == ModContent.ItemType<OldFurnaceEmber>()
+        || type == ModContent.ItemType<ThunderCallingJade>()
+        || type == ModContent.ItemType<StarAbyssMembrane>()
+        || type == ModContent.ItemType<HeavenTabletRubbing>()
+        || type == ModContent.ItemType<MoonboneRitualTalisman>();
+
     public override void AddRecipes()
     {
         Register<GardenBrokenKey>(ModContent.ItemType<GreenwoodRoot>(), 4);

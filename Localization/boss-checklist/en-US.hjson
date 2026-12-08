@@ -2,6 +2,7 @@
   "Mods": {
     "XianXia": {
       "BossChecklistIntegration": {
+        "ComponentRecipe": " Craft {0} at {1} with {2}.",
         "Recipe": " Craft the summon at {0} with {1}.",
         "WorkBench": "a Work Bench",
         "DemonAltar": "a Demon or Crimson Altar",
@@ -36,10 +37,10 @@
           "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Heaven Tablet Guardian defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed.{0}"
         },
         "MoonboneImmortal": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated. At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone].{0} Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
+          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated.{0} Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
         },
         "OldHeavenDaoCore": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires the Tribulation realm, Hardmode, and defeats of Plantera, Golem, the Moon Lord, and the Moonbone Immortal. At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone].{0} Get [i:XianXia/DaoSeveringDust] and [i:XianXia/RouteMaterial] directly from the Core in Classic or from [i:XianXia/OldHeavenDaoCoreBag] in Expert and Master. Use the dust and survive the breakthrough tribulation. Use the route material near a [i:XianXia/DaoSeveringAltar] to preview and permanently choose the world route. Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
+          "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalismanOldHeavenDaoCore] in the Moonbone Abyss. Requires the Tribulation realm, Hardmode, and defeats of Plantera, Golem, the Moon Lord, and the Moonbone Immortal.{0} Get [i:XianXia/DaoSeveringDust] and [i:XianXia/RouteMaterial] directly from the Core in Classic or from [i:XianXia/OldHeavenDaoCoreBag] in Expert and Master. Use the dust and survive the breakthrough tribulation. Use the route material near a [i:XianXia/DaoSeveringAltar] to preview and permanently choose the world route. Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
         }
       }
     }

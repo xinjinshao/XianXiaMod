@@ -27,6 +27,7 @@ var arenaBlocks = new[] {
  "ThunderBiomeBlock", "StarAbyssBiomeBlock", "SectRuinBiomeBlock", "GreenwoodBiomeBlock",
  "FallenHeavenBiomeBlock", "FallenHeavenBiomeBlock", "MoonboneBiomeBlock", "MoonboneBiomeBlock"
 };
+new BossSummonMaterialRecipes().AddRecipes();
 foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
@@ -95,18 +96,39 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
    createItem = new Terraria.Item((int)data["spawnItems"], 1),
    requiredTile = { workBench ? Terraria.ID.TileID.WorkBenches : Terraria.ID.TileID.DemonAltar }
   };
-  int ingredientType = 500;
   foreach (Match ingredient in ingredients)
-   recipe.requiredItem.Add(new Terraria.Item(ingredientType++, ingredient.Groups[2].Length == 0 ? 1 : int.Parse(ingredient.Groups[2].Value)));
-  Terraria.Main.recipe = new[] { recipe };
-  Terraria.Recipe.numRecipes = 1;
+  {
+   var material = typeof(BossSummonMaterialRecipes).Assembly.GetType("XianXia.Content.Items.Materials." + ingredient.Groups[1].Value);
+   int type = material == null ? 500 + recipe.requiredItem.Count : ModContent.Id(material);
+   recipe.requiredItem.Add(new Terraria.Item(type, ingredient.Groups[2].Length == 0 ? 1 : int.Parse(ingredient.Groups[2].Value)));
+  }
+  Terraria.Main.recipe = Terraria.Recipe.Registered.Append(recipe).ToArray();
+  Terraria.Recipe.numRecipes = Terraria.Main.recipe.Length;
   text = spawnInfo();
   string station = lang == "zh-Hans" ? (workBench ? "工作台" : "恶魔祭坛或猩红祭坛")
    : (workBench ? "a Work Bench" : "a Demon or Crimson Altar");
   Check(text.Value.Contains(station) && recipe.requiredItem.All(item => text.Value.Contains($"[i/s{item.stack}:{item.type}]")),
    $"Live recipe text matches production quantities for {entry.Summon} in {lang}");
+  var component = Terraria.Recipe.Registered.SingleOrDefault(item => item.createItem.type == recipe.requiredItem[0].type);
+  if (component != null)
+  {
+   string outputTag = $"[i/s{component.createItem.stack}:{component.createItem.type}]";
+   Check(text.Value.IndexOf(outputTag, StringComparison.Ordinal) < text.Value.LastIndexOf(outputTag, StringComparison.Ordinal) &&
+    component.requiredItem.All(item => text.Value.Contains($"[i/s{item.stack}:{item.type}]")),
+    "The production material recipe appears before the final recipe, with its actual output and inputs");
+   component.Disabled = true;
+   Check(spawnInfo().Value.IndexOf(outputTag, StringComparison.Ordinal) == spawnInfo().Value.LastIndexOf(outputTag, StringComparison.Ordinal),
+    "An unavailable material recipe leaves the final recipe visible");
+   component.Disabled = false;
+  }
+  else
+  {
+   string preparation = lang == "zh-Hans" ? "需要在" : " Craft [i/s";
+   Check(!text.Value.Contains(preparation), "Unrelated material recipes are not advertised");
+  }
   recipe.requiredItem[0].stack++;
-  Check(spawnInfo().Value.Contains($"[i/s{recipe.requiredItem[0].stack}:500]"), "A recipe change is reflected without re-registering");
+  Check(spawnInfo().Value.Contains($"[i/s{recipe.requiredItem[0].stack}:{recipe.requiredItem[0].type}]"), "A recipe change is reflected without re-registering");
+  recipe.requiredItem[0].stack--;
   recipe.Disabled = true;
   Check(!spawnInfo().Value.Contains("[i/s") && !spawnInfo().Value.Contains("{0}"), "Disabled recipes leave only the base hint");
   recipe.Disabled = false;
@@ -142,23 +164,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     : new[] { "Classic", "Expert and Master", "survive the breakthrough tribulation", "permanently choose" };
    Check(requiredTerms.All(term => text.Value.Contains(term)), "Final boss entry explains each difficulty source, breakthrough survival and permanent route choice");
   }
-  if (entry.Boss is "MoonboneImmortal" or "OldHeavenDaoCore")
-  {
-   bool core = entry.Boss == "OldHeavenDaoCore";
-   int stoneCount = core ? 40 : 37;
-   string talismanRecipe = lang == "zh-Hans"
-    ? "在工作台用4份[i:XianXia/Moonbone]和3枚[i:XianXia/LowGradeSpiritStone]制作1张[i:XianXia/MoonboneRitualTalisman]"
-    : "At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone]";
-   Check(text.Value.Contains(talismanRecipe) && !text.Value.Contains("{0}"),
-    "Moonbone boss hint keeps the upstream work bench recipe");
-   string materials = File.ReadAllText(Path.Combine(repo, "Common/Systems/BossSummonMaterialRecipes.cs"));
-   Check(materials.Contains("Register<MoonboneRitualTalisman>(ModContent.ItemType<Moonbone>(), 4)") &&
-    materials.Contains(".AddIngredient<LowGradeSpiritStone>(3).AddTile(TileID.WorkBenches)") &&
-    summonSource.Contains(".AddIngredient<global::XianXia.Content.Items.Materials.MoonboneRitualTalisman>()") &&
-    summonSource.Contains($".AddIngredient<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>({stoneCount})") &&
-    summonSource.Contains(".AddTile(TileID.DemonAltar)"),
-    "Moonbone boss guide quantities and stations match the production recipes");
-  }
+
  }
 }
 foreach(bool throws in new[]{false,true}){ModLoader.Checklist=new Mod{RejectFirst=!throws,ThrowFirst=throws};system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==11,"External rejection or exception isolated, subsequent entries still attempted");}

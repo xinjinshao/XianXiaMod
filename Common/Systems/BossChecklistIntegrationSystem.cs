@@ -68,9 +68,28 @@ public class BossChecklistIntegrationSystem : ModSystem
 
     private static string FormatSummonRecipe(int summon)
     {
+        var (recipe, station) = FindGuideRecipe(summon);
+        if (recipe == null) return "";
+
+        var component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
+        string preparation = "";
+        if (component != null)
+        {
+            var (componentRecipe, componentStation) = FindGuideRecipe(component.type);
+            if (componentRecipe != null)
+                preparation = Language.GetTextValue(TextPrefix + "ComponentRecipe",
+                    $"[i/s{componentRecipe.createItem.stack}:{component.type}]",
+                    Language.GetTextValue(TextPrefix + componentStation), FormatIngredients(componentRecipe));
+        }
+        return preparation + Language.GetTextValue(TextPrefix + "Recipe", Language.GetTextValue(TextPrefix + station),
+            FormatIngredients(recipe));
+    }
+
+    private static (Recipe Recipe, string Station) FindGuideRecipe(int itemType)
+    {
         foreach (Recipe recipe in Main.recipe.Take(Recipe.numRecipes))
         {
-            if (recipe.Disabled || recipe.createItem.type != summon || recipe.Conditions.Count != 0
+            if (recipe.Disabled || recipe.createItem.type != itemType || recipe.Conditions.Count != 0
                 || recipe.requiredTile.Count != 1) continue;
 
             string station = recipe.requiredTile[0] switch
@@ -79,16 +98,12 @@ public class BossChecklistIntegrationSystem : ModSystem
                 TileID.DemonAltar => "DemonAltar",
                 _ => null
             };
-            if (station == null) continue;
-
-            var ingredients = recipe.requiredItem.Select(item =>
-                recipe.ProcessGroupsForText(item.type, out string group)
-                    ? $"{item.stack} × {group}"
-                    : $"[i/s{item.stack}:{item.type}]");
-            return Language.GetTextValue(TextPrefix + "Recipe", Language.GetTextValue(TextPrefix + station),
-                string.Join(", ", ingredients));
+            if (station != null) return (recipe, station);
         }
-        return "";
+        return (null, null);
     }
+
+    private static string FormatIngredients(Recipe recipe) => string.Join(", ", recipe.requiredItem.Select(item =>
+        recipe.ProcessGroupsForText(item.type, out string group) ? $"{item.stack} × {group}" : $"[i/s{item.stack}:{item.type}]"));
     public override void Unload() => RegisteredBossCount = 0;
 }

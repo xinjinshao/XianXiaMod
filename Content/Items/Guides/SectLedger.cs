@@ -392,9 +392,7 @@ public class SectLedger : ModItem
             && !recipe.acceptedGroups.Any();
         var materials = recipe.requiredItem.AsEnumerable();
         foreach (Item ingredient in recipe.requiredItem) {
-            if (ingredient.type == ModContent.ItemType<GardenBrokenKey>() || ingredient.type == ModContent.ItemType<OldFurnaceEmber>()
-                || ingredient.type == ModContent.ItemType<ThunderCallingJade>() || ingredient.type == ModContent.ItemType<StarAbyssMembrane>()
-                || ingredient.type == ModContent.ItemType<HeavenTabletRubbing>() || ingredient.type == ModContent.ItemType<MoonboneRitualTalisman>()) {
+            if (BossSummonMaterialRecipes.IsCraftableComponent(ingredient.type)) {
                 result += FormatRecipe(ingredient.type, out Recipe componentRecipe);
                 if (showMaterials && componentRecipe != null && !componentRecipe.acceptedGroups.Any()
                     && CarriedCount(player, ingredient.type, ingredient.stack) == 0)

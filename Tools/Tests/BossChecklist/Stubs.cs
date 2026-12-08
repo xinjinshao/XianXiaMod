@@ -2,7 +2,7 @@ namespace Terraria.Localization {public record LocalizedText(string Key,string V
 namespace Terraria.ModLoader {
 public class LoggerStub {public List<string> Warnings=new(),Infos=new();public void Warn(string text)=>Warnings.Add(text);public void Info(string text)=>Infos.Add(text);}
 public class Mod {public Version Version=new(2,2,4);public LoggerStub Logger=new();public List<object[]> Calls=new();public bool ThrowFirst,RejectFirst;public virtual object Call(params object[] args){Calls.Add(args);if(Calls.Count==1&&ThrowFirst)throw new InvalidOperationException("External API failure");return Calls.Count==1&&RejectFirst?"Failure":"Success";}}
-public class ModSystem {public Mod Mod=new();public virtual void PostSetupContent(){}public virtual void Unload(){}
+public class ModSystem {public Mod Mod=new();public virtual void AddRecipes(){} public virtual void PostSetupContent(){}public virtual void Unload(){}
     public virtual void ClearWorld() { }
     public virtual void SaveWorldData(IO.TagCompound tag) { }
     public virtual void LoadWorldData(IO.TagCompound tag) { }
@@ -33,6 +33,12 @@ namespace Terraria
     public class Recipe
     {
         public static int numRecipes;
+        public static List<Recipe> Registered = new();
+        public static Recipe Create(int type) => new() { createItem = new Item(type, 1) };
+        public Recipe AddIngredient(int type, int stack) { requiredItem.Add(new Item(type, stack)); return this; }
+        public Recipe AddIngredient<T>(int stack) where T : ModLoader.ModItem => AddIngredient(ModLoader.ModContent.ItemType<T>(), stack);
+        public Recipe AddTile(int type) { requiredTile.Add(type); return this; }
+        public void Register() => Registered.Add(this);
         public bool Disabled;
         public Item createItem;
         public List<Item> requiredItem = new();
@@ -58,3 +64,21 @@ namespace Terraria.ModLoader.IO
 }
 
 namespace Terraria.ID { public static class TileID { public const int WorkBenches = 18, DemonAltar = 26; } }
+
+namespace Terraria.ID { public static class ItemID { public const int Cloud = 751; } }
+namespace XianXia.Content.Items.Materials
+{
+    public class GardenBrokenKey : Terraria.ModLoader.ModItem { }
+    public class GreenwoodRoot : Terraria.ModLoader.ModItem { }
+    public class OldFurnaceEmber : Terraria.ModLoader.ModItem { }
+    public class FurnaceSlagIron : Terraria.ModLoader.ModItem { }
+    public class ThunderCallingJade : Terraria.ModLoader.ModItem { }
+    public class SpiritGel : Terraria.ModLoader.ModItem { }
+    public class LowGradeSpiritStone : Terraria.ModLoader.ModItem { }
+    public class StarAbyssMembrane : Terraria.ModLoader.ModItem { }
+    public class StarEclipseCrystal : Terraria.ModLoader.ModItem { }
+    public class HeavenTabletRubbing : Terraria.ModLoader.ModItem { }
+    public class HeavenDaoFragment : Terraria.ModLoader.ModItem { }
+    public class MoonboneRitualTalisman : Terraria.ModLoader.ModItem { }
+    public class Moonbone : Terraria.ModLoader.ModItem { }
+}
