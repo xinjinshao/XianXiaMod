@@ -10,6 +10,9 @@ Mods: {
 					ArtificialArenaPartial: "将至少{1}块{0}集中放置，并站在方块群中心附近以激活该生态。已携带{2}块，再制作{3}批，每批{4}块。"
 					ArtificialArenaCarried: "携带的{0}足够从零建造该生态。集中放置至少{1}块，并站在方块群中心附近。"
 					ArtificialArenaMaterials: "这些批次共需材料：{0}。"
+					ArtificialArenaNearby: "附近符合条件的生态地块：{0}/{1}。再集中放置 {2} 块{3}，并站在方块群中心附近。"
+					ArtificialArenaNearbyCraft: "背包中已有 {0} 块，还需制作 {1} 批，每批 {2} 块。"
+					ArtificialArenaFinish: "{0}数量已足够，再放置 {1} 块即可完成场地。"
 					ArtificialArenaInventory: "这些批次仍缺的材料（已持有/所需）：{0}。"
 					ArtificialArenaNeedsStation: "制作{1}的材料已备齐。靠近{0}即可制作剩余方块。"
 					WorkBench: 工作台

@@ -96,7 +96,10 @@ public partial class SummonAuditSystem
                 "native placement of thirty-nine artificial bricks is below the server biome threshold");
             biomeLoader.UpdateBiomes(actor);
             check(slime.SpawnChance(spawn) == 0f, "native starter slime is excluded below the artificial vein threshold");
-            check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + readyToPlace,
+            string blockName = Lang.GetItemNameValue(recipe.createItem.type);
+            string nearlyReady = "\n" + ledger.GetLocalization("Guidance.ArtificialArenaNearby").Format(brickCount - 1, brickCount, 1, blockName)
+                + "\n" + ledger.GetLocalization("Guidance.ArtificialArenaFinish").Format(blockName, 1);
+            check(SectLedger.ArenaRecipeGuidance(summon, actor) == nearlyReady,
                 "native ledger keeps the placement instruction below the actual biome threshold");
             PlaceBrick(brickCount - 1);
             scan.ResetScan();
@@ -121,7 +124,7 @@ public partial class SummonAuditSystem
             biomeLoader.UpdateBiomes(actor);
             check(scan.Count(tileType) == brickCount - 1 && !actor.InModBiome<ShallowSpiritVeinsBiome>()
                 && slime.SpawnChance(spawn) == 0f, "native removal below the artificial threshold clears starter slime eligibility");
-            check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + readyToPlace,
+            check(SectLedger.ArenaRecipeGuidance(summon, actor) == nearlyReady,
                 "native ledger shows placement guidance again after removing the threshold brick");
         }
         finally

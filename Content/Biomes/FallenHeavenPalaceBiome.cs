@@ -25,13 +25,15 @@ public class FallenHeavenPalaceBiome : ModBiome
 
 
 
-    public override bool IsBiomeActive(Player player)
+    public override bool IsBiomeActive(Player player) => CountNearbyTiles(player) >= RequiredTiles;
+
+    internal static int CountNearbyTiles(Player player)
 
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FallenHeavenJadeTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FallenHeavenConstructedTile>()) >= RequiredTiles;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().fallenHeavenPalaceBiomeTileCount >= RequiredTiles;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FallenHeavenJadeTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FallenHeavenConstructedTile>());
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().fallenHeavenPalaceBiomeTileCount;
 
     }
 

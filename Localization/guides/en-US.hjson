@@ -7,6 +7,9 @@ Mods: {
 				Guidance: {
 					Recipe: "{0} recipe: {1}; station: {2}."
 					ArtificialArena: "To build this biome from scratch, group at least {1} {0} blocks together and stand near the center. Craft {2} batches of {3}."
+					ArtificialArenaNearby: "Nearby biome tiles: {0}/{1}. Group {2} more {3} blocks with them and stand near the center."
+					ArtificialArenaNearbyCraft: "You carry {0}. Craft {1} more batches of {2}."
+					ArtificialArenaFinish: "You carry enough {0} blocks. Place {1} more to finish the site."
 					ArtificialArenaPartial: "Group at least {1} {0} blocks together and stand near the center to activate this biome. You carry {2}. Craft {3} more batches of {4}."
 					ArtificialArenaCarried: "You carry enough {0} blocks to build this biome from scratch. Group at least {1} together and stand near the center."
 					ArtificialArenaMaterials: "Total materials for these batches: {0}."

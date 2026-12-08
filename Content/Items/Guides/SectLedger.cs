@@ -482,38 +482,48 @@ public class SectLedger : ModItem
 
     internal static string ArenaRecipeGuidance(int summonType, Player player = null)
     {
-        var (block, tiles, alreadyInBiome) = summonType switch
+        (int Block, int Tiles, bool AlreadyInBiome, System.Func<Player, int> CountNearby) arena = summonType switch
         {
             var id when id == ModContent.ItemType<SpiritVeinIncense>() =>
-                (ModContent.ItemType<SpiritVeinBiomeBlock>(), ShallowSpiritVeinsBiome.RequiredTiles, player?.InModBiome<ShallowSpiritVeinsBiome>() == true),
+                (ModContent.ItemType<SpiritVeinBiomeBlock>(), ShallowSpiritVeinsBiome.RequiredTiles, player?.InModBiome<ShallowSpiritVeinsBiome>() == true, ShallowSpiritVeinsBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonGardenBrokenKey>() || id == ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>() =>
-                (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles, player?.InModBiome<GreenwoodHerbGardenBiome>() == true),
+                (ModContent.ItemType<GreenwoodBiomeBlock>(), GreenwoodHerbGardenBiome.RequiredTiles, player?.InModBiome<GreenwoodHerbGardenBiome>() == true, GreenwoodHerbGardenBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonOldFurnaceEmber>() =>
-                (ModContent.ItemType<FurnaceBiomeBlock>(), SunkenFurnaceVeinBiome.RequiredTiles, player?.InModBiome<SunkenFurnaceVeinBiome>() == true),
+                (ModContent.ItemType<FurnaceBiomeBlock>(), SunkenFurnaceVeinBiome.RequiredTiles, player?.InModBiome<SunkenFurnaceVeinBiome>() == true, SunkenFurnaceVeinBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonThunderCallingJade>() || id == ModContent.ItemType<SummonThunderCallingJadeThunderMarshJiao>() =>
-                (ModContent.ItemType<ThunderBiomeBlock>(), ThunderMarshCloudsBiome.RequiredTiles, player?.InModBiome<ThunderMarshCloudsBiome>() == true),
+                (ModContent.ItemType<ThunderBiomeBlock>(), ThunderMarshCloudsBiome.RequiredTiles, player?.InModBiome<ThunderMarshCloudsBiome>() == true, ThunderMarshCloudsBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonStarAbyssMembrane>() =>
-                (ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles, player?.InModBiome<StarAbyssRiftBiome>() == true),
+                (ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles, player?.InModBiome<StarAbyssRiftBiome>() == true, StarAbyssRiftBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonSectTrialToken>() =>
-                (ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles, player?.InModBiome<TenThousandSectsRuinsBiome>() == true),
+                (ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles, player?.InModBiome<TenThousandSectsRuinsBiome>() == true, TenThousandSectsRuinsBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonHeavenTabletRubbing>() || id == ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>() =>
-                (ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles, player?.InModBiome<FallenHeavenPalaceBiome>() == true),
+                (ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles, player?.InModBiome<FallenHeavenPalaceBiome>() == true, FallenHeavenPalaceBiome.CountNearbyTiles),
             var id when id == ModContent.ItemType<SummonMoonboneRitualTalisman>() || id == ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() =>
-                (ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles, player?.InModBiome<MoonboneAbyssBiome>() == true),
-            _ => (0, 0, false)
+                (ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles, player?.InModBiome<MoonboneAbyssBiome>() == true, MoonboneAbyssBiome.CountNearbyTiles),
+            _ => (0, 0, false, null)
         };
+        var (block, tiles, alreadyInBiome, countNearby) = arena;
         if (block == 0 || alreadyInBiome) return "";
         string name = Lang.GetItemNameValue(block);
-        int carried = player == null ? 0 : CarriedCount(player, block, tiles);
-        if (carried == tiles)
-            return "\n" + Guidance("ArtificialArenaCarried").Format(name, tiles);
+        int nearby = player == null || (Main.netMode != NetmodeID.Server && player.whoAmI != Main.myPlayer)
+            ? 0 : countNearby(player);
+        if (nearby >= tiles) return "";
+        int needed = tiles - nearby;
+        int carried = player == null ? 0 : CarriedCount(player, block, needed);
+        string siteProgress = nearby > 0
+            ? "\n" + Guidance("ArtificialArenaNearby").Format(nearby, tiles, needed, name) : "";
+        if (carried == needed)
+            return siteProgress + "\n" + (nearby > 0
+                ? Guidance("ArtificialArenaFinish").Format(name, needed)
+                : Guidance("ArtificialArenaCarried").Format(name, tiles));
 
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
         if (found == null) return "";
         int amount = found.createItem.stack;
-        int batches = (tiles - carried + amount - 1) / amount;
-        string hint = carried == 0
-            ? Guidance("ArtificialArena").Format(name, tiles, batches, amount)
+        int batches = (needed - carried + amount - 1) / amount;
+        string hint = nearby > 0
+            ? Guidance("ArtificialArenaNearbyCraft").Format(carried, batches, amount)
+            : carried == 0 ? Guidance("ArtificialArena").Format(name, tiles, batches, amount)
             : Guidance("ArtificialArenaPartial").Format(name, tiles, carried, batches, amount);
         string total = batches > 1
             ? "\n" + Guidance("ArtificialArenaMaterials").Format(string.Join(", ",
@@ -539,7 +549,7 @@ public class SectLedger : ModItem
                 inventory = "\n" + Guidance(readiness).Format(station, name);
             }
         }
-        return "\n" + hint + recipe + total + inventory;
+        return siteProgress + "\n" + hint + recipe + total + inventory;
     }
 
     private static string FormatRecipe(int itemType, out Recipe found, bool allowMetConditions = false,

@@ -25,13 +25,15 @@ public class StarAbyssRiftBiome : ModBiome
 
 
 
-    public override bool IsBiomeActive(Player player)
+    public override bool IsBiomeActive(Player player) => CountNearbyTiles(player) >= RequiredTiles;
+
+    internal static int CountNearbyTiles(Player player)
 
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.StarAbyssCrystalTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.StarAbyssConstructedTile>()) >= RequiredTiles;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().starAbyssRiftBiomeTileCount >= RequiredTiles;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.StarAbyssCrystalTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.StarAbyssConstructedTile>());
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().starAbyssRiftBiomeTileCount;
 
     }
 

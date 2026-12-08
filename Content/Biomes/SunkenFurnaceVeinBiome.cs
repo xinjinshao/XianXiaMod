@@ -25,13 +25,15 @@ public class SunkenFurnaceVeinBiome : ModBiome
 
 
 
-    public override bool IsBiomeActive(Player player)
+    public override bool IsBiomeActive(Player player) => CountNearbyTiles(player) >= RequiredTiles;
+
+    internal static int CountNearbyTiles(Player player)
 
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FurnaceConstructedTile>()) >= RequiredTiles;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().sunkenFurnaceVeinBiomeTileCount >= RequiredTiles;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.FurnaceConstructedTile>());
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().sunkenFurnaceVeinBiomeTileCount;
 
     }
 

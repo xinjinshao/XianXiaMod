@@ -25,13 +25,15 @@ public class ThunderMarshCloudsBiome : ModBiome
 
 
 
-    public override bool IsBiomeActive(Player player)
+    public override bool IsBiomeActive(Player player) => CountNearbyTiles(player) >= RequiredTiles;
+
+    internal static int CountNearbyTiles(Player player)
 
     {
 
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
-            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.ThunderCloudTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.ThunderConstructedTile>()) >= RequiredTiles;
-        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().thunderMarshCloudsBiomeTileCount >= RequiredTiles;
+            return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.ThunderCloudTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.ThunderConstructedTile>());
+        return ModContent.GetInstance<GeneratedBiomeTileCountSystem>().thunderMarshCloudsBiomeTileCount;
 
     }
 

@@ -197,9 +197,25 @@ public partial class SummonAuditSystem
                 scan.ResetScan();
                 loader.UpdateBiomes(actor);
                 bool active = offset == threshold - 1;
+                string guidance = SectLedger.ArenaRecipeGuidance(summon, actor);
                 check(actor.InModBiome(biome) == active && Count() == inventoryBefore - (offset + 1)
-                    && (SectLedger.ArenaRecipeGuidance(summon, actor).Length == 0) == active,
+                    && (guidance.Length == 0) == active,
                     $"native {biome.Name} crafted placement updates the biome and ledger at {offset + 1} blocks");
+                if (!active)
+                {
+                    var ledger = ModContent.GetInstance<SectLedger>();
+                    string name = Lang.GetItemNameValue(block);
+                    string progress = ledger.GetLocalization("Guidance.ArtificialArenaNearby").Format(threshold - 1, threshold, 1, name);
+                    string finish = ledger.GetLocalization("Guidance.ArtificialArenaFinish").Format(name, 1);
+                    check(guidance == "\n" + progress + "\n" + finish,
+                        $"native {biome.Name} ledger counts placed tiles and only asks to place the final carried block");
+                    var visitor = new Player { active = true, Center = actor.Center };
+                    int output = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled && recipe.createItem.type == block).createItem.stack;
+                    string craft = ledger.GetLocalization("Guidance.ArtificialArenaNearbyCraft").Format(0, 1, output);
+                    string visitorGuide = SectLedger.ArenaRecipeGuidance(summon, visitor);
+                    check(visitorGuide.Contains(progress) && visitorGuide.Contains(craft) && !visitorGuide.Contains(finish),
+                        $"native {biome.Name} visitor without carried blocks only needs one batch for the nearly complete site");
+                }
             }
         }
         finally

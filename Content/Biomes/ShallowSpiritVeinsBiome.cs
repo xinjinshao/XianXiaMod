@@ -16,11 +16,13 @@ public class ShallowSpiritVeinsBiome : ModBiome
     public override string MapBackground => "Terraria/Images/MapBG1";
     public override Color? BackgroundColor => new(78, 201, 162);
 
-    public override bool IsBiomeActive(Player player)
+    public override bool IsBiomeActive(Player player) => CountNearbyTiles(player) >= RequiredTiles;
+
+    internal static int CountNearbyTiles(Player player)
     {
         if (Main.netMode == Terraria.ID.NetmodeID.Server)
             return player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritOreTile>())
-                + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritMossTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.SpiritVeinConstructedTile>()) >= RequiredTiles;
-        return ModContent.GetInstance<SpiritVeinTileCountSystem>().spiritVeinTileCount >= RequiredTiles;
+                + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.SpiritMossTile>()) + player.GetModPlayer<global::XianXia.Common.Players.ServerBiomePlayer>().Count(ModContent.TileType<global::XianXia.Content.Tiles.Construction.SpiritVeinConstructedTile>());
+        return ModContent.GetInstance<SpiritVeinTileCountSystem>().spiritVeinTileCount;
     }
 }
