@@ -11,6 +11,8 @@ using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Armor;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Town;
@@ -28,34 +30,49 @@ public partial class SummonAuditSystem
         Player original = Main.player[owner];
         bool originalHardmode = Main.hardMode, originallyDowned = DownedBossSystem.DownedBosses.Contains(abyssalWomb);
         var expected = originalState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
-        Player reloaded = ReloadCultivationAuditPlayer(originalState);
+        Player reloaded = ReloadCultivationAuditPlayer(originalState, includeInventory: true);
         var state = reloaded.GetModPlayer<XianXiaPlayer>();
         check(state.CaptureSnapshot() == expected && state.TribulationSession == 0 && !state.CanRetryTribulation()
             && state.maxSpiritualEnergy == originalState.maxSpiritualEnergy,
             "native earned Foundation completion and comprehension survive compressed character data");
+        check(original.inventory.Select(item => (item.type, item.stack, item.prefix))
+            .SequenceEqual(reloaded.inventory.Select(item => (item.type, item.stack, item.prefix))),
+            "native earned Foundation character archive preserves every inventory slot alongside cultivation data");
+        int robe = ModContent.ItemType<SpiritweaveRobe>();
+        int root = ModContent.ItemType<GreenwoodRoot>();
+        int[] spent = { ModContent.ItemType<QiDrawingTalisman>(), ModContent.ItemType<SpiritVeinIncense>(),
+            ModContent.ItemType<QiCondensingPill>(), ModContent.ItemType<SummonGardenBrokenKey>(),
+            ModContent.ItemType<SummonThunderCallingJade>(), ModContent.ItemType<FoundationPill>() };
+        check(reloaded.inventory.Any(item => item.type == robe && item.stack == 1)
+            && reloaded.inventory.Any(item => item.type == root && !item.IsAir)
+            && reloaded.inventory.All(item => item.IsAir || !spent.Contains(item.type)),
+            "native earned robe and roots survive Foundation reload without restoring consumed progression items");
         try
         {
             Main.player[owner] = reloaded;
             check(state.TryInitializeNetwork(state.CaptureSnapshot()),
                 "native reconnect accepts the actual reloaded Foundation completion as its initial state");
             int crystal = ModContent.ItemType<StarEclipseCrystal>();
-            reloaded.inventory[0] = new Item(crystal);
+            int probeSlot = Array.FindIndex(reloaded.inventory, 0, 50, item => item.IsAir);
+            check(probeSlot >= 0, "native reloaded starter retains a free slot for the next realm gate probe");
+            reloaded.selectedItem = probeSlot;
+            reloaded.inventory[probeSlot] = new Item(crystal);
             Main.hardMode = false;
             DownedBossSystem.DownedBosses.Remove(abyssalWomb);
             var before = state.CaptureSnapshot();
-            CultivationItemTransactions.HandleRequest(reloaded, 0, crystal);
+            CultivationItemTransactions.HandleRequest(reloaded, probeSlot, crystal);
             check(state.GetBreakthroughFailure(CultivationStage.GoldenCore) == "BreakthroughRequiresHardmode"
-                && state.CaptureSnapshot() == before && reloaded.inventory[0].stack == 1,
+                && state.CaptureSnapshot() == before && reloaded.inventory[probeSlot].stack == 1,
                 "native reloaded Foundation completion clears the trial gate but preserves the Hardmode gate");
 
             Main.hardMode = true;
             state.ProgressionItemCooldown = 0;
-            CultivationItemTransactions.HandleRequest(reloaded, 0, crystal);
+            CultivationItemTransactions.HandleRequest(reloaded, probeSlot, crystal);
             check(state.GetBreakthroughFailure(CultivationStage.GoldenCore) == "BreakthroughRequiresTrial"
-                && state.CaptureSnapshot() == before && reloaded.inventory[0].stack == 1,
+                && state.CaptureSnapshot() == before && reloaded.inventory[probeSlot].stack == 1,
                 "native reloaded Foundation character still needs the first Star Abyss boss");
 
-            reloaded.inventory[0].TurnToAir();
+            reloaded.inventory[probeSlot].TurnToAir();
             int crystalCount = AuditStarAbyssCrystalSource(check, reloaded, crystal);
             int crystalSlot = Array.FindIndex(reloaded.inventory, 0, 58, item => item.type == crystal && !item.IsAir);
             check(crystalSlot >= 0, "native first Star Abyss boss drop is available in the reloaded character's inventory");
@@ -87,16 +104,25 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source)
+    private static Player ReloadCultivationAuditPlayer(XianXiaPlayer source, bool includeInventory = false)
     {
         var payload = new TagCompound();
         source.SaveData(payload);
+        if (includeInventory)
+            payload["auditInventory"] = source.Player.inventory.Select(ItemIO.Save).ToList();
         using var file = new MemoryStream();
         TagIO.ToStream(payload, file, true);
         file.Position = 0;
         var player = new Player { whoAmI = source.Player.whoAmI, active = true, selectedItem = 0, statLife = 100 };
         player.Center = source.Player.Center;
-        player.GetModPlayer<XianXiaPlayer>().LoadData(TagIO.FromStream(file, true));
+        var saved = TagIO.FromStream(file, true);
+        player.GetModPlayer<XianXiaPlayer>().LoadData(saved);
+        if (includeInventory)
+        {
+            var inventory = saved.GetList<TagCompound>("auditInventory");
+            for (int slot = 0; slot < player.inventory.Length; slot++)
+                player.inventory[slot] = ItemIO.Load(inventory[slot]);
+        }
         return player;
     }
 
