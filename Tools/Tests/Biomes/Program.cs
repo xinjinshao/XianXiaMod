@@ -170,6 +170,13 @@ Game.GameUpdateCount = 7;
 first.State.spiritualEnergyRegenBonus = 0;
 object1.PostUpdateEquips();
 Check(first.State.spiritualEnergyRegenBonus == 0, "Nearby effect rescans at tick fifteen across rollover");
+Game.tile[52, 50].IsActuated = false;
+Game.GameUpdateCount = 21;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 0, "Authoritative scan keeps its previous result at fourteen ticks after placement");
+Game.GameUpdateCount = 22;
+object1.PostUpdateEquips();
+Check(first.State.spiritualEnergyRegenBonus == 1, "Stationary server player discovers the newly available object at fifteen ticks");
 Console.WriteLine($"Including nearby-object authority regression: {assertions} assertions.");
 
 // Same player, coordinates and tick, with different world tiles.

@@ -25,9 +25,9 @@ public class BiomeObjectEffectsPlayer : ModPlayer
     public override void OnEnterWorld() => ResetScan();
     public override void UpdateDead() => ResetScan();
 
-    internal void InvalidateNearRemoval(int x, int y, int width, int height)
+    internal void InvalidateNearTileChange(int x, int y, int width, int height)
     {
-        // A removal callback may describe any frame of a multi-tile object.
+        // The callback coordinates may describe any frame of a multi-tile object.
         if (scanned && Math.Abs(lastCenter.X - x) <= RadiusX + width - 1
             && Math.Abs(lastCenter.Y - y) <= RadiusY + height - 1)
             scanned = false;

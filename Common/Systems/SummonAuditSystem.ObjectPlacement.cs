@@ -125,7 +125,17 @@ public partial class SummonAuditSystem
                     anchor.HasTile = true;
                     anchor.TileType = TileID.Stone;
                 }
-                WorldGen.PlaceObject(originX, originY, type, mute: true);
+                if (type == thunderType)
+                {
+                    AuditPlacedObjectEffects(check, observer, type, expected: false, "before the player places a thunder stone");
+                    actor.inventory[0] = new Item(itemType);
+                    using (MuteAuditItemInstruments())
+                        UseCraftedArenaPlaceable(actor, 0, originX, originY);
+                    check(actor.inventory[0].IsAir, "native thunder stone placement consumes the item");
+                    AuditPlacedObjectEffects(check, observer, type, expected: true, "immediately after local item placement");
+                }
+                else
+                    WorldGen.PlaceObject(originX, originY, type, mute: true);
                 for (int column = 0; column < data.Width; column++)
                     for (int row = 0; row < data.Height; row++)
                     {
