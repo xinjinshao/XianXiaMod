@@ -782,6 +782,10 @@ public partial class SummonAuditSystem
             }
             else
             {
+                int sealType = ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>();
+                Item seal = drops.Single(item => item.type == sealType);
+                check(actor.GetItem(actor.whoAmI, seal.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native fishing-funded Guardian kill provides the actual seal for the Rebuild Heaven route");
                 Item furnace = AuditCraftHeavenFireFurnace(check, actor);
                 int furnaceSlot = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
                 actor.inventory[furnaceSlot] = furnace;
@@ -878,6 +882,19 @@ public partial class SummonAuditSystem
         reloaded.inventory[decreeSlot] = ItemIO.Load(savedItem);
         reloaded.inventory[furnaceSlot] = ItemIO.Load(savedFurnace);
         reloaded.inventory[slot] = ItemIO.Load(savedMoonbone);
+        int fragmentType = ModContent.ItemType<HeavenDaoFragment>();
+        int sealType = ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>();
+        var routeIngredients = new Dictionary<int, TagCompound> { [decreeType] = ItemIO.Save(reloaded.inventory[decreeSlot]) };
+        foreach (int type in new[] { fragmentType, sealType })
+        {
+            int ingredientSlot = Array.FindIndex(actor.inventory, item => item.type == type && !item.IsAir);
+            Item ingredient = actor.inventory[ingredientSlot];
+            Item loaded = ItemIO.Load(ItemIO.Save(ingredient));
+            reloaded.inventory[ingredientSlot] = loaded;
+            check(loaded.type == type && loaded.stack == ingredient.stack && loaded.stack >= (type == fragmentType ? 8 : 1),
+                "native Tribulation reload preserves the actual Guardian ingredients for the Rebuild Heaven route");
+            routeIngredients[type] = ItemIO.Save(loaded);
+        }
         var expected = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(loadedState.CaptureSnapshot() == expected && loadedState.maxSpiritualEnergy == state.maxSpiritualEnergy
             && loadedState.TribulationSession == 0 && !loadedState.CanRetryTribulation(),
@@ -899,7 +916,7 @@ public partial class SummonAuditSystem
             {
                 Id = reloaded.whoAmI, Socket = new AuditOutputSocket(false), State = 10, IsActive = true
             };
-            AuditEarnedTribulationReconnect(check, loadedState, ItemIO.Save(reloaded.inventory[decreeSlot]));
+            AuditEarnedTribulationReconnect(check, loadedState, routeIngredients);
         }
         finally
         {

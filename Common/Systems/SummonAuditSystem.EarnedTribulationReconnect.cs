@@ -26,7 +26,7 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private static void AuditEarnedTribulationReconnect(Action<bool, string> check, XianXiaPlayer completed,
-        TagCompound earnedDecree = null)
+        IReadOnlyDictionary<int, TagCompound> carriedRouteIngredients = null)
     {
         const string immortal = "moonbone_immortal", core = "old_heaven_dao_core";
         Player player = ReloadCultivationAuditPlayer(completed);
@@ -153,7 +153,7 @@ public partial class SummonAuditSystem
             var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
             check(secondDrop.Length == 1 && secondDrop[0].stack == 1,
                 "native second Core defeat grants a separate route material for accessory crafting");
-            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()), earnedDecree);
+            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()), carriedRouteIngredients);
         }
         finally
         {
@@ -448,7 +448,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone,
-        TagCompound secondCoreReward, TagCompound earnedDecree)
+        TagCompound secondCoreReward, IReadOnlyDictionary<int, TagCompound> carriedRouteIngredients)
     {
         var center = player.Center.ToTileCoordinates();
         int x = center.X + 3, y = center.Y;
@@ -523,12 +523,10 @@ public partial class SummonAuditSystem
             Main.netMode = mode;
             Main.myPlayer = local;
             int starCore = ModContent.ItemType<StarCalamityCore>();
-            var earnedIngredients = new Dictionary<int, TagCompound>
-            {
-                [starCore] = ItemIO.Save(player.inventory.Take(58).Single(item => item.type == starCore)),
-                [moonbone] = ItemIO.Save(player.inventory.Take(58).First(item => item.type == moonbone && item.stack >= 8))
-            };
-            if (earnedDecree != null) earnedIngredients[ModContent.ItemType<ImperialDecreeItem>()] = earnedDecree;
+            var earnedIngredients = carriedRouteIngredients == null
+                ? new Dictionary<int, TagCompound>() : new Dictionary<int, TagCompound>(carriedRouteIngredients);
+            earnedIngredients[starCore] = ItemIO.Save(player.inventory.Take(58).Single(item => item.type == starCore));
+            earnedIngredients[moonbone] = ItemIO.Save(player.inventory.Take(58).First(item => item.type == moonbone && item.stack >= 8));
             AuditEarnedRouteBranches(check, player, slot, material, secondCoreReward, earnedIngredients);
         }
         finally
