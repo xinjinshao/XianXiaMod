@@ -7,6 +7,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 
@@ -26,12 +27,15 @@ public partial class SummonAuditSystem
             Main.rand=new Terraria.Utilities.UnifiedRandom(319);
             var mod=ModContent.GetInstance<global::XianXia.XianXia>();
             var sellers=new[]{("HerbSectApprentice","AlchemyCauldron"),("WanderingArtificer","ArtifactForge"),("TribulationObserver","TribulationGauge"),("ArchiveScrollSpirit","SectLedger"),("FallenHeavenMessenger","HeavenDaoFragment"),
-                ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual")};
+                ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual"),
+                ("HerbSectApprentice","FoundationPill")};
             var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
             foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
 
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
+                if (seller.Item2 == "FoundationPill")
+                    actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiCondensation;
                 string shopName = null;
                 npc.ModNPC.OnChatButtonClicked(true, ref shopName);
                 NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
@@ -72,6 +76,9 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&Coins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
+
+                if (seller.Item2 == "FoundationPill" && funded)
+                    AuditPurchasedFoundationEligibility(check, actor, Main.mouseItem);
 
                 if (seller.Item2 == "ClassPathManual" && funded)
                 {
@@ -130,6 +137,29 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
     }
 
+    private static void AuditPurchasedFoundationEligibility(Action<bool, string> check, Player actor, Item pill)
+    {
+        string boss = CultivationRules.GetRequiredBoss(CultivationStage.Foundation);
+        bool wasDefeated = DownedBossSystem.DownedBosses.Remove(boss);
+        int local = Main.myPlayer;
+        try
+        {
+            Main.myPlayer = Main.maxPlayers;
+            check(!CombinedHooks.CanUseItem(actor, pill) && pill.stack == 1
+                && !pill.GetGlobalItem<PillQualitySystem>().Crafted,
+                "native purchased foundation pill remains intact and unusable before its prerequisite boss");
+            DownedBossSystem.DownedBosses.Add(boss);
+            check(CombinedHooks.CanUseItem(actor, pill) && pill.stack == 1,
+                "native the same purchased foundation pill becomes usable after the prerequisite boss");
+        }
+        finally
+        {
+            if (!wasDefeated) DownedBossSystem.DownedBosses.Remove(boss);
+            else DownedBossSystem.DownedBosses.Add(boss);
+            Main.myPlayer = local;
+        }
+    }
+
     private static void AuditTownServiceChat(ModNPC npc, Action<bool, string> check)
     {
         var previousCulture = Language.ActiveCulture;
@@ -155,6 +185,7 @@ public partial class SummonAuditSystem
                         ? "达到凝气境后，商店会上架筑基丹"
                         : "Foundation Pills appear in the shop at Qi Condensation";
                     check(service.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>()))
+                        && service.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>()))
                         && service.Contains(shopHint, StringComparison.Ordinal),
                         $"native apprentice service chat advertises roots and the actual foundation pill stock boundary: {language}");
                 }
