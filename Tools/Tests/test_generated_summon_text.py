@@ -50,10 +50,13 @@ class SummonTextTests(unittest.TestCase):
                     self.assertEqual(bags[f"{boss}Bag"]["DisplayName"], name + bag_suffix)
                     self.assertEqual(monuments["Items"][f"{boss}Monument"]["DisplayName"], name + monument_suffix)
                     self.assertEqual(monuments["Tiles"][f"{boss}MonumentTile"]["MapEntry"], name + monument_suffix)
-        for folder in ("boss-checklist", "refinement"):
-            text = (localization / folder / "zh-Hans.hjson").read_text(encoding="utf-8")
-            self.assertIn("月骨仙君", text)
-            self.assertNotIn("月骸仙人", text)
+        checklist = json.loads((localization / "boss-checklist" / "zh-Hans.hjson").read_text(encoding="utf-8"))
+        core = checklist["Mods"]["XianXia"]["BossChecklistIntegration"]["OldHeavenDaoCore"]["SpawnInfo"]
+        self.assertIn("{$Mods.XianXia.NPCs.MoonboneImmortal.DisplayName}", core)
+        self.assertNotIn("月骸仙人", core)
+        refinement = (localization / "refinement" / "zh-Hans.hjson").read_text(encoding="utf-8")
+        self.assertIn("月骨仙君", refinement)
+        self.assertNotIn("月骸仙人", refinement)
 
     def test_generated_summon_names_and_tooltips_have_one_owner(self):
         names = {path.stem for path in (ROOT / "Content/Items/BossSummons").glob("Summon*.cs")}

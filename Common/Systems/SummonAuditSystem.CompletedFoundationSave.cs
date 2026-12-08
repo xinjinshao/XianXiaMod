@@ -128,6 +128,13 @@ public partial class SummonAuditSystem
 
     private static void WriteFoundationPlayerFiles(Action<bool, string> check, Player original, string path)
     {
+        WriteCultivationPlayerFiles(original, path);
+        check(new FileInfo(path).Length > 0 && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
+            $"native foundation save writes both nonempty character files: {Path.GetFileName(path)}");
+    }
+
+    private static void WriteCultivationPlayerFiles(Player original, string path)
+    {
         var data = new PlayerFileData(path, false)
         {
             Player = original,
@@ -139,8 +146,6 @@ public partial class SummonAuditSystem
         var saveModData = playerIO.GetMethod("SaveData", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!;
         File.WriteAllBytes(path, Player.SavePlayerFile_Vanilla(data));
         TagIO.ToFile((TagCompound)saveModData.Invoke(null, new object[] { original }), companion);
-        check(new FileInfo(path).Length > 0 && new FileInfo(companion).Length > 0,
-            $"native foundation save writes both nonempty character files: {Path.GetFileName(path)}");
     }
 
     private static void AuditLegacyFoundationPlayerFile(Action<bool, string> check, string pairedPath, XianXiaPlayer original)
@@ -345,12 +350,27 @@ public partial class SummonAuditSystem
         var world = ModContent.GetInstance<DownedBossSystem>();
         var worldData = new TagCompound();
         world.SaveWorldData(worldData);
-        Player player = ReloadCultivationAuditPlayer(completed);
+        string directory = Path.Combine(Main.SavePath, "XianXia", "GoldenCoreCharacter");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "GoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
+        WriteCultivationPlayerFiles(completed.Player, path);
+        var file = Player.LoadPlayer(path, false);
+        check(file?.Player != null && file.customDataFail == null && new FileInfo(path).Length > 0
+            && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
+            $"native Golden Core character saves and reloads both files: {Path.GetFileName(path)}");
+        Player player = file.Player;
+        player.whoAmI = completed.Player.whoAmI;
+        player.active = true;
+        player.selectedItem = 0;
+        player.Center = completed.Player.Center;
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
             && state.TribulationSession == 0 && !state.CanRetryTribulation(),
             "native Golden Core reload preserves both earned completions and their spirit capacity");
+        check(completed.Player.inventory.Select(item => (item.type, item.stack, item.prefix))
+            .SequenceEqual(player.inventory.Select(item => (item.type, item.stack, item.prefix))),
+            "native Golden Core file reload preserves actual inventory slots and the remaining crystal quantity");
         try
         {
             Main.player[player.whoAmI] = player;

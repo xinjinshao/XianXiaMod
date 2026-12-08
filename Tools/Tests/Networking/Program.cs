@@ -1793,6 +1793,7 @@ joiningTickPlayer.State.TryInitializeNetwork(initial);sessions.PostUpdatePlayers
 Check(joiningTickPlayer.State.NetworkInitialized&&!joiningTickPlayer.State.NetworkWasActive,"Short-table joining import survives pre-active server tick");
 joiningTickPlayer.active=true;sessions.PostUpdatePlayers();joiningTickPlayer.active=false;sessions.PostUpdatePlayers();
 Check(!joiningTickPlayer.State.NetworkInitialized&&!joiningTickPlayer.State.NetworkWasActive,"Short-table disconnect still clears a previously active session");
+Check(joiningTickPlayer.State.ActiveSessionRetirements == 1, "The networking update retires the initialized trial before resetting a disconnected slot");
 
 // Thunderfall actual shared transaction: three target-relative strikes, capacity and refund boundaries.
 void ThunderSkillFixture(int mode) {SetupSkill("ThunderPatternSwordCase");Game.netMode=mode;Terraria.Collision.Visible=true;Terraria.Collision.Solid=false;}
