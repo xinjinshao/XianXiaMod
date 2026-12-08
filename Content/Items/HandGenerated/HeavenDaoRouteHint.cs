@@ -20,6 +20,15 @@ public class HeavenDaoRouteHint : ModItem
     private static string CurrentRouteText(DownedBossSystem.EndgameRoute route) =>
         Language.GetTextValue("Mods.XianXia.RouteGuide.Current", Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
 
+    internal static string CurrentPreparation(Player player)
+    {
+        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None)
+            return "";
+
+        return (SectLedger.RouteReadiness(player)
+            + SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, player)).TrimStart('\n');
+    }
+
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
     {
@@ -54,6 +63,9 @@ public class HeavenDaoRouteHint : ModItem
             Main.NewText(DescribeRoute(route), 220, 210, 120);
         Main.NewText(Language.GetTextValue("Mods.XianXia.Routes.Warning"), 220, 210, 120);
         Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Materials"), 220, 210, 120);
+        string preparation = CurrentPreparation(player);
+        if (preparation.Length != 0)
+            Main.NewText(preparation, 220, 210, 120);
         return true;
     }
 }

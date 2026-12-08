@@ -1164,6 +1164,8 @@ public partial class SummonAuditSystem
                 "native ledger route readiness reuses the live realm requirement");
             check(RouteHintReadiness() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
                 "native route guide tooltip displays the first unmet requirement");
+            check(HeavenDaoRouteHint.CurrentPreparation(actor).StartsWith(RouteHintReadiness(), StringComparison.Ordinal),
+                "native route guide reading starts with the same live blocker as its tooltip");
             check(RouteMaterialStatus() == Language.GetTextValue("Mods.XianXia.Routes.NeedRealm"),
                 "native route material tooltip displays the current realm requirement");
             state.cultivationStage = CultivationStage.Tribulation;
@@ -1175,6 +1177,11 @@ public partial class SummonAuditSystem
             check(RouteHintReadiness() == ledger.GetLocalization("Guidance.RouteNeedMaterial").Format(name),
                 "native route guide tooltip names the missing material");
             string guideWithoutMaterial = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            string materialSource = ledger.GetLocalization("Guidance.RouteMaterialSource").Format(name,
+                Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()),
+                Lang.GetItemNameValue(ModContent.ItemType<OldHeavenDaoCoreBag>()));
+            check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(materialSource, StringComparison.Ordinal),
+                "native route guide reading names the registered Classic boss and Expert or Master bag for a missing material");
             actor.inventory[58] = new Item(material);
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == guideWithoutMaterial,
                 "native route material in the mouse slot still shows acquisition sources");
@@ -1201,6 +1208,11 @@ public partial class SummonAuditSystem
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
             string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
             string carriedGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
+            string preparation = HeavenDaoRouteHint.CurrentPreparation(actor);
+            check(preparation.StartsWith(ready.TrimStart('\n'), StringComparison.Ordinal)
+                && !preparation.Contains(materialSource, StringComparison.Ordinal) && actor.inventory[0].stack == 1
+                && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                "native route guide reading preserves carried material and skips its acquisition instructions");
             check(guideWithoutMaterial.EndsWith(carriedGuidance.TrimStart('\n'), StringComparison.Ordinal)
                 && guideWithoutMaterial.Length > carriedGuidance.Length
                 && SectLedger.GetNextGuidance(actor).Contains(carriedGuidance)
@@ -1211,6 +1223,9 @@ public partial class SummonAuditSystem
             actor.adjTile[furnaceTile] = false;
             check(SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor) == fullGuidance,
                 "native ledger retains both construction recipes away from an altar with an empty bag");
+            check(HeavenDaoRouteHint.CurrentPreparation(actor).StartsWith(Language.GetTextValue("Mods.XianXia.Routes.NeedAltar"), StringComparison.Ordinal)
+                && HeavenDaoRouteHint.CurrentPreparation(actor).Contains(fullGuidance, StringComparison.Ordinal),
+                "native route guide reading offers both registered construction recipes when the altar and its furnace are absent");
             string altarRecipe = fullGuidance[..fullGuidance.LastIndexOf('\n')];
             var carriedFurnace = new Item(ModContent.ItemType<HeavenFireFurnace>());
             actor.inventory[0] = carriedFurnace;
@@ -1231,13 +1246,17 @@ public partial class SummonAuditSystem
                 && SectLedger.GetNextGuidance(actor).Contains(placement)
                 && actor.inventory[0] == carriedAltar && carriedAltar.stack == 1 && state.CaptureSnapshot() == routeSnapshot,
                 "native ledger explains how to place a carried altar without spending it or changing progression");
+            check(HeavenDaoRouteHint.CurrentPreparation(actor).Contains(placement, StringComparison.Ordinal)
+                && !HeavenDaoRouteHint.CurrentPreparation(actor).Contains(fullGuidance, StringComparison.Ordinal),
+                "native route guide reading gives placement guidance instead of construction recipes when an altar is carried");
             foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
                 DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
             {
                 unselected["chosenRoute"] = (int)route;
                 world.LoadWorldData(unselected);
                 string routeName = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
-                check(SectLedger.RouteReadiness(actor).Length == 0 && RouteHintReadiness().Length == 0,
+                check(SectLedger.RouteReadiness(actor).Length == 0 && RouteHintReadiness().Length == 0
+                    && HeavenDaoRouteHint.CurrentPreparation(actor).Length == 0,
                     "native guides suppress readiness once the world route is chosen");
                 check(RouteHintTooltip("CurrentRoute") == Language.GetTextValue("Mods.XianXia.RouteGuide.Current", routeName),
                     "native route guide tooltip reads the chosen route from the current world");
