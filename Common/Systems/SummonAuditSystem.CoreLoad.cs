@@ -159,6 +159,35 @@ public partial class SummonAuditSystem
                 check(npcPackets.Length > 0 && shotPackets.Length > 0, FormattableString.Invariant(
                     $"native core load: peers={peers}; route={route}; ticks={ticks}; peakNpcs={peakNpcs}; peakShots={peakShots}; npcPackets={npcPackets.Length}; npcBytes={npcPackets.Sum(packet => packet.Length)}; projectilePackets={shotPackets.Length}; projectileBytes={shotPackets.Sum(packet => packet.Length)}; medianUs={medianUs:F3}; p95Us={p95Us:F3}"));
                 ClearFixture();
+
+                int archiveSlot = NPC.NewNPC(new EntitySource_Misc("XianXiaArchiveWarningHandoff"), (int)center.X, (int)center.Y,
+                    ModContent.NPCType<OldHeavenDaoCore>());
+                check(archiveSlot >= 0 && archiveSlot < Main.maxNPCs, "native archive handoff fixture allocates the boss");
+                NPC archiveNpc = Main.npc[archiveSlot];
+                archiveNpc.Center = center;
+                archiveNpc.target = 0;
+                archiveNpc.life = archiveNpc.lifeMax / 4;
+                Main.player[0].dead = false;
+                var archive = (OldHeavenDaoCore)archiveNpc.ModNPC;
+                for (int frame = 0; frame < OldHeavenDaoCore.ArchiveWarningTicks - 1; frame++)
+                    archive.AI();
+                Main.player[0] = new Player { whoAmI = 0, active = true, Center = Main.player[0].Center + new Vector2(0, 32) };
+                archive.AI();
+                int OwnedLocks() => Main.npc.Count(npc => npc.active && !oldNpcs.Contains(npc)
+                    && npc.ModNPC is Content.NPCs.Enemies.CoreArchiveLockNPC);
+                bool HasCompression() => Main.projectile.Any(shot => shot.active && !oldShots.Contains(shot) && shot.type == compression);
+                check(!archive.ArchiveShieldActive && OwnedLocks() == 0 && !HasCompression(),
+                    "native last-frame archive handoff cancels the first warning without creating locks or compression");
+                for (int frame = 0; frame < OldHeavenDaoCore.ArchiveRecoveryTicks + OldHeavenDaoCore.ArchiveWarningTicks - 1; frame++)
+                {
+                    archive.AI();
+                    check(!archive.ArchiveShieldActive && OwnedLocks() == 0 && !HasCompression(),
+                        "native archive replacement remains harmless through recovery and the fresh warning");
+                }
+                archive.AI();
+                check(archive.ArchiveShieldActive && OwnedLocks() == 4 && HasCompression(),
+                    "native archive shield starts only after the replacement target receives the complete warning");
+                ClearFixture();
             }
         }
         finally

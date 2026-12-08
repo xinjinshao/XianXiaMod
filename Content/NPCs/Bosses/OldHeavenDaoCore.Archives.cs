@@ -24,7 +24,7 @@ public partial class OldHeavenDaoCore
     private readonly CoreArchiveLockNPC[] archiveEntities = new CoreArchiveLockNPC[4];
     private Player archivePlayer;
     private int archiveTarget = -1;
-    private bool archiveFrame, archiveAnnounced;
+    private bool archiveFrame, archiveAnnounced, retryArchiveWarning;
     internal long ArchiveSession {
         get {
             if (archiveSession == 0 && Main.netMode != NetmodeID.MultiplayerClient)
@@ -52,9 +52,11 @@ public partial class OldHeavenDaoCore
             if (Main.netMode == NetmodeID.Server) NetMessage.SendData(MessageID.SyncNPC, number: archive.NPC.whoAmI);
         }
     }
-    private void FinishArchives()
+    private void FinishArchives(bool retryWarning = false)
     {
         RemoveArchiveEntities(); archiveState = 3; archiveTimer = ArchiveRecoveryTicks; archivePlayer = null;
+        retryArchiveWarning = retryWarning;
+        archiveAnnounced = false;
         NPC.dontTakeDamage = NPC.immortal = false; NPC.velocity = Vector2.Zero;
         NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0; NPC.netUpdate = true;
         moduleTarget = -1; modulePlayer = null;
@@ -62,6 +64,7 @@ public partial class OldHeavenDaoCore
     private void AbandonArchives()
     {
         RemoveArchiveEntities(); archiveState = 3; archiveTimer = 0; archivePlayer = null;
+        retryArchiveWarning = archiveAnnounced = false;
         NPC.dontTakeDamage = NPC.immortal = false;
     }
     private void AnnounceArchives()
@@ -75,6 +78,7 @@ public partial class OldHeavenDaoCore
         archiveFrame = false;
         if (Main.netMode == NetmodeID.MultiplayerClient) {
             if (archiveState == 1) AnnounceArchives();
+            else archiveAnnounced = false;
             NPC.dontTakeDamage = NPC.immortal = archiveState == 2;
             archiveFrame = archiveState == 1 || (archiveState == 3 && archiveTimer > 0);
             if (archiveFrame) NPC.velocity = Vector2.Zero;
@@ -87,7 +91,7 @@ public partial class OldHeavenDaoCore
         if (archiveState == 1) {
             AnnounceArchives();
             archiveFrame = true; NPC.velocity = Vector2.Zero; NPC.dontTakeDamage = NPC.immortal = false;
-            if (NPC.target != archiveTarget || !ReferenceEquals(target, archivePlayer)) { FinishArchives(); return true; }
+            if (NPC.target != archiveTarget || !ReferenceEquals(target, archivePlayer)) { FinishArchives(retryWarning: true); return true; }
             if (--archiveTimer > 0) { if (archiveTimer % 15 == 0) NPC.netUpdate = true; return true; }
             if (!CreateArchives()) { FinishArchives(); return true; }
             archiveState = 2; archiveTimer = ArchiveShieldTicks;
@@ -112,7 +116,15 @@ public partial class OldHeavenDaoCore
         }
         if (archiveState == 3 && archiveTimer > 0) {
             archiveFrame = true; NPC.velocity = Vector2.Zero; NPC.dontTakeDamage = NPC.immortal = false;
-            if (--archiveTimer == 0) NPC.netUpdate = true;
+            if (--archiveTimer == 0)
+            {
+                if (retryArchiveWarning)
+                {
+                    archiveState = 0;
+                    retryArchiveWarning = false;
+                }
+                NPC.netUpdate = true;
+            }
             return true;
         }
         return false;
