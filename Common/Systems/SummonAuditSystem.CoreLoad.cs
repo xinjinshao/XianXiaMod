@@ -221,6 +221,7 @@ public partial class SummonAuditSystem
                     "native orphaned compression cannot deal damage before its next update");
                 for (int frame = 0; frame < 8 && activeCompression.active; frame++)
                     activeCompression.Update(activeCompression.whoAmI);
+                AuditArchiveCompressionRemoval(check, sockets, activeCompression);
                 check(!activeCompression.active && NPC.killCount.SequenceEqual(killsBeforeRetreat)
                     && Main.item.Where(item => item.active).ToHashSet().SetEquals(itemsBeforeRetreat),
                     "native compression fades and archive cleanup grants neither loot nor kill credit");
@@ -237,6 +238,45 @@ public partial class SummonAuditSystem
             clients.CopyTo(Netplay.Clients, 0);
             for (int i = 0; i < broadcasts.Length; i++) NetMessage.buffer[i].broadcast = broadcasts[i];
             (Main.netMode, Main.myPlayer, Main.rand) = (mode, local, random);
+        }
+    }
+
+    private static void AuditArchiveCompressionRemoval(Action<bool, string> check, AuditOutputSocket[] sockets, Projectile compression)
+    {
+        int slot = compression.whoAmI;
+        int mode = Main.netMode, local = Main.myPlayer;
+        var connection = Netplay.Connection;
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            for (int peer = 0; peer < sockets.Length; peer++)
+            {
+                byte[][] removals = sockets[peer].Sent.Where(packet => packet.Length >= 6 && packet[2] == MessageID.KillProjectile
+                    && BitConverter.ToInt16(packet, 3) == compression.identity && packet[5] == compression.owner).ToArray();
+                check(removals.Length == 1, $"native archive cleanup sends one compression removal to observer {peer}");
+                Main.myPlayer = peer;
+                Netplay.Connection = new RemoteServer();
+                var replica = new Projectile { active = true, whoAmI = slot, identity = compression.identity, owner = compression.owner };
+                Main.projectile[slot] = replica;
+                for (int replay = 0; replay < 2; replay++)
+                {
+                    foreach (byte[] packet in removals)
+                    {
+                        byte[] payload = packet[2..];
+                        using var reader = new BinaryReader(new MemoryStream(payload));
+                        var buffer = new MessageBuffer { whoAmI = Main.maxPlayers + 1, readBuffer = payload, reader = reader };
+                        buffer.GetData(0, payload.Length, out int kind);
+                        check(kind == MessageID.KillProjectile, "official projectile decoder accepts the compression removal");
+                    }
+                    check(!replica.active, $"official observer {peer} clears compression after removal packet replay {replay}");
+                }
+            }
+        }
+        finally
+        {
+            Main.projectile[slot] = compression;
+            Netplay.Connection = connection;
+            (Main.netMode, Main.myPlayer) = (mode, local);
         }
     }
 
