@@ -483,12 +483,18 @@ public partial class SummonAuditSystem
             Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             Projectile caught = CastIntoPond();
-            int elapsedFrames = 0, bites = 0, casts = 1;
+            int elapsedFrames = 0, bites = 0, casts = 1, dryRecasts = 0;
             bool biting = false;
-            while (elapsedFrames < fishingFrameLimit && !(biting && RolledCrate(caught)))
+            while (elapsedFrames < fishingFrameLimit && !(caught.active && caught.wet && biting && RolledCrate(caught)))
             {
-                if (!caught.active)
+                if (!caught.active || !caught.wet)
                 {
+                    // A live bobber can leave the fixture pond and never roll another catch.
+                    if (caught.active)
+                    {
+                        caught.active = false;
+                        dryRecasts++;
+                    }
                     caught = CastIntoPond();
                     biting = false;
                     casts++;
@@ -501,7 +507,7 @@ public partial class SummonAuditSystem
                 biting = nowBiting;
             }
             check(caught.active && caught.wet && biting && RolledCrate(caught),
-                $"native cast bobber hooks {crate.Name} on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; active={caught.active}; wet={caught.wet}");
+                $"native cast bobber hooks {crate.Name} on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
             string BobberState() =>
                 $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
             string beforeInput = BobberState();

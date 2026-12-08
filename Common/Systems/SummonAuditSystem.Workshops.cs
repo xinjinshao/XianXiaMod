@@ -11,15 +11,14 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem {
     private static void AuditFurnaceWorkshops(Action<bool,string> check) {
         var area = new Rectangle(Main.maxTilesX / 2,100,FurnaceWorkshopSystem.Width,FurnaceWorkshopSystem.Height);
-        var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 3; x < area.Right + 3; x++) for (int y = area.Top - 3; y < area.Bottom + 3; y++) {
-            var t = Main.tile[x,y]; saved.Add((x,y,t.HasTile,t.TileType,t.TileFrameX,t.TileFrameY,t.Slope,t.IsHalfBlock));
+            saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
         var rooms = ModContent.GetInstance<FurnaceWorkshopSystem>(); var original = new TagCompound(); rooms.SaveWorldData(original);
         int mode = Main.netMode; var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
         try {
-            check(saved.TrueForAll(c => Main.tile[c.X,c.Y].LiquidAmount == 0 && Main.tile[c.X,c.Y].WallType == 0 && !Main.tile[c.X,c.Y].HasActuator && !Main.tile[c.X,c.Y].RedWire && !Main.tile[c.X,c.Y].BlueWire && !Main.tile[c.X,c.Y].GreenWire && !Main.tile[c.X,c.Y].YellowWire),"native workshop fixture is dry unwired sky");
-            foreach (var c in saved) { var t = Main.tile[c.X,c.Y]; t.HasTile = false; }
+            foreach (var cell in saved) Main.tile[cell.X, cell.Y].ClearEverything();
             config.EnableWorldGeneration = false; check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()),"native disabled generation never builds workshops"); config.EnableWorldGeneration = true;
             Main.netMode = NetmodeID.MultiplayerClient; check(!FurnaceWorkshopSystem.TryBuild(area,new StructureMap()),"native client cannot build workshop"); Main.netMode = NetmodeID.Server;
             var blocked = new StructureMap(); blocked.AddProtectedStructure(area,2); check(!FurnaceWorkshopSystem.TryBuild(area,blocked),"native workshop preserves reserved structures");
@@ -76,8 +75,11 @@ public partial class SummonAuditSystem {
             rooms.LoadWorldData(invalid); check(rooms.Workshops.Count == 3 && rooms.Workshops[0] == area && rooms.Workshops[1].X == area.X + 100 && rooms.Workshops[2].X == area.X + 200,"native workshop load rejects overlap duplicates bad bounds and excess records");
             Tile removed = Main.tile[area.X + 8,area.Bottom - 6]; removed.HasTile = false; rooms.LoadWorldData(tag); check(!removed.HasTile,"native workshop load never repairs removed station tiles");
         } finally {
-            foreach(var c in saved) { Tile t = Main.tile[c.X,c.Y]; t.HasTile = c.Has; t.TileType = c.Type; t.TileFrameX = c.FX; t.TileFrameY = c.FY; t.Slope = c.Slope; t.IsHalfBlock = c.Half; }
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             rooms.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
         }
+        check(saved.TrueForAll(cell => cell.Tile.Matches(Main.tile[cell.X, cell.Y])),
+            "native workshop fixture restores the original tiles, walls, liquid and wiring");
     }
 }

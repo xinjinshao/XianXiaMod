@@ -16,19 +16,14 @@ public partial class SummonAuditSystem
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 500,120,51,13);
         int floor = area.Bottom - 3, cloud = ModContent.TileType<ThunderCloudTile>();
-        var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
-        bool dry = true;
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
-            Tile tile = Main.tile[x,y];
-            dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
-                && !tile.RedWire && !tile.BlueWire && !tile.GreenWire && !tile.YellowWire;
-            saved.Add((x,y,tile.HasTile,tile.TileType,tile.TileFrameX,tile.TileFrameY,tile.Slope,tile.IsHalfBlock));
+            saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
-        check(dry,"native thunder shrine fixture dry unwired sky context");
         var system = ModContent.GetInstance<ThunderCloudShrineSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
         int mode = Main.netMode; var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
         void Reset(int clouds = 20) {
-            foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = false; tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; }
+            foreach (var cell in saved) Main.tile[cell.X, cell.Y].ClearEverything();
             for (int dx = 0; dx < clouds; dx++) { Tile tile = Main.tile[area.X + dx,area.Bottom - 1]; tile.HasTile = true; tile.TileType = (ushort)cloud; }
         }
         try {
@@ -91,9 +86,11 @@ public partial class SummonAuditSystem
             system.LoadWorldData(tag);
             check(system.Shrines.Count == 1 && system.Shrines[0] == area,"native shrine load rejects overlapping duplicate and invalid bounds");
         } finally {
-            foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
-                tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
         }
+        check(saved.TrueForAll(cell => cell.Tile.Matches(Main.tile[cell.X, cell.Y])),
+            "native thunder shrine fixture restores the original tiles, walls, liquid and wiring");
     }
 }

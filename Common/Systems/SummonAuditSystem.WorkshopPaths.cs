@@ -10,12 +10,19 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem {
     private static void AuditWorkshopPaths(Action<bool,string> check) {
         var room = new Rectangle(Main.maxTilesX / 2,60,FurnaceWorkshopSystem.Width,FurnaceWorkshopSystem.Height); int floor = room.Bottom - 4;
-        var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
-        for (int x = room.Left - 44; x < room.Right + 44; x++) for (int y = room.Top - 12; y < room.Bottom + 12; y++) { Tile t = Main.tile[x,y]; saved.Add((x,y,t.HasTile,t.TileType,t.TileFrameX,t.TileFrameY,t.Slope,t.IsHalfBlock)); }
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
+        for (int x = room.Left - 44; x < room.Right + 44; x++)
+        for (int y = room.Top - 12; y < room.Bottom + 12; y++)
+            saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         var paths = ModContent.GetInstance<FurnaceWorkshopPathSystem>(); var original = new TagCompound(); paths.SaveWorldData(original); int mode = Main.netMode; var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
         try {
-            check(saved.TrueForAll(c => Main.tile[c.X,c.Y].LiquidAmount == 0 && Main.tile[c.X,c.Y].WallType == 0 && !Main.tile[c.X,c.Y].HasActuator && !Main.tile[c.X,c.Y].RedWire && !Main.tile[c.X,c.Y].BlueWire && !Main.tile[c.X,c.Y].GreenWire && !Main.tile[c.X,c.Y].YellowWire),"native workshop path fixture has dry unoccupied sky fields");
-            foreach(var c in saved) { Tile t = Main.tile[c.X,c.Y]; t.HasTile = true; t.TileType = TileID.Stone; t.IsHalfBlock = false; t.Slope = SlopeType.Solid; }
+            foreach (var cell in saved)
+            {
+                Tile tile = Main.tile[cell.X, cell.Y];
+                tile.ClearEverything();
+                tile.HasTile = true;
+                tile.TileType = TileID.Stone;
+            }
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true; var map = new StructureMap(); check(FurnaceWorkshopSystem.TryBuild(room,map,registerProtection:false),"native workshop path fixture builds actual room");
             check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path refuses solid terrain without a real cave");
             for(int x = room.Right + 5; x < room.Right + 10; x++)for(int y = floor - 4; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
@@ -45,6 +52,16 @@ public partial class SummonAuditSystem {
             check(FurnaceWorkshopSystem.StationsIntact(room)&&!map.CanPlace(path,2),"native path preserves workstations and reserves itself");
             paths.Paths.Clear();paths.Paths.Add(path);var tag=new TagCompound();paths.SaveWorldData(tag);paths.ClearWorld();paths.LoadWorldData(tag);check(paths.Paths.Count==1&&paths.Paths[0]==path,"native workshop path saves and loads its bounds");
             Tile removed=Main.tile[path.X,path.Bottom-1];removed.HasTile=false;paths.LoadWorldData(tag);check(!removed.HasTile,"native path load never repairs removed floor");
-        } finally {foreach(var c in saved){Tile t=Main.tile[c.X,c.Y];t.HasTile=c.Has;t.TileType=c.Type;t.TileFrameX=c.FX;t.TileFrameY=c.FY;t.Slope=c.Slope;t.IsHalfBlock=c.Half;}paths.LoadWorldData(original);Main.netMode=mode;config.EnableWorldGeneration=enabled;}
+        }
+        finally
+        {
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
+            paths.LoadWorldData(original);
+            Main.netMode = mode;
+            config.EnableWorldGeneration = enabled;
+        }
+        check(saved.TrueForAll(cell => cell.Tile.Matches(Main.tile[cell.X, cell.Y])),
+            "native workshop path fixture restores the original tiles, walls, liquid and wiring");
     }
 }
