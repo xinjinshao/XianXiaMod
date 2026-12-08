@@ -180,7 +180,8 @@ public partial class SummonAuditSystem
             second.Center = actor.Center;
             second.SetTalkNPC(slot);
             second.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Tribulation;
-            check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready", Preview(), rewardReputation), StringComparison.Ordinal),
+            string readyHint = Language.GetTextValue(quest + "Ready", Preview(), rewardReputation);
+            check(SectLedger.GetNextGuidance(actor).Contains(readyHint, StringComparison.Ordinal),
                 "native ledger changes from a blocker to ready guidance once the final boss requirement is met");
             owner.Sent.Clear();
             bystander.Sent.Clear();
@@ -218,8 +219,28 @@ public partial class SummonAuditSystem
             check(DownedBossSystem.SectReputation == eligibleReputation + rewardReputation
                 && Main.item.Take(Main.maxItems).Where(item => item.active).SequenceEqual(rewards),
                 "native competing commission request never duplicates rewards or reputation");
-            check(!SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue(quest + "Ready"), StringComparison.Ordinal),
+            check(!SectLedger.GetNextGuidance(actor).Contains(readyHint, StringComparison.Ordinal)
+                && FollowupCommissions.LedgerGuidance(actor).Length == 0,
                 "native ledger stops offering a commission once its world claim is recorded");
+            const string otherPrior = "wandering_artificer_furnace";
+            const string otherBoss = "formless_sword_soul";
+            bool addedPrior = DownedBossSystem.ClaimedCommissions.Add(otherPrior);
+            bool addedBoss = DownedBossSystem.DownedBosses.Add(otherBoss);
+            try
+            {
+                string otherRewards = $"{Lang.GetItemNameValue(ModContent.ItemType<ArtifactQuenchingCrystal>())} ×2, "
+                    + $"{Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.ArtifactBlankShard>())} ×6";
+                string next = Language.GetTextValue("Mods.XianXia.FollowupCommissions.WanderingArtificer.Ready", otherRewards, 16);
+                string ledger = SectLedger.GetNextGuidance(actor);
+                check(ledger.Contains(next, StringComparison.Ordinal) && !ledger.Contains(readyHint, StringComparison.Ordinal)
+                    && DownedBossSystem.SectReputation == eligibleReputation + rewardReputation,
+                    "native ledger advances to another ready follow-up without retaining the previous offer or changing reputation");
+            }
+            finally
+            {
+                if (addedPrior) DownedBossSystem.ClaimedCommissions.Remove(otherPrior);
+                if (addedBoss) DownedBossSystem.DownedBosses.Remove(otherBoss);
+            }
 
             var claimedWorld = new TagCompound();
             world.SaveWorldData(claimedWorld);
