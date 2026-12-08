@@ -158,11 +158,17 @@ public partial class SummonAuditSystem
                 == reserve + immortalStones.Concat(coreStones).Sum(item => item.stack),
                 "native rematch inventory retains all boss-earned spirit stones through the final breakthrough");
             int repeatSlot = CraftMoonboneSummon(check, player, coreSummon.Type, 40);
-            var beforeSecondCore = Main.item.Where(item => item.active).ToHashSet();
+            // The rematch runs without the world ticks that normally clear old loot and reservations.
+            for (int itemSlot = 0; itemSlot < Main.item.Length; itemSlot++)
+                Main.item[itemSlot] = new Item { whoAmI = itemSlot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            check(player.inventory.Take(58).Where(item => item.type == routeMaterial).Sum(item => item.stack) == 1
+                && !Main.item.Any(item => item.active && item.type == routeMaterial),
+                "native Core rematch starts with the first route reward in inventory and no route reward in the world fixture");
             Defeat(coreSummon, repeatSlot, core);
-            var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
+            var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial).ToArray();
             check(secondDrop.Length == 1 && secondDrop[0].stack == 1,
-                "native second Core defeat grants a separate route material for accessory crafting");
+                $"native second Core defeat grants a separate route material for accessory crafting; stacks={string.Join(",", secondDrop.Select(item => item.stack))}");
             AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()), carriedRouteIngredients);
         }
         finally
