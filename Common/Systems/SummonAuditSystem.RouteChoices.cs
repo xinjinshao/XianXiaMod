@@ -140,6 +140,30 @@ public partial class SummonAuditSystem
                     EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
                     check(requester.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
                         "native recovery allows immediate route confirmation");
+                    int winnerRefusals = outputs[0].Sent.Count(IsRejection);
+                    EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
+                    check(outputs[0].Sent.Count(IsRejection) == winnerRefusals,
+                        "native replay of the winning correlated confirmation remains silent");
+                    Player competitor = Main.player[1];
+                    competitor.inventory[0] = new Item(material);
+                    var competitorTransactions = competitor.GetModPlayer<InscriptionPlayer>();
+                    competitorTransactions.Initialize();
+                    check(competitorTransactions.BeginTransaction(), "native competing route participant is already cooling down");
+                    EndgameRouteTransactions.Handle(competitor, 0, material, 2, requestId + 1);
+                    EndgameRouteTransactions.Handle(competitor, 0, material, 3, requestId + 2);
+                    var conflicts = outputs[1].Sent.Where(IsRejection).ToArray();
+                    check(conflicts.Length == 1 && outputs[0].Sent.Count(IsRejection) == winnerRefusals,
+                        "native permanent route conflict is bounded and reaches only the losing participant");
+                    if (conflicts.Length == 1)
+                    {
+                        using var conflict = new BinaryReader(new MemoryStream(conflicts[0][(offset + 1)..]));
+                        check(conflict.ReadUInt32() == requestId + 1
+                            && NetworkText.Deserialize(conflict).ToString() == Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"),
+                            "native conflict reports the permanent lock even while the loser is cooling down");
+                    }
+                    check(competitor.inventory[0].stack == 1 && competitorTransactions.TransactionCooldown == 60
+                        && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+                        "native permanent lock preserves losing material, equipment cooldown, and winning route");
                 }
             }
         } finally {

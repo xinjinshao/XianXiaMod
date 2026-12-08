@@ -1000,6 +1000,28 @@ Game.player[1]=new Terraria.Player {whoAmI=1,active=true,selectedItem=0};
 Game.player[1].State.NetworkInitialized=true;Game.player[1].State.cultivationStage=CultivationStage.Tribulation;
 Game.player[1].inventory[0]=new Terraria.Item {type=200,stack=1};ChooseRoute(2,sender:1);
 Check(DownedBossSystem.ChosenRoute==DownedBossSystem.EndgameRoute.RebuildHeaven && Game.player[1].inventory[0].stack==1,"Two players racing to choose different routes resolve to the first server commit without consuming the loser's item.");
+var competitor = Game.player[1];
+var competitorTransactions = competitor.GetModPlayer<InscriptionPlayer>();
+void ConflictingRoute(uint id) => Packet(1, writer =>
+{
+    writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)2); writer.Write(id);
+});
+int beforeConflict = ModPacket.Sent.Count;
+ConflictingRoute(58);
+competitor.dead = true;
+for (int tick = 0; tick < 59; tick++) competitorTransactions.UpdateDead();
+ConflictingRoute(59);
+var conflictReply = ModPacket.Sent.Skip(beforeConflict).Single();
+using (var reader = new BinaryReader(new MemoryStream(conflictReply.Data)))
+    Check(conflictReply.Recipient == 1 && reader.ReadByte() == 15 && reader.ReadUInt32() == 58
+        && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Routes.AlreadyChosen"
+        && competitor.inventory[0].stack == 1 && competitorTransactions.TransactionCooldown == 1,
+        "A competing panel gets permanent world-lock feedback during the shared cooldown.");
+competitorTransactions.UpdateDead();
+ConflictingRoute(60);
+Check(ModPacket.Sent.Count == beforeConflict + 2 && competitorTransactions.TransactionCooldown == 0
+    && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+    "World-lock feedback can reopen after sixty ticks even during death without starting a transaction.");
 SetupRoute();Game.player[0].State.cultivationStage=(CultivationStage)9;ChooseRoute();
 Check(DownedBossSystem.ChosenRoute==DownedBossSystem.EndgameRoute.None,"Out-of-range realm cannot choose an ending.");
 void SetupDao(byte route=1,string name="CloudpiercerFlyingSword") {

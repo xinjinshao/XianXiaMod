@@ -13,6 +13,7 @@ public static class EndgameRouteTransactions
 {
     private const string CooldownFailure = "Mods.XianXia.Routes.TransactionCoolingDown";
     private const string UnavailablePlayer = "Mods.XianXia.Routes.PlayerUnavailable";
+    private const string AlreadyChosen = "Mods.XianXia.Routes.AlreadyChosen";
 
     private static bool CanAct(Player player) => player.active && !player.dead && !player.noItems && !player.CCed;
 
@@ -41,7 +42,7 @@ public static class EndgameRouteTransactions
     public static string RequirementFailure(Player player)
     {
         const string prefix = "Mods.XianXia.Routes.";
-        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return prefix + "AlreadyChosen";
+        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return AlreadyChosen;
         if (!DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")) return prefix + "NeedCore";
         var stage = player.GetModPlayer<XianXiaPlayer>().cultivationStage;
         if (stage < CultivationStage.Tribulation || stage > CultivationStage.DaoSevering) return prefix + "NeedRealm";
@@ -74,17 +75,21 @@ public static class EndgameRouteTransactions
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || route < 1 || route > 3) return;
         var transactions = player.GetModPlayer<InscriptionPlayer>();
+        if (requestId != 0 && DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None)
+        {
+            if (requestId != transactions.LastAcceptedRouteRequest && transactions.TryReportRouteLocked())
+                Reject(player.whoAmI, requestId, AlreadyChosen);
+            return;
+        }
         if (!CanAct(player))
         {
-            if (requestId != 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
-                && transactions.TryReportRouteUnavailable())
+            if (requestId != 0 && transactions.TryReportRouteUnavailable())
                 Reject(player.whoAmI, requestId, UnavailablePlayer);
             return;
         }
         if (!transactions.BeginTransaction())
         {
-            if (requestId != 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
-                && transactions.TryReportRouteCooldown())
+            if (requestId != 0 && transactions.TryReportRouteCooldown())
                 Reject(player.whoAmI, requestId, CooldownFailure);
             return;
         }
@@ -96,12 +101,13 @@ public static class EndgameRouteTransactions
         }
         string result = RequirementFailure(player);
         if (result.Length == 0 && DownedBossSystem.TryChooseRoute((DownedBossSystem.EndgameRoute)route)) {
+            transactions.LastAcceptedRouteRequest = requestId;
             item.stack--; if (item.stack == 0) item.TurnToAir();
             if (Main.netMode == NetmodeID.Server) AuthoritativeInventorySync.Send(player, slot);
             BroadcastChoice((DownedBossSystem.EndgameRoute)route);
             return;
         }
-        if (result.Length == 0) result = "Mods.XianXia.Routes.AlreadyChosen";
+        if (result.Length == 0) result = AlreadyChosen;
         Reject(player.whoAmI, requestId, result);
     }
 
