@@ -81,6 +81,19 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
     "Checklist collectible matches both the direct boss drop and its expert bag loot");
   }
   string summonSource=File.ReadAllText(Path.Combine(repo,"Content/Items/BossSummons",entry.Summon+".cs"));Check(summonSource.Contains("NPCType<"+entry.Boss+">()")||summonSource.Contains("Bosses."+entry.Boss+">()"),"Registered source item targets correct native NPC");
+  if (entry.Boss is not ("MoonboneImmortal" or "OldHeavenDaoCore"))
+  {
+   var ingredients = Regex.Matches(summonSource, @"\.AddIngredient<(?:[\w:.]+\.)?(\w+)>\((\d*)\)");
+   bool workBench = summonSource.Contains(".AddTile(TileID.WorkBenches)");
+   Check(ingredients.Count == 2 && (workBench || summonSource.Contains(".AddTile(TileID.DemonAltar)")),
+    "Summon has the expected ingredient list and station");
+   var costs = ingredients.Select(match =>
+    $"{(match.Groups[2].Length == 0 ? "1" : match.Groups[2].Value)} [i:XianXia/{match.Groups[1].Value}]");
+   string recipeHint = lang == "zh-Hans"
+    ? $"在{(workBench ? "工作台" : "恶魔祭坛或猩红祭坛")}用{string.Join("和", costs)}制作召唤物。"
+    : $"Craft the summon at {(workBench ? "a Work Bench" : "a Demon or Crimson Altar")} with {string.Join(" and ", costs)}.";
+   Check(text.Value.Contains(recipeHint), $"Crafting instructions match {entry.Summon} in {lang}");
+  }
   if (entry.Boss != "SpiritVeinWyrm")
   {
    var requirement = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?""([a-z_]+)""\)");

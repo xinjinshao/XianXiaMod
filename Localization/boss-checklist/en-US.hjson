@@ -3,34 +3,34 @@
     "XianXia": {
       "BossChecklistIntegration": {
         "SpiritVeinWyrm": {
-          "SpawnInfo": "Use [i:XianXia/SpiritVeinIncense] at any time or location. No realm requirement. Gather incense materials from enemies or [i:XianXia/SpiritVeinFishingCrate] in the Shallow Spirit Veins. In a world without natural veins, craft and place [i:XianXia/SpiritVeinBiomeBlock] to create one. The wyrm drops [i:XianXia/LowGradeSpiritCore] in Classic, or awards it in [i:XianXia/SpiritVeinWyrmBag] in Expert and Master. The core is an optional Foundation Pill ingredient."
+          "SpawnInfo": "Use [i:XianXia/SpiritVeinIncense] at any time or location. No realm requirement. Gather incense materials from enemies or [i:XianXia/SpiritVeinFishingCrate] in the Shallow Spirit Veins. In a world without natural veins, craft and place [i:XianXia/SpiritVeinBiomeBlock] to create one. The wyrm drops [i:XianXia/LowGradeSpiritCore] in Classic, or awards it in [i:XianXia/SpiritVeinWyrmBag] in Expert and Master. The core is an optional Foundation Pill ingredient. Craft the summon at a Work Bench with 8 [i:XianXia/LowGradeSpiritStone] and 6 [i:XianXia/SpiritGel]."
         },
         "GardenWarden": {
-          "SpawnInfo": "Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed. Craft the summon at a Work Bench with 1 [i:XianXia/GardenBrokenKey] and 10 [i:XianXia/LowGradeSpiritStone]."
         },
         "BlackFurnaceIronGolem": {
-          "SpawnInfo": "Use [i:XianXia/SummonOldFurnaceEmber] in the Sunken Furnace Vein. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/FurnaceBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonOldFurnaceEmber] in the Sunken Furnace Vein. Requires Qi Awakening and Spirit Vein Wyrm defeated. Build an artificial biome with [i:XianXia/FurnaceBiomeBlock] if needed. Craft the summon at a Work Bench with 1 [i:XianXia/OldFurnaceEmber] and 13 [i:XianXia/LowGradeSpiritStone]."
         },
         "TribulationCloudAvatar": {
-          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJade] in Thunder Marsh Clouds. Requires Qi Condensation and Garden Warden defeated; Hardmode is not required. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJade] in Thunder Marsh Clouds. Requires Qi Condensation and Garden Warden defeated; Hardmode is not required. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed. Craft the summon at a Work Bench with 1 [i:XianXia/ThunderCallingJade] and 16 [i:XianXia/LowGradeSpiritStone]."
         },
         "ThunderMarshJiao": {
-          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJadeThunderMarshJiao] in Thunder Marsh Clouds. Requires Foundation, Hardmode and Tribulation Cloud Avatar defeated. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonThunderCallingJadeThunderMarshJiao] in Thunder Marsh Clouds. Requires Foundation, Hardmode and Tribulation Cloud Avatar defeated. Build an artificial biome with [i:XianXia/ThunderBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/ThunderCallingJade] and 19 [i:XianXia/LowGradeSpiritStone]."
         },
         "AbyssalStarWomb": {
-          "SpawnInfo": "At night, use [i:XianXia/SummonStarAbyssMembrane] in the Star Abyss Rift. Requires Foundation, Hardmode and Black Furnace Iron Golem defeated. Build an artificial biome with [i:XianXia/StarAbyssBiomeBlock] if needed."
+          "SpawnInfo": "At night, use [i:XianXia/SummonStarAbyssMembrane] in the Star Abyss Rift. Requires Foundation, Hardmode and Black Furnace Iron Golem defeated. Build an artificial biome with [i:XianXia/StarAbyssBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/StarAbyssMembrane] and 22 [i:XianXia/LowGradeSpiritStone]."
         },
         "FormlessSwordSoul": {
-          "SpawnInfo": "Use [i:XianXia/SummonSectTrialToken] in Ten Thousand Sects Ruins. Requires Golden Core, Hardmode, Plantera and Thunder Marsh Jiao defeated. Build an artificial biome with [i:XianXia/SectRuinBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonSectTrialToken] in Ten Thousand Sects Ruins. Requires Golden Core, Hardmode, Plantera and Thunder Marsh Jiao defeated. Build an artificial biome with [i:XianXia/SectRuinBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/SectTrialToken] and 25 [i:XianXia/LowGradeSpiritStone]."
         },
         "GreenwoodMedicineKingEcho": {
-          "SpawnInfo": "Use [i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho] in the Greenwood Herb Garden. Requires Golden Core, Hardmode, Plantera and Garden Warden defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonSectTrialTokenGreenwoodMedicineKingEcho] in the Greenwood Herb Garden. Requires Golden Core, Hardmode, Plantera and Garden Warden defeated. Build an artificial biome with [i:XianXia/GreenwoodBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/SectTrialToken] and 28 [i:XianXia/LowGradeSpiritStone]."
         },
         "HeavenTabletGuardian": {
-          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbing] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Formless Sword Soul defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbing] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Formless Sword Soul defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/HeavenTabletRubbing] and 31 [i:XianXia/LowGradeSpiritStone]."
         },
         "BrokenHeavenInspector": {
-          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Heaven Tablet Guardian defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed."
+          "SpawnInfo": "Use [i:XianXia/SummonHeavenTabletRubbingBrokenHeavenInspector] in the Fallen Heaven Palace. Requires Nascent Soul, Hardmode, Plantera, Golem and Heaven Tablet Guardian defeated. Build an artificial biome with [i:XianXia/FallenHeavenBiomeBlock] if needed. Craft the summon at a Demon or Crimson Altar with 1 [i:XianXia/HeavenTabletRubbing] and 34 [i:XianXia/LowGradeSpiritStone]."
         },
         "MoonboneImmortal": {
           "SpawnInfo": "At night, use [i:XianXia/SummonMoonboneRitualTalisman] in the Moonbone Abyss. Requires Tribulation, Hardmode, Plantera, Golem, Moon Lord and Broken Heaven Inspector defeated. At a Work Bench, craft 1 [i:XianXia/MoonboneRitualTalisman] from 4 [i:XianXia/Moonbone] and 3 [i:XianXia/LowGradeSpiritStone]. At a Demon or Crimson Altar, turn the talisman and 37 [i:XianXia/LowGradeSpiritStone] into the Moonbone Immortal summon. Build an artificial biome with [i:XianXia/MoonboneBiomeBlock] if needed."
