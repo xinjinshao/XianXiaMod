@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -15,6 +16,7 @@ using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.NPCs.Town;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -293,7 +295,21 @@ public partial class SummonAuditSystem
             && PillQualitySystem.GetQuality(pill) == grade && !actor.HasBuff(BuffID.Regeneration),
             "native authority preserves the actual crafted pill and its quality when the prerequisite trial is missing");
 
-        DownedBossSystem.DownedBosses.Add(requiredTrial);
+        var previousLoot = Main.item.Where(item => item.active).ToHashSet();
+        int bossSlot = NPC.NewNPC(new EntitySource_Misc("FoundationPrerequisiteAudit"),
+            (int)actor.Center.X, (int)actor.Center.Y, ModContent.NPCType<TribulationCloudAvatar>());
+        check(bossSlot < Main.maxNPCs, "native foundation prerequisite has room to spawn its registered cloud avatar");
+        NPC avatar = Main.npc[bossSlot];
+        avatar.life = 1;
+        actor.ApplyDamageToNPC(avatar, 100, 0f, 1, false, DamageClass.Generic);
+        Item[] loot = Main.item.Where(item => item.active && !previousLoot.Contains(item)).ToArray();
+        check(!avatar.active && DownedBossSystem.DownedBosses.Contains(requiredTrial)
+            && loot.Where(item => item.type == ModContent.ItemType<FoundationSeal>()).Sum(item => item.stack) == 1,
+            "native actual cloud avatar defeat unlocks foundation and drops exactly one ordinary seal");
+        check(actor.inventory[slot] == pill && pill.stack == 1 && state.CaptureSnapshot() == before,
+            "native prerequisite defeat alone preserves the crafted pill and cultivation resources");
+        foreach (Item drop in loot)
+            drop.TurnToAir();
         state.ProgressionItemCooldown = 0;
         int maxEnergy = XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.Foundation);
         int expectedEnergy = Math.Min(maxEnergy, PillQualityRules.Scale(maxEnergy / 3, grade) + PillQualityRules.BonusEnergy(grade));
