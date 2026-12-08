@@ -880,6 +880,39 @@ Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor) == "Mods.Xi
 routeTransactions.UpdateDead();
 Check(EndgameRouteTransactions.PreviewRequirementFailure(routeActor).Length == 0,
     "The route becomes available again when the shared cooldown expires.");
+foreach (Action incapacitate in new Action[]
+{
+    () => Game.player[0].dead = true,
+    () => Game.player[0].noItems = true,
+    () => Game.player[0].CCed = true
+})
+{
+    SetupRoute();
+    incapacitate();
+    Check(EndgameRouteTransactions.PreviewRequirementFailure(Game.player[0]) == "Mods.XianXia.Routes.PlayerUnavailable",
+        "An eligible route preview reports when the player is unable to act.");
+}
+SetupRoute();
+var coolingActor = Game.player[0];
+var coolingRoute = coolingActor.GetModPlayer<InscriptionPlayer>();
+Check(coolingRoute.BeginTransaction(), "Authority begins a shared transaction before the route request arrives.");
+void ConfirmRouteDuringCooldown(uint id) => Packet(0, writer =>
+{
+    writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(id);
+});
+int beforeCooldownReply = ModPacket.Sent.Count;
+ConfirmRouteDuringCooldown(51);
+ConfirmRouteDuringCooldown(52);
+var cooldownReply = ModPacket.Sent.Skip(beforeCooldownReply).Single();
+using (var reader = new BinaryReader(new MemoryStream(cooldownReply.Data)))
+    Check(cooldownReply.Recipient == 0 && reader.ReadByte() == 15 && reader.ReadUInt32() == 51
+        && Terraria.Localization.NetworkText.Deserialize(reader).ToString() == "Mods.XianXia.Routes.TransactionCoolingDown"
+        && coolingActor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+        "Authority returns one correlated cooldown refusal and keeps the item and route unchanged.");
+for (int tick = 0; tick < 60; tick++) coolingRoute.UpdateDead();
+ConfirmRouteDuringCooldown(53);
+Check(DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven && coolingActor.inventory[0].IsAir,
+    "A fresh confirmation succeeds after the shared server cooldown expires.");
 SetupRoute();
 DownedBossSystem.DownedBosses.Clear();
 Packet(0, writer => { writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)1); writer.Write(42u); });

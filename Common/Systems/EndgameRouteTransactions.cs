@@ -11,6 +11,11 @@ namespace XianXia.Common.Systems;
 
 public static class EndgameRouteTransactions
 {
+    private const string CooldownFailure = "Mods.XianXia.Routes.TransactionCoolingDown";
+    private const string UnavailablePlayer = "Mods.XianXia.Routes.PlayerUnavailable";
+
+    private static bool CanAct(Player player) => player.active && !player.dead && !player.noItems && !player.CCed;
+
     public static DownedBossSystem.EndgameRoute AdjacentPreview(DownedBossSystem.EndgameRoute current, bool previous) =>
         (DownedBossSystem.EndgameRoute)(previous ? current <= DownedBossSystem.EndgameRoute.RebuildHeaven || current > DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 3 : (int)current - 1
             : current < DownedBossSystem.EndgameRoute.RebuildHeaven || current >= DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 1 : (int)current + 1);
@@ -45,8 +50,10 @@ public static class EndgameRouteTransactions
     internal static string PreviewRequirementFailure(Player player)
     {
         string failure = RequirementFailure(player);
+        if (failure.Length == 0 && !CanAct(player))
+            return UnavailablePlayer;
         if (failure.Length == 0 && player.GetModPlayer<InscriptionPlayer>().LocalTransactionCoolingDown)
-            return "Mods.XianXia.Routes.TransactionCoolingDown";
+            return CooldownFailure;
         return failure;
     }
     public static void Request(Player player, int slot, DownedBossSystem.EndgameRoute route, uint requestId = 0)
@@ -62,11 +69,18 @@ public static class EndgameRouteTransactions
     }
     public static void Handle(Player player, int slot, int type, byte route, uint requestId = 0)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode == NetmodeID.MultiplayerClient || !CanAct(player)
             || slot < 0 || slot >= Math.Min(58, player.inventory.Length) || (requestId == 0 && slot != player.selectedItem)
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || route < 1 || route > 3) return;
-        if (!player.GetModPlayer<InscriptionPlayer>().BeginTransaction()) return;
+        var transactions = player.GetModPlayer<InscriptionPlayer>();
+        if (!transactions.BeginTransaction())
+        {
+            if (requestId != 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
+                && transactions.TryReportRouteCooldown())
+                Reject(player.whoAmI, requestId, CooldownFailure);
+            return;
+        }
         Item item = player.inventory[slot];
         if (slot != player.selectedItem || item == null || item.type != type || type != ModContent.ItemType<RouteMaterial>() || item.stack <= 0)
         {

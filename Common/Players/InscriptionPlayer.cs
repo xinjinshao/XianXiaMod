@@ -11,9 +11,10 @@ public class InscriptionPlayer : ModPlayer
     private int accessoryKinds;
     private int activeKinds;
     private int pollutionTimer;
+    private bool routeCooldownReported;
     public int TransactionCooldown { get; private set; }
     internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
-    public override void Initialize() { accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0; }
+    public override void Initialize() { accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0; routeCooldownReported = false; }
     public override void ResetEffects() { accessoryKinds = activeKinds = 0; }
     public void RegisterAccessory(InscriptionKind kind)
     {
@@ -26,6 +27,15 @@ public class InscriptionPlayer : ModPlayer
     {
         if (TransactionCooldown > 0) return false;
         TransactionCooldown = 60;
+        routeCooldownReported = false;
+        return true;
+    }
+
+    internal bool TryReportRouteCooldown()
+    {
+        if (TransactionCooldown == 0 || routeCooldownReported)
+            return false;
+        routeCooldownReported = true;
         return true;
     }
     public override void PostUpdateEquips()

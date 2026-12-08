@@ -70,19 +70,22 @@ public partial class SummonAuditSystem
             }
             Main.netMode = NetmodeID.Server;
             byte packetKind = ((MemoryStream)probe.BaseStream).ToArray()[2];
-            foreach (var (requestId, changedSlot) in new[] { (41u, false), (42u, true) })
+            foreach (var (requestId, changedSlot, cooldown) in new[] { (41u, false, false), (42u, true, false), (43u, false, true) })
             {
                 world.LoadWorldData(new TagCompound());
                 DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 var requester = new Player { whoAmI = 0, active = true, statLife = 100, selectedItem = changedSlot ? 1 : 0 };
                 requester.Center = new Microsoft.Xna.Framework.Vector2(x * 16 + 8, y * 16 + 8);
                 Main.player[0] = requester;
-                requester.inventory[0] = new Item(changedSlot ? material : ItemID.StoneBlock);
+                requester.inventory[0] = new Item(changedSlot || cooldown ? material : ItemID.StoneBlock);
                 requester.inventory[1] = new Item(material);
                 var state = requester.GetModPlayer<XianXiaPlayer>();
                 state.cultivationStage = CultivationStage.Tribulation;
                 state.discoveredSpiritualEnergy = true;
                 check(state.TryInitializeNetwork(state.CaptureSnapshot()), "native stale route fixture initializes its requester");
+                var transactions = requester.GetModPlayer<InscriptionPlayer>();
+                if (cooldown)
+                    check(transactions.BeginTransaction(), "native authority has a shared equipment cooldown before a route click");
                 byte[] before = Inventory(requester);
                 foreach (var output in outputs) output.Sent.Clear();
 
@@ -100,16 +103,28 @@ public partial class SummonAuditSystem
                 bool IsRejection(byte[] bytes) => bytes.Length > offset && bytes[2] == packetKind && bytes[offset] == 15;
                 var refusals = outputs[0].Sent.Where(IsRejection).ToArray();
                 check(refusals.Length == 1 && !outputs[1].Sent.Any(IsRejection),
-                    "native changed material rejects only the requester, whether the item or selected slot changed");
+                    "native route refusal reaches only the requester for a changed material or shared cooldown");
                 if (refusals.Length == 1)
                 {
                     using var reply = new BinaryReader(new MemoryStream(refusals[0][(offset + 1)..]));
+                    string reason = cooldown ? "TransactionCoolingDown" : "MaterialChanged";
                     check(reply.ReadUInt32() == requestId
-                        && NetworkText.Deserialize(reply).ToString() == Language.GetTextValue("Mods.XianXia.Routes.MaterialChanged"),
-                        "native route refusal carries the original request ID and material-change reason");
+                        && NetworkText.Deserialize(reply).ToString() == Language.GetTextValue("Mods.XianXia.Routes." + reason),
+                        $"native route refusal carries the original request ID and {reason} reason");
                 }
                 check(Inventory(requester).SequenceEqual(before) && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                     "native stale route request does not consume inventory or change the world");
+                if (cooldown)
+                {
+                    payload.Position = 0;
+                    mod.HandlePacket(packet, 0);
+                    check(outputs[0].Sent.Count(IsRejection) == 1,
+                        "native retries during the same route cooldown do not spam feedback");
+                    for (int tick = 0; tick < 60; tick++) transactions.UpdateDead();
+                    EndgameRouteTransactions.Handle(requester, 0, material, 1, requestId + 1);
+                    check(requester.inventory[0].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+                        "native fresh route confirmation succeeds after the cooldown expires");
+                }
             }
         } finally {
             tile.HasTile=has;tile.TileType=oldType;world.LoadWorldData(savedWorld);for(int i=0;i<2;i++){Main.player[i]=originals[i];NetMessage.buffer[i].broadcast=broadcasts[i];}Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
