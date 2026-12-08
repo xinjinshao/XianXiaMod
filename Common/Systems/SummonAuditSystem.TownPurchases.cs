@@ -31,7 +31,7 @@ public partial class SummonAuditSystem
             var mod=ModContent.GetInstance<global::XianXia.XianXia>();
             var sellers=new[]{("HerbSectApprentice","AlchemyCauldron"),("WanderingArtificer","ArtifactForge"),("TribulationObserver","TribulationGauge"),("ArchiveScrollSpirit","SectLedger"),("FallenHeavenMessenger","HeavenDaoFragment"),
                 ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual"),
-                ("HerbSectApprentice","FoundationPill")};
+                ("HerbSectApprentice","FoundationPill"),("FallenHeavenMessenger","EndgameRouteFrame")};
             var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
             foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
@@ -52,7 +52,7 @@ public partial class SummonAuditSystem
                         check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(station).Type), StringComparison.Ordinal),
                             $"native artificer identifies the registered refining station {station}");
                 }
-                if (seller.Item1 == "FallenHeavenMessenger" && wallet == 0 && profile.Adjustment == 1.0)
+                if (seller.Item2 == "HeavenDaoFragment" && wallet == 0 && profile.Adjustment == 1.0)
                 {
                     string dialogue = npc.ModNPC.GetChat();
                     foreach (string itemName in new[] { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag", "DaoSeveringAltar" })
@@ -60,9 +60,25 @@ public partial class SummonAuditSystem
                             $"native messenger route dialogue identifies the registered item {itemName}");
                 }
                 actor.currentShoppingSettings=new ShoppingSettings { PriceAdjustment=profile.Adjustment };actor.discountEquipped=actor.discountAvailable=profile.Discount;Main.shopSellbackHelper=new ItemShopSellbackHelper();
-                var rows=new List<Item>();shop.FillShop(rows,npc);var chest=new Chest();rows.CopyTo(chest.item,0);NPCLoader.ModifyActiveShop(npc,"Shop",chest.item);Main.instance.shop[1]=chest;
+                bool routeFrame = seller.Item2 == "EndgameRouteFrame";
+                bool addedMoonbone = routeFrame && DownedBossSystem.DownedBosses.Add("moonbone_immortal");
+                var chest = new Chest();
+                try
+                {
+                    var rows = new List<Item>();
+                    shop.FillShop(rows, npc);
+                    rows.CopyTo(chest.item, 0);
+                    NPCLoader.ModifyActiveShop(npc, "Shop", chest.item);
+                }
+                finally
+                {
+                    if (addedMoonbone) DownedBossSystem.DownedBosses.Remove("moonbone_immortal");
+                }
+                Main.instance.shop[1] = chest;
                 int product=mod.Find<ModItem>(seller.Item2).Type,index=Array.FindIndex(chest.item,i=>i!=null&&i.type==product);Item item=chest.item[index];actor.GetItemExpectedPrice(item,out _,out long buying);
                 check(buying>0&&buying<10000000,"native town purchase quote is positive and within funded wallet fixture: "+seller.Item1+"/"+profile);
+                if (routeFrame && profile.Adjustment == 1.0)
+                    check(buying == Item.buyPrice(gold: 15), "native neutral messenger quote for the route frame is fifteen gold");
                 long value=wallet switch { 0=>0L,1=>buying-1,2=>buying,_=>10000000L };
                 SetAuditCoinWallet(actor, value);
                 long before=Coins(actor);bool funded=wallet>=2;int stock=item.stack;
@@ -78,6 +94,17 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&Coins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
+                if (routeFrame && funded)
+                {
+                    const int destination = 0;
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, destination);
+                    Item frame = actor.inventory[destination];
+                    check(Main.mouseItem.IsAir && frame.type == product && frame.stack == 1 && frame.consumable
+                        && frame.createTile == ModContent.TileType<Content.Tiles.BossDecorations.EndgameRouteFrameTile>()
+                        && Coins(actor) == before - buying,
+                        $"native purchased route frame reaches the backpack as one placeable item: {profile}/{wallet}");
+                }
 
                 if (seller.Item2 == "FoundationPill" && funded)
                     AuditPurchasedFoundationEligibility(check, actor, Main.mouseItem);
