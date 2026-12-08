@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Terraria;
@@ -8,6 +9,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 
@@ -87,6 +89,7 @@ public partial class SummonAuditSystem
         var clock = typeof(Main).GetField("_gameUpdateCount", System.Reflection.BindingFlags.Static
             | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)!;
         uint originalTick = Main.GameUpdateCount;
+        var previousCulture = Language.ActiveCulture;
         try
         {
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient, NetmodeID.Server })
@@ -98,6 +101,33 @@ public partial class SummonAuditSystem
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 for (int i = 0; i < rewards.Length; i++)
                     actor.armor[3 + i] = ItemIO.Load(ItemIO.Save(new Item(mod.Find<ModItem>(rewards[i]).Type)));
+
+                void CheckTooltips(int worldRoute, bool coreDefeated)
+                {
+                    foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                    {
+                        LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                        const string key = "Mods.XianXia.Routes.";
+                        for (int i = 0; i < rewards.Length; i++)
+                        {
+                            Item reward = actor.armor[3 + i];
+                            string route = Language.GetTextValue(key + (DownedBossSystem.EndgameRoute)(i + 1));
+                            string expected = !coreDefeated
+                                ? Language.GetTextValue(key + "RewardNeedsCore", Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()))
+                                : worldRoute == 0 ? Language.GetTextValue(key + "RewardNeedsRoute", route)
+                                : worldRoute == i + 1 ? Language.GetTextValue(key + "RewardActive", route)
+                                : Language.GetTextValue(key + "RewardWrongRoute", route,
+                                    Language.GetTextValue(key + (DownedBossSystem.EndgameRoute)worldRoute));
+                            var tooltips = new List<TooltipLine>();
+                            reward.ModItem.ModifyTooltips(tooltips);
+                            var recipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => recipe.createItem.type == reward.type);
+                            check(tooltips.Count == 1 && tooltips[0].Name == "RouteRewardStatus" && tooltips[0].Text == expected
+                                && !expected.StartsWith(key, StringComparison.Ordinal)
+                                && recipe.Conditions.Single().IsMet() == (coreDefeated && worldRoute == i + 1),
+                                $"native {reward.Name} tooltip and recipe agree on the current world gate: {culture}/{worldRoute}/{coreDefeated}");
+                        }
+                    }
+                }
 
                 void CheckFrame(int activeRoute, uint tick, int pressure, int expectedPressure)
                 {
@@ -121,8 +151,10 @@ public partial class SummonAuditSystem
                 {
                     world.LoadWorldData(new TagCompound { ["chosenRoute"] = route });
                     CheckFrame(0, 120, 50, 50);
+                    if (mode == NetmodeID.Server) CheckTooltips(route, false);
                     DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                     CheckFrame(route, 120, 50, route == 3 && mode != NetmodeID.MultiplayerClient ? 52 : 50);
+                    if (mode == NetmodeID.Server) CheckTooltips(route, true);
                     CheckFrame(route, 121, 50, 50);
                 }
                 CheckFrame(3, 240, 99, mode == NetmodeID.MultiplayerClient ? 99 : 100);
@@ -136,6 +168,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            LanguageManager.Instance.SetLanguage(previousCulture);
             clock.SetValue(null, originalTick);
         }
     }

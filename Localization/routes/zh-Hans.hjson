@@ -34,19 +34,23 @@ Mods: {
    RebuildHeavenCondition: 本世界选择重铸天道且已击败旧天道核心
    SeverHeavenCondition: 本世界选择斩断天道且已击败旧天道核心
    AcceptStarAbyssCondition: 本世界选择接纳星渊且已击败旧天道核心
+   RewardActive: "本世界的{0}路线已使该饰品生效。"
+   RewardNeedsCore: "在本世界击败{0}后才能生效。"
+   RewardNeedsRoute: "本世界选择{0}后才能生效。"
+   RewardWrongRoute: "需要{0}路线。本世界已选择{1}。"
   }
   Items: {
    RebuiltHeavenHeart: {
     DisplayName: 重天道心
-    Tooltip: "重铸天道世界专属饰品\n防御+8、生命再生+1/秒，每次回气额外+2\n只在选择该路线的世界生效"
+    Tooltip: "重铸天道世界专属饰品\n防御+8、生命再生+1/秒，每次回气额外+2"
    }
    SeveredHeavenEdge: {
     DisplayName: 断天锋
-    Tooltip: "斩断天道世界专属饰品\n所有伤害+12%、护甲穿透+10，灵气消耗增加12%\n只在选择该路线的世界生效"
+    Tooltip: "斩断天道世界专属饰品\n所有伤害+12%、护甲穿透+10，灵气消耗增加12%"
    }
    StarAbyssPact: {
     DisplayName: 星渊契
-    Tooltip: "接纳星渊世界专属饰品\n所有伤害+8%，每次回气额外+4\n每2秒增加2灵压；只在选择该路线的世界生效"
+    Tooltip: "接纳星渊世界专属饰品\n所有伤害+8%，每次回气额外+4\n每2秒增加2灵压"
    }
   }
  }
