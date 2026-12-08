@@ -100,8 +100,15 @@ jobs:
             if ($reports.Count -ne 1) { throw 'Expected one verified world without generated mod content' }
             $vanillaWorld = Join-Path $env:RUNNER_TEMP 'XianXiaStandaloneProbe.wld'
             Copy-Item -LiteralPath (Join-Path $reports[0].Directory.Parent.FullName 'Worlds/SummonProbe.wld') -Destination $vanillaWorld
-            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --require-foundation-archives --timeout 600
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --require-foundation-archives --save-route-archives --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed on the standalone .wld fixture' }
+            $archives = @(Get-ChildItem -Directory -Path '.tml-test/summons-*/save/XianXia/RouteWorlds')
+            if ($archives.Count -ne 1) { throw 'Expected one directory of endgame route archives' }
+            foreach ($route in @('RebuildHeaven', 'SeverHeaven', 'AcceptStarAbyss')) {
+              $archive = Join-Path $archives[0].FullName "$route.wld"
+              python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --world $archive --scope route-world --expect-route $route --timeout 420
+              if ($LASTEXITCODE -ne 0) { throw "Endgame route archive failed to reload: $route" }
+            }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope class-paths --language zh-Hans --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Simplified Chinese standalone class paths audit failed' }
           }

@@ -14,6 +14,7 @@ from verify_saved_world_audit import STRUCTURES, verify_all_structures, verify_o
 
 
 FATAL_MARKERS = ("Load failed!  No backup found.", "Main engine crash")
+ENDGAME_ROUTES = ("RebuildHeaven", "SeverHeaven", "AcceptStarAbyss")
 
 
 def log_tail(path, limit=65536):
@@ -300,8 +301,14 @@ def main():
                         help="Require this engine world flag during generation and reload")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
-    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest", "gold-chest"), default="full")
+    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest", "gold-chest", "route-world"), default="full")
+    parser.add_argument("--save-route-archives", action="store_true")
+    parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
     args = parser.parse_args()
+    if args.save_route_archives and (args.scope != "full" or not args.vanilla_world):
+        parser.error("--save-route-archives requires --scope full and --vanilla-world")
+    if (args.scope == "route-world") != bool(args.expect_route) or (args.expect_route and not args.world):
+        parser.error("--scope route-world requires --world and --expect-route")
     if args.require_foundation_archives and args.scope != "full":
         parser.error("--require-foundation-archives requires --scope full")
     if args.world_size is not None and not args.generate_world:
@@ -383,6 +390,8 @@ def main():
     environment["XIANXIA_AUDIT_SCOPE"] = args.scope
     environment["XIANXIA_AUDIT_GENERATED_WORLD"] = "1" if args.generate_world else "0"
     environment["XIANXIA_AUDIT_RELOADED_WORLD"] = "0"
+    environment["XIANXIA_AUDIT_ROUTE_ARCHIVES"] = "1" if args.save_route_archives else "0"
+    environment["XIANXIA_AUDIT_EXPECT_ROUTE"] = args.expect_route or ""
     report = save / "XianXia" / "summon-audit.json"
     world_report = report.parent / "generated-world-audit.json" if args.generate_world else None
     print(f"Isolated summon run: {root}", flush=True)
@@ -402,6 +411,12 @@ def main():
             validate_language(result, args.language)
             if args.require_foundation_archives:
                 validate_foundation_archives(result, report)
+            if args.save_route_archives:
+                for route in ENDGAME_ROUTES:
+                    archive = report.parent / "RouteWorlds" / route
+                    if any(not path.is_file() or path.stat().st_size == 0
+                           for path in (archive.with_suffix(".wld"), archive.with_suffix(".twld"))):
+                        raise RuntimeError(f"Missing world archive pair for {route}: {archive}")
             if expected_difficulty is not None:
                 validate_world_difficulty(result, expected_difficulty)
             # Redirected Windows servers cannot reliably consume console shutdown.

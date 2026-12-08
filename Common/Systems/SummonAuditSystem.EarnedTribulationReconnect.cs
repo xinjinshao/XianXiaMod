@@ -597,6 +597,8 @@ public partial class SummonAuditSystem
                 EndgameRouteTransactions.Handle(actor, slot, material, (byte)route);
                 check(actor.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route,
                     $"native crafted altar commits {route} and consumes the earned Core material");
+                if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_ARCHIVES") == "1")
+                    SaveRouteWorldArchive(check, route);
                 // The guidance and recipe boundaries below stage precise shortages on this disposable branch.
                 for (int itemSlot = 0; itemSlot < actor.inventory.Length; itemSlot++)
                     actor.inventory[itemSlot] = new Item();
