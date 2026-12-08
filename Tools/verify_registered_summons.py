@@ -143,8 +143,8 @@ def validate_foundation_archives(result, report):
         raise RuntimeError(f"Missing post-reload Foundation retry rejection evidence; inspect {report}")
 
 
-def validate_world_difficulty(result, expected):
-    actual = result.get("worldDifficulty")
+def validate_world_difficulty(result, expected, *, field="worldDifficulty"):
+    actual = result.get(field)
     if type(actual) is not int or actual != expected:
         raise RuntimeError(f"World difficulty mismatch: expected {expected}, received {actual!r}")
 
@@ -165,7 +165,9 @@ def validate_special_world(report, flag):
 
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
-                             require_greenwood_approach=False, empty_world_generation_setting=None):
+                             require_greenwood_approach=False, empty_world_generation_setting=None, expected_difficulty=None):
+    if expected_difficulty is not None:
+        validate_world_difficulty(report, expected_difficulty, field="WorldDifficulty")
     dimensions = {1: (4200, 1200), 2: (6400, 1800), 3: (8400, 2400)}
     actual = (report["Width"], report["Height"])
     if actual != dimensions[size]:
@@ -228,9 +230,11 @@ def describe_gold_chest_budget(supplies):
             f"Total lower-grade spirit stones: {sum(quantities)}.")
 
 
-def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, empty_world_generation_setting=None):
+def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, empty_world_generation_setting=None,
+                    expected_difficulty=None):
     validate_generated_world(reloaded, size, require_greenwood_approach=require_greenwood_approach,
-                             empty_world_generation_setting=empty_world_generation_setting)
+                             empty_world_generation_setting=empty_world_generation_setting,
+                             expected_difficulty=expected_difficulty)
     for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
                   "ChestsWithSpiritStones", "ChestSpiritStoneTotal",
                   *verify_all_structures(generated)):
@@ -513,7 +517,8 @@ def main():
                                           require_gold_supplies=args.require_gold_supplies,
                                           require_moonbone_connector=args.require_moonbone_connector,
                                           require_greenwood_approach=args.require_greenwood_approach,
-                                          empty_world_generation_setting=empty_world_generation_setting)
+                                          empty_world_generation_setting=empty_world_generation_setting,
+                                          expected_difficulty=expected_difficulty)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
         print(describe_gold_chest_budget(generated["GoldChestSupplies"]))
         for path in (world, world.with_suffix(".twld")):
@@ -525,14 +530,15 @@ def main():
                                  verify_gold_chest=args.require_gold_supplies)
         validate_reload(generated, reloaded, args.world_size or 1,
                         require_greenwood_approach=args.require_greenwood_approach,
-                        empty_world_generation_setting=empty_world_generation_setting)
+                        empty_world_generation_setting=empty_world_generation_setting, expected_difficulty=expected_difficulty)
         validate_special_world(reloaded, args.require_special_world)
         print("Reloaded world matches generated objects and registered structures.")
         if args.disable_mod_worldgen:
             set_mod_config(save, EnableWorldGeneration=True)
             reenabled = verify_reload(command, tml, environment, root,
                                       report.parent / "reenabled-world-audit.json", args.timeout, reenabled=True)
-            validate_reload(generated, reenabled, args.world_size or 1, empty_world_generation_setting=True)
+            validate_reload(generated, reenabled, args.world_size or 1, empty_world_generation_setting=True,
+                            expected_difficulty=expected_difficulty)
             validate_special_world(reenabled, args.require_special_world)
             print("Re-enabled XianXia world generation and reloaded the existing world without retroactive content.")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")

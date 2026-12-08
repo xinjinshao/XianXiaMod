@@ -251,6 +251,17 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Required underground gold chest supplies"):
             runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        master_report = dict(report, WorldDifficulty=2)
+        runner.validate_generated_world(master_report, 2, expected_difficulty=2)
+        runner.validate_reload(master_report, dict(master_report), 2, expected_difficulty=2)
+        for wrong_difficulty in (0, 1, 3, True, "2", None):
+            wrong_report = dict(report, WorldDifficulty=wrong_difficulty)
+            with self.subTest(difficulty=wrong_difficulty), self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
+                runner.validate_generated_world(wrong_report, 2, expected_difficulty=2)
+            with self.subTest(reload_difficulty=wrong_difficulty), self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
+                runner.validate_reload(master_report, wrong_report, 2, expected_difficulty=2)
+        with self.assertRaisesRegex(RuntimeError, "World difficulty mismatch"):
+            runner.validate_reload(master_report, report, 2, expected_difficulty=2)
         for field, value in (("Surface", 351), ("ModTiles", 399), ("ModWalls", 81)):
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"changed after reload: {field}"):
                 runner.validate_reload(report, dict(report, **{field: value}), 2)
