@@ -60,25 +60,50 @@ public class MoonboneTerraceSystem : ModSystem
     internal void Generate(List<Rectangle> regions)
     {
         ClearWorld();
-        var refusals = new Dictionary<string,int>();
-        foreach (Rectangle source in regions) {
-            if (Terraces.Count == 2) break;
-            Rectangle search = Rectangle.Intersect(new Rectangle(source.X - 80,source.Y - 80,source.Width + 160,source.Height + 160),
-                new Rectangle(12,(int)Main.rockLayer,Main.maxTilesX - 24,Main.maxTilesY - 180 - (int)Main.rockLayer));
-            bool built = false;
-            for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
-                for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
-                    var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area, GenVars.structures, out var connector, out string reason))
-                    {
-                        Terraces.Add(area);
-                        if (connector.Width > 0)
-                            Connectors.Add(area, connector);
-                        TryPlaceSupplyChest(area);
-                        built = true;
-                    }
-                    else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
+        const int localMargin = 80, fallbackMargin = 200;
+        var refusals = new Dictionary<string, int>();
+        var missed = new List<Rectangle>();
+        var cavern = new Rectangle(12, (int)Main.rockLayer, Main.maxTilesX - 24,
+            Main.maxTilesY - 180 - (int)Main.rockLayer);
+
+        Rectangle SearchBounds(Rectangle source, int margin)
+        {
+            source.Inflate(margin, margin);
+            return Rectangle.Intersect(source, cavern);
+        }
+
+        bool TryPlace(Rectangle search, Rectangle alreadySearched)
+        {
+            for (int y = search.Top; y <= search.Bottom - Height; y += 3)
+            for (int x = search.Left; x <= search.Right - Width; x += 3)
+            {
+                var area = new Rectangle(x, y, Width, Height);
+                if (alreadySearched.Contains(area)) continue;
+                if (!TryBuild(area, GenVars.structures, out var connector, out string reason))
+                {
+                    refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
+                    continue;
                 }
+
+                Terraces.Add(area);
+                if (connector.Width > 0)
+                    Connectors.Add(area, connector);
+                TryPlaceSupplyChest(area);
+                return true;
+            }
+            return false;
+        }
+
+        foreach (Rectangle source in regions)
+        {
+            if (Terraces.Count == 2) break;
+            if (!TryPlace(SearchBounds(source, localMargin), Rectangle.Empty))
+                missed.Add(source);
+        }
+        foreach (Rectangle source in missed)
+        {
+            if (Terraces.Count == 2) break;
+            TryPlace(SearchBounds(source, fallbackMargin), SearchBounds(source, localMargin));
         }
         Mod.Logger.Info($"Moonbone terraces: {Terraces.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Moonbone terrace rejected {refusal.Key}: {refusal.Value}");
