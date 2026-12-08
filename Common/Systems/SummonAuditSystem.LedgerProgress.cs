@@ -1216,6 +1216,38 @@ public partial class SummonAuditSystem
             check(SectLedger.RouteReadiness(actor) == ready && SectLedger.GetNextGuidance(actor).Contains(ready)
                 && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                 "native ledger gives the hotbar instruction without spending the material or choosing a route");
+            int readinessMode = Main.netMode;
+            var transactions = actor.GetModPlayer<InscriptionPlayer>();
+            void CheckRouteBlocker(string key)
+            {
+                string text = Language.GetTextValue(key);
+                check(SectLedger.RouteReadiness(actor) == "\n" + text && RouteHintReadiness() == text
+                    && RouteMaterialStatus() == text && FrameDetail().StartsWith(text, StringComparison.Ordinal)
+                    && actor.inventory[0].stack == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                    $"native route readiness surfaces agree on {key} without spending a material");
+            }
+            try
+            {
+                Main.netMode = NetmodeID.SinglePlayer;
+                check(transactions.BeginTransaction(), "native route guidance fixture starts a shared equipment transaction");
+                CheckRouteBlocker("Mods.XianXia.Routes.TransactionCoolingDown");
+                actor.noItems = true;
+                CheckRouteBlocker("Mods.XianXia.Routes.PlayerUnavailable");
+                actor.noItems = false;
+                Main.netMode = NetmodeID.MultiplayerClient;
+                check(SectLedger.RouteReadiness(actor) == ready && RouteHintReadiness() == ready.TrimStart('\n'),
+                    "native multiplayer guidance does not infer the authority cooldown from local state");
+                Main.netMode = NetmodeID.SinglePlayer;
+                for (int tick = 0; tick < 60; tick++) transactions.UpdateDead();
+                check(SectLedger.RouteReadiness(actor) == ready && FrameDetail().StartsWith(ready.TrimStart('\n'), StringComparison.Ordinal),
+                    "native route guidance restores the hotbar instruction when the local cooldown expires");
+            }
+            finally
+            {
+                actor.noItems = false;
+                transactions.Initialize();
+                Main.netMode = readinessMode;
+            }
             string fullGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None);
             string carriedGuidance = SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, actor);
             string preparation = HeavenDaoRouteHint.CurrentPreparation(actor);

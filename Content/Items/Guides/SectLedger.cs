@@ -330,7 +330,7 @@ public class SectLedger : ModItem
     internal static string RouteReadiness(Player player)
     {
         if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return "";
-        string failure = EndgameRouteTransactions.RequirementFailure(player);
+        string failure = EndgameRouteTransactions.PreviewRequirementFailure(player);
         if (failure.Length != 0) return "\n" + Language.GetTextValue(failure);
 
         int material = ModContent.ItemType<RouteMaterial>();
