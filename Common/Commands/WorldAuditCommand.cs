@@ -303,7 +303,7 @@ public class WorldAuditCommand : ModCommand
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
             GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
             WorldDifficulty = Main.GameMode, WorldSeed = Main.ActiveWorldFileData?.SeedText,
-            DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld,
+            DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld, NotTheBeesWorld = Main.notTheBeesWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

@@ -164,6 +164,9 @@ def validate_special_world(report, flag):
         raise ValueError(f"Required special world flag is not active: {flag}")
 
 
+SPECIAL_WORLD_FLAGS = ("DrunkWorld", "GoodWorld", "NotTheBeesWorld")
+
+
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
                              require_greenwood_approach=False, empty_world_generation_setting=None, expected_difficulty=None,
                              expected_seed=None):
@@ -243,6 +246,12 @@ def validate_reload(generated, reloaded, size, *, require_greenwood_approach=Fal
                   *verify_all_structures(generated)):
         if generated[field] != reloaded[field]:
             raise ValueError(f"World audit changed after reload: {field}")
+    for flag in SPECIAL_WORLD_FLAGS:
+        if flag not in generated and flag not in reloaded:
+            continue
+        original, current = generated.get(flag), reloaded.get(flag)
+        if type(original) is not bool or type(current) is not bool or original != current:
+            raise ValueError(f"World audit changed after reload: {flag}")
 
 
 def verify_reload(command, tml, environment, root, report, timeout, *, reenabled=False, verify_gold_chest=False):
@@ -314,7 +323,7 @@ def main():
     parser.add_argument("--disable-soft-hooks", action="store_true",
                         help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
-    parser.add_argument("--require-special-world", choices=("DrunkWorld", "GoodWorld"),
+    parser.add_argument("--require-special-world", choices=SPECIAL_WORLD_FLAGS,
                         help="Require this engine world flag during generation and reload")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")

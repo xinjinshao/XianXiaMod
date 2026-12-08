@@ -68,7 +68,7 @@ class AuditWaitTests(unittest.TestCase):
 
     def test_special_world_requires_the_requested_engine_flag(self):
         runner.validate_special_world({}, None)
-        for expected, other in (("DrunkWorld", "GoodWorld"), ("GoodWorld", "DrunkWorld")):
+        for expected, other in (("DrunkWorld", "GoodWorld"), ("GoodWorld", "DrunkWorld"), ("NotTheBeesWorld", "DrunkWorld")):
             runner.validate_special_world({expected: True, other: False}, expected)
             for report in ({other: True}, {expected: False}, {expected: 1}, {expected: "true"}):
                 with self.subTest(expected=expected, report=report), self.assertRaisesRegex(ValueError, expected):
@@ -251,6 +251,13 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Required underground gold chest supplies"):
             runner.validate_generated_world(empty_supplies, 2, require_gold_supplies=True)
         runner.validate_reload(report, json.loads(json.dumps(report)), 2)
+        honey_world = dict(report, NotTheBeesWorld=True)
+        runner.validate_reload(honey_world, dict(honey_world), 2)
+        for changed_flag in (False, None, 1, "true"):
+            with self.subTest(honey_flag=changed_flag), self.assertRaisesRegex(ValueError, "NotTheBeesWorld"):
+                runner.validate_reload(honey_world, dict(honey_world, NotTheBeesWorld=changed_flag), 2)
+        with self.assertRaisesRegex(ValueError, "NotTheBeesWorld"):
+            runner.validate_reload(honey_world, report, 2)
         master_report = dict(report, WorldDifficulty=2)
         runner.validate_generated_world(master_report, 2, expected_difficulty=2)
         runner.validate_reload(master_report, dict(master_report), 2, expected_difficulty=2)
