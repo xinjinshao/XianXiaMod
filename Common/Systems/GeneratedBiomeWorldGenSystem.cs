@@ -16,6 +16,13 @@ namespace XianXia.Common.Systems;
 public class GeneratedBiomeWorldGenSystem : ModSystem
 {
     private List<Rectangle> furnace = new(), greenwood = new(), thunder = new(), star = new(), sect = new(), heaven = new(), moonbone = new();
+    public override void PostWorldGen()
+    {
+        ModContent.GetInstance<SpiritChestSuppliesSystem>().GenerateSupplies(WorldGen.genRand);
+        if (ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration)
+            ModContent.GetInstance<GreenwoodGardenSystem>().FinishGeneration(greenwood);
+    }
+
     public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)
     {
         if (!ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration)

@@ -13,7 +13,6 @@ public class SpiritChestSuppliesSystem : ModSystem
     internal const int StoneMin = 4, StoneMax = 8;
     private bool completed;
     public override void ClearWorld() => completed = false;
-    public override void PostWorldGen() => GenerateSupplies(WorldGen.genRand);
 
     internal static bool IsEligibleGoldChest(Chest chest)
     {

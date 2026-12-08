@@ -130,7 +130,10 @@ public partial class SummonAuditSystem
             check(drops.Length == 2 && drops.Any(item => item.type == ModContent.ItemType<global::XianXia.Content.Items.Materials.GreenwoodRoot>() && item.stack == 1)
                 && drops.Any(item => item.type == ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>() && item.stack >= 1 && item.stack <= 3),"native mature garden crop uses existing root and seed harvest hooks");
             check(!map.CanPlace(area,2),"native garden reserves protected structure area");
-            system.Gardens.Clear(); system.Gardens.Add(area); var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
+            system.Gardens.Clear(); system.Gardens.Add(area);
+            system.FinishGeneration(new List<Rectangle> { source });
+            check(system.Gardens.SequenceEqual(new[] { area }), "native shallow fallback does not add a second garden after local placement");
+            var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Gardens.Count == 1 && system.Gardens[0] == area,"native garden bounds persist");
             Tile removed = Main.tile[area.X + 11,floor - 1]; removed.HasTile = false; system.LoadWorldData(tag);
             check(!removed.HasTile,"native garden loading does not replant harvested crops");

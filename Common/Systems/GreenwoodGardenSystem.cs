@@ -94,13 +94,15 @@ public class GreenwoodGardenSystem : ModSystem
                 && !TryBuildIn(inner, requireExterior: false))
                 TryBuildIn(outer, requireExterior: false, alreadySearched: inner);
         }
-        // If all local sites were rejected, look above the existing domains for one exposed dry clearing.
+    }
+
+    internal void FinishGeneration(List<Rectangle> regions)
+    {
+        // Preserve other generation and chest loot rolls before trying one shallow clearing.
         if (Gardens.Count == 0)
-        {
             foreach (Rectangle source in regions)
                 if (TryBuildIn(ShallowFallbackBounds(source), requireExterior: true))
                     break;
-        }
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
     }
 
