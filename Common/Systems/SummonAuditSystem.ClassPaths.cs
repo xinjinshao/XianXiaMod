@@ -30,6 +30,7 @@ public partial class SummonAuditSystem
         var mod = ModLoader.GetMod("XianXia");
         var previousCulture = Language.ActiveCulture;
         int previousMode = Main.GameMode;
+        bool previousGoodWorld = Main.getGoodWorld;
         try
         {
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
@@ -40,10 +41,20 @@ public partial class SummonAuditSystem
                 string spiritCoreName = Lang.GetItemNameValue(spiritCore);
                 string wyrmName = Lang.GetNPCNameValue(mod.Find<ModNPC>("SpiritVeinWyrm").Type);
                 string wyrmBagName = Lang.GetItemNameValue(mod.Find<ModItem>("SpiritVeinWyrmBag").Type);
+                if (previousGoodWorld)
+                {
+                    Main.getGoodWorld = true;
+                    Main.GameMode = GameModeID.Normal;
+                    check(Main.expertMode && ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore)
+                        == Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialBag", spiritCoreName, wyrmBagName, wyrmName),
+                        $"native Four Paths follows effective expert drops on a classic For the Worthy world: {language}");
+                }
+                Main.getGoodWorld = false;
                 Main.GameMode = GameModeID.Normal;
-                check(ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore)
+                string actual = ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore);
+                check(actual
                     == Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialDirect", spiritCoreName, wyrmName),
-                    $"native Four Paths resolves a registered boss reward beyond the previous item list: {language}");
+                    $"native Four Paths resolves a registered boss reward beyond the previous item list: {language}; mode={Main.GameMode}, expert={Main.expertMode}, actual={actual ?? "<none>"}");
                 Main.GameMode = GameModeID.Expert;
                 check(ClassPathManual.BossMaterialGuidance(sourcePlayer, spiritCore)
                     == Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialBag", spiritCoreName, wyrmBagName, wyrmName),
@@ -84,6 +95,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            Main.getGoodWorld = previousGoodWorld;
             Main.GameMode = previousMode;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
