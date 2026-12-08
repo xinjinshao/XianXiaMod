@@ -241,6 +241,31 @@ public partial class SummonAuditSystem
                 && retry.tribulationAttempts == failed.Attempts && reloaded.inventory[0].stack == 1,
                 "native held retry token starts a new session without consuming the token or clearing the saved penalty");
             AuditFullMinorTrial(check, retry, CultivationStage.Foundation);
+
+            var completed = retry.CaptureSnapshot() with { Revision = 0 };
+            string completedPath = Path.ChangeExtension(legacyPath, ".retried.plr");
+            WriteFoundationPlayerFiles(check, reloaded, completedPath);
+            var completedFile = Player.LoadPlayer(completedPath, false);
+            check(completedFile?.Player != null && completedFile.customDataFail == null,
+                "native migrated character reloads again after completing the retry");
+            var survivor = completedFile.Player;
+            survivor.whoAmI = owner;
+            survivor.active = true;
+            survivor.selectedItem = 0;
+            survivor.Center = original.Center;
+            Main.player[owner] = survivor;
+            var survived = survivor.GetModPlayer<XianXiaPlayer>();
+            check(survived.CaptureSnapshot() == completed && completed.Comprehension == failed.Comprehension + 1
+                && completed.ClearedStages == (failed.ClearedStages | 1 << (int)CultivationStage.Foundation)
+                && completed.Attempts == 0 && survived.maxSpiritualEnergy == reloaded.GetModPlayer<XianXiaPlayer>().maxSpiritualEnergy
+                && survivor.inventory[0].type == token && survivor.inventory[0].stack == 1,
+                "native retry completion archive retains one comprehension, cleared attempts and the actual reusable token");
+            check(survived.TryInitializeNetwork(completed) && !survived.CanRetryTribulation(),
+                "native server import retains the completed retry gate from the rewritten character files");
+            CultivationItemTransactions.HandleRequest(survivor, 0, token);
+            check(survived.CaptureSnapshot() == completed && survived.TribulationSession == 0
+                && survivor.inventory[0].type == token && survivor.inventory[0].stack == 1,
+                "native reusable token cannot restart the completed retry or change resources after disk reload");
         }
         finally
         {
