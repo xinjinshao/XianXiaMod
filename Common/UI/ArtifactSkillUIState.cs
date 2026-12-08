@@ -79,13 +79,6 @@ public class ArtifactSkillUIState : UIState
     }
     private string SkillTooltip(ArtifactSkill skill, XianXiaPlayer state)
     {
-        ModKeybind binding = skill == ArtifactSkill.WardGuard
-            ? ArtifactKeybindSystem.WardSkillKey : ArtifactKeybindSystem.ArtifactSkillKey;
-        string Keys(InputMode mode)
-        {
-            var assigned = binding?.GetAssignedKeys(mode);
-            return assigned == null || assigned.Count == 0 ? Text("Unbound") : string.Join(", ", assigned);
-        }
         var route = ArtifactSkillTransactions.SkillDaoRoute(Main.LocalPlayer,skill);
         int cost = state.GetSpiritualEnergyCost(DaoArtifactRules.SkillCost(skill, route));
         string requirement = skill switch
@@ -117,9 +110,23 @@ public class ArtifactSkillUIState : UIState
         }
         string reason = ArtifactInputPlayer.PanelUnavailableReason(Main.LocalPlayer, skill);
         return (reason == null ? Text("CanRequest") : Language.GetTextValue(reason)) + "\n" + requirement + "\n" + Text("SkillNumbers", cost, ArtifactSkillRules.Cooldown(skill) / 60)
-            + "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad))
+            + DirectControls(skill, Main.LocalPlayer.HeldItem)
             + "\n" + PanelBindings(InputMode.Keyboard, "Keyboard")
             + "\n" + PanelBindings(InputMode.XBoxGamepad, "Gamepad");
+    }
+
+    private string DirectControls(ArtifactSkill skill, Item heldItem)
+    {
+        bool ward = skill == ArtifactSkill.WardGuard;
+        if (!ward && ArtifactSkillTransactions.HeldSkill(heldItem) != skill)
+            return "";
+        ModKeybind binding = ward ? ArtifactKeybindSystem.WardSkillKey : ArtifactKeybindSystem.ArtifactSkillKey;
+        string Keys(InputMode mode)
+        {
+            var assigned = binding?.GetAssignedKeys(mode);
+            return assigned == null || assigned.Count == 0 ? Text("Unbound") : string.Join(", ", assigned);
+        }
+        return "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad));
     }
 
     private string PanelBindings(InputMode mode, string device)

@@ -19,6 +19,7 @@ public partial class SummonAuditSystem
         var previousCulture = Language.ActiveCulture;
         var world = ModContent.GetInstance<DownedBossSystem>(); var saved = new TagCompound(); world.SaveWorldData(saved);
         var tooltip = typeof(ArtifactSkillUIState).GetMethod("SkillTooltip",BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var direct = typeof(ArtifactSkillUIState).GetMethod("DirectControls", BindingFlags.Instance | BindingFlags.NonPublic)!;
         try {
             Main.myPlayer = 0; var ui = new ArtifactSkillUIState();
             var skills = new[]
@@ -59,8 +60,28 @@ public partial class SummonAuditSystem
                     check(text.Contains(healing) == (radius > 0) && (radius == 0 || healing.Contains(radius.ToString())),
                         "native skill panel shows the corresponding healing radius only for field healing skills");
                     if (record == 0 && route == 0 && !core)
+                    {
                         check(keyboard != gamepad && text.EndsWith(keyboard + "\n" + gamepad, StringComparison.Ordinal),
                             $"native {culture} skill tooltip shows independent keyboard and gamepad panel bindings for {skill}/{netMode}");
+                        string directControl = (string)direct.Invoke(ui, new object[] { skill, actor.HeldItem })!;
+                        check(directControl.Length > 0 && text.Contains(directControl, StringComparison.Ordinal),
+                            $"native {culture} tooltip shows the direct shortcut for the held {skill} artifact");
+                        Item held = actor.inventory[0];
+                        actor.inventory[0] = new Item();
+                        try
+                        {
+                            string emptyHand = (string)tooltip.Invoke(ui, new object[] { skill, state })!;
+                            string wardControl = (string)direct.Invoke(ui, new object[] { ArtifactSkill.WardGuard, actor.HeldItem })!;
+                            check(!emptyHand.Contains(directControl, StringComparison.Ordinal)
+                                && emptyHand.EndsWith(keyboard + "\n" + gamepad, StringComparison.Ordinal)
+                                && wardControl.Length > 0,
+                                $"native {culture} tooltip hides unrelated held-artifact shortcuts and retains the dedicated ward shortcut");
+                        }
+                        finally
+                        {
+                            actor.inventory[0] = held;
+                        }
+                    }
                     check(state.CaptureSnapshot().Equals(before) && (int)RefinedArtifact.GetDaoRoute(actor.HeldItem) == record && RefinedArtifact.IsAwakened(actor.HeldItem),
                         "native early artifact skill panel description preserves resources and item growth");
                 }
