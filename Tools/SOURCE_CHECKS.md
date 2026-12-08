@@ -17,10 +17,10 @@ python Tools/run_source_checks.py
 隔离目录中可使用已有的官方依赖包，与本模组一同加载，不修改用户安装的Mods目录：
 
 ```powershell
-Tools/verify_build.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -AdditionalModPaths <BossChecklist.tmod路径> -AdditionalModDisplayNames @{BossChecklist='Boss Checklist'}
+Tools/verify_build.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -AdditionalModPaths <BossChecklist.tmod路径>
 ```
 
-启用列表只包含本次明确传入的包；脚本核对所有传入模组的添加/完成阶段并复制引擎详细日志到该轮`tmodloader-server.log`。显示名和内部名不同时用映射指定；此外需检查详细日志的注册成功记录，加载成功不等于客户端或兼容玩法验收。参考包不提交进仓库，来源和版本写在审查记录。
+启用列表只包含本次明确传入的包。脚本核对所有传入模组的添加与完成阶段，并复制详细日志到本轮的 `tmodloader-server.log`。显示名和内部名不同时，脚本可用本次运行的详细日志匹配内部名，也支持显式传入 `-AdditionalModDisplayNames`。联动注册结果需检查详细日志，客户端与兼容玩法单独验收。参考包不提交进仓库，来源和版本写在审查记录。
 
 
 ## 原生制作与金币经济审计

@@ -17,6 +17,17 @@ function Read-SharedLog([string]$Path) {
     $reader = [IO.StreamReader]::new($stream)
     try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
+function Test-ServerModLoad([string]$ConsoleLog, [string]$NativeLog, [string]$RunSave, [string]$ModName, [string]$DisplayName) {
+    $display = [regex]::Escape($DisplayName)
+    if ($ConsoleLog -match "(?m)^Adding Content: $display(?: v| \()" -and
+        $ConsoleLog -match "(?m)^Finalizing Content: $display(?: v| \()") { return $true }
+
+    $save = [regex]::Escape($RunSave)
+    if ($NativeLog -notmatch "(?m)^\[[^\r\n]+\] \[tML\]: Saves Are Located At: $save\r?$") { return $false }
+    $name = [regex]::Escape($ModName)
+    return $NativeLog -match "(?m)\[tML\]: Adding Content: $name \(" -and
+        $NativeLog -match "(?m)\[tML\]: Finalizing Content: $name \("
+}
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $tmlRoot = (Resolve-Path -LiteralPath $TModLoaderDir).Path
 $targets = Join-Path $tmlRoot "tMLMod.targets"
@@ -68,6 +79,7 @@ foreach ($additionalPath in $AdditionalModPaths) {
 ConvertTo-Json -InputObject $enabledMods -Compress | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
 $stdout = Join-Path $runRoot "server.log"
 $stderr = Join-Path $runRoot "server.err.log"
+$engineLog = Join-Path $tmlRoot "tModLoader-Logs\server.log"
 $arguments = @("tModLoader.dll", "-server", "-nosteam", "-tmlsavedirectory", ('"' + $saveRoot + '"'), "-modpath", ('"' + $mods + '"'))
 $previousEconomyExport = [Environment]::GetEnvironmentVariable("XIANXIA_EXPORT_ECONOMY", "Process")
 try {
@@ -81,17 +93,17 @@ try {
     do {
         Start-Sleep -Seconds 1
         $log = Read-SharedLog $stdout
-        $loaded = $log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia" -and $log -match "Adding Recipes" -and $log -match "Choose World"
+        $nativeLog = Read-SharedLog $engineLog
+        $loaded = $log -match "Adding Recipes" -and $log -match "Choose World"
         foreach ($modName in $enabledMods) {
-            $displayName = if ($AdditionalModDisplayNames.ContainsKey($modName)) { $AdditionalModDisplayNames[$modName] } else { $modName }
-            $escapedName = [regex]::Escape($displayName)
-            $loaded = $loaded -and $log -match "Adding Content: $escapedName(?:\s|\()" -and $log -match "Finalizing Content: $escapedName(?:\s|\()"
+            $displayName = if ($AdditionalModDisplayNames.ContainsKey($modName)) { $AdditionalModDisplayNames[$modName] }
+                elseif ($modName -eq "XianXia") { "XianXia Mod" } else { $modName }
+            $loaded = $loaded -and (Test-ServerModLoad $log $nativeLog $saveRoot $modName $displayName)
         }
     } while (!$loaded -and !$process.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)
 } finally {
     if (!$process.HasExited) { $process.Kill(); $process.WaitForExit() }
 }
-$engineLog = Join-Path $tmlRoot "tModLoader-Logs\server.log"
 if (Test-Path -LiteralPath $engineLog) {
     Copy-Item -LiteralPath $engineLog -Destination (Join-Path $runRoot "tmodloader-server.log")
 }
