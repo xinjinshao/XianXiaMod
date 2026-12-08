@@ -321,9 +321,8 @@ public partial class SummonAuditSystem
         {
             actor.selectedItem = slot;
             actor.Center = new Vector2((x + width / 2) * 16, (y - 3) * 16);
-            DownedBossSystem.DownedBosses.Add(garden);
             RequestSummon();
-            check(SummonRetained(), "native cloud avatar request outside the thunder biome preserves the jade");
+            check(SummonRetained(), "native cloud avatar request before the garden victory and arena construction preserves the jade");
             for (int dx = 0; dx < tiles.GetLength(0); dx++)
             for (int dy = 0; dy < tiles.GetLength(1); dy++)
                 Main.tile[x + dx - 2, y + dy - 2].ClearEverything();
@@ -336,6 +335,7 @@ public partial class SummonAuditSystem
             int threshold = ThunderMarshCloudsBiome.RequiredTiles;
             for (int i = 0; i < threshold - 1; i++)
                 PlaceBlock(i);
+            DefeatFoundationGardenWarden(check, actor, x + 150, y);
             RequestSummon();
             check(scan.Count(thunder) == threshold - 1 && SummonRetained(),
                 "native failed summon at one crafted block below the thunder threshold preserves the jade");
@@ -343,11 +343,6 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             check(actor.inventory[blockSlot].IsAir && scan.Count(thunder) == threshold,
                 "native final crafted block reaches the artificial thunder threshold");
-            DownedBossSystem.DownedBosses.Remove(garden);
-            RequestSummon();
-            check(SummonRetained(), "native artificial thunder cannot bypass the prerequisite garden boss");
-
-            DownedBossSystem.DownedBosses.Add(garden);
             RequestSummon();
             check(actor.inventory[slot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native server consumes one jade and summons the actual cloud avatar in artificial thunder");
@@ -364,6 +359,68 @@ public partial class SummonAuditSystem
             actor.inventory[slot].TurnToAir();
             actor.inventory[blockSlot].TurnToAir();
             state.BossSummonCooldown = previousCooldown;
+            scan.ResetScan();
+        }
+    }
+
+    private static void DefeatFoundationGardenWarden(Action<bool, string> check, Player actor, int x, int y)
+    {
+        const int width = 12;
+        const string garden = "garden_warden";
+        int brick = ModContent.TileType<GreenwoodConstructedTile>();
+        int key = ModContent.ItemType<SummonGardenBrokenKey>();
+        int bossType = ModContent.NPCType<GardenWarden>();
+        int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
+        check(slot >= 0, "native old-world gardener has room for the broken key fixture");
+        var priorWardens = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Index: index))
+            .Where(entry => entry.Npc.active && entry.Npc.type == bossType).ToArray();
+        var tiles = new AuditTileSnapshot[GreenwoodHerbGardenBiome.RequiredTiles];
+        for (int i = 0; i < tiles.Length; i++)
+            tiles[i] = AuditTileSnapshot.Capture(Main.tile[x + i % width, y + i / width]);
+        Vector2 center = actor.Center;
+        int selected = actor.selectedItem;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        int cooldown = state.BossSummonCooldown;
+        try
+        {
+            foreach (var entry in priorWardens)
+                Main.npc[entry.Index] = new NPC { whoAmI = entry.Index };
+            actor.Center = new Vector2((x + width / 2) * 16, (y - 3) * 16);
+            actor.inventory[slot] = new Item(key);
+            actor.selectedItem = slot;
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                Tile tile = Main.tile[x + i % width, y + i / width];
+                tile.ClearEverything();
+                tile.TileType = (ushort)brick;
+                tile.HasTile = true;
+            }
+            state.BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(actor, slot, key);
+            check(actor.inventory[slot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
+                "native same character spends a broken key to summon exactly one garden warden in artificial greenwood");
+            var beforeLoot = Main.item.Where(item => item.active).ToHashSet();
+            NPC warden = Main.npc.Single(npc => npc.active && npc.type == bossType);
+            warden.life = 1;
+            actor.ApplyDamageToNPC(warden, 100, 0f, 1, false, DamageClass.Generic);
+            Item[] loot = Main.item.Where(item => item.active && !beforeLoot.Contains(item)).ToArray();
+            check(!warden.active && DownedBossSystem.DownedBosses.Contains(garden)
+                && loot.Where(item => item.type == ModContent.ItemType<GreenwoodRoot>()).Sum(item => item.stack) is >= 24 and <= 44,
+                "native garden warden victory records the prerequisite and drops normal greenwood roots");
+            foreach (Item drop in loot)
+                drop.TurnToAir();
+        }
+        finally
+        {
+            foreach (var entry in priorWardens)
+                Main.npc[entry.Index] = entry.Npc;
+            for (int i = 0; i < tiles.Length; i++)
+                tiles[i].Restore(Main.tile[x + i % width, y + i / width]);
+            actor.Center = center;
+            actor.selectedItem = selected;
+            actor.inventory[slot].TurnToAir();
+            state.BossSummonCooldown = cooldown;
             scan.ResetScan();
         }
     }
