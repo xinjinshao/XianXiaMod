@@ -17,6 +17,8 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class IronShardSpirit : ModNPC
 
 {
+    private Player dashTarget;
+
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -91,7 +93,13 @@ public partial class IronShardSpirit : ModNPC
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
+            dashTarget = null;
             return;
+        }
+        if (!ReferenceEquals(dashTarget, target))
+        {
+            NPC.localAI[0] = 0f;
+            dashTarget = target;
         }
         if (++NPC.localAI[0] < 75f) return;
         NPC.localAI[0] = 0f;

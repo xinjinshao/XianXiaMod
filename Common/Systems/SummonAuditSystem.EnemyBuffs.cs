@@ -586,6 +586,32 @@ public partial class SummonAuditSystem
                     enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == 0 && Math.Abs(enemy.velocity.X - 22f) < 0.001f && enemy.netUpdate,
                         "native visible iron shard swarm dashes on frame 75 at the double-speed cap");
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    int targetSlot = enemy.target;
+                    Player original = Main.player[targetSlot];
+                    var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                    replacement.Center = enemy.Center - new Vector2(180, 0);
+                    try
+                    {
+                        Main.player[targetSlot] = replacement;
+                        enemy.velocity = Vector2.Zero;
+                        enemy.netUpdate = false;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 1 && enemy.velocity == Vector2.Zero && !enemy.netUpdate,
+                            "native iron shard cannot spend a prepared swarm dash against a same-slot replacement");
+                        for (int frame = 1; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == windup - 1 && enemy.velocity == Vector2.Zero,
+                            "native iron shard waits the full replacement-target windup");
+                        foreach (NPC neighbor in neighbors.Skip(1)) neighbor.active = false;
+                        enemy.ModNPC.PostAI();
+                        check(enemy.localAI[0] == 0 && enemy.netUpdate
+                            && Vector2.DistanceSquared(enemy.velocity, new Vector2(-13.75f, 0)) < 0.000001f,
+                            "native fresh iron shard dash uses the replacement direction and live swarm count at launch");
+                    }
+                    finally
+                    {
+                        Main.player[targetSlot] = original;
+                    }
                 }
                 finally
                 {
