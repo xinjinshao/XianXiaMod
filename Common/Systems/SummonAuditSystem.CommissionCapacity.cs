@@ -61,6 +61,21 @@ public partial class SummonAuditSystem
                         && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
                         $"native {q.Npc} chat and ledger preview the two registered reward stacks before claiming");
                 }
+                if (capacity == 2 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length == 0)
+                {
+                    const string prefix = "Mods.XianXia.NPCs.Commission.";
+                    string amounts = $"{Lang.GetItemNameValue(Type(q.Reward1))} ×{q.Stack1}, {Lang.GetItemNameValue(Type(q.Reward2))} ×{q.Stack2}";
+                    string preview = Language.GetTextValue(prefix + "InitialRewards", amounts, q.Reputation);
+                    string readyText = Language.GetTextValue(prefix + "ReadyForClaim");
+                    string readyChat = town.GetChat();
+                    DownedBossSystem.DownedBosses.Remove(q.Boss);
+                    string lockedChat = town.GetChat();
+                    DownedBossSystem.DownedBosses.Add(q.Boss);
+                    check(readyChat.Contains(preview) && readyChat.Contains(readyText) && lockedChat.Contains(preview)
+                        && lockedChat.Contains(Language.GetTextValue(prefix + q.Npc + ".Locked")) && !lockedChat.Contains(readyText)
+                        && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
+                        $"native {q.Npc} previews the initial rewards in both locked and ready dialogue without claiming");
+                }
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
                 if (capacity == 2 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length == 0)
@@ -68,7 +83,8 @@ public partial class SummonAuditSystem
                     string rewards = $"{Lang.GetItemNameValue(first)} ×{q.Stack1}, {Lang.GetItemNameValue(second)} ×{q.Stack2}";
                     string expected = Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{q.Npc}.Claimed",
                         q.Reputation, reputation + q.Reputation, rewards);
-                    check(response.ToString() == expected && expected.Contains(rewards),
+                    check(response.ToString() == expected && expected.Contains(rewards)
+                        && !town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.ReadyForClaim")),
                         $"native {q.Npc} initial commission receipt lists the rewards that were actually delivered");
                 }
                 check(DownedBossSystem.ClaimedCommissions.Contains(q.Item2)==ready&&DownedBossSystem.SectReputation==reputation+(ready?q.Item4:0),"native commission claim and reputation commit only when every reward has reusable capacity");

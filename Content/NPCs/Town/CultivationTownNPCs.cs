@@ -21,6 +21,24 @@ namespace XianXia.Content.NPCs.Town;
 
 public abstract class CultivationTownNPC : ModNPC
 {
+    private const string CommissionPrefix = "Mods.XianXia.NPCs.Commission.";
+    private sealed record InitialCommission(string Id, string Boss, int Reputation, (int Type, int Stack)[] Rewards);
+
+    private static InitialCommission GetInitialCommission(string npc) => npc switch
+    {
+        nameof(HerbSectApprentice) => new("herb_sect_apprentice_garden", "garden_warden", 8,
+            [(ModContent.ItemType<GreenwoodRoot>(), 10), (ModContent.ItemType<SpringReturnPill>(), 3)]),
+        nameof(WanderingArtificer) => new("wandering_artificer_furnace", "black_furnace_iron_golem", 8,
+            [(ModContent.ItemType<FurnaceSlagIron>(), 10), (ModContent.ItemType<ArtifactBlankShard>(), 3)]),
+        nameof(TribulationObserver) => new("tribulation_observer_thunder", "thunder_marsh_jiao", 12,
+            [(ModContent.ItemType<TribulationCloudDew>(), 8), (ModContent.ItemType<TribulationResistingPill>(), 3)]),
+        nameof(ArchiveScrollSpirit) => new("archive_scroll_spirit_trial", "formless_sword_soul", 16,
+            [(ModContent.ItemType<SectTrialToken>(), 2), (ModContent.ItemType<OldHeavenDaoScroll>(), 1)]),
+        nameof(FallenHeavenMessenger) => new("fallen_heaven_messenger_tablet", "heaven_tablet_guardian", 24,
+            [(ModContent.ItemType<HeavenDaoFragment>(), 6), (ModContent.ItemType<BrokenHeavenDecree>(), 1)]),
+        _ => null
+    };
+
     protected NetworkText commissionResponse = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
 
     protected string CommissionText(string key, params object[] args)
@@ -40,7 +58,20 @@ public abstract class CultivationTownNPC : ModNPC
     protected static string ServiceChat(string npc, string dialogue, params object[] args) =>
         Language.GetTextValue($"Mods.XianXia.TownGuidance.Dialogue.{npc}.{dialogue}", args)
         + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
-        + FollowupCommissions.Hint(npc, Main.LocalPlayer);
+        + CommissionHint(npc, Main.LocalPlayer);
+
+    private static string CommissionHint(string npc, Player player)
+    {
+        var initial = GetInitialCommission(npc);
+        if (initial == null || player == null || !player.active || player.dead)
+            return "";
+        if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
+            return FollowupCommissions.Hint(npc, player);
+        string rewards = CommissionRewards.Describe(initial.Rewards).ToString();
+        string preview = Language.GetTextValue(CommissionPrefix + "InitialRewards", rewards, initial.Reputation);
+        string status = Language.GetTextValue(CommissionPrefix + (Downed(initial.Boss) ? "ReadyForClaim" : npc + ".Locked"));
+        return "\n\n" + status + "\n" + preview;
+    }
 
     protected static bool TryRouteChat(string npc, out string chat)
     {
@@ -166,8 +197,23 @@ public abstract class CultivationTownNPC : ModNPC
 
     protected virtual bool TryClaimCommission(Player player, out string text)
     {
-        text = CommissionText("Mods.XianXia.NPCs.Commission.Unavailable");
-        return false;
+        string npc = Name;
+        var initial = GetInitialCommission(npc);
+        if (initial == null)
+        {
+            text = CommissionText(CommissionPrefix + "Unavailable");
+            return false;
+        }
+        if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
+            return ClaimFollowupCommission(player, out text);
+        if (!Downed(initial.Boss))
+        {
+            text = CommissionText(CommissionPrefix + npc + ".Locked");
+            return false;
+        }
+        bool claimed = ClaimCommission(player, initial.Id, initial.Reputation, CommissionPrefix + npc + ".Claimed", initial.Rewards);
+        text = commissionResponse.ToString();
+        return claimed;
     }
 
     protected bool ClaimFollowupCommission(Player player, out string text)
@@ -279,27 +325,6 @@ public class HerbSectApprentice : CultivationTownNPC
         }
     }
 
-    protected override bool TryClaimCommission(Player player, out string text)
-    {
-        if (DownedBossSystem.ClaimedCommissions.Contains("herb_sect_apprentice_garden"))
-            return ClaimFollowupCommission(player, out text);
-
-        if (!Downed("garden_warden"))
-        {
-            text = CommissionText("Mods.XianXia.NPCs.Commission.HerbSectApprentice.Locked");
-            return false;
-        }
-
-        bool claimed = ClaimCommission(
-            player,
-            "herb_sect_apprentice_garden",
-            8,
-            "Mods.XianXia.NPCs.Commission.HerbSectApprentice.Claimed",
-            (ModContent.ItemType<GreenwoodRoot>(), 10),
-            (ModContent.ItemType<SpringReturnPill>(), 3));
-        text = commissionResponse.ToString();
-        return claimed;
-    }
 }
 
 [AutoloadHead]
@@ -372,27 +397,6 @@ public class WanderingArtificer : CultivationTownNPC
         }
     }
 
-    protected override bool TryClaimCommission(Player player, out string text)
-    {
-        if (DownedBossSystem.ClaimedCommissions.Contains("wandering_artificer_furnace"))
-            return ClaimFollowupCommission(player, out text);
-
-        if (!Downed("black_furnace_iron_golem"))
-        {
-            text = CommissionText("Mods.XianXia.NPCs.Commission.WanderingArtificer.Locked");
-            return false;
-        }
-
-        bool claimed = ClaimCommission(
-            player,
-            "wandering_artificer_furnace",
-            8,
-            "Mods.XianXia.NPCs.Commission.WanderingArtificer.Claimed",
-            (ModContent.ItemType<FurnaceSlagIron>(), 10),
-            (ModContent.ItemType<ArtifactBlankShard>(), 3));
-        text = commissionResponse.ToString();
-        return claimed;
-    }
 }
 
 [AutoloadHead]
@@ -474,27 +478,6 @@ public class TribulationObserver : CultivationTownNPC
         }
     }
 
-    protected override bool TryClaimCommission(Player player, out string text)
-    {
-        if (DownedBossSystem.ClaimedCommissions.Contains("tribulation_observer_thunder"))
-            return ClaimFollowupCommission(player, out text);
-
-        if (!Downed("thunder_marsh_jiao"))
-        {
-            text = CommissionText("Mods.XianXia.NPCs.Commission.TribulationObserver.Locked");
-            return false;
-        }
-
-        bool claimed = ClaimCommission(
-            player,
-            "tribulation_observer_thunder",
-            12,
-            "Mods.XianXia.NPCs.Commission.TribulationObserver.Claimed",
-            (ModContent.ItemType<TribulationCloudDew>(), 8),
-            (ModContent.ItemType<TribulationResistingPill>(), 3));
-        text = commissionResponse.ToString();
-        return claimed;
-    }
 }
 
 [AutoloadHead]
@@ -575,27 +558,6 @@ public class ArchiveScrollSpirit : CultivationTownNPC
         }
     }
 
-    protected override bool TryClaimCommission(Player player, out string text)
-    {
-        if (DownedBossSystem.ClaimedCommissions.Contains("archive_scroll_spirit_trial"))
-            return ClaimFollowupCommission(player, out text);
-
-        if (!Downed("formless_sword_soul"))
-        {
-            text = CommissionText("Mods.XianXia.NPCs.Commission.ArchiveScrollSpirit.Locked");
-            return false;
-        }
-
-        bool claimed = ClaimCommission(
-            player,
-            "archive_scroll_spirit_trial",
-            16,
-            "Mods.XianXia.NPCs.Commission.ArchiveScrollSpirit.Claimed",
-            (ModContent.ItemType<SectTrialToken>(), 2),
-            (ModContent.ItemType<OldHeavenDaoScroll>(), 1));
-        text = commissionResponse.ToString();
-        return claimed;
-    }
 }
 
 [AutoloadHead]
@@ -684,25 +646,4 @@ public class FallenHeavenMessenger : CultivationTownNPC
         }
     }
 
-    protected override bool TryClaimCommission(Player player, out string text)
-    {
-        if (DownedBossSystem.ClaimedCommissions.Contains("fallen_heaven_messenger_tablet"))
-            return ClaimFollowupCommission(player, out text);
-
-        if (!Downed("heaven_tablet_guardian"))
-        {
-            text = CommissionText("Mods.XianXia.NPCs.Commission.FallenHeavenMessenger.Locked");
-            return false;
-        }
-
-        bool claimed = ClaimCommission(
-            player,
-            "fallen_heaven_messenger_tablet",
-            24,
-            "Mods.XianXia.NPCs.Commission.FallenHeavenMessenger.Claimed",
-            (ModContent.ItemType<HeavenDaoFragment>(), 6),
-            (ModContent.ItemType<BrokenHeavenDecree>(), 1));
-        text = commissionResponse.ToString();
-        return claimed;
-    }
 }

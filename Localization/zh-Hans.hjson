@@ -567,6 +567,8 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: 灵脉幼节
 
 			Commission: {
+				ReadyForClaim: "初始委托已就绪。点击委托即可领取。"
+				InitialRewards: "委托奖励为{0}和{1}点共享声望。每个世界限领一次。"
 				RewardsBusy: "发放奖励还需要{0}个世界掉落物空位。请拾取一些掉落物或稍等片刻再试。委托尚未领取。"
 				Button: 委托
 				Unavailable: 现在还没有适合你的委托。
