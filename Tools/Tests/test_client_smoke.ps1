@@ -49,6 +49,10 @@ function Start-Process {
             $messages += "Boss Checklist registered 11/12 XianXia bosses."
         }
     }
+    if ($fixture.Launches -eq 1 -or $fixture.Launches -eq 5) {
+        Set-Content -LiteralPath $nativeLog -Value (@("Launch Parameters: -tmlsavedirectory $run") + $messages)
+        $messages = @("Starting tModLoader client")
+    }
     Set-Content -LiteralPath $RedirectStandardOutput -Value $messages
     if ($fixture.Launches -eq 2) { Set-Content -LiteralPath $RedirectStandardError -Value "MissingResourceException" }
     $fixture.Client = [pscustomobject]@{ HasExited = ($fixture.Launches -eq 4); ExitCode = 7; Disposed = $false }

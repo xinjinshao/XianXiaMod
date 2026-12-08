@@ -63,10 +63,8 @@ try {
     do {
         Start-Sleep -Milliseconds 500
         $log = Read-ClientLog $stdout
-        if ($BossChecklistPackagePath) {
-            $engineLog = Read-ClientLog (Join-Path $engine "tModLoader-Logs/client.log")
-            if ($engineLog.Contains($runRoot)) { $log += "`n$engineLog" }
-        }
+        $engineLog = Read-ClientLog (Join-Path $engine "tModLoader-Logs/client.log")
+        if ($engineLog.Contains($runRoot)) { $log += "`n$engineLog" }
         $failed = ($log + (Read-ClientLog $stderr)) -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia"
         $loaded = $log -match "Adding Recipes" -and $log -match "Mod Load Completed" -and (
             $Baseline -or ($log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia"))
