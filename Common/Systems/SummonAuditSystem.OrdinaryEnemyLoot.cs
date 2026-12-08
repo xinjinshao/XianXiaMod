@@ -166,17 +166,35 @@ public partial class SummonAuditSystem
         try
         {
             Main.showItemText = false;
+            var fullAuthority = new Player { active = true, whoAmI = full, Center = gel.Center };
+            var collectorAuthority = new Player { active = true, whoAmI = collector, Center = gel.Center + new Vector2(8, 0) };
+            for (int i = 0; i < 58; i++) fullAuthority.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+            Main.player[full] = fullAuthority;
+            Main.player[collector] = collectorAuthority;
+            foreach (var output in serverOutput) output.Sent.Clear();
+            gel.FindOwner(slot);
+            check(gel.playerIndexTheItemIsReservedFor == collector,
+                "native server reserves gel for the player with room instead of the closer full player");
+            byte[][] ownership = serverOutput.Select(output => output.Sent.Single(packet => packet.Length >= 6
+                && packet[2] == MessageID.ItemOwner && BitConverter.ToInt16(packet, 3) == slot)).ToArray();
+
             var fullPlayer = Connect(full);
             for (int i = 0; i < 58; i++) fullPlayer.inventory[i] = new Item(ItemID.DirtBlock, 9999);
             Decode(spawn[full], 256);
+            Decode(ownership[full], 256, MessageID.ItemOwner);
             EnablePickup(fullPlayer);
             grab.Invoke(fullPlayer, new object[] { full });
             check(Main.item[slot].active && Main.item[slot].stack == quantity && CountGel(fullPlayer) == 0,
                 $"native full client keeps decoded shared gel; inventory={CountGel(fullPlayer)}, active={Main.item[slot].active}, stack={Main.item[slot].stack}");
             Item fullClientGel = Main.item[slot];
+            fullPlayer.inventory[0].TurnToAir();
+            grab.Invoke(fullPlayer, new object[] { full });
+            check(Main.item[slot].active && Main.item[slot].stack == quantity && CountGel(fullPlayer) == 0,
+                "native client with newly freed inventory cannot take gel reserved for the other player before removal");
 
             var collectingPlayer = Connect(collector);
             Decode(spawn[collector], 256);
+            Decode(ownership[collector], 256, MessageID.ItemOwner);
             EnablePickup(collectingPlayer);
             grab.Invoke(collectingPlayer, new object[] { collector });
             check(!Main.item[slot].active && CountGel(collectingPlayer) == quantity,
@@ -197,7 +215,6 @@ public partial class SummonAuditSystem
             Main.myPlayer = full;
             Main.item[slot] = fullClientGel;
             Decode(relayed.Single(), 256);
-            fullPlayer.inventory[0].TurnToAir();
             grab.Invoke(fullPlayer, new object[] { full });
             check(!Main.item[slot].active && CountGel(fullPlayer) == 0 && CountGel(collectingPlayer) == quantity,
                 "native other client cannot pick up the removed shared gel after freeing its inventory");
@@ -229,15 +246,16 @@ public partial class SummonAuditSystem
                 "native client decodes the shared gel with its original slot and quantity");
             player.Center = Main.item[slot].Center;
             Main.item[slot].noGrabDelay = 0;
-            Main.item[slot].playerIndexTheItemIsReservedFor = player.whoAmI;
+            check(Main.item[slot].playerIndexTheItemIsReservedFor == collector,
+                "native client retains the server's shared gel reservation");
         }
-        void Decode(byte[] packet, int sender)
+        void Decode(byte[] packet, int sender, int expected = MessageID.SyncItem)
         {
             byte[] payload = packet[2..];
             using var reader = new BinaryReader(new MemoryStream(payload));
             var buffer = new MessageBuffer { whoAmI = sender, readBuffer = payload, reader = reader };
             buffer.GetData(0, payload.Length, out int kind);
-            check(kind == MessageID.SyncItem, "official shared pickup decoder reads the original item sync message");
+            check(kind == expected, "official shared pickup decoder reads the original item or reservation message");
         }
     }
 }
