@@ -31,12 +31,23 @@ new BossSummonMaterialRecipes().AddRecipes();
 foreach(string lang in new[]{"en-US","zh-Hans"}) {
  using var json=JsonDocument.Parse(File.ReadAllText(Path.Combine(repo,"Localization/boss-checklist",lang+".hjson")));
  var texts=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("BossChecklistIntegration");
- string trialNames = File.ReadAllText(Path.Combine(repo,"Localization/cultivation-rules",lang+".hjson"));
+ string baseNames = File.ReadAllText(Path.Combine(repo,"Localization",lang+".hjson"));
+ string generatedNames = File.ReadAllText(Path.Combine(repo,"Localization/generated",lang+".hjson"));
+ const string npcReference = @"\{\$Mods\.XianXia\.NPCs\.(\w+)\.DisplayName\}";
+ string NpcName(string npc)
+ {
+  var match = npc == "SpiritVeinWyrm"
+   ? Regex.Match(baseNames, @"(?m)^\s*SpiritVeinWyrm\.DisplayName: ([^\r\n]+)")
+   : Regex.Match(generatedNames, @"(?m)^\s*" + Regex.Escape(npc) + @": \{\s*DisplayName: ""([^""]+)""");
+  Check(match.Success, $"NPC reference {npc} has an actual display name in {lang}");
+  return match.Groups[1].Value;
+ }
  foreach(var entry in texts.EnumerateObject())
  {
   string key = "Mods.XianXia.BossChecklistIntegration." + entry.Name;
   if (entry.Value.ValueKind == JsonValueKind.String) Language.Values[key] = entry.Value.GetString();
-  else Language.Values[key + ".SpawnInfo"] = entry.Value.GetProperty("SpawnInfo").GetString();
+  else Language.Values[key + ".SpawnInfo"] = Regex.Replace(entry.Value.GetProperty("SpawnInfo").GetString(),
+   npcReference, match => NpcName(match.Groups[1].Value));
  }
  ModLoader.Checklist=new Mod();system.PostSetupContent();Check(ModLoader.Checklist.Calls.Count==12&&BossChecklistIntegrationSystem.RegisteredBossCount==12,"All twelve actual registrations accepted");
  for(int i=0;i<12;i++) {
@@ -141,8 +152,9 @@ foreach(string lang in new[]{"en-US","zh-Hans"}) {
   if (entry.Boss != "SpiritVeinWyrm")
   {
    var requirement = Regex.Match(summonSource, @"CanUseBossSummon\([^;]+?""([a-z_]+)""\)");
-   var canonical = Regex.Match(trialNames, @"(?m)^\s*" + Regex.Escape(requirement.Groups[1].Value) + @":\s*""([^""]+)""");
-   Check(requirement.Success && canonical.Success && text.Value.Contains(canonical.Groups[1].Value),
+   string npc = expected.Single(boss => boss.Id == requirement.Groups[1].Value).Boss;
+   var references = Regex.Matches(texts.GetProperty(entry.Boss).GetProperty("SpawnInfo").GetString(), npcReference);
+   Check(requirement.Success && references.Count == 1 && references[0].Groups[1].Value == npc && text.Value.Contains(NpcName(npc)),
     "Bilingual spawn hint names the actual prerequisite using the same name as the summon rejection");
   }
   if (entry.Boss == "SpiritVeinWyrm")
