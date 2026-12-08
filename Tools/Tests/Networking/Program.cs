@@ -2017,6 +2017,19 @@ foreach(int pixels in new[]{320,480,720,1080,1920})foreach(float scale in new[]{
  float extent=CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);Check(extent>0&&extent<=maximum&&extent<=pixels/scale-20+.001f,"World route shell fits scaled viewport without a forced overflowing minimum");
 }
 foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
+{
+    float safeZoom = float.IsFinite(zoom) ? zoom : 1f;
+    var panel = CultivationPanelLayoutRules.SkillPanelBounds(width, height, zoom, 1500, 1500);
+    Check(panel.Width > 0 && panel.Height > 0 && panel.Width <= 300 && panel.Height <= 300
+        && panel.X + panel.Width <= width / safeZoom + .001f
+        && panel.Y + panel.Height <= height / safeZoom + .001f,
+        "Skill panel fits the scaled screen even when its saved position is outside the viewport.");
+    float visible = panel.Height - 16;
+    float lastSkill = CultivationPanelLayoutRules.RevealRow(0, visible, 274, 244, 30);
+    Check(lastSkill + visible >= 274 && lastSkill <= 244,
+        "Keyboard selection can reveal the last skill inside the resized viewport.");
+}
+foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
 foreach (int labelHeight in new[] { 28, 56 })
 {
     float safeZoom = float.IsFinite(zoom) ? zoom : 1f;

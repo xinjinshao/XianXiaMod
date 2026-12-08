@@ -9,6 +9,17 @@ public static class CultivationPanelLayoutRules
         return System.Math.Min(maximum,System.Math.Max(1,viewport - 20));
     }
 
+    internal static (float X, float Y, float Width, float Height) SkillPanelBounds(
+        int pixelsWide, int pixelsHigh, float uiScale, float preferredX, float preferredY)
+    {
+        float scale = float.IsFinite(uiScale) && uiScale > 0 ? uiScale : 1f;
+        float width = FitExtent(pixelsWide, scale, 300);
+        float height = FitExtent(pixelsHigh, scale, 300);
+        return (System.Math.Clamp(float.IsFinite(preferredX) ? preferredX : 0, 0, System.Math.Max(0, pixelsWide / scale - width)),
+            System.Math.Clamp(float.IsFinite(preferredY) ? preferredY : 0, 0, System.Math.Max(0, pixelsHigh / scale - height)),
+            width, height);
+    }
+
     internal static float RevealRow(float scroll, float viewHeight, float contentHeight, float rowTop, float rowHeight)
     {
         if (viewHeight <= 0 || contentHeight <= viewHeight)

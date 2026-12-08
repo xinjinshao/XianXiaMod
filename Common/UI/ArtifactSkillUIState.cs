@@ -15,15 +15,24 @@ namespace XianXia.Common.UI;
 
 public class ArtifactSkillUIState : UIState
 {
-    private const float PanelHeight = 300f;
+    private const int GridHeight = 274, ButtonHeight = 30;
     private UIPanel panel;
+    private UIList viewport;
+    private UIElement grid;
+    private UIScrollbar scrollbar;
+    private ArtifactSkill? previousSelection;
     private UIText status;
     private readonly List<(UITextPanel<string> Button, ArtifactSkill Skill)> skillButtons = new();
     private string Text(string key, params object[] args) => Language.GetTextValue("Mods.XianXia.Skills." + key, args);
     public override void OnInitialize()
     {
-        panel = new UIPanel(); panel.Left.Set(28,0); panel.Top.Set(140,0); panel.Width.Set(300,0); panel.Height.Set(PanelHeight,0); Append(panel);
-        status = new UIText("",0.75f); panel.Append(status);
+        panel = new UIPanel(); panel.Left.Set(28,0); panel.Top.Set(140,0); panel.Width.Set(300,0); panel.Height.Set(300,0); Append(panel);
+        panel.SetPadding(8);
+        viewport = new UIList(); viewport.Width.Set(-20, 1); viewport.Height.Set(0, 1); panel.Append(viewport);
+        scrollbar = new UIScrollbar(); scrollbar.Left.Set(-16, 1); scrollbar.Width.Set(16, 0); scrollbar.Height.Set(0, 1);
+        panel.Append(scrollbar); viewport.SetScrollbar(scrollbar);
+        grid = new UIElement(); grid.Width.Set(0, 1); grid.Height.Set(GridHeight, 0); viewport.Add(grid);
+        status = new UIText("",0.75f); grid.Append(status);
         AddButton("Sword",0,ArtifactSkill.SwordBurst); AddButton("Array",92,ArtifactSkill.ArrayPulse); AddButton("Ward",184,ArtifactSkill.WardGuard);
         AddButton("Moon",0,ArtifactSkill.MoonCrescent,64);
         AddButton("Wheel",92,ArtifactSkill.WheelFormation,64);
@@ -44,35 +53,52 @@ public class ArtifactSkillUIState : UIState
     }
     private void AddButton(string key,float left,ArtifactSkill skill,float top=28)
     {
-        var button = new UITextPanel<string>(Text(key),0.75f); button.Left.Set(left,0); button.Top.Set(top,0);
-        button.Width.Set(86,0); button.Height.Set(30,0);
+        var button = new ResponsiveTextButton(Text(key),0.75f);
+        button.Left.Set(0, left / 276); button.Top.Set(top,0);
+        button.Width.Set(-4, 1f / 3); button.Height.Set(ButtonHeight,0);
         skillButtons.Add((button, skill));
-        button.OnLeftClick += (_,_) => ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
-        panel.Append(button);
+        button.OnLeftClick += (e, _) => {
+            if (viewport.ContainsPoint(e.MousePosition))
+                ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
+        };
+        grid.Append(button);
     }
     public override void Update(GameTime gameTime)
     {
         if (Main.gameMenu || Main.dedServ || !Main.LocalPlayer.active || Main.LocalPlayer.dead) return;
         var config = Terraria.ModLoader.ModContent.GetInstance<XianXiaClientConfig>();
-        float scale = Math.Max(0.01f, Main.UIScale);
-        float x = MathHelper.Clamp(config.SkillPanelX, 0f, Math.Max(0f, Main.screenWidth / scale - 300f));
-        float y = MathHelper.Clamp(config.SkillPanelY, 0f, Math.Max(0f, Main.screenHeight / scale - PanelHeight));
-        if (panel.Left.Pixels != x || panel.Top.Pixels != y)
+        float scale = float.IsFinite(Main.UIScale) && Main.UIScale > 0 ? Main.UIScale : 1f;
+        var bounds = CultivationPanelLayoutRules.SkillPanelBounds(Main.screenWidth, Main.screenHeight, scale,
+            config.SkillPanelX, config.SkillPanelY);
+        bool resized = panel.Width.Pixels != bounds.Width || panel.Height.Pixels != bounds.Height;
+        if (resized || panel.Left.Pixels != bounds.X || panel.Top.Pixels != bounds.Y)
         {
-            panel.Left.Set(x, 0); panel.Top.Set(y, 0); panel.Recalculate();
+            panel.Left.Set(bounds.X, 0); panel.Top.Set(bounds.Y, 0);
+            panel.Width.Set(bounds.Width, 0); panel.Height.Set(bounds.Height, 0);
+            panel.Recalculate();
         }
         base.Update(gameTime);
         var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
         status.SetText(state.wardGuardTimer > 0 ? Text("WardStatus",(state.activeSkillCooldown+59)/60,(state.wardGuardTimer+59)/60)
             : state.activeSkillCooldown > 0 ? Text("Cooldown", (state.activeSkillCooldown + 59)/60) : Text("Ready"));
-        if (panel.ContainsPoint(Main.MouseScreen / scale)) Main.LocalPlayer.mouseInterface = true;
+        Vector2 mouse = Main.MouseScreen / scale;
+        if (panel.ContainsPoint(mouse)) Main.LocalPlayer.mouseInterface = true;
         var selected = Main.LocalPlayer.GetModPlayer<ArtifactInputPlayer>().SelectedPanelSkill;
+        if (selected.HasValue && (resized || selected != previousSelection))
+        {
+            var button = skillButtons.Find(entry => entry.Skill == selected.Value).Button;
+            if (button != null)
+                scrollbar.ViewPosition = CultivationPanelLayoutRules.RevealRow(scrollbar.ViewPosition,
+                    viewport.GetInnerDimensions().Height, GridHeight, button.Top.Pixels, ButtonHeight);
+        }
+        previousSelection = selected;
+        bool insideViewport = viewport.ContainsPoint(mouse);
         bool hovered = false;
         foreach (var entry in skillButtons) {
             bool available = ArtifactInputPlayer.PanelUnavailableReason(Main.LocalPlayer, entry.Skill) == null;
             entry.Button.BackgroundColor = available ? new Color(45,75,105) : new Color(45,45,50);
             entry.Button.BorderColor = selected == entry.Skill ? Color.Gold : available ? new Color(130,190,215) : new Color(80,80,85);
-            if (entry.Button.ContainsPoint(Main.MouseScreen / scale))
+            if (insideViewport && entry.Button.ContainsPoint(mouse))
             { hovered = true; Main.instance.MouseText(SkillTooltip(entry.Skill, state)); }
         }
         if (!hovered && selected is ArtifactSkill selectedSkill) Main.instance.MouseText(Text("PanelControls") + "\n" + SkillTooltip(selectedSkill,state));
