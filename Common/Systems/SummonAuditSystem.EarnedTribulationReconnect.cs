@@ -617,6 +617,10 @@ public partial class SummonAuditSystem
                     "native committed route shows the exact registered reward recipe at its altar");
                 Item tracked = rewardRecipe.requiredItem.Single(item => item.stack > 1);
                 string trackedName = Lang.GetItemNameValue(tracked.type);
+                var enemySources = ModContent.GetInstance<MaterialDropSources>();
+                string[] enemyLines = enemySources.ForItem(tracked.type)
+                    .Select(source => Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.RouteRewardMaterialSource",
+                        trackedName, enemySources.Description(source))).Distinct().ToArray();
                 int[] spare = Enumerable.Range(0, 58).Where(index => index != slot && actor.inventory[index].IsAir).Take(2).ToArray();
                 Item first = actor.inventory[spare[0]], second = actor.inventory[spare[1]];
                 int carried = actor.inventory.Take(58).Where(item => item.type == tracked.type).Sum(item => item.stack);
@@ -624,9 +628,14 @@ public partial class SummonAuditSystem
                 {
                     check(routeGuide.Contains($"{trackedName} {Math.Min(carried, tracked.stack)}/{tracked.stack}"),
                         "native route reward uses the current backpack count for its required materials");
+                    check(carried < tracked.stack && enemyLines.Length > 0 && enemyLines.All(line => routeGuide.Contains(line, StringComparison.Ordinal)),
+                        "native route reward names the registered enemy sources of missing common material");
                     actor.inventory[spare[0]] = new Item(tracked.type, tracked.stack - 1);
                     actor.inventory[spare[1]] = new Item(tracked.type, 2);
-                    check(SectLedger.RouteGuidance(route, actor).Contains($"{trackedName} {tracked.stack}/{tracked.stack}")
+                    string funded = SectLedger.RouteGuidance(route, actor);
+                    check(funded.Contains($"{trackedName} {tracked.stack}/{tracked.stack}")
+                        && enemyLines.All(line => !funded.Contains(line, StringComparison.Ordinal))
+                        && sourceLines.All(line => funded.Contains(line, StringComparison.Ordinal))
                         && actor.inventory[spare[0]].stack == tracked.stack - 1 && actor.inventory[spare[1]].stack == 2,
                         "native route reward combines stacks, caps progress at the requirement and preserves materials");
                 }

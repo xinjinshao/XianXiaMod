@@ -373,8 +373,10 @@ public class SectLedger : ModItem
             string readiness = rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count)
                 ? CraftingStationGuidance(player.adjTile[rewardStation], rewardName, rewardStationName) : "";
             var bossSources = ModContent.GetInstance<BossRewardSources>();
+            var enemySources = ModContent.GetInstance<MaterialDropSources>();
             var missingSources = requirements.Where(group => CarriedCount(player, group.Type, group.Count) < group.Count)
-                .SelectMany(group => bossSources.ForItem(group.Type).Select(bossSources.Description).Distinct()
+                .SelectMany(group => bossSources.ForItem(group.Type).Select(bossSources.Description)
+                    .Concat(enemySources.ForItem(group.Type).Select(enemySources.Description)).Distinct()
                     .Select(source => Guidance("RouteRewardMaterialSource").Format(Lang.GetItemNameValue(group.Type), source)));
             string sources = string.Concat(missingSources.Select(line => "\n" + line));
             return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
