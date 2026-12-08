@@ -587,8 +587,34 @@ public partial class SummonAuditSystem
                     $"native crafted altar commits {route} and consumes the earned Core material");
                 string committed = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.CurrentRoute")
                     .Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
-                check(SectLedger.RouteReadiness(actor).Length == 0 && SectLedger.RouteGuidance(route, actor) == "\n" + committed,
-                    "native committed route replaces preparation with the selected route name");
+                int rewardGuideType = route switch
+                {
+                    DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),
+                    DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.ItemType<SeveredHeavenEdge>(),
+                    _ => ModContent.ItemType<StarAbyssPact>()
+                };
+                var rewardRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe =>
+                    !recipe.Disabled && recipe.createItem.type == rewardGuideType);
+                string routeGuide = SectLedger.RouteGuidance(route, actor);
+                check(SectLedger.RouteReadiness(actor).Length == 0 && routeGuide.StartsWith("\n" + committed + "\n", StringComparison.Ordinal)
+                    && routeGuide.Contains(Lang.GetItemNameValue(rewardGuideType))
+                    && routeGuide.Contains(Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>()))
+                    && rewardRecipe.requiredItem.All(item => routeGuide.Contains($"{Lang.GetItemNameValue(item.type)} ×{item.stack}")),
+                    "native committed route shows the exact registered reward recipe at its altar");
+                Item oldArmor = actor.armor[3];
+                try
+                {
+                    actor.inventory[slot] = new Item(rewardGuideType);
+                    check(SectLedger.RouteGuidance(route, actor) == "\n" + committed, "native carried route reward hides its recipe");
+                    actor.armor[3] = actor.inventory[slot];
+                    actor.inventory[slot] = new Item();
+                    check(SectLedger.RouteGuidance(route, actor) == "\n" + committed, "native equipped route reward hides its recipe");
+                }
+                finally
+                {
+                    actor.inventory[slot] = new Item();
+                    actor.armor[3] = oldArmor;
+                }
 
                 var saved = new TagCompound();
                 world.SaveWorldData(saved);

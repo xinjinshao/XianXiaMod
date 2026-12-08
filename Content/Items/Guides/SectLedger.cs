@@ -343,7 +343,24 @@ public class SectLedger : ModItem
     internal static string RouteGuidance(DownedBossSystem.EndgameRoute route, Player player = null)
     {
         if (route != DownedBossSystem.EndgameRoute.None)
-            return "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+        {
+            string selected = "\n" + Guidance("CurrentRoute").Format(Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+            if (player == null || route != DownedBossSystem.ChosenRoute)
+                return selected;
+
+            int reward = route switch
+            {
+                DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),
+                DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.ItemType<SeveredHeavenEdge>(),
+                DownedBossSystem.EndgameRoute.AcceptStarAbyss => ModContent.ItemType<StarAbyssPact>(),
+                _ => 0
+            };
+            if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
+                return selected;
+
+            return selected + FormatRecipe(reward, out _, allowMetConditions: true, stationOverride:
+                (ModContent.TileType<DaoSeveringAltarTile>(), Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>())));
+        }
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
         string altarName = Lang.GetItemNameValue(altar);
