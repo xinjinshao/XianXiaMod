@@ -85,7 +85,15 @@ try {
         throw "Client exited before a successful load (exit code $($client.ExitCode)). See isolated logs in $runRoot"
     }
     if (!$loaded) {
-        throw "Client load did not complete within $LoadWaitSeconds seconds. See isolated logs in $runRoot"
+        $lastMilestone = switch -Regex ($log) {
+            "Adding Recipes" { "adding recipes"; break }
+            "Finalizing Content:" { "finalizing mod content"; break }
+            "Adding Content:" { "adding mod content"; break }
+            "Device Created" { "graphics device created"; break }
+            "Starting tModLoader client" { "client process started"; break }
+            default { "no startup milestone recorded" }
+        }
+        throw "Client load did not complete within $LoadWaitSeconds seconds (last observed milestone: $lastMilestone). See isolated logs in $runRoot"
     }
     if ($Baseline) {
         Write-Output "tModLoader client baseline passed with no XianXia package."

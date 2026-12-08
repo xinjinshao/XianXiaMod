@@ -67,7 +67,7 @@ try {
     $output = & $tool @options
     if ($output[-1] -notmatch "passed") { throw "Expected successful load" }
     if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Successful run leaked its client process" }
-    foreach ($expected in "reported a mod load error", "did not complete within 1 seconds", "exit code 7") {
+    foreach ($expected in "reported a mod load error", "did not complete within 1 seconds (last observed milestone: adding recipes)", "exit code 7") {
         try {
             & $tool @options | Out-Null
             throw "Expected the run to fail with: $expected"
