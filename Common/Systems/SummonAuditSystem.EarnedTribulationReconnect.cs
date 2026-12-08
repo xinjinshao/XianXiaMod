@@ -621,6 +621,35 @@ public partial class SummonAuditSystem
                     actor.inventory[spare[0]] = first;
                     actor.inventory[spare[1]] = second;
                 }
+                var materialSlots = Enumerable.Range(0, 58).Where(index => index != slot && actor.inventory[index].IsAir)
+                    .Take(rewardRecipe.requiredItem.Count).ToArray();
+                var oldMaterials = materialSlots.Select(index => actor.inventory[index]).ToArray();
+                int altarTile = ModContent.TileType<DaoSeveringAltarTile>();
+                bool oldAdjacency = actor.adjTile[altarTile];
+                string altarName = Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>());
+                string rewardName = Lang.GetItemNameValue(rewardGuideType);
+                string needAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsNeedStation", rewardName, altarName);
+                string atAltar = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialsAtStation", rewardName, altarName);
+                try
+                {
+                    check(!routeGuide.Contains(needAltar) && !routeGuide.Contains(atAltar),
+                        "native route reward with missing materials has no readiness line");
+                    for (int ingredient = 0; ingredient < materialSlots.Length; ingredient++)
+                        actor.inventory[materialSlots[ingredient]] = rewardRecipe.requiredItem[ingredient].Clone();
+                    actor.adjTile[altarTile] = false;
+                    check(SectLedger.RouteGuidance(route, actor).Contains(needAltar),
+                        "native funded route reward directs the player to the Dao Severing Altar");
+                    actor.adjTile[altarTile] = true;
+                    check(SectLedger.RouteGuidance(route, actor).Contains(atAltar)
+                        && actor.inventory[materialSlots[0]].stack == rewardRecipe.requiredItem[0].stack,
+                        "native funded route reward confirms the nearby altar without consuming materials");
+                }
+                finally
+                {
+                    actor.adjTile[altarTile] = oldAdjacency;
+                    for (int ingredient = 0; ingredient < materialSlots.Length; ingredient++)
+                        actor.inventory[materialSlots[ingredient]] = oldMaterials[ingredient];
+                }
                 Item oldArmor = actor.armor[3];
                 try
                 {

@@ -358,15 +358,21 @@ public class SectLedger : ModItem
             if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
                 return selected;
 
+            int rewardStation = ModContent.TileType<DaoSeveringAltarTile>();
+            string rewardStationName = Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>());
             string recipeText = FormatRecipe(reward, out Recipe rewardRecipe, allowMetConditions: true, stationOverride:
-                (ModContent.TileType<DaoSeveringAltarTile>(), Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>())));
+                (rewardStation, rewardStationName));
             if (rewardRecipe == null)
                 return selected;
 
-            var requirements = rewardRecipe.requiredItem.GroupBy(item => item.type);
+            var requirements = rewardRecipe.requiredItem.GroupBy(item => item.type)
+                .Select(group => (Type: group.Key, Count: group.Sum(item => item.stack))).ToArray();
             string progress = string.Join(", ", requirements.Select(group =>
-                MaterialProgress(player, group.Key, group.Sum(item => item.stack))));
-            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(reward), progress);
+                MaterialProgress(player, group.Type, group.Count)));
+            string rewardName = Lang.GetItemNameValue(reward);
+            string readiness = rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count)
+                ? CraftingStationGuidance(player.adjTile[rewardStation], rewardName, rewardStationName) : "";
+            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness;
         }
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
@@ -478,8 +484,7 @@ public class SectLedger : ModItem
             {
                 int tile = nextRecipe.requiredTile[0];
                 string station = GuidanceValue(tile == TileID.WorkBenches ? "WorkBench" : "DemonAltar");
-                result += "\n" + Guidance(player.adjTile[tile] ? "SummonMaterialsAtStation" : "SummonMaterialsNeedStation")
-                    .Format(Lang.GetItemNameValue(nextRecipe.createItem.type), station);
+                result += CraftingStationGuidance(player.adjTile[tile], Lang.GetItemNameValue(nextRecipe.createItem.type), station);
             }
             foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             {
@@ -610,6 +615,9 @@ public class SectLedger : ModItem
 
     private static string MaterialProgress(Player player, int type, int required) =>
         $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
+
+    private static string CraftingStationGuidance(bool nearby, string itemName, string stationName) =>
+        "\n" + Guidance(nearby ? "SummonMaterialsAtStation" : "SummonMaterialsNeedStation").Format(itemName, stationName);
 
     private static string FormatIngredient(Recipe recipe, Item item, int batches)
     {
