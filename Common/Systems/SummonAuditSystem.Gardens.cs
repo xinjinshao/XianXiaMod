@@ -67,6 +67,32 @@ public partial class SummonAuditSystem
             check(GreenwoodGardenSystem.ShelterIntact(area),"native garden has a broken wood roof non-solid posts and complete vanilla bench/bottle frames");
             check(!Main.tileSolid[TileID.WoodenBeam] && !Main.tile[area.X, floor - 2].HasTile && !Main.tile[area.Right - 1, floor - 2].HasTile,
                 "native garden shelter posts do not block either walking approach");
+            check(!GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true)
+                && !GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: false),
+                "native garden detects natural rock outside both clear interior entrances");
+            for (int x = area.Left - 2; x < area.Left; x++)
+            for (int y = floor - 4; y < floor; y++)
+            {
+                Tile cell = Main.tile[x, y];
+                cell.HasTile = false;
+            }
+            check(GreenwoodGardenSystem.HasClearEntranceSweep(area, left: true)
+                && !GreenwoodGardenSystem.HasClearEntranceSweep(area, left: false),
+                "native garden runs a player-sized sweep only through the cleared approach");
+            Tile approach = Main.tile[area.Left - 1, floor - 1];
+            approach.LiquidAmount = 1;
+            try { check(!GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true), "native garden detects liquid on the open approach"); }
+            finally { approach.LiquidAmount = 0; }
+            Tile obstruction = Main.tile[area.Left + 5, floor - 2];
+            obstruction.HasTile = true;
+            obstruction.TileType = TileID.Stone;
+            try
+            {
+                check(GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true)
+                    && !GreenwoodGardenSystem.HasClearEntranceSweep(area, left: true),
+                    "native garden distinguishes an open approach from a blocked interior sweep");
+            }
+            finally { obstruction.HasTile = false; }
             Tile bottleTile = Main.tile[area.X + 14,floor - 2]; short bottleFrame = bottleTile.TileFrameX;
             bottleTile.TileFrameX = 18;
             try { check(!GreenwoodGardenSystem.ShelterIntact(area),"native garden shelter audit rejects a wrong bottle frame"); }

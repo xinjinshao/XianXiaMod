@@ -37,6 +37,33 @@ public class GreenwoodGardenSystem : ModSystem
         }
         return !Main.tile[area.X + 16,area.Y + 1].HasTile;
     }
+
+    internal static bool HasOpenEntranceApproach(Rectangle area, bool left)
+    {
+        int floor = area.Bottom - SoilDepth;
+        int firstColumn = left ? area.Left - 2 : area.Right - 2;
+        if (area.Width != Width || area.Height != Height || !WorldGen.InWorld(firstColumn, floor - 4, 12)
+            || !WorldGen.InWorld(firstColumn + 3, floor - 1, 12))
+            return false;
+        for (int x = firstColumn; x < firstColumn + 4; x++)
+        for (int y = floor - 4; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (tile.HasTile || tile.LiquidAmount > 0)
+                return false;
+        }
+        return true;
+    }
+
+    internal static bool HasClearEntranceSweep(Rectangle area, bool left)
+    {
+        const int BedWingWidth = 12;
+        // Stop inside the planting wing, before the raised workbench in the central shelter.
+        var wing = new Rectangle(left ? area.Left : area.Right - BedWingWidth, area.Top, BedWingWidth, area.Height);
+        return HasOpenEntranceApproach(area, left)
+            && WorldGenerationAccess.HasHorizontalClearance(wing, area.Bottom - SoilDepth, left);
+    }
+
     public override void ClearWorld() => Gardens.Clear();
     public override void SaveWorldData(TagCompound tag) => tag["greenwoodGardens"] = Gardens.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
     public override void LoadWorldData(TagCompound tag)

@@ -141,7 +141,15 @@ public class WorldAuditCommand : ModCommand
                 else clear &= !tile.HasTile || crop || tile.TileType == global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterTile(x - garden.Left,y - garden.Top);
             }
             bool biomeActive = IsBiomeActiveAt<GreenwoodHerbGardenBiome>(new Point(garden.Center.X, floor - 3));
-            gardenReports.Add(new { garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames, BiomeActive = biomeActive, BedIntact = bed, WalkwayClear = clear, Dry = dry, ShelterIntact = global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterIntact(garden) });
+            gardenReports.Add(new {
+                garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames,
+                BiomeActive = biomeActive, BedIntact = bed, WalkwayClear = clear, Dry = dry,
+                ShelterIntact = GreenwoodGardenSystem.ShelterIntact(garden),
+                LeftApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: true),
+                RightApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: false),
+                LeftSweepClear = GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: true),
+                RightSweepClear = GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: false)
+            });
         }
         var workshopReports = new List<object>();
         foreach (var room in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops) {

@@ -116,12 +116,15 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(report, 2, required=("GreenwoodGardens",))
         garden = dict(X=2445, Y=473, Width=31, Height=13, SoilTiles=124,
                       Crops=6, CropFrames=[0, 18, 36, 0, 18, 36], BiomeActive=True,
-                      BedIntact=True, WalkwayClear=True, Dry=True, ShelterIntact=True)
+                      BedIntact=True, WalkwayClear=True, Dry=True, ShelterIntact=True,
+                      LeftApproachOpen=True, RightApproachOpen=False, LeftSweepClear=True, RightSweepClear=False)
         report["GreenwoodGardens"] = [garden]
         self.assertEqual(runner.validate_generated_world(report, 2, required=("GreenwoodGardens",))["GreenwoodGardens"], 1)
         runner.validate_reload(report, dict(report), 2)
         with self.assertRaises(AssertionError):
             runner.validate_reload(report, dict(report, GreenwoodGardens=[dict(garden, Dry=False)]), 2)
+        with self.assertRaisesRegex(AssertionError, "Clear sweep through a blocked approach"):
+            runner.validate_generated_world(dict(report, GreenwoodGardens=[dict(garden, LeftApproachOpen=False)]), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: GreenwoodGardens"):
             runner.validate_reload(report, dict(report, GreenwoodGardens=[]), 2)
 
