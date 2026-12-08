@@ -19,6 +19,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Tiles.Stations;
+using XianXia.Content.NPCs.Enemies;
 
 namespace XianXia.Common.Systems;
 
@@ -56,6 +57,17 @@ public partial class SummonAuditSystem
             player.inventory[9] = ItemIO.Load(ItemIO.Save(furnace));
             check(player.inventory[9].type == ModContent.ItemType<HeavenFireFurnace>() && player.inventory[9].stack == 1,
                 "native earned Heaven Fire Furnace is available after the Tribulation reconnect");
+            ushort vein = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
+            for (int column = 0; column < width; column++)
+                for (int row = 0; row < height; row++)
+                {
+                    Tile tile = Main.tile[x + column, y + row];
+                    tile.ClearEverything();
+                    tile.TileType = vein;
+                    tile.HasTile = true;
+                }
+            // 83 for the first pair, then 27 alongside at least 16 from their classic drops.
+            CollectEndgameSummonStones(check, player, 110);
             Main.dayTime = false;
             DownedBossSystem.DownedBosses.Remove(immortal);
             DownedBossSystem.DownedBosses.Remove(core);
@@ -69,6 +81,7 @@ public partial class SummonAuditSystem
                     tile.HasTile = true;
                 }
 
+            player.GetModPlayer<ServerBiomePlayer>().ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             check(player.InModBiome<MoonboneAbyssBiome>(), "native reloaded Tribulation realm qualifies in the artificial Moonbone Abyss");
             var coreSummon = ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
@@ -81,6 +94,8 @@ public partial class SummonAuditSystem
 
             var immortalSummon = ModContent.GetInstance<SummonMoonboneRitualTalisman>();
             int immortalSlot = CraftMoonboneSummon(check, player, immortalSummon.Type, 37);
+            int stone = ModContent.ItemType<LowGradeSpiritStone>();
+            int reserve = player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
             var beforeImmortal = Main.item.Where(item => item.active).ToHashSet();
             Defeat(immortalSummon, immortalSlot, immortal);
             var existing = Main.item.Where(item => item.active).ToHashSet();
@@ -90,7 +105,6 @@ public partial class SummonAuditSystem
             Item[] drops = Main.item.Where(item => item.active && item.type == dust && !existing.Contains(item)).ToArray();
             int routeMaterial = ModContent.ItemType<RouteMaterial>();
             Item[] routeDrops = Main.item.Where(item => item.active && item.type == routeMaterial && !existing.Contains(item)).ToArray();
-            int stone = ModContent.ItemType<LowGradeSpiritStone>();
             Item[] immortalStones = Main.item.Where(item => item.active && item.type == stone
                 && !beforeImmortal.Contains(item) && existing.Contains(item)).ToArray();
             Item[] coreStones = Main.item.Where(item => item.active && item.type == stone && !existing.Contains(item)).ToArray();
@@ -122,7 +136,7 @@ public partial class SummonAuditSystem
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
             check(player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack)
-                == immortalStones.Concat(coreStones).Sum(item => item.stack),
+                == reserve + immortalStones.Concat(coreStones).Sum(item => item.stack),
                 "native rematch inventory retains all boss-earned spirit stones through the final breakthrough");
             int repeatSlot = CraftMoonboneSummon(check, player, coreSummon.Type, 40);
             var beforeSecondCore = Main.item.Where(item => item.active).ToHashSet();
@@ -159,6 +173,60 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void CollectEndgameSummonStones(Action<bool, string> check, Player player, int required)
+    {
+        var scan = player.GetModPlayer<ServerBiomePlayer>();
+        scan.ResetScan();
+        LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+        var worm = ModContent.GetInstance<ShatteredJadeWorm>();
+        check(player.InModBiome<ShallowSpiritVeinsBiome>() && worm.SpawnChance(new NPCSpawnInfo { Player = player }) > 0f,
+            "native artificial Spirit Vein provides the ordinary enemy for the endgame stone supply");
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int mode = Main.netMode, local = Main.myPlayer;
+        var random = Main.rand;
+        var kills = (int[])NPC.killCount.Clone();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        int collected = 0;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1419);
+            for (int attempt = 0; attempt < 384 && collected < required; attempt++)
+            {
+                int slot = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("EndgameSummonStoneAudit"),
+                    (int)player.Center.X, (int)player.Center.Y, worm.Type);
+                if (slot >= Main.maxNPCs) throw new InvalidOperationException("No slot available for the spirit stone source audit");
+                NPC enemy = Main.npc[slot];
+                player.ApplyDamageToNPC(enemy, enemy.life + 100, 0f, 1, false, DamageClass.Generic);
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = player.whoAmI;
+                foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                {
+                    if (drop.type == stone)
+                    {
+                        collected += drop.stack;
+                        check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native player picks up an actual ordinary-enemy spirit stone drop");
+                    }
+                    drop.TurnToAir();
+                }
+                Main.netMode = mode;
+                Main.myPlayer = local;
+            }
+            int collectedSlot = Array.FindIndex(player.inventory, item => item.type == stone && item.stack == collected);
+            check(collected >= required && collectedSlot >= 0, "native ordinary-enemy loot supplies the planned stone reserve");
+            (player.inventory[collectedSlot], player.inventory[10]) = (player.inventory[10], player.inventory[collectedSlot]);
+        }
+        finally
+        {
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            Main.rand = random;
+            kills.CopyTo(NPC.killCount, 0);
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item)) item.TurnToAir();
+        }
+    }
+
     private static int CraftMoonboneSummon(Action<bool, string> check, Player player, int summon, int stoneCost)
     {
         var center = player.Center.ToTileCoordinates();
@@ -184,12 +252,7 @@ public partial class SummonAuditSystem
             int StoneCount() => player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
             int earnedMoonbone = MoonboneCount();
             int stoneBefore = StoneCount();
-            int shortfall = Math.Max(0, stoneCost + 3 - stoneBefore);
-            if (shortfall > 0)
-            {
-                int stonesSlot = Enumerable.Range(10, 40).First(index => player.inventory[index].IsAir);
-                player.inventory[stonesSlot] = new Item(stone, shortfall);
-            }
+            check(stoneBefore >= stoneCost + 3, "native earned spirit stones fully cover the Moonbone summon recipes");
             var talismanRecipe = Main.recipe.Take(Recipe.numRecipes)
                 .Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
             var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == summon);
@@ -212,7 +275,7 @@ public partial class SummonAuditSystem
             player.AdjTiles();
             check(player.adjTile[TileID.WorkBenches], "native placed work bench supplies the ritual talisman recipe station");
             CraftProgressionAuditItem(check, player, talisman);
-            check(MoonboneCount() == earnedMoonbone - 4 && StoneCount() == stoneBefore + shortfall - 3,
+            check(MoonboneCount() == earnedMoonbone - 4 && StoneCount() == stoneBefore - 3,
                 "native ritual talisman spends four earned Moonbone and three spirit stones");
             WorldGen.KillTile(x, y, noItem: true);
             WorldGen.KillTile(x + 1, y, noItem: true);
@@ -225,7 +288,7 @@ public partial class SummonAuditSystem
             check(player.adjTile[TileID.DemonAltar] && recipe.HasTile(TileID.DemonAltar),
                 "native placed demon altar supplies the Moonbone boss summon recipe station");
             int slot = CraftProgressionAuditItem(check, player, summon);
-            check(player.inventory.All(item => item.type != talisman) && StoneCount() == stoneBefore + shortfall - 3 - stoneCost,
+            check(player.inventory.All(item => item.type != talisman) && StoneCount() == stoneBefore - 3 - stoneCost,
                 $"native Moonbone boss summon spends one talisman and {stoneCost} spirit stones");
             return slot;
         }
