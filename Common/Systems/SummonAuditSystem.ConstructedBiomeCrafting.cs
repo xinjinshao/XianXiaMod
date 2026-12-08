@@ -33,6 +33,8 @@ public partial class SummonAuditSystem
         var context = (Main.netMode, Main.myPlayer, Main.showItemText);
         var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         var mouseButtons = (Main.mouseLeft, Main.mouseLeftRelease);
+        using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",
+            BindingFlags.Instance | BindingFlags.NonPublic)!, (Action<Action<Player, Item>, Player, Item>)((_, _, _) => { }));
 
         try
         {
@@ -86,14 +88,14 @@ public partial class SummonAuditSystem
                 Main.mouseItem = new Item();
                 var material = recipe.requiredItem[0];
                 var catalyst = recipe.requiredItem[1];
-                actor.inventory[0] = new Item(material.type, material.stack);
-                actor.inventory[1] = new Item(catalyst.type, catalyst.stack);
-                int carried = Math.Max(0, threshold - recipe.createItem.stack);
-                actor.inventory[2] = carried > 0 ? new Item(block.Type, carried) : new Item();
+                int batches = (threshold + recipe.createItem.stack - 1) / recipe.createItem.stack;
+                actor.inventory[0] = new Item(material.type, material.stack * batches);
+                actor.inventory[1] = new Item(catalyst.type, catalyst.stack * batches);
+                actor.inventory[2] = new Item();
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 check(!actor.adjTile[TileID.WorkBenches] && !IsAvailable(), $"native {block.Name} requires a nearby Work Bench");
                 check(SectLedger.ArenaRecipeGuidance(summon, actor).Contains(needsStation),
-                    $"native {block.Name} ledger directs the builder to a Work Bench for the final batch");
+                    $"native {block.Name} ledger directs the builder to a Work Bench for the planned batches");
 
                 WorldGen.PlaceObject(x, y, TileID.WorkBenches);
                 actor.AdjTiles();
@@ -103,6 +105,17 @@ public partial class SummonAuditSystem
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
                 check(IsAvailable() == (recipe.Conditions.Count == 0), $"native {block.Name} respects its world recipe gate");
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                for (int batch = 1; batch < batches; batch++)
+                {
+                    check(IsAvailable(), $"native {block.Name} early batch lists at the placed work bench");
+                    Main.CraftItem(recipe);
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, 2);
+                    check(Main.mouseItem.IsAir && actor.inventory[2].type == block.Type
+                        && actor.inventory[2].stack == batch * recipe.createItem.stack,
+                        $"native {block.Name} early batch comes from the registered recipe");
+                }
+                int carried = actor.inventory[2].stack;
                 actor.inventory[0].stack--;
                 check(!IsAvailable(), $"native {block.Name} does not list one base material short");
                 string shortage = ledger.GetLocalization("Guidance.ArtificialArenaInventory")
@@ -133,12 +146,11 @@ public partial class SummonAuditSystem
                 string enough = ledger.GetLocalization("Guidance.ArtificialArenaCarried").Format(name, threshold);
                 check(SectLedger.ArenaRecipeGuidance(summon, actor) == "\n" + enough,
                     $"native {block.Name} ledger switches to placement after inventory receives the crafted batch");
-                WorldGen.PlaceTile(placementX, y, crafted.createTile, mute: true);
+                int tileType = crafted.createTile;
+                UseCraftedArenaBlock(actor, 0, placementX, y);
                 var placed = Main.tile[placementX, y];
-                check(placed.HasTile && placed.TileType == crafted.createTile,
-                    $"native {block.Name} crafted output places its registered tile at the cleared fixture");
-                // WorldGen.PlaceTile places terrain only. Account for one spent block before checking the mining refund.
-                crafted.stack--;
+                check(placed.HasTile && placed.TileType == tileType && actor.inventory[0].stack == craftedCount - 1,
+                    $"native {block.Name} crafted output uses and consumes one block at the cleared fixture");
                 AuditPlacedItemRecovery(check, actor, placementX, y, block.Type);
                 check(actor.inventory.Where(item => item.type == block.Type).Sum(item => item.stack) == craftedCount + carried,
                     $"native {block.Name} recovered block restores the crafted batch count");
@@ -187,26 +199,16 @@ public partial class SummonAuditSystem
             }
             for (int offset = 0; offset < threshold; offset++)
             {
-                // Place the supplied blocks first so the last block must come from the actual crafted batch.
+                // Use the early crafted batches first, then place the remaining blocks from the final batch.
                 int sourceSlot = actor.inventory[2].type == block && !actor.inventory[2].IsAir ? 2 : 0;
                 Item source = actor.inventory[sourceSlot];
                 int column = x + offset % width, row = y - offset / width;
                 if (source.type != block || source.IsAir)
                     throw new InvalidOperationException($"Could not build {biome.Name} from inventory at block {offset + 1}.");
-                if (offset == threshold - 1)
-                {
-                    int tileType = source.createTile, before = Count();
-                    UseCraftedArenaBlock(actor, sourceSlot, column, row);
-                    check(sourceSlot == 0 && Main.tile[column, row].HasTile && Main.tile[column, row].TileType == tileType
-                        && Count() == before - 1,
-                        $"native item use places the final crafted {biome.Name} block and consumes exactly one");
-                }
-                else
-                {
-                    if (!WorldGen.PlaceTile(column, row, source.createTile, mute: true))
-                        throw new InvalidOperationException($"Could not prepare {biome.Name} at block {offset + 1}.");
-                    if (--source.stack == 0) source.TurnToAir();
-                }
+                int tileType = source.createTile, before = Count();
+                UseCraftedArenaBlock(actor, sourceSlot, column, row);
+                check(Main.tile[column, row].HasTile && Main.tile[column, row].TileType == tileType && Count() == before - 1,
+                    $"native item use places and consumes {biome.Name} block {offset + 1}");
                 if (offset < threshold - 2) continue;
                 scan.ResetScan();
                 loader.UpdateBiomes(actor);
@@ -245,8 +247,6 @@ public partial class SummonAuditSystem
 
     private static void UseCraftedArenaBlock(Player actor, int slot, int x, int y)
     {
-        using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",
-            BindingFlags.Instance | BindingFlags.NonPublic)!, (Action<Action<Player, Item>, Player, Item>)((_, _, _) => { }));
         var context = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.playerInventory, Main.screenPosition, Main.mouseX, Main.mouseY);
         var target = (Player.tileTargetX, Player.tileTargetY);
         var actorInput = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
