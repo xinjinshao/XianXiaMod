@@ -512,6 +512,43 @@ public partial class SummonAuditSystem
                                 check(chat.EndsWith("\n" + Language.GetTextValue("Mods.XianXia.Routes." + reason), StringComparison.Ordinal)
                                     && chat.EndsWith(SectLedger.RouteReadiness(Main.LocalPlayer), StringComparison.Ordinal),
                                     $"native messenger gives the current visitor's own route blocker: {language}/{viewer}");
+                                var actor = Main.LocalPlayer;
+                                int savedDifficulty = Main.GameMode;
+                                bool savedGoodWorld = Main.getGoodWorld;
+                                Item savedItem = actor.inventory[57];
+                                try
+                                {
+                                    Main.getGoodWorld = false;
+                                    int materialType = ModContent.ItemType<RouteMaterial>();
+                                    int bagType = mod.Find<ModItem>("OldHeavenDaoCoreBag").Type;
+                                    string material = Lang.GetItemNameValue(materialType);
+                                    string bag = Lang.GetItemNameValue(bagType);
+                                    string boss = Lang.GetNPCNameValue(mod.Find<ModNPC>("OldHeavenDaoCore").Type);
+                                    const string sourcePrefix = "Mods.XianXia.ClassPaths.BossMaterial";
+                                    Main.GameMode = GameModeID.Normal;
+                                    string direct = Language.GetTextValue(sourcePrefix + "Direct", material, boss);
+                                    check(npc.GetChat().Contains(direct, StringComparison.Ordinal),
+                                        $"native classic messenger names the direct route material source: {language}/{viewer}");
+                                    Main.GameMode = GameModeID.Expert;
+                                    string fromBag = Language.GetTextValue(sourcePrefix + "Bag", material, bag, boss);
+                                    check(npc.GetChat().Contains(fromBag, StringComparison.Ordinal),
+                                        $"native expert messenger names the route material bag: {language}/{viewer}");
+                                    actor.inventory[57] = new Item(bagType);
+                                    string carried = Language.GetTextValue(sourcePrefix + "CarriedBag", material, bag);
+                                    check(npc.GetChat().Contains(carried, StringComparison.Ordinal) && actor.inventory[57].stack == 1,
+                                        $"native expert messenger points to the carried bag without opening it: {language}/{viewer}");
+                                    actor.inventory[57] = new Item(materialType);
+                                    string supplied = npc.GetChat();
+                                    check(!supplied.Contains(fromBag, StringComparison.Ordinal) && !supplied.Contains(carried, StringComparison.Ordinal)
+                                        && actor.inventory[57].stack == 1 && state.CaptureSnapshot() == snapshot,
+                                        $"native messenger omits material acquisition when already supplied: {language}/{viewer}");
+                                }
+                                finally
+                                {
+                                    Main.getGoodWorld = savedGoodWorld;
+                                    Main.GameMode = savedDifficulty;
+                                    actor.inventory[57] = savedItem;
+                                }
                             }
                         }
                         check(state.CaptureSnapshot() == snapshot && DownedBossSystem.SectReputation == reputation

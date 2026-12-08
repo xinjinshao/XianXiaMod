@@ -340,6 +340,15 @@ public class SectLedger : ModItem
         return "\n" + Guidance(hint).Format(Lang.GetItemNameValue(material));
     }
 
+    internal static string RouteMaterialSourceHint(Player player)
+    {
+        int material = ModContent.ItemType<RouteMaterial>();
+        if (CarriedCount(player, material, 1) > 0)
+            return "";
+        string source = ClassPathManual.BossMaterialGuidance(player, material);
+        return string.IsNullOrEmpty(source) ? "" : "\n" + source;
+    }
+
     internal static string RouteGuidance(DownedBossSystem.EndgameRoute route, Player player = null)
     {
         if (route != DownedBossSystem.EndgameRoute.None)

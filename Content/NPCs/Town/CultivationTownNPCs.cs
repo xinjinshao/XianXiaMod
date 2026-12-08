@@ -617,7 +617,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
         {
             string chat = ServiceChat(nameof(FallenHeavenMessenger), "CoreDefeated");
             return Main.LocalPlayer is { active: true, dead: false } viewer
-                ? chat + SectLedger.RouteReadiness(viewer) : chat;
+                ? chat + SectLedger.RouteMaterialSourceHint(viewer) + SectLedger.RouteReadiness(viewer) : chat;
         }
         if (!LocalAtStage(CultivationStage.NascentSoul))
         {
