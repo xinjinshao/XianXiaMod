@@ -793,7 +793,7 @@ public partial class SummonAuditSystem
                 var inspectors = Main.npc.Where(npc => npc.active && npc.type == inspectorType && !existing.Contains(npc)).ToArray();
                 check(actor.inventory[followupSlot].IsAir && inspectors.Length == 1,
                     "native guardian victory enables the actually crafted inspector summon and consumes it once");
-                AuditFishedInspectorBreakthrough(check, actor, inspectors.Single(), followupSlot);
+                AuditFishedInspectorBreakthrough(check, actor, inspectors.Single());
             }
         }
         finally
@@ -812,7 +812,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector, int slot)
+    private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector)
     {
         const string inspectorId = "broken_heaven_inspector";
         DownedBossSystem.DownedBosses.Remove(inspectorId);
@@ -823,8 +823,21 @@ public partial class SummonAuditSystem
             ["cultivationStage"] = (int)CultivationStage.SpiritSevering,
             ["clearedTribulationStages"] = new List<int> { (int)CultivationStage.SpiritSevering }
         });
-        NPC.downedMoonlord = true;
-        actor.inventory[slot] = new Item(ModContent.ItemType<Moonbone>());
+        Vector2 arenaCenter = actor.Center;
+        int moonbone = ModContent.ItemType<Moonbone>();
+        int slot;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            actor.Center = new Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 32);
+            slot = AuditPreInspectorMoonbone(check, actor, moonbone);
+        }
+        finally
+        {
+            actor.Center = arenaCenter;
+            Main.netMode = NetmodeID.SinglePlayer;
+        }
+        int moonboneBefore = actor.inventory[slot].stack;
         check(state.GetBreakthroughFailure(CultivationStage.Tribulation) == "BreakthroughRequiresTrial",
             "native post-Moon Lord character still needs the actually summoned Inspector defeat");
 
@@ -841,10 +854,12 @@ public partial class SummonAuditSystem
         check(decrees.Length == 1 && decrees[0].stack == 1
             && actor.GetItem(actor.whoAmI, decrees[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
             "native Inspector defeat drops one decree that this character can collect");
+        actor.selectedItem = slot;
         actor.itemAnimation = actor.itemTime = 0;
         actor.controlUseItem = actor.releaseUseItem = true;
         actor.ItemCheck();
-        check(actor.inventory[slot].IsAir && state.cultivationStage == CultivationStage.Tribulation
+        check(actor.inventory[slot].type == moonbone && actor.inventory[slot].stack == moonboneBefore - 1
+            && state.cultivationStage == CultivationStage.Tribulation
             && state.TribulationSession > 0 && state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering
             && actor.inventory.Count(item => item.type == decreeType && item.stack == 1) == 1,
             "native Moonbone use after the Inspector defeat starts the trial while preserving the collected decree");
@@ -853,6 +868,7 @@ public partial class SummonAuditSystem
 
         int decreeSlot = Array.FindIndex(actor.inventory, item => item.type == decreeType && item.stack == 1);
         var savedItem = ItemIO.Save(actor.inventory[decreeSlot]);
+        var savedMoonbone = ItemIO.Save(actor.inventory[slot]);
         int furnaceType = ModContent.ItemType<Content.Items.Stations.HeavenFireFurnace>();
         int furnaceSlot = Array.FindIndex(actor.inventory, item => item.type == furnaceType && item.stack == 1);
         check(furnaceSlot >= 0, "native fishing-funded Guardian fragments supply the furnace after Inspector defeat");
@@ -861,14 +877,16 @@ public partial class SummonAuditSystem
         var loadedState = reloaded.GetModPlayer<XianXiaPlayer>();
         reloaded.inventory[decreeSlot] = ItemIO.Load(savedItem);
         reloaded.inventory[furnaceSlot] = ItemIO.Load(savedFurnace);
+        reloaded.inventory[slot] = ItemIO.Load(savedMoonbone);
         var expected = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(loadedState.CaptureSnapshot() == expected && loadedState.maxSpiritualEnergy == state.maxSpiritualEnergy
             && loadedState.TribulationSession == 0 && !loadedState.CanRetryTribulation(),
             "native character reload preserves the earned Tribulation completion and cannot replay it");
         check(reloaded.inventory[decreeSlot].type == decreeType && reloaded.inventory[decreeSlot].stack == 1
             && reloaded.inventory[furnaceSlot].type == furnaceType && reloaded.inventory[furnaceSlot].stack == 1
+            && reloaded.inventory[slot].type == moonbone && reloaded.inventory[slot].stack == moonboneBefore - 1
             && loadedState.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
-            "native reloaded player keeps the earned furnace and Inspector decree and still needs the final boss");
+            "native reloaded player keeps the earned furnace, Inspector decree and unspent moonbone and still needs the final boss");
     }
 
     private static int AuditCraftWithFishedBossLoot(Action<bool, string> check, Player actor, bool star, int material,
