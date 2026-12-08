@@ -895,35 +895,14 @@ public partial class SummonAuditSystem
 
             void CheckEquippedEffects(bool active)
             {
-                var state = actor.GetModPlayer<XianXiaPlayer>();
                 // The same equipped item keeps its rolled prefix even when the route effect is disabled.
                 var scenario = new TagCompound();
                 world.SaveWorldData(scenario);
                 world.LoadWorldData(otherRoute);
                 DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
-                var baseline = ReadBonuses();
+                var baseline = ReadRouteAccessoryBonuses(actor);
                 world.LoadWorldData(scenario);
-                var actual = ReadBonuses();
-                bool rebuild = active && route == DownedBossSystem.EndgameRoute.RebuildHeaven;
-                bool sever = active && route == DownedBossSystem.EndgameRoute.SeverHeaven;
-                bool abyss = active && route == DownedBossSystem.EndgameRoute.AcceptStarAbyss;
-                check(actual.Defense - baseline.Defense == (rebuild ? 8 : 0)
-                    && actual.LifeRegen - baseline.LifeRegen == (rebuild ? 2 : 0)
-                    && actual.SpiritRegen - baseline.SpiritRegen == (rebuild ? 2 : abyss ? 4 : 0)
-                    && Math.Abs(actual.Damage - baseline.Damage - (sever ? .12f : abyss ? .08f : 0f)) < .001f
-                    && Math.Abs(actual.Penetration - baseline.Penetration - (sever ? 10 : 0)) < .001f
-                    && Math.Abs(actual.SpiritCost - baseline.SpiritCost * (sever ? 1.12f : 1f)) < .001f,
-                    $"native {route} crafted accessory effects follow its equipped status and current world route: active={active}, baseline={baseline}, actual={actual}");
-
-                (int Defense, int LifeRegen, int SpiritRegen, float Damage, float Penetration, float SpiritCost) ReadBonuses()
-                {
-                    actor.ResetEffects();
-                    PlayerLoader.ResetEffects(actor);
-                    actor.UpdateEquips(actor.whoAmI);
-                    return (actor.statDefense, actor.lifeRegen, state.spiritualEnergyRegenBonus,
-                        actor.GetDamage(DamageClass.Generic).Additive, actor.GetArmorPenetration(DamageClass.Generic),
-                        state.spiritualEnergyCostMultiplier);
-                }
+                CheckRouteAccessoryBonuses(check, route, active, baseline, ReadRouteAccessoryBonuses(actor));
             }
         }
         finally
@@ -933,5 +912,32 @@ public partial class SummonAuditSystem
             (Main.numAvailableRecipes, Main.focusRecipe) = previousRecipeState;
             previousRecipes.CopyTo(Main.availableRecipe, 0);
         }
+    }
+
+    private static (int Defense, int LifeRegen, int SpiritRegen, float Damage, float Penetration, float SpiritCost) ReadRouteAccessoryBonuses(Player actor)
+    {
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        actor.ResetEffects();
+        PlayerLoader.ResetEffects(actor);
+        actor.UpdateEquips(actor.whoAmI);
+        return (actor.statDefense, actor.lifeRegen, state.spiritualEnergyRegenBonus,
+            actor.GetDamage(DamageClass.Generic).Additive, actor.GetArmorPenetration(DamageClass.Generic),
+            state.spiritualEnergyCostMultiplier);
+    }
+
+    private static void CheckRouteAccessoryBonuses(Action<bool, string> check, DownedBossSystem.EndgameRoute route, bool active,
+        (int Defense, int LifeRegen, int SpiritRegen, float Damage, float Penetration, float SpiritCost) baseline,
+        (int Defense, int LifeRegen, int SpiritRegen, float Damage, float Penetration, float SpiritCost) actual)
+    {
+        bool rebuild = active && route == DownedBossSystem.EndgameRoute.RebuildHeaven;
+        bool sever = active && route == DownedBossSystem.EndgameRoute.SeverHeaven;
+        bool abyss = active && route == DownedBossSystem.EndgameRoute.AcceptStarAbyss;
+        check(actual.Defense - baseline.Defense == (rebuild ? 8 : 0)
+            && actual.LifeRegen - baseline.LifeRegen == (rebuild ? 2 : 0)
+            && actual.SpiritRegen - baseline.SpiritRegen == (rebuild ? 2 : abyss ? 4 : 0)
+            && Math.Abs(actual.Damage - baseline.Damage - (sever ? .12f : abyss ? .08f : 0f)) < .001f
+            && Math.Abs(actual.Penetration - baseline.Penetration - (sever ? 10 : 0)) < .001f
+            && Math.Abs(actual.SpiritCost - baseline.SpiritCost * (sever ? 1.12f : 1f)) < .001f,
+            $"native {route} crafted accessory effects follow its equipped status and current world route: active={active}, baseline={baseline}, actual={actual}");
     }
 }

@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.IO;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Tiles.Stations;
 
@@ -138,6 +139,7 @@ public partial class SummonAuditSystem
                 actor.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack)
                 == entry.Value - chosen.requiredItem.Where(item => item.type == entry.Key).Sum(item => item.stack)),
                 $"native reloaded altar crafts one {route} accessory and spends exactly its registered materials");
+            AuditSavedRouteAccessory(check, actor, result, route);
         }
         finally
         {
@@ -148,5 +150,33 @@ public partial class SummonAuditSystem
         }
 
         bool Available(Recipe recipe) => Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+    }
+
+    private static void AuditSavedRouteAccessory(Action<bool, string> check, Player actor, int slot, DownedBossSystem.EndgameRoute route)
+    {
+        Item crafted = actor.inventory[slot];
+        Player carried = ReloadEarnedCultivationFiles(check, actor.GetModPlayer<XianXiaPlayer>(), "RouteRewardCarried");
+        check(carried.inventory[slot].accessory && carried.armor[3].IsAir,
+            $"native {route} character reload retains the crafted accessory in its original inventory slot");
+        carried.armor[3] = carried.inventory[slot];
+        carried.inventory[slot] = new Item();
+        Player equipped = ReloadEarnedCultivationFiles(check, carried.GetModPlayer<XianXiaPlayer>(), "RouteRewardEquipped");
+        check(equipped.inventory[slot].IsAir && equipped.armor[3].accessory
+            && (equipped.armor[3].type, equipped.armor[3].stack, equipped.armor[3].prefix) == (crafted.type, crafted.stack, crafted.prefix)
+            && equipped.inventory.All(item => item.IsAir || item.type != crafted.type),
+            $"native {route} equipped character reload retains the item and prefix without a backpack duplicate");
+
+        Main.player[equipped.whoAmI] = equipped;
+        var bonuses = ReadRouteAccessoryBonuses(equipped);
+        Item accessory = equipped.armor[3];
+        equipped.armor[3] = new Item();
+        var unequipped = ReadRouteAccessoryBonuses(equipped);
+        equipped.armor[3] = accessory;
+        var restored = ReadRouteAccessoryBonuses(equipped);
+        check(restored == bonuses, $"native re-equipping the saved {route} accessory restores the same bonuses");
+
+        // Neutralize the rolled prefix in a disposable copy to measure the route effect by itself.
+        equipped.armor[3] = new Item(accessory.type);
+        CheckRouteAccessoryBonuses(check, route, true, unequipped, ReadRouteAccessoryBonuses(equipped));
     }
 }
