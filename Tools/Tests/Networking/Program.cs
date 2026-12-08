@@ -2223,11 +2223,19 @@ foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient
         Game.mouseItem = cursor ? new Terraria.Item { type = 200, stack = 1 } : new Terraria.Item();
         Game.drawingPlayerChat = chat;
         EndgameRouteUISystem.OpenState = materialPanel;
+        Check(XianXia.Common.Players.ArtifactInputPlayer.PanelUnavailableReason(actor, ArtifactSkill.SwordBurst)
+            == "Mods.XianXia.Skills.PanelInputBlocked", "Blocked skill panel shows an input reason instead of advertising a cast.");
         XianXia.Common.Players.ArtifactInputPlayer.RequestPanelSkill(actor, ArtifactSkill.SwordBurst);
         Check(ModPacket.Sent.Count == sent && actor.State.CaptureSnapshot() == before && !Game.projectile.Any(p => p.active),
             "Skill panel clicks cannot cast through inventory, occupied cursor, chat, or a material panel.");
     }
     EndgameRouteUISystem.OpenState = false;
+    actor.State.spiritualEnergy = 0;
+    Check(XianXia.Common.Players.ArtifactInputPlayer.PanelUnavailableReason(actor, ArtifactSkill.SwordBurst)
+        == "Mods.XianXia.Skills.NeedEnergy", "Once input is available the original skill requirement is reported.");
+    actor.State.spiritualEnergy = 100;
+    Check(XianXia.Common.Players.ArtifactInputPlayer.PanelUnavailableReason(actor, ArtifactSkill.SwordBurst) == null,
+        "A ready skill has no panel or combat blocker.");
     XianXia.Common.Players.ArtifactInputPlayer.RequestPanelSkill(actor, ArtifactSkill.SwordBurst);
     Check(mode == NetmodeID.SinglePlayer
             ? actor.State.spiritualEnergy == 76 && Game.projectile.Count(p => p.active) == 3

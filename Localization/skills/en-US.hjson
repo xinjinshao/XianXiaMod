@@ -121,6 +121,7 @@ Mods: {
    Ward: Guard
    PanelControls: Gold border marks selection; bind panel previous, next, cast and clear in Mod Controls for keyboard or gamepad
    CanRequest: Current prerequisites allow a cast request; aim and terrain are checked when casting
+   PanelInputBlocked: Finish the current interaction to cast from this panel.
    Ready: Shared cooldown ready; hover a skill to check prerequisites; configure keys in Mod Controls
    Cooldown: "Shared skill cooldown: {0}s"
    WardStatus: "Cooldown: {0}s | Guard: {1}s"

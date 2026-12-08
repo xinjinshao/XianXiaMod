@@ -69,7 +69,7 @@ public class ArtifactSkillUIState : UIState
         var selected = Main.LocalPlayer.GetModPlayer<ArtifactInputPlayer>().SelectedPanelSkill;
         bool hovered = false;
         foreach (var entry in skillButtons) {
-            bool available = ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer,entry.Skill) == null;
+            bool available = ArtifactInputPlayer.PanelUnavailableReason(Main.LocalPlayer, entry.Skill) == null;
             entry.Button.BackgroundColor = available ? new Color(45,75,105) : new Color(45,45,50);
             entry.Button.BorderColor = selected == entry.Skill ? Color.Gold : available ? new Color(130,190,215) : new Color(80,80,85);
             if (entry.Button.ContainsPoint(Main.MouseScreen / scale))
@@ -115,7 +115,7 @@ public class ArtifactSkillUIState : UIState
             int radius = skill == ArtifactSkill.ArrayPulse ? ArtifactSkillRules.ArrayPulseRadius : ArtifactSkillRules.CauldronBloomRadius;
             requirement += "\n" + Text("HealingFieldTargets", radius);
         }
-        string reason = ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer,skill);
+        string reason = ArtifactInputPlayer.PanelUnavailableReason(Main.LocalPlayer, skill);
         return (reason == null ? Text("CanRequest") : Language.GetTextValue(reason)) + "\n" + requirement + "\n" + Text("SkillNumbers", cost, ArtifactSkillRules.Cooldown(skill) / 60)
             + "\n" + Text("AssignedControls", Keys(InputMode.Keyboard), Keys(InputMode.XBoxGamepad));
     }

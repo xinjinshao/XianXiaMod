@@ -14,11 +14,14 @@ public class ArtifactInputPlayer : ModPlayer
 
     internal static void RequestPanelSkill(Player player, ArtifactSkill skill)
     {
-        if (Main.dedServ || player.whoAmI != Main.myPlayer || !CanUseSkillPanel(player)
-            || CultivationPanelFocus.MaterialPanelOpen || ArtifactSkillTransactions.UnavailableReason(player, skill) != null)
-            return;
-        ArtifactSkillTransactions.Request(player, skill);
+        if (PanelUnavailableReason(player, skill) == null)
+            ArtifactSkillTransactions.Request(player, skill);
     }
+
+    internal static string PanelUnavailableReason(Player player, ArtifactSkill skill) =>
+        Main.dedServ || player == null || player.whoAmI != Main.myPlayer || !CanUseSkillPanel(player) || CultivationPanelFocus.MaterialPanelOpen
+            ? "Mods.XianXia.Skills.PanelInputBlocked"
+            : ArtifactSkillTransactions.UnavailableReason(player, skill);
 
     private static bool CanUseSkillPanel(Player player) =>
         CultivationPanelFocus.CanInteractWithMaterialPanel(player) && !Main.playerInventory
