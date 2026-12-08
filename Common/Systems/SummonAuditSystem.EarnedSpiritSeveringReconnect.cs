@@ -200,7 +200,7 @@ public partial class SummonAuditSystem
             check(!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector") && enemy.SpawnChance(spawn) > 0f,
                 "native Moon Lord unlocks moonbone-dropping cultivators before the Inspector defeat");
 
-            const int required = 13; // One for the breakthrough, four for the talisman, and eight for the altar.
+            const int required = 21; // One for the breakthrough, three talismans at four each, and eight for the altar.
             for (int attempt = 0; attempt < 64 && collected < required; attempt++)
             {
                 var existing = Main.item.Where(item => item.active).ToHashSet();

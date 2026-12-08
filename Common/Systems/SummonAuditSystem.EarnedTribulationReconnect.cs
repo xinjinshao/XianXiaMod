@@ -50,7 +50,7 @@ public partial class SummonAuditSystem
             int moonbone = ModContent.ItemType<Moonbone>();
             Item carried = completed.Player.inventory.Single(item => item.type == moonbone && !item.IsAir);
             player.inventory[2] = ItemIO.Load(ItemIO.Save(carried));
-            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 12,
+            check(player.inventory[2].type == moonbone && player.inventory[2].stack == carried.stack && carried.stack >= 20,
                 "native unspent enemy moonbone survives inventory item serialization");
             Item furnace = completed.Player.inventory[9];
             player.inventory[9] = ItemIO.Load(ItemIO.Save(furnace));
@@ -72,17 +72,18 @@ public partial class SummonAuditSystem
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
             check(player.InModBiome<MoonboneAbyssBiome>(), "native reloaded Tribulation realm qualifies in the artificial Moonbone Abyss");
             var coreSummon = ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
-            player.inventory[0] = new Item(coreSummon.Type);
+            int coreSlot = CraftMoonboneSummon(check, player, coreSummon.Type, 40);
+            check(coreSlot == 0, "native first crafted Core summon reaches the slot used for rejection checks");
             AuditCoreSummonRejections(check, player, coreSummon);
             check(player.inventory[0].stack == 1 && !NPC.AnyNPCs(coreSummon.BossType)
                 && state.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
                 "native core summon is preserved before the Moonbone Immortal and Dao Severing remains gated");
 
             var immortalSummon = ModContent.GetInstance<SummonMoonboneRitualTalisman>();
-            player.inventory[1] = new Item(immortalSummon.Type);
-            Defeat(immortalSummon, 1, immortal);
+            int immortalSlot = CraftMoonboneSummon(check, player, immortalSummon.Type, 37);
+            Defeat(immortalSummon, immortalSlot, immortal);
             var existing = Main.item.Where(item => item.active).ToHashSet();
-            Defeat(coreSummon, 0, core);
+            Defeat(coreSummon, coreSlot, core);
 
             int dust = ModContent.ItemType<DaoSeveringDust>();
             Item[] drops = Main.item.Where(item => item.active && item.type == dust && !existing.Contains(item)).ToArray();
@@ -110,7 +111,7 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native core reward starts the final Dao Severing trial and retains earlier clear rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.DaoSevering);
-            int repeatSlot = CraftCoreRematchSummon(check, player, coreSummon.Type);
+            int repeatSlot = CraftMoonboneSummon(check, player, coreSummon.Type, 40);
             var beforeSecondCore = Main.item.Where(item => item.active).ToHashSet();
             Defeat(coreSummon, repeatSlot, core);
             var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial && !beforeSecondCore.Contains(item)).ToArray();
@@ -145,7 +146,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int CraftCoreRematchSummon(Action<bool, string> check, Player player, int summon)
+    private static int CraftMoonboneSummon(Action<bool, string> check, Player player, int summon, int stoneCost)
     {
         var center = player.Center.ToTileCoordinates();
         int x = center.X + 4, y = center.Y;
@@ -168,7 +169,7 @@ public partial class SummonAuditSystem
             int MoonboneCount() => player.inventory.Where(item => item.type == moonbone).Sum(item => item.stack);
             int earnedMoonbone = MoonboneCount();
             int stonesSlot = Enumerable.Range(10, 40).First(index => player.inventory[index].IsAir);
-            player.inventory[stonesSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), 43);
+            player.inventory[stonesSlot] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), stoneCost + 3);
             var talismanRecipe = Main.recipe.Take(Recipe.numRecipes)
                 .Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
             var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == summon);
@@ -191,21 +192,21 @@ public partial class SummonAuditSystem
             player.AdjTiles();
             check(player.adjTile[TileID.WorkBenches], "native placed work bench supplies the ritual talisman recipe station");
             CraftProgressionAuditItem(check, player, talisman);
-            check(MoonboneCount() == earnedMoonbone - 4 && player.inventory[stonesSlot].stack == 40,
+            check(MoonboneCount() == earnedMoonbone - 4 && player.inventory[stonesSlot].stack == stoneCost,
                 "native ritual talisman spends four earned Moonbone and three spirit stones");
             WorldGen.KillTile(x, y, noItem: true);
             WorldGen.KillTile(x + 1, y, noItem: true);
             player.AdjTiles();
             Recipe.FindRecipes();
             check(!player.adjTile[TileID.DemonAltar] && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
-                "native Core rematch summon is unavailable without a nearby altar even with exact materials");
+                "native Moonbone boss summon is unavailable without a nearby altar even with exact materials");
             WorldGen.PlaceObject(x, y, TileID.DemonAltar);
             player.AdjTiles();
             check(player.adjTile[TileID.DemonAltar] && recipe.HasTile(TileID.DemonAltar),
-                "native placed demon altar supplies the Core rematch recipe station");
+                "native placed demon altar supplies the Moonbone boss summon recipe station");
             int slot = CraftProgressionAuditItem(check, player, summon);
             check(player.inventory.All(item => item.type != talisman) && player.inventory[stonesSlot].IsAir,
-                "native Core rematch summons spend one talisman and forty spirit stones");
+                $"native Moonbone boss summon spends one talisman and {stoneCost} spirit stones");
             return slot;
         }
         finally
