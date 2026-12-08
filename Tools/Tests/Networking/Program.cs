@@ -1940,13 +1940,14 @@ foreach(int pixels in new[]{320,480,720,1080,1920})foreach(float scale in new[]{
  float extent=CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);Check(extent>0&&extent<=maximum&&extent<=pixels/scale-20+.001f,"World route shell fits scaled viewport without a forced overflowing minimum");
 }
 foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
+foreach (int labelHeight in new[] { 28, 56 })
 {
     float safeZoom = float.IsFinite(zoom) ? zoom : 1f;
-    var hud = CultivationPanelLayoutRules.SpiritTideHud(width, height, zoom, 620, 28, 9, 18);
+    var hud = CultivationPanelLayoutRules.SpiritTideHud(width, height, zoom, 620, labelHeight, 9, 18);
     Check(hud.Width > 0 && hud.Width <= 300 && hud.TextScale > 0 && hud.TextScale <= .8f
         && hud.X >= 10 && hud.X + hud.Width <= width / safeZoom - 10
         && hud.Y >= 10 && hud.Y + hud.BarOffset + 8 <= height / safeZoom - 10
-        && hud.TextScale * 620 <= hud.Width + .001f && hud.BarOffset >= hud.TextScale * 28 + 6
+        && hud.TextScale * 620 <= hud.Width + .001f && hud.BarOffset >= hud.TextScale * labelHeight + 6
         && hud.Fill == hud.Width / 2,
         "The Spirit Tide HUD fits long localized labels, the progress bar, and its margins at every supported test size");
 }

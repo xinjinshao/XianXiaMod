@@ -286,15 +286,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Main.dayTime = false;
  ImportWorld(WorldPacket(true,2,5));
  Main.time = 0;
- Check(SpiritTideSystem.GetGuidance().Contains(fullNight) && fullNight.Contains("9") && fullNight.Contains("00"),
+ Check(SpiritTideSystem.GetGuidance().Contains(fullNight) && system.HudText() == SpiritTideSystem.ProgressText() + "\n" + fullNight
+  && fullNight.Contains("9") && fullNight.Contains("00"),
   "Both languages show the full nine-hour night at the start.");
  Main.time = Main.nightLength - 1;
  Main.bloodMoon = true;
- Check(SpiritTideSystem.GetGuidance().Contains(lastMinute) && lastMinute.Contains("01"),
+ Check(SpiritTideSystem.GetGuidance().Contains(lastMinute) && system.HudText() == SpiritTideSystem.ProgressText() + "\n" + lastMinute
+  && lastMinute.Contains("01"),
   "The final partial minute rounds up while a conflicting event pauses kills.");
  Main.bloodMoon = false;
  Main.dayTime = true;
- Check(!SpiritTideSystem.GetGuidance().Contains(lastMinute), "Daytime guidance hides the previous night clock.");
+ Check(!SpiritTideSystem.GetGuidance().Contains(lastMinute) && system.HudText() == SpiritTideSystem.ProgressText(),
+  "Daytime guidance and HUD hide the previous night clock.");
  Main.dayTime = oldDay;
  Main.time = oldTime;
  ImportWorld(WorldPacket(false,0,0));
@@ -351,7 +354,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   ImportWorld(WorldPacket(true,wave,5));byte[] beforeGuide=ExportWorld();int loot=Item.Drops.Count;uint run=SpiritTideSystem.RunId;
   string text=SpiritTideSystem.GetGuidance();
   Check(text.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Progress",wave,5,SpiritTideSystem.RequiredKills)),"Active guide reports the current synchronized wave and kills");
-  Check(system.HudText()==SpiritTideSystem.ProgressText() && text.StartsWith(system.HudText()+"\n"),"Active HUD retains the current wave and progress");
+  Check(system.HudText().StartsWith(SpiritTideSystem.ProgressText()) && text.StartsWith(system.HudText()+"\n"),
+   "Active HUD retains the current wave and matches the first lines of the guide");
   Check(ExportWorld().SequenceEqual(beforeGuide)&&Item.Drops.Count==loot&&SpiritTideSystem.RunId==run,"Reading event guide cannot start advance or reward an event");
  }
 }

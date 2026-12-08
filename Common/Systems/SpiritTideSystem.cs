@@ -43,7 +43,7 @@ public class SpiritTideSystem : ModSystem
         return pause == null ? progress : Language.GetTextValue("Mods.XianXia.SpiritTide." + pause, progress);
     }
 
-    internal string HudText() => Active ? ProgressText()
+    internal string HudText() => Active ? ProgressText() + DawnCountdown()
         : HasPendingReward ? Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") : null;
 
     public static string GetGuidance(Player player = null)
@@ -52,13 +52,7 @@ public class SpiritTideSystem : ModSystem
         string status = Active ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
-        if (Active && !Main.dayTime && double.IsFinite(Main.time))
-        {
-            const double clockUnitsPerMinute = 60;
-            double units = Main.nightLength - Math.Clamp(Main.time, 0, Main.nightLength);
-            int minutes = (int)Math.Ceiling(units / clockUnitsPerMinute);
-            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.TimeUntilDawn", minutes / 60, minutes % 60);
-        }
+        status += DawnCountdown();
         if (CanProgress && IsLiving(player) && LocationBlocker(player) is string location)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
@@ -69,6 +63,17 @@ public class SpiritTideSystem : ModSystem
             KillTarget(1), KillTarget(2), KillTarget(3)) + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide",
                 string.Join(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardSeparator"),
                     CompletionRewards().Select(reward => $"{Lang.GetItemNameValue(reward.Type)} ×{reward.Stack}")));
+    }
+
+    private static string DawnCountdown()
+    {
+        if (!Active || Main.dayTime || !double.IsFinite(Main.time))
+            return "";
+
+        const double clockUnitsPerMinute = 60;
+        double units = Main.nightLength - Math.Clamp(Main.time, 0, Main.nightLength);
+        int minutes = (int)Math.Ceiling(units / clockUnitsPerMinute);
+        return "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.TimeUntilDawn", minutes / 60, minutes % 60);
     }
     internal static string LocationBlocker(Player player)
     {

@@ -79,12 +79,14 @@ public partial class SummonAuditSystem
                     Main.time = clock;
                     string expected = Language.GetTextValue(key, hours, minutes);
                     check(SpiritTideSystem.GetGuidance().Contains(expected, StringComparison.Ordinal)
+                        && system.HudText() == SpiritTideSystem.ProgressText() + "\n" + expected
                         && !expected.Contains(key, StringComparison.Ordinal) && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
-                        $"native {culture} spirit tide ledger displays {hours}:{minutes:00} until dawn without changing progress");
+                        $"native {culture} spirit tide HUD and ledger display {hours}:{minutes:00} until dawn without changing progress");
                 }
                 Main.dayTime = true;
-                check(!SpiritTideSystem.GetGuidance().Contains(Language.GetTextValue(key, 0, 1), StringComparison.Ordinal),
-                    $"native {culture} spirit tide ledger hides the night clock at dawn");
+                check(!SpiritTideSystem.GetGuidance().Contains(Language.GetTextValue(key, 0, 1), StringComparison.Ordinal)
+                    && system.HudText() == SpiritTideSystem.ProgressText(),
+                    $"native {culture} spirit tide HUD and ledger hide the night clock at dawn");
             }
         }
         finally
