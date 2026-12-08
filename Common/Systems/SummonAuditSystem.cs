@@ -1356,6 +1356,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditSummonMaterialRecipes(Check);
             AuditEarlyThunderBiome(Check);
             AuditRetryItem(Check);
+            AuditSpiritTideWorldClockPackets(Check);
             }
         }
         catch (Exception exception) { error = exception.ToString(); }

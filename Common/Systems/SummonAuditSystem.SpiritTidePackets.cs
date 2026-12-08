@@ -96,4 +96,99 @@ public partial class SummonAuditSystem
             LanguageManager.Instance.SetLanguage(cultureBefore);
         }
     }
+
+    private static void AuditSpiritTideWorldClockPackets(Action<bool, string> check)
+    {
+        const string clockKey = "Mods.XianXia.SpiritTide.TimeUntilDawn";
+        var system = ModContent.GetInstance<SpiritTideSystem>();
+        var savedFields = typeof(SpiritTideSystem)
+            .GetFields(BindingFlags.DeclaredOnly | BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic)
+            .Where(field => !field.IsLiteral && !field.IsInitOnly)
+            .Select(field => (Field: field, Target: field.IsStatic ? null : system, Value: field.GetValue(field.IsStatic ? null : system)))
+            .ToArray();
+        var clients = Netplay.Clients.Take(2).ToArray();
+        var connection = Netplay.Connection;
+        var cultureBefore = Language.ActiveCulture;
+        int mode = Main.netMode, local = Main.myPlayer;
+        double timeBefore = Main.time;
+        bool dayBefore = Main.dayTime;
+        var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+        byte[] baseline = null;
+
+        byte[] Capture(int client)
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            outputs[client].Sent.Clear();
+            NetMessage.SendData(MessageID.WorldData, client);
+            return outputs[client].Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
+        }
+
+        void Receive(byte[] payload, int peer)
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Netplay.Connection = new RemoteServer { State = 10 };
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            check(kind == MessageID.WorldData, "native client decoder receives the captured world clock packet");
+        }
+
+        try
+        {
+            for (int peer = 0; peer < outputs.Length; peer++)
+                Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = outputs[peer], State = 10, IsActive = true };
+            baseline = Capture(0);
+            foreach (var (day, clock, wave, kills, hours, minutes) in new[]
+            {
+                (false, Main.nightLength / 2, 2, 5, 4, 30),
+                (false, Main.nightLength - 1, 3, 23, 0, 1),
+                (true, 0d, 0, 0, 0, 0),
+            })
+            {
+                Main.dayTime = day;
+                Main.time = clock;
+                system.LoadWorldData(new TagCompound { ["spiritTideActive"] = !day, ["spiritTideWave"] = wave, ["spiritTideKills"] = kills });
+                byte[][] packets = [Capture(0), Capture(1)];
+                for (int peer = 0; peer < packets.Length; peer++)
+                {
+                    Main.dayTime = !day;
+                    Main.time = 500;
+                    system.LoadWorldData(new TagCompound());
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(peer == 0
+                        ? GameCulture.CultureName.English : GameCulture.CultureName.Chinese));
+                    Receive(packets[peer], peer);
+                    check(Main.dayTime == day && Main.time == clock && SpiritTideSystem.Active == !day
+                        && SpiritTideSystem.Wave == wave && SpiritTideSystem.Kills == kills,
+                        $"native world packet synchronizes the clock and Spirit Tide progress together for receiver {peer}, wave {wave}");
+                    string countdown = Language.GetTextValue(clockKey, hours, minutes);
+                    check(day ? system.HudText() == null && !SpiritTideSystem.GetGuidance().Contains(countdown, StringComparison.Ordinal)
+                        : system.HudText() == SpiritTideSystem.ProgressText() + "\n" + countdown
+                            && SpiritTideSystem.GetGuidance().Contains(countdown, StringComparison.Ordinal),
+                        $"native receiver {peer} displays or clears the Spirit Tide countdown from the synchronized clock, wave {wave}");
+                }
+            }
+        }
+        finally
+        {
+            try
+            {
+                if (baseline != null)
+                    Receive(baseline, 0);
+            }
+            finally
+            {
+                foreach (var (field, target, value) in savedFields)
+                    field.SetValue(target, value);
+                clients.CopyTo(Netplay.Clients, 0);
+                Netplay.Connection = connection;
+                Main.netMode = mode;
+                Main.myPlayer = local;
+                Main.dayTime = dayBefore;
+                Main.time = timeBefore;
+                LanguageManager.Instance.SetLanguage(cultureBefore);
+            }
+        }
+    }
 }
