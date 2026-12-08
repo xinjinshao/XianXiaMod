@@ -82,6 +82,33 @@ public partial class SummonAuditSystem
                 && Count(stone) == stonesBefore - FoundationPill.CoreRecipeStoneCost,
                 "native core recipe consumes exact ingredients and delivers a quality-graded pill that survives item serialization");
             int pillSlot = Array.IndexOf(actor.inventory, craftedPill);
+            int condensation = ModContent.ItemType<QiCondensingPill>();
+            int furnace = ModContent.TileType<EarthClayFurnaceTile>();
+            actor.inventory[EmptySlot()] = new Item(root, QiCondensingPill.GreenwoodRootCost);
+            check(AvailableRecipe(condensation, stone) == null,
+                "native earned stones and roots cannot craft the condensation pill away from the clay furnace");
+            actor.adjTile[furnace] = true;
+            var condensationRecipe = AvailableRecipe(condensation, stone);
+            check(condensationRecipe != null, "native actual first-wyrm stones unlock condensation crafting at the clay furnace");
+            int condensationStones = Count(stone);
+            Main.CraftItem(condensationRecipe!);
+            Item earnedCondensation = CollectOutput();
+            int condensationSlot = Array.IndexOf(actor.inventory, earnedCondensation);
+            check(earnedCondensation.type == condensation && earnedCondensation.stack == 1
+                && earnedCondensation.GetGlobalItem<PillQualitySystem>().Crafted && Count(root) == 0
+                && Count(stone) == condensationStones - QiCondensingPill.SpiritStoneCost,
+                "native condensation recipe spends exactly the registered roots and stones and yields a graded pill");
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            var cultivation = actor.GetModPlayer<XianXiaPlayer>();
+            actor.selectedItem = condensationSlot;
+            cultivation.ProgressionItemCooldown = 0;
+            check(cultivation.cultivationStage == CultivationStage.QiAwakening,
+                "native character still holds the realm reached with the artificial vein talisman");
+            CultivationItemTransactions.HandleRequest(actor, condensationSlot, condensation);
+            check(actor.inventory[condensationSlot].IsAir && cultivation.cultivationStage == CultivationStage.QiCondensation
+                && cultivation.tribulationTimer == 0 && actor.inventory[pillSlot] == craftedPill,
+                "native server consumes the earned pill to reach condensation while retaining the later foundation pill");
             AuditCraftedFoundationUse(check, actor, pillSlot, restoredPill);
         }
         finally
@@ -97,7 +124,7 @@ public partial class SummonAuditSystem
         Main.netMode = NetmodeID.Server;
         Main.myPlayer = Main.maxPlayers;
         var state = actor.GetModPlayer<XianXiaPlayer>();
-        state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)CultivationStage.QiCondensation, Energy = 0 });
+        state.spiritualEnergy = 0;
         actor.ClearBuff(BuffID.Regeneration);
         actor.selectedItem = slot;
         actor.inventory[slot] = pill;
