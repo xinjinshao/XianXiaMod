@@ -89,14 +89,15 @@ public partial class OldHeavenDaoCore : ModNPC
 
         if (!BossTargeting.TryGetLivingTarget(NPC, out Player target))
         {
-            NPC.velocity = new Vector2(0f, -2f);
             if (Main.netMode != NetmodeID.MultiplayerClient) {
-                bool changed = NPC.ai[0] != 0f || NPC.ai[1] != 0f || NPC.ai[2] != 0f || NPC.ai[3] != 0f || NPC.timeLeft > 30 || archiveState == 1 || archiveState == 2 || archiveTimer > 0;
+                bool changed = NPC.ai[0] != 0f || NPC.ai[1] != 0f || NPC.ai[2] != 0f || NPC.ai[3] != 0f
+                    || NPC.timeLeft > 30 || archiveState == 1 || archiveState == 2 || (archiveTimer > 0 && !retryArchiveWarning);
                 AbandonArchives();
                 ResetModuleClocks(false);
                 if (changed) NPC.netUpdate = true;
                 NPC.EncourageDespawn(30);
             }
+            NPC.velocity = new Vector2(0f, -2f);
             return;
         }
 

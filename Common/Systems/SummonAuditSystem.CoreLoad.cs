@@ -178,6 +178,19 @@ public partial class SummonAuditSystem
                 bool HasCompression() => Main.projectile.Any(shot => shot.active && !oldShots.Contains(shot) && shot.type == compression);
                 check(!archive.ArchiveShieldActive && OwnedLocks() == 0 && !HasCompression(),
                     "native last-frame archive handoff cancels the first warning without creating locks or compression");
+                var activePeers = Main.player.Take(peers).Select(player => player.active).ToArray();
+                for (int peer = 0; peer < peers; peer++)
+                    Main.player[peer].active = false;
+                for (int frame = 0; frame < 3; frame++)
+                {
+                    archiveNpc.netUpdate = false;
+                    archive.AI();
+                    check(!archive.ArchiveShieldActive && OwnedLocks() == 0 && !HasCompression()
+                        && archiveNpc.timeLeft <= 30 && (frame == 0 || !archiveNpc.netUpdate),
+                        "native archive recovery waits for a valid target while the boss retreats without redundant updates");
+                }
+                for (int peer = 0; peer < peers; peer++)
+                    Main.player[peer].active = activePeers[peer];
                 for (int frame = 0; frame < OldHeavenDaoCore.ArchiveRecoveryTicks + OldHeavenDaoCore.ArchiveWarningTicks - 1; frame++)
                 {
                     archive.AI();

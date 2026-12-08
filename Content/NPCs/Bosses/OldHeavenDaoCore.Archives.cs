@@ -63,6 +63,14 @@ public partial class OldHeavenDaoCore
     }
     private void AbandonArchives()
     {
+        if (archiveState == 1)
+        {
+            FinishArchives(retryWarning: true);
+            return;
+        }
+        if (archiveState == 0 || retryArchiveWarning)
+            return;
+
         RemoveArchiveEntities(); archiveState = 3; archiveTimer = 0; archivePlayer = null;
         retryArchiveWarning = archiveAnnounced = false;
         NPC.dontTakeDamage = NPC.immortal = false;
