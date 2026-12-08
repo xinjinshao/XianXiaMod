@@ -15,19 +15,21 @@ public partial class SummonAuditSystem
     private static void AuditStarBridges(Action<bool,string> check)
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,45,27);
-        var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
-        bool dry = true;
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
-            Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
-                && !tile.RedWire && !tile.BlueWire && !tile.GreenWire && !tile.YellowWire;
-            saved.Add((x,y,tile.HasTile,tile.TileType,tile.TileFrameX,tile.TileFrameY,tile.Slope,tile.IsHalfBlock));
+            saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
-        check(dry,"native star bridge fixture dry unwired sky context");
         var system = ModContent.GetInstance<StarAbyssBridgeSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
         int mode = Main.netMode; var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
         try {
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true; system.ClearWorld();
-            foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = true; tile.TileType = TileID.Stone; tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; }
+            foreach (var cell in saved)
+            {
+                Tile tile = Main.tile[cell.X, cell.Y];
+                tile.ClearEverything();
+                tile.HasTile = true;
+                tile.TileType = TileID.Stone;
+            }
             config.EnableWorldGeneration = false;
             check(!StarAbyssBridgeSystem.TryBuild(area,new StructureMap()),"native disabled generation skips star bridges"); config.EnableWorldGeneration = true;
             Main.netMode = NetmodeID.MultiplayerClient;
@@ -89,9 +91,11 @@ public partial class SummonAuditSystem
             system.LoadWorldData(tag);
             check(system.Bridges.Count == 1 && system.Bridges[0] == area,"native bridge load rejects overlapping duplicate and invalid records");
         } finally {
-            foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
-                tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
         }
+        check(saved.TrueForAll(cell => cell.Tile.Matches(Main.tile[cell.X, cell.Y])),
+            "native star bridge fixture restores the original tiles, walls, liquid and wiring");
     }
 }
