@@ -596,6 +596,20 @@ public partial class SummonAuditSystem
                 var rewardRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe =>
                     !recipe.Disabled && recipe.createItem.type == rewardGuideType);
                 string routeGuide = SectLedger.RouteGuidance(route, actor);
+                int sourceBoss = route switch
+                {
+                    DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.NPCType<Content.NPCs.Bosses.HeavenTabletGuardian>(),
+                    DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.NPCType<Content.NPCs.Bosses.BrokenHeavenInspector>(),
+                    _ => ModContent.NPCType<Content.NPCs.Bosses.MoonboneImmortal>()
+                };
+                var sources = ModContent.GetInstance<BossRewardSources>();
+                var uniqueIngredient = rewardRecipe.requiredItem.Single(item =>
+                    item.type != material && item.stack == 1);
+                string[] sourceLines = sources.ForItem(uniqueIngredient.type).Where(source => source.BossType == sourceBoss)
+                    .Select(source => Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.RouteRewardMaterialSource",
+                        Lang.GetItemNameValue(uniqueIngredient.type), sources.Description(source))).Distinct().ToArray();
+                check(sourceLines.Length >= 2 && sourceLines.All(line => routeGuide.Contains(line, StringComparison.Ordinal)),
+                    "native route reward names the direct boss drop and registered bag for its missing unique ingredient");
                 check(SectLedger.RouteReadiness(actor).Length == 0 && routeGuide.StartsWith("\n" + committed + "\n", StringComparison.Ordinal)
                     && routeGuide.Contains(Lang.GetItemNameValue(rewardGuideType))
                     && routeGuide.Contains(Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>()))
@@ -640,7 +654,8 @@ public partial class SummonAuditSystem
                     check(SectLedger.RouteGuidance(route, actor).Contains(needAltar),
                         "native funded route reward directs the player to the Dao Severing Altar");
                     actor.adjTile[altarTile] = true;
-                    check(SectLedger.RouteGuidance(route, actor).Contains(atAltar)
+                    string readyAtAltar = SectLedger.RouteGuidance(route, actor);
+                    check(readyAtAltar.Contains(atAltar) && sourceLines.All(line => !readyAtAltar.Contains(line, StringComparison.Ordinal))
                         && actor.inventory[materialSlots[0]].stack == rewardRecipe.requiredItem[0].stack,
                         "native funded route reward confirms the nearby altar without consuming materials");
                 }

@@ -372,7 +372,12 @@ public class SectLedger : ModItem
             string rewardName = Lang.GetItemNameValue(reward);
             string readiness = rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count)
                 ? CraftingStationGuidance(player.adjTile[rewardStation], rewardName, rewardStationName) : "";
-            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness;
+            var bossSources = ModContent.GetInstance<BossRewardSources>();
+            var missingSources = requirements.Where(group => CarriedCount(player, group.Type, group.Count) < group.Count)
+                .SelectMany(group => bossSources.ForItem(group.Type).Select(bossSources.Description).Distinct()
+                    .Select(source => Guidance("RouteRewardMaterialSource").Format(Lang.GetItemNameValue(group.Type), source)));
+            string sources = string.Concat(missingSources.Select(line => "\n" + line));
+            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
         }
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();

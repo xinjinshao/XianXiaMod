@@ -30,6 +30,7 @@ Mods: {
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
 					SummonMaterialsAtStation: "You have the materials for {0} and are near the required station ({1})."
 					SummonMaterialsNeedStation: "You have the materials for {0}. Find a {1} to craft it."
+					RouteRewardMaterialSource: "{0}: {1}"
 					SummonComponentBatches: "{0} in your inventory: {1}/{2}. Crafting batches needed: {3}."
 					SummonMaterialCrate: "You can also get {0} by fishing up and opening {1} in {2}."
 					SummonMaterialCarriedCrate: "Open {1} from your inventory to get {0}."
