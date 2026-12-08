@@ -25,11 +25,10 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedTribulationReconnect(Action<bool, string> check, XianXiaPlayer completed,
+    private static void AuditEarnedTribulationReconnect(Action<bool, string> check, XianXiaPlayer completed, Player player,
         IReadOnlyDictionary<int, TagCompound> carriedRouteIngredients = null)
     {
         const string immortal = "moonbone_immortal", core = "old_heaven_dao_core";
-        Player player = ReloadEarnedCultivationFiles(check, completed, "Tribulation");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
@@ -65,7 +64,9 @@ public partial class SummonAuditSystem
             Item carried = completed.Player.inventory.Single(item => item.type == moonbone && !item.IsAir);
             check(player.inventory.Single(item => item.type == moonbone && !item.IsAir).stack == carried.stack && carried.stack >= 20,
                 "native unspent enemy moonbone survives reloading the character files");
-            check(player.inventory[9].type == ModContent.ItemType<HeavenFireFurnace>() && player.inventory[9].stack == 1,
+            int furnaceSlot = Array.FindIndex(player.inventory, 0, 58,
+                item => item.type == ModContent.ItemType<HeavenFireFurnace>() && item.stack == 1);
+            check(furnaceSlot >= 0,
                 "native earned Heaven Fire Furnace is available after the Tribulation reconnect");
             ushort vein = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
             for (int column = 0; column < width; column++)
@@ -168,7 +169,7 @@ public partial class SummonAuditSystem
             var secondDrop = Main.item.Where(item => item.active && item.type == routeMaterial).ToArray();
             check(secondDrop.Length == 1 && secondDrop[0].stack == 1,
                 $"native second Core defeat grants a separate route material for accessory crafting; stacks={string.Join(",", secondDrop.Select(item => item.stack))}");
-            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, ItemIO.Save(secondDrop.Single()), carriedRouteIngredients);
+            AuditEarnedRouteChoice(check, player, routeMaterial, dust, moonbone, furnaceSlot, ItemIO.Save(secondDrop.Single()), carriedRouteIngredients);
         }
         finally
         {
@@ -469,7 +470,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone,
+    private static void AuditEarnedRouteChoice(Action<bool, string> check, Player player, int material, int dust, int moonbone, int furnaceSlot,
         TagCompound secondCoreReward, IReadOnlyDictionary<int, TagCompound> carriedRouteIngredients)
     {
         var center = player.Center.ToTileCoordinates();
@@ -508,15 +509,15 @@ public partial class SummonAuditSystem
             player.AdjTiles();
             check(!player.adjTile[furnace], "native cleared altar construction site lacks a Heaven Fire Furnace");
             string placeFurnace = ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace").Format(
-                Lang.GetItemNameValue(player.inventory[9].type), Lang.GetItemNameValue(altar));
+                Lang.GetItemNameValue(player.inventory[furnaceSlot].type), Lang.GetItemNameValue(altar));
             string carriedFurnaceGuidance = SectLedger.RouteGuidance(unchosen, player);
             check(carriedFurnaceGuidance.EndsWith("\n" + altarRecipe + "\n" + placeFurnace, StringComparison.Ordinal),
                 "native route guidance recommends placing the legitimately crafted furnace before building the altar");
-            WorldGen.PlaceObject(x, y, player.inventory[9].createTile);
+            WorldGen.PlaceObject(x, y, player.inventory[furnaceSlot].createTile);
             player.AdjTiles();
             check(player.adjTile[furnace] && Main.tile[x + 3, y - 3].HasTile && Main.tile[x + 3, y - 3].TileType == furnace,
                 "native placed Heaven Fire Furnace registers real recipe adjacency");
-            player.inventory[9].TurnToAir();
+            player.inventory[furnaceSlot].TurnToAir();
             check(SectLedger.RouteGuidance(unchosen, player) == carriedFurnaceGuidance[..carriedFurnaceGuidance.LastIndexOf('\n')],
                 "native real furnace placement leaves only the altar recipe in route guidance");
             int altarSlot = CraftProgressionAuditItem(check, player, altar);

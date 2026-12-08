@@ -839,6 +839,12 @@ public partial class SummonAuditSystem
                 var inspectors = Main.npc.Where(npc => npc.active && npc.type == inspectorType && !existing.Contains(npc)).ToArray();
                 check(actor.inventory[followupSlot].IsAir && inspectors.Length == 1,
                     "native guardian victory enables the actually crafted inspector summon and consumes it once");
+                actor.controlUseItem = false;
+                int remainingUse = Math.Max(actor.itemAnimation, actor.itemTime);
+                for (int tick = 0; tick <= remainingUse && actor.inventory[followupSlot].type != ItemID.None; tick++)
+                    actor.ItemCheck();
+                check(actor.inventory[followupSlot].type == ItemID.None,
+                    "native completed Inspector summon animation clears the consumed item before saving");
                 AuditFishedInspectorBreakthrough(check, actor, inspectors.Single(), carriedRouteIngredients);
             }
         }
@@ -914,17 +920,11 @@ public partial class SummonAuditSystem
         AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
 
         int decreeSlot = Array.FindIndex(actor.inventory, item => item.type == decreeType && item.stack == 1);
-        var savedItem = ItemIO.Save(actor.inventory[decreeSlot]);
-        var savedMoonbone = ItemIO.Save(actor.inventory[slot]);
         int furnaceType = ModContent.ItemType<Content.Items.Stations.HeavenFireFurnace>();
         int furnaceSlot = Array.FindIndex(actor.inventory, item => item.type == furnaceType && item.stack == 1);
         check(furnaceSlot >= 0, "native fishing-funded Guardian fragments supply the furnace after Inspector defeat");
-        var savedFurnace = ItemIO.Save(actor.inventory[furnaceSlot]);
-        Player reloaded = ReloadCultivationAuditPlayer(state);
+        Player reloaded = ReloadEarnedCultivationFiles(check, state, "Tribulation");
         var loadedState = reloaded.GetModPlayer<XianXiaPlayer>();
-        reloaded.inventory[decreeSlot] = ItemIO.Load(savedItem);
-        reloaded.inventory[furnaceSlot] = ItemIO.Load(savedFurnace);
-        reloaded.inventory[slot] = ItemIO.Load(savedMoonbone);
         int fragmentType = ModContent.ItemType<HeavenDaoFragment>();
         int sealType = ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>();
         var routeIngredients = new Dictionary<int, TagCompound>(carriedRouteIngredients)
@@ -935,8 +935,7 @@ public partial class SummonAuditSystem
         {
             int ingredientSlot = Array.FindIndex(actor.inventory, item => item.type == type && !item.IsAir);
             Item ingredient = actor.inventory[ingredientSlot];
-            Item loaded = ItemIO.Load(ItemIO.Save(ingredient));
-            reloaded.inventory[ingredientSlot] = loaded;
+            Item loaded = reloaded.inventory[ingredientSlot];
             check(loaded.type == type && loaded.stack == ingredient.stack && loaded.stack >= (type == fragmentType ? 8 : 1),
                 "native Tribulation reload preserves the actual Guardian ingredients for the Rebuild Heaven route");
             routeIngredients[type] = ItemIO.Save(loaded);
@@ -952,7 +951,6 @@ public partial class SummonAuditSystem
             "native reloaded player keeps the earned furnace, Inspector decree and unspent moonbone and still needs the final boss");
         // The terminal route audit uses the same spawn-area construction site as the normal progression audit.
         reloaded.Center = new Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 32);
-        (reloaded.inventory[9], reloaded.inventory[furnaceSlot]) = (reloaded.inventory[furnaceSlot], reloaded.inventory[9]);
         int previousLocal = Main.myPlayer;
         RemoteClient previousClient = Netplay.Clients[reloaded.whoAmI];
         try
@@ -962,7 +960,7 @@ public partial class SummonAuditSystem
             {
                 Id = reloaded.whoAmI, Socket = new AuditOutputSocket(false), State = 10, IsActive = true
             };
-            AuditEarnedTribulationReconnect(check, loadedState, routeIngredients);
+            AuditEarnedTribulationReconnect(check, state, reloaded, routeIngredients);
         }
         finally
         {

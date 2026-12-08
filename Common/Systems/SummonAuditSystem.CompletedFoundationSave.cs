@@ -357,10 +357,18 @@ public partial class SummonAuditSystem
         player.active = true;
         player.selectedItem = 0;
         player.Center = completed.Player.Center;
-        check(completed.Player.inventory.Select(item => (item.type, item.stack, item.prefix))
-            .SequenceEqual(player.inventory.Select(item => (item.type, item.stack, item.prefix))),
-            $"native {realm} file reload preserves actual inventory slots and counts");
+        var originalInventory = completed.Player.inventory.Select(InventorySlot).ToArray();
+        var reloadedInventory = player.inventory.Select(InventorySlot).ToArray();
+        string differences = string.Join(", ", originalInventory.Zip(reloadedInventory)
+            .Select((pair, slot) => (pair.First, pair.Second, Slot: slot))
+            .Where(entry => entry.First != entry.Second)
+            .Select(entry => $"{entry.Slot}: {entry.First} -> {entry.Second}"));
+        check(originalInventory.SequenceEqual(reloadedInventory),
+            $"native {realm} file reload preserves actual inventory slots and counts{(differences.Length == 0 ? "" : $"; {differences}")}");
         return player;
+
+        static (int Type, int Stack, int Prefix) InventorySlot(Item item) =>
+            item.IsAir ? default : (item.type, item.stack, item.prefix);
     }
 
     private static void AuditGoldenCoreReconnect(Action<bool, string> check, XianXiaPlayer completed)
