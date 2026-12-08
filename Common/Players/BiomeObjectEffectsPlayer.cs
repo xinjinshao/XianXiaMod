@@ -33,7 +33,7 @@ public class BiomeObjectEffectsPlayer : ModPlayer
             scanned = false;
     }
 
-    private void ApplyStationBuff(int buff) => global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(Player, buff,
+    private void ApplyNearbyBuff(int buff) => global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(Player, buff,
         Main.netMode == NetmodeID.Server ? SwordBuffDuration : 2, Main.netMode == NetmodeID.Server ? SwordBuffRefreshThreshold : -1);
 
     public override void PostUpdateEquips()
@@ -74,21 +74,9 @@ public class BiomeObjectEffectsPlayer : ModPlayer
                 }
         }
         XianXiaPlayer state = Player.GetModPlayer<XianXiaPlayer>();
-        if (sword) {
-            int buff = ModContent.BuffType<Content.Buffs.TribulationResistanceBuff>();
-            if (Main.netMode == NetmodeID.Server) {
-                // Only the authority scans tiles. Explicitly notify the owner, with a short
-                // lease so latency does not consume the entire buff and refreshes are bounded.
-                int index = Player.FindBuffIndex(buff);
-                if (index < 0 || Player.buffTime[index] <= SwordBuffRefreshThreshold) {
-                    Player.AddBuff(buff, SwordBuffDuration);
-                    index = Player.FindBuffIndex(buff);
-                    if (index >= 0) global::XianXia.Common.Systems.AuthoritativeBuffSync.Send(Player, buff, Player.buffTime[index]);
-                }
-            } else Player.AddBuff(buff, 2);
-        }
-        if (alchemy) ApplyStationBuff(ModContent.BuffType<Content.Buffs.AlchemyInsightBuff>());
-        if (forge) ApplyStationBuff(ModContent.BuffType<Content.Buffs.ArtifactResonanceBuff>());
+        if (sword) ApplyNearbyBuff(ModContent.BuffType<Content.Buffs.TribulationResistanceBuff>());
+        if (alchemy) ApplyNearbyBuff(ModContent.BuffType<Content.Buffs.AlchemyInsightBuff>());
+        if (forge) ApplyNearbyBuff(ModContent.BuffType<Content.Buffs.ArtifactResonanceBuff>());
         if (thunder) state.spiritualEnergyRegenBonus += 1;
         if (rift && Main.GameUpdateCount % 120 == 0) state.spiritPressure = Math.Min(100, state.spiritPressure + 1);
     }

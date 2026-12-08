@@ -222,7 +222,13 @@ public partial class SummonAuditSystem
             buffActor.buffTime[buffIndex] = 15; buffEffects.PostUpdateEquips();
             check(buffActor.buffTime[buffIndex] == 15 && buffOutput.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == 2,
                 "native leaving sword tablet range stops buff renewal");
-            buffActor.Center = buffCenter; buffActor.ClearBuff(buff); buffActor.buffImmune[buff] = true; buffEffects.PostUpdateEquips();
+            buffActor.Center = buffCenter;
+            buffActor.buffImmune[buff] = true;
+            buffEffects.PostUpdateEquips();
+            check(buffActor.buffTime[buffIndex] == 15
+                && buffOutput.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == 2,
+                "native existing sword lease blocked by immunity keeps its remaining time without sending a refresh");
+            buffActor.ClearBuff(buff); buffEffects.PostUpdateEquips();
             check(!buffActor.HasBuff(buff) && buffOutput.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) == 2,
                 "native immune player receives neither resistance buff nor misleading packet");
             buffActor.buffImmune[buff] = false;
