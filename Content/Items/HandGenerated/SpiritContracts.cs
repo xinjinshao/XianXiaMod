@@ -31,6 +31,8 @@ public abstract class SpiritContractItem : ModItem
     }
     public override bool CanUseItem(Player player) =>
         global::XianXia.Common.Systems.SpiritSummonRequirements.GetFailure(player, Item.shoot, Slots, WorldLockReason).Length == 0;
+    internal string CurrentSummonBlocker(Player player) =>
+        global::XianXia.Common.Systems.SpiritSummonRequirements.Describe(player, Item, Slots, WorldLockReason);
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
         global::XianXia.Common.Systems.SpiritSummonRequirements.AddTooltip(this, tooltips, Slots, WorldLockReason);
     public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position,

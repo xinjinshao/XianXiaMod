@@ -134,6 +134,7 @@ public partial class SummonAuditSystem
             }
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathBossMaterials(check);
+            AuditClassPathSummonBlockers(check);
             AuditClassPathCombatBaseline(check);
             AuditClassPathEndurance(check);
             check(ClassPathManual.Candidate(-1,0) == 0 && ClassPathManual.Candidate(6,0) == 0 && ClassPathManual.Candidate(0,4) == 0,
@@ -143,6 +144,45 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedSpiritVeinWyrm = wyrm; Main.netMode = mode; Main.myPlayer = local; Main.player[0] = previous;
         }
     }
+    private static void AuditClassPathSummonBlockers(Action<bool, string> check)
+    {
+        var flags = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        var culture = Language.ActiveCulture;
+        try
+        {
+            foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                var actor = new Player { whoAmI = 253, active = true, maxMinions = 2, statMana = 100 };
+                string[] Hints(int stage) => ClassPathManual.Guidance(actor, stage, 3).ToArray();
+                string Text(string key, params object[] args) => Language.GetTextValue("Mods.XianXia.SpiritSummon." + key, args);
+                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
+                NPC.downedMoonlord = false;
+                var summon = new Item(ClassPathManual.Candidate(5, 3));
+                check(Hints(5).Contains(Text("RequiresMoonLord")) && !summon.ModItem.CanUseItem(actor),
+                    $"native Four Paths exposes the archived spirit world lock in {language}");
+                NPC.downedMoonlord = true;
+                actor.slotsMinions = 1;
+                check(Hints(5).Contains(Text("SlotsFull", 2f, 1f)) && !summon.ModItem.CanUseItem(actor),
+                    $"native Four Paths exposes the actual two-slot contract requirement in {language}");
+                actor.slotsMinions = 0;
+                actor.statMana = 0;
+                check(Hints(5).Contains(Text("ManaShortage", 0, actor.GetManaCost(summon)))
+                    && Hints(0).Contains(Text("ManaShortage", 0, actor.GetManaCost(new Item(ClassPathManual.Candidate(0, 3))))),
+                    $"native Four Paths exposes actual current mana costs for contracts and the starter pendant in {language}");
+                actor.statMana = 100;
+                check(summon.ModItem.CanUseItem(actor) && !Hints(5).Contains(Text("Ready"))
+                    && actor.statMana == 100 && actor.slotsMinions == 0 && actor.inventory.All(item => item.IsAir),
+                    $"native Four Paths stays read-only without asserting a candidate is equipped in {language}");
+            }
+        }
+        finally
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = flags;
+            LanguageManager.Instance.SetLanguage(culture);
+        }
+    }
+
     private static void AuditClassPathRecipeText(Action<bool, string> check, Player viewer)
     {
         var previousCulture = Language.ActiveCulture;

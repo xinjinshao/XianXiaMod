@@ -148,7 +148,17 @@ public class ClassPathManual : ModItem
             yield return Text("Spirit",player.GetModPlayer<XianXiaPlayer>().GetSpiritualEnergyCost(weapon.GetSpiritCost(player)));
         else if (item.useAmmo > 0) yield return Text("Arrows");
         else if (item.DamageType == DamageClass.Summon && ContentSamples.ProjectilesByType.TryGetValue(item.shoot,out var projectile))
+        {
             yield return Text("Summon",item.mana,projectile.minionSlots);
+            string blocker = item.ModItem switch
+            {
+                SpiritContractItem contract => contract.CurrentSummonBlocker(player),
+                SmallArtifactPendant => SpiritSummonRequirements.Describe(player, item, 1f),
+                _ => ""
+            };
+            if (blocker.Length > 0)
+                yield return blocker;
+        }
         yield return Text("Caution");
     }
 }

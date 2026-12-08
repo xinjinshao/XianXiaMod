@@ -21,21 +21,21 @@ public static class SpiritSummonRequirements
     public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, string worldLockReason = "")
     {
         if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
-        Player player = Main.LocalPlayer;
-        string failure = GetFailure(player, item.Item.shoot, slots, worldLockReason);
-        const string prefix = "Mods.XianXia.SpiritSummon.";
-        string text;
-        if (failure == "SlotsFull")
-            text = Language.GetTextValue(prefix + failure, slots, System.Math.Max(0f, player.maxMinions - player.slotsMinions));
-        else if (failure.Length != 0)
-            text = Language.GetTextValue(prefix + failure);
-        else
-        {
-            int requiredMana = player.GetManaCost(item.Item);
-            text = player.statMana < requiredMana
-                ? Language.GetTextValue(prefix + "ManaShortage", player.statMana, requiredMana)
-                : Language.GetTextValue(prefix + "Ready");
-        }
+        string text = Describe(Main.LocalPlayer, item.Item, slots, worldLockReason, includeReady: true);
         tooltips.Add(new TooltipLine(item.Mod, "SpiritSummonRequirement", text));
+    }
+
+    internal static string Describe(Player player, Item item, float slots, string worldLockReason = "", bool includeReady = false)
+    {
+        string failure = GetFailure(player, item.shoot, slots, worldLockReason);
+        const string prefix = "Mods.XianXia.SpiritSummon.";
+        if (failure == "SlotsFull")
+            return Language.GetTextValue(prefix + failure, slots, System.Math.Max(0f, player.maxMinions - player.slotsMinions));
+        if (failure.Length != 0)
+            return Language.GetTextValue(prefix + failure);
+        int requiredMana = player.GetManaCost(item);
+        if (player.statMana < requiredMana)
+            return Language.GetTextValue(prefix + "ManaShortage", player.statMana, requiredMana);
+        return includeReady ? Language.GetTextValue(prefix + "Ready") : "";
     }
 }
