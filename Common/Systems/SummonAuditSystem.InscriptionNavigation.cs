@@ -29,11 +29,13 @@ public partial class SummonAuditSystem
             bool Read(string method) => (bool)typeof(InscriptionUIState).GetMethod(method,flags).Invoke(ui,new object[] { actor });
             Set("toolSlot",1); Set("toolType",tool.type); Set("targetSlot",2); Set("targetType",target.type); Set("targetPrefix",target.prefix);
             Set("selectedTool", tool);
+            Set("selectedTarget", actor.inventory[2]);
             Set("previousKind",(byte)InscriptionKind.Greenwood); Set("previousLevel",(byte)3); Set("previousAwakened",true);
             Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)DownedBossSystem.ChosenRoute);
             check(Read("ToolStillMatches") && Read("TargetStillMatches"),"native forge navigation shares valid tool and equipment preview predicates without activating graphics");
             for (int invalid = 0; invalid < 7; invalid++) {
                 actor.inventory[2] = target.Clone();
+                Set("selectedTarget", actor.inventory[2]);
                 switch (invalid) {
                     case 0: actor.inventory[2].TurnToAir(); break;
                     case 1: actor.inventory[2].prefix++; break;
@@ -47,6 +49,7 @@ public partial class SummonAuditSystem
                 world.LoadWorldData(saved);
             }
             actor.inventory[2] = target.Clone();
+            Set("selectedTarget", actor.inventory[2]);
             for (int invalid = 0; invalid < 9; invalid++) {
                 switch (invalid) {
                     case 0: Main.playerInventory = false; break;
@@ -66,6 +69,15 @@ public partial class SummonAuditSystem
             check(ui.MatchesSelectedTool(actor, 1) && !ui.MatchesSelectedTool(actor, 2)
                 && !ui.MatchesSelectedTool(actor, -1) && !ui.MatchesSelectedTool(actor, 58)
                 && Read("TargetStillMatches"), "native repeated open with the same tool preserves the bound target");
+            Item replacement = actor.inventory[2].Clone();
+            actor.inventory[2] = replacement;
+            check(!Read("TargetStillMatches"), "native forge preview rejects an identical replacement in the target slot");
+            typeof(InscriptionUIState).GetMethod("ConfirmSelection", flags)!.Invoke(ui, null);
+            check((int)typeof(InscriptionUIState).GetField("targetSlot", flags)!.GetValue(ui)! == -1
+                && (bool)typeof(InscriptionUIState).GetField("revealConfirmationFailure", flags)!.GetValue(ui)!
+                && ReferenceEquals(actor.inventory[2], replacement) && ReferenceEquals(actor.inventory[1], tool)
+                && tool.stack == 1 && RefinedArtifact.IsAwakened(replacement),
+                "native confirming a replaced target clears the old selection without spending the tool or changing the replacement");
         } finally { world.LoadWorldData(saved); Main.player[0] = previous; Main.myPlayer = local; Main.gameMenu = menu; Main.blockInput = blocked; Main.drawingPlayerChat = chat; Main.playerInventory = inventory; Main.mouseItem = mouse; }
         check(ReferenceEquals(Main.player[0],previous) && ReferenceEquals(Main.mouseItem,mouse),"native forge navigation fixture restores player and cursor item context");
     }

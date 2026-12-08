@@ -24,7 +24,7 @@ public class InscriptionUIState : UIState
     private UIText navigationHint;
     private UIText title, summary, pageLabel;
     private int toolSlot, toolType, page, targetSlot = -1, targetType;
-    private Item selectedTool;
+    private Item selectedTool, selectedTarget;
     private int targetPrefix;
     private byte previousKind;
     private byte previousLevel;
@@ -67,7 +67,7 @@ public class InscriptionUIState : UIState
     public void SelectTool(int slot)
     {
         toolSlot = slot; selectedTool = Main.LocalPlayer.inventory[slot]; toolType = selectedTool.type;
-        targetSlot = -1; targetChanged = false; revealConfirmationFailure = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
+        targetSlot = -1; selectedTarget = null; targetChanged = false; revealConfirmationFailure = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
     }
     internal bool MatchesSelectedTool(Player player, int slot) =>
         slot == toolSlot && slot >= 0 && slot < Math.Min(58, player.inventory.Length)
@@ -134,10 +134,10 @@ public class InscriptionUIState : UIState
             if (tool.TransformsArtifact) label = Language.GetTextValue("Mods.XianXia.DaoArtifacts.Row",slot + 1,shownName,Language.GetTextValue(EndgameRouteTransactions.NameKey((DownedBossSystem.EndgameRoute)shownDaoRoute)));
             Action choose = () => {
                 Item chosen = Main.LocalPlayer.inventory[slot];
-                if (!InscribedEquipment.IsEligible(chosen) || chosen.type != shownType || chosen.prefix != shownPrefix
+                if (!ReferenceEquals(chosen, item) || !InscribedEquipment.IsEligible(chosen) || chosen.type != shownType || chosen.prefix != shownPrefix
                     || (byte)InscribedEquipment.GetKind(chosen) != shownKind || RefinedArtifact.GetLevel(chosen) != shownLevel
-                    || RefinedArtifact.IsAwakened(chosen) != shownAwakened || (byte)RefinedArtifact.GetDaoRoute(chosen) != shownDaoRoute) { targetSlot = -1; targetChanged = true; Refresh(); return; }
-                targetSlot = slot; targetType = shownType; targetPrefix = shownPrefix;
+                    || RefinedArtifact.IsAwakened(chosen) != shownAwakened || (byte)RefinedArtifact.GetDaoRoute(chosen) != shownDaoRoute) { InvalidateTarget(); Refresh(); return; }
+                targetSlot = slot; selectedTarget = chosen; targetType = shownType; targetPrefix = shownPrefix;
                 previousKind = shownKind; previousLevel = shownLevel; previousAwakened = shownAwakened; previousDaoRoute = shownDaoRoute;
                 targetChanged = false;
                 previousWorldRoute = (byte)DownedBossSystem.ChosenRoute; targetName = shownName; Refresh();
@@ -181,8 +181,7 @@ public class InscriptionUIState : UIState
         if (targetSlot < 0) { revealConfirmationFailure = true; return; }
         if (!TargetStillMatches(player))
         {
-            targetSlot = -1;
-            targetChanged = true;
+            InvalidateTarget();
             revealConfirmationFailure = true;
             return;
         }
@@ -193,6 +192,12 @@ public class InscriptionUIState : UIState
             DaoArtifactTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened,previousDaoRoute,previousWorldRoute);
         else InscriptionTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened);
         Close();
+    }
+    private void InvalidateTarget()
+    {
+        targetSlot = -1;
+        selectedTarget = null;
+        targetChanged = true;
     }
     private void NavigateTarget(bool previous)
     {
@@ -214,7 +219,7 @@ public class InscriptionUIState : UIState
     {
         if (targetSlot < 0 || targetSlot >= Math.Min(58, player.inventory.Length)) return false;
         Item item = player.inventory[targetSlot];
-        return !item.IsAir && item.type == targetType && item.prefix == targetPrefix
+        return ReferenceEquals(item, selectedTarget) && item is { IsAir: false } && item.type == targetType && item.prefix == targetPrefix
             && (byte)InscribedEquipment.GetKind(item) == previousKind
             && RefinedArtifact.GetLevel(item) == previousLevel
             && RefinedArtifact.IsAwakened(item) == previousAwakened
@@ -233,7 +238,7 @@ public class InscriptionUIState : UIState
         }
         if (panel.ContainsPoint(Main.MouseScreen / Math.Max(0.01f, Main.UIScale))) player.mouseInterface = true;
         bool staleTarget = targetSlot >= 0 && !TargetStillMatches(player);
-        if (staleTarget) { targetSlot = -1; targetChanged = true; }
+        if (staleTarget) InvalidateTarget();
         if (revealConfirmationFailure)
         {
             revealConfirmationFailure = false;

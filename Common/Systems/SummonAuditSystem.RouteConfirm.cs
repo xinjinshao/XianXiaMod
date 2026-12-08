@@ -178,6 +178,7 @@ public partial class SummonAuditSystem
         var targetSlot = panelType.GetField("targetSlot", fields)!;
         targetSlot.SetValue(preview, 1);
         panelType.GetField("targetType", fields)!.SetValue(preview, weapon.type);
+        panelType.GetField("selectedTarget", fields)!.SetValue(preview, weapon);
         panelType.GetField("previousWorldRoute", fields)!.SetValue(preview, (byte)DownedBossSystem.ChosenRoute);
         var tool = (InscriptionToolItem)needle.ModItem;
         var transactions = actor.GetModPlayer<InscriptionPlayer>();
