@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -85,11 +86,37 @@ public partial class SummonAuditSystem
                     }
                     DownedBossSystem.DownedBosses.Remove(q.Boss);
                     string lockedChat = town.GetChat();
+                    NetworkText blocked = town.ClaimCommissionOnServer(actor);
+                    using var wire = new MemoryStream();
+                    using var writer = new BinaryWriter(wire);
+                    blocked.Serialize(writer);
+                    writer.Flush();
+                    var originalCulture = Language.ActiveCulture;
+                    try
+                    {
+                        foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                        {
+                            LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                            wire.Position = 0;
+                            using var reader = new BinaryReader(wire, System.Text.Encoding.UTF8, leaveOpen: true);
+                            string decoded = NetworkText.Deserialize(reader).ToString();
+                            string bossName = Language.GetTextValue(CultivationBossNames.DisplayKey(q.Boss));
+                            string rewards = $"{Lang.GetItemNameValue(Type(q.Reward1))} ×{q.Stack1}, {Lang.GetItemNameValue(Type(q.Reward2))} ×{q.Stack2}";
+                            string rewardText = Language.GetTextValue(prefix + "InitialRewards", rewards, q.Reputation);
+                            check(decoded.Contains(bossName, StringComparison.Ordinal) && decoded.Contains(rewardText, StringComparison.Ordinal)
+                                && !decoded.Contains("Mods.XianXia.") && town.GetChat().Contains(decoded, StringComparison.Ordinal),
+                                $"native {q.Npc} initial refusal and dialogue agree on boss and rewards in {culture}");
+                        }
+                    }
+                    finally
+                    {
+                        LanguageManager.Instance.SetLanguage(originalCulture);
+                    }
                     check(!SectLedger.GetNextGuidance(actor).Contains(ledgerHint),
                         $"native {q.Npc} is absent from ready ledger guidance before its initial boss is defeated");
                     DownedBossSystem.DownedBosses.Add(q.Boss);
                     check(readyChat.Contains(preview) && readyChat.Contains(readyText) && lockedChat.Contains(preview)
-                        && lockedChat.Contains(Language.GetTextValue(prefix + q.Npc + ".Locked")) && !lockedChat.Contains(readyText)
+                        && lockedChat.Contains(blocked.ToString(), StringComparison.Ordinal) && !lockedChat.Contains(readyText)
                         && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
                         $"native {q.Npc} previews the initial rewards in both locked and ready dialogue without claiming");
                 }

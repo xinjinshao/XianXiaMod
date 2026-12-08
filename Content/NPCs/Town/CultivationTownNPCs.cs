@@ -69,9 +69,9 @@ public abstract class CultivationTownNPC : ModNPC
             return "";
         if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
             return FollowupCommissions.Hint(npc, player);
-        string preview = InitialRewardPreview(initial);
-        string status = Language.GetTextValue(CommissionPrefix + (Downed(initial.Boss) ? "ReadyForClaim" : npc + ".Locked"));
-        return "\n\n" + status + "\n" + preview;
+        return "\n\n" + (Downed(initial.Boss)
+            ? Language.GetTextValue(CommissionPrefix + "ReadyForClaim") + "\n" + InitialRewardPreview(initial)
+            : InitialBlocked(npc, initial).ToString());
     }
 
     internal static string InitialCommissionLedgerGuidance(Player player)
@@ -89,8 +89,12 @@ public abstract class CultivationTownNPC : ModNPC
         return "";
     }
 
-    private static string InitialRewardPreview(InitialCommission initial) =>
-        Language.GetTextValue(CommissionPrefix + "InitialRewards", CommissionRewards.Describe(initial.Rewards), initial.Reputation);
+    private static NetworkText InitialRewardPreview(InitialCommission initial) =>
+        NetworkText.FromKey(CommissionPrefix + "InitialRewards", CommissionRewards.Describe(initial.Rewards), initial.Reputation);
+
+    private static NetworkText InitialBlocked(string npc, InitialCommission initial) =>
+        NetworkText.FromKey(CommissionPrefix + "InitialBlocked", NetworkText.FromKey(CommissionPrefix + npc + ".Locked",
+            NetworkText.FromKey(CultivationBossNames.DisplayKey(initial.Boss))), InitialRewardPreview(initial));
 
     protected static bool TryRouteChat(string npc, out string chat)
     {
@@ -227,7 +231,8 @@ public abstract class CultivationTownNPC : ModNPC
             return ClaimFollowupCommission(player, out text);
         if (!Downed(initial.Boss))
         {
-            text = CommissionText(CommissionPrefix + npc + ".Locked");
+            commissionResponse = InitialBlocked(npc, initial);
+            text = commissionResponse.ToString();
             return false;
         }
         bool claimed = ClaimCommission(player, initial.Id, initial.Reputation, CommissionPrefix + npc + ".Claimed", initial.Rewards);

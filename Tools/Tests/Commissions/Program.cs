@@ -35,6 +35,28 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
  string[] bossNames = ["GreenwoodMedicineKingEcho", "FormlessSwordSoul", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore"];
  for (int i = 0; i < bossNames.Length; i++)
   Language.Texts[$"Mods.XianXia.NPCs.{bossNames[i]}.DisplayName"] = $"{lang} {bossNames[i]}";
+ string[] initialBossNames = ["GardenWarden", "BlackFurnaceIronGolem", "ThunderMarshJiao", "FormlessSwordSoul", "HeavenTabletGuardian"];
+ string townText = File.ReadAllText(Path.Combine(args[0], "Localization", lang + ".hjson"));
+ const string commissionPrefix = "Mods.XianXia.NPCs.Commission.";
+ foreach (string key in new[] { "InitialBlocked", "InitialRewards" })
+ {
+  var match = Regex.Match(townText, @"(?m)^\s*" + key + @":\s*(""[^""]+"")");
+  Language.Texts[commissionPrefix + key] = JsonSerializer.Deserialize<string>(match.Groups[1].Value);
+ }
+ for (int index = 0; index < entries.Length; index++)
+ {
+  var initial = entries[index];
+  string initialBossKey = $"Mods.XianXia.NPCs.{initialBossNames[index]}.DisplayName";
+  Language.Texts[initialBossKey] = $"{lang} {initialBossNames[index]}";
+  var match = Regex.Match(townText, @"(?m)^\s*" + initial.Town.Name + @": \{\s*Locked: ([^\r\n]+)");
+  Language.Texts[commissionPrefix + initial.Town.Name + ".Locked"] = match.Groups[1].Value.Trim('"');
+  Prepare(index, false);
+  DownedBossSystem.DownedBosses.Remove(initial.PrimaryBoss);
+  string lockedText = initial.Town.ClaimCommissionOnServer(Main.LocalPlayer).ToString();
+  Check(lockedText.Contains(Language.Texts[initialBossKey]) && lockedText.Split('\n').Length == 2
+   && initial.Town.GetChat().Contains(lockedText) && Main.LocalPlayer.Rewards.Count == 0,
+   "Initial NPC dialogue and denied claim share the registered boss name and preview.");
+ }
  void LoadProgression(string group, string key)
  {
   var match = Regex.Match(progression, @"(?m)^\s*" + Regex.Escape(key) + @":\s*""([^""]+)""");
@@ -131,7 +153,7 @@ for(int i=0;i<entries.Length;i++) {
  Prepare(i,false); DownedBossSystem.DownedBosses.Remove(entry.PrimaryBoss);
  int blockedReputation=DownedBossSystem.SectReputation;
  var locked=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);
- Check(locked.Key=="Mods.XianXia.NPCs.Commission."+entry.Town.Name+".Locked"
+ Check(locked.Key=="Mods.XianXia.NPCs.Commission.InitialBlocked"
   && !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) && DownedBossSystem.SectReputation==blockedReputation
   && Main.LocalPlayer.Rewards.Count==0,"A valid initial interaction still sees the NPC-specific boss requirement without any reward.");
  Main.netMode=NetmodeID.SinglePlayer;

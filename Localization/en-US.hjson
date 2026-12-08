@@ -570,33 +570,34 @@ Mods: {
 				LedgerInitialReady: "Talk to {0} and select Commission. {1}"
 				ReadyForClaim: "The first commission is ready. Click Commission to claim it."
 				InitialRewards: "Commission rewards are {0} and {1} shared reputation. Once per world."
+				InitialBlocked: "{0}\n{1}"
 				RewardsBusy: "Rewards need {0} more free slots for dropped items in the world. Pick up some drops or wait, then try again. Your commission is still unclaimed."
 				Button: Commission
 				Unavailable: There is no suitable commission for you right now.
 				AlreadyClaimed: This commission has already been settled. The fallen sect records slowly, but accurately.
 
 				HerbSectApprentice: {
-					Locked: The old garden trouble still stands. Defeat the Garden Warden, then I can release the herb sect's share.
+					Locked: The old garden trouble still stands. Defeat {0}, then I can release the herb sect's share.
 					Claimed: The garden roots are recorded. Sect reputation +{0}; current reputation {1}. You received {2}.
 				}
 
 				WanderingArtificer: {
-					Locked: The black furnace is still ringing. Defeat the Black Furnace Iron Golem before I hand over its lower-forge materials.
+					Locked: The black furnace is still ringing. Defeat {0} before I hand over its lower-forge materials.
 					Claimed: The furnace debt is settled. Sect reputation +{0}; current reputation {1}. You received {2}.
 				}
 
 				TribulationObserver: {
-					Locked: The Thunder Marsh Jiao has not fallen, so the lightning debt is not written yet. Walk the thunder clouds first.
+					Locked: "{0} has not fallen, so the lightning debt is not written yet. Walk the thunder clouds first."
 					Claimed: The lightning debt is recorded. Sect reputation +{0}; current reputation {1}. You received {2}.
 				}
 
 				ArchiveScrollSpirit: {
-					Locked: The Formless Sword Soul still guards the old scrolls. The archive will not open before the trial is passed.
+					Locked: "{0} still guards the old scrolls. The archive will not open before the trial is passed."
 					Claimed: The old scrolls accept your sword marks. Sect reputation +{0}; current reputation {1}. You received {2}.
 				}
 
 				FallenHeavenMessenger: {
-					Locked: The Heaven Tablet Guardian has not stepped aside. Make the old court hear your name first.
+					Locked: "{0} has not stepped aside. Make the old court hear your name first."
 					Claimed: The tablet debt is sealed. Sect reputation +{0}; current reputation {1}. You received {2}.
 				}
 			}
