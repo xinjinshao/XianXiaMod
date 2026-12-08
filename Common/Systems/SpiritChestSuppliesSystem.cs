@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.Utilities;
 using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
@@ -26,7 +27,10 @@ public class SpiritChestSuppliesSystem : ModSystem
             }
         return true;
     }
-    internal void GenerateSupplies(Terraria.Utilities.UnifiedRandom random)
+    // Chest sampling has its own world-seeded stream so structure placement cannot advance it.
+    internal void GenerateWorldSupplies(int worldSeed) => GenerateSupplies(new UnifiedRandom(worldSeed ^ 0x53A74C19));
+
+    internal void GenerateSupplies(UnifiedRandom random)
     {
         if (completed || Main.netMode == NetmodeID.MultiplayerClient || Main.chest == null
             || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration) return;

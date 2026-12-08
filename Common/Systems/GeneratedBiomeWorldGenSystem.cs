@@ -18,7 +18,7 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
     private List<Rectangle> furnace = new(), greenwood = new(), thunder = new(), star = new(), sect = new(), heaven = new(), moonbone = new();
     public override void PostWorldGen()
     {
-        ModContent.GetInstance<SpiritChestSuppliesSystem>().GenerateSupplies(WorldGen.genRand);
+        ModContent.GetInstance<SpiritChestSuppliesSystem>().GenerateWorldSupplies(Main.ActiveWorldFileData.Seed);
         if (ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration)
             ModContent.GetInstance<GreenwoodGardenSystem>().FinishGeneration(greenwood);
     }

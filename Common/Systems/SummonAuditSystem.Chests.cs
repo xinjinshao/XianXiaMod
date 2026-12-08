@@ -73,6 +73,26 @@ public partial class SummonAuditSystem
                 "native capped reservoir preserves original loot across a large real chest candidate pool");
             check(pool.Skip(limit).Any(entry => entry.item.Any(item => item != null && item.type == stone)),
                 "native chest reservoir includes candidates beyond the initial array prefix");
+            int[] GenerateWorldBudget(int worldSeed, int sharedSeed)
+            {
+                foreach (Chest entry in pool)
+                    entry.item[1]?.TurnToAir();
+                var previous = Main.rand;
+                try
+                {
+                    Main.rand = new UnifiedRandom(sharedSeed);
+                    Main.rand.Next();
+                    new SpiritChestSuppliesSystem().GenerateWorldSupplies(worldSeed);
+                }
+                finally { Main.rand = previous; }
+                return pool.Select(entry => entry.item[1]?.stack ?? 0).ToArray();
+            }
+            int[] worldBudget = GenerateWorldBudget(20261218, 15);
+            check(worldBudget.Count(stack => stack > 0) == limit
+                && worldBudget.SequenceEqual(GenerateWorldBudget(20261218, 701)),
+                "native fixed world seed reproduces supplied slots and stack sizes after unrelated random draws");
+            check(!worldBudget.SequenceEqual(GenerateWorldBudget(20261217, 15)),
+                "native different world seeds can produce different fixed chest budgets");
             chest = MakeChest(); Main.chest = new[] { chest, chest };
             new SpiritChestSuppliesSystem().GenerateSupplies(lootRandom);
             check(chest.item.Count(item => item != null && item.type == stone) == 1,
