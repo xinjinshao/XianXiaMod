@@ -33,6 +33,7 @@ public class XianXiaPlayer : ModPlayer
     private static long nextTribulationSession;
     private long tribulationSession;
     private TribulationEpochState tribulationEpoch = new();
+    private bool tribulationReplicaWasActive;
     internal long TribulationSession {
         get {
             if (tribulationTimer <= 0) return 0;
@@ -875,6 +876,12 @@ public class XianXiaPlayer : ModPlayer
         if (Main.netMode != NetmodeID.MultiplayerClient || Main.player == null || slot < 0 || slot >= Main.maxPlayers
             || slot >= Main.player.Length || !ReferenceEquals(Main.player[slot],Player)) return false;
         return tribulationEpoch.TryReceive(epoch,ref TribulationEpochSystem.ClientLastSeen[slot]);
+    }
+    internal void ObserveTribulationReplicaActivity()
+    {
+        if (tribulationReplicaWasActive && !Player.active)
+            tribulationEpoch.InvalidateReplica();
+        tribulationReplicaWasActive = Player.active;
     }
 
     private void SyncServerChanges()

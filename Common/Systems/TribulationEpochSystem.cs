@@ -14,10 +14,15 @@ public class TribulationEpochSystem : ModSystem
     public override void OnWorldUnload() => Array.Clear(ClientLastSeen);
     public override void PostUpdatePlayers()
     {
-        if (Main.netMode != NetmodeID.Server || Main.player == null) return;
+        if (Main.netMode == NetmodeID.SinglePlayer || Main.player == null) return;
         for (int i = 0; i < Math.Min(Main.maxPlayers,Main.player.Length); i++)
-            if (Main.player[i] is { active: true } actor && actor.TryGetModPlayer<XianXiaPlayer>(out var state))
+        {
+            if (Main.player[i] is not Player actor || !actor.TryGetModPlayer<XianXiaPlayer>(out var state)) continue;
+            if (Main.netMode == NetmodeID.Server && actor.active)
                 state.BroadcastTribulationEpochIfChanged();
+            else if (Main.netMode == NetmodeID.MultiplayerClient)
+                state.ObserveTribulationReplicaActivity();
+        }
     }
 }
 

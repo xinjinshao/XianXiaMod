@@ -114,6 +114,18 @@ public partial class SummonAuditSystem
                 replica.OnEnterWorld(); Decode(retry);
                 check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false,"native world entry invalidates trial replica and rejects previous identity replay");
                 Array.Clear(TribulationEpochSystem.ClientLastSeen); Decode(retry);
+                check(replica.TribulationSession == secondSession && receiver.ModProjectile.CanDamage() == true,
+                    "native active client replica accepts the current session before slot inactivity");
+                system.PostUpdatePlayers();
+                client.active = false;
+                system.PostUpdatePlayers();
+                client.active = true;
+                check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false,
+                    "native inactive client slot clears its session before reuse even without a retirement packet");
+                Decode(retry);
+                check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false && replica.CaptureSnapshot() == active,
+                    "native reused client slot rejects the old session while keeping its cultivation snapshot");
+                Array.Clear(TribulationEpochSystem.ClientLastSeen); Decode(retry);
                 replica.UpdateDead(); client.dead = false;
                 Decode(retry); check(replica.TribulationSession == 0 && receiver.ModProjectile.CanDamage() == false,"native death clears local trial source and refuses prior active identity after revival");
                 Main.player[0] = new Player { whoAmI = 0, active = true }; Main.player[0].GetModPlayer<XianXiaPlayer>().ApplySnapshot(active);
@@ -170,6 +182,18 @@ public partial class SummonAuditSystem
             Decode(disconnect);
             check(staleState.TribulationSession == reconnectSession && receiver.ModProjectile.CanDamage() == false,
                 "native delayed disconnect does not clear a newer session or rearm the old projectile");
+            var pending = new Player { whoAmI = 0, statLife = 100 };
+            pending.Center = authority.Center;
+            Main.player[0] = pending;
+            var pendingState = pending.GetModPlayer<XianXiaPlayer>();
+            pendingState.ApplySnapshot(active);
+            Array.Clear(TribulationEpochSystem.ClientLastSeen);
+            Decode(reconnect);
+            system.PostUpdatePlayers();
+            pending.active = true;
+            check(pendingState.TribulationSession == reconnectSession,
+                "native initially inactive slot retains fresh metadata sent before activation");
+            Main.player[0] = stale;
             Decode(directedRetirement);
             Decode(reconnect);
             check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active,
