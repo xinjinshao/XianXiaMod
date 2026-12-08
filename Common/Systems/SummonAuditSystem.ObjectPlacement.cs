@@ -95,6 +95,7 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.Server;
             var actor = new Player { active = true, Center = new Vector2((x + 1) * 16, (floor - 3) * 16) };
+            var observer = new Player { active = true, Center = actor.Center + new Vector2(16, 0) };
             foreach (var (itemType, requiredPick) in new[] { (ModContent.ItemType<SwordTabletPlaceable>(), 150),
                 (ModContent.ItemType<SingingThunderStonePlaceable>(), 110), (ModContent.ItemType<RiftMembranePlaceable>(), 110),
                 (ModContent.ItemType<BrokenHeavenTabletPlaceable>(), 200), (ModContent.ItemType<ArchiveLightPillarPlaceable>(), 225) })
@@ -126,8 +127,16 @@ public partial class SummonAuditSystem
                     }
 
                 AuditPlacedObjectRange(check, actor, x, top, type);
+                AuditPlacedObjectEffects(check, actor, type, expected: true, "before mining without moving");
+                observer.GetModPlayer<BiomeObjectEffectsPlayer>().ResetScan();
+                AuditPlacedObjectEffects(check, observer, type, expected: true, "for a second stationary player before mining");
+                uint revision = BiomeObjectEffectsPlayer.RemovalRevision;
+                WorldGen.KillTile(x, top, fail: true);
+                check(BiomeObjectEffectsPlayer.RemovalRevision == revision,
+                    $"native failed {name} mining does not invalidate nearby object scans");
                 AuditPlacedItemRecovery(check, actor, x + data.Width - 1, top, itemType, requiredPick);
                 AuditPlacedObjectEffects(check, actor, type, expected: false, "after the entire object is mined");
+                AuditPlacedObjectEffects(check, observer, type, expected: false, "for a second stationary player after mining");
                 for (int column = 0; column < data.Width; column++)
                 {
                     for (int row = 0; row < data.Height; row++)

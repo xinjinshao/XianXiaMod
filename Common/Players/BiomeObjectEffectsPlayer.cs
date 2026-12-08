@@ -12,8 +12,11 @@ public class BiomeObjectEffectsPlayer : ModPlayer
 {
     public const int RadiusX = 20, RadiusY = 15;
     public const int SwordBuffDuration = 30, SwordBuffRefreshThreshold = 15;
+    internal static uint RemovalRevision { get; private set; }
+    internal static void NotifyTileRemoved() => RemovalRevision = unchecked(RemovalRevision + 1);
     private Point lastCenter;
     private uint lastScan;
+    private uint lastRemovalRevision;
     private bool scanned, sword, thunder, rift, alchemy, forge;
 
     internal void ResetScan()
@@ -36,11 +39,12 @@ public class BiomeObjectEffectsPlayer : ModPlayer
             return;
         }
         uint tick = Main.GameUpdateCount;
-        if (!scanned || center != lastCenter || unchecked(tick - lastScan) >= 15)
+        if (!scanned || center != lastCenter || lastRemovalRevision != RemovalRevision || unchecked(tick - lastScan) >= 15)
         {
             scanned = true;
             lastCenter = center;
             lastScan = tick;
+            lastRemovalRevision = RemovalRevision;
             sword = thunder = rift = alchemy = forge = false;
             int swordType = ModContent.TileType<SwordTabletTile>();
             int thunderType = ModContent.TileType<SingingThunderStoneTile>();
