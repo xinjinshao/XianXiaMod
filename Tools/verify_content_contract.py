@@ -121,13 +121,12 @@ def main() -> None:
         "SetChatButtons",
         "TryClaimCommission",
         "ClaimCommission",
+        "InitialCommissionLedgerGuidance",
     )
     require_text(
         "Content/Items/Guides/SectLedger.cs",
         "GetCommissionGuidance",
-        "CanClaimCommission",
-        "ClaimedCommissions",
-        "CommissionHerbReady",
+        "CultivationTownNPC.InitialCommissionLedgerGuidance(player)",
         "TribulationCloud",
         "StarWomb",
         "MoonboneImmortal",
@@ -190,10 +189,10 @@ def main() -> None:
         "Commission",
         "AlreadyClaimed",
         "HerbSectApprentice",
+        "LedgerInitialReady",
     )
     require_text(
         "Localization/guides/zh-Hans.hjson",
-        "CommissionHerbReady",
         "CommissionNoneReady",
         "TribulationCloud",
         "StarWomb",
@@ -202,7 +201,6 @@ def main() -> None:
     )
     require_text(
         "Localization/guides/en-US.hjson",
-        "CommissionHerbReady",
         "CommissionNoneReady",
         "TribulationCloud",
         "StarWomb",

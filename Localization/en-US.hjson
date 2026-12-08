@@ -567,6 +567,7 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: Spirit Vein Segment
 
 			Commission: {
+				LedgerInitialReady: "Talk to {0} and select Commission. {1}"
 				ReadyForClaim: "The first commission is ready. Click Commission to claim it."
 				InitialRewards: "Commission rewards are {0} and {1} shared reputation. Once per world."
 				RewardsBusy: "Rewards need {0} more free slots for dropped items in the world. Pick up some drops or wait, then try again. Your commission is still unclaimed."

@@ -19,6 +19,7 @@ using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.NPCs.Town;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Content.Items.Guides;
@@ -589,39 +590,11 @@ public class SectLedger : ModItem
 
     private static string GetCommissionGuidance(Player player)
     {
-        if (CanClaimCommission("herb_sect_apprentice_garden", "garden_warden"))
-        {
-            return GuidanceValue("CommissionHerbReady");
-        }
-
-        if (CanClaimCommission("wandering_artificer_furnace", "black_furnace_iron_golem"))
-        {
-            return GuidanceValue("CommissionFurnaceReady");
-        }
-
-        if (CanClaimCommission("tribulation_observer_thunder", "thunder_marsh_jiao"))
-        {
-            return GuidanceValue("CommissionThunderReady");
-        }
-
-        if (CanClaimCommission("archive_scroll_spirit_trial", "formless_sword_soul"))
-        {
-            return GuidanceValue("CommissionArchiveReady");
-        }
-
-        if (CanClaimCommission("fallen_heaven_messenger_tablet", "heaven_tablet_guardian"))
-        {
-            return GuidanceValue("CommissionHeavenReady");
-        }
-
+        string initial = CultivationTownNPC.InitialCommissionLedgerGuidance(player);
+        if (initial.Length > 0)
+            return initial;
         string followup = FollowupCommissions.LedgerGuidance(player);
         return followup.Length > 0 ? followup : GuidanceValue("CommissionNoneReady");
-    }
-
-    private static bool CanClaimCommission(string commissionId, string requiredBoss)
-    {
-        return DownedBossSystem.DownedBosses.Contains(requiredBoss)
-            && !DownedBossSystem.ClaimedCommissions.Contains(commissionId);
     }
 
     private static LocalizedText Guidance(string key)

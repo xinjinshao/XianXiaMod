@@ -74,11 +74,6 @@ Mods: {
 					RouteNeedMaterial: "选择终局路线前，请先将{0}放入背包。"
 					RouteReady: "在快捷栏选中并使用{0}，即可预览终局路线。"
 					RouteMoveMaterial: "将{0}从背包移到快捷栏，再选中并使用，即可预览终局路线。"
-					CommissionHerbReady: "可领取委托：药宗学徒正在清点药园旧账。"
-					CommissionFurnaceReady: "可领取委托：游方炼器师正在等待玄炉材料账。"
-					CommissionThunderReady: "可领取委托：观劫客已记下雷泽余账。"
-					CommissionArchiveReady: "可领取委托：经阁卷灵愿意交出试炼旧卷。"
-					CommissionHeavenReady: "可领取委托：坠天使者已备好天碑残账。"
 					CommissionNoneReady: "当前没有待领取宗门委托。"
 				}
 			}

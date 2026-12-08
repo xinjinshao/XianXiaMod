@@ -6,6 +6,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
@@ -68,8 +69,24 @@ public partial class SummonAuditSystem
                     string preview = Language.GetTextValue(prefix + "InitialRewards", amounts, q.Reputation);
                     string readyText = Language.GetTextValue(prefix + "ReadyForClaim");
                     string readyChat = town.GetChat();
+                    string npcName = Lang.GetNPCNameValue(town.Type);
+                    string ledgerHint = Language.GetTextValue(prefix + "LedgerInitialReady", npcName, preview);
+                    check(SectLedger.GetNextGuidance(actor).Contains(ledgerHint)
+                        && ledgerHint.Contains(npcName) && ledgerHint.Contains(preview) && !ledgerHint.Contains("Mods.XianXia."),
+                        $"native {q.Npc} ledger names the actual NPC and shows the same initial reward preview as dialogue");
+                    if (q.Npc == nameof(WanderingArtificer))
+                    {
+                        DownedBossSystem.DownedBosses.Add("garden_warden");
+                        string earlier = CultivationTownNPC.InitialCommissionLedgerGuidance(actor);
+                        check(earlier.Contains(Lang.GetNPCNameValue(ModContent.NPCType<HerbSectApprentice>()))
+                            && !earlier.Contains(npcName),
+                            "native ledger keeps its original initial-commission priority when more than one is ready");
+                        DownedBossSystem.DownedBosses.Remove("garden_warden");
+                    }
                     DownedBossSystem.DownedBosses.Remove(q.Boss);
                     string lockedChat = town.GetChat();
+                    check(!SectLedger.GetNextGuidance(actor).Contains(ledgerHint),
+                        $"native {q.Npc} is absent from ready ledger guidance before its initial boss is defeated");
                     DownedBossSystem.DownedBosses.Add(q.Boss);
                     check(readyChat.Contains(preview) && readyChat.Contains(readyText) && lockedChat.Contains(preview)
                         && lockedChat.Contains(Language.GetTextValue(prefix + q.Npc + ".Locked")) && !lockedChat.Contains(readyText)
@@ -84,7 +101,8 @@ public partial class SummonAuditSystem
                     string expected = Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{q.Npc}.Claimed",
                         q.Reputation, reputation + q.Reputation, rewards);
                     check(response.ToString() == expected && expected.Contains(rewards)
-                        && !town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.ReadyForClaim")),
+                        && !town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.ReadyForClaim"))
+                        && CultivationTownNPC.InitialCommissionLedgerGuidance(actor).Length == 0,
                         $"native {q.Npc} initial commission receipt lists the rewards that were actually delivered");
                 }
                 check(DownedBossSystem.ClaimedCommissions.Contains(q.Item2)==ready&&DownedBossSystem.SectReputation==reputation+(ready?q.Item4:0),"native commission claim and reputation commit only when every reward has reusable capacity");

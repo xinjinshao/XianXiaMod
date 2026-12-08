@@ -23,6 +23,8 @@ public abstract class CultivationTownNPC : ModNPC
 {
     private const string CommissionPrefix = "Mods.XianXia.NPCs.Commission.";
     private sealed record InitialCommission(string Id, string Boss, int Reputation, (int Type, int Stack)[] Rewards);
+    private static readonly string[] CommissionOrder =
+        [nameof(HerbSectApprentice), nameof(WanderingArtificer), nameof(TribulationObserver), nameof(ArchiveScrollSpirit), nameof(FallenHeavenMessenger)];
 
     private static InitialCommission GetInitialCommission(string npc) => npc switch
     {
@@ -67,11 +69,28 @@ public abstract class CultivationTownNPC : ModNPC
             return "";
         if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
             return FollowupCommissions.Hint(npc, player);
-        string rewards = CommissionRewards.Describe(initial.Rewards).ToString();
-        string preview = Language.GetTextValue(CommissionPrefix + "InitialRewards", rewards, initial.Reputation);
+        string preview = InitialRewardPreview(initial);
         string status = Language.GetTextValue(CommissionPrefix + (Downed(initial.Boss) ? "ReadyForClaim" : npc + ".Locked"));
         return "\n\n" + status + "\n" + preview;
     }
+
+    internal static string InitialCommissionLedgerGuidance(Player player)
+    {
+        if (player == null || !player.active || player.dead)
+            return "";
+        foreach (string npc in CommissionOrder)
+        {
+            var initial = GetInitialCommission(npc);
+            if (!Downed(initial.Boss) || DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
+                continue;
+            string name = Language.GetTextValue($"Mods.XianXia.NPCs.{npc}.DisplayName");
+            return Language.GetTextValue(CommissionPrefix + "LedgerInitialReady", name, InitialRewardPreview(initial));
+        }
+        return "";
+    }
+
+    private static string InitialRewardPreview(InitialCommission initial) =>
+        Language.GetTextValue(CommissionPrefix + "InitialRewards", CommissionRewards.Describe(initial.Rewards), initial.Reputation);
 
     protected static bool TryRouteChat(string npc, out string chat)
     {
