@@ -208,22 +208,29 @@ public partial class SummonAuditSystem
                     (int)player.Center.X, (int)player.Center.Y, enemy.Type);
                 if (slot >= Main.maxNPCs) throw new InvalidOperationException("No slot available for the Moonbone ingredient audit");
                 NPC target = Main.npc[slot];
-                player.ApplyDamageToNPC(target, target.life + 100, 0f, 1, false, DamageClass.Generic);
+                target.life = 1;
+                player.ApplyDamageToNPC(target, 100, 0f, 1, false, DamageClass.Generic);
+                check(!target.active, "native pre-Inspector moonbone cultivator dies to the audit's finishing hit");
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.myPlayer = player.whoAmI;
-                foreach (Item drop in Main.item.Where(item => item.active && item.type == moonbone && !existing.Contains(item)))
+                foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item)))
                 {
-                    collected += drop.stack;
-                    check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                        "native inventory accepts the pre-Inspector moonbone drop");
+                    if (drop.type == moonbone)
+                    {
+                        collected += drop.stack;
+                        check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native inventory accepts the pre-Inspector moonbone drop");
+                    }
                     drop.TurnToAir();
                 }
+                check(Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+                    "native moonbone harvest clears its byproducts while preserving existing world items");
                 Main.netMode = mode;
                 Main.myPlayer = local;
             }
             int hotbar = Array.FindIndex(player.inventory, 0, 10, item => item.type == moonbone && item.stack >= required);
             check(collected >= required && hotbar >= 0 && player.inventory[hotbar].stack == collected,
-                "native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar");
+                $"native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar (collected={collected}, hotbar={hotbar}, inventory={player.inventory.Where(item => item.type == moonbone).Sum(item => item.stack)})");
             return hotbar;
         }
         finally

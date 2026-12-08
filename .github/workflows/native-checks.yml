@@ -123,7 +123,7 @@ jobs:
         run: |
           $package = Get-Item -Path '.tml-test/run-*/save/Mods/XianXia.tmod'
           $dotnetExe = (Get-Command dotnet).Source
-          python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $package.FullName --generate-world --world-size 2 --difficulty 1 --seed 20261218 --scope class-paths --require-structure MoonboneTerraces --require-gold-supplies --timeout 420
+          python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $package.FullName --generate-world --world-size 2 --difficulty 1 --seed 20261218 --require-structure MoonboneTerraces --require-gold-supplies --timeout 420
           if ($LASTEXITCODE -ne 0) { throw 'Moonbone terrace fallback generation or reload failed' }
       - name: Upload installable development package
         if: success() && github.ref == 'refs/heads/main' && matrix.world-size == 1
