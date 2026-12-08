@@ -257,7 +257,7 @@ public partial class SummonAuditSystem
                 foreach (var (_, slot) in activeWardens) Main.npc[slot] = new NPC { active = false };
                 string missingBoss = SectLedger.GetNextGuidance(actor);
                 check(missingBoss.Contains(Language.GetTextValue("Mods.XianXia.Progression.BossPrerequisiteRequired",
-                    Language.GetTextValue("Mods.XianXia.Progression.TrialNames.spirit_vein_wyrm"))),
+                    Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))),
                     "native ledger shows the current summon prerequisite alongside its recipe: " + missingBoss);
                 DownedBossSystem.DownedBosses.Add("spirit_vein_wyrm");
                 string missingSite = SectLedger.GetNextGuidance(actor);
@@ -313,6 +313,15 @@ public partial class SummonAuditSystem
             };
             foreach (var culture in new[] { GameCulture.CultureName.English,GameCulture.CultureName.Chinese }) {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                foreach (var (bossId, npcName) in targets)
+                {
+                    var boss = ModLoader.GetMod("XianXia").Find<ModNPC>(npcName);
+                    string displayKey = CultivationBossNames.DisplayKey(bossId);
+                    check(displayKey == boss.DisplayName.Key && Language.GetTextValue(displayKey) == Lang.GetNPCNameValue(boss.Type),
+                        $"native summon prerequisite resolves the registered boss name for {bossId} in {culture}");
+                }
+                check(CultivationBossNames.DisplayKey("unknown_boss").Length == 0,
+                    "native unknown summon prerequisite has no unregistered display key");
                 check(Language.ActiveCulture == GameCulture.FromCultureName(culture),"native ledger localization audit switches the actual engine culture");
                 check(culture != GameCulture.CultureName.Chinese || Lang.GetNPCNameValue(ModLoader.GetMod("XianXia").Find<ModNPC>("SpiritVeinWyrm").Type) == "灵脉蠕虫",
                     "native ledger localization audit loads Chinese NPC text rather than English fallback");

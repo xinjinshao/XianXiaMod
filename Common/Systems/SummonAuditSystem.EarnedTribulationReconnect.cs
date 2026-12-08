@@ -356,7 +356,7 @@ public partial class SummonAuditSystem
                 state.cultivationStage = CultivationStage.SpiritSevering;
                 Expect("BossStageRequired", "Mods.XianXia.CultivationStatus.Realms.Tribulation");
                 state.cultivationStage = originalStage;
-                Expect("BossPrerequisiteRequired", prefix + "TrialNames." + immortal);
+                Expect("BossPrerequisiteRequired", ModContent.GetInstance<Content.NPCs.Bosses.MoonboneImmortal>().DisplayName.Key);
                 DownedBossSystem.DownedBosses.Add(immortal);
                 NPC.downedMoonlord = false;
                 Expect("BreakthroughRequiresMoonLord");

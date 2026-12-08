@@ -16,6 +16,7 @@
     <Compile Include="../../../Common/Systems/BossSummonRules.cs" Link="BossSummonRules.cs" />
     <Compile Include="../../../Common/Players/CultivationRules.cs" Link="CultivationRules.cs" />
     <Compile Include="../../../Common/Players/BreakthroughFailureText.cs" Link="BreakthroughFailureText.cs" />
+    <Compile Include="../../../Common/Players/CultivationBossNames.cs" Link="CultivationBossNames.cs" />
     <Compile Include="../../../Common/Items/CultivationWeaponItem.cs" Link="CultivationWeaponItem.cs" />
     <Compile Include="../../../Common/Systems/WeaponShotTransactions.cs" Link="WeaponShotTransactions.cs" />
     <Compile Include="../../../Common/Systems/TalismanSkillShot.cs" Link="TalismanSkillShot.cs" />

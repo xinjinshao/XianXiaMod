@@ -367,8 +367,11 @@ public class XianXiaPlayer : ModPlayer
 
         if (!string.IsNullOrWhiteSpace(requiredDownedBoss) && !DownedBossSystem.DownedBosses.Contains(requiredDownedBoss))
         {
-            BossSummonTransactions.ReportEligibilityFailure(Player, NetworkText.FromKey("Mods.XianXia.Progression.BossPrerequisiteRequired",
-                NetworkText.FromKey($"Mods.XianXia.Progression.TrialNames.{requiredDownedBoss}")));
+            string bossKey = CultivationBossNames.DisplayKey(requiredDownedBoss);
+            var reason = bossKey.Length == 0
+                ? NetworkText.FromKey("Mods.XianXia.Progression.BossSummonFailed")
+                : NetworkText.FromKey("Mods.XianXia.Progression.BossPrerequisiteRequired", NetworkText.FromKey(bossKey));
+            BossSummonTransactions.ReportEligibilityFailure(Player, reason);
             return false;
         }
 
