@@ -320,6 +320,24 @@ for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
 Check(Projectile.Spawns == beforeSpawns, "Restoring sight requires a fresh full shot windup.");
 eclipse.PostAI();
 Check(Projectile.Spawns == beforeSpawns + 1, "The cultivator fires on the normal frame once the target remains visible.");
+for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
+Player previousEclipseTarget = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, Center = new(-500, 0) };
+eclipse.NPC.target = 1;
+eclipse.NPC.life = 1;
+eclipse.NPC.localAI[1] = 181;
+eclipse.NPC.velocity = new(0, 0);
+eclipse.NPC.netUpdate = false;
+eclipse.PostAI();
+Check(eclipse.NPC.localAI[0] == 1 && eclipse.NPC.localAI[1] == 1 && eclipse.NPC.velocity.X == 0
+    && Projectile.Spawns == beforeSpawns + 1 && eclipse.NPC.netUpdate,
+    "Switching living players cancels both prepared actions and synchronizes warning cancellation.");
+for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
+Check(Projectile.Spawns == beforeSpawns + 2 && eclipse.NPC.localAI[1] == 135 && eclipse.NPC.velocity.X == 0,
+    "Replacement target has a fresh shot interval independently of the longer retreat timer.");
+for (int frame = 0; frame < 47; frame++) eclipse.PostAI();
+Check(eclipse.NPC.localAI[1] == 0 && eclipse.NPC.velocity.X == 6, "A fresh low-life retreat moves away from the replacement.");
+Main.player[1] = previousEclipseTarget;
 Console.WriteLine($"Enemy regression count: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var larva=new StarAbyssLarva();larva.SetDefaults();

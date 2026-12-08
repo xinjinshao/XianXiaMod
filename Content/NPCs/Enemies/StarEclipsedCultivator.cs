@@ -21,6 +21,7 @@ public class StarEclipsedCultivator : ModNPC
     private const int ShotInterval = 135;
     private const int WarningDuration = 30;
     private int shotWarning;
+    private Player combatTarget;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -92,9 +93,16 @@ public class StarEclipsedCultivator : ModNPC
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             NPC.localAI[0] = NPC.localAI[1] = 0f;
+            combatTarget = null;
             SetShotWarning(0);
             return;
         }
+        if (combatTarget != null && !ReferenceEquals(combatTarget, target))
+        {
+            NPC.localAI[0] = NPC.localAI[1] = 0f;
+            SetShotWarning(0);
+        }
+        combatTarget = target;
         Vector2 away = (NPC.Center - target.Center).SafeNormalize(Vector2.Zero);
         bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
         if (canSeeTarget && Vector2.DistanceSquared(target.Center, NPC.Center) < 240f * 240f)

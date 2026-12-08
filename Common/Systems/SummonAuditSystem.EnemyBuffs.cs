@@ -752,6 +752,36 @@ public partial class SummonAuditSystem
                 && (enemy.ModNPC is ArchivedImmortalSoul ? bolts[0].velocity.Y > 0 : bolts[0].velocity.X > 0)
                 && (!attacksWithDash || System.Math.Abs(enemy.velocity.X - 12f) < 0.001f),
                 "native cleared wall allows exactly one hostile bolt with the expected direction on the firing frame");
+            if (enemy.ModNPC is StarEclipsedCultivator)
+            {
+                for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                int targetSlot = enemy.target;
+                Player previous = Main.player[targetSlot];
+                var replacement = new Player { whoAmI = targetSlot, active = true, statLife = 100 };
+                replacement.Center = enemy.Center - new Vector2(320, 0);
+                try
+                {
+                    Main.player[targetSlot] = replacement;
+                    enemy.life = 1;
+                    enemy.localAI[1] = 181;
+                    enemy.velocity = Vector2.Zero;
+                    enemy.netUpdate = false;
+                    enemy.ModNPC.PostAI();
+                    check(enemy.localAI[0] == 1 && enemy.localAI[1] == 1 && NewBolts().Length == 1
+                        && enemy.velocity == Vector2.Zero && enemy.netUpdate,
+                        "native cultivator clears its firing warning and retreat buildup for a same-slot replacement");
+                    for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
+                    check(NewBolts().Length == 2 && NewBolts().Count(bolt => bolt.hostile && bolt.velocity.X < -7f) == 1
+                        && enemy.velocity == Vector2.Zero, "native cultivator fires left only after a fresh shot windup");
+                    for (int frame = windup; frame < 182; frame++) enemy.ModNPC.PostAI();
+                    check(enemy.localAI[1] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(6, 0)) < 0.000001f,
+                        "native cultivator retreats away from the new player on its own fresh low-life timer");
+                }
+                finally
+                {
+                    Main.player[targetSlot] = previous;
+                }
+            }
             if (enemy.ModNPC is ArchivedImmortalSoul)
             {
                 for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
