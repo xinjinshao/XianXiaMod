@@ -38,14 +38,19 @@ public class GreenwoodGardenSystem : ModSystem
         return !Main.tile[area.X + 16,area.Y + 1].HasTile;
     }
 
-    internal static bool HasOpenEntranceApproach(Rectangle area, bool left)
+    internal static bool HasOpenEntranceApproach(Rectangle area, bool left) =>
+        HasDryEntranceColumns(area, left ? area.Left - 2 : area.Right - 2, 4);
+
+    internal static bool HasDryExteriorApproach(Rectangle area, bool left) =>
+        HasDryEntranceColumns(area, left ? area.Left - 2 : area.Right, 2);
+
+    private static bool HasDryEntranceColumns(Rectangle area, int firstColumn, int columns)
     {
         int floor = area.Bottom - SoilDepth;
-        int firstColumn = left ? area.Left - 2 : area.Right - 2;
         if (area.Width != Width || area.Height != Height || !WorldGen.InWorld(firstColumn, floor - 4, 12)
-            || !WorldGen.InWorld(firstColumn + 3, floor - 1, 12))
+            || !WorldGen.InWorld(firstColumn + columns - 1, floor - 1, 12))
             return false;
-        for (int x = firstColumn; x < firstColumn + 4; x++)
+        for (int x = firstColumn; x < firstColumn + columns; x++)
         for (int y = floor - 4; y < floor; y++)
         {
             Tile tile = Main.tile[x, y];
@@ -82,17 +87,16 @@ public class GreenwoodGardenSystem : ModSystem
         foreach (Rectangle source in regions)
         {
             var inner = new Rectangle(source.X - 40, source.Y - 20, source.Width + 80, source.Height + 40);
-            if (!TryBuildIn(inner))
-            {
-                var outer = inner;
-                outer.Inflate(160, 0);
-                TryBuildIn(outer, inner);
-            }
+            var outer = inner;
+            outer.Inflate(160, 0);
+            if (!TryBuildIn(inner, requireExterior: true) && !TryBuildIn(outer, requireExterior: true, alreadySearched: inner)
+                && !TryBuildIn(inner, requireExterior: false))
+                TryBuildIn(outer, requireExterior: false, alreadySearched: inner);
         }
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
     }
 
-    private bool TryBuildIn(Rectangle search, Rectangle? alreadySearched = null)
+    private bool TryBuildIn(Rectangle search, bool requireExterior, Rectangle? alreadySearched = null)
     {
         var bounds = new Rectangle(CoastBuffer, 60, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
         Rectangle region = Rectangle.Intersect(search, bounds);
@@ -100,7 +104,11 @@ public class GreenwoodGardenSystem : ModSystem
         for (int x = region.Left; x <= region.Right - Width; x += 3)
         {
             var area = new Rectangle(x, y, Width, Height);
-            if (alreadySearched is Rectangle inner && inner.Contains(area) || !TryBuild(area, GenVars.structures))
+            if (alreadySearched is Rectangle inner && inner.Contains(area))
+                continue;
+            if (requireExterior && !HasDryExteriorApproach(area, left: true) && !HasDryExteriorApproach(area, left: false))
+                continue;
+            if (!TryBuild(area, GenVars.structures))
                 continue;
             Gardens.Add(area);
             return true;

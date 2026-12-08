@@ -70,6 +70,9 @@ public partial class SummonAuditSystem
             check(!GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true)
                 && !GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: false),
                 "native garden detects natural rock outside both clear interior entrances");
+            check(!GreenwoodGardenSystem.HasDryExteriorApproach(area, left: true)
+                && !GreenwoodGardenSystem.HasDryExteriorApproach(area, left: false),
+                "native garden worldgen preference rejects both rocky exterior approaches");
             for (int x = area.Left - 2; x < area.Left; x++)
             for (int y = floor - 4; y < floor; y++)
             {
@@ -79,9 +82,20 @@ public partial class SummonAuditSystem
             check(GreenwoodGardenSystem.HasClearEntranceSweep(area, left: true)
                 && !GreenwoodGardenSystem.HasClearEntranceSweep(area, left: false),
                 "native garden runs a player-sized sweep only through the cleared approach");
+            Tile insideDoor = Main.tile[area.Left, floor - 1];
+            insideDoor.HasTile = true;
+            insideDoor.TileType = TileID.Stone;
+            try
+            {
+                check(GreenwoodGardenSystem.HasDryExteriorApproach(area, left: true)
+                    && !GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true),
+                    "native garden worldgen preference accepts a dry exterior before the plan clears the interior");
+            }
+            finally { insideDoor.HasTile = false; }
             Tile approach = Main.tile[area.Left - 1, floor - 1];
             approach.LiquidAmount = 1;
-            try { check(!GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true), "native garden detects liquid on the open approach"); }
+            try { check(!GreenwoodGardenSystem.HasOpenEntranceApproach(area, left: true)
+                && !GreenwoodGardenSystem.HasDryExteriorApproach(area, left: true), "native garden detects liquid on the open approach"); }
             finally { approach.LiquidAmount = 0; }
             Tile obstruction = Main.tile[area.Left + 5, floor - 2];
             obstruction.HasTile = true;
