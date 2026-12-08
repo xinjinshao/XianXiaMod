@@ -601,6 +601,26 @@ public partial class SummonAuditSystem
                     && routeGuide.Contains(Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>()))
                     && rewardRecipe.requiredItem.All(item => routeGuide.Contains($"{Lang.GetItemNameValue(item.type)} ×{item.stack}")),
                     "native committed route shows the exact registered reward recipe at its altar");
+                Item tracked = rewardRecipe.requiredItem.Single(item => item.stack > 1);
+                string trackedName = Lang.GetItemNameValue(tracked.type);
+                int[] spare = Enumerable.Range(0, 58).Where(index => index != slot && actor.inventory[index].IsAir).Take(2).ToArray();
+                Item first = actor.inventory[spare[0]], second = actor.inventory[spare[1]];
+                int carried = actor.inventory.Take(58).Where(item => item.type == tracked.type).Sum(item => item.stack);
+                try
+                {
+                    check(routeGuide.Contains($"{trackedName} {Math.Min(carried, tracked.stack)}/{tracked.stack}"),
+                        "native route reward uses the current backpack count for its required materials");
+                    actor.inventory[spare[0]] = new Item(tracked.type, tracked.stack - 1);
+                    actor.inventory[spare[1]] = new Item(tracked.type, 2);
+                    check(SectLedger.RouteGuidance(route, actor).Contains($"{trackedName} {tracked.stack}/{tracked.stack}")
+                        && actor.inventory[spare[0]].stack == tracked.stack - 1 && actor.inventory[spare[1]].stack == 2,
+                        "native route reward combines stacks, caps progress at the requirement and preserves materials");
+                }
+                finally
+                {
+                    actor.inventory[spare[0]] = first;
+                    actor.inventory[spare[1]] = second;
+                }
                 Item oldArmor = actor.armor[3];
                 try
                 {

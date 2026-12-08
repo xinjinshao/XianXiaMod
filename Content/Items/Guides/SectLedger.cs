@@ -358,8 +358,15 @@ public class SectLedger : ModItem
             if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
                 return selected;
 
-            return selected + FormatRecipe(reward, out _, allowMetConditions: true, stationOverride:
+            string recipeText = FormatRecipe(reward, out Recipe rewardRecipe, allowMetConditions: true, stationOverride:
                 (ModContent.TileType<DaoSeveringAltarTile>(), Lang.GetItemNameValue(ModContent.ItemType<DaoSeveringAltar>())));
+            if (rewardRecipe == null)
+                return selected;
+
+            var requirements = rewardRecipe.requiredItem.GroupBy(item => item.type);
+            string progress = string.Join(", ", requirements.Select(group =>
+                MaterialProgress(player, group.Key, group.Sum(item => item.stack))));
+            return selected + recipeText + "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(reward), progress);
         }
 
         int altar = ModContent.ItemType<DaoSeveringAltar>();
@@ -432,13 +439,9 @@ public class SectLedger : ModItem
         }
         if (showMaterials)
         {
-            string IngredientCount(IGrouping<int, (int Type, int Count)> group)
-            {
-                int required = group.Sum(ingredient => ingredient.Count);
-                return $"{Lang.GetItemNameValue(group.Key)} {CarriedCount(player, group.Key, required)}/{required}";
-            }
             var requirements = materials.GroupBy(ingredient => ingredient.Type).ToArray();
-            string progress = string.Join(", ", requirements.Select(IngredientCount));
+            string progress = string.Join(", ", requirements.Select(group =>
+                MaterialProgress(player, group.Key, group.Sum(ingredient => ingredient.Count))));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
             var missingMaterials = new HashSet<int>();
             foreach (var group in requirements)
@@ -604,6 +607,9 @@ public class SectLedger : ModItem
         }
         return "";
     }
+
+    private static string MaterialProgress(Player player, int type, int required) =>
+        $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
 
     private static string FormatIngredient(Recipe recipe, Item item, int batches)
     {
