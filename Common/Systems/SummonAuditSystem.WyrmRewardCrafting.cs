@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -19,6 +20,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.NPCs.Town;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Stations;
 using XianXia.Content.Tiles.Construction;
 
@@ -95,11 +97,11 @@ public partial class SummonAuditSystem
                 "native server consumes the earned pill to reach condensation while retaining the wyrm core");
 
             NPC avatar = SummonFoundationPrerequisite(check, actor);
+            GatherFoundationSlag(check, actor);
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
-            actor.inventory[EmptySlot()] = new Item(slag, FoundationPill.FurnaceSlagCost);
             int pill = ModContent.ItemType<FoundationPill>();
-            int rootsBefore = Count(root), foundationStones = Count(stone);
+            int rootsBefore = Count(root), foundationStones = Count(stone), slagBefore = Count(slag);
             check(rootsBefore is >= 24 and <= 44, "native foundation crafter carries roots earned from the garden warden");
             check(AvailableRecipe(pill, core) == null, "native core recipe is unavailable without an alchemy cauldron");
             actor.adjTile[cauldron] = true;
@@ -115,7 +117,8 @@ public partial class SummonAuditSystem
             var restoredQuality = restoredPill.GetGlobalItem<PillQualitySystem>();
             check(craftedPill.type == pill && craftedPill.stack == 1 && Main.mouseItem.IsAir
                 && quality.Crafted && restoredQuality.Crafted && restoredQuality.Quality == quality.Quality
-                && Count(core) == 0 && Count(root) == rootsBefore - FoundationPill.GreenwoodRootCost && Count(slag) == 0
+                && Count(core) == 0 && Count(root) == rootsBefore - FoundationPill.GreenwoodRootCost
+                && Count(slag) == slagBefore - FoundationPill.FurnaceSlagCost
                 && Count(stone) == foundationStones - FoundationPill.CoreRecipeStoneCost,
                 "native core recipe spends the exact earned roots and preserves crafted pill quality across serialization");
             AuditCraftedFoundationUse(check, actor, Array.IndexOf(actor.inventory, craftedPill), restoredPill, avatar);
@@ -124,6 +127,70 @@ public partial class SummonAuditSystem
         {
             Main.netMode = oldMode;
             Main.myPlayer = oldLocal;
+        }
+    }
+
+    private static void GatherFoundationSlag(Action<bool, string> check, Player actor)
+    {
+        const int width = 12;
+        int x = Main.maxTilesX / 2 + 300, y = 75;
+        int brick = ModContent.TileType<FurnaceConstructedTile>();
+        int slag = ModContent.ItemType<FurnaceSlagIron>();
+        var enemy = ModContent.GetInstance<FurnaceAshGolem>();
+        var tiles = new AuditTileSnapshot[SunkenFurnaceVeinBiome.RequiredTiles];
+        for (int i = 0; i < tiles.Length; i++)
+            tiles[i] = AuditTileSnapshot.Capture(Main.tile[x + i % width, y + i / width]);
+        Vector2 center = actor.Center;
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        var biomes = LoaderManager.Get<BiomeLoader>();
+        try
+        {
+            actor.Center = new Vector2((x + width / 2) * 16, (y - 3) * 16);
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                Tile tile = Main.tile[x + i % width, y + i / width];
+                tile.ClearEverything();
+                tile.TileType = (ushort)brick;
+                tile.HasTile = true;
+            }
+            scan.ResetScan();
+            biomes.UpdateBiomes(actor);
+            check(actor.InModBiome<SunkenFurnaceVeinBiome>() && enemy.SpawnChance(new NPCSpawnInfo { Player = actor }) > 0f
+                && actor.inventory.All(item => item.type != slag || item.IsAir),
+                "native artificial furnace permits the slag-dropping enemy before the starter owns slag");
+            int collected = 0;
+            for (int attempt = 0; attempt < 40 && collected < FoundationPill.FurnaceSlagCost; attempt++)
+            {
+                var existing = Main.item.Where(item => item.active).ToHashSet();
+                int slot = NPC.NewNPC(new EntitySource_Misc("FoundationSlagAudit"),
+                    (int)actor.Center.X, (int)actor.Center.Y, enemy.Type);
+                check(slot < Main.maxNPCs, "native furnace ash golem has a free NPC slot");
+                NPC golem = Main.npc[slot];
+                golem.life = 1;
+                actor.ApplyDamageToNPC(golem, 100, 0f, 1, false, DamageClass.Generic);
+                check(!golem.active, "native finishing hit resolves the furnace ash golem loot");
+                foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item)))
+                {
+                    if (drop.type == slag)
+                    {
+                        collected += drop.stack;
+                        check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native inventory accepts furnace ash golem slag");
+                    }
+                    drop.TurnToAir();
+                }
+            }
+            check(collected >= FoundationPill.FurnaceSlagCost
+                && actor.inventory.Where(item => item.type == slag).Sum(item => item.stack) == collected,
+                "native furnace ash golem drops supply the exact slag carried into crafting");
+        }
+        finally
+        {
+            for (int i = 0; i < tiles.Length; i++)
+                tiles[i].Restore(Main.tile[x + i % width, y + i / width]);
+            actor.Center = center;
+            scan.ResetScan();
+            biomes.UpdateBiomes(actor);
         }
     }
 
