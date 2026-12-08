@@ -284,10 +284,9 @@ public partial class SummonAuditSystem
         int thunder = ModContent.TileType<ThunderConstructedTile>();
         int summonType = ModContent.ItemType<SummonThunderCallingJade>();
         int bossType = ModContent.NPCType<TribulationCloudAvatar>();
-        int slot = Array.FindIndex(actor.inventory, 0, 50, item => item.IsAir);
-        check(slot >= 0 && !NPC.AnyNPCs(bossType), "native condensation character has room for the cloud avatar summon fixture");
-        Item previousItem = actor.inventory[slot];
+        check(!NPC.AnyNPCs(bossType), "native condensation character starts the cloud avatar summon without a live copy");
         int previousSelection = actor.selectedItem;
+        int slot = CraftFoundationSummonJade(check, actor, summonType);
         Vector2 previousCenter = actor.Center;
         var state = actor.GetModPlayer<XianXiaPlayer>();
         var scan = actor.GetModPlayer<ServerBiomePlayer>();
@@ -307,7 +306,6 @@ public partial class SummonAuditSystem
 
         try
         {
-            actor.inventory[slot] = new Item(summonType);
             actor.selectedItem = slot;
             actor.Center = new Vector2((x + width / 2) * 16, (y - 3) * 16);
             DownedBossSystem.DownedBosses.Add(garden);
@@ -337,9 +335,55 @@ public partial class SummonAuditSystem
             if (!gardenWasDefeated) DownedBossSystem.DownedBosses.Remove(garden);
             actor.Center = previousCenter;
             actor.selectedItem = previousSelection;
-            actor.inventory[slot] = previousItem;
+            actor.inventory[slot].TurnToAir();
             state.BossSummonCooldown = previousCooldown;
             scan.ResetScan();
+        }
+    }
+
+    private static int CraftFoundationSummonJade(Action<bool, string> check, Player actor, int summonType)
+    {
+        int component = ModContent.ItemType<ThunderCallingJade>();
+        int gel = ModContent.ItemType<SpiritGel>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        Recipe Registered(int type) => Main.recipe.Take(Recipe.numRecipes)
+            .Single(recipe => !recipe.Disabled && recipe.createItem.type == type);
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int mode = Main.netMode, local = Main.myPlayer;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Recipe componentRecipe = Registered(component);
+            Recipe summonRecipe = Registered(summonType);
+            check(actor.adjTile[TileID.WorkBenches] && Count(component) == 0 && Count(summonType) == 0,
+                "native condensation crafter starts with workbench access and neither form of the jade");
+            foreach (var (type, required) in new[] { (ItemID.Cloud, 8), (gel, 3), (stone, 19) })
+            {
+                int deficit = required - Count(type);
+                if (deficit > 0)
+                {
+                    int empty = Array.FindIndex(actor.inventory, 10, 40, item => item.IsAir);
+                    actor.inventory[empty] = new Item(type, deficit);
+                }
+            }
+            int cloudsBefore = Count(ItemID.Cloud), gelBefore = Count(gel), stonesBefore = Count(stone);
+            Recipe.FindRecipes();
+            check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(componentRecipe.RecipeIndex)
+                && !Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(summonRecipe.RecipeIndex),
+                "native workbench exposes the component but requires it before crafting the summon jade");
+            CraftProgressionAuditItem(check, actor, component);
+            check(Count(ItemID.Cloud) == cloudsBefore - 8 && Count(gel) == gelBefore - 3 && Count(stone) == stonesBefore - 3,
+                "native intermediate jade consumes eight cloud, three gel and three spirit stones");
+            int slot = CraftProgressionAuditItem(check, actor, summonType);
+            check(Count(component) == 0 && Count(stone) == stonesBefore - 19,
+                "native summon jade consumes the actual crafted component and sixteen additional stones");
+            return slot;
+        }
+        finally
+        {
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 
