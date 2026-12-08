@@ -112,43 +112,55 @@ public partial class SummonAuditSystem
                 Tile station = Main.tile[cell.X, cell.Y];
                 station.IsActuated = false;
             }
-            for (int i = 0; i < nearbyCount; i++)
-            {
-                var stationary = Main.player[i];
-                var effects = stationary.GetModPlayer<BiomeObjectEffectsPlayer>();
-                effects.ResetScan();
-                effects.PostUpdateEquips();
-                check(stationary.HasBuff(alchemy) && stationary.HasBuff(forge),
-                    "native each stationary player has both station leases before mining");
-            }
+            const int samples = 32;
+            var installed = cells.Select(cell => AuditTileSnapshot.Capture(Main.tile[cell.X, cell.Y])).ToArray();
             foreach (var (tileType, buff) in new[] { (alchemyTile, alchemy), (forgeTile, forge) })
             {
                 var frame = cells.Last(cell => cell.Type == tileType);
-                long started = Stopwatch.GetTimestamp();
-                WorldGen.KillTile(frame.X, frame.Y, noItem: true);
-                long elapsed = Stopwatch.GetTimestamp() - started;
-                check(cells.Where(cell => cell.Type == tileType).All(cell => !Main.tile[cell.X, cell.Y].HasTile),
-                    "native mining removes every frame of the registered station");
+                var timings = new long[samples];
+                bool intactBeforeMining = true, removed = true, unchangedLeases = true;
                 int newBuffMessages = 0;
-                for (int i = 0; i < nearbyCount; i++)
+                for (int sample = 0; sample < samples; sample++)
                 {
-                    var stationary = Main.player[i];
-                    var receiver = (AuditOutputSocket)Netplay.Clients[i].Socket;
-                    int previousBuffMessages = receiver.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff);
-                    int slot = stationary.FindBuffIndex(buff);
-                    stationary.buffTime[slot] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
-                    var effects = stationary.GetModPlayer<BiomeObjectEffectsPlayer>();
-                    started = Stopwatch.GetTimestamp();
-                    effects.PostUpdateEquips();
-                    elapsed += Stopwatch.GetTimestamp() - started;
-                    int added = receiver.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff) - previousBuffMessages;
-                    newBuffMessages += added;
-                    check(stationary.buffTime[slot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold
-                        && added == 0,
-                        "native mined station stops lease renewal and sends no extra owner buff packet to a stationary player");
+                    for (int cell = 0; cell < cells.Length; cell++)
+                        installed[cell].Restore(Main.tile[cells[cell].X, cells[cell].Y]);
+
+                    for (int i = 0; i < nearbyCount; i++)
+                    {
+                        var stationary = Main.player[i];
+                        var effects = stationary.GetModPlayer<BiomeObjectEffectsPlayer>();
+                        stationary.ClearBuff(alchemy);
+                        stationary.ClearBuff(forge);
+                        effects.ResetScan();
+                        effects.PostUpdateEquips();
+                        intactBeforeMining &= stationary.HasBuff(alchemy) && stationary.HasBuff(forge);
+                        stationary.buffTime[stationary.FindBuffIndex(buff)] = BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
+                        ((AuditOutputSocket)Netplay.Clients[i].Socket).Sent.Clear();
+                    }
+
+                    long started = Stopwatch.GetTimestamp();
+                    WorldGen.KillTile(frame.X, frame.Y, noItem: true);
+                    for (int i = 0; i < nearbyCount; i++)
+                        Main.player[i].GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
+                    timings[sample] = Stopwatch.GetTimestamp() - started;
+
+                    removed &= cells.Where(cell => cell.Type == tileType).All(cell => !Main.tile[cell.X, cell.Y].HasTile);
+                    for (int i = 0; i < nearbyCount; i++)
+                    {
+                        var stationary = Main.player[i];
+                        int slot = stationary.FindBuffIndex(buff);
+                        unchangedLeases &= slot >= 0 && stationary.buffTime[slot] == BiomeObjectEffectsPlayer.SwordBuffRefreshThreshold;
+                        var receiver = (AuditOutputSocket)Netplay.Clients[i].Socket;
+                        newBuffMessages += receiver.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.AddPlayerBuff);
+                    }
                 }
-                check(newBuffMessages == 0, FormattableString.Invariant(
-                    $"native station removal load: nearby_players={nearbyCount}; station={TileLoader.GetTile(tileType).Name}; removal_and_updates_us={elapsed * 1_000_000d / Stopwatch.Frequency:F2}; renewal_packets={newBuffMessages}"));
+
+                Array.Sort(timings);
+                double microseconds = 1_000_000d / Stopwatch.Frequency;
+                double median = (timings[samples / 2 - 1] + timings[samples / 2]) / 2d * microseconds;
+                double p95 = timings[(int)Math.Ceiling(samples * 0.95) - 1] * microseconds;
+                check(intactBeforeMining && removed && unchangedLeases && newBuffMessages == 0, FormattableString.Invariant(
+                    $"native station removal load: nearby_players={nearbyCount}; station={TileLoader.GetTile(tileType).Name}; samples={samples}; median_us={median:F2}; p95_us={p95:F2}; renewal_packets={newBuffMessages}"));
             }
         } finally {
             for (int dx = 0; dx < oldTiles.GetLength(0); dx++)
