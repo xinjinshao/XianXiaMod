@@ -11,15 +11,15 @@ Mods: {
 			}
 			StarCalamityCore: {
 			 DisplayName: "星灾灵核"
-			 Tooltip: "月骨仙君必掉；斩道台：1灵核、6月骸、6下品灵石制作月骸法剑。"
+			 Tooltip: "经典模式由{$Mods.XianXia.NPCs.MoonboneImmortal.DisplayName}直接掉落，专家和大师模式从对应宝藏袋获得。\n选择{$Mods.XianXia.Routes.AcceptStarAbyss}后，在{$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}用此物、12份{$Mods.XianXia.Items.StarEclipseCrystal.DisplayName}和1份{$Mods.XianXia.Items.RouteMaterial.DisplayName}制作{$Mods.XianXia.Items.StarAbyssPact.DisplayName}。\n也可用于制作{$Mods.XianXia.Items.StarCalamityMechanismCase.DisplayName}。"
 			}
 			ImperialDecreeItem: {
 			 DisplayName: "天庭法旨"
-			 Tooltip: "残天监察使必掉；天火炉：1法旨、2天道碎片、6下品灵石制作残天法旨武器。"
+			 Tooltip: "经典模式由{$Mods.XianXia.NPCs.BrokenHeavenInspector.DisplayName}直接掉落，专家和大师模式从对应宝藏袋获得。\n选择{$Mods.XianXia.Routes.SeverHeaven}后，在{$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}用此物、8份{$Mods.XianXia.Items.Moonbone.DisplayName}和1份{$Mods.XianXia.Items.RouteMaterial.DisplayName}制作{$Mods.XianXia.Items.SeveredHeavenEdge.DisplayName}。\n也可用于制作{$Mods.XianXia.Items.ArchiveStarCodex.DisplayName}。"
 			}
 			HeavenTabletSeal: {
 			 DisplayName: "天碑镇印"
-			 Tooltip: "天碑守御必掉；天火炉：1镇印、4天道碎片、8下品灵石制作残天法旨武器。"
+			 Tooltip: "经典模式由{$Mods.XianXia.NPCs.HeavenTabletGuardian.DisplayName}直接掉落，专家和大师模式从对应宝藏袋获得。\n选择{$Mods.XianXia.Routes.RebuildHeaven}后，在{$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}用此物、8份{$Mods.XianXia.Items.HeavenDaoFragment.DisplayName}和1份{$Mods.XianXia.Items.RouteMaterial.DisplayName}制作{$Mods.XianXia.Items.RebuiltHeavenHeart.DisplayName}。\n也可用于制作{$Mods.XianXia.Items.HeavenTabletWardSeal.DisplayName}和{$Mods.XianXia.Items.HeavenLawArbalest.DisplayName}。"
 			}
 			RouteMaterial: {
 			 DisplayName: "路线材料"

@@ -627,6 +627,37 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarCalamityCore>(), ModContent.ItemType<StarEclipseCrystal>(), 12)
         };
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == reward);
+        var previousCulture = Language.ActiveCulture;
+        try
+        {
+            int boss = route switch
+            {
+                DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.NPCType<Content.NPCs.Bosses.HeavenTabletGuardian>(),
+                DownedBossSystem.EndgameRoute.SeverHeaven => ModContent.NPCType<Content.NPCs.Bosses.BrokenHeavenInspector>(),
+                _ => ModContent.NPCType<Content.NPCs.Bosses.MoonboneImmortal>()
+            };
+            int altarItem = ModContent.ItemType<DaoSeveringAltar>();
+            int routeMaterialType = ModContent.ItemType<RouteMaterial>();
+            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+            {
+                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                bool chinese = culture == GameCulture.CultureName.Chinese;
+                string tooltip = new Item(unique).ModItem.GetLocalization("Tooltip").Value;
+                check(tooltip.Contains(Lang.GetNPCNameValue(boss)) && tooltip.Contains(Lang.GetItemNameValue(altarItem))
+                    && tooltip.Contains(Lang.GetItemNameValue(reward))
+                    && tooltip.Contains(Language.GetTextValue(EndgameRouteTransactions.NameKey(route))) && !tooltip.Contains("{$")
+                    && tooltip.Contains(chinese ? "专家和大师模式" : "Expert and Master")
+                    && tooltip.Contains((chinese ? $"{count}份" : $"{count} ") + Lang.GetItemNameValue(ingredient))
+                    && tooltip.Contains((chinese ? "1份" : "1 ") + Lang.GetItemNameValue(routeMaterialType))
+                    && recipe.HasIngredient(unique) && recipe.HasIngredient(routeMaterialType)
+                    && recipe.requiredItem.Single(item => item.type == ingredient).stack == count,
+                    $"native {route} boss material tooltip resolves its source and actual route recipe in {culture}");
+            }
+        }
+        finally
+        {
+            LanguageManager.Instance.SetLanguage(previousCulture);
+        }
         int[] slots = Enumerable.Range(10, 40).Where(index => actor.inventory[index].IsAir).Take(2).ToArray();
         var previousContext = (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem);
         var previousRecipeState = (Main.numAvailableRecipes, Main.focusRecipe);

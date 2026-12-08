@@ -11,15 +11,15 @@ Mods: {
 			}
 			StarCalamityCore: {
 			 DisplayName: "Star Calamity Core"
-			 Tooltip: "Guaranteed Moonbone Immortal drop; at a Dao Severing Altar, combine with 6 Moonbone and 6 Low Grade Spirit Stones for a Moonbone Dharma Sword."
+			 Tooltip: "Drops from the {$Mods.XianXia.NPCs.MoonboneImmortal.DisplayName} in Classic or from its Treasure Bag in Expert and Master.\nAt a {$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}, combine with 12 {$Mods.XianXia.Items.StarEclipseCrystal.DisplayName} and 1 {$Mods.XianXia.Items.RouteMaterial.DisplayName} to craft the {$Mods.XianXia.Items.StarAbyssPact.DisplayName} on the {$Mods.XianXia.Routes.AcceptStarAbyss} route.\nAlso used to craft the {$Mods.XianXia.Items.StarCalamityMechanismCase.DisplayName}."
 			}
 			ImperialDecreeItem: {
 			 DisplayName: "Imperial Decree"
-			 Tooltip: "Guaranteed Broken Heaven Inspector drop; at a Heaven Fire Furnace, combine with 2 Heaven Dao Fragments and 6 Low Grade Spirit Stones for a Broken Heaven Decree weapon."
+			 Tooltip: "Drops from the {$Mods.XianXia.NPCs.BrokenHeavenInspector.DisplayName} in Classic or from its Treasure Bag in Expert and Master.\nAt a {$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}, combine with 8 {$Mods.XianXia.Items.Moonbone.DisplayName} and 1 {$Mods.XianXia.Items.RouteMaterial.DisplayName} to craft the {$Mods.XianXia.Items.SeveredHeavenEdge.DisplayName} on the {$Mods.XianXia.Routes.SeverHeaven} route.\nAlso used to craft the {$Mods.XianXia.Items.ArchiveStarCodex.DisplayName}."
 			}
 			HeavenTabletSeal: {
 			 DisplayName: "Heaven Tablet Seal"
-			 Tooltip: "Guaranteed Heaven Tablet Guardian drop; at a Heaven Fire Furnace, combine with 4 Heaven Dao Fragments and 8 Low Grade Spirit Stones for a Broken Heaven Decree weapon."
+			 Tooltip: "Drops from the {$Mods.XianXia.NPCs.HeavenTabletGuardian.DisplayName} in Classic or from its Treasure Bag in Expert and Master.\nAt a {$Mods.XianXia.Items.DaoSeveringAltar.DisplayName}, combine with 8 {$Mods.XianXia.Items.HeavenDaoFragment.DisplayName} and 1 {$Mods.XianXia.Items.RouteMaterial.DisplayName} to craft the {$Mods.XianXia.Items.RebuiltHeavenHeart.DisplayName} on the {$Mods.XianXia.Routes.RebuildHeaven} route.\nAlso used to craft the {$Mods.XianXia.Items.HeavenTabletWardSeal.DisplayName} and {$Mods.XianXia.Items.HeavenLawArbalest.DisplayName}."
 			}
 			RouteMaterial: {
 			 DisplayName: "Route Material"
