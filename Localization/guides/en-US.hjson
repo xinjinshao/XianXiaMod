@@ -23,7 +23,7 @@ Mods: {
 					TalismanMaterials: "Materials for one talisman in your inventory: {0} {1}/{2}, {3} {4}/{5}."
 					TalismanNeedsWorkbench: "You have the materials for {1}. Move to a {0} to craft it."
 					ClearCursorAtWorkbench: "You are near a {0}. Put away the item on your cursor before crafting {1}."
-					UseTalismanFromCursor: "Your {0} is on the cursor. Put it in your hotbar, select it, and use it."
+					MoveBreakthroughItemFromCursor: "Your {0} is on the cursor. Put it in your hotbar and use it when the breakthrough requirements are met."
 					TalismanFishingSource: "For both materials, fish in water in {1} for a chance to catch a {0}. Artificial biomes also work in older worlds."
 					TalismanHoneyFishingSource: "Fish in {1} for a chance to catch a {0}. In this hive world, honey also works when the catch is a regular crate."
 					TalismanOpenCarriedCrate: "Open the {0} in your inventory to obtain the materials for your first talisman."

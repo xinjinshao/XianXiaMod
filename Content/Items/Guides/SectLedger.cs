@@ -120,7 +120,7 @@ public class SectLedger : ModItem
             return "\n" + Guidance("UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman));
         bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
         if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == talisman)
-            return "\n" + Guidance("UseTalismanFromCursor").Format(Lang.GetItemNameValue(talisman));
+            return "\n" + Guidance("MoveBreakthroughItemFromCursor").Format(Lang.GetItemNameValue(talisman));
 
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         int gel = ModContent.ItemType<SpiritGel>();
@@ -171,11 +171,13 @@ public class SectLedger : ModItem
         string name = Lang.GetItemNameValue(pill);
         if (CarriedCount(player, pill, 1) > 0)
             return "\n" + Guidance("CarriedBreakthroughItem").Format(name);
+        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == pill)
+            return "\n" + Guidance("MoveBreakthroughItemFromCursor").Format(name);
 
         var (station, stationTile) = target == CultivationStage.QiCondensation
             ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
             : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
-        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
         string stationHint = "NearbyAlchemyStation";
         Recipe[] readyRecipes = System.Array.Empty<Recipe>();
         if (local && player.adjTile[stationTile])

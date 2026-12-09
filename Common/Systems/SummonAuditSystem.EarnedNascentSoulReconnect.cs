@@ -182,13 +182,14 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int CraftProgressionAuditItem(Action<bool, string> check, Player player, int type)
+    private static int CraftProgressionAuditItem(Action<bool, string> check, Player player, int type, Action<Item> inspectCursor = null)
     {
         Recipe.FindRecipes();
         Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
             .FirstOrDefault(candidate => candidate.createItem.type == type);
         check(recipe != null, $"native progression recipe {type} is available with its earned materials and station");
         Main.CraftItem(recipe!);
+        inspectCursor?.Invoke(Main.mouseItem);
         int slot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
         check(slot >= 0, $"native progression recipe {type} has space in the character inventory after consuming ingredients");
         Main.mouseLeft = Main.mouseLeftRelease = true;

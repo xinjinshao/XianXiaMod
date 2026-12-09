@@ -970,7 +970,7 @@ public partial class SummonAuditSystem
                 "native clearing the cursor keeps the talisman listed and restores the ready hint");
             Main.CraftItem(Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled && recipe.createItem.type == talisman));
             Item craftedTalisman = Main.mouseItem;
-            string fromCursor = ledger.GetLocalization("Guidance.UseTalismanFromCursor").Format(talismanName);
+            string fromCursor = ledger.GetLocalization("Guidance.MoveBreakthroughItemFromCursor").Format(talismanName);
             string afterCrafting = SectLedger.GetPreparation(beginner);
             check(craftedTalisman.type == talisman && craftedTalisman.stack == 1 && beginner.inventory[0].IsAir
                 && beginner.inventory[1].IsAir && afterCrafting.Contains(fromCursor)
@@ -1070,10 +1070,20 @@ public partial class SummonAuditSystem
                             .Single(recipe => recipe.createItem.type == pill).HasIngredient(coreType),
                         "native Spirit Core identifies the only available Foundation Pill recipe at the lower stone cost");
                 }
-                int pillSlot = CraftProgressionAuditItem(check, actor, pill);
-                string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill));
+                string pillName = Lang.GetItemNameValue(pill);
+                string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(pillName);
+                string movePill = ledger.GetLocalization("Guidance.MoveBreakthroughItemFromCursor").Format(pillName);
+                int pillSlot = CraftProgressionAuditItem(check, actor, pill, output =>
+                {
+                    string preparation = SectLedger.GetPreparation(actor);
+                    check(output.type == pill && output.stack == 1 && output.GetGlobalItem<PillQualitySystem>().Crafted
+                        && preparation.Contains(movePill) && !movePill.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                        && !preparation.Contains(clearCursor) && !preparation.Contains(use)
+                        && Main.mouseItem == output && state.cultivationStage == stage,
+                        "native crafted breakthrough pill on the cursor gets the transfer hint without changing the pill or realm");
+                });
                 string crafted = SectLedger.GetPreparation(actor);
-                check(crafted.Contains(use) && !crafted.Contains(nearby)
+                check(crafted.Contains(use) && !crafted.Contains(nearby) && !crafted.Contains(movePill)
                     && actor.inventory.Skip(10).Take(4).All(item => item.IsAir)
                     && actor.inventory[pillSlot].GetGlobalItem<PillQualitySystem>().Crafted,
                     "native crafting consumes the displayed materials and switches the ledger to the crafted pill: " + (useCore ? "Spirit Core" : "standard"));
