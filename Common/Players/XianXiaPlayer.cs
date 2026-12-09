@@ -8,6 +8,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using XianXia.Common.Items;
 using XianXia.Common.Systems;
 
 namespace XianXia.Common.Players;
@@ -293,6 +294,17 @@ public class XianXiaPlayer : ModPlayer
             maxSpiritualEnergy = GetMaxSpiritualEnergy(cultivationStage);
         }
         RestoreSpiritualEnergy(30);
+    }
+
+    public override void PostItemCheck()
+    {
+        if (Main.netMode != NetmodeID.SinglePlayer)
+            return;
+        Item held = Player.HeldItem;
+        // A typed zero stack can otherwise be serialized as a one-item mod inventory entry.
+        if (held.stack <= 0 && (CultivationItemTransactions.IsProgressionItem(held)
+            || held.ModItem is CultivationBossSummonItem))
+            held.TurnToAir();
     }
 
     public bool TryAdvanceCultivation(CultivationStage targetStage, float recoveryMultiplier = 1f)

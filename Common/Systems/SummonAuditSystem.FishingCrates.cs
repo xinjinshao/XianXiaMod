@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
@@ -954,11 +955,30 @@ public partial class SummonAuditSystem
 
         AuditHoneyFishedCloudTrial(check, angler, x, y + 22);
         UsePill();
-        check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0 && Count(pill) == 0,
+        check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0
+            && Count(pill) == 0 && angler.inventory[pillSlot].type == ItemID.None,
             "native use consumes the earned Foundation Pill and starts the Foundation tribulation");
         var after = state.CaptureSnapshot();
         check(!CombinedHooks.CanUseItem(angler, replay) && state.CaptureSnapshot() == after,
             "native a second Foundation Pill cannot restart the active tribulation or repeat the breakthrough");
+
+        AuditFullMinorTrial(check, state, CultivationStage.Foundation);
+        var completed = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+        string directory = Path.Combine(Main.SavePath, "XianXia", "HoneyFoundationCharacter");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "HoneyFoundation-" + Guid.NewGuid().ToString("N") + ".plr");
+        WriteCultivationPlayerFiles(angler, path);
+        var saved = Player.LoadPlayer(path, false);
+        check(saved?.Player != null && saved.customDataFail == null,
+            "native honey-funded Foundation character files load without errors");
+        Player reloaded = saved.Player;
+        var reloadedState = reloaded.GetModPlayer<XianXiaPlayer>();
+        check(reloadedState.CaptureSnapshot() == completed && reloadedState.TribulationSession == 0
+            && !reloadedState.CanRetryTribulation() && reloadedState.maxSpiritualEnergy == state.maxSpiritualEnergy,
+            "native honey-funded Foundation character reloads with its completed trial and capacity");
+        int jade = ModContent.ItemType<SummonThunderCallingJade>();
+        check(reloaded.inventory.All(item => item.IsAir || (item.type != pill && item.type != core && item.type != jade)),
+            "native honey-funded Foundation save does not restore the consumed pill, spirit core or summon");
     }
 
     private static void AuditHoneyFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
@@ -1001,7 +1021,7 @@ public partial class SummonAuditSystem
             angler.controlUseItem = false;
             int avatarType = ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>();
             NPC[] avatars = Main.npc.Where(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)).ToArray();
-            check(avatars.Length == 1 && angler.inventory[slot].IsAir,
+            check(avatars.Length == 1 && angler.inventory[slot].type == ItemID.None,
                 "native honey-funded angler spends one summon and starts the actual cloud avatar trial");
             NPC avatar = avatars.Single();
             angler.ApplyDamageToNPC(avatar, avatar.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
