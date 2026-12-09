@@ -21,6 +21,7 @@ using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Tiles.Construction;
+using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
 
@@ -825,6 +826,7 @@ public partial class SummonAuditSystem
                 "native incense made entirely from honey fishing summons one Spirit Vein Wyrm");
             Main.combatText = Enumerable.Range(0, combatText.Length).Select(_ => new CombatText { active = true }).ToArray();
             AuditHoneyFishedWyrmReward(check, angler, spawned.Single(), existingItems);
+            AuditHoneyFishedFoundationPill(check, angler, x + 4, y);
         }
         finally
         {
@@ -881,6 +883,45 @@ public partial class SummonAuditSystem
         int before = CountCores();
         check(angler.GetItem(angler.whoAmI, cores[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir
             && CountCores() == before + 1, "native honey-funded expert spirit core reaches the angler's inventory");
+        Item stones = Drops().Single(item => item.type == ModContent.ItemType<LowGradeSpiritStone>());
+        check(angler.GetItem(angler.whoAmI, stones.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+            "native honey-funded expert spirit stones enter the angler's inventory");
+    }
+
+    private static void AuditHoneyFishedFoundationPill(Action<bool, string> check, Player angler, int x, int y)
+    {
+        int pill = ModContent.ItemType<FoundationPill>();
+        int core = ModContent.ItemType<Content.Items.HandGenerated.LowGradeSpiritCore>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int root = ModContent.ItemType<GreenwoodRoot>();
+        int slag = ModContent.ItemType<FurnaceSlagIron>();
+        int tile = ModContent.TileType<AlchemyCauldronTile>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+            && entry.createItem.type == pill && entry.requiredItem.Any(item => item.type == core));
+        int Count(int type) => angler.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int stones = Count(stone);
+        check(Count(core) == 1 && stones >= FoundationPill.CoreRecipeStoneCost,
+            "native honey-funded angler brings the earned core and stones to the alchemy station");
+        angler.inventory[30] = new Item(root, FoundationPill.GreenwoodRootCost);
+        angler.inventory[31] = new Item(slag, FoundationPill.FurnaceSlagCost);
+        for (int dx = 0; dx < 2; dx++)
+        {
+            Tile ground = Main.tile[x + dx, y + 1];
+            ground.HasTile = true;
+            ground.TileType = TileID.Stone;
+        }
+        WorldGen.PlaceObject(x, y, tile);
+        angler.Center = new Vector2((x + 2) * 16, y * 16);
+        angler.AdjTiles();
+        Main.mouseItem = new Item();
+        Recipe.FindRecipes();
+        check(angler.adjTile[tile] && Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex),
+            "native alchemy station exposes the Foundation Pill recipe using the earned core");
+        Main.CraftItem(recipe);
+        check(Main.mouseItem.type == pill && Main.mouseItem.stack == 1
+            && Count(core) == 0 && Count(stone) == stones - FoundationPill.CoreRecipeStoneCost
+            && Count(root) == 0 && Count(slag) == 0,
+            "native Foundation Pill consumes the actual honey-funded wyrm core and the reduced stone cost");
     }
 
     private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY,
