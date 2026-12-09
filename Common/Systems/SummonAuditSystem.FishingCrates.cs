@@ -509,7 +509,7 @@ public partial class SummonAuditSystem
             }
 
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
-            int LandCrate()
+            int LandCrateAttempt(out string retraction)
             {
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
                 Projectile caught = CastIntoPond();
@@ -553,11 +553,32 @@ public partial class SummonAuditSystem
                 }
 
                 int delivered = CountCrates();
+                retraction = $"before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}";
+                // An unprotected line can break after a valid bite, leaving the starter angler with no catch.
+                if (starterGear && !actor.accFishingLine && !caught.active && delivered == 0)
+                    return -1;
                 check(!caught.active && delivered == 1,
-                    $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
+                    $"native fishing retraction delivers exactly one {crate.Name}; {retraction}");
                 int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
                 check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
                 return crateSlot;
+            }
+
+            int LandCrate()
+            {
+                const int maxAttempts = 4;
+                string lastRetraction = "";
+                for (int attempt = 1; attempt <= maxAttempts; attempt++)
+                {
+                    int slot = LandCrateAttempt(out lastRetraction);
+                    if (slot < 0)
+                        continue;
+                    if (attempt > 1)
+                        check(CountCrates() == 1 && !actor.accFishingLine,
+                            $"native starter angler lands exactly one {crate.Name} after {attempt - 1} unsuccessful retractions without line protection");
+                    return slot;
+                }
+                throw new InvalidOperationException($"Native starter angler failed to land {crate.Name} in {maxAttempts} attempts; {lastRetraction}");
             }
 
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
