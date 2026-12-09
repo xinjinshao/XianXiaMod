@@ -304,6 +304,7 @@ public class WorldAuditCommand : ModCommand
             GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
             WorldDifficulty = Main.GameMode, WorldSeed = Main.ActiveWorldFileData?.SeedText,
             DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld, NotTheBeesWorld = Main.notTheBeesWorld,
+            RemixWorld = Main.remixWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

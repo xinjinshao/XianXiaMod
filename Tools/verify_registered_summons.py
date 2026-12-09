@@ -164,7 +164,7 @@ def validate_special_world(report, flag):
         raise ValueError(f"Required special world flag is not active: {flag}")
 
 
-SPECIAL_WORLD_FLAGS = ("DrunkWorld", "GoodWorld", "NotTheBeesWorld")
+SPECIAL_WORLD_FLAGS = ("DrunkWorld", "GoodWorld", "NotTheBeesWorld", "RemixWorld")
 
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
