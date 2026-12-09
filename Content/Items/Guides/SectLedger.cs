@@ -192,9 +192,15 @@ public class SectLedger : ModItem
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)));
         string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
             Ingredient(ModContent.ItemType<FurnaceSlagIron>(), FoundationPill.FurnaceSlagCost));
+        int core = ModContent.ItemType<LowGradeSpiritCore>();
+        string coreSource = "";
+        if (CarriedCount(player, core, 1) == 0
+            && CarriedCount(player, stone, FoundationPill.SpiritStoneCost) < FoundationPill.SpiritStoneCost
+            && ClassPathManual.BossMaterialGuidance(player, core) is string hint)
+            coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
             + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
-                + ", " + Ingredient(ModContent.ItemType<LowGradeSpiritCore>(), 1));
+                + ", " + Ingredient(core, 1)) + coreSource;
     }
 
     internal static string GetNextGuidance(Player player)

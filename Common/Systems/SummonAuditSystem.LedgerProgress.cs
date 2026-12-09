@@ -502,7 +502,7 @@ public partial class SummonAuditSystem
                     }
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
                         && !entry.Disabled && entry.HasTile(TileID.WorkBenches));
-                    int expectedPillLines = stage == CultivationStage.QiAwakening ? 5 : 6;
+                    int expectedPillLines = stage == CultivationStage.QiAwakening ? 5 : 7;
                     check(lines.Length == expectedPillLines && lines[3].Contains(Lang.GetItemNameValue(station))
                         && lines[3].Contains(ledger.GetLocalization("Guidance.WorkBench").Value)
                         && recipe.requiredItem.All(ingredient => {
@@ -827,6 +827,35 @@ public partial class SummonAuditSystem
             && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == awakeningSnapshot,
             "native carried condensation pill suppresses furnace crafting without changing inventory or progression");
         state.cultivationStage = CultivationStage.QiCondensation;
+        int coreType = ModContent.ItemType<LowGradeSpiritCore>();
+        int bagType = ModContent.ItemType<SpiritVeinWyrmBag>();
+        int originDifficulty = Main.GameMode;
+        var beforeSources = state.CaptureSnapshot();
+        try
+        {
+            Main.GameMode = GameModeID.Normal;
+            string direct = ClassPathManual.BossMaterialGuidance(actor, coreType);
+            check(direct != null && SectLedger.GetPreparation(actor).Contains(direct),
+                "native Foundation preparation points to a direct core drop in Classic");
+            Main.GameMode = GameModeID.Expert;
+            string bagSource = ClassPathManual.BossMaterialGuidance(actor, coreType);
+            check(bagSource != null && bagSource != direct && SectLedger.GetPreparation(actor).Contains(bagSource),
+                "native Foundation preparation points to a wyrm bag in Expert");
+            actor.inventory[3] = new Item(bagType);
+            string carriedBag = ClassPathManual.BossMaterialGuidance(actor, coreType);
+            string withBag = SectLedger.GetPreparation(actor);
+            check(carriedBag != null && carriedBag != bagSource && withBag.Contains(carriedBag) && !withBag.Contains(bagSource)
+                && actor.inventory[3].stack == 1 && state.CaptureSnapshot() == beforeSources,
+                "native Foundation preparation points to opening the carried bag without spending it");
+            actor.inventory[1].stack = FoundationPill.SpiritStoneCost - actor.inventory[0].stack;
+            check(!SectLedger.GetPreparation(actor).Contains(carriedBag),
+                "native Foundation preparation omits the core source when the regular recipe's stones are funded");
+            actor.inventory[1].stack = 3;
+            actor.inventory[3] = new Item(coreType);
+            check(!SectLedger.GetPreparation(actor).Contains(bagSource),
+                "native Foundation preparation omits the core source when the player already has a core");
+        }
+        finally { Main.GameMode = originDifficulty; }
         actor.inventory[3] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
         var before = state.CaptureSnapshot();
         string foundation = SectLedger.GetPreparation(actor);
