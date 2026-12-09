@@ -72,6 +72,9 @@ public partial class SummonAuditSystem
             AuditConstructedBiomeCrateCatches(check, actor);
             AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
                 ShallowSpiritVeinsBiome.RequiredTiles);
+            if (Main.notTheBeesWorld)
+                AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
+                    ShallowSpiritVeinsBiome.RequiredTiles, honey: true);
             AuditFishingPond<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(check, actor,
                 GreenwoodHerbGardenBiome.RequiredTiles);
             AuditFishingPond<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(check, actor,
@@ -350,12 +353,15 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
-        Dictionary<int, TagCompound> carriedRouteIngredients = null)
+        Dictionary<int, TagCompound> carriedRouteIngredients = null, bool honey = false)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
     {
-        const int width = 38, height = 20;
+        int pondWidth = honey ? 43 : 24;
+        int pondHeight = honey ? 17 : 16;
+        int width = 14 + pondWidth, height = 4 + pondHeight;
+        string liquidName = honey ? "honey" : "water";
         int x = Main.maxTilesX / 2, y = 60;
         var tiles = new AuditTileSnapshot[width, height];
         for (int dx = 0; dx < width; dx++)
@@ -456,11 +462,11 @@ public partial class SummonAuditSystem
             dryBobber.FishingCheck();
             check(!RolledCrate(dryBobber), $"native bobber cannot catch {crate.Name} in the empty pond");
 
-            for (int dx = 12; dx < 36; dx++)
-            for (int dy = 3; dy < 19; dy++)
+            for (int dx = 12; dx < 12 + pondWidth; dx++)
+            for (int dy = 3; dy < 3 + pondHeight; dy++)
             {
                 Tile tile = Main.tile[x + dx, y + dy];
-                tile.LiquidType = LiquidID.Water;
+                tile.LiquidType = honey ? LiquidID.Honey : LiquidID.Water;
                 tile.LiquidAmount = byte.MaxValue;
             }
             Main.showItemText = Main.gameMenu = Main.playerInventory = false;
@@ -494,8 +500,9 @@ public partial class SummonAuditSystem
                     bobber.Update(projectileSlot);
 
                 Point landing = bobber.Center.ToTileCoordinates();
-                check(bobber.active && bobber.wet && new Rectangle(x + 12, y + 3, 24, 16).Contains(landing),
-                    $"native cast bobber enters the water pond; active={bobber.active}; position={bobber.Center}; velocity={bobber.velocity}");
+                check(bobber.active && bobber.wet && new Rectangle(x + 12, y + 3, pondWidth, pondHeight).Contains(landing)
+                    && Main.tile[landing.X, landing.Y].LiquidType == (honey ? LiquidID.Honey : LiquidID.Water),
+                    $"native cast bobber enters the {liquidName} pond; active={bobber.active}; position={bobber.Center}; velocity={bobber.velocity}");
                 return bobber;
             }
 
@@ -526,7 +533,7 @@ public partial class SummonAuditSystem
                 biting = nowBiting;
             }
             check(caught.active && caught.wet && biting && RolledCrate(caught),
-                $"native cast bobber hooks {crate.Name} on its own update; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
+                $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
             string BobberState() =>
                 $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
             string beforeInput = BobberState();
