@@ -22,8 +22,11 @@ public partial class SummonAuditSystem
         var towns = mod.GetContent<CultivationTownNPC>().ToArray();
         check(towns.Length == 5, "native town mood audit covers five registered residents");
         var previousCulture = Language.ActiveCulture;
+        bool previousRemix = Main.remixWorld;
         try
         {
+            // Exercise the localized preference reports with happiness enabled. Purchases use the loaded world's pricing rules.
+            Main.remixWorld = false;
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
@@ -53,6 +56,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            Main.remixWorld = previousRemix;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
     }

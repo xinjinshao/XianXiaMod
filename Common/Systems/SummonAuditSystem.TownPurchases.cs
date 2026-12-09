@@ -203,9 +203,10 @@ public partial class SummonAuditSystem
                 SetAuditShoppingBiome(buyer, seller, biome);
                 buyer.GetItemExpectedPrice(chest.item[slot], out _, out long price);
                 string scenario = $"{template.Name}/{biome.GetType().Name}/{price}";
-                check(price > 1 && price < 10_000_000
-                    && (affection == AffectionLevel.Dislike ? price > neutralPrice : price < neutralPrice),
-                    $"native biome purchase uses the adjusted quote: {scenario} vs {neutralPrice}");
+                bool followsWorldPricing = Main.remixWorld ? price == neutralPrice
+                    : affection == AffectionLevel.Dislike ? price > neutralPrice : price < neutralPrice;
+                check(price > 1 && price < 10_000_000 && followsWorldPricing,
+                    $"native biome purchase uses the {(Main.remixWorld ? "Remix neutral" : "happiness-adjusted")} quote: {scenario} vs {neutralPrice}");
                 Main.shopSellbackHelper = new ItemShopSellbackHelper();
                 int stock = chest.item[slot].stack;
 
