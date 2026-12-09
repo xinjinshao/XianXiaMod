@@ -12,6 +12,16 @@ python Tools/run_source_checks.py
 
 这个工作流不下载游戏引擎，不构建发行模组、不运行专服/真实世界生成或客户端。Gameplay和LocalizationPaths依赖已编译模组/官方tModLoader安装，在独立Native checks工作流及本地原生验证中执行；完整打包/专服加载仍运行 `Tools/verify_build.ps1`。联网、图形客户端、难度/人数矩阵与通关继续单独验收。PNG检查识别明确的原版ItemID/ProjectileID贴图引用，名称有效性需原生构建/加载验证。
 
+## 专家蜂巢世界与终局重启
+
+先用 `Tools/verify_build.ps1` 生成隔离的 `XianXia.tmod`，再运行蜂巢专项。对应 GitHub Actions 的 Windows 小世界作业。
+
+```powershell
+Tools/verify_honey_routes.ps1 -TModLoaderDir <引擎目录> -DotNetPath <SDK路径> -PackagePath <XianXia.tmod路径>
+```
+
+脚本生成专家 `not the bees` 世界并检验金箱，使用其存档副本运行主线验收，在新进程重读三条终局路线，再用三份装备角色档交叉访问。每次运行会输出独立的 `.tml-test/summons-*` 日志目录。首领战使用受控伤害，部分世界前置由夹具设置，装备访问由专服加载角色档模拟。
+
 ## 可选依赖原生加载
 
 隔离目录中可使用已有的官方依赖包，与本模组一同加载，不修改用户安装的Mods目录：

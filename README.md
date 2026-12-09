@@ -42,6 +42,8 @@ XianXiaMod 是一个 Terraria/tModLoader 仙侠主题内容 Mod。项目目标�
 
 当前开发包版本为0.1.5；联机双方需使用同一构建。[版本变更与验收证据](Docs/CHANGELOG.md)。包下载、默认配置、可选依赖、存档备份和验收限制见[安装与升级说明](Docs/INSTALL_AND_UPGRADE.md)。
 
+蜂巢种子、旧世界和缺少天然生态的存档可按开局配方搭建第一处人工灵脉。[开局与人工生态指引](Wiki/Progression/Overview.md#蜂巢种子与没有天然生态的世界)
+
 ## 设计入口
 
 - [Wiki 首页](Wiki/Home.md)
