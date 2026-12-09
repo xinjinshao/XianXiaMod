@@ -968,6 +968,21 @@ public partial class SummonAuditSystem
             string readyToCraftTalisman = SectLedger.GetPreparation(beginner);
             check(TalismanIsListed() && readyToCraftTalisman.Contains(readyAtWorkbench) && !readyToCraftTalisman.Contains(clearWorkbenchCursor),
                 "native clearing the cursor keeps the talisman listed and restores the ready hint");
+            Main.CraftItem(Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled && recipe.createItem.type == talisman));
+            Item craftedTalisman = Main.mouseItem;
+            string fromCursor = ledger.GetLocalization("Guidance.UseTalismanFromCursor").Format(talismanName);
+            string afterCrafting = SectLedger.GetPreparation(beginner);
+            check(craftedTalisman.type == talisman && craftedTalisman.stack == 1 && beginner.inventory[0].IsAir
+                && beginner.inventory[1].IsAir && afterCrafting.Contains(fromCursor)
+                && !fromCursor.StartsWith("Mods.XianXia.", StringComparison.Ordinal) && !afterCrafting.Contains(clearWorkbenchCursor)
+                && afterCrafting == SectLedger.GetPreparation(beginner) && Main.mouseItem == craftedTalisman,
+                "native just-crafted talisman on the cursor takes priority over replenishing spent ingredients");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+            string inHotbar = SectLedger.GetPreparation(beginner);
+            check(Main.mouseItem.IsAir && beginner.inventory[0].type == talisman
+                && inHotbar.Contains(ledger.GetLocalization("Guidance.UseCarriedTalisman").Format(talismanName)) && !inHotbar.Contains(fromCursor),
+                "native moving a crafted talisman into the hotbar switches the ledger to its carried-item hint");
             int coreType = ModContent.ItemType<LowGradeSpiritCore>();
             foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost, useCore) in new[]
             {

@@ -118,6 +118,9 @@ public class SectLedger : ModItem
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
         if (CarriedCount(player, talisman, 1) > 0)
             return "\n" + Guidance("UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman));
+        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == talisman)
+            return "\n" + Guidance("UseTalismanFromCursor").Format(Lang.GetItemNameValue(talisman));
 
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         int gel = ModContent.ItemType<SpiritGel>();
@@ -131,7 +134,6 @@ public class SectLedger : ModItem
             string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
             if (!player.adjTile[TileID.WorkBenches])
                 return materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, Lang.GetItemNameValue(talisman));
-            bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
         }
