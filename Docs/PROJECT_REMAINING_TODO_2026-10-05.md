@@ -1,5 +1,11 @@
 # 当前项目剩余待办清单
 
+## 第 1682 轮｜无陷阱与十周年种子的生成和重载
+
+- R06、R33 世界审计新增 `NoTrapsWorld` 和 `TenthAnniversaryWorld` 标志，各自在指定种子生成及重启时必须启用。回归验证错误类型、缺失、关闭及存档前后不一致的拒绝路径。改动限于审计和测试。[No Traps](https://terraria.wiki.gg/wiki/No_Traps) · [Celebration Mk 10](https://terraria.wiki.gg/wiki/Celebration_Mk_10)
+- 简中小型专家 `no traps` 世界生成及重载通过，完整原生审计 137,651 项（`summons-e53b5aefa8824ef899a496ea2942b304`）。两次报告的标志、物件帧与登记结构一致。此局未生成坠天玉庭院或地下金箱灵石补给。
+- 英文小型专家 `5162021` 世界生成及重载通过，完整原生审计 137,669 项（`summons-19658131c12945588c1f1be2c4d55a31`）。报告一致，登记结构中无月骸阶台，十个地下金箱共有 60 枚下品灵石。编译、打包、隔离专服加载及 41 步源码检查通过。未执行图形客户端、真实联机及玩家穿越陷阱区域的操作验收。
+
 ## 第 1681 轮｜饥荒联动种子的生成与重载审计
 
 - R06、R33 世界审计报告新增引擎的 `DontStarveWorld` 标志。运行器支持要求该标志在保存前及重启后同时为真，并拒绝缺失、关闭、非布尔值或前后不一致的报告。影响范围限于审计和测试。[Terraria 的 The Constant 种子](https://terraria.wiki.gg/wiki/The_Constant)

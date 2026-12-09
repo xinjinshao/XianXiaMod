@@ -306,6 +306,7 @@ public class WorldAuditCommand : ModCommand
             DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld, NotTheBeesWorld = Main.notTheBeesWorld,
             RemixWorld = Main.remixWorld,
             DontStarveWorld = Main.dontStarveWorld,
+            NoTrapsWorld = Main.noTrapsWorld, TenthAnniversaryWorld = Main.tenthAnniversaryWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

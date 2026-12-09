@@ -67,7 +67,7 @@ class AuditWaitTests(unittest.TestCase):
                 self.assertEqual(wait.call_args.kwargs["world_report"], world_report)
 
     def test_special_world_requires_the_requested_engine_flag(self):
-        self.assertIn("DontStarveWorld", runner.SPECIAL_WORLD_FLAGS)
+        self.assertTrue({"DontStarveWorld", "NoTrapsWorld", "TenthAnniversaryWorld"}.issubset(runner.SPECIAL_WORLD_FLAGS))
         runner.validate_special_world({}, None)
         for expected in runner.SPECIAL_WORLD_FLAGS:
             other = "DrunkWorld" if expected != "DrunkWorld" else "GoodWorld"
