@@ -933,6 +933,41 @@ public partial class SummonAuditSystem
             Main.myPlayer = 0;
             Main.mouseItem = new Item();
             Main.showItemText = false;
+            var beginner = new Player { whoAmI = 0, active = true, Center = new Vector2(x * 16, y * 16) };
+            Main.player[0] = beginner;
+            for (int dx = -5; dx <= 5; dx++)
+                for (int dy = -4; dy <= 2; dy++)
+                    Main.tile[x + dx, y + dy].ClearEverything();
+            for (int dx = -2; dx <= 2; dx++)
+            {
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            beginner.AdjTiles();
+            beginner.inventory[0] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiDrawingTalisman.SpiritStoneCost);
+            beginner.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
+            int talisman = ModContent.ItemType<QiDrawingTalisman>();
+            string benchName = Lang.GetItemNameValue(ItemID.WorkBench), talismanName = Lang.GetItemNameValue(talisman);
+            string clearWorkbenchCursor = ledger.GetLocalization("Guidance.ClearCursorAtWorkbench").Format(benchName, talismanName);
+            string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(benchName, talismanName);
+            bool TalismanIsListed()
+            {
+                Recipe.FindRecipes();
+                return Main.availableRecipe.Take(Main.numAvailableRecipes).Any(index => Main.recipe[index].createItem.type == talisman);
+            }
+            var cursor = new Item(ItemID.StoneBlock);
+            Main.mouseItem = cursor;
+            string blocked = SectLedger.GetPreparation(beginner);
+            check(beginner.adjTile[TileID.WorkBenches] && blocked.Contains(clearWorkbenchCursor) && !blocked.Contains(readyAtWorkbench)
+                && !clearWorkbenchCursor.StartsWith("Mods.XianXia.", StringComparison.Ordinal) && Main.mouseItem == cursor,
+                "native occupied cursor produces a localized clearing hint at a placed workbench without moving the item");
+            check(TalismanIsListed(), "native talisman remains listed while the ledger explains how to free its output slot");
+            Main.mouseItem = new Item();
+            string readyToCraftTalisman = SectLedger.GetPreparation(beginner);
+            check(TalismanIsListed() && readyToCraftTalisman.Contains(readyAtWorkbench) && !readyToCraftTalisman.Contains(clearWorkbenchCursor),
+                "native clearing the cursor keeps the talisman listed and restores the ready hint");
             int coreType = ModContent.ItemType<LowGradeSpiritCore>();
             foreach (var (stage, station, width, height, pill, rootCost, stoneCost, slagCost, useCore) in new[]
             {

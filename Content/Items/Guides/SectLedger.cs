@@ -129,7 +129,10 @@ public class SectLedger : ModItem
         if (stones == QiDrawingTalisman.SpiritStoneCost && gels == QiDrawingTalisman.SpiritGelCost)
         {
             string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
-            string instruction = player.adjTile[TileID.WorkBenches] ? "ReadyToCraftAtStation" : "TalismanNeedsWorkbench";
+            if (!player.adjTile[TileID.WorkBenches])
+                return materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, Lang.GetItemNameValue(talisman));
+            bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+            string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
         }
 
