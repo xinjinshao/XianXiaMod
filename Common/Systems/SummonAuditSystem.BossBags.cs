@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -9,6 +10,23 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditOpenEarnedBossBag(Action<bool, string> check, Player player, HashSet<Item> itemsBeforeDefeat,
+        int bagType, int material)
+    {
+        string name = Lang.GetItemNameValue(bagType);
+        Item[] rewards = Main.item.Where(item => item.active && !itemsBeforeDefeat.Contains(item)).ToArray();
+        Item[] bags = rewards.Where(item => item.type == bagType).ToArray();
+        check(bags.Length == 1 && bags[0].stack == 1 && rewards.All(item => item.type != material),
+            $"native special-seed defeat gives one {name} and no duplicate direct material");
+        check(player.GetItem(player.whoAmI, bags[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+            $"native reloaded character picks up the actual {name}");
+        bags[0].TurnToAir();
+        int bagSlot = Array.FindIndex(player.inventory, 0, 58, item => item.type == bagType && item.stack == 1);
+        check(bagSlot >= 0, $"native reloaded character has one {name} to open");
+        player.OpenBossBag(bagType);
+        player.inventory[bagSlot].TurnToAir();
+    }
+
     private static void AuditBossBagOpening(Action<bool,string> check)
     {
         var specifications = new[] {

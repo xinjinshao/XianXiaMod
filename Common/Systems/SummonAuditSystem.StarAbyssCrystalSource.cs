@@ -69,20 +69,8 @@ public partial class SummonAuditSystem
             check(!boss.active && DownedBossSystem.DownedBosses.Contains("abyssal_star_womb"),
                 "native Star Abyss boss defeat establishes its real progression flag");
             if (bagDifficulty)
-            {
-                int bagType = ModContent.ItemType<Content.Items.TreasureBags.AbyssalStarWombBag>();
-                Item[] rewards = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
-                Item[] bags = rewards.Where(item => item.type == bagType).ToArray();
-                check(bags.Length == 1 && bags[0].stack == 1 && rewards.All(item => item.type != crystalType),
-                    "native Star Abyss defeat in the loaded special seed gives one bag and no duplicate direct crystals");
-                check(actor.GetItem(actor.whoAmI, bags[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                    "native reloaded character picks up the actual Star Abyss boss bag");
-                bags[0].TurnToAir();
-                int bagSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == bagType && item.stack == 1);
-                check(bagSlot >= 0, "native reloaded character has one Star Abyss boss bag to open");
-                actor.OpenBossBag(bagType);
-                actor.inventory[bagSlot].TurnToAir();
-            }
+                AuditOpenEarnedBossBag(check, actor, existingItems,
+                    ModContent.ItemType<Content.Items.TreasureBags.AbyssalStarWombBag>(), crystalType);
             Item[] crystals = Main.item.Where(item => item.active && !existingItems.Contains(item) && item.type == crystalType).ToArray();
             int amount = crystals.Sum(item => item.stack);
             check(amount > 0, "native Star Abyss defeat yields crystals through the expected reward path");
