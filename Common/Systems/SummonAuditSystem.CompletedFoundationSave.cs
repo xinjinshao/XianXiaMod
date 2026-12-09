@@ -48,10 +48,10 @@ public partial class SummonAuditSystem
             && reloaded.inventory.Any(item => item.type == root && !item.IsAir)
             && reloaded.inventory.All(item => item.IsAir || !spent.Contains(item.type)),
             "native earned robe and roots survive Foundation reload without restoring consumed progression items");
-        AuditReloadedGoldenCore(check, reloaded, continueBeyondSpiritSevering: true);
+        AuditReloadedGoldenCore(check, reloaded, continueBeyondTribulation: true);
     }
 
-    private static void AuditReloadedGoldenCore(Action<bool, string> check, Player reloaded, bool continueBeyondSpiritSevering = false)
+    private static void AuditReloadedGoldenCore(Action<bool, string> check, Player reloaded, bool continueBeyondTribulation = false)
     {
         const string abyssalWomb = "abyssal_star_womb";
         int owner = reloaded.whoAmI;
@@ -118,7 +118,7 @@ public partial class SummonAuditSystem
             check(reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalCount - 1
                 && state.GetBreakthroughFailure(CultivationStage.NascentSoul) != "TribulationUnfinished",
                 "native Golden Core survival clears its trial gate without spending another crystal");
-            AuditGoldenCoreReconnect(check, state, continueBeyondSpiritSevering);
+            AuditGoldenCoreReconnect(check, state, continueBeyondTribulation);
         }
         finally
         {
@@ -410,7 +410,7 @@ public partial class SummonAuditSystem
             item.IsAir ? default : (item.type, item.stack, item.prefix);
     }
 
-    private static void AuditGoldenCoreReconnect(Action<bool, string> check, XianXiaPlayer completed, bool continueBeyondSpiritSevering)
+    private static void AuditGoldenCoreReconnect(Action<bool, string> check, XianXiaPlayer completed, bool continueBeyondTribulation)
     {
         const string swordSoul = "formless_sword_soul";
         bool planteraDowned = NPC.downedPlantBoss;
@@ -457,7 +457,7 @@ public partial class SummonAuditSystem
             check(state.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.NascentSoul) + expected.Comprehension * 5,
                 "native Nascent Soul breakthrough immediately retains both earned comprehension bonuses");
             AuditEarnedNascentSoulTrial(check, state);
-            AuditEarnedNascentSoulReconnect(check, state, continueBeyondSpiritSevering);
+            AuditEarnedNascentSoulReconnect(check, state, continueBeyondTribulation);
         }
         finally
         {
