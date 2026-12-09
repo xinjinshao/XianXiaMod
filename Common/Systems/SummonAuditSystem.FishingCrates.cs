@@ -506,54 +506,65 @@ public partial class SummonAuditSystem
                 return bobber;
             }
 
-            Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
-            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            Projectile caught = CastIntoPond();
-            int elapsedFrames = 0, bites = 0, casts = 1, dryRecasts = 0;
-            bool biting = false;
-            while (elapsedFrames < fishingFrameLimit && !(caught.active && caught.wet && biting && RolledCrate(caught)))
-            {
-                if (!caught.active || !caught.wet)
-                {
-                    // A live bobber can leave the fixture pond and never roll another catch.
-                    if (caught.active)
-                    {
-                        caught.active = false;
-                        dryRecasts++;
-                    }
-                    caught = CastIntoPond();
-                    biting = false;
-                    casts++;
-                }
-                elapsedFrames++;
-                caught.Update(projectileSlot);
-                bool nowBiting = caught.active && caught.ai[1] < 0;
-                if (nowBiting && !biting)
-                    bites++;
-                biting = nowBiting;
-            }
-            check(caught.active && caught.wet && biting && RolledCrate(caught),
-                $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
-            string BobberState() =>
-                $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
-            string beforeInput = BobberState();
-            UseRod();
-            string afterInput = BobberState();
-            actor.controlUseItem = false;
-
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
-            string firstRetractionTick = "inactive after input";
-            for (int frame = 0; frame < 180 && caught.active; frame++)
+            int LandCrate()
             {
-                caught.Update(projectileSlot);
-                if (frame == 0) firstRetractionTick = BobberState();
+                Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
+                Projectile caught = CastIntoPond();
+                int elapsedFrames = 0, bites = 0, casts = 1, dryRecasts = 0;
+                bool biting = false;
+                while (elapsedFrames < fishingFrameLimit && !(caught.active && caught.wet && biting && RolledCrate(caught)))
+                {
+                    if (!caught.active || !caught.wet)
+                    {
+                        // A live bobber can leave the fixture pond and never roll another catch.
+                        if (caught.active)
+                        {
+                            caught.active = false;
+                            dryRecasts++;
+                        }
+                        caught = CastIntoPond();
+                        biting = false;
+                        casts++;
+                    }
+                    elapsedFrames++;
+                    caught.Update(projectileSlot);
+                    bool nowBiting = caught.active && caught.ai[1] < 0;
+                    if (nowBiting && !biting)
+                        bites++;
+                    biting = nowBiting;
+                }
+                check(caught.active && caught.wet && biting && RolledCrate(caught),
+                    $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
+                string BobberState() =>
+                    $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
+                string beforeInput = BobberState();
+                UseRod();
+                string afterInput = BobberState();
+                actor.controlUseItem = false;
+
+                string firstRetractionTick = "inactive after input";
+                for (int frame = 0; frame < 180 && caught.active; frame++)
+                {
+                    caught.Update(projectileSlot);
+                    if (frame == 0) firstRetractionTick = BobberState();
+                }
+
+                int delivered = CountCrates();
+                check(!caught.active && delivered == 1,
+                    $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
+                int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
+                check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
+                return crateSlot;
             }
 
-            int delivered = CountCrates();
-            check(!caught.active && delivered == 1,
-                $"native fishing retraction delivers exactly one {crate.Name}; before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}");
-            int crateSlot = Array.FindIndex(actor.inventory, item => item.type == crateType && item.stack == 1);
-            check(crateSlot >= 0, "native opening uses the inventory slot of the actual landed crate");
+            Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            int crateSlot = LandCrate();
+            if (honey)
+            {
+                AuditHoneyFishedIncense(check, actor, LandCrate, crateSlot, x + 4, y + 6);
+                return;
+            }
             int summon = crate switch
             {
                 StarAbyssFishingCrate => ModContent.ItemType<SummonStarAbyssMembrane>(),
@@ -742,6 +753,78 @@ public partial class SummonAuditSystem
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
             config.EnableWorldGeneration = previousWorldGeneration;
             Main.rand = previousRandom;
+        }
+    }
+
+    private static void AuditHoneyFishedIncense(Action<bool, string> check, Player angler, Func<int> landCrate, int crateSlot, int x, int y)
+    {
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        int incense = ModContent.ItemType<SpiritVeinIncense>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == incense);
+        int stoneCost = recipe.requiredItem.Single(item => item.type == stone).stack;
+        int gelCost = recipe.requiredItem.Single(item => item.type == gel).stack;
+        int Count(int type) => angler.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        bool Funded() => Count(stone) >= stoneCost && Count(gel) >= gelCost;
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        int poleSlot = angler.selectedItem;
+        check(Count(stone) == 0 && Count(gel) == 0, "native honey angler starts with no incense ingredients");
+        try
+        {
+            int guaranteedCrates = Math.Max(
+                (stoneCost + CultivationFishingCrate.StoneMin - 1) / CultivationFishingCrate.StoneMin,
+                (gelCost + CultivationFishingCrate.MaterialMin - 1) / CultivationFishingCrate.MaterialMin);
+            for (int opened = 0; opened < guaranteedCrates && !Funded(); opened++)
+            {
+                if (opened > 0)
+                    crateSlot = landCrate();
+                Main.mouseRight = Main.mouseRightRelease = true;
+                Main.stackSplit = 0;
+                ItemSlot.RightClick(angler.inventory, ItemSlot.Context.InventoryItem, crateSlot);
+                Item[] drops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+                check(angler.inventory[crateSlot].IsAir && drops.Length == 2
+                    && drops.Any(item => item.type == gel) && drops.Any(item => item.type == stone),
+                    $"native honey angler opens fished crate {opened + 1} for both incense ingredients");
+                foreach (Item drop in drops)
+                {
+                    check(angler.GetItem(angler.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        "native honey angler picks up the fished incense ingredient");
+                    drop.TurnToAir();
+                }
+            }
+            check(Funded(), "native honey angler funds the entire incense from landed crates");
+            int stones = Count(stone), gels = Count(gel);
+            for (int dx = 0; dx < 2; dx++)
+            {
+                Tile ground = Main.tile[x + dx, y + 1];
+                ground.HasTile = true;
+                ground.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            angler.Center = new Vector2((x + 3) * 16, y * 16);
+            angler.AdjTiles();
+            int slot = CraftProgressionAuditItem(check, angler, incense);
+            check(Count(stone) == stones - stoneCost && Count(gel) == gels - gelCost,
+                "native first incense consumes only the required fished ingredients");
+            var summon = (CultivationBossSummonItem)angler.inventory[slot].ModItem;
+            angler.selectedItem = slot;
+            angler.itemAnimation = angler.itemTime = 0;
+            angler.controlUseItem = angler.releaseUseItem = true;
+            angler.ItemCheck();
+            check(angler.inventory[slot].IsAir && Main.npc.Count(npc =>
+                npc.active && npc.type == summon.BossType && !existingNpcs.Contains(npc)) == 1,
+                "native incense made entirely from honey fishing summons one Spirit Vein Wyrm");
+        }
+        finally
+        {
+            angler.selectedItem = poleSlot;
+            angler.controlUseItem = false;
+            foreach (NPC npc in Main.npc)
+                if (npc.active && !existingNpcs.Contains(npc))
+                    npc.active = false;
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item))
+                    item.TurnToAir();
         }
     }
 
