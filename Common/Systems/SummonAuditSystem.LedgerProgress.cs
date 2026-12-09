@@ -1187,6 +1187,33 @@ public partial class SummonAuditSystem
             check(SectLedger.GetPreparation(actor) == baseline + "\n" + expected && !baseline.Contains(expected)
                 && state.CaptureSnapshot() == before && actor.inventory[0].stack == 1,
                 "native later breakthrough guidance appends carried item usage while retaining all requirement and source text");
+
+            var previousContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+            try
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = actor.whoAmI;
+                Item cursorItem = new Item(itemType);
+                Main.mouseItem = cursorItem;
+                check(SectLedger.GetPreparation(actor) == baseline + "\n" + expected,
+                    "native later breakthrough item already in inventory takes precedence over a matching cursor item");
+                actor.inventory[0].TurnToAir();
+                string transfer = ledger.GetLocalization("Guidance.MoveBreakthroughItemFromCursor").Format(Lang.GetItemNameValue(itemType));
+                check(SectLedger.GetPreparation(actor) == baseline + "\n" + transfer
+                    && !transfer.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                    && Main.mouseItem == cursorItem && cursorItem.stack == 1 && state.CaptureSnapshot() == before,
+                    "native later breakthrough cursor hint preserves the item, progression and underlying requirements");
+                Main.myPlayer = (actor.whoAmI + 1) % Main.maxPlayers;
+                bool remoteKeepsBaseline = SectLedger.GetPreparation(actor) == baseline;
+                Main.myPlayer = actor.whoAmI;
+                Main.netMode = NetmodeID.Server;
+                check(remoteKeepsBaseline && SectLedger.GetPreparation(actor) == baseline,
+                    "native later breakthrough cursor hint stays local in multiplayer and is absent on the server");
+            }
+            finally
+            {
+                (Main.netMode, Main.myPlayer, Main.mouseItem) = previousContext;
+            }
         }
     }
 

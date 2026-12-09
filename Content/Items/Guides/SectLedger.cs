@@ -104,24 +104,24 @@ public class SectLedger : ModItem
         string source = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(target), Lang.GetItemNameValue(item))
             + "\n" + availability + "\n" + CultivationStatusText.BreakthroughSource(target);
+        if (CarriedCount(player, item, 1) > 0)
+        {
+            string hint = target == CultivationStage.QiAwakening ? "UseCarriedTalisman" : "CarriedBreakthroughItem";
+            return source + "\n" + Guidance(hint).Format(Lang.GetItemNameValue(item));
+        }
+        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == item)
+            return source + "\n" + Guidance("MoveBreakthroughItemFromCursor").Format(Lang.GetItemNameValue(item));
         return source + (target switch
         {
-            CultivationStage.QiAwakening => FirstTalismanPreparation(player),
-            CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item),
-            _ => CarriedCount(player, item, 1) > 0
-                ? "\n" + Guidance("CarriedBreakthroughItem").Format(Lang.GetItemNameValue(item)) : ""
+            CultivationStage.QiAwakening => FirstTalismanPreparation(player, item, local),
+            CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local),
+            _ => ""
         });
     }
 
-    private static string FirstTalismanPreparation(Player player)
+    private static string FirstTalismanPreparation(Player player, int talisman, bool local)
     {
-        int talisman = ModContent.ItemType<QiDrawingTalisman>();
-        if (CarriedCount(player, talisman, 1) > 0)
-            return "\n" + Guidance("UseCarriedTalisman").Format(Lang.GetItemNameValue(talisman));
-        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
-        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == talisman)
-            return "\n" + Guidance("MoveBreakthroughItemFromCursor").Format(Lang.GetItemNameValue(talisman));
-
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         int gel = ModContent.ItemType<SpiritGel>();
         int stones = CarriedCount(player, stone, QiDrawingTalisman.SpiritStoneCost);
@@ -166,14 +166,9 @@ public class SectLedger : ModItem
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,
         player.inventory.Take(58).Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
 
-    private static string EarlyPillPreparation(Player player, CultivationStage target, int pill)
+    private static string EarlyPillPreparation(Player player, CultivationStage target, int pill, bool local)
     {
         string name = Lang.GetItemNameValue(pill);
-        if (CarriedCount(player, pill, 1) > 0)
-            return "\n" + Guidance("CarriedBreakthroughItem").Format(name);
-        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
-        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == pill)
-            return "\n" + Guidance("MoveBreakthroughItemFromCursor").Format(name);
 
         var (station, stationTile) = target == CultivationStage.QiCondensation
             ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
