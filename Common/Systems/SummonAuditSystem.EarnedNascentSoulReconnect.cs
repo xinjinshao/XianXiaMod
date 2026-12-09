@@ -18,12 +18,10 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedNascentSoulReconnect(Action<bool, string> check, XianXiaPlayer completed,
-        bool continueBeyondTribulation)
+    private static void AuditEarnedNascentSoulReconnect(Action<bool, string> check, XianXiaPlayer completed)
     {
         const string guardian = "heaven_tablet_guardian";
-        Player player = ReloadEarnedCultivationFiles(check, completed,
-            continueBeyondTribulation ? "NascentSoul" : "HoneyNascentSoul");
+        Player player = ReloadEarnedCultivationFiles(check, completed, "NascentSoul");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
@@ -105,7 +103,7 @@ public partial class SummonAuditSystem
                 && advanced.ClearedStages == expected.ClearedStages && advanced.Comprehension == expected.Comprehension,
                 "native Guardian fragment starts the Heaven Tablet trial and preserves all earlier completion rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.SpiritSevering);
-            AuditEarnedSpiritSeveringReconnect(check, state, continueBeyondTribulation);
+            AuditEarnedSpiritSeveringReconnect(check, state);
         }
         finally
         {

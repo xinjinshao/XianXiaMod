@@ -18,8 +18,7 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedSpiritSeveringReconnect(Action<bool, string> check, XianXiaPlayer completed,
-        bool continueBeyondTribulation)
+    private static void AuditEarnedSpiritSeveringReconnect(Action<bool, string> check, XianXiaPlayer completed)
     {
         const string inspector = "broken_heaven_inspector";
         var summon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
@@ -28,8 +27,7 @@ public partial class SummonAuditSystem
         int furnaceSlot = Array.FindIndex(completed.Player.inventory, 0, 58, item => item.IsAir);
         check(furnaceSlot >= 0, "native Spirit Severing fixture has space for the crafted furnace");
         completed.Player.inventory[furnaceSlot] = furnace;
-        Player player = ReloadEarnedCultivationFiles(check, completed,
-            continueBeyondTribulation ? "SpiritSevering" : "HoneySpiritSevering");
+        Player player = ReloadEarnedCultivationFiles(check, completed, "SpiritSevering");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         bool moonLord = NPC.downedMoonlord;
@@ -87,19 +85,10 @@ public partial class SummonAuditSystem
                 && advanced.Comprehension == expected.Comprehension && advanced.ClearedStages == expected.ClearedStages,
                 "native Inspector defeat permits exactly one moonbone to start the Tribulation realm trial");
             AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
-            Player restored = ReloadEarnedCultivationFiles(check, state,
-                continueBeyondTribulation ? "Tribulation" : "HoneyTribulation");
-            if (continueBeyondTribulation)
-                AuditEarnedTribulationReconnect(check, state, restored);
-            else
-            {
-                var restoredState = restored.GetModPlayer<XianXiaPlayer>();
-                var settled = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
-                check(restoredState.CaptureSnapshot() == settled && restoredState.maxSpiritualEnergy == state.maxSpiritualEnergy
-                    && settled.Comprehension == expected.Comprehension + 1 && !restoredState.CanRetryTribulation()
-                    && restored.inventory[moonboneSlot].type == moonbone && restored.inventory[moonboneSlot].stack == moonboneCount - 1,
-                    "native hive-world Tribulation archive preserves the completed trial and exact remaining moonbone");
-            }
+            Player restored = ReloadEarnedCultivationFiles(check, state, "Tribulation");
+            check(restored.inventory[moonboneSlot].type == moonbone && restored.inventory[moonboneSlot].stack == moonboneCount - 1,
+                "native Tribulation archive preserves the exact remaining moonbone");
+            AuditEarnedTribulationReconnect(check, state, restored);
         }
         finally
         {
