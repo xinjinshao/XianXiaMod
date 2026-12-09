@@ -922,6 +922,43 @@ public partial class SummonAuditSystem
             && Count(core) == 0 && Count(stone) == stones - FoundationPill.CoreRecipeStoneCost
             && Count(root) == 0 && Count(slag) == 0,
             "native Foundation Pill consumes the actual honey-funded wyrm core and the reduced stone cost");
+        int pillSlot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
+        check(pillSlot >= 0, "native honey-funded character has inventory space for the crafted pill");
+        Main.mouseLeft = Main.mouseLeftRelease = true;
+        ItemSlot.LeftClick(angler.inventory, ItemSlot.Context.InventoryItem, pillSlot);
+        check(Main.mouseItem.IsAir && angler.inventory[pillSlot].type == pill && Count(pill) == 1,
+            "native honey-funded Foundation Pill transfers directly from crafting into inventory");
+
+        var state = angler.GetModPlayer<XianXiaPlayer>();
+        Item replay = angler.inventory[pillSlot].Clone();
+        void UsePill()
+        {
+            angler.selectedItem = pillSlot;
+            angler.itemAnimation = angler.itemTime = 0;
+            angler.controlUseItem = angler.releaseUseItem = true;
+            angler.ItemCheck();
+            angler.controlUseItem = false;
+        }
+
+        var initial = state.CaptureSnapshot();
+        UsePill();
+        check(state.CaptureSnapshot() == initial && Count(pill) == 1,
+            "native use of the earned Foundation Pill at a lower realm leaves the pill and progress intact");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        const string trial = "tribulation_cloud_avatar";
+        DownedBossSystem.DownedBosses.Remove(trial);
+        var beforeTrial = state.CaptureSnapshot();
+        UsePill();
+        check(state.CaptureSnapshot() == beforeTrial && Count(pill) == 1,
+            "native use of the earned Foundation Pill before defeating the cloud avatar leaves inventory and progress intact");
+
+        DownedBossSystem.DownedBosses.Add(trial);
+        UsePill();
+        check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0 && Count(pill) == 0,
+            "native use consumes the earned Foundation Pill and starts the Foundation tribulation");
+        var after = state.CaptureSnapshot();
+        check(!CombinedHooks.CanUseItem(angler, replay) && state.CaptureSnapshot() == after,
+            "native a second Foundation Pill cannot restart the active tribulation or repeat the breakthrough");
     }
 
     private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY,
