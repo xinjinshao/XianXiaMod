@@ -344,9 +344,9 @@ def main():
     parser.add_argument("--route-character", action="append", type=Path, default=[],
                         help="For route-world, load three equipped .plr/.tplr pairs, one per route")
     args = parser.parse_args()
-    if args.save_route_archives and not ((args.scope == "full" and args.vanilla_world)
+    if args.save_route_archives and not ((args.scope == "full" and (args.vanilla_world or args.world))
                                          or (args.scope == "class-paths" and args.world)):
-        parser.error("--save-route-archives requires full with --vanilla-world or class-paths with a modded special world")
+        parser.error("--save-route-archives requires full with an existing world or class-paths with a modded special world")
     if args.save_town_archives and (args.scope != "full" or not args.vanilla_world):
         parser.error("--save-town-archives requires --scope full and --vanilla-world")
     if args.save_tide_archive and (args.scope != "full" or not args.vanilla_world):

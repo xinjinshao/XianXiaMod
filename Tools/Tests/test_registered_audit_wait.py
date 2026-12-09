@@ -689,6 +689,45 @@ class AuditWaitTests(unittest.TestCase):
                 runner.main()
             popen.assert_called_once()
 
+    def test_route_archives_accept_a_modded_world_without_touching_its_pair(self):
+        engine = self.root / "engine"
+        engine.mkdir()
+        world = self.root / "source.wld"
+        companion = world.with_suffix(".twld")
+        world.write_bytes(b"world")
+        companion.write_bytes(b"mod world")
+        package = self.root / "mod.tmod"
+        package.write_bytes(b"package")
+        args = ["verify", "--dotnet", sys.executable, "--tml", str(engine), "--package", str(package),
+                "--world", str(world), "--save-route-archives"]
+
+        def launch(command, **kwargs):
+            self.assertEqual(kwargs["env"]["XIANXIA_AUDIT_ROUTE_ARCHIVES"], "1")
+            save = Path(command[command.index("-tmlsavedirectory") + 1])
+            copy = save / "Worlds" / "SummonProbe.wld"
+            self.assertEqual(copy.read_bytes(), b"world")
+            self.assertEqual(copy.with_suffix(".twld").read_bytes(), b"mod world")
+            archives = save / "XianXia" / "RouteWorlds"
+            archives.mkdir(parents=True)
+            for route in runner.ENDGAME_ROUTES:
+                for suffix in (".wld", ".twld"):
+                    (archives / (route + suffix)).write_bytes(b"archive")
+            (archives.parent / "summon-audit.json").write_text(
+                json.dumps({**self.valid, "language": "en-US"}), encoding="utf-8"
+            )
+            return Mock(poll=lambda: 0)
+
+        with (
+            patch.object(sys, "argv", args),
+            patch.object(runner, "__file__", str(self.root / "Tools" / "verify.py")),
+            patch.object(runner.subprocess, "Popen", side_effect=launch) as popen,
+            patch("builtins.print"),
+        ):
+            runner.main()
+            popen.assert_called_once()
+        self.assertEqual(world.read_bytes(), b"world")
+        self.assertEqual(companion.read_bytes(), b"mod world")
+
     def test_extra_mod_validation(self):
         package = self.root / "optional.tmod"; package.write_bytes(b"optional")
         self.assertEqual(runner.extra_mods(["CalamityMod=" + str(package)]), {"CalamityMod": package.resolve()})

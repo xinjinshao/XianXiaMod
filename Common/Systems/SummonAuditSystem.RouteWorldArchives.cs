@@ -29,6 +29,9 @@ public partial class SummonAuditSystem
         if (File.Exists(path)) return;
 
         WorldFileData original = Main.ActiveWorldFileData;
+        int fixtureDifficulty = Main.GameMode;
+        // NPC drop fixtures change Main.GameMode and update the active world metadata in memory.
+        int savedDifficulty = WorldFile.GetAllMetadata(original.Path, original.IsCloudSave).GameMode;
         var archive = new WorldFileData(path, false)
         {
             Metadata = FileMetadata.FromCurrentSettings(FileType.World),
@@ -36,18 +39,20 @@ public partial class SummonAuditSystem
             UniqueId = original.UniqueId,
             CreationTime = original.CreationTime,
             WorldGeneratorVersion = original.WorldGeneratorVersion,
-            GameMode = Main.GameMode,
+            GameMode = savedDifficulty,
         };
         archive.SetWorldSize(Main.maxTilesX, Main.maxTilesY);
         archive.SetSeed(original.SeedText);
         try
         {
+            Main.GameMode = archive.GameMode;
             Main.ActiveWorldFileData = archive;
             WorldFile.SaveWorld(false);
         }
         finally
         {
             Main.ActiveWorldFileData = original;
+            Main.GameMode = fixtureDifficulty;
         }
         check(new FileInfo(path).Length > 0 && new FileInfo(Path.ChangeExtension(path, ".twld")).Length > 0,
             $"native {name} writes both world archive files");
@@ -60,6 +65,8 @@ public partial class SummonAuditSystem
             && Enum.IsDefined(expected) && expected != DownedBossSystem.EndgameRoute.None,
             "expected saved endgame route is valid");
         check(DownedBossSystem.ChosenRoute == expected, $"native world file reload restores {expected}");
+        check(Main.ActiveWorldFileData != null,
+            $"native route archive loaded seed {Main.ActiveWorldFileData?.SeedText}; hive={Main.notTheBeesWorld}");
         check(DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"), "native world file reload retains the Core defeat");
         Point altar = AuditReloadedRouteAltar(check);
         AuditReloadedRouteRefusal(check, expected, altar);
