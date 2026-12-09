@@ -305,6 +305,7 @@ public class WorldAuditCommand : ModCommand
             WorldDifficulty = Main.GameMode, WorldSeed = Main.ActiveWorldFileData?.SeedText,
             DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld, NotTheBeesWorld = Main.notTheBeesWorld,
             RemixWorld = Main.remixWorld,
+            DontStarveWorld = Main.dontStarveWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 
