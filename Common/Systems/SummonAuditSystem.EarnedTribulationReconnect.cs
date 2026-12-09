@@ -17,6 +17,7 @@ using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Tiles.Stations;
 using XianXia.Content.NPCs.Enemies;
@@ -130,7 +131,7 @@ public partial class SummonAuditSystem
                 check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native reloaded Tribulation realm character accepts the dust drop");
             check(immortalStones.Sum(item => item.stack) is >= 8 and <= 16 && coreStones.Sum(item => item.stack) is >= 8 and <= 16,
-                "native Moonbone Immortal and first Core each drop their classic spirit stone reward");
+                "native Moonbone Immortal and first Core each yield their spirit stone reward");
             foreach (Item drop in immortalStones.Concat(coreStones))
                 check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native reloaded character picks up the actual boss spirit stones for the rematch");
@@ -196,9 +197,28 @@ public partial class SummonAuditSystem
                 $"native nighttime Moonbone Abyss consumes one summon and spawns {bossId}");
             NPC boss = bosses.Single();
             boss.life = 1;
-            player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
-            check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
-                $"native defeat sets the real {bossId} progression flag");
+            bool bagDifficulty = Main.expertMode;
+            var previousContext = (Main.netMode, Main.myPlayer);
+            var itemsBeforeDefeat = Main.item.Where(item => item.active).ToHashSet();
+            try
+            {
+                if (bagDifficulty)
+                {
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = player.whoAmI;
+                }
+                player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+                check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                    $"native defeat sets the real {bossId} progression flag");
+                if (bagDifficulty)
+                {
+                    var (bag, material) = bossId == immortal
+                        ? (ModContent.ItemType<MoonboneImmortalBag>(), ModContent.ItemType<Moonbone>())
+                        : (ModContent.ItemType<OldHeavenDaoCoreBag>(), ModContent.ItemType<DaoSeveringDust>());
+                    AuditOpenEarnedBossBag(check, player, itemsBeforeDefeat, bag, material);
+                }
+            }
+            finally { (Main.netMode, Main.myPlayer) = previousContext; }
         }
     }
 
