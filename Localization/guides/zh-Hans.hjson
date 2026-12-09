@@ -50,6 +50,8 @@ Mods: {
 					TrialTokenSources: "缺少{0}时，可向{1}购买。备好空房，有玩家达到{2}或持有{0}时，{1}便可入住。击败世纪之花后，万宗遗址的{3}和{4}也会掉落{0}。"
 					PillMaterials: "制作一枚{0}的背包材料：{1}。"
 					PillAlternativeMaterials: "灵核替代配方的背包材料：{0}。"
+					FoundationReadyWithCore: "当前可用的是灵核替代配方，制作会消耗{0}。"
+					FoundationReadyKeepCore: "两套筑基丹配方均可制作。选择消耗 {0} 枚{1}的配方可保留{2}。"
 					CarriedBreakthroughItem: "背包中已有{0}。满足突破条件后即可使用。"
 					PlaceCarriedAlchemyStation: "背包中已有{0}。放置后站在附近即可炼丹。"
 					NearbyAlchemyStation: "你已靠近{0}。备齐材料后，打开制作栏炼丹。"

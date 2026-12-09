@@ -172,15 +172,21 @@ public class SectLedger : ModItem
             : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
         bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
         string stationHint = "NearbyAlchemyStation";
+        Recipe[] readyRecipes = System.Array.Empty<Recipe>();
         if (local && player.adjTile[stationTile])
         {
             if (!Main.mouseItem.IsAir)
                 stationHint = "ClearCursorAtAlchemyStation";
-            else if (Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == pill
-                && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
-                && recipe.Conditions.All(condition => condition.IsMet())
-                && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack)))
-                stationHint = "ReadyToCraftAtStation";
+            else
+            {
+                readyRecipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
+                    && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
+                    && recipe.Conditions.All(condition => condition.IsMet())
+                    && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack))
+                    .ToArray();
+                if (readyRecipes.Length > 0)
+                    stationHint = "ReadyToCraftAtStation";
+            }
         }
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
@@ -206,6 +212,15 @@ public class SectLedger : ModItem
         string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
             Ingredient(slag, FoundationPill.FurnaceSlagCost));
         int core = ModContent.ItemType<LowGradeSpiritCore>();
+        string readyChoice = "";
+        if (readyRecipes.Any(recipe => recipe.HasIngredient(core)))
+        {
+            var regular = readyRecipes.FirstOrDefault(recipe => !recipe.HasIngredient(core) && recipe.HasIngredient(stone));
+            readyChoice = regular == null
+                ? "\n" + Guidance("FoundationReadyWithCore").Format(Lang.GetItemNameValue(core))
+                : "\n" + Guidance("FoundationReadyKeepCore").Format(
+                    regular.requiredItem.First(item => item.type == stone).stack, Lang.GetItemNameValue(stone), Lang.GetItemNameValue(core));
+        }
         string coreSource = "";
         if (CarriedCount(player, core, 1) == 0
             && CarriedCount(player, stone, FoundationPill.SpiritStoneCost) < FoundationPill.SpiritStoneCost
@@ -213,7 +228,7 @@ public class SectLedger : ModItem
             coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
             + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
-                + ", " + Ingredient(core, 1)) + coreSource
+                + ", " + Ingredient(core, 1)) + readyChoice + coreSource
             + CarriedCrateSource(root, FoundationPill.GreenwoodRootCost) + CarriedCrateSource(slag, FoundationPill.FurnaceSlagCost);
     }
 

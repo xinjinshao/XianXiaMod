@@ -995,6 +995,22 @@ public partial class SummonAuditSystem
                 actor.inventory[11].stack = stoneCost;
                 if (useCore)
                 {
+                    string useCoreHint = ledger.GetLocalization("Guidance.FoundationReadyWithCore").Format(Lang.GetItemNameValue(coreType));
+                    string keepCoreHint = ledger.GetLocalization("Guidance.FoundationReadyKeepCore").Format(
+                        FoundationPill.SpiritStoneCost, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()), Lang.GetItemNameValue(coreType));
+                    check(SectLedger.GetPreparation(actor).Contains(useCoreHint)
+                        && !SectLedger.GetPreparation(actor).Contains(keepCoreHint),
+                        "native Foundation guide identifies the core-spending recipe when it alone is available");
+                    actor.inventory[11].stack = FoundationPill.SpiritStoneCost;
+                    check(RecipeIsListed() && Main.availableRecipe.Take(Main.numAvailableRecipes).Count(index => Main.recipe[index].createItem.type == pill) == 2
+                        && SectLedger.GetPreparation(actor).Contains(keepCoreHint)
+                        && !SectLedger.GetPreparation(actor).Contains(useCoreHint) && actor.inventory[13].stack == 1,
+                        "native Foundation guide shows how to keep the core when both recipes are available");
+                    Main.mouseItem = new Item(ItemID.StoneBlock);
+                    check(!SectLedger.GetPreparation(actor).Contains(keepCoreHint) && !SectLedger.GetPreparation(actor).Contains(useCoreHint),
+                        "native occupied cursor suppresses both Foundation recipe choice hints");
+                    Main.mouseItem = new Item();
+                    actor.inventory[11].stack = stoneCost;
                     actor.inventory[13].TurnToAir();
                     check(!RecipeIsListed() && !SectLedger.GetPreparation(actor).Contains(ready),
                         "native alternative stone count without a Spirit Core does not qualify for readiness");
