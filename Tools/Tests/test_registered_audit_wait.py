@@ -67,14 +67,18 @@ class AuditWaitTests(unittest.TestCase):
                 self.assertEqual(wait.call_args.kwargs["world_report"], world_report)
 
     def test_special_world_requires_the_requested_engine_flag(self):
-        self.assertTrue({"DontStarveWorld", "NoTrapsWorld", "TenthAnniversaryWorld"}.issubset(runner.SPECIAL_WORLD_FLAGS))
-        runner.validate_special_world({}, None)
+        required = ("ZenithWorld", "RemixWorld", "NotTheBeesWorld")
+        self.assertTrue(set(required).issubset(runner.SPECIAL_WORLD_FLAGS))
+        runner.validate_special_world({}, ())
+        runner.validate_special_world(dict.fromkeys(required, True), required)
+        with self.assertRaisesRegex(ValueError, "NotTheBeesWorld"):
+            runner.validate_special_world({"ZenithWorld": True, "RemixWorld": True}, required)
         for expected in runner.SPECIAL_WORLD_FLAGS:
             other = "DrunkWorld" if expected != "DrunkWorld" else "GoodWorld"
-            runner.validate_special_world({expected: True, other: False}, expected)
+            runner.validate_special_world({expected: True, other: False}, (expected,))
             for report in ({other: True}, {expected: False}, {expected: 1}, {expected: "true"}):
                 with self.subTest(expected=expected, report=report), self.assertRaisesRegex(ValueError, expected):
-                    runner.validate_special_world(report, expected)
+                    runner.validate_special_world(report, (expected,))
 
     def test_generated_landmarks_require_active_biomes(self):
         import verify_saved_world_audit as world

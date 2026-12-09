@@ -1,5 +1,11 @@
 # 当前项目剩余待办清单
 
+## 第 1683 轮｜复合种子同时校验多项世界标志
+
+- R06、R33 世界报告新增 `ZenithWorld`。隔离验证可重复传入 `--require-special-world`，在生成和重载中分别要求列出的每项引擎标志都为真。测试覆盖三标志全部满足和只缺末项的拒绝路径，并继续覆盖单项和旧报告重载。改动限于审计和测试。[Terraria 的 Zenith 种子](https://terraria.wiki.gg/wiki/Zenith_%28seed%29)
+- 本机 tModLoader 生成 `get fixed boi` 小型大师世界，生成报告的八项特殊规则全部为真。全量审计中将难度临时设为普通的蠕虫头部掉落实验未得到预期的材料数量，失败发生在开始重载前（`summons-fe68e85c52fd40f194f2d95ee9cfd010`）。
+- 用四职业专项复跑同一种子通过 1,914 项（`summons-b6c1d258a6004f2588119877209cd490`）。重载后八项特殊标志全部保留为真，存档难度、物件帧、十类结构与七个金箱共 42 枚下品灵石一致。编译、打包、隔离专服加载及 41 步源码检查通过。未执行图形客户端或真实联机，蠕虫掉落实验仍待核对。
+
 ## 第 1682 轮｜无陷阱与十周年种子的生成和重载
 
 - R06、R33 世界审计新增 `NoTrapsWorld` 和 `TenthAnniversaryWorld` 标志，各自在指定种子生成及重启时必须启用。回归验证错误类型、缺失、关闭及存档前后不一致的拒绝路径。改动限于审计和测试。[No Traps](https://terraria.wiki.gg/wiki/No_Traps) · [Celebration Mk 10](https://terraria.wiki.gg/wiki/Celebration_Mk_10)

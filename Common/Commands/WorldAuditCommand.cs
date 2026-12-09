@@ -307,6 +307,7 @@ public class WorldAuditCommand : ModCommand
             RemixWorld = Main.remixWorld,
             DontStarveWorld = Main.dontStarveWorld,
             NoTrapsWorld = Main.noTrapsWorld, TenthAnniversaryWorld = Main.tenthAnniversaryWorld,
+            ZenithWorld = Main.zenithWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

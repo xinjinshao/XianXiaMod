@@ -159,13 +159,15 @@ def generation_settings(size, seed, difficulty=0):
     return [f"autocreate={size}", f"seed={seed}", "worldname=SummonProbe", f"difficulty={difficulty}"]
 
 
-def validate_special_world(report, flag):
-    if flag and report.get(flag) is not True:
-        raise ValueError(f"Required special world flag is not active: {flag}")
+def validate_special_world(report, flags):
+    for flag in flags:
+        if report.get(flag) is not True:
+            raise ValueError(f"Required special world flag is not active: {flag}")
 
 
 SPECIAL_WORLD_FLAGS = (
     "DrunkWorld", "GoodWorld", "NotTheBeesWorld", "RemixWorld", "DontStarveWorld", "NoTrapsWorld", "TenthAnniversaryWorld",
+    "ZenithWorld",
 )
 
 
@@ -325,8 +327,8 @@ def main():
     parser.add_argument("--disable-soft-hooks", action="store_true",
                         help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
-    parser.add_argument("--require-special-world", choices=SPECIAL_WORLD_FLAGS,
-                        help="Require this engine world flag during generation and reload")
+    parser.add_argument("--require-special-world", action="append", default=[], choices=SPECIAL_WORLD_FLAGS,
+                        help="Require an engine world flag during generation and reload; repeat to require several flags")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
