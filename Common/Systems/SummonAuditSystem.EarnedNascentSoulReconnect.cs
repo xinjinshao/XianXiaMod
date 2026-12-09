@@ -18,10 +18,12 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditEarnedNascentSoulReconnect(Action<bool, string> check, XianXiaPlayer completed)
+    private static void AuditEarnedNascentSoulReconnect(Action<bool, string> check, XianXiaPlayer completed,
+        bool continueBeyondSpiritSevering)
     {
         const string guardian = "heaven_tablet_guardian";
-        Player player = ReloadEarnedCultivationFiles(check, completed, "NascentSoul");
+        Player player = ReloadEarnedCultivationFiles(check, completed,
+            continueBeyondSpiritSevering ? "NascentSoul" : "HoneyNascentSoul");
         var state = player.GetModPlayer<XianXiaPlayer>();
         var expected = completed.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         check(state.CaptureSnapshot() == expected && state.maxSpiritualEnergy == completed.maxSpiritualEnergy
@@ -103,7 +105,18 @@ public partial class SummonAuditSystem
                 && advanced.ClearedStages == expected.ClearedStages && advanced.Comprehension == expected.Comprehension,
                 "native Guardian fragment starts the Heaven Tablet trial and preserves all earlier completion rewards");
             AuditEarnedFieldTrial(check, state, CultivationStage.SpiritSevering);
-            AuditEarnedSpiritSeveringReconnect(check, state);
+            if (continueBeyondSpiritSevering)
+                AuditEarnedSpiritSeveringReconnect(check, state);
+            else
+            {
+                Player restored = ReloadEarnedCultivationFiles(check, state, "HoneySpiritSevering");
+                var restoredState = restored.GetModPlayer<XianXiaPlayer>();
+                var settled = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+                check(restoredState.CaptureSnapshot() == settled && restoredState.maxSpiritualEnergy == state.maxSpiritualEnergy
+                    && settled.Comprehension == expected.Comprehension + 1 && !restoredState.CanRetryTribulation()
+                    && restored.inventory.Take(58).Where(item => item.type == fragment).Sum(item => item.stack) == unspent + count - 1,
+                    "native honey-funded Spirit Severing archive retains the new completion and the exact unspent fragments");
+            }
         }
         finally
         {
