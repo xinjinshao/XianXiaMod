@@ -839,11 +839,20 @@ public partial class SummonAuditSystem
         state.cultivationStage = CultivationStage.QiCondensation;
         int coreType = ModContent.ItemType<LowGradeSpiritCore>();
         int bagType = ModContent.ItemType<SpiritVeinWyrmBag>();
-        int originDifficulty = Main.GameMode;
+        var originalSourceWorld = (Main.GameMode, Main.getGoodWorld);
         var beforeSources = state.CaptureSnapshot();
         try
         {
             Main.GameMode = GameModeID.Normal;
+            if (originalSourceWorld.getGoodWorld)
+            {
+                string effectiveExpertSource = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialBag",
+                    Lang.GetItemNameValue(coreType), Lang.GetItemNameValue(bagType),
+                    Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()));
+                check(Main.expertMode && SectLedger.GetPreparation(actor).Contains(effectiveExpertSource),
+                    "native Foundation preparation points to a wyrm bag on effective Expert special seeds with Classic selected");
+            }
+            Main.getGoodWorld = false;
             string direct = ClassPathManual.BossMaterialGuidance(actor, coreType);
             check(direct != null && SectLedger.GetPreparation(actor).Contains(direct),
                 "native Foundation preparation points to a direct core drop in Classic");
@@ -865,7 +874,7 @@ public partial class SummonAuditSystem
             check(!SectLedger.GetPreparation(actor).Contains(bagSource),
                 "native Foundation preparation omits the core source when the player already has a core");
         }
-        finally { Main.GameMode = originDifficulty; }
+        finally { (Main.GameMode, Main.getGoodWorld) = originalSourceWorld; }
         actor.inventory[3] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
         var before = state.CaptureSnapshot();
         string foundation = SectLedger.GetPreparation(actor);
