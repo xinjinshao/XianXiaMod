@@ -977,8 +977,11 @@ public partial class SummonAuditSystem
             && !reloadedState.CanRetryTribulation() && reloadedState.maxSpiritualEnergy == state.maxSpiritualEnergy,
             "native honey-funded Foundation character reloads with its completed trial and capacity");
         int jade = ModContent.ItemType<SummonThunderCallingJade>();
-        check(reloaded.inventory.All(item => item.IsAir || (item.type != pill && item.type != core && item.type != jade)),
-            "native honey-funded Foundation save does not restore the consumed pill, spirit core or summon");
+        int incense = ModContent.ItemType<SpiritVeinIncense>();
+        check(reloaded.inventory.All(item => item.IsAir || (item.type != pill && item.type != core && item.type != incense)),
+            "native honey-funded Foundation save does not restore the consumed pill, spirit core or incense");
+        check(Count(jade) == 1 && reloaded.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1,
+            "native honey-funded Foundation save preserves exactly the unspent cloud summon from the original stack");
     }
 
     private static void AuditHoneyFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
@@ -1012,7 +1015,7 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Add("garden_warden");
             int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
             check(slot >= 0, "native honey-funded angler can carry the trial summon");
-            var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>());
+            var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>(), 2);
             angler.inventory[slot] = jade;
             angler.selectedItem = slot;
             angler.itemAnimation = angler.itemTime = 0;
@@ -1021,8 +1024,15 @@ public partial class SummonAuditSystem
             angler.controlUseItem = false;
             int avatarType = ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>();
             NPC[] avatars = Main.npc.Where(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)).ToArray();
-            check(avatars.Length == 1 && angler.inventory[slot].type == ItemID.None,
-                "native honey-funded angler spends one summon and starts the actual cloud avatar trial");
+            check(avatars.Length == 1 && angler.inventory[slot].type == jade.type && angler.inventory[slot].stack == 1,
+                "native honey-funded angler spends only one of two summons to start the cloud avatar trial");
+            angler.itemAnimation = angler.itemTime = 0;
+            angler.controlUseItem = angler.releaseUseItem = true;
+            angler.ItemCheck();
+            angler.controlUseItem = false;
+            check(angler.inventory[slot].type == jade.type && angler.inventory[slot].stack == 1
+                && Main.npc.Count(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)) == 1,
+                "native second cloud summon is retained while the first avatar is active");
             NPC avatar = avatars.Single();
             angler.ApplyDamageToNPC(avatar, avatar.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
             check(!avatar.active && DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar")
