@@ -28,10 +28,8 @@ public partial class SummonAuditSystem
 {
     private static void AuditCompletedFoundationSave(Action<bool, string> check, XianXiaPlayer originalState)
     {
-        const string abyssalWomb = "abyssal_star_womb";
         int owner = originalState.Player.whoAmI;
         Player original = Main.player[owner];
-        bool originalHardmode = Main.hardMode, originallyDowned = DownedBossSystem.DownedBosses.Contains(abyssalWomb);
         var expected = originalState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         Player reloaded = ReloadFoundationPlayerFiles(check, originalState.Player);
         var state = reloaded.GetModPlayer<XianXiaPlayer>();
@@ -50,8 +48,32 @@ public partial class SummonAuditSystem
             && reloaded.inventory.Any(item => item.type == root && !item.IsAir)
             && reloaded.inventory.All(item => item.IsAir || !spent.Contains(item.type)),
             "native earned robe and roots survive Foundation reload without restoring consumed progression items");
+        AuditReloadedGoldenCore(check, reloaded, continueToNascentSoul: true);
+    }
+
+    private static void AuditReloadedGoldenCore(Action<bool, string> check, Player reloaded, bool continueToNascentSoul = false)
+    {
+        const string abyssalWomb = "abyssal_star_womb";
+        int owner = reloaded.whoAmI;
+        Player original = Main.player[owner];
+        var state = reloaded.GetModPlayer<XianXiaPlayer>();
+        bool originalHardmode = Main.hardMode;
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var worldData = new TagCompound();
+        world.SaveWorldData(worldData);
+        int mode = Main.netMode, local = Main.myPlayer;
+        int[] killCounts = (int[])NPC.killCount.Clone();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        RemoteClient previousClient = Netplay.Clients[owner];
         try
         {
+            if (previousClient?.Socket == null)
+                Netplay.Clients[owner] = new RemoteClient
+                {
+                    Id = owner, State = 10, IsActive = true, Socket = new AuditOutputSocket(true)
+                };
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
             Main.player[owner] = reloaded;
             check(state.TryInitializeNetwork(state.CaptureSnapshot()),
                 "native reconnect accepts the actual reloaded Foundation completion as its initial state");
@@ -96,14 +118,21 @@ public partial class SummonAuditSystem
             check(reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalCount - 1
                 && state.GetBreakthroughFailure(CultivationStage.NascentSoul) != "TribulationUnfinished",
                 "native Golden Core survival clears its trial gate without spending another crystal");
-            AuditGoldenCoreReconnect(check, state);
+            if (continueToNascentSoul)
+                AuditGoldenCoreReconnect(check, state);
         }
         finally
         {
             Main.player[owner] = original;
+            Netplay.Clients[owner] = previousClient;
             Main.hardMode = originalHardmode;
-            if (originallyDowned) DownedBossSystem.DownedBosses.Add(abyssalWomb);
-            else DownedBossSystem.DownedBosses.Remove(abyssalWomb);
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            killCounts.CopyTo(NPC.killCount, 0);
+            world.LoadWorldData(worldData);
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item))
+                    item.TurnToAir();
         }
     }
 

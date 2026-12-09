@@ -142,14 +142,16 @@ public partial class SummonAuditSystem
 
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
-            actor.inventory[Array.FindIndex(actor.inventory, item => item.IsAir)] = new Item(stone, 25);
+            int stoneBudget = Math.Max(25, Amount(stone));
+            if (Amount(stone) < stoneBudget)
+                actor.inventory[Array.FindIndex(actor.inventory, item => item.IsAir)] = new Item(stone, stoneBudget - Amount(stone));
             actor.adjTile[TileID.WorkBenches] = true;
             CraftToInventory(membrane);
-            check(Amount(crystal) == collected - 4 && Amount(stone) == 22 && Amount(membrane) == 1,
+            check(Amount(crystal) == collected - 4 && Amount(stone) == stoneBudget - 3 && Amount(membrane) == 1,
                 "native membrane crafting consumes four pre-boss crystals and three stones");
             actor.adjTile[TileID.DemonAltar] = true;
             int summonSlot = CraftToInventory(summon);
-            check(Amount(membrane) == 0 && Amount(stone) == 0,
+            check(Amount(membrane) == 0 && Amount(stone) == stoneBudget - 25,
                 "native altar crafting consumes the actual membrane and twenty-two stones");
             return summonSlot;
         }

@@ -982,6 +982,14 @@ public partial class SummonAuditSystem
             "native honey-funded Foundation save does not restore the consumed pill, spirit core or incense");
         check(Count(jade) == 1 && reloaded.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1,
             "native honey-funded Foundation save preserves exactly the unspent cloud summon from the original stack");
+        reloaded.whoAmI = angler.whoAmI;
+        reloaded.active = true;
+        reloaded.Center = angler.Center;
+        AuditReloadedGoldenCore(check, reloaded);
+        check(reloadedState.cultivationStage == CultivationStage.GoldenCore
+            && reloadedState.CaptureSnapshot().Comprehension == completed.Comprehension + 1
+            && !reloadedState.CanRetryTribulation(),
+            "native honey-funded character earns its second completed realm after reloading Foundation");
     }
 
     private static void AuditHoneyFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
