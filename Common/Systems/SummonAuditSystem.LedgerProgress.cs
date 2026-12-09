@@ -702,6 +702,15 @@ public partial class SummonAuditSystem
         check(empty.Contains(Materials(0, 0)) && empty.Contains(fishing) && construction.Length > 0
             && empty.EndsWith(construction, StringComparison.Ordinal) && !fishing.Contains("Mods.XianXia."),
             "native beginner ledger shows the localized fishing and artificial habitat routes when materials are missing");
+        string chestSource = MaterialDropSources.UndergroundChestStoneHint();
+        check(empty.Split('\n').Count(line => line == chestSource) == 1 && !chestSource.Contains("Mods.XianXia."),
+            "native beginner missing stones sees exactly one localized underground Gold Chest hint");
+        beginner.inventory[0] = new Item(stone, QiDrawingTalisman.SpiritStoneCost);
+        string onlyGelMissing = SectLedger.GetPreparation(beginner);
+        check(!onlyGelMissing.Contains(chestSource) && onlyGelMissing.Contains(fishing)
+            && beginner.inventory[0].stack == QiDrawingTalisman.SpiritStoneCost,
+            "native beginner who only needs gel retains fishing guidance without the chest hint");
+        beginner.inventory[0] = new Item();
         string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(
             Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
         string bait = ledger.GetLocalization("Guidance.TalismanFishingBait").Format(
@@ -735,7 +744,8 @@ public partial class SummonAuditSystem
         string crateReady = SectLedger.GetPreparation(beginner);
         check(crateReady.Contains(Materials(0, 0) + "\n" + open) && !open.Contains("Mods.XianXia.")
             && !crateReady.Contains(fishing) && !crateReady.Contains(pole) && !crateReady.Contains(bait)
-            && !crateReady.Contains(construction) && beginner.inventory[55] == carriedCrate && carriedCrate.stack == 1,
+            && !crateReady.Contains(construction) && !crateReady.Contains(chestSource)
+            && beginner.inventory[55] == carriedCrate && carriedCrate.stack == 1,
             "native ledger directs players with a carried crate to open it without consuming or acquiring another");
         beginner.inventory[0] = new Item(stone, 1);
         beginner.inventory[57] = new Item(stone, 1);

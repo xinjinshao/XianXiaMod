@@ -153,7 +153,9 @@ public class SectLedger : ModItem
                 : Guidance("TalismanFishingBait").Format(net, Lang.GetNPCNameValue(NPCID.Merchant), worm,
                     ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
         }
-        return materials + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
+        string chest = stones < QiDrawingTalisman.SpiritStoneCost
+            ? "\n" + MaterialDropSources.UndergroundChestStoneHint() : "";
+        return materials + chest + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,

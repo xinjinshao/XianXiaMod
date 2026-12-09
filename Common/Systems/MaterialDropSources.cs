@@ -52,13 +52,17 @@ public class MaterialDropSources : ModSystem
             yield return ("FishingStoneSource", Language.GetTextValue(prefix + "FishingStoneSource",
                 CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax,
                 crates.Count(crate => crate.CanRightClick()), crates.Count));
-        yield return ("UndergroundChestStoneSource", Language.GetTextValue(prefix + "UndergroundChestStoneSource",
-            SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax));
+        yield return ("UndergroundChestStoneSource", UndergroundChestStoneHint());
         var vendors = SpiritStoneVendors();
         if (vendors.Count > 0)
             yield return ("ShopStoneSource", Language.GetTextValue(prefix + "ShopStoneSource",
                 string.Join(", ", vendors.Select(Lang.GetNPCNameValue))));
     }
+
+    internal static string UndergroundChestStoneHint() => Language.GetTextValue(
+        "Mods.XianXia.MaterialSources.UndergroundChestStoneSource",
+        SpiritChestSuppliesSystem.StoneMin, SpiritChestSuppliesSystem.StoneMax);
+
     public IReadOnlyList<MaterialDropSource> ForItem(int type)
     {
         if (!built && Main.ItemDropsDB != null) {
