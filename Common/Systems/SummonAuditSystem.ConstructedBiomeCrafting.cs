@@ -379,7 +379,7 @@ public partial class SummonAuditSystem
         var previousStage = state.cultivationStage;
         int mode = Main.netMode;
         bool day = Main.dayTime;
-        int difficulty = Main.GameMode;
+        var previousLootWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld);
         var combatText = Main.combatText;
         int previousSplit = Main.stackSplit;
         var priorInput = (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
@@ -404,6 +404,8 @@ public partial class SummonAuditSystem
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
+            Main.getGoodWorld = false;
+            Main.zenithWorld = false;
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             for (int dx = -2; dx <= 2; dx++)
             {
@@ -530,13 +532,15 @@ public partial class SummonAuditSystem
             world.LoadWorldData(progression);
             state.cultivationStage = previousStage;
             Main.netMode = mode;
-            Main.GameMode = difficulty;
+            (Main.GameMode, Main.getGoodWorld, Main.zenithWorld) = previousLootWorld;
             Main.combatText = combatText;
             Main.dayTime = day;
             Main.stackSplit = previousSplit;
             actor.AdjTiles();
             (actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = priorInput;
         }
+        check((Main.GameMode, Main.getGoodWorld, Main.zenithWorld) == previousLootWorld,
+            "native constructed arena loot fixture restores the loaded world's difficulty and seed flags");
     }
 
     private static void AuditCollectIncenseGel(Action<bool, string> check, Player actor, int required, HashSet<Item> existingItems)
