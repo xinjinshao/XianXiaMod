@@ -952,13 +952,73 @@ public partial class SummonAuditSystem
         check(state.CaptureSnapshot() == beforeTrial && Count(pill) == 1,
             "native use of the earned Foundation Pill before defeating the cloud avatar leaves inventory and progress intact");
 
-        DownedBossSystem.DownedBosses.Add(trial);
+        AuditHoneyFishedCloudTrial(check, angler, x, y + 22);
         UsePill();
         check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0 && Count(pill) == 0,
             "native use consumes the earned Foundation Pill and starts the Foundation tribulation");
         var after = state.CaptureSnapshot();
         check(!CombinedHooks.CanUseItem(angler, replay) && state.CaptureSnapshot() == after,
             "native a second Foundation Pill cannot restart the active tribulation or repeat the breakthrough");
+    }
+
+    private static void AuditHoneyFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
+    {
+        const int width = 10;
+        var tiles = new AuditTileSnapshot[ThunderMarshCloudsBiome.RequiredTiles];
+        for (int index = 0; index < tiles.Length; index++)
+            tiles[index] = AuditTileSnapshot.Capture(Main.tile[x + index % width, y + index / width]);
+        int mode = Main.netMode;
+        Vector2 center = angler.Center;
+        var scan = angler.GetModPlayer<ServerBiomePlayer>();
+        var loader = LoaderManager.Get<BiomeLoader>();
+        var previousNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        try
+        {
+            int thunderTile = ModContent.TileType<ThunderConstructedTile>();
+            for (int index = 0; index < tiles.Length; index++)
+            {
+                Tile tile = Main.tile[x + index % width, y + index / width];
+                tile.ClearEverything();
+                tile.HasTile = true;
+                tile.TileType = (ushort)thunderTile;
+            }
+            angler.Center = new Vector2((x + width / 2) * 16, (y - 2) * 16);
+            Main.netMode = NetmodeID.Server;
+            scan.ResetScan();
+            loader.UpdateBiomes(angler);
+            Main.netMode = mode;
+            check(angler.InModBiome<ThunderMarshCloudsBiome>(), "native honey-funded angler enters a constructed thunder arena");
+
+            DownedBossSystem.DownedBosses.Add("garden_warden");
+            int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
+            check(slot >= 0, "native honey-funded angler can carry the trial summon");
+            var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>());
+            angler.inventory[slot] = jade;
+            angler.selectedItem = slot;
+            angler.itemAnimation = angler.itemTime = 0;
+            angler.controlUseItem = angler.releaseUseItem = true;
+            angler.ItemCheck();
+            angler.controlUseItem = false;
+            int avatarType = ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>();
+            NPC[] avatars = Main.npc.Where(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)).ToArray();
+            check(avatars.Length == 1 && angler.inventory[slot].IsAir,
+                "native honey-funded angler spends one summon and starts the actual cloud avatar trial");
+            NPC avatar = avatars.Single();
+            angler.ApplyDamageToNPC(avatar, avatar.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+            check(!avatar.active && DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar")
+                && angler.GetModPlayer<XianXiaPlayer>().CanAdvanceCultivation(CultivationStage.Foundation),
+                "native cloud avatar defeat writes the world record and unlocks the earned Foundation Pill");
+        }
+        finally
+        {
+            for (int index = 0; index < tiles.Length; index++)
+                tiles[index].Restore(Main.tile[x + index % width, y + index / width]);
+            angler.Center = center;
+            Main.netMode = NetmodeID.Server;
+            scan.ResetScan();
+            loader.UpdateBiomes(angler);
+            Main.netMode = mode;
+        }
     }
 
     private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY,
