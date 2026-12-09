@@ -68,27 +68,38 @@ public partial class SummonAuditSystem
         var mod = ModContent.GetInstance<global::XianXia.XianXia>();
         Player[] players = Main.player.Take(2).ToArray(); var clients = (RemoteClient[])Netplay.Clients.Clone();
         bool[] broadcast = NetMessage.buffer.Take(2).Select(b => b.broadcast).ToArray();
-        int mode = Main.netMode, local = Main.myPlayer, difficulty = Main.GameMode; var random = Main.rand;
+        int mode = Main.netMode, local = Main.myPlayer; var random = Main.rand;
+        var loadedWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld);
         var items = Main.item.Where(i => i.active).ToHashSet(); var npcs = Main.npc.Where(n => n.active).ToHashSet();
         try {
             Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers; Main.rand = new UnifiedRandom(1307);
             var outputs = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = i < 2 ? outputs[i] : new AuditOutputSocket(), State = i < 2 ? 10 : 0, IsActive = i < 2 };
             for (int i = 0; i < 2; i++) { Main.player[i] = new Player { whoAmI = i, active = true, statLife = 100 }; Main.player[i].Center = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8,400); NetMessage.buffer[i].broadcast = true; }
-            foreach (int gameMode in new[] { 0,1,2 }) {
+            var cases = new[] { (Mode: 0, UseLoadedSeed: false), (Mode: 1, UseLoadedSeed: false), (Mode: 2, UseLoadedSeed: false) }.AsEnumerable();
+            if (loadedWorld.getGoodWorld || loadedWorld.zenithWorld)
+                cases = cases.Append((loadedWorld.GameMode, true));
+            foreach (var (gameMode, useLoadedSeed) in cases) {
+                Main.getGoodWorld = useLoadedSeed && loadedWorld.getGoodWorld;
+                Main.zenithWorld = useLoadedSeed && loadedWorld.zenithWorld;
                 Main.GameMode = gameMode;
+                bool expert = Main.expertMode, master = Main.masterMode;
+                string rules = useLoadedSeed ? $"{gameMode}/loaded seed" : gameMode.ToString();
+                if (!useLoadedSeed)
+                    check(expert == (gameMode > 0) && master == (gameMode == 2),
+                        $"native standard bag fixture uses the effective difficulty for mode {gameMode}");
                 foreach (string name in bosses) {
                     int type = mod.Find<ModNPC>(name).Type, bag = mod.Find<ModItem>(name + "Bag").Type;
                     int slot = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("BagDistributionAudit"),Main.maxTilesX * 8,400,type);
                     if (slot >= Main.maxNPCs) throw new InvalidOperationException("Missing boss distribution fixture slot");
                     NPC npc = Main.npc[slot]; npc.playerInteraction[0] = npc.playerInteraction[1] = true;
                     foreach (var output in outputs) output.Sent.Clear();
-                    Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo { npc = npc, player = Main.player[0], rng = Main.rand, IsExpertMode = gameMode > 0, IsMasterMode = gameMode == 2 });
+                    Main.ItemDropSolver.TryDropping(new Terraria.GameContent.ItemDropRules.DropAttemptInfo { npc = npc, player = Main.player[0], rng = Main.rand, IsExpertMode = expert, IsMasterMode = master });
                     foreach (var output in outputs) {
                         var bagPackets = output.Sent.Where(p => p.Length >= 5 && p[2] == MessageID.InstancedItem && Main.item[BitConverter.ToInt16(p,3)].type == bag).ToArray();
-                        check(bagPackets.Length == (gameMode == 0 ? 0 : 1),"native registered boss loot gives each participating peer one instanced bag only in expert/master: " + name + "/" + gameMode);
+                        check(bagPackets.Length == (expert ? 1 : 0),"native registered boss loot gives each participating peer one instanced bag only in expert/master: " + name + "/" + rules);
                     }
-                    check(!Main.item.Any(i => i.active && !items.Contains(i) && i.type == bag),"native boss bags are not duplicated as shared active world loot: " + name + "/" + gameMode);
+                    check(!Main.item.Any(i => i.active && !items.Contains(i) && i.type == bag),"native boss bags are not duplicated as shared active world loot: " + name + "/" + rules);
                     string materialName = name switch {
                         "SpiritVeinWyrm" => "SpiritGel", "GardenWarden" or "GreenwoodMedicineKingEcho" => "GreenwoodRoot",
                         "BlackFurnaceIronGolem" => "FurnaceSlagIron", "TribulationCloudAvatar" or "ThunderMarshJiao" => "TribulationCloudDew",
@@ -97,17 +108,17 @@ public partial class SummonAuditSystem
                     };
                     int material = mod.Find<ModItem>(materialName).Type;
                     bool hasDirectMaterials = Main.item.Any(i => i.active && !items.Contains(i) && i.type == material);
-                    check(hasDirectMaterials == (gameMode == 0),"native normal core material drops directly and expert/master does not duplicate bag materials: " + name + "/" + gameMode);
+                    check(hasDirectMaterials == !expert,"native normal core material drops directly and expert/master does not duplicate bag materials: " + name + "/" + rules);
                     int monument = mod.Find<ModItem>(name + "Monument").Type;
                     int monuments = Main.item.Where(i => i.active && !items.Contains(i) && i.type == monument).Sum(i => i.stack);
-                    check(monuments == (gameMode == 2 ? 1 : 0),"native boss master monument drops once only in master mode: " + name + "/" + gameMode);
+                    check(monuments == (master ? 1 : 0),"native boss master monument drops once only in master mode: " + name + "/" + rules);
                     if (name == "OldHeavenDaoCore")
                     {
                         int tablet = mod.Find<ModItem>("SilentTabletDecoration").Type, route = mod.Find<ModItem>("RouteMaterial").Type;
                         int Count(int itemType) => Main.item.Where(item => item.active && !items.Contains(item) && item.type == itemType).Sum(item => item.stack);
-                        check(Count(tablet) == (gameMode == 0 ? 1 : 0) && Count(route) == (gameMode == 0 ? 1 : 0),
+                        check(Count(tablet) == (expert ? 0 : 1) && Count(route) == (expert ? 0 : 1),
                             "native core tablet and route material drop directly only in Classic");
-                        if (gameMode == 0)
+                        if (!expert)
                         {
                             foreach (Item item in Main.item.Where(i => i.active && !items.Contains(i))) item.active = false;
                             const string core = "old_heaven_dao_core";
@@ -133,9 +144,12 @@ public partial class SummonAuditSystem
             foreach (Item item in Main.item.Where(i => i.active && !items.Contains(i))) item.active = false;
             foreach (NPC npc in Main.npc.Where(n => n.active && !npcs.Contains(n))) npc.active = false;
             for (int i = 0; i < 2; i++) { Main.player[i] = players[i]; NetMessage.buffer[i].broadcast = broadcast[i]; }
-            clients.CopyTo(Netplay.Clients,0); Main.netMode = mode; Main.myPlayer = local; Main.GameMode = difficulty; Main.rand = random;
+            clients.CopyTo(Netplay.Clients,0); Main.netMode = mode; Main.myPlayer = local; Main.rand = random;
+            (Main.GameMode, Main.getGoodWorld, Main.zenithWorld) = loadedWorld;
         }
         check(Main.player.Take(2).SequenceEqual(players) && Main.item.Where(i => i.active).ToHashSet().SetEquals(items) && Main.npc.Where(n => n.active).ToHashSet().SetEquals(npcs),"native bag distribution restores player item NPC and networking context");
+        check((Main.GameMode, Main.getGoodWorld, Main.zenithWorld) == loadedWorld,
+            "native bag distribution restores the loaded world's difficulty and seed flags");
     }
 
 }
