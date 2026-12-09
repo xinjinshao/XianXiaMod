@@ -871,6 +871,34 @@ public partial class SummonAuditSystem
             && foundation.Contains(cauldronRecipe) && !carried.Contains(cauldronRecipe)
             && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
             "native preparation prioritizes a carried pill without consuming it or updating progression");
+
+        int root = ModContent.ItemType<GreenwoodRoot>(), slag = ModContent.ItemType<FurnaceSlagIron>();
+        int rootCrate = ModContent.ItemType<GreenwoodFishingCrate>(), slagCrate = ModContent.ItemType<FurnaceFishingCrate>();
+        string RootHint() => ledger.GetLocalization("Guidance.SummonMaterialCarriedCrate")
+            .Format(Lang.GetItemNameValue(root), Lang.GetItemNameValue(rootCrate));
+        string slagHint = ledger.GetLocalization("Guidance.SummonMaterialCarriedCrate")
+            .Format(Lang.GetItemNameValue(slag), Lang.GetItemNameValue(slagCrate));
+        actor.inventory[4] = new Item();
+        actor.inventory[5] = new Item(rootCrate);
+        actor.inventory[6] = new Item(slagCrate);
+        state.cultivationStage = CultivationStage.QiAwakening;
+        string condensationCrates = SectLedger.GetPreparation(actor);
+        check(condensationCrates.Contains(RootHint()) && !condensationCrates.Contains(slagHint),
+            "native condensation guidance nominates only the carried crate for its missing root");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        var beforeCrates = state.CaptureSnapshot();
+        string foundationCrates = SectLedger.GetPreparation(actor);
+        check(foundationCrates.Contains(RootHint()) && foundationCrates.Contains(slagHint)
+            && actor.inventory[5].stack == 1 && actor.inventory[6].stack == 1 && state.CaptureSnapshot() == beforeCrates,
+            "native Foundation guidance names both carried ingredient crates without consuming either");
+        actor.inventory[2].stack = FoundationPill.GreenwoodRootCost;
+        string oneMissing = SectLedger.GetPreparation(actor);
+        check(!oneMissing.Contains(RootHint()) && oneMissing.Contains(slagHint),
+            "native Foundation guidance omits the carried root crate when only slag is missing");
+        actor.inventory[7] = new Item(slag, FoundationPill.FurnaceSlagCost);
+        string funded = SectLedger.GetPreparation(actor);
+        check(!funded.Contains(RootHint()) && !funded.Contains(slagHint),
+            "native Foundation guidance omits carried crate prompts when both common ingredients are funded");
     }
 
     private static void AuditPlacedAlchemyStationGuidance(Action<bool, string> check, SectLedger ledger)
