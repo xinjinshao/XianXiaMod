@@ -542,6 +542,15 @@ public partial class SummonAuditSystem
             check(SectLedger.RouteReadiness(player) == "\n" + ready
                 && SectLedger.RouteGuidance(unchosen, player).Split('\n', StringSplitOptions.RemoveEmptyEntries).Length == 1,
                 "native crafted altar placement clears construction guidance and enables the route material hint");
+            if (slot >= 10)
+            {
+                const int hotbar = 0;
+                (player.inventory[hotbar], player.inventory[slot]) = (player.inventory[slot], player.inventory[hotbar]);
+                slot = hotbar;
+                string readyWithHotbar = ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material));
+                check(SectLedger.RouteReadiness(player) == "\n" + readyWithHotbar,
+                    "native moving the earned route material into the hotbar enables the commit hint");
+            }
 
             Main.netMode = mode;
             Main.myPlayer = local;

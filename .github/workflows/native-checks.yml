@@ -132,6 +132,12 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Drunk world generation or reload failed' }
           python Tools/verify_registered_summons.py @audit --seed 'for the worthy' --require-special-world GoodWorld
           if ($LASTEXITCODE -ne 0) { throw 'For the Worthy world generation or reload failed' }
+      - name: Verify expert hive endgame world and accessory reloads
+        if: matrix.world-size == 1 && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+        shell: pwsh
+        run: |
+          $package = Get-Item -Path '.tml-test/run-*/save/Mods/XianXia.tmod'
+          Tools/verify_honey_routes.ps1 -TModLoaderDir $env:TML_ROOT -DotNetPath (Get-Command dotnet).Source -PackagePath $package.FullName
       - name: Verify Moonbone terraces and furnace paths in expert world
         if: matrix.world-size == 2 && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
         shell: pwsh

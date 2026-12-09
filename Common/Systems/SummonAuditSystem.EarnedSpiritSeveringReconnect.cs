@@ -46,7 +46,7 @@ public partial class SummonAuditSystem
             check(state.TryInitializeNetwork(expected), "native earned Spirit Severing reconnect initializes authority");
             int moonbone = ModContent.ItemType<Moonbone>();
             DownedBossSystem.DownedBosses.Remove(inspector);
-            int moonboneSlot = AuditPreInspectorMoonbone(check, player, moonbone);
+            int moonboneSlot = AuditPreInspectorMoonbone(check, player, moonbone, summonSlot);
             int moonboneCount = player.inventory[moonboneSlot].stack;
             player.selectedItem = moonboneSlot;
             NPC.downedMoonlord = false;
@@ -173,7 +173,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int AuditPreInspectorMoonbone(Action<bool, string> check, Player player, int moonbone)
+    private static int AuditPreInspectorMoonbone(Action<bool, string> check, Player player, int moonbone, int summonSlot = -1)
     {
         const int width = 20, height = 10;
         int x = Main.spawnTileX - 24, y = Main.spawnTileY + 4;
@@ -234,9 +234,15 @@ public partial class SummonAuditSystem
                 Main.netMode = mode;
                 Main.myPlayer = local;
             }
-            int hotbar = Array.FindIndex(player.inventory, 0, 10, item => item.type == moonbone && item.stack >= required);
-            check(collected >= required && hotbar >= 0 && player.inventory[hotbar].stack == collected,
-                $"native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar (collected={collected}, hotbar={hotbar}, inventory={player.inventory.Where(item => item.type == moonbone).Sum(item => item.stack)})");
+            int carriedSlot = Array.FindIndex(player.inventory, 0, 58, item => item.type == moonbone && item.stack >= required);
+            check(collected >= required && carriedSlot >= 0 && player.inventory[carriedSlot].stack == collected,
+                $"native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar (collected={collected}, slot={carriedSlot})");
+            if (carriedSlot < 10)
+                return carriedSlot;
+            int hotbar = summonSlot == 0 ? 1 : 0;
+            (player.inventory[hotbar], player.inventory[carriedSlot]) = (player.inventory[carriedSlot], player.inventory[hotbar]);
+            check(player.inventory[hotbar].type == moonbone && player.inventory[hotbar].stack == collected,
+                "native earned moonbone moves from a full hotbar's backpack to a selectable slot");
             return hotbar;
         }
         finally
