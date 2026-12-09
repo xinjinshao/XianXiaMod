@@ -767,6 +767,12 @@ public partial class SummonAuditSystem
         bool Funded() => Count(stone) >= stoneCost && Count(gel) >= gelCost;
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        var progression = ModContent.GetInstance<DownedBossSystem>();
+        var savedProgress = new TagCompound();
+        progression.SaveWorldData(savedProgress);
+        int difficulty = Main.GameMode;
+        int[] killCounts = (int[])NPC.killCount.Clone();
+        var combatText = Main.combatText;
         int poleSlot = angler.selectedItem;
         check(Count(stone) == 0 && Count(gel) == 0, "native honey angler starts with no incense ingredients");
         try
@@ -807,18 +813,27 @@ public partial class SummonAuditSystem
             check(Count(stone) == stones - stoneCost && Count(gel) == gels - gelCost,
                 "native first incense consumes only the required fished ingredients");
             var summon = (CultivationBossSummonItem)angler.inventory[slot].ModItem;
+            Main.GameMode = GameModeID.Expert;
+            DownedBossSystem.DownedBosses.Remove("spirit_vein_wyrm");
             angler.selectedItem = slot;
             angler.itemAnimation = angler.itemTime = 0;
             angler.controlUseItem = angler.releaseUseItem = true;
             angler.ItemCheck();
-            check(angler.inventory[slot].IsAir && Main.npc.Count(npc =>
-                npc.active && npc.type == summon.BossType && !existingNpcs.Contains(npc)) == 1,
+            NPC[] spawned = Main.npc.Where(npc =>
+                npc.active && npc.type == summon.BossType && !existingNpcs.Contains(npc)).ToArray();
+            check(angler.inventory[slot].IsAir && spawned.Length == 1,
                 "native incense made entirely from honey fishing summons one Spirit Vein Wyrm");
+            Main.combatText = Enumerable.Range(0, combatText.Length).Select(_ => new CombatText { active = true }).ToArray();
+            AuditHoneyFishedWyrmReward(check, angler, spawned.Single(), existingItems);
         }
         finally
         {
             angler.selectedItem = poleSlot;
             angler.controlUseItem = false;
+            Main.GameMode = difficulty;
+            Main.combatText = combatText;
+            killCounts.CopyTo(NPC.killCount, 0);
+            progression.LoadWorldData(savedProgress);
             foreach (NPC npc in Main.npc)
                 if (npc.active && !existingNpcs.Contains(npc))
                     npc.active = false;
@@ -826,6 +841,46 @@ public partial class SummonAuditSystem
                 if (item.active && !existingItems.Contains(item))
                     item.TurnToAir();
         }
+    }
+
+    private static void AuditHoneyFishedWyrmReward(Action<bool, string> check, Player angler, NPC wyrm, HashSet<Item> existingItems)
+    {
+        const string bossId = "spirit_vein_wyrm";
+        int bagType = ModContent.ItemType<Content.Items.TreasureBags.SpiritVeinWyrmBag>();
+        int coreType = ModContent.ItemType<Content.Items.HandGenerated.LowGradeSpiritCore>();
+        Item[] Drops() => Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
+        int CountCores() => angler.inventory.Take(58).Where(item => item.type == coreType).Sum(item => item.stack);
+        check(wyrm.life == wyrm.lifeMax && !DownedBossSystem.DownedBosses.Contains(bossId),
+            "native honey-funded expert encounter starts at full health without a victory flag");
+        angler.ApplyDamageToNPC(wyrm, wyrm.lifeMax / 8, 0f, 1, false, DamageClass.Generic);
+        check(wyrm.active && wyrm.life < wyrm.lifeMax && wyrm.life > 0
+            && !DownedBossSystem.DownedBosses.Contains(bossId) && Drops().All(item => item.type != bagType),
+            "native nonlethal honey-funded wyrm hit yields no bag and no victory");
+        angler.ApplyDamageToNPC(wyrm, wyrm.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+        Item[] drops = Drops();
+        check(!wyrm.active && DownedBossSystem.DownedBosses.Contains(bossId)
+            && drops.Count(item => item.type == bagType && item.stack == 1) == 1
+            && drops.All(item => item.type != coreType),
+            "native expert honey-funded wyrm defeat grants progression and one bag with no loose core");
+        Item bag = drops.Single(item => item.type == bagType);
+        check(angler.GetItem(angler.whoAmI, bag.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+            "native honey-funded expert bag enters the angler's inventory");
+        int bagSlot = Array.FindIndex(angler.inventory, 0, 58, item => item.type == bagType && item.stack == 1);
+        check(bagSlot >= 0, "native honey-funded expert bag occupies one inventory slot");
+        foreach (Item item in drops)
+            item.TurnToAir();
+        angler.itemAnimation = angler.itemTime = 0;
+        angler.controlUseItem = false;
+        Main.mouseItem = new Item();
+        Main.mouseRight = Main.mouseRightRelease = true;
+        Main.stackSplit = 0;
+        ItemSlot.RightClick(angler.inventory, ItemSlot.Context.InventoryItem, bagSlot);
+        Item[] cores = Drops().Where(item => item.type == coreType).ToArray();
+        check(angler.inventory[bagSlot].IsAir && cores.Length == 1 && cores[0].stack == 1,
+            $"native opening consumes the honey-funded expert bag and releases one spirit core; slot={angler.inventory[bagSlot].type}; core stacks={cores.Length}; drops={string.Join(",", Drops().Select(item => item.type))}");
+        int before = CountCores();
+        check(angler.GetItem(angler.whoAmI, cores[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir
+            && CountCores() == before + 1, "native honey-funded expert spirit core reaches the angler's inventory");
     }
 
     private static void AuditUseFishedSummon(Action<bool, string> check, Player angler, int slot, bool star, int stationX, int stationY,
