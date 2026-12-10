@@ -27,8 +27,13 @@ public static class BossSummonTransactions
     {
         if (NPC.AnyNPCs(summon.BossType))
             return NetworkText.FromKey(ProgressionPrefix + DuplicateFailure);
-        return CheckEligibility(player, () => summon.CanUseItem(player), out var reason) ? null : reason;
+        if (!CheckEligibility(player, () => summon.CanUseItem(player), out var reason))
+            return reason;
+        return HasFreeNpcSlot() ? null : NetworkText.FromKey(ProgressionPrefix + CapacityFailure);
     }
+
+    private static bool HasFreeNpcSlot() =>
+        Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active) >= 0;
 
     private static bool CheckEligibility(Player player, Func<bool> check, out NetworkText reason)
     {
@@ -71,7 +76,7 @@ public static class BossSummonTransactions
             ? CheckEligibility(player, () => CombinedHooks.CanUseItem(player, summon.Item), out eligibilityFailure)
             : CombinedHooks.CanUseItem(player, summon.Item);
         if (!canUse) return false;
-        if (Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active) < 0)
+        if (!HasFreeNpcSlot())
         {
             failure = CapacityFailure;
             return false;

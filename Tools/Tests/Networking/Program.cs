@@ -280,6 +280,8 @@ Check(Terraria.NPC.SpawnCalls == calls, "Replicated server item-use hook cannot 
 Check(!boss.ConsumeItem(Game.player[0]), "Server replicated hook never consumes a second material.");
 foreach (var npc in Game.npc) npc.active = true;
 Game.npc[0].type = 0;
+Check(BossSummonTransactions.PreviewEligibilityFailure(Game.player[0], boss)?.ToString()
+    == "Mods.XianXia.Progression.BossSummonCapacity", "The summon preview identifies exhausted NPC capacity.");
 Game.player[0].State.BossSummonCooldown = 0;
 Summon();
 Check(summonItem.stack == 2 && !Terraria.NPC.AnyNPCs(100) && Terraria.NPC.SpawnCalls == calls,

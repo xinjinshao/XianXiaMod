@@ -183,12 +183,16 @@ public partial class SummonAuditSystem
             {
                 for (int i = 0; i < Main.maxNPCs; i++)
                     Main.npc[i] = new NPC { active = true, type = NPCID.BlueSlime };
+                string capacityReason = Language.GetTextValue("Mods.XianXia.Progression.BossSummonCapacity");
+                check(BossSummonTransactions.PreviewEligibilityFailure(actor, incense)?.ToString() == capacityReason
+                    && actor.inventory[incenseSlot].stack == 1,
+                    "native first summon preview identifies full NPC capacity without spending the incense");
                 DeliverSummon(actor, incenseSlot);
                 check(actor.inventory[incenseSlot].type == incenseType && actor.inventory[incenseSlot].stack == 1
                     && !NPC.AnyNPCs(bossType), "native full NPC capacity keeps the incense and creates no boss");
                 var reply = socket.Sent.Single(packet => packet.Length > messageOffset && packet[messageOffset] == 7);
                 using var capacity = new BinaryReader(new MemoryStream(reply[(messageOffset + 1)..]));
-                check(NetworkText.Deserialize(capacity).ToString() == Language.GetTextValue("Mods.XianXia.Progression.BossSummonCapacity"),
+                check(NetworkText.Deserialize(capacity).ToString() == capacityReason,
                     "native full NPC capacity sends the specific localized refusal");
             }
             finally
@@ -196,6 +200,8 @@ public partial class SummonAuditSystem
                 beforeCapacity.CopyTo(Main.npc, 0);
             }
             cultivation.BossSummonCooldown = 0;
+            check(BossSummonTransactions.PreviewEligibilityFailure(actor, incense) == null,
+                "native first summon preview clears the capacity warning when slots become available");
             DeliverSummon(actor, incenseSlot);
             check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native crafted incense summons one first wyrm and is consumed by the server");
