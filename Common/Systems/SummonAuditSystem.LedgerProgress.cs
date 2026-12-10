@@ -653,6 +653,7 @@ public partial class SummonAuditSystem
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
                 ExportLedgerClientCharacters(check);
+                ExportPanelClientCharacter(check);
                 AuditPlacedAlchemyStationGuidance(check, ledger);
                 AuditSpiritCoreTooltip(check);
                 AuditCarriedLateBreakthroughItems(check, ledger);
@@ -860,6 +861,45 @@ public partial class SummonAuditSystem
                 && SectLedger.GetPreparation(restored) == SectLedger.GetPreparation(character),
                 $"native client ledger fixture round-trips its stage, hotbar ledger, and missing-material preparation: {name}");
         }
+    }
+
+    private static void ExportPanelClientCharacter(Action<bool, string> check)
+    {
+        const string name = "Panel Acceptance";
+        var character = new Player { name = name, statLifeMax = 500, statLife = 500 };
+        var cultivation = character.GetModPlayer<XianXiaPlayer>();
+        cultivation.discoveredSpiritualEnergy = true;
+        cultivation.cultivationStage = CultivationStage.Tribulation;
+        int[] tools = [ModContent.ItemType<RouteMaterial>(), ModContent.ItemType<GreenwoodInscriptionNeedle>(),
+            ModContent.ItemType<SectLedger>()];
+        int[] targets = [ModContent.ItemType<ThunderPatternSwordCase>(), ModContent.ItemType<FormlessSwordWheel>(),
+            ModContent.ItemType<BlackFurnaceWarhammer>(), ModContent.ItemType<CloudpiercerFlyingSword>(),
+            ModContent.ItemType<GreenwoodArrayPlate>(), ModContent.ItemType<MoonboneDharmaSword>(),
+            ModContent.ItemType<SpiritwoodCrossbow>()];
+        for (int slot = 0; slot < tools.Length; slot++)
+            character.inventory[slot] = new Item(tools[slot]);
+        const int firstTarget = 10;
+        for (int index = 0; index < targets.Length; index++)
+            character.inventory[firstTarget + index] = new Item(targets[index]);
+        var sword = character.inventory[firstTarget].GetGlobalItem<RefinedArtifact>();
+        sword.SetLevel(3);
+        sword.TryAwaken();
+
+        string directory = Path.Combine(Main.SavePath, "XianXia", "PanelClientCharacter");
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, name + ".plr");
+        WriteCultivationPlayerFiles(character, path);
+        Player restored = Player.LoadPlayer(path, false).Player;
+        var restoredState = restored.GetModPlayer<XianXiaPlayer>();
+        check(restored.name == name && restored.statLife == 500 && restoredState.discoveredSpiritualEnergy
+            && restoredState.cultivationStage == CultivationStage.Tribulation
+            && restored.inventory.Take(tools.Length).Select(item => item.type).SequenceEqual(tools),
+            "native panel client fixture preserves stage and route, forge and guide hotbar items");
+        Item[] restoredTargets = restored.inventory.Skip(firstTarget).Take(targets.Length).ToArray();
+        check(restoredTargets.Select(item => item.type).SequenceEqual(targets)
+            && restored.inventory.Count(InscribedEquipment.IsEligible) == targets.Length
+            && RefinedArtifact.GetLevel(restoredTargets[0]) == 3 && RefinedArtifact.IsAwakened(restoredTargets[0]),
+            "native panel client fixture preserves a second page of forge targets and an awakened skill weapon");
     }
 
     private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
