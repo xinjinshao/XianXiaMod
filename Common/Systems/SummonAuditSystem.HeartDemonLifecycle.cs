@@ -75,19 +75,22 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditHeartDemonContactHealthLoss(Action<bool, string> check, NPC heart, Player caster, Player observer)
+    private static void AuditHeartDemonContactHealthLoss(Action<bool, string> check, NPC heart, Player caster, Player observer,
+        int collisionMode = NetmodeID.SinglePlayer)
     {
         var contact = typeof(Player).GetMethod("Update_NPCCollision", BindingFlags.Instance | BindingFlags.NonPublic
             | BindingFlags.Public, null, Type.EmptyTypes, null);
         check(contact != null, "native player NPC collision entry point is available");
-        var before = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc);
+        var before = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc, Netplay.Connection);
         var players = new[] { caster, observer };
         var previousPlayers = players.Select(player => (player.Center, player.velocity, player.statLife, player.statLifeMax2,
             player.statDefense, player.endurance, player.immune, player.immuneTime,
             (int[])player.hurtCooldowns.Clone(), (int[])player.buffType.Clone(), (int[])player.buffTime.Clone())).ToArray();
         try
         {
-            Main.netMode = NetmodeID.SinglePlayer;
+            Main.netMode = collisionMode;
+            if (collisionMode == NetmodeID.MultiplayerClient)
+                Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
             Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             Main.npc = Main.npc.Select(_ => new NPC()).ToArray();
@@ -122,7 +125,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc) = before;
+            (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc, Netplay.Connection) = before;
             for (int i = 0; i < players.Length; i++)
             {
                 Player player = players[i];
