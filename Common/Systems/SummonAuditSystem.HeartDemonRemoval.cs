@@ -104,6 +104,8 @@ public partial class SummonAuditSystem
                     check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
                         && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
                     AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: peer == 0);
+                    if (peer == 0 && invalid == 0)
+                        AuditDecodedHeartProjectileWall(check, rangedReplica, receiver);
                     Decode(rangedCancellation[peer], MessageID.SyncProjectile);
                     check(npc.active && rangedReplica.active && rangedReplica.timeLeft == 6 && rangedReplica.ModProjectile.CanDamage() == false,
                         "decoded heart projectile cancellation becomes harmless while the matching heart is still active locally");
@@ -168,7 +170,42 @@ public partial class SummonAuditSystem
             "native heart projectile expires on its final fade update without creating another attack");
     }
 
-    private static void AuditDecodedHeartProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage)
+    private static void AuditDecodedHeartProjectileWall(Action<bool, string> check, Projectile attack, Player caster)
+    {
+        Vector2 originalCenter = attack.Center;
+        int wallX = Main.maxTilesX / 2;
+        const int WallY = 12;
+        var tiles = Enumerable.Range(WallY - 1, 3).Select(y => Main.tile[wallX, y]).ToArray();
+        var saved = tiles.Select(tile => (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock)).ToArray();
+        try
+        {
+            attack.Center = new Vector2(wallX * 16 - 1, WallY * 16 + 8);
+            Vector2 target = attack.Center + new Vector2(18, 0);
+            foreach (Tile tile in tiles) tile.HasTile = false;
+            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            foreach (Tile tile in tiles)
+            {
+                tile.HasTile = true;
+                tile.TileType = TileID.Stone;
+                tile.IsActuated = false;
+                tile.Slope = SlopeType.Solid;
+                tile.IsHalfBlock = false;
+            }
+            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
+        }
+        finally
+        {
+            attack.Center = originalCenter;
+            for (int i = 0; i < tiles.Length; i++)
+            {
+                Tile tile = tiles[i];
+                (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock) = saved[i];
+            }
+        }
+    }
+
+    private static void AuditDecodedHeartProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage,
+        Vector2? targetCenter = null)
     {
         var engine = (Main.combatText, Netplay.Connection, attack.penetrate);
         var before = (local.Center, local.velocity, local.statLife, local.statLifeMax2, local.statDefense,
@@ -180,7 +217,7 @@ public partial class SummonAuditSystem
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
             attack.penetrate = -1;
-            local.Center = attack.Center;
+            local.Center = targetCenter ?? attack.Center;
             local.statLife = local.statLifeMax2 = 10000;
             local.statDefense = Player.DefenseStat.Default;
             local.endurance = 0f;
