@@ -12,7 +12,7 @@ namespace XianXia.Common.Systems;
 // Ruined exploration courts on final new-world terrain; saved descriptions never repair tiles.
 public class FallenHeavenCourtSystem : ModSystem
 {
-    internal const int Width = 49, Height = 23, FloorDepth = 3, TabletOffset = 10, PillarOffset = 35;
+    internal const int Width = 49, Height = 23, FloorDepth = 3, TabletOffset = 10, PillarOffset = 35, SupplyChestOffset = 21;
     internal readonly List<Rectangle> Courts = new();
     public override void ClearWorld() => Courts.Clear();
     public override void SaveWorldData(TagCompound tag) => tag["fallenHeavenCourts"] = Courts.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
@@ -38,12 +38,35 @@ public class FallenHeavenCourtSystem : ModSystem
             for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
                 for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
                     var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area,GenVars.structures,out string reason)) { Courts.Add(area); built = true; }
+                    if (TryBuild(area,GenVars.structures,out string reason))
+                    {
+                        Courts.Add(area);
+                        TryPlaceSupplyChest(area);
+                        built = true;
+                    }
                     else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
                 }
         }
         Mod.Logger.Info($"Fallen heaven courts: {Courts.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Heaven court rejected {refusal.Key}: {refusal.Value}");
+    }
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12)
+            return -1;
+
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Bottom - FloorDepth,
+            ModContent.TileType<FallenHeavenJadeTile>());
+        if (index < 0)
+            return -1;
+
+        Item[] supplies = Main.chest[index].item;
+        supplies[0] = new Item(ItemID.HunterPotion, 2);
+        supplies[1] = new Item(ItemID.Torch, 20);
+        supplies[2] = new Item(ItemID.RecallPotion, 2);
+        return index;
     }
     internal static bool IsJade(int x,int y) => y >= Height - FloorDepth
         || (y < 2 && (x < 12 || x >= Width - 12))

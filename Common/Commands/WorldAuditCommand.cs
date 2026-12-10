@@ -215,6 +215,9 @@ public class WorldAuditCommand : ModCommand
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.FallenHeavenCourtSystem>().Courts) {
             int jade = 0; bool shell = true, clear = true, entrances = true, dry = true;
             int floor = area.Bottom - global::XianXia.Common.Systems.FallenHeavenCourtSystem.FloorDepth;
+            int chestOffset = global::XianXia.Common.Systems.FallenHeavenCourtSystem.SupplyChestOffset;
+            int chestIndex = Chest.FindChest(area.Left + chestOffset, floor - 2);
+            Item[] supplies = chestIndex < 0 ? System.Array.Empty<Item>() : Main.chest[chestIndex].item;
             for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) {
                 Tile tile = Main.tile[area.X + x,area.Y + y]; dry &= tile.LiquidAmount == 0;
                 bool isJade = tile.HasTile && tile.TileType == ModContent.TileType<FallenHeavenJadeTile>();
@@ -223,12 +226,18 @@ public class WorldAuditCommand : ModCommand
                 else {
                     bool tablet = x >= 10 && x < 12 && area.Y + y >= floor - 4 && tile.TileType == ModContent.TileType<BrokenHeavenTabletTile>();
                     bool pillar = x >= 35 && x < 37 && area.Y + y >= floor - 6 && tile.TileType == ModContent.TileType<ArchiveLightPillarTile>();
-                    clear &= !tile.HasTile || tablet || pillar;
+                    bool chest = chestIndex >= 0 && x >= chestOffset && x < chestOffset + 2
+                        && area.Y + y >= floor - 2 && tile.TileType == TileID.Containers;
+                    clear &= !tile.HasTile || tablet || pillar || chest;
                     if (x < 2 || x >= area.Width - 2) entrances &= !tile.HasTile;
                 }
             }
             bool biomeActive = IsBiomeActiveAt<FallenHeavenPalaceBiome>(new Point(area.Center.X, floor - 3));
             courtReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,JadeTiles = jade,ShellIntact = shell,InteriorClear = clear,EntrancesOpen = entrances,Dry = dry,
+                SupplyChestPresent = chestIndex >= 0,
+                HunterPotions = supplies.Where(item => item?.type == ItemID.HunterPotion).Sum(item => item.stack),
+                Torches = supplies.Where(item => item?.type == ItemID.Torch).Sum(item => item.stack),
+                RecallPotions = supplies.Where(item => item?.type == ItemID.RecallPotion).Sum(item => item.stack),
                 TabletIntact = global::XianXia.Common.Systems.FallenHeavenCourtSystem.ObjectIntact(area,false),
                 PillarIntact = global::XianXia.Common.Systems.FallenHeavenCourtSystem.ObjectIntact(area,true) });
         }

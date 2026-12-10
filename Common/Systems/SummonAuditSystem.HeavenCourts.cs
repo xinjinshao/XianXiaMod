@@ -15,12 +15,13 @@ public partial class SummonAuditSystem
     private static void AuditHeavenCourts(Action<bool,string> check)
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,49,23);
-        var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>();
+        var previousChests = (Chest[])Main.chest.Clone();
+        var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         bool dry = true;
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
                 && !tile.RedWire && !tile.BlueWire && !tile.GreenWire && !tile.YellowWire;
-            saved.Add((x,y,tile.HasTile,tile.TileType,tile.TileFrameX,tile.TileFrameY,tile.Slope,tile.IsHalfBlock));
+            saved.Add((x, y, AuditTileSnapshot.Capture(tile)));
         }
         check(dry,"native heaven court fixture dry unwired sky context");
         var system = ModContent.GetInstance<FallenHeavenCourtSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
@@ -74,8 +75,34 @@ public partial class SummonAuditSystem
             Tile frame = Main.tile[area.X + 35,floor - 6]; short before = frame.TileFrameY; frame.TileFrameY = 16;
             try { check(!FallenHeavenCourtSystem.ObjectIntact(area,true),"native court object audit rejects incorrect pillar frames without relying on counts"); }
             finally { frame.TileFrameY = before; }
+            int chestX = area.Left + FallenHeavenCourtSystem.SupplyChestOffset, chestY = floor - 2;
+            Tile chestCell = Main.tile[chestX, chestY];
+            chestCell.LiquidAmount = 1;
+            check(FallenHeavenCourtSystem.TryPlaceSupplyChest(area) < 0 && chestCell.LiquidAmount == 1,
+                "native court chest preserves liquid cells");
+            chestCell.LiquidAmount = 0;
+            Tile support = Main.tile[chestX, floor];
+            support.IsHalfBlock = true;
+            check(FallenHeavenCourtSystem.TryPlaceSupplyChest(area) < 0 && support.IsHalfBlock,
+                "native court chest requires a full jade foundation");
+            support.IsHalfBlock = false;
+            int chestIndex = FallenHeavenCourtSystem.TryPlaceSupplyChest(area);
+            check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex
+                && FallenHeavenCourtSystem.ObjectIntact(area, false) && FallenHeavenCourtSystem.ObjectIntact(area, true),
+                "native court chest fits between intact structures");
+            Item[] supplies = Main.chest[chestIndex].item;
+            check(supplies[0].type == ItemID.HunterPotion && supplies[0].stack == 2
+                && supplies[1].type == ItemID.Torch && supplies[1].stack == 20
+                && supplies[2].type == ItemID.RecallPotion && supplies[2].stack == 2,
+                "native court chest supplies scouting items for the cavern");
+            foreach (Item item in supplies)
+                item.TurnToAir();
+            check(FallenHeavenCourtSystem.TryPlaceSupplyChest(area) < 0 && supplies[0].IsAir,
+                "native court chest cannot be refilled after looting");
             var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Courts.Count == 1 && system.Courts[0] == area,"native court bounds survive world data roundtrip");
+            check(Chest.FindChest(chestX, chestY) == chestIndex && supplies[0].IsAir,
+                "native court metadata reload keeps the looted chest empty");
             frame.HasTile = false; Tile removedFloor = Main.tile[area.X,floor]; removedFloor.HasTile = false; system.LoadWorldData(tag);
             check(!frame.HasTile && !removedFloor.HasTile,"native court loading does not restore removed objects or floor");
             tag["fallenHeavenCourts"] = new List<TagCompound> {
@@ -85,9 +112,12 @@ public partial class SummonAuditSystem
             system.LoadWorldData(tag);
             check(system.Courts.Count == 1 && system.Courts[0] == area,"native court load rejects overlapping duplicate and invalid records");
         } finally {
-            foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
-                tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
+            previousChests.CopyTo(Main.chest, 0);
+            foreach (var cell in saved)
+                cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
         }
+        check(saved.TrueForAll(cell => cell.Tile.Matches(Main.tile[cell.X, cell.Y])),
+            "native court fixture restores terrain around the chest");
     }
 }
