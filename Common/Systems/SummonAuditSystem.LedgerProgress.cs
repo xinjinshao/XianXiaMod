@@ -1561,7 +1561,66 @@ public partial class SummonAuditSystem
             check(acquired.Contains(use) && !acquired.Contains(open) && !acquired.Contains(move)
                 && actor.inventory[spareSlot].stack == 1 && state.CaptureSnapshot() == before,
                 "native receiving the actual drop switches to breakthrough item guidance and leaves a spare bag untouched");
+            UseGuidedBreakthroughReward(check, actor, material, stage, ledger);
+            state.ApplySnapshot(before);
             foreach (Item entry in actor.inventory) entry.TurnToAir();
+        }
+    }
+
+    private static void UseGuidedBreakthroughReward(Action<bool, string> check, Player actor, int material,
+        CultivationStage stage, SectLedger ledger)
+    {
+        var target = (CultivationStage)((int)stage + 1);
+        var cultivation = actor.GetModPlayer<XianXiaPlayer>();
+        var world = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        var inputs = (Main.gameMenu, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
+        string boss = CultivationRules.GetRequiredBoss(target);
+        bool wasDowned = DownedBossSystem.DownedBosses.Contains(boss);
+        int materialSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == material && item.stack > 0);
+        (actor.inventory[0], actor.inventory[materialSlot]) = (actor.inventory[materialSlot], actor.inventory[0]);
+        actor.selectedItem = 0;
+        var obtained = actor.inventory[0];
+        int startingStack = obtained.stack;
+        using var audio = MuteAuditItemInstruments();
+        try
+        {
+            Main.gameMenu = Main.playerInventory = false;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            DownedBossSystem.DownedBosses.Remove(boss);
+            cultivation.ApplySnapshot(cultivation.CaptureSnapshot() with { ClearedStages = (ushort)(1 << (int)stage) });
+            var blockedState = cultivation.CaptureSnapshot();
+            void UseHeldReward()
+            {
+                actor.itemAnimation = actor.itemTime = 0;
+                actor.controlUseItem = actor.releaseUseItem = true;
+                actor.ItemCheck();
+                actor.controlUseItem = false;
+            }
+            string required = BreakthroughFailureText.Format(target, "BreakthroughRequiresTrial");
+            UseHeldReward();
+            check(cultivation.GetBreakthroughFailure(target) == "BreakthroughRequiresTrial"
+                && SectLedger.GetPreparation(actor).Contains(required)
+                && obtained.stack == startingStack && cultivation.CaptureSnapshot() == blockedState,
+                "native use of the earned reward before its boss gate cannot spend the item or advance");
+
+            DownedBossSystem.DownedBosses.Add(boss);
+            UseHeldReward();
+            check(cultivation.cultivationStage == target && obtained.stack == startingStack - 1
+                && cultivation.tribulationTimer > 0 && cultivation.tribulationStage == (int)target
+                && SectLedger.GetNextGuidance(actor).Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value),
+                "native using the earned reward advances exactly once and begins the next tribulation");
+            int timer = cultivation.tribulationTimer;
+            UseHeldReward();
+            check(obtained.stack == startingStack - 1 && cultivation.cultivationStage == target
+                && cultivation.tribulationTimer == timer,
+                "native repeat use cannot spend the same breakthrough material during the new tribulation");
+        }
+        finally
+        {
+            if (!wasDowned) DownedBossSystem.DownedBosses.Remove(boss);
+            else DownedBossSystem.DownedBosses.Add(boss);
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = world;
+            (Main.gameMenu, Main.playerInventory, Player.tileTargetX, Player.tileTargetY) = inputs;
         }
     }
 
