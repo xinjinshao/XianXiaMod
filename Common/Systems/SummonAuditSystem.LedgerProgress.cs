@@ -1316,8 +1316,21 @@ public partial class SummonAuditSystem
                     && !missingWithCursor.Contains(ready) && Main.mouseItem == occupiedCursor
                     && actor.inventory[11].stack == stoneCost - 1,
                     "native an occupied cursor does not mask a one-stone shortfall for the pill");
-                Main.mouseItem = new Item();
-                actor.inventory[11].stack = stoneCost;
+                var lastStone = new Item(ModContent.ItemType<LowGradeSpiritStone>());
+                Main.mouseItem = lastStone;
+                string moveStone = ledger.GetLocalization("Guidance.PillIngredientFromCursor").Format(lastStone.Name, Lang.GetItemNameValue(pill));
+                check(SectLedger.GetPreparation(actor).Contains(moveStone) && Main.mouseItem == lastStone
+                    && actor.inventory[11].stack == stoneCost - 1 && !moveStone.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                    "native the missing stone on the cursor gets a specific inventory transfer hint");
+                actor.inventory[10].stack--;
+                check(!SectLedger.GetPreparation(actor).Contains(moveStone),
+                    "native the cursor transfer hint requires the ingredient to finish a registered recipe");
+                actor.inventory[10].stack = rootCost;
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 11);
+                check(Main.mouseItem.IsAir && actor.inventory[11].stack == stoneCost && RecipeIsListed()
+                    && SectLedger.GetPreparation(actor).Contains(ready) && !SectLedger.GetPreparation(actor).Contains(moveStone),
+                    "native storing the missing stone makes the pill craftable and clears the transfer hint");
                 if (useCore)
                 {
                     string useCoreHint = ledger.GetLocalization("Guidance.FoundationReadyWithCore").Format(Lang.GetItemNameValue(coreType));

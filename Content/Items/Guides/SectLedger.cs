@@ -247,16 +247,22 @@ public class SectLedger : ModItem
             ? (ModContent.ItemType<EarthClayFurnace>(), ModContent.TileType<EarthClayFurnaceTile>())
             : (ModContent.ItemType<AlchemyCauldron>(), ModContent.TileType<AlchemyCauldronTile>());
         string stationHint = "NearbyAlchemyStation";
+        string cursorIngredient = "";
         Recipe[] readyRecipes = System.Array.Empty<Recipe>();
         if (local && player.adjTile[stationTile])
         {
-            readyRecipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
+            Recipe[] candidates = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
                 && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
-                && recipe.Conditions.All(condition => condition.Description.Key == "Mods.XianXia.PillQuality.EmptyCursor" || condition.IsMet())
-                && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack))
+                && recipe.Conditions.All(condition => condition.Description.Key == "Mods.XianXia.PillQuality.EmptyCursor" || condition.IsMet()))
                 .ToArray();
+            readyRecipes = candidates.Where(recipe => recipe.requiredItem.All(ingredient =>
+                CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack)).ToArray();
             if (readyRecipes.Length > 0)
                 stationHint = Main.mouseItem.IsAir ? "ReadyToCraftAtStation" : "ClearCursorAtAlchemyStation";
+            else if (!Main.mouseItem.IsAir && candidates.Any(recipe => recipe.requiredItem.All(ingredient =>
+                CarriedCount(player, ingredient.type, ingredient.stack)
+                    + (Main.mouseItem.type == ingredient.type ? Main.mouseItem.stack : 0) >= ingredient.stack)))
+                cursorIngredient = "\n" + Guidance("PillIngredientFromCursor").Format(Main.mouseItem.Name, name);
         }
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
@@ -279,7 +285,7 @@ public class SectLedger : ModItem
         if (target == CultivationStage.QiCondensation)
             return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
-                + CarriedCrateSource(root, QiCondensingPill.GreenwoodRootCost);
+                + cursorIngredient + CarriedCrateSource(root, QiCondensingPill.GreenwoodRootCost);
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
             Ingredient(slag, FoundationPill.FurnaceSlagCost));
@@ -300,7 +306,7 @@ public class SectLedger : ModItem
             coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
             + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
-                + ", " + Ingredient(core, 1)) + readyChoice + coreSource
+                + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient + coreSource
             + CarriedCrateSource(root, FoundationPill.GreenwoodRootCost) + CarriedCrateSource(slag, FoundationPill.FurnaceSlagCost);
     }
 

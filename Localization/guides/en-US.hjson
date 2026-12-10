@@ -72,6 +72,7 @@ Mods: {
 					CarriedBreakthroughItem: "You already carry {0}. Use it when the breakthrough requirements are met."
 					PlaceCarriedAlchemyStation: "You carry {0}. Place it and stand nearby to craft the pill."
 					PlaceAlchemyStationFromCursor: "Your {0} is on the cursor. Put it in your hotbar, place it, and stand nearby to craft the pill."
+					PillIngredientFromCursor: "Put the {0} on your cursor into your inventory to finish preparing the materials for {1}."
 					NearbyAlchemyStation: "You are near {0}. Open crafting to make the pill once you have the materials."
 					ClearCursorAtAlchemyStation: "You are near {0}. Clear the item from your cursor before crafting the pill."
 					ReadyToCraftAtStation: "You have the materials for {1}. Open crafting while near {0} to make it."
