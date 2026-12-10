@@ -56,6 +56,7 @@ Mods: {
 					RouteRewardBagFromCursor: "将光标上的{1}放入背包，再开启获得{0}。"
 					RouteRewardCarriedBag: "开启背包中的{1}有机会获得{0}。"
 					SummonComponentBatches: "背包中的{0}：{1}/{2}，还需制作 {3} 批。"
+					SummonComponentFromCursor: "将光标上的{0}放入背包，即可将它用于制作{1}。"
 					SummonMaterialCrate: "也可在{2}钓取并开启{1}，获得{0}。"
 					SummonMaterialCarriedCrate: "开启背包中的{1}可获得{0}。"
 					SummonMaterialLockedCrate: "背包中的{1}含有{0}，但尚未解锁。{2}"

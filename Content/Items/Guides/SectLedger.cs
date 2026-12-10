@@ -667,15 +667,20 @@ public class SectLedger : ModItem
         var materials = recipe.requiredItem.Select(item => (Type: item.type, Count: item.stack));
         Item component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
         int missingComponentType = 0;
+        bool componentOnCursor = false;
         Recipe nextRecipe = recipe;
         if (component != null)
         {
             string componentGuide = FormatRecipe(component.type, out Recipe componentRecipe);
             int required = recipe.requiredItem.Where(item => item.type == component.type).Sum(item => item.stack);
             int missing = showMaterials ? required - CarriedCount(player, component.type, required) : required;
-            if (missing > 0)
+            componentOnCursor = showMaterials && missing > 0 && HasLocalItemOnCursor(player, component.type)
+                && Main.mouseItem.stack >= missing;
+            if (componentOnCursor)
+                result += "\n" + Guidance("SummonComponentFromCursor").Format(Main.mouseItem.Name, Lang.GetItemNameValue(itemType));
+            else if (missing > 0)
                 result += componentGuide;
-            if (showMaterials && componentRecipe != null && componentRecipe.createItem.stack > 0
+            if (showMaterials && !componentOnCursor && componentRecipe != null && componentRecipe.createItem.stack > 0
                 && !componentRecipe.acceptedGroups.Any() && missing > 0)
             {
                 missingComponentType = component.type;
@@ -694,7 +699,7 @@ public class SectLedger : ModItem
                 MaterialProgress(player, group.Key, group.Sum(ingredient => ingredient.Count))));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
             int cursorType = Main.mouseItem.type;
-            if (HasLocalItemOnCursor(player, cursorType))
+            if (!componentOnCursor && HasLocalItemOnCursor(player, cursorType))
             {
                 var deficits = requirements.Select(group =>
                 {

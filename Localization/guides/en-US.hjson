@@ -56,6 +56,7 @@ Mods: {
 					RouteRewardBagFromCursor: "Put the {1} on your cursor into your inventory, then open it for {0}."
 					RouteRewardCarriedBag: "Open {1} from your inventory for a chance to get {0}."
 					SummonComponentBatches: "{0} in your inventory: {1}/{2}. Crafting batches needed: {3}."
+					SummonComponentFromCursor: "Put the {0} on your cursor into your inventory to use it in the recipe for {1}."
 					SummonMaterialCrate: "You can also get {0} by fishing up and opening {1} in {2}."
 					SummonMaterialCarriedCrate: "Open {1} from your inventory to get {0}."
 					SummonMaterialLockedCrate: "Your {1} contains {0} but is locked. {2}"

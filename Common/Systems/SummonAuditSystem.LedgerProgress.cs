@@ -120,6 +120,31 @@ public partial class SummonAuditSystem
                 "native garden ledger counts only the remaining craft once the key is carried");
             check(withoutKey.Contains(KeyBatchHint(0, 1, 1)) && !withKey.Contains(KeyBatchHint(1, 1, 0)),
                 "native garden ledger announces the missing key batch only when needed");
+            var savedCursorContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+            Item savedKey = actor.inventory[2];
+            try
+            {
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = actor.whoAmI;
+                actor.inventory[2] = new Item();
+                Main.mouseItem = savedKey;
+                string cursorHint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonComponentFromCursor",
+                    Lang.GetItemNameValue(gardenKey), Lang.GetItemNameValue(gardenSummon));
+                string cursorGuide = SectLedger.RecipeGuidance(gardenSummon, actor);
+                check(cursorGuide.Contains(cursorHint) && !cursorGuide.Contains(keyRecipe) && !cursorGuide.Contains(needWorkbench)
+                    && Main.mouseItem == savedKey && actor.inventory[2].IsAir,
+                    "native garden ledger recognizes the crafted key on the cursor without treating it as carried");
+                actor.inventory[0].stack--;
+                string shortGuide = SectLedger.RecipeGuidance(gardenSummon, actor);
+                check(shortGuide.Contains(cursorHint) && !shortGuide.Contains(keyRecipe) && stoneHints.All(hint => shortGuide.Contains(hint.Text)),
+                    "native garden ledger preserves direct stone sources while the key waits on the cursor");
+            }
+            finally
+            {
+                actor.inventory[0].stack = 10;
+                actor.inventory[2] = savedKey;
+                (Main.netMode, Main.myPlayer, Main.mouseItem) = savedCursorContext;
+            }
             var gardenSummonRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenSummon);
             var gardenKeyRecipe = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled && r.createItem.type == gardenKey);
             Item requiredKeys = gardenSummonRecipe.requiredItem.Single(item => item.type == gardenKey);
