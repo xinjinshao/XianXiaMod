@@ -11,6 +11,7 @@ public partial class SummonAuditSystem
 {
     private void AuditBossScaling(Action<bool, string> check)
     {
+        const int referenceDamage = 100;
         var loadedWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld);
         var rows = new List<object>();
         var specialSeedRows = new List<object>();
@@ -24,7 +25,7 @@ public partial class SummonAuditSystem
                 int previousModeLife = 0;
                 foreach (int mode in new[] { 0, 1, 2 }) {
                     Main.GameMode = mode;
-                    int previousLife = 0, singleDamage = 0;
+                    int previousLife = 0, singleDamage = 0, singleIncomingDamage = 0, previousReferenceHits = 0;
                     foreach (int players in new[] { 1, 2, 4 }) {
                         var npc = new NPC();
                         npc.SetDefaults(Mod.Find<ModNPC>(name).Type, new NPCSpawnParams {
@@ -47,8 +48,17 @@ public partial class SummonAuditSystem
                             check(npc.lifeMax == basis.Life && npc.damage == basis.Damage,
                                 "native normal defaults match the centralized boss baseline");
                         }
-                        rows.Add(new { boss = name, mode, players, life = npc.lifeMax, damage = npc.damage, defense = npc.defense });
+                        int incomingDamage = npc.CalculateHitInfo(referenceDamage, hitDirection: 1).Damage;
+                        int referenceHits = 1 + (npc.lifeMax - 1) / incomingDamage;
+                        if (players == 1)
+                            singleIncomingDamage = incomingDamage;
+                        check(incomingDamage > 0 && incomingDamage <= referenceDamage && incomingDamage == singleIncomingDamage
+                            && (players == 1 || (mode == 0 ? referenceHits == previousReferenceHits : referenceHits > previousReferenceHits)),
+                            $"native {name} scales the reference hit count without changing incoming damage at difficulty {mode} with {players} players");
+                        rows.Add(new { boss = name, mode, players, life = npc.lifeMax, damage = npc.damage, defense = npc.defense,
+                            incomingDamage, referenceHits });
                         previousLife = npc.lifeMax;
+                        previousReferenceHits = referenceHits;
                     }
                 }
             }
@@ -79,8 +89,8 @@ public partial class SummonAuditSystem
         string directory = Path.Combine(Main.SavePath, "XianXia");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "boss-scaling-audit.json"), JsonSerializer.Serialize(new {
-            schema = 1, rows, specialSeedRows,
-            limitations = "Registered NPC.SetDefaults with native player-count override. Extra rows use the loaded special seed and difficulty. No combat duration or live players."
+            schema = 2, referenceDamage, rows, specialSeedRows,
+            limitations = "Registered NPC.SetDefaults with native player-count override. Standard rows use CalculateHitInfo for a fixed noncritical hit, with no strikes applied. Reference hit counts are life divided by opening-state damage, rounded up. They omit combat AI, phase changes, uptime, and live players. Extra rows use the loaded special seed and difficulty."
         }, new JsonSerializerOptions { WriteIndented = true }));
     }
 }
