@@ -208,7 +208,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
 
         NPC.ai[2] = 0f;
         Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
-        int damage = Math.Max(12, NPC.damage / 4);
+        int damage = BossStatRules.HostileProjectileDamage(nameof(SpiritVeinWyrm), 4, 12);
         int spread = finalPhase ? 2 : phaseTwo ? 1 : 0;
         for (int i = -spread; i <= spread; i++)
         {

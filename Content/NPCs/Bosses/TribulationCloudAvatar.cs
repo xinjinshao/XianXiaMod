@@ -157,7 +157,7 @@ public partial class TribulationCloudAvatar : ModNPC
 
             Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
 
-            int damage = Math.Max(18, NPC.damage / 3);
+            int damage = BossStatRules.HostileProjectileDamage(nameof(TribulationCloudAvatar), 3, 18);
 
             for (int i = -1; i <= 1; i++)
 
@@ -199,7 +199,7 @@ public partial class TribulationCloudAvatar : ModNPC
 
 
 
-            int wDmg = Math.Max(18, NPC.damage / 3);
+            int wDmg = BossStatRules.HostileProjectileDamage(nameof(TribulationCloudAvatar), 3, 18);
 
             int lanes = finalPhase ? 5 : phaseTwo ? 3 : 1;
 
@@ -221,7 +221,7 @@ public partial class TribulationCloudAvatar : ModNPC
 
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center, Vector2.Zero,
 
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), Math.Max(18, NPC.damage / 4), 1.2f, Main.myPlayer);
+                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), BossStatRules.HostileProjectileDamage(nameof(TribulationCloudAvatar), 4, 18), 1.2f, Main.myPlayer);
 
 
 

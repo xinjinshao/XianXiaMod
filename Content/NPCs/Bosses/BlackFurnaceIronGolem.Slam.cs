@@ -6,6 +6,7 @@ using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Localization;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -54,7 +55,7 @@ public partial class BlackFurnaceIronGolem
                 slamReleased = true;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), new Vector2(NPC.Center.X, NPC.ai[3]),
                     Vector2.Zero, ModContent.ProjectileType<global::XianXia.Content.Projectiles.FurnaceSlamWaveProjectile>(),
-                    Math.Max(18, NPC.damage / 3), 1.5f, Main.myPlayer);
+                    BossStatRules.HostileProjectileDamage(nameof(BlackFurnaceIronGolem), 3, 18), 1.5f, Main.myPlayer);
                 SpawnShardAdds();
             }
             if (elapsed >= SlamWarningTicks + SlamRecoveryTicks) { NPC.ai[0] = NPC.ai[2] = NPC.ai[3] = 0f; slamTarget = -1; slamPlayer = null; }

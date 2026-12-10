@@ -21,6 +21,10 @@ public static class BossStatRules
         _ => throw new ArgumentException("Unknown cultivation boss", nameof(boss))
     };
 
+    // Hostile projectile impacts apply the world difficulty multiplier independently of contact damage.
+    internal static int HostileProjectileDamage(string boss, int divisor, int minimum) =>
+        Math.Max(minimum, Get(boss).Damage / divisor);
+
     // Native expert/master/seed scaling already ran before this hook.
     // Apply only the supplied player balance and boss adjustment, once.
     public static int ScaleLife(int engineLife, float balance, float bossAdjustment)

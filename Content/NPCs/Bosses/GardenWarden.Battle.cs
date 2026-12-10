@@ -131,8 +131,7 @@ public partial class GardenWarden
                     NPC.ai[0] == Briars ? "Mods.XianXia.GardenBattle.Briars" : "Mods.XianXia.GardenBattle.Dash"));
         }
     }
-    // Hostile projectiles receive their difficulty multiplier when they hit a player.
-    private static int SeedAndBriarDamage => Math.Max(8, BossStatRules.Get(nameof(GardenWarden)).Damage / 3);
+    private static int SeedAndBriarDamage => BossStatRules.HostileProjectileDamage(nameof(GardenWarden), 3, 8);
 
     private void FireSeeds(Player target)
     {

@@ -10,6 +10,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Utilities;
 using XianXia.Content.NPCs.Enemies;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
@@ -214,6 +215,36 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<FurnaceAshGolem>(), windup: 0);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<WanderingSpiritSlime>(), windup: 0);
+            foreach (var (bossType, damage) in new[] { (ModContent.NPCType<SpiritVeinWyrm>(), 12),
+                (ModContent.NPCType<BlackFurnaceIronGolem>(), 18), (ModContent.NPCType<TribulationCloudAvatar>(), 18) })
+            {
+                int bossSlot = NPC.NewNPC(new EntitySource_Misc("EarlyBossProjectileAudit"), Main.maxTilesX * 8, 200, bossType);
+                check(bossSlot < Main.maxNPCs, "native early boss attack audit allocates its source");
+                NPC boss = Main.npc[bossSlot];
+                owned.Add(boss);
+                boss.target = actor.whoAmI;
+                actor.Center = boss.Center + new Vector2(300, 0);
+                var priorShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+                if (boss.ModNPC is SpiritVeinWyrm wyrm)
+                {
+                    boss.ai[2] = 179;
+                    typeof(SpiritVeinWyrm).GetMethod("FireSpiritBolts", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(wyrm, new object[] { actor, false, false });
+                }
+                else
+                {
+                    boss.ai[0] = 149;
+                    boss.ai[2] = 269;
+                    boss.ModNPC.AI();
+                }
+                var shots = Main.projectile.Where(shot => shot.active && !priorShots.Contains(shot)).ToArray();
+                ownedProjectiles.AddRange(shots);
+                check(shots.Length >= (boss.ModNPC is SpiritVeinWyrm ? 1 : 4) && shots.All(shot => shot.damage == damage),
+                    $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
+                foreach (Projectile shot in shots)
+                    shot.active = false;
+                boss.active = false;
+            }
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
             check(gardenIndex >= 0 && gardenIndex < Main.maxNPCs, "registered garden warden created for shared targeting regression");
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
