@@ -25,7 +25,7 @@ public partial class SummonAuditSystem
         bool left=Main.mouseLeft,release=Main.mouseLeftRelease;Item mouse=Main.mouseItem;var shops=Main.instance.shop;var sellback=Main.shopSellbackHelper;var random=Main.rand;string chat=Main.npcChatText;bool inventory=Main.playerInventory;
         var existing=Main.item.Where(i=>i.active).ToHashSet();
         int[] recipes=(int[])Main.availableRecipe.Clone();int recipeCount=Main.numAvailableRecipes,focus=Main.focusRecipe;
-        long Coins(Player actor) => actor.inventory.Concat(actor.bank.item).Concat(actor.bank2.item).Concat(actor.bank3.item).Concat(actor.bank4.item).Sum(i=>i.type switch { ItemID.CopperCoin=>(long)i.stack,ItemID.SilverCoin=>100L*i.stack,ItemID.GoldCoin=>10000L*i.stack,ItemID.PlatinumCoin=>1000000L*i.stack,_=>0L });
+
         try {
             Main.netMode=NetmodeID.SinglePlayer;Main.myPlayer=0;Main.instance.shop=shops==null?new Chest[100]:(Chest[])shops.Clone();Main.shopSellbackHelper=new ItemShopSellbackHelper();
 
@@ -84,18 +84,18 @@ public partial class SummonAuditSystem
                     check(buying == Item.buyPrice(gold: 15), "native neutral messenger quote for the route frame is fifteen gold");
                 long value=wallet switch { 0=>0L,1=>buying-1,2=>buying,_=>10000000L };
                 SetAuditCoinWallet(actor, value);
-                long before=Coins(actor);bool funded=wallet>=2;int stock=item.stack;
+                long before=CountAuditCoins(actor);bool funded=wallet>=2;int stock=item.stack;
                 Main.mouseItem=new Item();Main.mouseLeft=Main.mouseLeftRelease=true;Main.stackSplit=0;
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check(funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir,"native town purchase click delivers one service item only with enough coins: "+seller.Item1+"/"+profile+"/"+wallet);
-                check(Coins(actor)==before-(funded?buying:0),"native town purchase click applies exact quote at zero short exact and change boundaries: "+seller.Item1+"/"+profile+"/"+wallet);
+                check(CountAuditCoins(actor)==before-(funded?buying:0),"native town purchase click applies exact quote at zero short exact and change boundaries: "+seller.Item1+"/"+profile+"/"+wallet);
                 if (seller.Item2 == "ClassPathManual" && funded)
                 {
                     check(Main.mouseItem.type == product && Main.mouseItem.stack == 1 && !Main.mouseItem.CanShimmer(),
                         $"native purchased class path manual rejects Shimmer: {seller.Item1}/{profile}/{wallet}");
                 }
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
-                check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&Coins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
+                check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&CountAuditCoins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
                 if (routeFrame && funded)
                 {
@@ -105,7 +105,7 @@ public partial class SummonAuditSystem
                     Item frame = actor.inventory[destination];
                     check(Main.mouseItem.IsAir && frame.type == product && frame.stack == 1 && frame.consumable
                         && frame.createTile == ModContent.TileType<Content.Tiles.BossDecorations.EndgameRouteFrameTile>()
-                        && Coins(actor) == before - buying,
+                        && CountAuditCoins(actor) == before - buying,
                         $"native purchased route frame reaches the backpack as one placeable item: {profile}/{wallet}");
                     if (profile.Adjustment == 1.0 && wallet == 2)
                         AuditPurchasedRouteFrameLifecycle(check, actor, destination);
@@ -153,18 +153,18 @@ public partial class SummonAuditSystem
                         check(saleProceeds > 0 && saleProceeds <= buying,
                             $"native class path manual resale proceeds do not exceed purchase: {scenario}; {saleProceeds}/{buying}");
 
-                        long balanceBeforeSale = Coins(actor);
+                        long balanceBeforeSale = CountAuditCoins(actor);
                         ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
-                        check(actor.inventory[saleSlot].IsAir && Coins(actor) == balanceBeforeSale + saleProceeds,
+                        check(actor.inventory[saleSlot].IsAir && CountAuditCoins(actor) == balanceBeforeSale + saleProceeds,
                             $"native cross-vendor sale removes one manual and pays the quoted proceeds: {scenario}");
                         ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
-                        check(Coins(actor) == balanceBeforeSale + saleProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
+                        check(CountAuditCoins(actor) == balanceBeforeSale + saleProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
                             $"native repeat sale of an empty slot adds no coins or world drops: {scenario}");
                     }
                 }
             }
 
-            AuditTownBiomePurchases(check, npcSlot, Coins, existing);
+            AuditTownBiomePurchases(check, npcSlot, CountAuditCoins, existing);
         } finally {
             Main.npc[npcSlot]=oldNpc;Main.player[0]=oldPlayer;Main.netMode=mode;Main.myPlayer=local;Main.SetNPCShopIndex(npcShop);Main.oldNPCShop=oldShop;Main.stackSplit=split;Main.mouseLeft=left;Main.mouseLeftRelease=release;Main.mouseItem=mouse;Main.instance.shop=shops;Main.shopSellbackHelper=sellback;Main.rand=random;Main.npcChatText=chat;Main.playerInventory=inventory;
             recipes.CopyTo(Main.availableRecipe,0);Main.numAvailableRecipes=recipeCount;Main.focusRecipe=focus;
@@ -236,6 +236,8 @@ public partial class SummonAuditSystem
             }
         }
     }
+
+    private static long CountAuditCoins(Player actor) => actor.inventory.Concat(actor.bank.item).Concat(actor.bank2.item).Concat(actor.bank3.item).Concat(actor.bank4.item).Sum(i=>i.type switch { ItemID.CopperCoin=>(long)i.stack,ItemID.SilverCoin=>100L*i.stack,ItemID.GoldCoin=>10000L*i.stack,ItemID.PlatinumCoin=>1000000L*i.stack,_=>0L });
 
     private static void SetAuditCoinWallet(Player player, long value)
     {

@@ -5,10 +5,12 @@ using System.Linq;
 using System.Reflection;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.GameContent.Personalities;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Town;
@@ -382,6 +384,7 @@ public partial class SummonAuditSystem
             var rows = new List<Item>();
             shop.FillShop(rows, resident);
             check(rows.Any(item => item != null && !item.IsAir), "fresh resident opens a populated registered shop for a visiting player");
+            AuditReloadedTownPurchase(check, resident, visitor, shopName, rows);
 
             visitor.Center = resident.Center + new Microsoft.Xna.Framework.Vector2(601, 0);
             int claims = DownedBossSystem.ClaimedCommissions.Count;
@@ -395,6 +398,52 @@ public partial class SummonAuditSystem
         {
             queue.CopyTo(Main.townNPCCanSpawn, 0);
             (Main.netMode, Main.myPlayer, Main.player[0], WorldGen.prioritizedTownNPCType) = before;
+        }
+    }
+
+    private static void AuditReloadedTownPurchase(Action<bool, string> check, NPC resident, Player visitor, string shopName, List<Item> rows)
+    {
+        var before = (Main.npcShop, Main.oldNPCShop, Main.instance.shop, Main.shopSellbackHelper,
+            Main.mouseItem, Main.mouseLeft, Main.mouseLeftRelease, Main.stackSplit);
+        var activeItems = Main.item.Where(item => item.active).ToHashSet();
+        try
+        {
+            var chest = new Chest();
+            rows.CopyTo(chest.item, 0);
+            NPCLoader.ModifyActiveShop(resident, shopName, chest.item);
+            Main.instance.shop = before.shop == null ? new Chest[100] : (Chest[])before.shop.Clone();
+            Main.instance.shop[1] = chest;
+            Main.SetNPCShopIndex(1);
+            Main.shopSellbackHelper = new ItemShopSellbackHelper();
+            visitor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1.0 };
+            int index = Array.FindIndex(chest.item, item => item is { IsAir: false, shopCustomPrice: not 0 } && item.value > 0);
+            check(index >= 0, "fresh resident has a purchasable stock row after shop callbacks");
+            Item offer = chest.item[index];
+            visitor.GetItemExpectedPrice(offer, out _, out long quote);
+            check(quote > 0, "fresh resident quotes a positive price for its stock");
+            foreach (bool funded in new[] { false, true })
+            {
+                long wallet = funded ? quote : quote - 1;
+                SetAuditCoinWallet(visitor, wallet);
+                Main.mouseItem = new Item();
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Main.stackSplit = 0;
+                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ShopItem, index);
+                check(funded ? Main.mouseItem.type == offer.type && Main.mouseItem.stack == 1 : Main.mouseItem.IsAir,
+                    "fresh resident delivers exactly one shop item only when the visitor can pay");
+                check(CountAuditCoins(visitor) == (funded ? 0 : wallet), "fresh resident purchase charges exactly the quoted price or leaves coins untouched");
+            }
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(visitor.inventory, ItemSlot.Context.InventoryItem, 0);
+            check(Main.mouseItem.IsAir && visitor.inventory[0].type == offer.type && visitor.inventory[0].stack == 1
+                && Main.item.Where(item => item.active).ToHashSet().SetEquals(activeItems),
+                "fresh resident purchase transfers one item to the backpack without a second delivery in the world");
+        }
+        finally
+        {
+            Main.SetNPCShopIndex(before.npcShop);
+            (_, Main.oldNPCShop, Main.instance.shop, Main.shopSellbackHelper,
+                Main.mouseItem, Main.mouseLeft, Main.mouseLeftRelease, Main.stackSplit) = before;
         }
     }
 }
