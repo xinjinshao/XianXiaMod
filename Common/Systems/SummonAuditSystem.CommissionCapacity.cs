@@ -189,24 +189,7 @@ public partial class SummonAuditSystem
                         var pending = actor.GetModPlayer<CommissionRewardPlayer>();
                         check(pending.PendingRewards.Count == 2 && Main.item.Take(Main.maxItems).All(item => !item.active || item.type == ItemID.DirtBlock),
                             "native single-player overflow remains with the character instead of becoming a world drop");
-                        var tag = new TagCompound();
-                        pending.SaveData(tag);
-                        using var stream = new MemoryStream();
-                        TagIO.ToStream(tag, stream, true);
-                        stream.Position = 0;
-                        var reloaded = new Player { whoAmI = actor.whoAmI, active = true };
-                        var restored = reloaded.GetModPlayer<CommissionRewardPlayer>();
-                        restored.LoadData(TagIO.FromStream(stream, true));
-                        Main.player[0] = reloaded;
-                        try
-                        {
-                            restored.TryDeliver();
-                            restored.TryDeliver();
-                            check(restored.PendingRewards.Count == 0 && reloaded.inventory.Where(item => item.type == first).Sum(item => item.stack) == q.Stack1
-                                && reloaded.inventory.Where(item => item.type == second).Sum(item => item.stack) == q.Stack2,
-                                "native character tag reload delivers both pending rewards exactly once when inventory becomes available");
-                        }
-                        finally { Main.player[0] = actor; }
+                        AuditCommissionRewardPlayerFiles(check, actor, q.Id, first, q.Stack1, second, q.Stack2);
                     }
                 }
                 if (capacity == 2 && netMode == NetmodeID.Server && !fullInventory)
@@ -246,5 +229,51 @@ public partial class SummonAuditSystem
             Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
         }
         check(Main.player.Take(2).SequenceEqual(originals)&&Main.item.SequenceEqual(items)&&Main.timeItemSlotCannotBeReusedFor.SequenceEqual(reuse),"native commission audit restores all item slots reuse timers and both participants");
+    }
+
+    private static void AuditCommissionRewardPlayerFiles(Action<bool, string> check, Player actor, string quest,
+        int first, int firstCount, int second, int secondCount)
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia", "CommissionRewardCharacters");
+        Directory.CreateDirectory(directory);
+        Player Reload(Player source, string stage)
+        {
+            string path = Path.Combine(directory, quest + "-" + stage + ".plr");
+            WriteCultivationPlayerFiles(source, path);
+            check(new FileInfo(path).Length > 0 && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
+                $"native commission character writes the paired files: {quest}/{stage}");
+            Player player = Player.LoadPlayer(path, false).Player;
+            player.whoAmI = actor.whoAmI;
+            player.active = true;
+            Main.player[player.whoAmI] = player;
+            return player;
+        }
+
+        try
+        {
+            Player reloaded = Reload(actor, "full");
+            var pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
+            pending.TryDeliver();
+            check(pending.PendingRewards.Count == 2 && reloaded.inventory[0].type == ItemID.DirtBlock,
+                "native character reload keeps both rewards while inventory is still full");
+            reloaded.inventory[0].TurnToAir();
+            pending.TryDeliver();
+            check(pending.PendingRewards.Count == 1 && reloaded.inventory[0].type == first && reloaded.inventory[0].stack == firstCount,
+                "native reloaded overflow delivers the first exact reward when one backpack slot opens");
+
+            reloaded = Reload(reloaded, "partial");
+            pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
+            check(pending.PendingRewards.Count == 1 && pending.PendingRewards[0].type == second
+                && pending.PendingRewards[0].stack == secondCount, "native partial character save retains only the remaining reward");
+            reloaded.inventory[1].TurnToAir();
+            pending.TryDeliver();
+            reloaded = Reload(reloaded, "delivered");
+            pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
+            pending.TryDeliver();
+            check(pending.PendingRewards.Count == 0 && reloaded.inventory.Where(item => item.type == first).Sum(item => item.stack) == firstCount
+                && reloaded.inventory.Where(item => item.type == second).Sum(item => item.stack) == secondCount,
+                "native delivered character save restores both earned rewards without re-queuing either one");
+        }
+        finally { Main.player[actor.whoAmI] = actor; }
     }
 }
