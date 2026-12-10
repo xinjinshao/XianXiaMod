@@ -753,7 +753,9 @@ public class SectLedger : ModItem
             {
                 int tile = nextRecipe.requiredTile[0];
                 string station = GuidanceValue(tile == TileID.WorkBenches ? "WorkBench" : "DemonAltar");
-                result += CraftingStationGuidance(player.adjTile[tile], Lang.GetItemNameValue(nextRecipe.createItem.type), station);
+                string nextItem = Lang.GetItemNameValue(nextRecipe.createItem.type);
+                string placement = tile == TileID.WorkBenches ? WorkbenchPlacementGuidance(player, nextItem) : "";
+                result += placement.Length != 0 ? placement : CraftingStationGuidance(player.adjTile[tile], nextItem, station);
             }
             foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
             {
@@ -865,16 +867,8 @@ public class SectLedger : ModItem
                 int tile = workBench ? TileID.WorkBenches : TileID.DemonAltar;
                 string station = GuidanceValue(workBench ? "WorkBench" : "DemonAltar");
                 string readiness = player.adjTile[tile] ? "ReadyToCraftAtStation" : "ArtificialArenaNeedsStation";
-                if (workBench && !player.adjTile[tile])
-                {
-                    if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
-                        readiness = "TalismanPlaceWorkbench";
-                    else if (HasLocalItemOnCursor(player, ItemID.WorkBench))
-                        readiness = "PlaceWorkbenchFromCursor";
-                    if (readiness != "ArtificialArenaNeedsStation")
-                        station = Lang.GetItemNameValue(ItemID.WorkBench);
-                }
-                inventory = "\n" + Guidance(readiness).Format(station, name);
+                string placement = workBench ? WorkbenchPlacementGuidance(player, name) : "";
+                inventory = placement.Length != 0 ? placement : "\n" + Guidance(readiness).Format(station, name);
             }
         }
         return siteProgress + "\n" + hint + recipe + total + inventory;
@@ -905,6 +899,19 @@ public class SectLedger : ModItem
 
     private static string MaterialProgress(Player player, int type, int required) =>
         $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
+
+    private static string WorkbenchPlacementGuidance(Player player, string itemName)
+    {
+        if (player.adjTile[TileID.WorkBenches])
+            return "";
+
+        string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
+        if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
+            return "\n" + Guidance("TalismanPlaceWorkbench").Format(workbench, itemName);
+        if (HasLocalItemOnCursor(player, ItemID.WorkBench))
+            return "\n" + Guidance("PlaceWorkbenchFromCursor").Format(workbench, itemName);
+        return "";
+    }
 
     private static string CraftingStationGuidance(bool nearby, string itemName, string stationName) =>
         "\n" + Guidance(nearby ? "SummonMaterialsAtStation" : "SummonMaterialsNeedStation").Format(itemName, stationName);

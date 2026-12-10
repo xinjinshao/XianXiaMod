@@ -97,6 +97,13 @@ public partial class SummonAuditSystem
             string readyForKey = SectLedger.RecipeGuidance(gardenSummon, actor);
             check(readyForKey.Contains(needKeyBench) && !fullyFunded.Contains(needKeyBench) && actor.inventory[1].stack == 4,
                 "native ledger directs the player to craft the missing key when all materials are funded without consuming any");
+            actor.inventory[8] = new Item(ItemID.WorkBench);
+            string benchItem = Lang.GetItemNameValue(ItemID.WorkBench);
+            string placeKeyBench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.TalismanPlaceWorkbench",
+                benchItem, Lang.GetItemNameValue(gardenKey));
+            check(SectLedger.RecipeGuidance(gardenSummon, actor).Contains(placeKeyBench),
+                "native ledger gives workbench placement for the funded intermediate key");
+            actor.inventory[8] = new Item();
             actor.inventory[1].stack = 2;
             actor.inventory[7] = new Item();
             actor.inventory[2] = new Item(gardenKey);
@@ -105,6 +112,26 @@ public partial class SummonAuditSystem
                 Lang.GetItemNameValue(gardenSummon), workbench);
             check(withKey.Contains(needWorkbench) && !readyForKey.Contains(needWorkbench) && !withKey.Contains(needKeyBench),
                 "native ledger directs the player to a work bench only after the final component is carried");
+            var savedBenchContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+            try
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = actor.whoAmI;
+                Main.mouseItem = new Item(ItemID.WorkBench);
+                string transferBench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.PlaceWorkbenchFromCursor",
+                    benchItem, Lang.GetItemNameValue(gardenSummon));
+                check(SectLedger.RecipeGuidance(gardenSummon, actor).Contains(transferBench),
+                    "native ledger names the final summon when the portable workbench is on the cursor");
+                actor.adjTile[TileID.WorkBenches] = true;
+                check(!SectLedger.RecipeGuidance(gardenSummon, actor).Contains(transferBench)
+                    && Main.mouseItem.stack == 1,
+                    "native ledger uses the existing nearby station even when a spare is on the cursor");
+            }
+            finally
+            {
+                actor.adjTile[TileID.WorkBenches] = false;
+                (Main.netMode, Main.myPlayer, Main.mouseItem) = savedBenchContext;
+            }
             string keyRecipe = SectLedger.RecipeGuidance(gardenKey);
             check(keyRecipe.Length > 0 && withoutKey.Contains(keyRecipe)
                 && !withKey.Contains(keyRecipe) && SectLedger.RecipeGuidance(gardenSummon).Contains(keyRecipe),
