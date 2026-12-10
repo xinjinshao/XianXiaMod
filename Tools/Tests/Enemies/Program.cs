@@ -646,6 +646,25 @@ Main.player[0].dead=true;Main.player[1].dead=true;soul.PostAI();Check((int)count
 Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=false;projectiles=Projectile.Spawns;for(int i=0;i<100;i++)soul.PostAI();Check((int)countField.GetValue(soul)==0&&Projectile.Spawns==projectiles,"Client never records or fires trajectory attack");
 Console.WriteLine($"Enemy source regression assertions: {checks}.");
 
+Main.netMode = NetmodeID.Server;
+foreach (var (step, expectedSlope) in new[] { (0, 0f), (1, 17f / 100f), (500, 112f / 100f) })
+{
+    var aimingSoul = new ArchivedImmortalSoul();
+    aimingSoul.SetDefaults();
+    int previousShots = Projectile.Spawns;
+    for (int frame = 0; frame < 95; frame++)
+    {
+        Main.player[0].Center = new(100, frame == 94 ? 0 : -step);
+        if (step == 1)
+            Main.player[0].Center = new(100, frame - 94);
+        aimingSoul.PostAI();
+    }
+    var velocity = Projectile.LastVelocity;
+    Check(Projectile.Spawns == previousShots + 1 && velocity.X > 0
+        && Math.Abs(velocity.Y / velocity.X - expectedSlope) < 0.001f
+        && Math.Abs(velocity.LengthSquared() - 49f) < 0.001f,
+        "Archive bolt aims at a still target, leads recent movement, and caps the lead after a large displacement.");
+}
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(1000,1000);Main.player[0].velocity=new(1,0);var cloud=new TribulationCloudling();cloud.SetDefaults();cloud.NPC.Center=new(100,100);projectiles=Projectile.Spawns;Collision.Blocked=false;
 int cloudSearches = Collision.Calls;
 int cloudRandomRolls = Main.rand.Calls;

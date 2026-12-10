@@ -106,7 +106,12 @@ public partial class ArchivedImmortalSoul : ModNPC
         NPC.localAI[0] = 0f;
         if (positionCount < 18) return;
         Vector2 oldPos = recentPositions[(positionIndex - 18 + recentPositions.Length) % recentPositions.Length];
-        Vector2 velocity = (target.Center - oldPos).SafeNormalize(Vector2.UnitY) * 7f;
+        const float maximumLead = 112f;
+        Vector2 lead = target.Center - oldPos;
+        if (lead.LengthSquared() > maximumLead * maximumLead)
+            lead = lead.SafeNormalize(Vector2.Zero) * maximumLead;
+        Vector2 aim = target.Center - NPC.Center + lead;
+        Vector2 velocity = aim.SafeNormalize((target.Center - NPC.Center).SafeNormalize(Vector2.UnitY)) * 7f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
             BaseDamage / 3, 1f);

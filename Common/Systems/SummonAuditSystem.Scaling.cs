@@ -199,7 +199,7 @@ public partial class SummonAuditSystem
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {
-        var original = (EnemyCenter: enemy.Center, enemy.damage, TargetCenter: target.Center, target.velocity, Main.rand);
+        var original = (enemy.Center, enemy.damage, target.velocity, Main.rand);
         var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         try
         {
@@ -222,12 +222,7 @@ public partial class SummonAuditSystem
             }
             var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
             for (int frame = 0; frame < windup; frame++)
-            {
-                // The archived soul aims along recent player movement. Give it a horizontal trail.
-                if (enemy.ModNPC is ArchivedImmortalSoul)
-                    target.Center = original.TargetCenter - new Vector2(windup - frame - 1, 0f);
                 enemy.ModNPC.PostAI();
-            }
             Projectile[] shots = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
             ownedProjectiles.AddRange(shots);
             check(shots.Length == shotCount && shots.All(shot => shot.damage == launchDamage)
@@ -277,7 +272,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            (enemy.Center, enemy.damage, target.Center, target.velocity, Main.rand) = original;
+            (enemy.Center, enemy.damage, target.velocity, Main.rand) = original;
             foreach (var (x, y, tile) in corridor)
                 tile.Restore(Main.tile[x, y]);
         }
