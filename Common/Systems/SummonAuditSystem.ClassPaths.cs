@@ -489,6 +489,40 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditClassPathDamageVariation(Action<bool, string> check, int defaultPercent)
+    {
+        var originalRandom = Main.rand;
+        const int sampleCount = 256;
+        const float baseDamage = 1000f;
+        int[] Sample(int percent, float luck)
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1799);
+            return Enumerable.Range(0, sampleCount).Select(_ => Main.DamageVar(baseDamage, percent, luck)).ToArray();
+        }
+        try
+        {
+            bool hasCalamity = ModLoader.TryGetMod("CalamityMod", out Mod calamity);
+            bool knownPolicy = !hasCalamity || calamity.Version.ToString() == "2.2.4";
+            foreach (int percent in new[] { defaultPercent, 10 })
+            {
+                int[] neutral = Sample(percent, 0f);
+                int[] lucky = Sample(percent, 1f);
+                int[] unlucky = Sample(percent, -1f);
+                int cap = hasCalamity && percent == defaultPercent ? 5 : percent;
+                check(!knownPolicy || (neutral.Min() == baseDamage - cap * 10 && neutral.Max() == baseDamage + cap * 10),
+                    $"class path engine variation bounds; requested={percent}; samples={sampleCount}; min={neutral.Min()}; max={neutral.Max()}");
+                check(!knownPolicy || (hasCalamity
+                    ? neutral.SequenceEqual(lucky) && neutral.SequenceEqual(unlucky)
+                    : lucky.Sum() > neutral.Sum() && neutral.Sum() > unlucky.Sum()),
+                    $"class path engine variation luck; requested={percent}; unluckySum={unlucky.Sum()}; neutralSum={neutral.Sum()}; luckySum={lucky.Sum()}");
+            }
+        }
+        finally
+        {
+            Main.rand = originalRandom;
+        }
+    }
+
     private static void AuditClassPathEndurance(Action<bool, string> check)
     {
         const int frames = 600, starterEnergy = 12, initialArrows = 5, fixtureWidth = 24, fixtureHeight = 12;
@@ -572,10 +606,7 @@ public partial class SummonAuditSystem
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
             int worldVariation = Main.DefaultDamageVariationPercent;
-            Main.rand = new Terraria.Utilities.UnifiedRandom(1799);
-            int[] variationSamples = Enumerable.Range(0, 256).Select(_ => Main.DamageVar(1000f, 0f)).ToArray();
-            check(variationSamples.Length == 256 && variationSamples.Min() < 1000 && variationSamples.Max() > 1000,
-                $"class path engine damage variation; percent={worldVariation}; samples={variationSamples.Length}; min={variationSamples.Min()}; max={variationSamples.Max()}");
+            AuditClassPathDamageVariation(check, worldVariation);
             // Defense values from Spirit Vein Wyrm, Black Furnace Iron Golem, Abyssal Star Womb,
             // Formless Sword Soul, Heaven Tablet Guardian and Moonbone Immortal.
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
