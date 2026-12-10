@@ -27,6 +27,6 @@ namespace XianXia.Content.Items.Guides
     }
 }
 namespace XianXia.Common.Systems {
- public static class DownedBossSystem { public enum EndgameRoute { None,RebuildHeaven,SeverHeaven,AcceptStarAbyss } public static EndgameRoute ChosenRoute; }
- public static class EndgameRouteTransactions { public static string NameKey(DownedBossSystem.EndgameRoute route)=>"Mods.XianXia.Routes."+route; }
+ public static class DownedBossSystem { public enum EndgameRoute { None,RebuildHeaven,SeverHeaven,AcceptStarAbyss } public static EndgameRoute ChosenRoute; public static bool OldHeavenDaoCoreDefeated = true; }
+ public static class EndgameRouteTransactions { public const string LockedRewardNeedsCore = "Mods.XianXia.Routes.LockedRewardNeedsCore"; public static string NameKey(DownedBossSystem.EndgameRoute route)=>"Mods.XianXia.Routes."+route; }
 }

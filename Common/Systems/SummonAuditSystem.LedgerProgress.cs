@@ -2180,6 +2180,11 @@ public partial class SummonAuditSystem
                     "native route material names the saved route and explains the missing Core defeat");
                 DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 string description = Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description");
+                DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
+                string publicRequirement = description + "\n" + Language.GetTextValue(EndgameRouteTransactions.LockedRewardNeedsCore);
+                check(FrameDetail() == publicRequirement && EndgameRouteFrameTile.InteractionDetail(null, route) == publicRequirement,
+                    $"native frame shows the public Core requirement for {route} even without a viewer");
+                DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 int reward = route switch
                 {
                     DownedBossSystem.EndgameRoute.RebuildHeaven => ModContent.ItemType<RebuiltHeavenHeart>(),

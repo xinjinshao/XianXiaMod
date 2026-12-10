@@ -60,8 +60,12 @@ public class EndgameRouteFrameTile : MasterBossMonumentTile
     {
         Player viewer = player is { active: true, dead: false } ? player : null;
         if (route != DownedBossSystem.EndgameRoute.None)
-            return Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description")
-                + SectLedger.RouteRewardGuidance(route, viewer);
+        {
+            string description = Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description");
+            if (!DownedBossSystem.OldHeavenDaoCoreDefeated)
+                return description + "\n" + Language.GetTextValue(EndgameRouteTransactions.LockedRewardNeedsCore);
+            return description + SectLedger.RouteRewardGuidance(route, viewer);
+        }
         return viewer != null ? HeavenDaoRouteHint.CurrentPreparation(viewer) : "";
     }
 }

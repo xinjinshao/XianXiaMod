@@ -51,6 +51,11 @@ Main.LocalPlayer.dead = true;
 Main.Chat.Clear();
 Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1].Contains("RebuildHeavenDescription"),
  "Dead viewer sees the committed world description without personal recipe advice");
+XianXia.Common.Systems.DownedBossSystem.OldHeavenDaoCoreDefeated = false;
+Main.Chat.Clear();
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 3 && Main.Chat[2].Contains("LockedRewardNeedsCore"),
+ "Dead viewer can still read the public route reward prerequisite");
+XianXia.Common.Systems.DownedBossSystem.OldHeavenDaoCoreDefeated = true;
 XianXia.Common.Systems.DownedBossSystem.ChosenRoute = XianXia.Common.Systems.DownedBossSystem.EndgameRoute.None;
 Main.Chat.Clear();
 Check(frame.RightClick(0, 0) && Main.Chat.Count == 1, "Dead viewer sees only the uncommitted world status");
