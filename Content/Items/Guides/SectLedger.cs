@@ -158,8 +158,7 @@ public class SectLedger : ModItem
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
-            fishing += "\n" + Guidance("TalismanFishingPole").Format(
-                Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
+            fishing += FishingPolePreparation(player);
         if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
         {
             string worm = Lang.GetNPCNameValue(NPCID.Worm);
@@ -172,6 +171,26 @@ public class SectLedger : ModItem
         string chest = stones < QiDrawingTalisman.SpiritStoneCost
             ? "\n" + MaterialDropSources.UndergroundChestStoneHint() : "";
         return materials + chest + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
+    }
+
+    private static string FishingPolePreparation(Player player)
+    {
+        const int pole = ItemID.WoodFishingPole;
+        string name = Lang.GetItemNameValue(pole), bench = Lang.GetItemNameValue(ItemID.WorkBench);
+        string hint = "\n" + Guidance("TalismanFishingPole").Format(name, bench);
+        var recipe = Main.recipe.Take(Recipe.numRecipes).FirstOrDefault(candidate => !candidate.Disabled
+            && candidate.createItem.type == pole && candidate.HasTile(TileID.WorkBenches) && candidate.requiredTile.Count == 1
+            && candidate.Conditions.Count == 0 && candidate.requiredItem.Count == 1 && candidate.HasIngredient(ItemID.Wood));
+        if (recipe == null) return hint;
+
+        Item wood = recipe.requiredItem[0];
+        var group = recipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
+            .FirstOrDefault(candidate => candidate.ValidItems.Contains(wood.type));
+        int carried = System.Math.Min(wood.stack, player.inventory.Take(58).Where(item => !item.IsAir
+            && (item.type == wood.type || group?.ValidItems.Contains(item.type) == true)).Sum(item => item.stack));
+        if (carried == wood.stack && player.adjTile[TileID.WorkBenches])
+            return "\n" + Guidance("ReadyToCraftAtStation").Format(bench, name);
+        return hint + "\n" + Guidance("TalismanFishingPoleMaterials").Format(group?.GetText() ?? Lang.GetItemNameValue(wood.type), carried, wood.stack);
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,

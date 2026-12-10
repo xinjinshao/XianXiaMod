@@ -713,14 +713,40 @@ public partial class SummonAuditSystem
         beginner.inventory[0] = new Item();
         string pole = ledger.GetLocalization("Guidance.TalismanFishingPole").Format(
             Lang.GetItemNameValue(ItemID.WoodFishingPole), Lang.GetItemNameValue(ItemID.WorkBench));
+        var poleRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+            && recipe.createItem.type == ItemID.WoodFishingPole && recipe.HasTile(TileID.WorkBenches));
+        Item rodWood = poleRecipe.requiredItem.Single();
+        var rodWoodGroup = poleRecipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
+            .FirstOrDefault(group => group.ValidItems.Contains(rodWood.type));
+        string PoleMaterials(int count) => ledger.GetLocalization("Guidance.TalismanFishingPoleMaterials").Format(
+            rodWoodGroup?.GetText() ?? Lang.GetItemNameValue(rodWood.type), count, rodWood.stack);
+        string poleGuidance = pole + "\n" + PoleMaterials(0);
         string bait = ledger.GetLocalization("Guidance.TalismanFishingBait").Format(
             Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm), 25);
-        check(empty.Contains(pole) && empty.Contains(bait) && !pole.Contains("Mods.XianXia.") && !bait.Contains("Mods.XianXia."),
+        check(empty.Contains(poleGuidance) && empty.Contains(bait) && !poleGuidance.Contains("Mods.XianXia.") && !bait.Contains("Mods.XianXia."),
             "native beginner ledger names the actual starter pole, station, net, merchant and critter");
+        int alternateWood = rodWoodGroup?.ValidItems.FirstOrDefault(type => type != rodWood.type) ?? rodWood.type;
+        if (alternateWood == 0) alternateWood = rodWood.type;
+        beginner.inventory[4] = new Item(rodWood.type, 1);
+        beginner.inventory[5] = new Item(alternateWood, rodWood.stack - 2);
+        beginner.inventory[58] = new Item(rodWood.type);
+        beginner.adjTile[TileID.WorkBenches] = true;
+        check(SectLedger.GetPreparation(beginner).Contains(PoleMaterials(rodWood.stack - 1)),
+            "native rod guidance counts registered wood across stacks and excludes the mouse slot");
+        beginner.inventory[5].stack++;
+        string readyPole = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(
+            Lang.GetItemNameValue(ItemID.WorkBench), Lang.GetItemNameValue(ItemID.WoodFishingPole));
+        check(SectLedger.GetPreparation(beginner) == empty.Replace(poleGuidance, readyPole, StringComparison.Ordinal),
+            "native exact wood at a workbench gives the rod crafting prompt and preserves the bait hint");
+        beginner.adjTile[TileID.WorkBenches] = false;
+        check(SectLedger.GetPreparation(beginner).Contains(PoleMaterials(rodWood.stack)),
+            "native exact wood away from a workbench retains the station instruction");
+        beginner.inventory[4].TurnToAir();
+        beginner.inventory[5].TurnToAir();
         beginner.inventory[58] = new Item(ItemID.WoodFishingPole);
         check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a fishing pole on the cursor");
         beginner.inventory[57] = new Item(ItemID.ReinforcedFishingPole);
-        check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + pole, "", StringComparison.Ordinal),
+        check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + poleGuidance, "", StringComparison.Ordinal),
             "native ledger accepts a different carried pole and still explains bait");
         beginner.inventory[57] = new Item();
         beginner.inventory[56] = new Item(ItemID.ApprenticeBait);
