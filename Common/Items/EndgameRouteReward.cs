@@ -24,13 +24,12 @@ public abstract class EndgameRouteReward : ModItem
         Item.width = Item.height = 32; Item.maxStack = 1; Item.accessory = true;
         Item.rare = ItemRarityID.Purple; Item.value = Item.buyPrice(gold: 5);
     }
-    internal static bool CoreDefeated => DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core");
-    protected bool Active => CoreDefeated && DownedBossSystem.ChosenRoute == Route;
+    protected bool Active => DownedBossSystem.OldHeavenDaoCoreDefeated && DownedBossSystem.ChosenRoute == Route;
 
     internal string InactiveStatus()
     {
         const string key = "Mods.XianXia.Routes.";
-        if (!CoreDefeated)
+        if (!DownedBossSystem.OldHeavenDaoCoreDefeated)
             return Language.GetTextValue(key + "RewardNeedsCore", Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()));
         if (Active)
             return null;

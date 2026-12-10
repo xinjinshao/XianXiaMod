@@ -98,6 +98,12 @@ public abstract class CultivationTownNPC : ModNPC
 
     protected static bool TryRouteChat(string npc, out string chat)
     {
+        if (!DownedBossSystem.OldHeavenDaoCoreDefeated)
+        {
+            chat = null;
+            return false;
+        }
+
         string dialogue = DownedBossSystem.ChosenRoute switch
         {
             DownedBossSystem.EndgameRoute.RebuildHeaven => "RebuildEnding",
@@ -617,7 +623,10 @@ public class FallenHeavenMessenger : CultivationTownNPC
         bool canReadProgress = viewer is { active: true, dead: false };
         if (TryRouteChat(nameof(FallenHeavenMessenger), out string routeChat))
             return canReadProgress ? routeChat + SectLedger.RouteRewardGuidance(DownedBossSystem.ChosenRoute, viewer) : routeChat;
-        if (Downed("old_heaven_dao_core"))
+        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None)
+            return ServiceChat(nameof(FallenHeavenMessenger), "RouteNeedsCore",
+                Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute)));
+        if (DownedBossSystem.OldHeavenDaoCoreDefeated)
         {
             string chat = ServiceChat(nameof(FallenHeavenMessenger), "CoreDefeated");
             return canReadProgress

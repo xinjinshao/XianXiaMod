@@ -45,6 +45,7 @@
             "RebuildEnding": "You chose to rebuild. This world's route is settled. Craft the Rebuilt Heaven Heart at a Dao Severing Altar to give the new heavens a foundation.",
             "SeverEnding": "You chose to sever. This world cannot accept another route. Craft the Severed Heaven Edge at a Dao Severing Altar and bear the cost of your choice.",
             "StarAbyssEnding": "You chose to accept. The Star Abyss is this world's route. Craft the Star Abyss Pact at a Dao Severing Altar, and watch the pressure that comes with its power.",
+            "RouteNeedsCore": "This world has recorded {0}. Defeat the Old Heaven Dao Core here to unlock the route reward.",
             "CoreDefeated": "The Old Heaven Dao Core has fallen, but this world has no route yet. Reach the Tribulation realm, then use its route material near a Dao Severing Altar. Read the route hint before confirming the permanent world choice. A route reward needs another route material."
           }
         },

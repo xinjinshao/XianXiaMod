@@ -416,17 +416,18 @@ public partial class SummonAuditSystem
             Netplay.Clients[0] = new RemoteClient { Id = 0, Socket = socket, State = 3, IsActive = true };
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
-            byte[,][] snapshots = new byte[4, 2][];
+            byte[,][] snapshots = new byte[4, 3][];
             for (int route = 0; route < snapshots.GetLength(0); route++)
-            for (int moonbone = 0; moonbone < 2; moonbone++)
+            for (int progress = 0; progress < snapshots.GetLength(1); progress++)
             {
-                var bosses = new System.Collections.Generic.List<string> { "old_heaven_dao_core" };
-                if (moonbone != 0) bosses.Add("moonbone_immortal");
+                var bosses = new System.Collections.Generic.List<string>();
+                if (progress < 2) bosses.Add("old_heaven_dao_core");
+                if (progress == 1) bosses.Add("moonbone_immortal");
                 system.LoadWorldData(new TagCompound { ["chosenRoute"] = route,
                     ["downedBosses"] = bosses });
                 socket.Sent.Clear();
                 NetMessage.SendData(MessageID.WorldData, 0);
-                snapshots[route, moonbone] = socket.Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
+                snapshots[route, progress] = socket.Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.WorldData)[2..];
             }
             Main.netMode = NetmodeID.MultiplayerClient;
             Main.player[0] = new Player { active = true, whoAmI = 0 };
@@ -599,6 +600,22 @@ public partial class SummonAuditSystem
                             && (int)DownedBossSystem.ChosenRoute == route && DownedBossSystem.DownedBosses.Contains("moonbone_immortal"),
                             $"native messenger shop receives Moonbone progress alongside route {route}");
                         CheckFrameStock(true, route, viewer);
+                        if (route == 0) continue;
+                        check(ReceiveTownSnapshot(snapshots[route, 2]) == MessageID.WorldData
+                            && (int)DownedBossSystem.ChosenRoute == route
+                            && !DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"),
+                            $"native client receives the recorded route without a Core defeat: {language}/{route}/{viewer}");
+                        string recordedRoute = Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute));
+                        foreach (var npc in npcs)
+                        {
+                            string prefix = $"Mods.XianXia.TownGuidance.Dialogue.{npc.Name}.";
+                            string chat = npc.GetChat();
+                            check(endings.All(ending => !chat.StartsWith(Language.GetTextValue(prefix + ending), StringComparison.Ordinal))
+                                && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal)
+                                && (npc.Name != "FallenHeavenMessenger"
+                                    || chat.StartsWith(Language.GetTextValue(prefix + "RouteNeedsCore", recordedRoute), StringComparison.Ordinal)),
+                                $"native {npc.Name} dialogue accounts for the missing Core defeat: {language}/{route}/{viewer}");
+                        }
                     }
                 }
             }

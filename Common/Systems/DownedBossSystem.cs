@@ -17,6 +17,7 @@ public class DownedBossSystem : ModSystem
 
     public enum EndgameRoute { None = 0, RebuildHeaven = 1, SeverHeaven = 2, AcceptStarAbyss = 3 }
     public static EndgameRoute ChosenRoute { get; private set; }
+    internal static bool OldHeavenDaoCoreDefeated => DownedBosses.Contains("old_heaven_dao_core");
 
     public static bool TryChooseRoute(EndgameRoute route)
     {

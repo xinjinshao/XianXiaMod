@@ -86,3 +86,11 @@ namespace XianXia.Content.Items.HandGenerated {public class TribulationTrainingT
 namespace XianXia.Content.Items.Materials {public class WindStepPill : Terraria.ModLoader.ModItem{}}
 namespace XianXia.Content.Items.Weapons {public class WoodgrainFlyingSword : Terraria.ModLoader.ModItem{}}
 namespace XianXia.Content.Items.Consumables {public class NamespaceMarker{}}
+
+namespace XianXia.Common.Systems
+{
+    internal static class EndgameRouteTransactions
+    {
+        internal static string NameKey(DownedBossSystem.EndgameRoute route) => "Mods.XianXia.Routes." + route;
+    }
+}
