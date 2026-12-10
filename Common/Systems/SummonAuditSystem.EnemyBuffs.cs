@@ -385,6 +385,26 @@ public partial class SummonAuditSystem
                 if (boss.ModNPC is ThunderMarshJiao divingJiao)
                     AuditChargeSnapshot(ThunderMarshJiao.ChargeWarningTicks, ThunderMarshJiao.ChargeDashTicks,
                         () => divingJiao.UpdateJiaoCharge(actor, 240));
+                void AuditDisplacedRing(int startCooldown, Func<bool> update)
+                {
+                    boss.ai[2] = startCooldown;
+                    update();
+                    boss.ai[1] = 1f;
+                    boss.Center += new Vector2(0f, -48f);
+                    boss.netUpdate = false;
+                    var previousNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+                    var previousShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+                    bool consumed = update();
+                    var addedNpcs = Main.npc.Where(npc => npc.active && !previousNpcs.Contains(npc)).ToArray();
+                    var addedShots = Main.projectile.Where(shot => shot.active && !previousShots.Contains(shot)).ToArray();
+                    owned.AddRange(addedNpcs);
+                    ownedProjectiles.AddRange(addedShots);
+                    int hitSlot = 0;
+                    check(consumed && boss.ai.All(value => value == 0f) && boss.netUpdate && boss.velocity == Vector2.Zero
+                        && addedNpcs.Length == 0 && addedShots.Length == 0 && !boss.ModNPC.CanHitPlayer(actor, ref hitSlot),
+                        $"native {boss.ModNPC.Name} relocations on the release frame cancel all attacks and contact");
+                    check(!update() && boss.ai[2] == 1f, $"native {boss.ModNPC.Name} ring restarts its full cooldown");
+                }
                 if (boss.ModNPC is MoonboneImmortal moon)
                 {
                     boss.ai[2] = 225;
@@ -396,7 +416,10 @@ public partial class SummonAuditSystem
                         "native Moonbone ring launches five bolts at baseline ring damage");
                     foreach (Projectile shot in ring)
                         shot.active = false;
+                    AuditDisplacedRing(105, () => moon.UpdateMoonRing(actor, phaseTwo: true, finalPhase: true));
                 }
+                if (boss.ModNPC is AbyssalStarWomb star)
+                    AuditDisplacedRing(120, () => star.UpdateStarRing(actor, phaseTwo: true, finalPhase: true));
                 boss.active = false;
             }
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());

@@ -14,6 +14,7 @@ public partial class AbyssalStarWomb
     private bool ringFrame;
     private int ringTarget = -1;
     private Player ringPlayer;
+    private Vector2 ringWarningOrigin;
     private bool StarPhaseTwo => NPC.life < (int)(NPC.lifeMax * 0.65f);
     private bool StarFinalPhase => NPC.life < (int)(NPC.lifeMax * 0.3f);
     public const int RingWarningTicks = 60, RingRecoveryTicks = 45;
@@ -36,7 +37,8 @@ public partial class AbyssalStarWomb
             return true;
         }
         if ((NPC.ai[1] > 0f || NPC.ai[2] < 0f) && Main.netMode != NetmodeID.MultiplayerClient
-            && ringTarget >= 0 && (NPC.target != ringTarget || !ReferenceEquals(target, ringPlayer))) {
+            && ringTarget >= 0 && (NPC.target != ringTarget || !ReferenceEquals(target, ringPlayer)
+                || (NPC.ai[1] > 0f && NPC.Center != ringWarningOrigin))) {
             NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
             ringTarget = -1; ringPlayer = null;
             NPC.velocity = Vector2.Zero;
@@ -60,6 +62,7 @@ public partial class AbyssalStarWomb
         }
         if (NPC.ai[1] == 0f && Main.netMode != NetmodeID.MultiplayerClient) {
             ringTarget = NPC.target; ringPlayer = target;
+            ringWarningOrigin = NPC.Center;
             // The synced cooldown slot retains the starting phase until release.
             NPC.ai[2] = interval - RingWarningTicks;
             NPC.ai[1] = RingWarningTicks;

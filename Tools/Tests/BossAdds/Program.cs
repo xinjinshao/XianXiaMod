@@ -76,6 +76,29 @@ foreach (int elapsed in new[] { 2, BlackFurnaceIronGolem.ChargeWarningTicks + 1 
         "Displaced furnace restarts full cooldown");
 }
 var contactBoss=Setup();int slot=0;contactBoss.NPC.ai[1]=179;for(int frame=1;frame<=104;frame++){contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot)==(frame>40&&frame<=64),"furnace contact matches exact charge frame "+frame);}contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot),"normal contact returns after full recovery");Collision.Blocked=true;Check(!contactBoss.CanHitPlayer(Main.player[0],ref slot),"furnace wall blocks contact");Collision.Blocked=false;Main.player[1].Center=new(float.NaN,0);Check(!contactBoss.CanHitPlayer(Main.player[1],ref slot),"furnace cannot hit nonfinite secondary player");
+foreach (bool useMoon in new[] { true, false })
+foreach (int remaining in new[] { 18, 1 })
+foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server })
+{
+    Setup();
+    Main.netMode = mode;
+    Projectile.Shots.Clear();
+    var moon = new MoonboneImmortal { NPC = Main.npc[0] };
+    var star = new AbyssalStarWomb { NPC = Main.npc[0] };
+    Terraria.ModLoader.ModNPC boss = useMoon ? moon : star;
+    bool UpdateRing() => useMoon ? moon.UpdateMoonRing(Main.player[0], true, true) : star.UpdateStarRing(Main.player[0], true, true);
+    boss.NPC.ai[2] = useMoon ? 105f : 120f;
+    UpdateRing();
+    boss.NPC.ai[1] = remaining;
+    boss.NPC.Center += new Vector2(0f, 48f);
+    boss.NPC.netUpdate = false;
+    int cooldown = 0;
+    Check(UpdateRing() && boss.NPC.ai.All(value => value == 0f) && boss.NPC.netUpdate
+        && boss.NPC.velocity == Vector2.Zero && Projectile.Shots.Count == 0 && NPC.Calls == 0
+        && !boss.CanHitPlayer(Main.player[0], ref cooldown),
+        "Moved ring origin cancels the telegraphed volley, field and summons without contact");
+    Check(!UpdateRing() && boss.NPC.ai[2] == 1f, "Moved ring origin restarts full cooldown");
+}
 foreach(int spokes in new[]{6,8,12}){Setup();Projectile.Shots.Clear();var moon=new MoonboneImmortal();moon.NPC=Main.npc[0];moon.NPC.ai[2]=(spokes==12?150:spokes==8?210:270)-45;moon.UpdateMoonRing(Main.player[0],spokes>=8,spokes==12);float aim=moon.NPC.ai[3];Main.player[0].Center=new(0,100);for(int tick=1;tick<44;tick++)moon.UpdateMoonRing(Main.player[0],spokes>=8,spokes==12);Check(Projectile.Shots.Count==0,"moon ring waits full warning");moon.UpdateMoonRing(Main.player[0],spokes>=8,spokes==12);Check(Projectile.Shots.Count(s=>s.Type==1)==spokes-1,"moon ring leaves one empty spoke");Check(moon.NPC.ai[3]==aim&&moon.NPC.ai[2]==-30,"moon locks safe direction then recovers");for(int tick=0;tick<30;tick++)moon.UpdateMoonRing(Main.player[0],spokes>=8,spokes==12);Check(moon.NPC.ai[2]==0,"moon recovery lasts thirty ticks");}
 Setup();Projectile.Shots.Clear();var moonClient=new MoonboneImmortal();moonClient.NPC=Main.npc[0];moonClient.NPC.ai[1]=20;moonClient.NPC.ai[2]=225;Main.netMode=1;moonClient.UpdateMoonRing(Main.player[0],false,false);Check(moonClient.NPC.ai[1]==20&&Projectile.Shots.Count==0,"moon client cannot advance warning or fire");var moonBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;moonClient.PreDraw(moonBatch,new(0,0),default);Check(moonBatch.Calls==0,"moon dedicated warning avoids graphics");Main.dedServ=false;moonClient.PreDraw(moonBatch,new(0,0),default);Check(moonBatch.Calls==2,"moon opening has two visible boundaries");
 Setup();

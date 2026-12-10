@@ -14,6 +14,7 @@ public partial class MoonboneImmortal
     private bool ringFrame;
     private int ringTarget = -1;
     private Player ringPlayer;
+    private Vector2 ringWarningOrigin;
     private bool MoonPhaseTwo => NPC.life < (int)(NPC.lifeMax * 0.7f);
     private bool MoonFinalPhase => NPC.life < (int)(NPC.lifeMax * 0.35f);
     public const int RingWarningTicks = 45, RingRecoveryTicks = 30;
@@ -36,7 +37,8 @@ public partial class MoonboneImmortal
             return true;
         }
         if ((NPC.ai[1] > 0f || NPC.ai[2] < 0f) && Main.netMode != NetmodeID.MultiplayerClient
-            && ringTarget >= 0 && (NPC.target != ringTarget || !ReferenceEquals(target, ringPlayer))) {
+            && ringTarget >= 0 && (NPC.target != ringTarget || !ReferenceEquals(target, ringPlayer)
+                || (NPC.ai[1] > 0f && NPC.Center != ringWarningOrigin))) {
             NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
             ringTarget = -1; ringPlayer = null;
             NPC.velocity = Vector2.Zero;
@@ -60,6 +62,7 @@ public partial class MoonboneImmortal
         }
         if (NPC.ai[1] == 0f && Main.netMode != NetmodeID.MultiplayerClient) {
             ringTarget = NPC.target; ringPlayer = target;
+            ringWarningOrigin = NPC.Center;
             // Keep the starting interval in the synced cooldown slot until release.
             NPC.ai[2] = interval - RingWarningTicks;
             NPC.ai[1] = RingWarningTicks;
