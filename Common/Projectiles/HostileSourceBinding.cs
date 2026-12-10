@@ -134,15 +134,18 @@ internal sealed class HostileSourceBinding
         short playerSlot = reader.ReadInt16();
         long session = reader.ReadInt64();
         long npcIdentity = reader.ReadInt64();
-        projectile.timeLeft = remaining >= 0 && remaining <= lifetime ? remaining : 0;
+        bool validRemaining = remaining >= 0 && remaining <= lifetime;
+        if (!validRemaining) projectile.timeLeft = 0;
+        else if (IsCancelled) projectile.timeLeft = System.Math.Clamp(projectile.timeLeft, 0, remaining);
+        else projectile.timeLeft = remaining;
         sourceCancelled |= cancelled;
-        invalidLifetime |= remaining < 0 || remaining > lifetime;
+        invalidLifetime |= !validRemaining;
         sourceSlot = slot;
         sourceType = type;
         sourcePlayerSlot = playerSlot;
         sourcePlayerSession = session > 0 ? session : 0;
         sourceNpcIdentity = npcIdentity > 0 ? npcIdentity : 0;
         hasSourceMetadata = true;
-        return remaining >= 0 && remaining <= lifetime;
+        return validRemaining;
     }
 }

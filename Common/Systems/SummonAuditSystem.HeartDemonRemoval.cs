@@ -106,12 +106,16 @@ public partial class SummonAuditSystem
                     Decode(rangedCancellation[peer], MessageID.SyncProjectile);
                     check(npc.active && rangedReplica.active && rangedReplica.timeLeft == 6 && rangedReplica.ModProjectile.CanDamage() == false,
                         "decoded heart projectile cancellation becomes harmless while the matching heart is still active locally");
+                    rangedReplica.timeLeft = 3;
                     Decode(ranged[peer], MessageID.SyncProjectile);
                     check(rangedReplica.ModProjectile.CanDamage() == false,
                         "replaying the original SyncProjectile cannot restore damage after cancellation");
+                    check(rangedReplica.timeLeft == 3, "old live projectile synchronization cannot extend a fade already in progress");
+                    Decode(rangedCancellation[peer], MessageID.SyncProjectile);
+                    check(rangedReplica.timeLeft == 3, "duplicate cancellation cannot restart a fade already in progress");
                     rangedReplica.ModProjectile.AI();
-                    check(rangedReplica.timeLeft == 6 && rangedReplica.velocity == Vector2.Zero,
-                        "decoded cancelled heart projectile restores its short stationary fade after a stale update");
+                    check(rangedReplica.timeLeft == 3 && rangedReplica.velocity == Vector2.Zero,
+                        "decoded cancelled heart projectile keeps its remaining stationary fade after stale updates");
                     AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     // Use a fresh replica for the independent NPC and epoch invalidation checks.
                     rangedReplica.active = false;
