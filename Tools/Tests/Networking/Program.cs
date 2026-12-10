@@ -2281,18 +2281,25 @@ foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient
             : ModPacket.Sent.Count == sent + 1 && actor.State.CaptureSnapshot() == before,
         "An unobstructed skill panel click uses the usual local or network path.");
 }
-foreach(int mode in new[]{0,1})foreach(int panels in new[]{1,2,3}) {
+foreach(int mode in new[]{0,1})foreach(int focus in new[]{1,2,3,4,8}) {
  SetupSkill();Game.netMode=mode;Game.myPlayer=0;Game.playerInventory=false;InscriptionUISystem.OpenState=EndgameRouteUISystem.OpenState=false;
  var actor=Game.player[0];actor.armor[3]=new Terraria.Item{type=200,stack=1};var input=new XianXia.Common.Players.ArtifactInputPlayer{Player=actor};input.Initialize();
  foreach(var key in KeybindLoader.Keys.Values)key.JustPressed=false;ArtifactKeybindSystem.PanelNextKey.JustPressed=true;input.ProcessTriggers(new Terraria.GameInput.TriggersSet());
- Check(input.SelectedPanelSkill==ArtifactSkill.SwordBurst,"Combat selection exists before a material panel opens");
- InscriptionUISystem.OpenState=(panels&1)!=0;EndgameRouteUISystem.OpenState=(panels&2)!=0;Game.playerInventory=true;
+ Check(input.SelectedPanelSkill==ArtifactSkill.SwordBurst,"Combat selection exists before a material panel or HUD drag takes focus");
+ InscriptionUISystem.OpenState=(focus&1)!=0;EndgameRouteUISystem.OpenState=(focus&2)!=0;
+ Game.playerInventory=CultivationPanelFocus.MaterialPanelOpen;
+ var draggedHud = focus == 4 ? CultivationPanelFocus.HudDragTarget.SkillPanel
+     : focus == 8 ? CultivationPanelFocus.HudDragTarget.EnergyBar : CultivationPanelFocus.HudDragTarget.None;
+ if (draggedHud != CultivationPanelFocus.HudDragTarget.None)
+     Check(CultivationPanelFocus.TryBeginHudDrag(draggedHud), "The tested HUD acquires drag focus");
  var snapshot=actor.State.CaptureSnapshot();int before=ModPacket.Sent.Count;
  ArtifactKeybindSystem.WardSkillKey.JustPressed=ArtifactKeybindSystem.ArtifactSkillKey.JustPressed=ArtifactKeybindSystem.PanelCastKey.JustPressed=true;
  input.ProcessTriggers(new Terraria.GameInput.TriggersSet());
- Check(CultivationPanelFocus.MaterialPanelOpen&&input.SelectedPanelSkill==null&&actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before&&!Game.projectile.Any(p=>p.active),"Material panel focus suppresses all combat keys without casting spending or transmitting");
+ XianXia.Common.Players.ArtifactInputPlayer.RequestPanelSkill(actor, ArtifactSkill.SwordBurst);
+ Check((CultivationPanelFocus.MaterialPanelOpen||CultivationPanelFocus.HudDragActive)&&input.SelectedPanelSkill==null&&actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before&&!Game.projectile.Any(p=>p.active),"Material panel or HUD drag focus suppresses all combat input without casting spending or transmitting");
+ CultivationPanelFocus.EndHudDrag(draggedHud);
  InscriptionUISystem.OpenState=EndgameRouteUISystem.OpenState=false;Game.playerInventory=false;foreach(var key in KeybindLoader.Keys.Values)key.JustPressed=false;ArtifactKeybindSystem.WardSkillKey.JustPressed=true;input.ProcessTriggers(new Terraria.GameInput.TriggersSet());
- Check(!CultivationPanelFocus.MaterialPanelOpen&&(mode==0?actor.State.spiritualEnergy==82&&actor.State.wardGuardTimer==180:actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before+1&&ModPacket.Sent.Last().Data[1]==3),"Closing material panels restores normal direct ward authority or client request path");
+ Check(!CultivationPanelFocus.MaterialPanelOpen&&!CultivationPanelFocus.HudDragActive&&(mode==0?actor.State.spiritualEnergy==82&&actor.State.wardGuardTimer==180:actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before+1&&ModPacket.Sent.Last().Data[1]==3),"Releasing UI focus restores normal direct ward authority or client request path");
 }
 Check(ArtifactKeybindSystem.RouteNextKey!=null&&ArtifactKeybindSystem.RoutePreviousKey!=null&&ArtifactKeybindSystem.RouteConfirmKey!=null&&ArtifactKeybindSystem.RouteCancelKey!=null&&ArtifactKeybindSystem.RouteScrollUpKey!=null&&ArtifactKeybindSystem.RouteScrollDownKey!=null,"All six route browsing and text reading bindings register independently");
 panelBindings.Unload();Check(ArtifactKeybindSystem.PanelNextKey==null&&ArtifactKeybindSystem.PanelPreviousKey==null&&ArtifactKeybindSystem.PanelCastKey==null&&ArtifactKeybindSystem.PanelCancelKey==null&&ArtifactKeybindSystem.ForgeNextKey==null&&ArtifactKeybindSystem.ForgePreviousKey==null&&ArtifactKeybindSystem.ForgeConfirmKey==null&&ArtifactKeybindSystem.ForgeCancelKey==null,"Unload releases panel and forging bindings");
