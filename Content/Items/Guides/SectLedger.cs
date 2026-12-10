@@ -273,19 +273,23 @@ public class SectLedger : ModItem
                     : FormatRecipe(station, out _);
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
-        string CarriedCrateSource(int type, int required)
+        string IngredientSource(int type, int required)
         {
             if (CarriedCount(player, type, required) >= required)
                 return "";
-            var crate = ModContent.GetInstance<MaterialDropSources>().FishingForItem(type)
+            var sources = ModContent.GetInstance<MaterialDropSources>();
+            string material = Lang.GetItemNameValue(type);
+            var crate = sources.FishingForItem(type)
                 .FirstOrDefault(candidate => candidate.CanRightClick() && CarriedCount(player, candidate.Type, 1) > 0);
-            return crate == null ? "" : "\n" + Guidance("SummonMaterialCarriedCrate")
-                .Format(Lang.GetItemNameValue(type), Lang.GetItemNameValue(crate.Type));
+            if (crate != null)
+                return "\n" + Guidance("SummonMaterialCarriedCrate").Format(material, Lang.GetItemNameValue(crate.Type));
+            return string.Concat(sources.ForItem(type).Where(MaterialDropSources.IsUnlocked)
+                .Select(source => "\n" + Guidance("RouteRewardMaterialSource").Format(material, sources.Description(source))));
         }
         if (target == CultivationStage.QiCondensation)
             return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
-                + cursorIngredient + CarriedCrateSource(root, QiCondensingPill.GreenwoodRootCost);
+                + cursorIngredient + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
             Ingredient(slag, FoundationPill.FurnaceSlagCost));
@@ -307,7 +311,7 @@ public class SectLedger : ModItem
         return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
             + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
                 + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient + coreSource
-            + CarriedCrateSource(root, FoundationPill.GreenwoodRootCost) + CarriedCrateSource(slag, FoundationPill.FurnaceSlagCost);
+            + IngredientSource(root, FoundationPill.GreenwoodRootCost) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 
     internal static string GetNextGuidance(Player player)

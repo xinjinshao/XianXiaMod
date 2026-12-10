@@ -502,8 +502,7 @@ public partial class SummonAuditSystem
                     }
                     var recipe = Main.recipe.Take(Recipe.numRecipes).First(entry => entry.createItem.type == station
                         && !entry.Disabled && entry.HasTile(TileID.WorkBenches));
-                    int expectedPillLines = stage == CultivationStage.QiAwakening ? 5 : 7;
-                    check(lines.Length == expectedPillLines && lines[3].Contains(Lang.GetItemNameValue(station))
+                    check(lines.Length > 3 && lines[3].Contains(Lang.GetItemNameValue(station))
                         && lines[3].Contains(ledger.GetLocalization("Guidance.WorkBench").Value)
                         && recipe.requiredItem.All(ingredient => {
                             string name = recipe.ProcessGroupsForText(ingredient.type, out string group)
@@ -955,6 +954,22 @@ public partial class SummonAuditSystem
         string slagHint = ledger.GetLocalization("Guidance.SummonMaterialCarriedCrate")
             .Format(Lang.GetItemNameValue(slag), Lang.GetItemNameValue(slagCrate));
         actor.inventory[4] = new Item();
+        var sources = ModContent.GetInstance<MaterialDropSources>();
+        string DropHint(int type, MaterialDropSource source) => ledger.GetLocalization("Guidance.RouteRewardMaterialSource")
+            .Format(Lang.GetItemNameValue(type), sources.Description(source));
+        string[] rootDrops = sources.ForItem(root).Where(MaterialDropSources.IsUnlocked)
+            .Select(source => DropHint(root, source)).ToArray();
+        string[] slagDrops = sources.ForItem(slag).Where(MaterialDropSources.IsUnlocked)
+            .Select(source => DropHint(slag, source)).ToArray();
+        state.cultivationStage = CultivationStage.QiAwakening;
+        string missingRoot = SectLedger.GetPreparation(actor);
+        check(rootDrops.Length > 0 && slagDrops.Length > 0 && rootDrops.All(hint => missingRoot.Contains(hint))
+            && !slagDrops.Any(hint => missingRoot.Contains(hint)),
+            "native condensation preparation uses registered enemy drops for the missing root only");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        string missingBoth = SectLedger.GetPreparation(actor);
+        check(rootDrops.Concat(slagDrops).All(hint => missingBoth.Contains(hint)),
+            "native Foundation preparation locates registered drops for both common ingredients");
         actor.inventory[5] = new Item(rootCrate);
         actor.inventory[6] = new Item(slagCrate);
         state.cultivationStage = CultivationStage.QiAwakening;
@@ -965,6 +980,7 @@ public partial class SummonAuditSystem
         var beforeCrates = state.CaptureSnapshot();
         string foundationCrates = SectLedger.GetPreparation(actor);
         check(foundationCrates.Contains(RootHint()) && foundationCrates.Contains(slagHint)
+            && !rootDrops.Concat(slagDrops).Any(hint => foundationCrates.Contains(hint))
             && actor.inventory[5].stack == 1 && actor.inventory[6].stack == 1 && state.CaptureSnapshot() == beforeCrates,
             "native Foundation guidance names both carried ingredient crates without consuming either");
         actor.inventory[2].stack = FoundationPill.GreenwoodRootCost;
@@ -973,7 +989,8 @@ public partial class SummonAuditSystem
             "native Foundation guidance omits the carried root crate when only slag is missing");
         actor.inventory[7] = new Item(slag, FoundationPill.FurnaceSlagCost);
         string funded = SectLedger.GetPreparation(actor);
-        check(!funded.Contains(RootHint()) && !funded.Contains(slagHint),
+        check(!funded.Contains(RootHint()) && !funded.Contains(slagHint)
+            && !rootDrops.Concat(slagDrops).Any(hint => funded.Contains(hint)),
             "native Foundation guidance omits carried crate prompts when both common ingredients are funded");
     }
 
