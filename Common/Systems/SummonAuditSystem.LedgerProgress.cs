@@ -1987,12 +1987,13 @@ public partial class SummonAuditSystem
             return tooltips.SingleOrDefault(line => line.Name == tooltipName)?.Text ?? "";
         }
         string RouteHintReadiness() => RouteHintTooltip("RouteReadiness");
-        string RouteMaterialStatus()
+        string RouteMaterialTooltip(string name)
         {
             var tooltips = new List<TooltipLine>();
             routeMaterial.ModifyTooltips(tooltips);
-            return tooltips.Single(line => line.Name == "RouteSelectionStatus").Text;
+            return tooltips.SingleOrDefault(line => line.Name == name)?.Text ?? "";
         }
+        string RouteMaterialStatus() => RouteMaterialTooltip("RouteSelectionStatus");
         try
         {
             Main.myPlayer = actor.whoAmI;
@@ -2170,6 +2171,14 @@ public partial class SummonAuditSystem
                     "native route guide tooltip reads the chosen route from the current world");
                 check(RouteMaterialStatus() == Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked),
                     "native route material tooltip reports the permanent selection lock for each chosen route");
+                check(RouteMaterialTooltip("CurrentRoute") == RouteHintTooltip("CurrentRoute")
+                    && RouteMaterialTooltip("RouteRewardLocked").Length == 0,
+                    "native route material names the same completed world route as the portable guide");
+                DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
+                check(RouteMaterialTooltip("CurrentRoute") == RouteHintTooltip("CurrentRoute")
+                    && RouteMaterialTooltip("RouteRewardLocked") == Language.GetTextValue(EndgameRouteTransactions.LockedRewardNeedsCore),
+                    "native route material names the saved route and explains the missing Core defeat");
+                DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
                 string description = Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description");
                 int reward = route switch
                 {
@@ -2203,7 +2212,8 @@ public partial class SummonAuditSystem
             }
             unselected["chosenRoute"] = 0;
             world.LoadWorldData(unselected);
-            check(RouteHintTooltip("CurrentRoute").Length == 0 && RouteHintReadiness().Length != 0,
+            check(RouteHintTooltip("CurrentRoute").Length == 0 && RouteHintReadiness().Length != 0
+                && RouteMaterialTooltip("CurrentRoute").Length == 0 && RouteMaterialTooltip("RouteRewardLocked").Length == 0,
                 "native route guide restores readiness after loading an uncommitted world");
         }
         finally

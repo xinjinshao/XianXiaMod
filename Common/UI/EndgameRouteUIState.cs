@@ -202,7 +202,7 @@ public class EndgameRouteUIState : UIState
     }
     internal static string LockedRouteSummary(DownedBossSystem.EndgameRoute route) =>
         Text("WorldRouteLocked") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route)
-        + (DownedBossSystem.OldHeavenDaoCoreDefeated ? "" : "\n\n" + Text("LockedRewardNeedsCore"));
+        + (DownedBossSystem.OldHeavenDaoCoreDefeated ? "" : "\n\n" + Language.GetTextValue(EndgameRouteTransactions.LockedRewardNeedsCore));
 
     internal static float ScrollPosition(float position, CultivationPanelFocus.NavigationAction action) => action switch
     {

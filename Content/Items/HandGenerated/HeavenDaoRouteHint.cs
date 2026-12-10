@@ -17,7 +17,7 @@ public class HeavenDaoRouteHint : ModItem
             Language.GetTextValue(nameKey), Language.GetTextValue(nameKey + "Description"));
     }
 
-    private static string CurrentRouteText(DownedBossSystem.EndgameRoute route) =>
+    internal static string CurrentRouteText(DownedBossSystem.EndgameRoute route) =>
         Language.GetTextValue("Mods.XianXia.RouteGuide.Current", Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
 
     internal static string CurrentPreparation(Player player)

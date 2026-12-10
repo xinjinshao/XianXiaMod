@@ -15,6 +15,7 @@ public static class EndgameRouteTransactions
     private const string UnavailablePlayer = "Mods.XianXia.Routes.PlayerUnavailable";
     private const string AlreadyChosen = "Mods.XianXia.Routes.AlreadyChosen";
     internal const string WorldRouteLocked = "Mods.XianXia.Routes.WorldRouteLocked";
+    internal const string LockedRewardNeedsCore = "Mods.XianXia.Routes.LockedRewardNeedsCore";
 
     private static bool CanAct(Player player) => player.active && !player.dead && !player.noItems && !player.CCed;
 

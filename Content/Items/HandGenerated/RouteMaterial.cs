@@ -26,6 +26,15 @@ public class RouteMaterial : ModItem
         string failure = EndgameRouteTransactions.PreviewRequirementFailure(player);
         string status = failure.Length == 0 ? "Mods.XianXia.Routes.ReadyToPreview" : failure;
         tooltips.Add(new TooltipLine(Mod, "RouteSelectionStatus", Language.GetTextValue(status)));
+
+        var route = DownedBossSystem.ChosenRoute;
+        if (route == DownedBossSystem.EndgameRoute.None)
+            return;
+
+        tooltips.Add(new TooltipLine(Mod, "CurrentRoute", HeavenDaoRouteHint.CurrentRouteText(route)));
+        if (!DownedBossSystem.OldHeavenDaoCoreDefeated)
+            tooltips.Add(new TooltipLine(Mod, "RouteRewardLocked",
+                Language.GetTextValue(EndgameRouteTransactions.LockedRewardNeedsCore)));
     }
 
     public override bool? UseItem(Player player)
