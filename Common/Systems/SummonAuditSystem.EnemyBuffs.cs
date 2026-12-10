@@ -215,8 +215,14 @@ public partial class SummonAuditSystem
                 ModContent.NPCType<FurnaceAshGolem>(), windup: 0);
             AuditRangedEnemySight(check, actor, owned, ownedProjectiles, output,
                 ModContent.NPCType<WanderingSpiritSlime>(), windup: 0);
-            foreach (var (bossType, damage) in new[] { (ModContent.NPCType<SpiritVeinWyrm>(), 12),
-                (ModContent.NPCType<BlackFurnaceIronGolem>(), 18), (ModContent.NPCType<TribulationCloudAvatar>(), 18) })
+            foreach (var (bossType, boltDamage, patternDamage, minimumShots) in new[] {
+                (ModContent.NPCType<SpiritVeinWyrm>(), 12, 12, 1),
+                (ModContent.NPCType<BlackFurnaceIronGolem>(), 18, 18, 4),
+                (ModContent.NPCType<TribulationCloudAvatar>(), 18, 18, 4),
+                (ModContent.NPCType<ThunderMarshJiao>(), 19, 19, 4),
+                (ModContent.NPCType<AbyssalStarWomb>(), 18, 18, 3),
+                (ModContent.NPCType<FormlessSwordSoul>(), 24, 18, 3),
+                (ModContent.NPCType<GreenwoodMedicineKingEcho>(), 22, 18, 4) })
             {
                 int bossSlot = NPC.NewNPC(new EntitySource_Misc("EarlyBossProjectileAudit"), Main.maxTilesX * 8, 200, bossType);
                 check(bossSlot < Main.maxNPCs, "native early boss attack audit allocates its source");
@@ -231,15 +237,25 @@ public partial class SummonAuditSystem
                     typeof(SpiritVeinWyrm).GetMethod("FireSpiritBolts", BindingFlags.Instance | BindingFlags.NonPublic)!
                         .Invoke(wyrm, new object[] { actor, false, false });
                 }
+                else if (boss.ModNPC is ThunderMarshJiao jiao)
+                {
+                    boss.ai[2] = 149;
+                    boss.localAI[1] = 269;
+                    typeof(ThunderMarshJiao).GetMethod("FireLightningPatterns", BindingFlags.Instance | BindingFlags.NonPublic)!
+                        .Invoke(jiao, new object[] { actor, false, false });
+                }
                 else
                 {
                     boss.ai[0] = 149;
-                    boss.ai[2] = 269;
+                    if (boss.ModNPC is not (AbyssalStarWomb or FormlessSwordSoul))
+                        boss.ai[2] = 269;
                     boss.ModNPC.AI();
                 }
                 var shots = Main.projectile.Where(shot => shot.active && !priorShots.Contains(shot)).ToArray();
                 ownedProjectiles.AddRange(shots);
-                check(shots.Length >= (boss.ModNPC is SpiritVeinWyrm ? 1 : 4) && shots.All(shot => shot.damage == damage),
+                int boltType = ModContent.ProjectileType<BossSpiritBoltProjectile>();
+                check(shots.Length >= minimumShots
+                    && shots.All(shot => shot.damage == (shot.type == boltType ? boltDamage : patternDamage)),
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
                 foreach (Projectile shot in shots)
                     shot.active = false;

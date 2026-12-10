@@ -161,7 +161,7 @@ public partial class GreenwoodMedicineKingEcho : ModNPC
 
             Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
 
-            int damage = Math.Max(18, NPC.damage / 3);
+            int damage = BossStatRules.HostileProjectileDamage(nameof(GreenwoodMedicineKingEcho), 3, 18);
 
             for (int i = -1; i <= 1; i++)
 
@@ -201,7 +201,7 @@ public partial class GreenwoodMedicineKingEcho : ModNPC
 
 
 
-            int fDmg = Math.Max(18, NPC.damage / 4);
+            int fDmg = BossStatRules.HostileProjectileDamage(nameof(GreenwoodMedicineKingEcho), 4, 18);
 
             Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center + target.velocity * 16f, Vector2.Zero,
 

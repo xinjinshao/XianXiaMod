@@ -148,7 +148,7 @@ public partial class ThunderMarshJiao : global::XianXia.Common.NPCs.LinkedWormNP
         {
             NPC.ai[2] = 0f;
             Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
-            int damage = Math.Max(18, NPC.damage / 3);
+            int damage = BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18);
             for (int i = -1; i <= 1; i++)
             {
                 Vector2 velocity = aim.RotatedBy(MathHelper.ToRadians(12f * i)) * (phaseTwo ? 9.5f : 7.5f);
@@ -173,7 +173,7 @@ public partial class ThunderMarshJiao : global::XianXia.Common.NPCs.LinkedWormNP
         }
 
         NPC.localAI[1] = 0f;
-        int warningDamage = Math.Max(18, NPC.damage / 3);
+        int warningDamage = BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18);
         const int lanes = 1;
         for (int i = 0; i < lanes; i++)
         {
@@ -270,7 +270,7 @@ public class ThunderMarshJiaoTail : global::XianXia.Common.NPCs.LinkedWormNPC
             NPC.Center,
             aim,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-            Math.Max(18, head.damage / 3),
+            BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18),
             1.3f,
             Main.myPlayer);
     }

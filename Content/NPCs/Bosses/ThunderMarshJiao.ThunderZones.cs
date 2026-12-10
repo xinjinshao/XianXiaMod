@@ -22,11 +22,11 @@ public partial class ThunderMarshJiao
         for (int sign = -1; sign <= 1; sign += 2) {
             Projectile.NewProjectile(NPC.GetSource_FromAI(), origin + new Vector2(sign * DiveLightningOffset, 0f),
                 Vector2.Zero, ModContent.ProjectileType<TribulationWarningLineProjectile>(),
-                Math.Max(18, NPC.damage / 3), 1.2f, Main.myPlayer);
+                BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18), 1.2f, Main.myPlayer);
             if (finalPhase)
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), origin + new Vector2(sign * DiveArrayOffset, 0f),
                     Vector2.Zero, ModContent.ProjectileType<BossArrayFieldProjectile>(),
-                    Math.Max(18, NPC.damage / 4), 1.2f, Main.myPlayer);
+                    BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 4, 18), 1.2f, Main.myPlayer);
         }
     }
 }

@@ -82,7 +82,7 @@ public partial class FormlessSwordSoul
                 Vector2 position = center + across * (side * (112f + row * 48f)) + along * (end * 320f);
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), position, along * (-end * (rows == 3 ? 10f : 8f)),
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-                    Math.Max(18, NPC.damage / 4), 1.4f, Main.myPlayer);
+                    BossStatRules.HostileProjectileDamage(nameof(FormlessSwordSoul), 4, 18), 1.4f, Main.myPlayer);
             }
         if (rows >= 2) SpawnSwordAdds();
     }

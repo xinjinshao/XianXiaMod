@@ -5,6 +5,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.GameContent;
 using Microsoft.Xna.Framework.Graphics;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -76,7 +77,7 @@ public partial class AbyssalStarWomb
     }
     private void SpawnStarRing(Player target)
     {
-        int ringDmg = Math.Max(18, NPC.damage / 4);
+        int ringDmg = BossStatRules.HostileProjectileDamage(nameof(AbyssalStarWomb), 4, 18);
 
         int spokes = LockedRingSpokes;
         bool finalPhase = spokes == 12;

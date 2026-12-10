@@ -728,7 +728,7 @@ public partial class SummonAuditSystem : ModSystem
                             "native jiao tail needs a fresh windup after the wall is removed");
                         volleyTail.ModNPC.AI();
                         Projectile[] tailBolts = TailBolts();
-                        Check(volleyTail.localAI[0] == 0 && tailBolts.Length == 1 && tailBolts[0].velocity.X > 0,
+                        Check(volleyTail.localAI[0] == 0 && tailBolts.Length == 1 && tailBolts[0].velocity.X > 0 && tailBolts[0].damage == 19,
                             "native jiao tail fires exactly one aimed bolt on frame 120");
                     }
                     finally
@@ -843,6 +843,7 @@ public partial class SummonAuditSystem : ModSystem
                 TickJiao();NPC[] jiaoSegments=Main.npc.Where(npc=>npc.active&&!beforeJiaoNpcs.Contains(npc)).ToArray();Projectile[] jiaoZones=Main.projectile.Where(projectile=>projectile.active&&!beforeJiaoProjectiles.Contains(projectile)).ToArray();
                 Check(jiaoSegments.Length==14,"registered jiao creates thirteen body segments and tail");Check(jiaoZones.Length==(jiaoStage==1?2:4),"registered jiao flank zone count by phase");Vector2 lockedJiaoPoint=Main.player[0].Center;
                 foreach(Projectile zone in jiaoZones){float expectedOffset=zone.ModProjectile is global::XianXia.Content.Projectiles.TribulationWarningLineProjectile?160:256;
+                    Check(zone.damage == (expectedOffset == 160 ? 19 : 18), "registered jiao flanks retain baseline damage through the dive");
                     Check(Math.Abs(zone.Center.X-lockedJiaoPoint.X)==expectedOffset&&zone.Center.Y==lockedJiaoPoint.Y,"registered jiao fixed flank placement");Check(zone.ModProjectile.CanDamage()==false,"registered jiao zones start harmless");
                     using var packet=new MemoryStream();zone.ModProjectile.SendExtraAI(new BinaryWriter(packet));Check(packet.Length==27,"registered jiao zones carry existing source packet");}
                 Main.player[0].position.X+=64;
