@@ -14,6 +14,7 @@ public class BossSpiritBoltProjectile : ModProjectile
 
     public const int Lifetime = 240;
     public const int CancellationFade = 6;
+    internal const int BoltSize = 18;
     private readonly HostileSourceBinding sourceBinding = new();
     private bool invalidAge, invalidGeometry;
     public override void OnSpawn(IEntitySource source) => sourceBinding.Capture(source);
@@ -28,8 +29,8 @@ public class BossSpiritBoltProjectile : ModProjectile
 
     public override void SetDefaults()
     {
-        Projectile.width = 18;
-        Projectile.height = 18;
+        Projectile.width = BoltSize;
+        Projectile.height = BoltSize;
         Projectile.hostile = true;
         Projectile.friendly = false;
         Projectile.penetrate = 1;

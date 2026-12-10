@@ -6,12 +6,14 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.GameContent;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
 public partial class FormlessSwordSoul
 {
     public const int LaneWarningTicks = 45, LaneRecoveryTicks = 45;
+    private const float LaneReach = 320f, BoltMargin = BossSpiritBoltProjectile.BoltSize / 2f + 16f;
     private bool laneFrame, nextVertical;
     private int laneTarget = -1;
     private Player lanePlayer;
@@ -79,12 +81,30 @@ public partial class FormlessSwordSoul
         int rows = LockedLaneRows;
         for (int row = 0; row < rows; row++) foreach (float side in new[] { -1f, 1f })
             foreach (float end in new[] { -1f, 1f }) {
-                Vector2 position = center + across * (side * (112f + row * 48f)) + along * (end * 320f);
+                Vector2 position = LaneCenter(center, across, row, side) + along * (end * LaneReach);
+                if (!FitsLaneEndpoint(position)) continue;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), position, along * (-end * (rows == 3 ? 10f : 8f)),
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
+                    ModContent.ProjectileType<BossSpiritBoltProjectile>(),
                     BossStatRules.HostileProjectileDamage(nameof(FormlessSwordSoul), 4, 18), 1.4f, Main.myPlayer);
             }
         if (rows >= 2) SpawnSwordAdds();
+    }
+    private static Vector2 LaneCenter(Vector2 center, Vector2 across, int row, float side) =>
+        center + across * (side * (112f + row * 48f));
+
+    private static bool FitsLaneEndpoint(Vector2 point) => point.X >= BoltMargin && point.X <= Main.maxTilesX * 16f - BoltMargin
+        && point.Y >= BoltMargin && point.Y <= Main.maxTilesY * 16f - BoltMargin;
+
+    private static void DrawLane(SpriteBatch batch, Vector2 screenPos, Vector2 center, Vector2 along, bool vertical, Color color)
+    {
+        Vector2 start = center - along * LaneReach, end = center + along * LaneReach;
+        if (!FitsLaneEndpoint(start) && !FitsLaneEndpoint(end)) return;
+        float coordinate = vertical ? center.Y : center.X;
+        float worldLength = (vertical ? Main.maxTilesY : Main.maxTilesX) * 16f;
+        float from = Math.Max(-LaneReach, BoltMargin - coordinate);
+        float to = Math.Min(LaneReach, worldLength - BoltMargin - coordinate);
+        batch.Draw(TextureAssets.MagicPixel.Value, center + along * from - screenPos, null, color,
+            along.ToRotation(), Vector2.Zero, new Vector2(to - from, 2f), SpriteEffects.None, 0f);
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => BossTargeting.HasLivingTarget(NPC)
         && ValidLaneState() && !laneFrame && NPC.ai[1] == 0f && NPC.ai[2] >= 0f
@@ -94,18 +114,14 @@ public partial class FormlessSwordSoul
     {
         if (Main.dedServ || !ValidLaneState() || NPC.ai[1] == 0f) return true;
         Vector2 center = new(NPC.ai[0], NPC.ai[3]);
-        Vector2 along = NPC.ai[1] < 0f ? Vector2.UnitY : new Vector2(1f, 0f);
+        bool vertical = NPC.ai[1] < 0f;
+        Vector2 along = vertical ? Vector2.UnitY : new Vector2(1f, 0f);
         Vector2 across = new(-along.Y, along.X);
         int rows = LockedLaneRows;
         foreach (float side in new[] { -1f, 1f }) {
-            Vector2 start = center + across * (side * 80f) - along * 320f - screenPos;
-            spriteBatch.Draw(TextureAssets.MagicPixel.Value, start, null, Color.LightGreen * 0.8f,
-                along.ToRotation(), Vector2.Zero, new Vector2(640f, 2f), SpriteEffects.None, 0f);
-            for (int row = 0; row < rows; row++) {
-                start = center + across * (side * (112f + row * 48f)) - along * 320f - screenPos;
-                spriteBatch.Draw(TextureAssets.MagicPixel.Value, start, null, Color.Cyan * 0.6f,
-                    along.ToRotation(), Vector2.Zero, new Vector2(640f, 2f), SpriteEffects.None, 0f);
-            }
+            DrawLane(spriteBatch, screenPos, center + across * (side * 80f), along, vertical, Color.LightGreen * 0.8f);
+            for (int row = 0; row < rows; row++)
+                DrawLane(spriteBatch, screenPos, LaneCenter(center, across, row, side), along, vertical, Color.Cyan * 0.6f);
         }
         return true;
     }

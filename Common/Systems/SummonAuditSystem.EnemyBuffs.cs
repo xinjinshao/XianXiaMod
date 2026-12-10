@@ -398,6 +398,41 @@ public partial class SummonAuditSystem
                 if (boss.ModNPC is ThunderMarshJiao divingJiao)
                     AuditChargeSnapshot(ThunderMarshJiao.ChargeWarningTicks, ThunderMarshJiao.ChargeDashTicks,
                         () => divingJiao.UpdateJiaoCharge(actor, 240));
+                if (boss.ModNPC is FormlessSwordSoul sword)
+                {
+                    Vector2 savedCenter = actor.Center;
+                    try
+                    {
+                        actor.Center = new Vector2(40f, 40f);
+                        boss.Center = new Vector2(104f, 104f);
+                        foreach (bool vertical in new[] { false, true })
+                        {
+                            var oldLanes = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            boss.ai[2] = 255f;
+                            for (int tick = 0; tick < FormlessSwordSoul.LaneWarningTicks; tick++)
+                                sword.UpdateSwordLanes(actor, phaseTwo: false, finalPhase: false);
+                            var laneShots = Main.projectile.Where(shot => shot.active && !oldLanes.Contains(shot)).ToArray();
+                            ownedProjectiles.AddRange(laneShots);
+                            CheckSwordEndpoint(laneShots, vertical);
+                            for (int tick = 0; tick < FormlessSwordSoul.LaneRecoveryTicks; tick++)
+                                sword.UpdateSwordLanes(actor, phaseTwo: false, finalPhase: false);
+                        }
+                    }
+                    finally { actor.Center = savedCenter; }
+
+                    void CheckSwordEndpoint(Projectile[] laneShots, bool vertical)
+                    {
+                        Vector2 expectedCenter = vertical ? new Vector2(152f, 360f) : new Vector2(360f, 152f);
+                        Vector2 expectedVelocity = vertical ? new Vector2(0f, -8f) : new Vector2(-8f, 0f);
+                        check(laneShots.Length == 1 && laneShots[0].Center == expectedCenter && laneShots[0].velocity == expectedVelocity,
+                            "native sword corner releases only its inward endpoint with the central lane clear");
+                        Projectile laneShot = laneShots[0];
+                        laneShot.Update(laneShot.whoAmI);
+                        check(laneShot.active && laneShot.timeLeft == BossSpiritBoltProjectile.Lifetime - 1,
+                            "native sword edge bolt survives its first projectile update");
+                        laneShot.active = false;
+                    }
+                }
                 void AuditDisplacedRing(int startCooldown, Func<bool> update)
                 {
                     boss.ai[2] = startCooldown;

@@ -19,7 +19,7 @@ namespace Terraria {public static class Collision{public static bool SpawnBlocke
 
 namespace XianXia.Content.NPCs.Bosses{public partial class MoonboneImmortal:Terraria.ModLoader.ModNPC{}}
 namespace XianXia.Content.NPCs.Enemies{public class ArchivedImmortalSoul{}}
-namespace XianXia.Content.Projectiles{public class BossSpiritBoltProjectile{}public partial class BossArrayFieldProjectile{}}
+namespace XianXia.Content.Projectiles{public class BossSpiritBoltProjectile{public const int BoltSize=18;}public partial class BossArrayFieldProjectile{}}
 namespace Terraria{public static class Projectile{public static int FailureResult=int.MinValue;public static List<Microsoft.Xna.Framework.Vector2> Positions=new();public static List<(int Type,Microsoft.Xna.Framework.Vector2 Velocity)> Shots=new();public static int NewProjectile(object source,Microsoft.Xna.Framework.Vector2 p,Microsoft.Xna.Framework.Vector2 v,int type,int damage,float kb,int owner){Positions.Add(p);Shots.Add((type,v));return FailureResult==int.MinValue?0:FailureResult;}}}
 
 namespace XianXia.Content.NPCs.Bosses{public partial class TribulationCloudAvatar:Terraria.ModLoader.ModNPC{}}

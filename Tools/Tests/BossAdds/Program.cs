@@ -357,10 +357,10 @@ foreach(int invalid in Enumerable.Range(0,6)){Setup();var deniedSword=new Formle
 foreach(int mode in new[]{0,2})foreach(int rows in new[]{1,2,3}) {
  Setup();Main.netMode=mode;var lanes=new FormlessSwordSoul{NPC=Main.npc[0]};int interval=rows==3?180:rows==2?240:300;int contactSlot=0;
  for(int orientation=0;orientation<2;orientation++) {
-  Projectile.Shots.Clear();Projectile.Positions.Clear();lanes.NPC.ai[2]=interval-45;Main.player[0].Center=new(100,100);
-  for(int warning=1;warning<=45;warning++){lanes.UpdateSwordLanes(Main.player[0],rows>=2,rows==3);if(warning==1)Main.player[0].Center=new(200,200);Check(Projectile.Shots.Count==(warning==45?rows*4:0),"Sword lanes wait full warning before symmetric rows release");Check(!lanes.CanHitPlayer(Main.player[0],ref contactSlot),"Sword warning and release refuse contact");Check(lanes.NPC.ai[0]==100&&lanes.NPC.ai[3]==100,"Sword warning locks center despite target movement");}
+  Projectile.Shots.Clear();Projectile.Positions.Clear();lanes.NPC.ai[2]=interval-45;Main.player[0].Center=new(700,700);
+  for(int warning=1;warning<=45;warning++){lanes.UpdateSwordLanes(Main.player[0],rows>=2,rows==3);if(warning==1)Main.player[0].Center=new(200,200);Check(Projectile.Shots.Count==(warning==45?rows*4:0),"Sword lanes wait full warning before symmetric rows release");Check(!lanes.CanHitPlayer(Main.player[0],ref contactSlot),"Sword warning and release refuse contact");Check(lanes.NPC.ai[0]==700&&lanes.NPC.ai[3]==700,"Sword warning locks center despite target movement");}
   Check(Projectile.Shots.All(s=>orientation==0?s.Velocity.Y==0:s.Velocity.X==0),"Sword alternates horizontal and vertical rows");
-  Check(Projectile.Positions.All(p=>orientation==0?Math.Abs(p.Y-100)>=112&&Math.Abs(p.X-100)==320:Math.Abs(p.X-100)>=112&&Math.Abs(p.Y-100)==320),"Sword central safe corridor remains clear of spawn rows");
+  Check(Projectile.Positions.All(p=>orientation==0?Math.Abs(p.Y-700)>=112&&Math.Abs(p.X-700)==320:Math.Abs(p.X-700)>=112&&Math.Abs(p.Y-700)==320),"Sword central safe corridor remains clear of spawn rows");
   for(int recovery=1;recovery<=45;recovery++){lanes.UpdateSwordLanes(Main.player[0],rows>=2,rows==3);Check(!lanes.CanHitPlayer(Main.player[0],ref contactSlot),"Sword full recovery includes harmless final frame");}
   lanes.UpdateSwordLanes(Main.player[0],rows>=2,rows==3);Check(lanes.CanHitPlayer(Main.player[0],ref contactSlot),"Sword normal contact resumes after full recovery");
  }
@@ -376,7 +376,7 @@ Projectile.Shots.Clear();
 Projectile.Positions.Clear();
 var crossingSword = new FormlessSwordSoul { NPC = Main.npc[0] };
 crossingSword.NPC.ai[2] = 195;
-Main.player[0].Center = new Vector2(100f, 100f);
+Main.player[0].Center = new Vector2(700f, 700f);
 crossingSword.UpdateSwordLanes(Main.player[0], true, false);
 crossingSword.NPC.life = 1;
 Main.player[0].Center = new Vector2(200f, 200f);
@@ -389,10 +389,41 @@ for (int frame = 1; frame < FormlessSwordSoul.LaneWarningTicks; frame++) {
     crossingSword.UpdateSwordLanes(Main.player[0], true, true);
 }
 Check(Projectile.Shots.Count == 8 && Projectile.Shots.All(shot => Math.Abs(shot.Velocity.X) == 8f)
-    && Projectile.Positions.All(position => Math.Abs(position.Y - 100f) is 112f or 160f),
+    && Projectile.Positions.All(position => Math.Abs(position.Y - 700f) is 112f or 160f),
     "Sword phase change keeps the warned rows, speed, and center until release");
 foreach(int mode in new[]{0,1,2})foreach(float bad in new[]{float.NaN,float.PositiveInfinity,-46f,46f,0.5f}){Setup();Main.netMode=mode;var badLanes=new FormlessSwordSoul{NPC=Main.npc[0]};badLanes.NPC.ai[1]=bad;int invalidLaneSlot=0;Check(badLanes.UpdateSwordLanes(Main.player[0],false,false)&&!badLanes.CanHitPlayer(Main.player[0],ref invalidLaneSlot),"Sword malformed countdown harmless");Check(mode==1||badLanes.NPC.ai.All(v=>v==0),"Sword authority repairs invalid countdown");}
-Setup();Projectile.Shots.Clear();var laneClient=new FormlessSwordSoul{NPC=Main.npc[0]};laneClient.NPC.ai[1]=-20;Main.netMode=1;laneClient.UpdateSwordLanes(Main.player[0],false,false);Check(laneClient.NPC.ai[1]==-20&&Projectile.Shots.Count==0,"Sword client keeps signed vertical countdown and never fires");var laneBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==0,"Sword dedicated preview skips rendering");Main.dedServ=false;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==4,"Sword preview draws safe edges and dangerous row paths");
+Setup();Projectile.Shots.Clear();var laneClient=new FormlessSwordSoul{NPC=Main.npc[0]};laneClient.NPC.ai[0]=700;laneClient.NPC.ai[3]=700;laneClient.NPC.ai[1]=-20;Main.netMode=1;laneClient.UpdateSwordLanes(Main.player[0],false,false);Check(laneClient.NPC.ai[1]==-20&&Projectile.Shots.Count==0,"Sword client keeps signed vertical countdown and never fires");var laneBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==0,"Sword dedicated preview skips rendering");Main.dedServ=false;laneClient.PreDraw(laneBatch,default,default);Check(laneBatch.Calls==4,"Sword preview draws safe edges and dangerous row paths");
+foreach (int sign in new[] { -1, 1 })
+{
+    Setup();
+    Main.dedServ = false;
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    var edgeSword = new FormlessSwordSoul { NPC = Main.npc[0] };
+    Player actor = Main.player[0];
+    actor.Center = sign < 0 ? new Vector2(40f, 40f) : world - new Vector2(40f, 40f);
+    Vector2 inner = new(-sign, -sign);
+    edgeSword.NPC.Center = actor.Center + inner * 64f;
+    foreach (bool vertical in new[] { false, true })
+    {
+        Projectile.Positions.Clear();
+        Projectile.Shots.Clear();
+        edgeSword.NPC.ai[2] = 255f;
+        edgeSword.UpdateSwordLanes(actor, false, false);
+        var preview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+        edgeSword.PreDraw(preview, default, default);
+        Vector2 expected = actor.Center + new Vector2(inner.X * (vertical ? 112f : 320f), inner.Y * (vertical ? 320f : 112f));
+        Check(preview.Calls == 2 && preview.Draws.All(draw => draw.Scale.X == 335f)
+            && preview.Draws.Any(draw => vertical ? draw.Position.X == expected.X : draw.Position.Y == expected.Y),
+            "Sword draws one inward warning path and its refuge edge, clipped along the attack axis");
+        for (int tick = 1; tick < FormlessSwordSoul.LaneWarningTicks; tick++)
+            edgeSword.UpdateSwordLanes(actor, false, false);
+        Check(Projectile.Positions.SequenceEqual(new[] { expected })
+            && Projectile.Shots.Single().Velocity == (vertical ? new Vector2(0f, sign * 8f) : new Vector2(sign * 8f, 0f)),
+            "Sword emits only the playable endpoint and keeps its direction toward the lock");
+        for (int tick = 0; tick < FormlessSwordSoul.LaneRecoveryTicks; tick++)
+            edgeSword.UpdateSwordLanes(actor, false, false);
+    }
+}
 foreach(int mode in new[]{0,2}) {
  Setup();Main.netMode=mode;var medicine=new GreenwoodMedicineKingEcho{NPC=Main.npc[0]};medicine.NPC.lifeMax=10000;medicine.NPC.life=5000;int hitSlot=0;
  for(int healing=0;healing<3;healing++) {
