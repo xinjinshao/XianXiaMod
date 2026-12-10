@@ -15,6 +15,7 @@ public partial class SummonAuditSystem
     private static void AuditThunderShrines(Action<bool,string> check)
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 500,120,51,13);
+        var previousChests = (Chest[])Main.chest.Clone();
         int floor = area.Bottom - 3, cloud = ModContent.TileType<ThunderCloudTile>();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
@@ -74,8 +75,34 @@ public partial class SummonAuditSystem
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(stone,cloud,2,stoneX + 3,floor,map),"native owned shrine exception applies only to its exact planned stone position");
             check(GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(stone,cloud,2,stoneX,floor,map) && ThunderCloudShrineSystem.StoneIntact(area),
                 "native shrine accepts its real two-by-two thunder stone with complete engine frames");
+            int chestX = area.Left + ThunderCloudShrineSystem.SupplyChestOffset, chestY = floor - 2;
+            Tile chestCell = Main.tile[chestX, chestY];
+            chestCell.RedWire = true;
+            check(ThunderCloudShrineSystem.TryPlaceSupplyChest(area) < 0 && chestCell.RedWire,
+                "native shrine supply chest preserves wired cells");
+            chestCell.RedWire = false;
+            config.EnableWorldGeneration = false;
+            check(ThunderCloudShrineSystem.TryPlaceSupplyChest(area) < 0, "native disabled world generation skips shrine supplies");
+            config.EnableWorldGeneration = true;
+            Main.netMode = NetmodeID.MultiplayerClient;
+            check(ThunderCloudShrineSystem.TryPlaceSupplyChest(area) < 0, "native clients cannot place shrine supplies");
+            Main.netMode = NetmodeID.Server;
+            int chestIndex = ThunderCloudShrineSystem.TryPlaceSupplyChest(area);
+            check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex,
+                "native shrine places one supply chest away from the thunder stone");
+            Item[] supplies = Main.chest[chestIndex].item;
+            check(supplies[0].type == ItemID.FeatherfallPotion && supplies[0].stack == 2
+                && supplies[1].type == ItemID.RecallPotion && supplies[1].stack == 2
+                && supplies[2].type == ItemID.Rope && supplies[2].stack == 30,
+                "native shrine chest supplies a safe descent without granting boss materials");
+            foreach (Item item in supplies)
+                item.TurnToAir();
+            check(ThunderCloudShrineSystem.TryPlaceSupplyChest(area) < 0 && supplies[0].IsAir,
+                "native shrine cannot refill a chest after looting");
             var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Shrines.Count == 1 && system.Shrines[0] == area,"native shrine bounds survive world data roundtrip");
+            check(Chest.FindChest(chestX, chestY) == chestIndex && supplies[0].IsAir,
+                "native shrine metadata reload keeps the looted supply chest empty");
             Tile removed = Main.tile[stoneX,floor - 2]; removed.HasTile = false;
             Tile floorTile = Main.tile[area.X,floor]; floorTile.HasTile = false; system.LoadWorldData(tag);
             check(!removed.HasTile && !floorTile.HasTile && !ThunderCloudShrineSystem.StoneIntact(area),"native shrine load never restores removed stone or platform");
@@ -86,6 +113,7 @@ public partial class SummonAuditSystem
             system.LoadWorldData(tag);
             check(system.Shrines.Count == 1 && system.Shrines[0] == area,"native shrine load rejects overlapping duplicate and invalid bounds");
         } finally {
+            previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved)
                 cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;

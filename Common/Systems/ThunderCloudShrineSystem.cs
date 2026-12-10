@@ -12,7 +12,7 @@ namespace XianXia.Common.Systems;
 // New-world landing space inside existing thunder clouds. Loading never rebuilds it.
 public class ThunderCloudShrineSystem : ModSystem
 {
-    internal const int Width = 51, Height = 13, FloorDepth = 3, StoneOffset = 24;
+    internal const int Width = 51, Height = 13, FloorDepth = 3, StoneOffset = 24, SupplyChestOffset = 38;
     internal readonly List<Rectangle> Shrines = new();
     public override void ClearWorld() => Shrines.Clear();
     public override void SaveWorldData(TagCompound tag) => tag["thunderCloudShrines"] = Shrines.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
@@ -37,10 +37,33 @@ public class ThunderCloudShrineSystem : ModSystem
             for (int y = search.Top; y <= search.Bottom - Height && !built; y += 2)
                 for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
                     var area = new Rectangle(x, y, Width, Height);
-                    if (TryBuild(area, GenVars.structures)) { Shrines.Add(area); built = true; }
+                    if (TryBuild(area, GenVars.structures))
+                    {
+                        Shrines.Add(area);
+                        TryPlaceSupplyChest(area);
+                        built = true;
+                    }
                 }
         }
         Mod.Logger.Info($"Thunder cloud shrines: {Shrines.Count}/{regions.Count} safely placed.");
+    }
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12)
+            return -1;
+
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Bottom - FloorDepth,
+            ModContent.TileType<ThunderCloudTile>());
+        if (index < 0)
+            return -1;
+
+        Item[] supplies = Main.chest[index].item;
+        supplies[0] = new Item(ItemID.FeatherfallPotion, 2);
+        supplies[1] = new Item(ItemID.RecallPotion, 2);
+        supplies[2] = new Item(ItemID.Rope, 30);
+        return index;
     }
     internal static bool TryBuild(Rectangle area, StructureMap structures)
     {

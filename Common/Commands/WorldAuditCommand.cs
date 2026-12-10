@@ -190,6 +190,9 @@ public class WorldAuditCommand : ModCommand
         var shrineReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ThunderCloudShrineSystem>().Shrines) {
             int floor = area.Bottom - global::XianXia.Common.Systems.ThunderCloudShrineSystem.FloorDepth, clouds = 0;
+            int chestX = area.Left + global::XianXia.Common.Systems.ThunderCloudShrineSystem.SupplyChestOffset;
+            int chestIndex = Chest.FindChest(chestX, floor - 2);
+            Item[] supplies = chestIndex < 0 ? System.Array.Empty<Item>() : Main.chest[chestIndex].item;
             bool platform = true, clear = true, dry = true;
             for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) {
                 Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0;
@@ -197,10 +200,15 @@ public class WorldAuditCommand : ModCommand
                 if (cloud) clouds++;
                 if (y >= floor) platform &= cloud && tile.Slope == 0 && !tile.IsHalfBlock;
                 else clear &= !tile.HasTile || (tile.TileType == ModContent.TileType<SingingThunderStoneTile>()
-                    && x >= area.X + 24 && x < area.X + 26 && y >= floor - 2);
+                    && x >= area.X + 24 && x < area.X + 26 && y >= floor - 2)
+                    || (chestIndex >= 0 && tile.TileType == TileID.Containers && x >= chestX && x < chestX + 2 && y >= floor - 2);
             }
             bool biomeActive = IsBiomeActiveAt<ThunderMarshCloudsBiome>(new Point(area.Center.X, floor - 3));
             shrineReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CloudTiles = clouds,PlatformIntact = platform,AirspaceClear = clear,Dry = dry,
+                SupplyChestPresent = chestIndex >= 0,
+                FeatherfallPotions = supplies.Where(item => item?.type == ItemID.FeatherfallPotion).Sum(item => item.stack),
+                RecallPotions = supplies.Where(item => item?.type == ItemID.RecallPotion).Sum(item => item.stack),
+                Rope = supplies.Where(item => item?.type == ItemID.Rope).Sum(item => item.stack),
                 StoneIntact = global::XianXia.Common.Systems.ThunderCloudShrineSystem.StoneIntact(area) });
         }
         var courtReports = new List<object>();
