@@ -101,13 +101,16 @@ public partial class BlackFurnaceIronGolem
         chargeFrame = true;
         return true;
     }
+    // Authority advances the timer after moving, while clients use the received frame as-is.
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>
         global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(NPC) && target.active && !target.dead
         && !slamFrame && float.IsFinite(NPC.ai[2]) && NPC.ai[2] >= 0f
         && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && float.IsFinite(NPC.ai[1]) && NPC.ai[1] == System.MathF.Truncate(NPC.ai[1]) && NPC.ai[1] <= 180f
         && NPC.ai[1] >= -(ChargeWarningTicks + ChargeDashTicks + ChargeRecoveryTicks)
-        && ((!chargeFrame && NPC.ai[1] >= 0f) || (chargeDashing && float.IsFinite(NPC.ai[3])))
+        && ((!chargeFrame && NPC.ai[1] >= 0f) || (chargeDashing && float.IsFinite(NPC.ai[3])
+            && NPC.ai[1] <= -ChargeWarningTicks - 1f
+            && NPC.ai[1] >= -(ChargeWarningTicks + ChargeDashTicks + (Main.netMode == NetmodeID.MultiplayerClient ? 0 : 1))))
         && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
 
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)

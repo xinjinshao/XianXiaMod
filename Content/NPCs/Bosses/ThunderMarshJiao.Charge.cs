@@ -13,10 +13,12 @@ public partial class ThunderMarshJiao
     private int chargeTarget = -1;
     private Player chargePlayer;
     private Vector2 chargeWarningOrigin;
+    // Authority advances the timer after moving, while clients use the received frame as-is.
     internal bool DiveContactEnabled => float.IsFinite(NPC.ai[1]) && NPC.ai[1] == System.MathF.Truncate(NPC.ai[1])
         && ((!chargeFrame && NPC.ai[1] >= 0f && NPC.ai[1] <= 240f)
             || (chargeDashing && NPC.ai[1] <= -ChargeWarningTicks - 1f
-                && NPC.ai[1] >= -(ChargeWarningTicks + ChargeDashTicks + 1f) && float.IsFinite(NPC.ai[3])));
+                && NPC.ai[1] >= -(ChargeWarningTicks + ChargeDashTicks + (Main.netMode == NetmodeID.MultiplayerClient ? 0 : 1))
+                && float.IsFinite(NPC.ai[3])));
     internal bool UpdateJiaoCharge(Player target, int interval)
     {
         chargeStarted = false;

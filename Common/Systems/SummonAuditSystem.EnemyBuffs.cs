@@ -323,6 +323,28 @@ public partial class SummonAuditSystem
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
                 foreach (Projectile shot in shots)
                     shot.active = false;
+                void AuditChargeSnapshot(int warningTicks, int dashTicks, Action update)
+                {
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    int cooldownSlot = 0;
+                    try
+                    {
+                        boss.ai[1] = -(warningTicks + dashTicks);
+                        boss.ai[2] = boss.ai[3] = 0f;
+                        update();
+                        check(boss.ModNPC.CanHitPlayer(actor, ref cooldownSlot),
+                            $"native {boss.ModNPC.Name} retains contact during the last client dash frame");
+                        boss.ai[1]--;
+                        check(!boss.ModNPC.CanHitPlayer(actor, ref cooldownSlot),
+                            $"native {boss.ModNPC.Name} recovery snapshot suppresses stale contact before AI");
+                    }
+                    finally
+                    {
+                        Main.netMode = NetmodeID.Server;
+                        boss.velocity = Vector2.Zero;
+                        boss.ai[1] = 0f;
+                    }
+                }
                 if (boss.ModNPC is BlackFurnaceIronGolem furnace)
                 {
                     int cooldownSlot = 0;
@@ -335,6 +357,8 @@ public partial class SummonAuditSystem
                         && boss.velocity == Vector2.Zero && boss.netUpdate && !furnace.ArmorExposed
                         && !furnace.CanHitPlayer(actor, ref cooldownSlot),
                         "native furnace displaced at release cancels without contact or armor exposure");
+                    AuditChargeSnapshot(BlackFurnaceIronGolem.ChargeWarningTicks, BlackFurnaceIronGolem.ChargeDashTicks,
+                        () => furnace.UpdateFurnaceCharge(actor, finalPhase: true));
                 }
                 if (boss.ModNPC is TribulationCloudAvatar cloud)
                 {
@@ -355,7 +379,12 @@ public partial class SummonAuditSystem
                     check(!cloud.CanHitPlayer(null, ref cooldownSlot)
                         && !cloud.CanHitPlayer(new Player { active = true, Center = new Vector2(float.MaxValue, 0f) }, ref cooldownSlot),
                         "native cloud rejects missing and overflowing victims before wall collision");
+                    AuditChargeSnapshot(TribulationCloudAvatar.ChargeWarningTicks, TribulationCloudAvatar.ChargeDashTicks,
+                        () => cloud.UpdateCloudCharge(actor, finalPhase: true));
                 }
+                if (boss.ModNPC is ThunderMarshJiao divingJiao)
+                    AuditChargeSnapshot(ThunderMarshJiao.ChargeWarningTicks, ThunderMarshJiao.ChargeDashTicks,
+                        () => divingJiao.UpdateJiaoCharge(actor, 240));
                 if (boss.ModNPC is MoonboneImmortal moon)
                 {
                     boss.ai[2] = 225;

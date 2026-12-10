@@ -5,6 +5,31 @@ BlackFurnaceIronGolem Setup(int count=0){XianXia.Common.Systems.DownedBossSystem
 BlackFurnaceIronGolem ShardSetup(int count=0){var shardBoss=Setup(count);shardBoss.NPC.Center=new(1000,1000);Main.player[0].Center=new(1100,1000);Main.player[1].Center=new(1200,1000);foreach(var shard in Main.npc.Skip(1).Take(count))shard.Center=new(1000,1000);Collision.SpawnBlocked=Collision.SpawnLava=false;Collision.BlockedSamples=0;return shardBoss;}
 foreach(int initial in new[]{0,1,2,3,4,5,6,7,10}){var boss=ShardSetup(initial);boss.SpawnShardAdds();Check(Main.ActiveNPCs.Count(n=>n.type==7)==initial+Math.Max(0,Math.Min(2,6-initial)),"Per-pattern batch respects nearby cap");Check(NPC.Calls==Math.Max(0,Math.Min(2,6-initial)),"Cap prevents even attempted spawn");foreach(var created in Main.ActiveNPCs.Where(n=>n.type==7&&n.netUpdate))Check(created.target==boss.NPC.target&&created.ai[0]==0,"New shard retains parent slot and target and is synchronized");}
 var repeated=ShardSetup();for(int wave=0;wave<100;wave++){repeated.SpawnShardAdds();Check(Main.ActiveNPCs.Count(n=>n.type==7)<=6,"Long fight never exceeds six nearby shards");}Check(NPC.Calls==6,"Repeated full waves do not call spawner");Main.npc[1].active=false;Main.npc[2].active=false;repeated.SpawnShardAdds();Check(NPC.Calls==8&&Main.ActiveNPCs.Count(n=>n.type==7)==6,"Dead shard slots permit bounded replenishment");
+foreach (int kind in new[] { 0, 1, 2 })
+{
+    var furnace = Setup();
+    Main.netMode = NetmodeID.MultiplayerClient;
+    var cloud = new TribulationCloudAvatar { NPC = furnace.NPC };
+    var jiao = new ThunderMarshJiao { NPC = furnace.NPC };
+    int warning = kind == 0 ? BlackFurnaceIronGolem.ChargeWarningTicks
+        : kind == 1 ? TribulationCloudAvatar.ChargeWarningTicks : ThunderMarshJiao.ChargeWarningTicks;
+    int dash = kind == 0 ? BlackFurnaceIronGolem.ChargeDashTicks
+        : kind == 1 ? TribulationCloudAvatar.ChargeDashTicks : ThunderMarshJiao.ChargeDashTicks;
+    var boss = kind == 0 ? (Terraria.ModLoader.ModNPC)furnace : kind == 1 ? cloud : jiao;
+    int cooldown = 0;
+    foreach (int snapshot in new[] { -1, -(warning + dash + 1), 0 })
+    {
+        boss.NPC.ai[1] = -(warning + dash);
+        if (kind == 0) furnace.UpdateFurnaceCharge(Main.player[0], true);
+        else if (kind == 1) cloud.UpdateCloudCharge(Main.player[0], true);
+        else jiao.UpdateJiaoCharge(Main.player[0], 240);
+        Check(boss.CanHitPlayer(Main.player[0], ref cooldown), "Client keeps contact on the last active dash frame");
+        boss.NPC.ai[1] = snapshot;
+        Check(!boss.CanHitPlayer(Main.player[0], ref cooldown), "Client snapshot disables stale dash contact before AI");
+        if (kind == 2)
+            Check(!jiao.DiveContactEnabled, "Jiao snapshot also disables contact on linked segments");
+    }
+}
 var stationaryCharge = Setup();
 stationaryCharge.NPC.ai[1] = 179;
 stationaryCharge.NPC.velocity = new Vector2(0f, 8f);
