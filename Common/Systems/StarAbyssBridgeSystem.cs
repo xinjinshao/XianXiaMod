@@ -165,13 +165,46 @@ public class StarAbyssBridgeSystem : ModSystem
         for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) WorldGen.SquareTileFrame(x,y);
         if (connector.Width > 0)
         {
+            bool left = connector.Right == area.Left;
+            int exitX = left ? connector.Left - 1 : connector.Right;
+            int floor = connector.Bottom - 1;
+            int drop = WorldGenerationAccess.GetDryExitDrop(exitX, floor, left ? -1 : 1, MaximumExitDrop);
             WorldGenerationAccess.BuildSideApproach(connector, crystal);
+            if (drop > 0)
+            {
+                for (int y = floor - 1; y < floor + drop; y++)
+                {
+                    Tile rope = Main.tile[exitX, y];
+                    rope.HasTile = true;
+                    rope.TileType = TileID.Rope;
+                    rope.Slope = SlopeType.Solid;
+                    rope.IsHalfBlock = false;
+                    rope.TileFrameX = rope.TileFrameY = 0;
+                }
+                for (int y = floor - 1; y < floor + drop; y++)
+                    WorldGen.SquareTileFrame(exitX, y);
+                structures.AddProtectedStructure(new Rectangle(exitX, floor - 1, 1, drop + 1));
+            }
             structures.AddProtectedStructure(connector, 2);
         }
         structures.AddProtectedStructure(area,2);
         reason = "placed";
         return true;
     }
+    internal static bool HasExitRope(int exitX, int floor, int drop)
+    {
+        if (drop <= 0)
+            return false;
+
+        for (int y = floor - 1; y < floor + drop; y++)
+        {
+            Tile rope = Main.tile[exitX, y];
+            if (!rope.HasTile || rope.TileType != TileID.Rope || rope.IsActuated)
+                return false;
+        }
+        return true;
+    }
+
     internal static bool IsPlannedMembrane(int x,int groundY)
     {
         foreach (Rectangle area in ModContent.GetInstance<StarAbyssBridgeSystem>().Bridges)

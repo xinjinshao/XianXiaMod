@@ -170,10 +170,30 @@ public partial class SummonAuditSystem
                         "native star bridge leaves a wet descent untouched");
                     ResetCave();
                     OpenDrop();
+                    var protectedDrop = new StructureMap();
+                    protectedDrop.AddProtectedStructure(new Rectangle(area.Right + 8, landing + 3, 1, 1));
+                    check(StarAbyssBridgeSystem.TryBuild(area, protectedDrop, out var protectedPath)
+                        && protectedPath.Width != 8 && !Main.tile[area.Right + 8, landing + 3].HasTile,
+                        "native star bridge respects structure protection below the connector");
+                    ResetCave();
+                    OpenDrop();
                     check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var dryPath)
                         && dryPath.Width == 8 && WorldGenerationAccess.HasPathClearance(dryPath)
-                        && WorldGenerationAccess.GetDryExitDrop(dryPath.Right, landing, 1, StarAbyssBridgeSystem.MaximumExitDrop) == 4,
-                        "native star bridge connects to a dry four-tile drop with solid landing support");
+                        && WorldGenerationAccess.GetDryExitDrop(dryPath.Right, landing, 1,
+                            StarAbyssBridgeSystem.MaximumExitDrop, allowRope: true) == 4
+                        && Main.tileRope[TileID.Rope]
+                        && StarAbyssBridgeSystem.HasExitRope(dryPath.Right, landing, 4),
+                        "native star bridge connects to a dry four-tile drop with a continuous climbable rope");
+                    system.Connectors.Add(area, dryPath);
+                    var ropeTag = new TagCompound();
+                    system.SaveWorldData(ropeTag);
+                    Tile removedRope = Main.tile[dryPath.Right, landing + 2];
+                    removedRope.HasTile = false;
+                    system.LoadWorldData(ropeTag);
+                    check(system.Connectors.TryGetValue(area, out var loadedDryPath) && loadedDryPath == dryPath
+                        && !StarAbyssBridgeSystem.HasExitRope(dryPath.Right, landing, 4),
+                        "native star bridge reload does not replace a missing rope tile");
+                    system.LoadWorldData(tag);
                     ResetCave();
                 }
                 var connectedMap = new StructureMap();
@@ -181,6 +201,8 @@ public partial class SummonAuditSystem
                 check(StarAbyssBridgeSystem.TryBuild(area, connectedMap, out var connector) && connector == expected
                     && WorldGenerationAccess.HasPathClearance(connector) && !connectedMap.CanPlace(connector, 2),
                     "native star bridge protects the shortest dry, walkable side connector");
+                int flatExit = left ? connector.Left - 1 : connector.Right;
+                check(!Main.tile[flatExit, landing - 1].HasTile, "native flat star bridge exit has no climbing rope");
                 system.Connectors.Add(area, connector);
                 var connectedTag = new TagCompound();
                 system.SaveWorldData(connectedTag);

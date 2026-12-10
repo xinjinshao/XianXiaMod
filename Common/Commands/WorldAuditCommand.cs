@@ -272,11 +272,12 @@ public class WorldAuditCommand : ModCommand
                         pathDry &= Main.tile[x, y].LiquidAmount == 0;
                 }
                 int exitX = path.Right == area.Left ? path.Left - 1 : path.Right;
+                int exitDrop = WorldGenerationAccess.GetDryExitDrop(exitX, floor, path.Right == area.Left ? -1 : 1,
+                    StarAbyssBridgeSystem.MaximumExitDrop, allowRope: true);
                 connector = new { path.X, path.Y, path.Width, path.Height, Supported = supported, Dry = pathDry,
                     Clear = WorldGenerationAccess.HasPathClearance(path),
                     OpenCavityExit = WorldGenerationAccess.HasDryCavity(exitX, floor - 2, area, path),
-                    ExitDrop = WorldGenerationAccess.GetDryExitDrop(exitX, floor, path.Right == area.Left ? -1 : 1,
-                        StarAbyssBridgeSystem.MaximumExitDrop) };
+                    ExitDrop = exitDrop, RopeIntact = StarAbyssBridgeSystem.HasExitRope(exitX, floor, exitDrop) };
             }
             bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 Connector = connector,

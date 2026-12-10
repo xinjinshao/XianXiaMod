@@ -43,7 +43,8 @@ internal static class WorldGenerationAccess
             if (exitDrop < 0)
                 continue;
 
-            bool safe = structures.CanPlace(path, allowed, 2);
+            bool safe = structures.CanPlace(path, allowed, 2)
+                && (exitDrop == 0 || structures.CanPlace(new Rectangle(exit, floor - 1, 1, exitDrop + 1), allowed));
             for (int y = floor - 4; y < floor && safe; y++)
             {
                 Tile opening = Main.tile[exit, y];
@@ -65,7 +66,7 @@ internal static class WorldGenerationAccess
         return default;
     }
 
-    internal static int GetDryExitDrop(int exit, int floor, int outward, int maximumDrop)
+    internal static int GetDryExitDrop(int exit, int floor, int outward, int maximumDrop, bool allowRope = false)
     {
         if (!WorldGen.InWorld(exit, floor + maximumDrop, 12))
             return -1;
@@ -75,7 +76,7 @@ internal static class WorldGenerationAccess
             Tile tile = Main.tile[exit, floor + drop];
             if (tile.LiquidAmount > 0)
                 return -1;
-            if (tile.HasTile)
+            if (tile.HasTile && (!allowRope || tile.TileType != TileID.Rope))
                 return Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType]
                     && !tile.IsActuated && !tile.IsHalfBlock && tile.Slope == SlopeType.Solid ? drop : -1;
 
