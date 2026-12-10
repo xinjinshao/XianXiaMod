@@ -176,12 +176,14 @@ public partial class SummonAuditSystem
         int wallX = Main.maxTilesX / 2;
         const int WallY = 12;
         var tiles = Enumerable.Range(WallY - 1, 3).Select(y => Main.tile[wallX, y]).ToArray();
-        var saved = tiles.Select(tile => (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock)).ToArray();
+        var saved = tiles.Select(tile => (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock, tile.WallType)).ToArray();
         try
         {
             attack.Center = new Vector2(wallX * 16 - 1, WallY * 16 + 8);
             Vector2 target = attack.Center + new Vector2(18, 0);
             foreach (Tile tile in tiles) tile.HasTile = false;
+            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            foreach (Tile tile in tiles) tile.WallType = WallID.Stone;
             AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
             foreach (Tile tile in tiles)
             {
@@ -192,6 +194,10 @@ public partial class SummonAuditSystem
                 tile.IsHalfBlock = false;
             }
             AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
+            foreach (Tile tile in tiles) tile.IsActuated = true;
+            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: true, targetCenter: target);
+            foreach (Tile tile in tiles) tile.IsActuated = false;
+            AuditDecodedHeartProjectileDamage(check, attack, caster, expectDamage: false, targetCenter: target);
         }
         finally
         {
@@ -199,7 +205,7 @@ public partial class SummonAuditSystem
             for (int i = 0; i < tiles.Length; i++)
             {
                 Tile tile = tiles[i];
-                (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock) = saved[i];
+                (tile.HasTile, tile.TileType, tile.IsActuated, tile.Slope, tile.IsHalfBlock, tile.WallType) = saved[i];
             }
         }
     }
