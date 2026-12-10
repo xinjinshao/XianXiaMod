@@ -7,6 +7,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -173,22 +174,10 @@ public partial class ThunderMarshJiao : global::XianXia.Common.NPCs.LinkedWormNP
         }
 
         NPC.localAI[1] = 0f;
+        if (!TribulationWarningLineProjectile.TryFitMarker(target.Center, out Vector2 warningCenter)) return;
         int warningDamage = BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18);
-        const int lanes = 1;
-        for (int i = 0; i < lanes; i++)
-        {
-            float offset = (i - (lanes - 1) / 2f) * 112f;
-            Projectile.NewProjectile(
-                NPC.GetSource_FromAI(),
-                target.Center + new Vector2(offset, 0f),
-                Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationWarningLineProjectile>(),
-                warningDamage,
-                1.2f,
-                Main.myPlayer);
-        }
-
-
+        Projectile.NewProjectile(NPC.GetSource_FromAI(), warningCenter, Vector2.Zero,
+            ModContent.ProjectileType<TribulationWarningLineProjectile>(), warningDamage, 1.2f, Main.myPlayer);
     }
 }
 

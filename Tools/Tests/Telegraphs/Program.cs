@@ -5,6 +5,22 @@ foreach (var (x, y, fits) in new[] { (47f, 24f, false), (48f, 23f, false), (48f,
     (Main.maxTilesX * 16f - 47f, Main.maxTilesY * 16f - 24f, false), (float.NaN, 24f, false) })
     Check(TribulationWarningLineProjectile.FitsMarker(new(x, y)) == fits,
         "Lightning marker placement preserves its full body and the edge margin");
+var mapSize = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+foreach (var (desired, expected) in new (Microsoft.Xna.Framework.Vector2, Microsoft.Xna.Framework.Vector2)[] {
+    (new(8f, 8f), new(48f, 24f)), (mapSize - new Microsoft.Xna.Framework.Vector2(8f, 8f), mapSize - new Microsoft.Xna.Framework.Vector2(48f, 24f)),
+    (new(100.5f, 250.25f), new(100.5f, 250.25f)) })
+    Check(TribulationWarningLineProjectile.TryFitMarker(desired, out var fitted) && fitted == expected
+        && TribulationWarningLineProjectile.FitsMarker(fitted), "Targeted lightning marker fits without moving an already valid center");
+Check(!TribulationWarningLineProjectile.TryFitMarker(new(float.PositiveInfinity, 0f), out _),
+    "Targeted lightning marker rejects nonfinite desired centers");
+int oldMarkerTileWidth = Main.maxTilesX;
+try
+{
+    Main.maxTilesX = 5;
+    Check(!TribulationWarningLineProjectile.TryFitMarker(new(40f, 40f), out _),
+        "Targeted lightning marker rejects a world too narrow for its full body");
+}
+finally { Main.maxTilesX = oldMarkerTileWidth; }
 var field=new BossArrayFieldProjectile();field.SetDefaults();Check(field.Projectile.timeLeft==120&&field.Projectile.hostile,"Native hostile field defaults");
 for(int left=0;left<=120;left++){field.Projectile.timeLeft=left;Check(field.CanDamage()==(left>15&&left<=75),$"Warning/active boundary {left}");}
 Main.dedServ=true;field.Projectile.timeLeft=120;field.AI();Check(field.Projectile.alpha==200&&Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated warning state without graphics/RNG");field.Projectile.timeLeft=75;field.AI();Check(field.Projectile.alpha==40,"Fully visible at activation");

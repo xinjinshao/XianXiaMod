@@ -460,8 +460,51 @@ public partial class SummonAuditSystem
                     }
                 }
                 if (boss.ModNPC is ThunderMarshJiao divingJiao)
+                {
                     AuditChargeSnapshot(ThunderMarshJiao.ChargeWarningTicks, ThunderMarshJiao.ChargeDashTicks,
                         () => divingJiao.UpdateJiaoCharge(actor, 240));
+                    Vector2 savedJiao = boss.Center, savedActor = actor.Center;
+                    try
+                    {
+                        boss.localAI[3] = 1f;
+                        Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            actor.Center = side < 0 ? new Vector2(8f, 8f) : world - new Vector2(8f, 8f);
+                            boss.Center = actor.Center - new Vector2(side * 88f, side * 88f);
+                            boss.ai[1] = boss.ai[2] = 0f;
+                            boss.localAI[1] = 269f;
+                            var previous = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            divingJiao.AI();
+                            var warnings = Main.projectile.Where(shot => shot.active && !previous.Contains(shot)
+                                && shot.ModProjectile is TribulationWarningLineProjectile).ToArray();
+                            ownedProjectiles.AddRange(warnings);
+                            Vector2 expected = side < 0 ? new Vector2(48f, 24f) : world - new Vector2(48f, 24f);
+                            check(warnings.Length == 1 && warnings[0].Center == expected && boss.localAI[1] == 0f,
+                                "native jiao early corner pattern locks one fitted warning and consumes its cadence");
+                            Projectile warning = warnings[0];
+                            for (int tick = 1; tick < TribulationWarningLineProjectile.Lifetime; tick++)
+                                warning.Update(warning.whoAmI);
+                            check(warning.active && warning.timeLeft == 1 && warning.ModProjectile.CanDamage() == false
+                                && !Main.projectile.Any(shot => shot.active && !previous.Contains(shot)
+                                    && shot.ModProjectile is TribulationLightningProjectile),
+                                "native jiao fitted warning stays harmless until its full lifetime elapses");
+                            warning.Update(warning.whoAmI);
+                            var strikes = Main.projectile.Where(shot => shot.active && !previous.Contains(shot)
+                                && shot.ModProjectile is TribulationLightningProjectile).ToArray();
+                            ownedProjectiles.AddRange(strikes);
+                            check(strikes.Length == 1 && strikes[0].Center == new Vector2(expected.X, Math.Max(48f, expected.Y - 540f))
+                                && strikes[0].ModProjectile.CanDamage() == true,
+                                "native jiao fitted warning releases one live bolt in the warned column");
+                            foreach (Projectile strike in strikes) strike.active = false;
+                        }
+                    }
+                    finally
+                    {
+                        boss.Center = savedJiao;
+                        actor.Center = savedActor;
+                    }
+                }
                 if (boss.ModNPC is FormlessSwordSoul sword)
                 {
                     Vector2 savedCenter = actor.Center;
