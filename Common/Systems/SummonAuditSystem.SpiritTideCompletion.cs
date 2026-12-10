@@ -249,6 +249,27 @@ public partial class SummonAuditSystem
                             .Select(_ => NPCLoader.ChooseSpawn(spawnInfo) ?? -1).ToHashSet();
                         check(chosen.SetEquals(expected),
                             $"native registered Spirit Tide spawn selector samples only all intended wave {wave} enemies");
+                        var originalCulture = Language.ActiveCulture;
+                        try
+                        {
+                            foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                            {
+                                LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                                string guidance = SpiritTideSystem.GetGuidance(surface);
+                                int[] reinforcementTypes = { ModContent.NPCType<IronShardSpirit>(), ModContent.NPCType<MiasmaFlowerMoth>(), hawkType };
+                                string[] names = reinforcementTypes.Where(chosen.Contains).Select(Lang.GetNPCNameValue).ToArray();
+                                string separator = culture == GameCulture.CultureName.English ? ", " : "、";
+                                string hint = Language.GetTextValue("Mods.XianXia.SpiritTide.Reinforcements", string.Join(separator, names));
+                                check(!hint.StartsWith("Mods.", StringComparison.Ordinal)
+                                    && guidance.Contains(hint, StringComparison.Ordinal) == (names.Length > 0)
+                                    && !system.HudText().Contains(hint, StringComparison.Ordinal),
+                                    "native ledger announces only the reinforcements observed in the active wave's spawn pool");
+                            }
+                        }
+                        finally
+                        {
+                            LanguageManager.Instance.SetLanguage(originalCulture);
+                        }
                         foreach (Player observer in new[] { town, undergroundViewer })
                         {
                             spawnInfo.Player = observer;

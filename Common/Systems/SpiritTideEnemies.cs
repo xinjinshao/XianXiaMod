@@ -23,8 +23,27 @@ public class SpiritTideEnemies : GlobalNPC
     private static int Shard=>ModContent.NPCType<IronShardSpirit>();
     private static int Moth=>ModContent.NPCType<MiasmaFlowerMoth>();
     private static int Hawk=>ModContent.NPCType<ThunderPatternHawk>();
-    internal static int FirstReinforcementWave(int type) => type == Shard ? FirstShardWave
-        : type == Moth ? FirstMothWave : type == Hawk ? FirstHawkWave : 0;
+    private static IEnumerable<(int Type, int Wave, float Weight)> Reinforcements(int wave)
+    {
+        yield return (Shard, FirstShardWave, wave == FirstShardWave ? 0.3f : 0.65f);
+        yield return (Moth, FirstMothWave, 0.25f);
+        yield return (Hawk, FirstHawkWave, 0.15f);
+    }
+
+    internal static IEnumerable<(int Type, int Wave, float Weight)> ReinforcementsForWave(int wave)
+    {
+        foreach (var entry in Reinforcements(wave))
+            if (entry.Wave <= wave)
+                yield return entry;
+    }
+
+    internal static int FirstReinforcementWave(int type)
+    {
+        foreach (var entry in Reinforcements(0))
+            if (entry.Type == type)
+                return entry.Wave;
+        return 0;
+    }
     public override void SetDefaults(NPC npc)
     {
         tideEnemy = false;
@@ -51,9 +70,8 @@ public class SpiritTideEnemies : GlobalNPC
             || SpiritTideSystem.LocationBlocker(info.Player) != null || !SpiritTideSystem.CanProgress)
             return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
-        if (SpiritTideSystem.Wave >= FirstShardWave) pool[Shard] = SpiritTideSystem.Wave == FirstShardWave ? 0.3f : 0.65f;
-        if (SpiritTideSystem.Wave >= FirstMothWave) pool[Moth] = 0.25f;
-        if (SpiritTideSystem.Wave >= FirstHawkWave) pool[Hawk] = 0.15f;
+        foreach (var reinforcement in ReinforcementsForWave(SpiritTideSystem.Wave))
+            pool[reinforcement.Type] = reinforcement.Weight;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {

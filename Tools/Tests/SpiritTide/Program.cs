@@ -363,12 +363,25 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  ImportWorld(WorldPacket(false,0,0));
  Check(SpiritTideSystem.GetGuidance() == idle && system.HudText()==null,"Authoritative idle snapshot clears the pending guide and HUD");
  Main.netMode = authority;
+ Main.dayTime = false;
+ Lang.NPCNames[shardType] = culture == "en-US" ? "Test Shard" : "测试铁屑灵";
+ Lang.NPCNames[mothType] = culture == "en-US" ? "Test Moth" : "测试花蛾";
+ Lang.NPCNames[hawkType] = culture == "en-US" ? "Test Hawk" : "测试雷纹鹰";
  foreach(byte wave in new byte[]{1,2,3}) {
   ImportWorld(WorldPacket(true,wave,5));byte[] beforeGuide=ExportWorld();int loot=Item.Drops.Count;uint run=SpiritTideSystem.RunId;
   string text=SpiritTideSystem.GetGuidance();
   Check(text.StartsWith(Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Progress",wave,5,SpiritTideSystem.RequiredKills)),"Active guide reports the current synchronized wave and kills");
   Check(system.HudText().StartsWith(SpiritTideSystem.ProgressText()) && text.StartsWith(system.HudText()+"\n"),
    "Active HUD retains the current wave and matches the first lines of the guide");
+  string shard = Lang.GetNPCNameValue(shardType);
+  string moth = Lang.GetNPCNameValue(mothType);
+  string hawk = Lang.GetNPCNameValue(hawkType);
+  Check(text.Contains(shard) == (wave >= 2) && text.Contains(moth) == (wave == 3) && text.Contains(hawk) == (wave == 3),
+   "The localized guide shows only the current wave's reinforcement names.");
+  Check(!system.HudText().Contains(shard), "Reinforcements do not take space in the progress HUD.");
+  Main.bloodMoon = true;
+  Check(!SpiritTideSystem.GetGuidance().Contains(shard), "A paused tide hides active reinforcement guidance.");
+  Main.bloodMoon = false;
   Check(ExportWorld().SequenceEqual(beforeGuide)&&Item.Drops.Count==loot&&SpiritTideSystem.RunId==run,"Reading event guide cannot start advance or reward an event");
  }
 }

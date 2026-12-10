@@ -12,6 +12,7 @@
         "RewardDeliveredAtSpawn": "The saved Spirit Tide reward has dropped near world spawn at tile ({0}, {1}).",
         "Progress": "Spirit Tide wave {0}/3: {1}/{2}",
         "TimeUntilDawn": "Dawn in {0}h {1:00}m (world time).",
+        "Reinforcements": "Surface reinforcements this wave: {0}.",
         "Optional": "Optional event: Spirit Tide Night (not required for progression)",
         "NeedHardmode": "Spirit Tide Night can begin once this world enters Hardmode.",
         "ConflictingEvent": "The current moon event or invasion prevents Spirit Tide Night from starting.",

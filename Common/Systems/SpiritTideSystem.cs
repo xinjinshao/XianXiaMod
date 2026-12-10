@@ -55,6 +55,12 @@ public class SpiritTideSystem : ModSystem
         status += DawnCountdown();
         if (CanProgress && IsLiving(player) && LocationBlocker(player) is string location)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
+        if (CanProgress && Wave >= SpiritTideEnemies.FirstShardWave)
+        {
+            string reinforcements = string.Join(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardSeparator"),
+                SpiritTideEnemies.ReinforcementsForWave(Wave).Select(entry => Lang.GetNPCNameValue(entry.Type)));
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Reinforcements", reinforcements);
+        }
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
         if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
