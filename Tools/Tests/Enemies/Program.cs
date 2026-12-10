@@ -759,7 +759,20 @@ Check(Projectile.LastDamage == 21 && cloud.NPC.damage == 126, "TribulationCloudl
 Check(Projectile.LastPosition.X == 1030 && Projectile.LastPosition.Y == 1000,
     "Warning is placed at the predicted player location.");
 cloud.NPC.localAI[0]=149;Collision.Blocked=true;int attempts=Collision.Calls;projectiles=Projectile.Spawns;var previous=cloud.NPC.Center;cloud.PostAI();Check(Collision.Calls==attempts+12&&Projectile.Spawns==projectiles&&cloud.NPC.Center.X==previous.X&&cloud.NPC.Center.Y==previous.Y,"Blocked area exhausts bounded search and skips teleport attack");
-Collision.Blocked=false;Main.player[0].Center=new(0,0);Main.player[0].velocity=new(-100,0);cloud.NPC.localAI[0]=149;cloud.PostAI();Check(Collision.LastPosition.X>=16&&Collision.LastPosition.Y>=16&&Projectile.LastPosition.X>=32&&Projectile.LastPosition.Y>=32,"Predicted marker and full NPC footprint stay inside world margin");
+Collision.Blocked=false;
+foreach (int side in new[] { -1, 1 })
+{
+    var map = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Main.player[0].Center = side < 0 ? new(0f, 0f) : map;
+    Main.player[0].velocity = new(side * 100f, side * 100f);
+    cloud.NPC.localAI[0] = 149f;
+    int previousMarkers = Projectile.Spawns;
+    cloud.PostAI();
+    float expectedX = side < 0 ? 48f : map.X - 48f, expectedY = side < 0 ? 32f : map.Y - 32f;
+    Check(Projectile.Spawns == previousMarkers + 1 && Projectile.LastPosition.X == expectedX && Projectile.LastPosition.Y == expectedY
+        && Collision.LastPosition.X >= 16f && Collision.LastPosition.Y >= 16f,
+        "Cloudling corner teleport preserves the safe NPC destination and fits the full warning marker");
+}
 Main.netMode=NetmodeID.MultiplayerClient;cloud.NPC.localAI[0]=149;attempts=Collision.Calls;cloud.PostAI();Check(cloud.NPC.localAI[0]==149&&Collision.Calls==attempts,"Client does not search or teleport");Main.netMode=NetmodeID.Server;Main.player[0].dead=true;cloud.PostAI();Check(cloud.NPC.localAI[0]==0,"Missing target resets cloud timer");Console.WriteLine($"Enemy assertions final: {checks}.");
 
 Main.dedServ=true;dust=Dust.Calls;var ash=new FurnaceAshGolem();var slime=new WanderingSpiritSlime();ash.HitEffect(default);slime.HitEffect(default);Check(Dust.Calls==dust,"Server skips golem and slime hit particles");Main.dedServ=false;ash.HitEffect(default);slime.HitEffect(default);Check(Dust.Calls==dust+12,"Client preserves original hit particles");Main.netMode=NetmodeID.MultiplayerClient;buffs=Main.player[0].Buffs;ash.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buffs==buffs+1,"Native local-client contact debuff remains functional");

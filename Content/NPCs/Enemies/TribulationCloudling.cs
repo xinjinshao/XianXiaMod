@@ -11,6 +11,7 @@ using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
 
 using Terraria.ModLoader;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Enemies;
 
@@ -104,6 +105,7 @@ public partial class TribulationCloudling : ModNPC
         if (!float.IsFinite(predicted.X) || !float.IsFinite(predicted.Y)) predicted = target.Center;
         predicted.X = Math.Clamp(predicted.X, 32f, Main.maxTilesX * 16f - 32f);
         predicted.Y = Math.Clamp(predicted.Y, 32f, Main.maxTilesY * 16f - 32f);
+        if (!TribulationWarningLineProjectile.TryFitMarker(predicted, out Vector2 warningCenter)) return;
         for (int attempt = 0; attempt < 12; attempt++)
         {
             Vector2 destination = predicted + new Vector2(Main.rand.NextFloat(-120f, 120f), Main.rand.NextFloat(-160f, -80f));
@@ -113,8 +115,8 @@ public partial class TribulationCloudling : ModNPC
             if (Collision.SolidCollision(topLeft, NPC.width, NPC.height)) continue;
             NPC.Center = destination;
             NPC.velocity = Vector2.Zero;
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), predicted, Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationWarningLineProjectile>(),
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), warningCenter, Vector2.Zero,
+                ModContent.ProjectileType<TribulationWarningLineProjectile>(),
                 BaseDamage / 2, 0f);
             NPC.netUpdate = true;
             return;

@@ -71,7 +71,7 @@ namespace XianXia.Content.Items.HandGenerated {public class ArchiveRemnantLight 
 
 namespace Terraria {public static class Collision {public static bool Blocked,LineBlocked;public static int Calls;public static Microsoft.Xna.Framework.Vector2 LastPosition;public static bool SolidCollision(Microsoft.Xna.Framework.Vector2 position,int width,int height){Calls++;LastPosition=position;return Blocked;}
 public static bool CanHitLine(Microsoft.Xna.Framework.Vector2 position,int width,int height,Microsoft.Xna.Framework.Vector2 targetPosition,int targetWidth,int targetHeight)=>!LineBlocked;}}
-namespace XianXia.Content.Projectiles {public class TribulationWarningLineProjectile {}}
+namespace XianXia.Content.Projectiles {public partial class TribulationWarningLineProjectile {}}
 namespace XianXia.Content.Items.HandGenerated {public class SingingThunderStoneItem {}}
 
 namespace XianXia.Content.Items.HandGenerated {public class FurnaceCharcoal {}}

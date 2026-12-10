@@ -928,6 +928,37 @@ public partial class SummonAuditSystem
                     {
                         Main.player[actor.whoAmI] = actor;
                     }
+                    foreach (int side in new[] { -1, 1 })
+                    {
+                        float right = Main.maxTilesX * 16f;
+                        actor.Center = new Vector2(side < 0 ? 80f : right - 80f, 240f);
+                        actor.velocity = new Vector2(side * 8f, 0f);
+                        enemy.Center = actor.Center - new Vector2(side * 64f, 0f);
+                        enemy.ModNPC.PostAI();
+                        enemy.localAI[0] = windup - 1;
+                        var beforeWarning = NewBolts().ToHashSet();
+                        enemy.ModNPC.PostAI();
+                        var edgeWarnings = NewBolts().Where(warning => !beforeWarning.Contains(warning)).ToArray();
+                        ownedProjectiles.AddRange(edgeWarnings);
+                        Vector2 expected = new(side < 0 ? 48f : right - 48f, 240f);
+                        check(edgeWarnings.Length == 1 && edgeWarnings[0].Center == expected
+                            && !Collision.SolidCollision(enemy.position, enemy.width, enemy.height),
+                            "native cloudling edge warning fits its marker while the teleport remains in open terrain");
+                        Projectile edgeWarning = edgeWarnings[0];
+                        var oldStrikes = Main.projectile.Where(shot => shot.active && shot.ModProjectile is TribulationLightningProjectile).ToHashSet();
+                        for (int tick = 1; tick < TribulationWarningLineProjectile.Lifetime; tick++)
+                            edgeWarning.Update(edgeWarning.whoAmI);
+                        check(edgeWarning.active && edgeWarning.timeLeft == 1 && edgeWarning.ModProjectile.CanDamage() == false,
+                            "native cloudling edge marker retains all harmless warning frames");
+                        edgeWarning.Update(edgeWarning.whoAmI);
+                        var strikes = Main.projectile.Where(shot => shot.active && shot.ModProjectile is TribulationLightningProjectile
+                            && !oldStrikes.Contains(shot)).ToArray();
+                        ownedProjectiles.AddRange(strikes);
+                        check(strikes.Length == 1 && strikes[0].Center == new Vector2(expected.X, 48f)
+                            && strikes[0].ModProjectile.CanDamage() == true,
+                            "native cloudling edge warning releases one live strike in the warned column");
+                        foreach (Projectile strike in strikes) strike.active = false;
+                    }
                 }
                 finally
                 {
