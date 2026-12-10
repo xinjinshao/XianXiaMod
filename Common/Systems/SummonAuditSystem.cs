@@ -872,6 +872,24 @@ public partial class SummonAuditSystem : ModSystem
                     Check(Main.projectile.Count(projectile=>projectile.active&&!beforeJiaoProjectiles.Contains(projectile))==jiaoZones.Length,"registered jiao no overlapping ordinary births");
                 }
                 Check(jiaoNpc.ai.All(value=>value==0),"registered jiao full recovery clears attack clocks");
+                var warningLine = jiaoZones.First(zone => zone.ModProjectile is global::XianXia.Content.Projectiles.TribulationWarningLineProjectile);
+                Vector2 strikePoint = warningLine.Center;
+                int lightningType = ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationLightningProjectile>();
+                var beforeLightning = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+                Projectile[] ReleasedLightning() => Main.projectile.Where(projectile => projectile.active
+                    && projectile.type == lightningType && (!beforeLightning.Contains(projectile) || projectile == warningLine)).ToArray();
+                for (int frame = 1; frame < global::XianXia.Content.Projectiles.TribulationWarningLineProjectile.Lifetime; frame++)
+                    warningLine.Update(warningLine.whoAmI);
+                Check(warningLine.active && warningLine.timeLeft == 1 && ReleasedLightning().Length == 0,
+                    "native jiao warning cannot release lightning ahead of its final update");
+                warningLine.Update(warningLine.whoAmI);
+                Projectile lightning = ReleasedLightning().Single();
+                ownedProjectiles.Add(lightning);
+                Check(lightning.damage == 19 && lightning.penetrate == 1 && lightning.ModProjectile.CanDamage() == true,
+                    "native jiao warning releases one live strike with the baseline launch damage");
+                lightning.Center = strikePoint;
+                AuditHostileProjectileHealthLoss(Check, lightning, Main.player[0], strikePoint, 19, "jiao lightning");
+                lightning.active = false;
                 foreach(Projectile zone in jiaoZones)zone.active=false;foreach(NPC segment in jiaoSegments)segment.active=false;jiaoNpc.active=false;Main.player[0].position.X-=64;
             }
             // Run actual registered item/skill updates after the existing boss scenarios.

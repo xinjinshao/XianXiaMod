@@ -136,12 +136,16 @@ public partial class SummonAuditSystem
         var previousPlayer = (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
             victim.velocity, victim.immune, victim.immuneTime, victim.statLifeMax2);
         var previousHitContext = (Main.netMode, Main.myPlayer, Main.combatText, projectile.owner);
+        int previousPenetration = projectile.penetrate;
         int[] previousCooldowns = (int[])victim.hurtCooldowns.Clone();
+        int[] previousBuffTypes = (int[])victim.buffType.Clone(), previousBuffTimes = (int[])victim.buffTime.Clone();
         try
         {
             Main.getGoodWorld = Main.zenithWorld = false;
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = projectile.owner = victim.whoAmI;
+            // Sample the same launch in all three modes without consuming a one-hit projectile.
+            projectile.penetrate = -1;
             // Occupy the combat text slots so the headless engine does not need client fonts.
             Main.combatText = new CombatText[100];
             for (int slot = 0; slot < Main.combatText.Length; slot++)
@@ -173,7 +177,10 @@ public partial class SummonAuditSystem
             (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
                 victim.velocity, victim.immune, victim.immuneTime, victim.statLifeMax2) = previousPlayer;
             (Main.netMode, Main.myPlayer, Main.combatText, projectile.owner) = previousHitContext;
+            projectile.penetrate = previousPenetration;
             previousCooldowns.CopyTo(victim.hurtCooldowns, 0);
+            previousBuffTypes.CopyTo(victim.buffType, 0);
+            previousBuffTimes.CopyTo(victim.buffTime, 0);
         }
     }
 }
