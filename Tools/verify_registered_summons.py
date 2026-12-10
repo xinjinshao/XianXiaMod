@@ -165,6 +165,14 @@ def validate_special_world(report, flags):
             raise ValueError(f"Required special world flag is not active: {flag}")
 
 
+def validate_loaded_special_world(report, flags):
+    if flags:
+        reported = report.get("specialWorldFlags")
+        if not isinstance(reported, dict):
+            raise ValueError("Loaded world audit is missing specialWorldFlags")
+        validate_special_world(reported, flags)
+
+
 SPECIAL_WORLD_FLAGS = (
     "DrunkWorld", "GoodWorld", "NotTheBeesWorld", "RemixWorld", "DontStarveWorld", "NoTrapsWorld", "TenthAnniversaryWorld",
     "ZenithWorld",
@@ -328,7 +336,7 @@ def main():
                         help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
     parser.add_argument("--require-special-world", action="append", default=[], choices=SPECIAL_WORLD_FLAGS,
-                        help="Require an engine world flag during generation and reload; repeat to require several flags")
+                        help="Require an engine world flag when loading a save or generating and reloading a world; repeat to require several flags")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
@@ -377,8 +385,6 @@ def main():
         parser.error("--require-foundation-archives requires --scope full")
     if args.world_size is not None and not args.generate_world:
         parser.error("--world-size requires --generate-world")
-    if args.require_special_world and not args.generate_world:
-        parser.error("--require-special-world requires --generate-world")
     if args.require_moonbone_connector and not args.generate_world:
         parser.error("--require-moonbone-connector requires --generate-world")
     if args.require_greenwood_approach and not args.generate_world:
@@ -492,6 +498,7 @@ def main():
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
             validate_language(result, args.language)
+            validate_loaded_special_world(result, args.require_special_world)
             if args.require_foundation_archives:
                 validate_foundation_archives(result, report)
             if args.save_route_archives:

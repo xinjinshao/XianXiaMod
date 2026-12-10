@@ -85,6 +85,7 @@ public partial class SummonAuditSystem : ModSystem
         var previousItems = Main.item.Where(item => item?.active == true).ToHashSet();
         Player original = Main.player[0];
         int originalGameMode = Main.GameMode;
+        var seedFlags = global::XianXia.Common.Commands.WorldAuditCommand.CaptureSpecialWorldFlags();
         string originalLanguage = Language.ActiveCulture.Name;
         int[] originalKillCounts = (int[])NPC.killCount.Clone();
         var progressSystem = ModContent.GetInstance<DownedBossSystem>();
@@ -1399,6 +1400,8 @@ public partial class SummonAuditSystem : ModSystem
         File.WriteAllText(Path.Combine(directory, reportName), JsonSerializer.Serialize(new {
             schema = 1,
             modVersion = Mod.Version.ToString(), calamityVersion, scope, worldDifficulty = originalGameMode,
+            specialWorldFlags = new { seedFlags.DrunkWorld, seedFlags.GoodWorld, seedFlags.NotTheBeesWorld,
+                seedFlags.RemixWorld, seedFlags.DontStarveWorld, seedFlags.NoTrapsWorld, seedFlags.TenthAnniversaryWorld, seedFlags.ZenithWorld },
             language = originalLanguage, passed = error == null, checks, error,
             bossChecklistVersion = ModLoader.TryGetMod("BossChecklist", out var checklist) ? checklist.Version.ToString() : null,
             bossChecklistRegistrations = BossChecklistIntegrationSystem.RegisteredBossCount,

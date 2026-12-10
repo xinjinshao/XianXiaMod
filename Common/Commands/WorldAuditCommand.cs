@@ -25,6 +25,11 @@ public class WorldAuditCommand : ModCommand
         caller.Reply(report);
     }
 
+    internal static (bool DrunkWorld, bool GoodWorld, bool NotTheBeesWorld, bool RemixWorld, bool DontStarveWorld,
+        bool NoTrapsWorld, bool TenthAnniversaryWorld, bool ZenithWorld) CaptureSpecialWorldFlags() =>
+        (Main.drunkWorld, Main.getGoodWorld, Main.notTheBeesWorld, Main.remixWorld, Main.dontStarveWorld,
+            Main.noTrapsWorld, Main.tenthAnniversaryWorld, Main.zenithWorld);
+
     internal static string BuildReport()
     {
         var objects = new Dictionary<int, ObjectCount>();
@@ -299,15 +304,13 @@ public class WorldAuditCommand : ModCommand
                 LeftSweepClear = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: true),
                 RightSweepClear = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false) });
         }
+        var flags = CaptureSpecialWorldFlags();
         return JsonSerializer.Serialize(new { Width = Main.maxTilesX, Height = Main.maxTilesY, Surface = Main.worldSurface, Objects = objects.Values,
             ShallowSpiritChambers = chamberReports,MoonboneTerraces = terraceReports,StarAbyssBridges = bridgeReports,FallenHeavenCourts = courtReports,ThunderCloudShrines = shrineReports,FurnaceWorkshops = workshopReports,FurnaceWorkshopPaths = workshopPaths, SectRuinHalls = hallReports, SectRuinPaths = pathReports, GreenwoodGardens = gardenReports, ChestsWithSpiritStones = supplyChests, ChestSpiritStoneTotal = spiritStones,
             GoldChestSupplies = goldChestSupplies, ModTiles = modTiles, ModWalls = modWalls,
             WorldDifficulty = Main.GameMode, WorldSeed = Main.ActiveWorldFileData?.SeedText,
-            DrunkWorld = Main.drunkWorld, GoodWorld = Main.getGoodWorld, NotTheBeesWorld = Main.notTheBeesWorld,
-            RemixWorld = Main.remixWorld,
-            DontStarveWorld = Main.dontStarveWorld,
-            NoTrapsWorld = Main.noTrapsWorld, TenthAnniversaryWorld = Main.tenthAnniversaryWorld,
-            ZenithWorld = Main.zenithWorld,
+            flags.DrunkWorld, flags.GoodWorld, flags.NotTheBeesWorld, flags.RemixWorld, flags.DontStarveWorld,
+            flags.NoTrapsWorld, flags.TenthAnniversaryWorld, flags.ZenithWorld,
             WorldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration });
     }
 

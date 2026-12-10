@@ -80,6 +80,15 @@ class AuditWaitTests(unittest.TestCase):
                 with self.subTest(expected=expected, report=report), self.assertRaisesRegex(ValueError, expected):
                     runner.validate_special_world(report, (expected,))
 
+    def test_loaded_world_requires_flags_from_the_engine_report(self):
+        flags = ("ZenithWorld", "RemixWorld")
+        runner.validate_loaded_special_world({}, ())
+        runner.validate_loaded_special_world({"specialWorldFlags": dict.fromkeys(flags, True)}, flags)
+        with self.assertRaisesRegex(ValueError, "specialWorldFlags"):
+            runner.validate_loaded_special_world({"ZenithWorld": True, "RemixWorld": True}, flags)
+        with self.assertRaisesRegex(ValueError, "RemixWorld"):
+            runner.validate_loaded_special_world({"specialWorldFlags": {"ZenithWorld": True, "RemixWorld": 1}}, flags)
+
     def test_generated_landmarks_require_active_biomes(self):
         import verify_saved_world_audit as world
         cases = {
