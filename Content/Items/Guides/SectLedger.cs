@@ -853,7 +853,10 @@ public class SectLedger : ModItem
             {
                 inventory = "\n" + Guidance("ArtificialArenaInventory").Format(string.Join(", ", missing.Select(entry =>
                     $"{Lang.GetItemNameValue(entry.Type)} {entry.Carried}/{entry.Required}")));
-                if (Main.notTheBeesWorld && missing.Any(entry => entry.Type == ItemID.StoneBlock))
+                if (missing.Length == 1 && HasLocalItemOnCursor(player, missing[0].Type)
+                    && Main.mouseItem.stack >= missing[0].Required - missing[0].Carried)
+                    inventory += "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, name);
+                else if (Main.notTheBeesWorld && missing.Any(entry => entry.Type == ItemID.StoneBlock))
                     inventory += "\n" + HoneyWorldConstructionRecipes.StoneSource();
             }
             else

@@ -606,6 +606,30 @@ public partial class SummonAuditSystem
                         .Format($"{Lang.GetItemNameValue(lastIngredient.type)} {needed - 1}/{needed}");
                     check(SectLedger.ArenaRecipeGuidance(summon, builder).Contains(shortage),
                         "native artificial arena shows only the missing ingredient and ignores the mouse slot");
+                    var originalIngredientContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                    try
+                    {
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                        Main.myPlayer = builder.whoAmI;
+                        Main.mouseItem = new Item(lastIngredient.type);
+                        string moveIngredient = ledger.GetLocalization("Guidance.RecipeIngredientFromCursor")
+                            .Format(Main.mouseItem.Name, Lang.GetItemNameValue(block));
+                        string fromCursor = SectLedger.ArenaRecipeGuidance(summon, builder);
+                        check(fromCursor.Contains(shortage) && fromCursor.Contains(moveIngredient)
+                            && lastIngredient.stack == needed - 1 && Main.mouseItem.stack == 1,
+                            "native arena guide leaves inventory totals intact while identifying the final ingredient on the cursor");
+                        if (needed > 1)
+                            lastIngredient.stack--;
+                        else
+                            Main.mouseItem = new Item();
+                        check(!SectLedger.ArenaRecipeGuidance(summon, builder).Contains(moveIngredient),
+                            "native arena guide does not promise full materials when the cursor stack is too small");
+                    }
+                    finally
+                    {
+                        lastIngredient.stack = needed - 1;
+                        (Main.netMode, Main.myPlayer, Main.mouseItem) = originalIngredientContext;
+                    }
                     lastIngredient.stack++;
                     string bench = ledger.GetLocalization("Guidance.WorkBench").Value;
                     string blockName = Lang.GetItemNameValue(block);
