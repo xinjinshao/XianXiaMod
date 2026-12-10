@@ -1,0 +1,161 @@
+{
+  "Engine": "tModLoader v2026.10.3.1",
+  "CodeCommit": "74a046e1d5c51abf21f142ed15f7372167e910e8",
+  "EconomyRun": "run-a918cd1a39454ab0b5afd6640378d3ad",
+  "RegistrationCounts": {
+    "ModItems": 209,
+    "OutputRecipes": 118,
+    "Shops": 5
+  },
+  "RuntimeRun": "summons-b533c45c3e79486a8f9d55058cfe0981",
+  "CalamityVersion": "2.2.4",
+  "Passed": true,
+  "LowGradeSpiritStoneRecipes": [
+    {
+      "id": 4978,
+      "output": 8427,
+      "quantity": 8,
+      "ingredients": [
+        {
+          "id": 6266,
+          "quantity": 1
+        }
+      ],
+      "groups": [],
+      "stations": [
+        1955
+      ],
+      "conditions": [
+        "Conditions.InHardmode"
+      ],
+      "decraft": {
+        "disabled": true,
+        "conditions": [],
+        "customReturns": null
+      }
+    },
+    {
+      "id": 4979,
+      "output": 8427,
+      "quantity": 8,
+      "ingredients": [
+        {
+          "id": 6267,
+          "quantity": 1
+        }
+      ],
+      "groups": [],
+      "stations": [
+        1955
+      ],
+      "conditions": [
+        "Conditions.InHardmode"
+      ],
+      "decraft": {
+        "disabled": true,
+        "conditions": [],
+        "customReturns": null
+      }
+    },
+    {
+      "id": 4980,
+      "output": 8427,
+      "quantity": 8,
+      "ingredients": [
+        {
+          "id": 6268,
+          "quantity": 1
+        }
+      ],
+      "groups": [],
+      "stations": [
+        1955
+      ],
+      "conditions": [
+        "Conditions.InHardmode"
+      ],
+      "decraft": {
+        "disabled": true,
+        "conditions": [],
+        "customReturns": null
+      }
+    }
+  ],
+  "PriceAudit": [
+    "neutral: 0 potential positive coin conversions",
+    "happy: 0 potential positive coin conversions",
+    "happy_discount: 0 potential positive coin conversions",
+    "neutral: 0 potential positive decraft sales",
+    "happy: 0 potential positive decraft sales",
+    "happy_discount: 0 potential positive decraft sales",
+    "neutral -> happy: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "neutral -> happy_discount: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "happy -> neutral: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "happy -> happy_discount: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "happy_discount -> neutral: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "happy_discount -> happy: 0 mixed-price conversions, 0 mixed-price decraft sales",
+    "neutral -> neutral: 0 potential positive direct shimmer sales",
+    "neutral -> happy: 0 potential positive direct shimmer sales",
+    "neutral -> happy_discount: 0 potential positive direct shimmer sales",
+    "happy -> neutral: 0 potential positive direct shimmer sales",
+    "happy -> happy: 0 potential positive direct shimmer sales",
+    "happy -> happy_discount: 0 potential positive direct shimmer sales",
+    "happy_discount -> neutral: 0 potential positive direct shimmer sales",
+    "happy_discount -> happy: 0 potential positive direct shimmer sales",
+    "happy_discount -> happy_discount: 0 potential positive direct shimmer sales"
+  ],
+  "RuntimeChecks": [
+    "no connected players",
+    "supported audit scope",
+    "calamity-recipes scope requires actually loaded CalamityMod",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=False; stack=7",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=False; stack=8",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=False; stack=9",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=False; stack=16",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=True; stack=7",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=True; stack=8",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=True; stack=9",
+    "native Shimmer rejects spirit stones without consuming them: hardmode=True; stack=16",
+    "native spirit stone names the registered fishing crate through the localized source tooltip",
+    "native present Calamity material has the expected registered one-way Hardmode bridge recipe",
+    "native Hardmode essence exchange requires the cauldron nearby: EssenceofEleum",
+    "native cauldron retains stored frames, maps the texture and registers adjacency: EssenceofEleum",
+    "native pre-Hardmode cauldron refuses the essence exchange: EssenceofEleum",
+    "native Hardmode cauldron lists the essence exchange: EssenceofEleum",
+    "native essence exchange does not accept an unrelated item at the cauldron: EssenceofEleum",
+    "native essence exchange returns when the correct input is restored: EssenceofEleum",
+    "native essence exchange consumes one input and creates exactly eight stones: EssenceofEleum",
+    "native essence exchange delivers the stones and cannot repeat without another input: EssenceofEleum",
+    "native cauldron removal hides the exchange despite having another essence: EssenceofEleum",
+    "native present Calamity material advertises its registered recipe and current Hardmode gate",
+    "native spirit stone source names the registered essence, output and station",
+    "native present Calamity material has the expected registered one-way Hardmode bridge recipe",
+    "native Hardmode essence exchange requires the cauldron nearby: EssenceofHavoc",
+    "native cauldron retains stored frames, maps the texture and registers adjacency: EssenceofHavoc",
+    "native pre-Hardmode cauldron refuses the essence exchange: EssenceofHavoc",
+    "native Hardmode cauldron lists the essence exchange: EssenceofHavoc",
+    "native essence exchange does not accept an unrelated item at the cauldron: EssenceofHavoc",
+    "native essence exchange returns when the correct input is restored: EssenceofHavoc",
+    "native essence exchange consumes one input and creates exactly eight stones: EssenceofHavoc",
+    "native essence exchange delivers the stones and cannot repeat without another input: EssenceofHavoc",
+    "native cauldron removal hides the exchange despite having another essence: EssenceofHavoc",
+    "native present Calamity material advertises its registered recipe and current Hardmode gate",
+    "native spirit stone source names the registered essence, output and station",
+    "native present Calamity material has the expected registered one-way Hardmode bridge recipe",
+    "native Hardmode essence exchange requires the cauldron nearby: EssenceofSunlight",
+    "native cauldron retains stored frames, maps the texture and registers adjacency: EssenceofSunlight",
+    "native pre-Hardmode cauldron refuses the essence exchange: EssenceofSunlight",
+    "native Hardmode cauldron lists the essence exchange: EssenceofSunlight",
+    "native essence exchange does not accept an unrelated item at the cauldron: EssenceofSunlight",
+    "native essence exchange returns when the correct input is restored: EssenceofSunlight",
+    "native essence exchange consumes one input and creates exactly eight stones: EssenceofSunlight",
+    "native essence exchange delivers the stones and cannot repeat without another input: EssenceofSunlight",
+    "native cauldron removal hides the exchange despite having another essence: EssenceofSunlight",
+    "native present Calamity material advertises its registered recipe and current Hardmode gate",
+    "native spirit stone source names the registered essence, output and station",
+    "native Calamity recipe status matches successfully resolved optional items",
+    "enabled Calamity compatibility resolves at least one supported material",
+    "player slot restored and all test entities removed",
+    "world progression difficulty and kill counts restored"
+  ]
+}
