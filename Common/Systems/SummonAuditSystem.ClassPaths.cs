@@ -25,6 +25,7 @@ public partial class SummonAuditSystem
         float knockback, bool damageVariation, float luck);
     private delegate NPC.HitInfo HitInfoObserver(HitInfoOriginal orig, ref NPC.HitModifiers modifiers, float damage,
         bool crit, float knockback, bool damageVariation, float luck);
+    private enum ClassPathHitMode { Normal, FixedSeed, NoCriticals, NoVariation, NoCriticalsOrVariation }
     private static readonly CultivationStage[] ClassPathRealms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
             CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
             CultivationStage.Tribulation };
@@ -506,17 +507,20 @@ public partial class SummonAuditSystem
         NPC tracedTarget = null;
         var woodgrainStrikes = new List<(int Frame, int Damage, bool Crit)>();
         int tracedFrame = 0;
-        bool suppressHitRandomness = false;
+        ClassPathHitMode activeHitMode = ClassPathHitMode.Normal;
         int controlledHits = 0;
         int controlledCrits = 0;
         NPC.HitInfo ConvertHit(HitInfoOriginal orig, ref NPC.HitModifiers modifiers, float damage,
             bool crit, float knockback, bool damageVariation, float luck)
         {
-            if (!suppressHitRandomness)
+            bool noCriticals = activeHitMode is ClassPathHitMode.NoCriticals or ClassPathHitMode.NoCriticalsOrVariation;
+            bool noVariation = activeHitMode is ClassPathHitMode.NoVariation or ClassPathHitMode.NoCriticalsOrVariation;
+            if (!noCriticals && !noVariation)
                 return orig(ref modifiers, damage, crit, knockback, damageVariation, luck);
 
-            modifiers.DisableCrit();
-            NPC.HitInfo hit = orig(ref modifiers, damage, false, knockback, false, luck);
+            if (noCriticals)
+                modifiers.DisableCrit();
+            NPC.HitInfo hit = orig(ref modifiers, damage, !noCriticals && crit, knockback, !noVariation && damageVariation, luck);
             controlledHits++;
             if (hit.Crit)
                 controlledCrits++;
@@ -546,16 +550,18 @@ public partial class SummonAuditSystem
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
             var unarmoredMovingDamage = new int[ClassPathRealms.Length, 4];
             var lowEnergyOpeningCasts = new int[ClassPathRealms.Length, 4];
-            foreach (var (moving, armored, grouped, fullEnergy, fixedRolls, neutralHits) in new[]
+            foreach (var (moving, armored, grouped, fullEnergy, hitMode) in new[]
             {
-                (false, false, false, false, false, false), (true, false, false, false, false, false),
-                (true, true, false, false, false, false), (false, false, true, false, false, false),
-                (false, false, false, true, false, false), (false, false, false, false, true, false),
-                (false, false, false, false, true, true)
+                (false, false, false, false, ClassPathHitMode.Normal), (true, false, false, false, ClassPathHitMode.Normal),
+                (true, true, false, false, ClassPathHitMode.Normal), (false, false, true, false, ClassPathHitMode.Normal),
+                (false, false, false, true, ClassPathHitMode.Normal), (false, false, false, false, ClassPathHitMode.FixedSeed),
+                (false, false, false, false, ClassPathHitMode.NoCriticals), (false, false, false, false, ClassPathHitMode.NoVariation),
+                (false, false, false, false, ClassPathHitMode.NoCriticalsOrVariation)
             })
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
+                bool fixedRolls = hitMode != ClassPathHitMode.Normal;
                 Main.hardMode = stage >= 2;
                 NPC.downedPlantBoss = stage >= 3;
                 NPC.downedGolemBoss = stage >= 4;
@@ -696,9 +702,9 @@ public partial class SummonAuditSystem
                             {
                                 var ongoingRandom = Main.rand;
                                 Main.rand = new Terraria.Utilities.UnifiedRandom(1125 + frame);
-                                suppressHitRandomness = neutralHits;
+                                activeHitMode = hitMode;
                                 try { shot.Update(shot.whoAmI); }
-                                finally { suppressHitRandomness = false; Main.rand = ongoingRandom; }
+                                finally { activeHitMode = ClassPathHitMode.Normal; Main.rand = ongoingRandom; }
                             }
                             else
                                 shot.Update(shot.whoAmI);
@@ -759,17 +765,17 @@ public partial class SummonAuditSystem
                     check(targetDamage <= unarmoredMovingDamage[stage, path],
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0 && damagingUpdates > 0 && updateDamage <= targetDamage,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}; fixedRolls={fixedRolls}; neutralHits={neutralHits}"));
-                if (neutralHits)
-                    check(controlledHits >= damagingUpdates && controlledCrits == 0,
-                        $"class path controlled hit conversion; stage={stage}; weapon={item.ModItem.Name}; conversions={controlledHits}; criticalHits={controlledCrits}");
+                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}; hitMode={hitMode}"));
+                if (hitMode is ClassPathHitMode.NoCriticals or ClassPathHitMode.NoVariation or ClassPathHitMode.NoCriticalsOrVariation)
+                    check(controlledHits >= damagingUpdates && (hitMode == ClassPathHitMode.NoVariation || controlledCrits == 0),
+                        $"class path controlled hit conversion; stage={stage}; weapon={item.ModItem.Name}; hitMode={hitMode}; conversions={controlledHits}; criticalHits={controlledCrits}");
                 if (woodgrainDamage != null)
                 {
                     check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
                         "woodgrain damage trace (frame/projectile damage/crit chance/life lost): " + string.Join(", ",
                             woodgrainDamage.Select(entry => $"{entry.Frame}/{entry.Damage}/{entry.CritChance}/{entry.LifeLost}")));
                     check(woodgrainStrikes.Count > 0 && woodgrainStrikes.Sum(hit => hit.Damage) == targetDamage,
-                        $"woodgrain strike trace (fixedRolls={fixedRolls}; neutralHits={neutralHits}; frame/damage/crit): " + string.Join(", ",
+                        $"woodgrain strike trace (hitMode={hitMode}; frame/damage/crit): " + string.Join(", ",
                             woodgrainStrikes.Select(hit => $"{hit.Frame}/{hit.Damage}/{hit.Crit}")));
                 }
                 if (secondary != null)
