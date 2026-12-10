@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using Terraria;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Items;
@@ -12,6 +13,13 @@ public partial class SummonAuditSystem
 {
     private static void AuditInscriptionNavigation(Action<bool,string> check)
     {
+        foreach (string label in new[] { "Previous", "Next", "Close" })
+        {
+            string key = "Mods.XianXia.Inscriptions." + label;
+            string value = Language.GetTextValue(key);
+            check(!string.IsNullOrWhiteSpace(value) && value != key,
+                $"native forge panel opening label resolves in the active language: {label}");
+        }
         Player previous = Main.player[0]; int local = Main.myPlayer;
         bool menu = Main.gameMenu, blocked = Main.blockInput, chat = Main.drawingPlayerChat, inventory = Main.playerInventory;
         Item mouse = Main.mouseItem;

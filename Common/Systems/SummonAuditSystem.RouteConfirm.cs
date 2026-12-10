@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Items;
@@ -16,6 +17,13 @@ public partial class SummonAuditSystem
 {
     private static void AuditRouteConfirm(Action<bool,string> check)
     {
+        foreach (string label in new[] { "Title", "RebuildHeaven", "SeverHeaven", "AcceptStarAbyss", "Cancel" })
+        {
+            string key = "Mods.XianXia.Routes." + label;
+            string value = Language.GetTextValue(key);
+            check(!string.IsNullOrWhiteSpace(value) && value != key,
+                $"native route panel opening label resolves in the active language: {label}");
+        }
         foreach (int value in new[] { -1, 0, 1, 2, 3, 4 })
         {
             var route = (DownedBossSystem.EndgameRoute)value;

@@ -49,12 +49,12 @@ public class InscriptionUIState : UIState
         summary = new UIText("", 0.75f) { IsWrapped = true }; summary.Top.Set(32, 0);
         summary.Width.Set(0, 1); summary.Height.Set(110, 0); content.Append(summary);
         rows = new UIElement(); rows.Top.Set(150, 0); rows.Width.Set(0, 1); rows.Height.Set(210, 0); content.Append(rows);
-        previousButton = Button(content, Text("Previous"), 0, 366, 72, () => { page--; Refresh(); });
-        nextButton = Button(content, Text("Next"), 80, 366, 72, () => { page++; Refresh(); });
+        previousButton = Button(content, "", 0, 366, 72, () => { page--; Refresh(); });
+        nextButton = Button(content, "", 80, 366, 72, () => { page++; Refresh(); });
         pageLabel = new UIText("",0.75f) { IsWrapped = true }; pageLabel.Width.Set(-8,.6f); pageLabel.Left.Set(164, 0); pageLabel.Top.Set(374, 0); content.Append(pageLabel);
-        confirmButton = Button(content, Text("ConfirmChooseTarget"), 0, 405, 330, ConfirmSelection);
-        closeButton = Button(content, Text("Close"), 350, 405, 160, Close);
-        navigationHint = new UIText(Text("NavigationHint"),0.65f) { IsWrapped = true }; navigationHint.Top.Set(442,0); navigationHint.Width.Set(0,1); navigationHint.Height.Set(32,0); content.Append(navigationHint);
+        confirmButton = Button(content, "", 0, 405, 330, ConfirmSelection);
+        closeButton = Button(content, "", 350, 405, 160, Close);
+        navigationHint = new UIText("",0.65f) { IsWrapped = true }; navigationHint.Top.Set(442,0); navigationHint.Width.Set(0,1); navigationHint.Height.Set(32,0); content.Append(navigationHint);
         previousButton.Width.Set(-4,.2f); nextButton.Left.Set(0,.2f); nextButton.Width.Set(-4,.2f); pageLabel.Left.Set(8,.4f);
         confirmButton.Width.Set(-8,.65f); closeButton.Left.Set(0,.65f); closeButton.Width.Set(0,.35f);
     }
@@ -66,6 +66,9 @@ public class InscriptionUIState : UIState
     }
     public void SelectTool(int slot)
     {
+        previousButton.SetFullText(Text("Previous"));
+        nextButton.SetFullText(Text("Next"));
+        closeButton.SetFullText(Text("Close"));
         toolSlot = slot; selectedTool = Main.LocalPlayer.inventory[slot]; toolType = selectedTool.type;
         targetSlot = -1; selectedTarget = null; targetChanged = false; revealConfirmationFailure = false; page = 0; refreshTimer = 0; Refresh(); scrollbar.ViewPosition = 0;
     }

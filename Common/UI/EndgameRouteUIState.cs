@@ -59,7 +59,13 @@ public class EndgameRouteUIState : UIState
         confirmationId = 0;
         confirmationFeedback = null;
         serverRouteLocked = false;
-        foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
+        title.SetText(Text("Title"));
+        cancel.SetFullText(Text("Cancel"));
+        foreach (var (route, button) in routeButtons)
+        {
+            button.SetFullText(Text(route.ToString()));
+            button.BorderColor = Color.Black;
+        }
         RefreshSummary(true); scrollbar.ViewPosition = 0;
         return true;
     }
@@ -71,19 +77,19 @@ public class EndgameRouteUIState : UIState
         description = new UIList(); description.Width.Set(-24,1); description.Height.Set(0,1); panel.Append(description);
         scrollbar = new UIScrollbar(); scrollbar.Left.Set(-20,1); scrollbar.Width.Set(20,0); scrollbar.Height.Set(0,1); panel.Append(scrollbar); description.SetScrollbar(scrollbar);
         content = new UIElement(); content.Width.Set(0,1); content.Height.Set(386,0); description.Add(content);
-        title = new UIText(Text("Title")) { IsWrapped = true }; title.Width.Set(0,1); content.Append(title);
-        summary = new UIText(Text("Warning"),.85f) { IsWrapped = true }; summary.Top.Set(36,0); summary.Width.Set(0,1); content.Append(summary);
+        title = new UIText("") { IsWrapped = true }; title.Width.Set(0,1); content.Append(title);
+        summary = new UIText("",.85f) { IsWrapped = true }; summary.Top.Set(36,0); summary.Width.Set(0,1); content.Append(summary);
         for (int i = 1; i <= 3; i++) {
             var route = (DownedBossSystem.EndgameRoute)i;
-            var button = new ResponsiveTextButton(Text(route.ToString()),.85f);
+            var button = new ResponsiveTextButton("",.85f);
             button.Width.Set(0,1); button.Height.Set(38,0);
             button.OnLeftClick += (_,_) => SelectRoute(route);
             routeButtons[route] = button;
             content.Append(button);
         }
-        confirm = new ResponsiveTextButton(Text("ChooseFirst"),.8f); confirm.Width.Set(0,1); confirm.Height.Set(40,0);
+        confirm = new ResponsiveTextButton("",.8f); confirm.Width.Set(0,1); confirm.Height.Set(40,0);
         confirm.OnLeftClick += (_,_) => ConfirmSelection(); content.Append(confirm);
-        cancel = new ResponsiveTextButton(Text("Cancel"),.85f); cancel.Width.Set(0,1); cancel.Height.Set(40,0);
+        cancel = new ResponsiveTextButton("",.85f); cancel.Width.Set(0,1); cancel.Height.Set(40,0);
         cancel.OnLeftClick += (_,_) => ModContent.GetInstance<EndgameRouteUISystem>().Close(); content.Append(cancel);
     }
     private void SelectRoute(DownedBossSystem.EndgameRoute route)
