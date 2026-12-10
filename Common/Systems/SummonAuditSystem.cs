@@ -865,11 +865,23 @@ public partial class SummonAuditSystem : ModSystem
                     Check(Math.Abs(zone.Center.X-lockedJiaoPoint.X)==expectedOffset&&zone.Center.Y==lockedJiaoPoint.Y,"registered jiao fixed flank placement");Check(zone.ModProjectile.CanDamage()==false,"registered jiao zones start harmless");
                     using var packet=new MemoryStream();zone.ModProjectile.SendExtraAI(new BinaryWriter(packet));Check(packet.Length==27,"registered jiao zones carry existing source packet");}
                 Main.player[0].position.X+=64;
+                var jiaoArrays = jiaoZones.Where(zone => zone.ModProjectile is global::XianXia.Content.Projectiles.BossArrayFieldProjectile).ToArray();
+                Check(jiaoArrays.Length == (jiaoStage == 2 ? 2 : 0), "registered jiao arrays are exclusive to the broken-horn phase");
                 for(int jiaoFrame=1;jiaoFrame<=141;jiaoFrame++){
                     if(jiaoFrame>1)TickJiao();bool jiaoDanger=jiaoFrame>60&&jiaoFrame<=96;
                     Check(jiao.CanHitPlayer(Main.player[0],ref cooldownSlot)==jiaoDanger,"registered jiao exact head contact window");
                     foreach(NPC segment in jiaoSegments)Check(segment.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot)==jiaoDanger,"registered jiao entire chain contact window before segment AI");
-                    Check(Main.projectile.Count(projectile=>projectile.active&&!beforeJiaoProjectiles.Contains(projectile))==jiaoZones.Length,"registered jiao no overlapping ordinary births");
+                    foreach (Projectile array in jiaoArrays)
+                    {
+                        int age = jiaoFrame - 1;
+                        Check(array.active == (age < 120)
+                            && (!array.active || (array.ModProjectile.CanDamage() == true) == (age >= 45 && age < 105)),
+                            $"native jiao array warning, active window, and fade at age {age}");
+                        if (array.active)
+                            array.Update(array.whoAmI);
+                    }
+                    Check(!Main.projectile.Any(projectile => projectile.active && !beforeJiaoProjectiles.Contains(projectile)
+                        && !jiaoZones.Contains(projectile)), "registered jiao no overlapping ordinary births");
                 }
                 Check(jiaoNpc.ai.All(value=>value==0),"registered jiao full recovery clears attack clocks");
                 bool obstructed = false;
