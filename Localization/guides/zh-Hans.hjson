@@ -71,6 +71,7 @@ Mods: {
 					FoundationReadyKeepCore: "两套筑基丹配方均可制作。选择消耗 {0} 枚{1}的配方可保留{2}。"
 					CarriedBreakthroughItem: "背包中已有{0}。满足突破条件后即可使用。"
 					PlaceCarriedAlchemyStation: "背包中已有{0}。放置后站在附近即可炼丹。"
+					PlaceAlchemyStationFromCursor: "{0}在鼠标光标上。将它放入快捷栏并摆放，然后站在附近炼丹。"
 					NearbyAlchemyStation: "你已靠近{0}。备齐材料后，打开制作栏炼丹。"
 					ClearCursorAtAlchemyStation: "你已靠近{0}。炼丹前，请先放下鼠标光标上的物品。"
 					ReadyToCraftAtStation: "你已备齐{1}的材料。靠近{0}时，打开制作栏制作。"

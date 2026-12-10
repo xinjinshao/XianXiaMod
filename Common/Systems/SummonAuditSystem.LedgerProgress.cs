@@ -1263,7 +1263,23 @@ public partial class SummonAuditSystem
                 actor.AdjTiles();
                 string before = SectLedger.GetPreparation(actor);
                 check(!actor.adjTile[tileType], "native cleared site has no relevant alchemy station");
-                WorldGen.PlaceObject(x, y, tileType);
+                var stationOnCursor = new Item(station);
+                Main.mouseItem = stationOnCursor;
+                string moveStation = ledger.GetLocalization("Guidance.PlaceAlchemyStationFromCursor").Format(stationOnCursor.Name);
+                string placeStation = ledger.GetLocalization("Guidance.PlaceCarriedAlchemyStation").Format(stationOnCursor.Name);
+                string cursorStationPreparation = SectLedger.GetPreparation(actor);
+                check(!before.Contains(moveStation) && cursorStationPreparation.Contains(moveStation)
+                    && !cursorStationPreparation.Contains(placeStation) && !moveStation.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                    && Main.mouseItem == stationOnCursor && Main.mouseItem.stack == 1,
+                    "native missing alchemy station uses the local cursor placement hint without moving the station");
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+                string storedStationPreparation = SectLedger.GetPreparation(actor);
+                check(Main.mouseItem.IsAir && actor.inventory[0].type == station
+                    && storedStationPreparation.Contains(placeStation) && !storedStationPreparation.Contains(moveStation),
+                    "native moving the alchemy station to the hotbar switches to placement guidance");
+                WorldGen.PlaceObject(x, y, actor.inventory[0].createTile);
+                actor.inventory[0].TurnToAir();
                 actor.AdjTiles();
                 string nearby = ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(Lang.GetItemNameValue(station));
                 check(actor.adjTile[tileType] && SectLedger.GetPreparation(actor).Contains(nearby),

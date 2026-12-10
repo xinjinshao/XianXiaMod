@@ -266,8 +266,10 @@ public class SectLedger : ModItem
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
             : CarriedCount(player, station, 1) > 0
-            ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
-            : FormatRecipe(station, out _);
+                ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
+                : local && !Main.mouseItem.IsAir && Main.mouseItem.type == station
+                    ? "\n" + Guidance("PlaceAlchemyStationFromCursor").Format(Main.mouseItem.Name)
+                    : FormatRecipe(station, out _);
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
         string CarriedCrateSource(int type, int required)
