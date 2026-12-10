@@ -1636,7 +1636,9 @@ public partial class SummonAuditSystem
 
             var completed = cultivation.CaptureSnapshot();
             string preparation = SectLedger.GetPreparation(actor);
-            Player reloaded = ReloadEarnedCultivationFiles(check, cultivation, "Guided" + target);
+            string realm = "Guided" + target;
+            string path = WriteEarnedCultivationFiles(cultivation, realm);
+            Player reloaded = ReloadEarnedCultivationFiles(check, cultivation, realm, path);
             Main.player[actor.whoAmI] = reloaded;
             try
             {
@@ -1649,6 +1651,8 @@ public partial class SummonAuditSystem
                     $"native reloaded guided trial keeps {target} completion and its resource rewards");
                 check(SectLedger.GetPreparation(reloaded) == preparation && SectLedger.GetNextGuidance(reloaded) == afterTrial,
                     $"native reloaded guided trial keeps the same next preparation and progression guidance: {target}");
+                if (target == CultivationStage.DaoSevering)
+                    AuditGuidedFinalRouteChoices(check, cultivation, path, ledger);
             }
             finally
             {
@@ -1663,6 +1667,64 @@ public partial class SummonAuditSystem
             (Main.gameMenu, Main.playerInventory, Player.tileTargetX, Player.tileTargetY) = inputs;
             Main.rand = random;
             projectileSlots.CopyTo(Main.projectile, 0);
+        }
+    }
+
+    private static void AuditGuidedFinalRouteChoices(Action<bool, string> check, XianXiaPlayer completed,
+        string path, SectLedger ledger)
+    {
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var originalWorld = new TagCompound();
+        var unchosenWorld = new TagCompound();
+        world.SaveWorldData(originalWorld);
+        world.SaveWorldData(unchosenWorld);
+        unchosenWorld["chosenRoute"] = 0;
+        int altar = ModContent.TileType<global::XianXia.Content.Tiles.Stations.DaoSeveringAltarTile>();
+        var data = Terraria.ObjectData.TileObjectData.GetTileData(altar, 0);
+        int x = Main.maxTilesX / 2, y = 30;
+        var cells = new List<(int X, int Y, AuditTileSnapshot Original)>();
+        for (int dx = -1; dx <= data.Width; dx++)
+        for (int dy = -1; dy <= data.Height + 1; dy++)
+            cells.Add((x + dx, y + dy, AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy])));
+        try
+        {
+            foreach (var cell in cells) Main.tile[cell.X, cell.Y].ClearEverything();
+            for (int dx = 0; dx < data.Width; dx++)
+            {
+                Tile support = Main.tile[x + dx, y + data.Height];
+                support.HasTile = true;
+                support.TileType = TileID.Stone;
+            }
+            WorldGen.PlaceObject(x + data.Origin.X, y + data.Origin.Y, altar, mute: true);
+            check(Enumerable.Range(0, data.Width).All(dx => Enumerable.Range(0, data.Height).All(dy =>
+                Main.tile[x + dx, y + dy].HasTile && Main.tile[x + dx, y + dy].TileType == altar)),
+                "native guided route choice uses a complete, placed Dao Severing Altar");
+
+            int material = ModContent.ItemType<RouteMaterial>();
+            foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven, DownedBossSystem.EndgameRoute.SeverHeaven,
+                DownedBossSystem.EndgameRoute.AcceptStarAbyss })
+            {
+                world.LoadWorldData(unchosenWorld);
+                Player actor = ReloadEarnedCultivationFiles(check, completed, "GuidedDaoSevering", path);
+                Main.player[actor.whoAmI] = actor;
+                actor.Center = new Vector2(x * 16 + 8, y * 16 + 8);
+                int slot = Array.FindIndex(actor.inventory, 0, 10, item => item.type == material && item.stack > 0);
+                check(slot >= 0 && actor.inventory[slot].stack == 1 && SectLedger.RouteReadiness(actor)
+                    .Contains(ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material))),
+                    "native the reloaded Core bag reward qualifies for the ledger's route selection hint");
+                actor.selectedItem = slot;
+                var before = actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+                EndgameRouteTransactions.Request(actor, slot, route);
+                check(actor.inventory[slot].IsAir && DownedBossSystem.ChosenRoute == route
+                    && actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot() == before && SectLedger.RouteReadiness(actor).Length == 0
+                    && SectLedger.RouteGuidance(route, actor).Contains(Language.GetTextValue(EndgameRouteTransactions.NameKey(route))),
+                    $"native route choice consumes only the bag reward and updates the ledger after final trial reload: {route}");
+            }
+        }
+        finally
+        {
+            foreach (var cell in cells) cell.Original.Restore(Main.tile[cell.X, cell.Y]);
+            world.LoadWorldData(originalWorld);
         }
     }
 
@@ -1685,9 +1747,10 @@ public partial class SummonAuditSystem
             Terraria.UI.ItemSlot.RightClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 1);
             check(actor.inventory[1].IsAir && drops.SequenceEqual(Main.item.Where(item => item.active && !existing.Contains(item))),
                 "native repeated right click cannot produce a second set of rewards");
-            foreach (Item reward in rewards)
+            int routeMaterial = ModContent.ItemType<RouteMaterial>();
+            foreach (Item reward in drops.Where(item => item.type == material || item.type == routeMaterial))
                 check(actor.GetItem(actor.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                    "native inventory pickup accepts the actual breakthrough material from the bag");
+                    "native inventory pickup accepts the actual breakthrough or route material from the bag");
         }
         finally
         {
