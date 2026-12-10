@@ -1415,6 +1415,12 @@ public partial class SummonAuditSystem
         var clock = typeof(Main).GetField("_gameUpdateCount", BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public)!;
         Vector2 home = angler.Center;
         int block = ModContent.ItemType<SpiritVeinBiomeBlock>();
+        var ledger = ModContent.GetInstance<SectLedger>();
+        string crateName = Lang.GetItemNameValue(crateType), veinName = ModContent.GetInstance<TBiome>().DisplayName.Value;
+        string localFishing = ledger.GetLocalization(Main.notTheBeesWorld
+            ? "Guidance.TalismanLocalHoneyFishing" : "Guidance.TalismanLocalFishing").Format(crateName, veinName);
+        string findFishing = ledger.GetLocalization(Main.notTheBeesWorld
+            ? "Guidance.TalismanHoneyFishingSource" : "Guidance.TalismanFishingSource").Format(crateName, veinName);
 
         void UpdateAt(uint offset)
         {
@@ -1449,6 +1455,9 @@ public partial class SummonAuditSystem
             check(!angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance() == noLocalCrate
                 && Enumerable.Range(0, 16).All(_ => OrdinaryCrateCatch() == ItemID.WoodenCrate),
                 "native starter pond loses its local crate guidance and replacement roll after a recovered block is removed");
+            string afterRemoval = SectLedger.GetPreparation(angler);
+            check(afterRemoval.Contains(findFishing) && !afterRemoval.Contains(localFishing),
+                "native novice ledger returns to habitat guidance when the constructed pond falls below its threshold");
 
             Item recovered = angler.inventory.Single(item => item.type == block && item.stack == 1);
             check(WorldGen.PlaceTile(x, y, recovered.createTile, mute: true)
@@ -1464,6 +1473,10 @@ public partial class SummonAuditSystem
             check(angler.InModBiome<TBiome>() && fishing.GetLocalCrateGuidance().Contains(Lang.GetItemNameValue(crateType))
                 && Enumerable.Range(0, 16).Any(_ => OrdinaryCrateCatch() == crateType),
                 "native rebuilt starter habitat restores both guidance and the actual mod crate replacement");
+            string afterRebuild = SectLedger.GetPreparation(angler);
+            check(afterRebuild.Contains(localFishing) && !afterRebuild.Contains(findFishing)
+                && !localFishing.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                "native novice ledger points to a local pond once the rebuilt habitat qualifies again");
         }
         finally
         {

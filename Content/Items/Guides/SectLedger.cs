@@ -150,7 +150,11 @@ public class SectLedger : ModItem
         if (CarriedCount(player, crate, 1) > 0)
             return materials + "\n" + Guidance("TalismanOpenCarriedCrate").Format(crateName);
 
-        string fishing = Guidance(Main.notTheBeesWorld ? "TalismanHoneyFishingSource" : "TalismanFishingSource").Format(
+        bool inVeins = player.InModBiome<ShallowSpiritVeinsBiome>();
+        string fishingKey = inVeins
+            ? (Main.notTheBeesWorld ? "TalismanLocalHoneyFishing" : "TalismanLocalFishing")
+            : (Main.notTheBeesWorld ? "TalismanHoneyFishingSource" : "TalismanFishingSource");
+        string fishing = Guidance(fishingKey).Format(
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))

@@ -28,6 +28,8 @@ Mods: {
 					MoveBreakthroughItemFromCursor: "Your {0} is on the cursor. Put it in your hotbar and use it when the breakthrough requirements are met."
 					TalismanFishingSource: "For both materials, fish in water in {1} for a chance to catch a {0}. Artificial biomes also work in older worlds."
 					TalismanHoneyFishingSource: "Fish in {1} for a chance to catch a {0}. In this hive world, honey also works when the catch is a regular crate."
+					TalismanLocalFishing: "You are in {1}. Fish in a water pool here for a chance to land a {0}."
+					TalismanLocalHoneyFishing: "You are in {1}. Fish in a water or honey pool here for a chance to land a {0}."
 					TalismanOpenCarriedCrate: "Open the {0} in your inventory to obtain the materials for your first talisman."
 					TalismanFishingPole: "To get started, craft a {0} from wood at a {1}."
 					TalismanFishingPoleMaterials: "Fishing pole materials in your inventory: {0} {1}/{2}."
