@@ -372,6 +372,31 @@ public partial class SummonAuditSystem
                         "native furnace displaced at release cancels without contact or armor exposure");
                     AuditChargeSnapshot(BlackFurnaceIronGolem.ChargeWarningTicks, BlackFurnaceIronGolem.ChargeDashTicks,
                         () => furnace.UpdateFurnaceCharge(actor, finalPhase: true));
+                    Vector2 savedFurnace = boss.Center, savedActor = actor.Center;
+                    var beforeWave = Main.projectile.Where(shot => shot.active).ToHashSet();
+                    var beforeAdds = Main.npc.Where(npc => npc.active).ToHashSet();
+                    try
+                    {
+                        boss.Center = actor.Center = new Vector2(8f, 8f);
+                        boss.ai[2] = 209f;
+                        furnace.UpdateFurnaceSlam(actor, phaseTwo: true, finalPhase: false);
+                        boss.ai[2] = -BlackFurnaceIronGolem.SlamWarningTicks - 1f;
+                        furnace.UpdateFurnaceSlam(actor, phaseTwo: true, finalPhase: false);
+                        var waves = Main.projectile.Where(shot => shot.active && !beforeWave.Contains(shot)).ToArray();
+                        ownedProjectiles.AddRange(waves);
+                        check(waves.Length == 1 && waves[0].ModProjectile is FurnaceSlamWaveProjectile
+                            && waves[0].Center == new Vector2(32f, 32f), "native furnace corner slam releases from the clamped warning anchor");
+                        Projectile wave = waves[0];
+                        wave.Update(wave.whoAmI);
+                        check(wave.active && wave.timeLeft == 29, "native furnace clamped anchor survives its first update");
+                        wave.active = false;
+                    }
+                    finally
+                    {
+                        owned.AddRange(Main.npc.Where(npc => npc.active && !beforeAdds.Contains(npc)));
+                        boss.Center = savedFurnace;
+                        actor.Center = savedActor;
+                    }
                 }
                 if (boss.ModNPC is TribulationCloudAvatar cloud)
                 {
@@ -394,6 +419,45 @@ public partial class SummonAuditSystem
                         "native cloud rejects missing and overflowing victims before wall collision");
                     AuditChargeSnapshot(TribulationCloudAvatar.ChargeWarningTicks, TribulationCloudAvatar.ChargeDashTicks,
                         () => cloud.UpdateCloudCharge(actor, finalPhase: true));
+                    Vector2 savedCloud = boss.Center, savedActor = actor.Center;
+                    try
+                    {
+                        boss.life = boss.lifeMax / 5;
+                        foreach (float y in new[] { 8f, 40f })
+                        {
+                            actor.Center = new Vector2(40f, y);
+                            boss.Center = new Vector2(104f, 104f);
+                            boss.ai[0] = boss.ai[1] = 0f;
+                            boss.ai[2] = 149f;
+                            var beforeZones = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            var beforeAdds = Main.npc.Where(npc => npc.active).ToHashSet();
+                            cloud.AI();
+                            var zones = Main.projectile.Where(shot => shot.active && !beforeZones.Contains(shot)).ToArray();
+                            ownedProjectiles.AddRange(zones);
+                            foreach (NPC add in Main.npc.Where(npc => npc.active && !beforeAdds.Contains(npc)))
+                            { owned.Add(add); add.active = false; }
+                            var warnings = zones.Where(shot => shot.ModProjectile is TribulationWarningLineProjectile).ToArray();
+                            var fields = zones.Where(shot => shot.ModProjectile is BossArrayFieldProjectile).ToArray();
+                            check(warnings.Select(shot => shot.Center).SequenceEqual(y == 8f
+                                ? Array.Empty<Vector2>() : new[] { new Vector2(152f, y), new Vector2(264f, y) }),
+                                "native cloud edge keeps only warnings whose original flank markers fit");
+                            check(fields.Length == 1 && fields[0].Center == new Vector2(64f, 64f),
+                                "native cloud corner field fits its full warning area inside the world");
+                            foreach (Projectile zone in zones)
+                            {
+                                int lifespan = zone.timeLeft;
+                                zone.Update(zone.whoAmI);
+                                check(zone.active && zone.timeLeft == lifespan - 1 && zone.ModProjectile.CanDamage() == false,
+                                    "native cloud corner hazard survives its first harmless frame");
+                                zone.active = false;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        boss.Center = savedCloud;
+                        actor.Center = savedActor;
+                    }
                 }
                 if (boss.ModNPC is ThunderMarshJiao divingJiao)
                     AuditChargeSnapshot(ThunderMarshJiao.ChargeWarningTicks, ThunderMarshJiao.ChargeDashTicks,

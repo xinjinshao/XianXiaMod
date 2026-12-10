@@ -17,9 +17,11 @@ public partial class BlackFurnaceIronGolem
     private bool slamFrame, slamAnnounced, slamReleased;
     private int slamTarget = -1;
     private Player slamPlayer;
+    private const float SlamAnchorMargin = FurnaceSlamWaveProjectile.AnchorSize / 2f + 16f;
     // The normal bolt clock is idle during the slam, so its synced slot carries the locked horizontal coordinate.
     private Vector2 SlamCenter => new(NPC.ai[0], NPC.ai[3]);
-    private bool ValidSlamCenter => float.IsFinite(Vector2.DistanceSquared(SlamCenter, Vector2.Zero));
+    private bool ValidSlamCenter => NPC.ai[0] >= SlamAnchorMargin && NPC.ai[0] <= Main.maxTilesX * 16f - SlamAnchorMargin
+        && NPC.ai[3] >= SlamAnchorMargin && NPC.ai[3] <= Main.maxTilesY * 16f - SlamAnchorMargin;
     internal void ClearFurnaceSlam() { slamFrame = true; slamTarget = -1; slamPlayer = null; slamAnnounced = false; }
     internal bool UpdateFurnaceSlam(Player target, bool phaseTwo, bool finalPhase)
     {
@@ -44,8 +46,16 @@ public partial class BlackFurnaceIronGolem
             slamAnnounced = false;
             if (!phaseTwo || Main.netMode == NetmodeID.MultiplayerClient) return false;
             if (++NPC.ai[2] < (finalPhase ? 150 : 210)) return false;
+            float right = Main.maxTilesX * 16f - SlamAnchorMargin, bottom = Main.maxTilesY * 16f - SlamAnchorMargin;
+            if (right < SlamAnchorMargin || bottom < SlamAnchorMargin) {
+                NPC.ai[2] = 0f;
+                NPC.netUpdate = true;
+                return false;
+            }
             slamTarget = NPC.target; slamPlayer = target; slamReleased = false;
-            NPC.ai[0] = NPC.Center.X; NPC.ai[3] = target.Center.Y; NPC.ai[2] = -1f; NPC.netUpdate = true;
+            NPC.ai[0] = Math.Clamp(NPC.Center.X, SlamAnchorMargin, right);
+            NPC.ai[3] = Math.Clamp(target.Center.Y, SlamAnchorMargin, bottom);
+            NPC.ai[2] = -1f; NPC.netUpdate = true;
         }
         ClearFurnaceExposure();
         NPC.velocity = Vector2.Zero;

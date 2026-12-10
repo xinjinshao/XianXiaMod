@@ -15,6 +15,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -209,19 +210,18 @@ public partial class TribulationCloudAvatar : ModNPC
 
                 float offset = (i - (lanes - 1) / 2f) * 112f;
 
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center + new Vector2(offset, 0f), Vector2.Zero,
-
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationWarningLineProjectile>(), wDmg, 1.2f, Main.myPlayer);
+                Vector2 center = target.Center + new Vector2(offset, 0f);
+                if (TribulationWarningLineProjectile.FitsMarker(center))
+                    Projectile.NewProjectile(NPC.GetSource_FromAI(), center, Vector2.Zero,
+                        ModContent.ProjectileType<TribulationWarningLineProjectile>(), wDmg, 1.2f, Main.myPlayer);
 
             }
 
             if (phaseTwo) SpawnCloudAdd();
 
-            if (finalPhase)
-
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center, Vector2.Zero,
-
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), BossStatRules.HostileProjectileDamage(nameof(TribulationCloudAvatar), 4, 18), 1.2f, Main.myPlayer);
+            if (finalPhase && BossArrayFieldProjectile.TryFitCenter(target.Center, out Vector2 arrayCenter))
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), arrayCenter, Vector2.Zero,
+                    ModContent.ProjectileType<BossArrayFieldProjectile>(), BossStatRules.HostileProjectileDamage(nameof(TribulationCloudAvatar), 4, 18), 1.2f, Main.myPlayer);
 
 
 

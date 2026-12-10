@@ -946,6 +946,10 @@ foreach(Vector2 edgeCenter in new[]{new Vector2(-1000,1000),new Vector2(1000,-10
 var selfShard=ShardSetup();NPC.FailureResult=0;selfShard.SpawnShardAdds();Check(NPC.Calls==1&&!selfShard.NPC.netUpdate,"shard creation cannot mistake parent slot for child");
 foreach(int slamMode in new[]{0,1,2})foreach(bool finalSlam in new[]{false,true}) {
  var slamBoss=ShardSetup();Main.netMode=slamMode;Main.dedServ=true;Projectile.Positions.Clear();Projectile.Shots.Clear();int slamCooldown=0;slamBoss.NPC.ai[2]=(finalSlam?150:210)-1;
+ if (slamMode == NetmodeID.MultiplayerClient) {
+  slamBoss.NPC.ai[0] = slamBoss.NPC.Center.X;
+  slamBoss.NPC.ai[3] = Main.player[0].Center.Y;
+ }
  for(int frame=1;frame<=105;frame++){
   if(slamMode==1)slamBoss.NPC.ai[2]=-frame;
   Check(slamBoss.UpdateFurnaceSlam(Main.player[0],true,finalSlam),"slam consumes entire warning/recovery frame");Check(slamBoss.NPC.velocity==Vector2.Zero&&!slamBoss.CanHitPlayer(Main.player[0],ref slamCooldown),"slam boss stays harmless and stationary");Check(Projectile.Positions.Count==(slamMode==1||frame<=60?0:1)&&NPC.Calls==(slamMode==1||frame<=60?0:2),"slam releases one wave and bounded adds only after sixty frames");
@@ -957,7 +961,26 @@ foreach(int retargetFrame in new[]{-10,-70})foreach(bool replaceSlamPlayer in ne
  if(replaceSlamPlayer)Main.player[0]=new(){Center=new(1100,1000)};else slamBoss.NPC.target=1;
  Check(slamBoss.UpdateFurnaceSlam(Main.player[slamBoss.NPC.target],true,false)&&slamBoss.NPC.ai[2]==0&&slamBoss.NPC.velocity==Vector2.Zero,"slam target switch cancels pending action");
 }
-var slamDraw=ShardSetup();slamDraw.NPC.ai[2]=-10;Main.dedServ=false;var slamBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"slam warning outlines exact wave rectangle");Main.dedServ=true;slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"dedicated skips slam graphics");
+var slamDraw=ShardSetup();slamDraw.NPC.ai[0]=1000;slamDraw.NPC.ai[3]=1000;slamDraw.NPC.ai[2]=-10;Main.dedServ=false;var slamBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"slam warning outlines exact wave rectangle");Main.dedServ=true;slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"dedicated skips slam graphics");
+foreach (int side in new[] { -1, 1 })
+{
+    var edgeFurnace = ShardSetup();
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Vector2 edge = side < 0 ? new Vector2(8f, 8f) : world - new Vector2(8f, 8f);
+    Vector2 expected = side < 0 ? new Vector2(32f, 32f) : world - new Vector2(32f, 32f);
+    edgeFurnace.NPC.Center = Main.player[0].Center = edge;
+    edgeFurnace.NPC.ai[2] = 209f;
+    Projectile.Positions.Clear();
+    edgeFurnace.UpdateFurnaceSlam(Main.player[0], true, false);
+    var edgeWarning = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+    Main.dedServ = false;
+    edgeFurnace.PreDraw(edgeWarning, Vector2.Zero, default);
+    Check(edgeWarning.Calls == 4 && edgeWarning.Draws[0].Position == expected - new Vector2(140f, 16f),
+        "Slam warning uses its clamped wave anchor at both world corners");
+    edgeFurnace.NPC.ai[2] = -BlackFurnaceIronGolem.SlamWarningTicks - 1f;
+    edgeFurnace.UpdateFurnaceSlam(Main.player[0], true, false);
+    Check(Projectile.Positions.SequenceEqual(new[] { expected }), "Slam release uses exactly the clamped warning anchor");
+}
 foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server })
 {
     var furnace = ShardSetup();

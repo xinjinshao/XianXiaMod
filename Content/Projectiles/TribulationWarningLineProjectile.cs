@@ -10,11 +10,10 @@ using Terraria.ModLoader;
 
 namespace XianXia.Content.Projectiles;
 
-public class TribulationWarningLineProjectile : ModProjectile
+public partial class TribulationWarningLineProjectile : ModProjectile
 {
     public const int Lifetime = 36;
     public const int CancellationFade = 6;
-    internal const int MarkerWidth = 64, MarkerHeight = 16;
     private readonly HostileSourceBinding sourceBinding = new();
     private bool strikeReleased, invalidGeometry;
     private bool cueResolved;

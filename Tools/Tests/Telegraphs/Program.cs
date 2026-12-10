@@ -1,5 +1,10 @@
 using Terraria;using Terraria.ID;using XianXia.Content.Projectiles;
 int assertions=0;void Check(bool ok,string text){assertions++;if(!ok)throw new Exception(text);}
+foreach (var (x, y, fits) in new[] { (47f, 24f, false), (48f, 23f, false), (48f, 24f, true),
+    (Main.maxTilesX * 16f - 48f, Main.maxTilesY * 16f - 24f, true),
+    (Main.maxTilesX * 16f - 47f, Main.maxTilesY * 16f - 24f, false), (float.NaN, 24f, false) })
+    Check(TribulationWarningLineProjectile.FitsMarker(new(x, y)) == fits,
+        "Lightning marker placement preserves its full body and the edge margin");
 var field=new BossArrayFieldProjectile();field.SetDefaults();Check(field.Projectile.timeLeft==120&&field.Projectile.hostile,"Native hostile field defaults");
 for(int left=0;left<=120;left++){field.Projectile.timeLeft=left;Check(field.CanDamage()==(left>15&&left<=75),$"Warning/active boundary {left}");}
 Main.dedServ=true;field.Projectile.timeLeft=120;field.AI();Check(field.Projectile.alpha==200&&Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated warning state without graphics/RNG");field.Projectile.timeLeft=75;field.AI();Check(field.Projectile.alpha==40,"Fully visible at activation");
