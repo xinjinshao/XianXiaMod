@@ -125,7 +125,32 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.IsAir && actor.inventory[openSlot].type == talismanType,
                 "native starter talisman is collected before crafting the boss incense");
 
-            var incenseRecipe = FindAvailableRecipe(ModContent.ItemType<SpiritVeinIncense>());
+            int incenseRecipeType = ModContent.ItemType<SpiritVeinIncense>();
+            var shopper = new Player { whoAmI = actor.whoAmI };
+            shopper.inventory[0] = new Item(stoneType, incenseStones);
+            shopper.inventory[1] = new Item(gelType, incenseGel - 1);
+            string materialHint = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.RecipeIngredientFromCursor")
+                .Format(Lang.GetItemNameValue(gelType), Lang.GetItemNameValue(incenseRecipeType));
+            try
+            {
+                Main.mouseItem = new Item(gelType);
+                check(SectLedger.RecipeGuidance(incenseRecipeType, shopper).Contains(materialHint)
+                    && shopper.inventory[1].stack == incenseGel - 1 && Main.mouseItem.stack == 1,
+                    "native incense guide identifies the last missing gel on the cursor without moving it");
+                shopper.inventory[0].stack--;
+                check(!SectLedger.RecipeGuidance(incenseRecipeType, shopper).Contains(materialHint),
+                    "native incense guide preserves source hints while another ingredient is still short");
+                shopper.inventory[0].stack++;
+                shopper.inventory[1].stack++;
+                check(!SectLedger.RecipeGuidance(incenseRecipeType, shopper).Contains(materialHint),
+                    "native incense guide does not require cursor gel when the recipe is already funded");
+            }
+            finally
+            {
+                Main.mouseItem = new Item();
+            }
+
+            var incenseRecipe = FindAvailableRecipe(incenseRecipeType);
             check(incenseRecipe != null, "native starter slime materials also unlock the first boss incense at the workbench");
             if (incenseRecipe == null) return;
             Main.CraftItem(incenseRecipe);

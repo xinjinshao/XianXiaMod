@@ -693,6 +693,18 @@ public class SectLedger : ModItem
             string progress = string.Join(", ", requirements.Select(group =>
                 MaterialProgress(player, group.Key, group.Sum(ingredient => ingredient.Count))));
             result += "\n" + Guidance("SummonMaterials").Format(Lang.GetItemNameValue(itemType), progress);
+            int cursorType = Main.mouseItem.type;
+            if (HasLocalItemOnCursor(player, cursorType))
+            {
+                var deficits = requirements.Select(group =>
+                {
+                    int required = group.Sum(ingredient => ingredient.Count);
+                    return (Type: group.Key, Count: required - CarriedCount(player, group.Key, required));
+                }).Where(group => group.Count > 0).ToArray();
+                if (deficits.Length == 1 && deficits[0].Type == cursorType && deficits[0].Count <= Main.mouseItem.stack)
+                    return result + "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name,
+                        Lang.GetItemNameValue(nextRecipe.createItem.type)) + ArenaRecipeGuidance(itemType, player);
+            }
             var missingMaterials = new HashSet<int>();
             foreach (var group in requirements)
             {
