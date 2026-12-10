@@ -184,7 +184,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditJiaoLightningFlight(Action<bool, string> check, Projectile lightning, Player victim, Vector2 strikePoint)
+    private static void AuditJiaoLightningFlight(Action<bool, string> check, Projectile lightning,
+        Player victim, Vector2 strikePoint, bool obstructed)
     {
         const int dropHeight = 540;
         check(lightning.Center == strikePoint - new Vector2(0, dropHeight),
@@ -192,6 +193,7 @@ public partial class SummonAuditSystem
         int tileX = (int)strikePoint.X / 16;
         int firstRow = ((int)lightning.Center.Y - 48) / 16;
         int lastRow = ((int)strikePoint.Y + 48) / 16;
+        int barrierRow = ((int)strikePoint.Y - 160) / 16;
         var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         try
         {
@@ -200,8 +202,12 @@ public partial class SummonAuditSystem
                 {
                     Tile tile = Main.tile[x, y];
                     corridor.Add((x, y, AuditTileSnapshot.Capture(tile)));
-                    tile.HasTile = false;
-                    tile.LiquidAmount = 0;
+                    tile.ClearEverything();
+                    if (obstructed && y == barrierRow)
+                    {
+                        tile.TileType = TileID.Stone;
+                        tile.HasTile = true;
+                    }
                 }
 
             var hitbox = new Rectangle((int)strikePoint.X - victim.width / 2,
@@ -212,8 +218,15 @@ public partial class SummonAuditSystem
                 float previousY = lightning.Center.Y;
                 lightning.Update(lightning.whoAmI);
                 flightTicks++;
-                check(lightning.Center.X == strikePoint.X && lightning.Center.Y > previousY,
+                check(lightning.Center.X == strikePoint.X && (!lightning.active || lightning.Center.Y > previousY),
                     "native jiao strike travels downward along the warned column");
+            }
+            if (obstructed)
+            {
+                check(!lightning.active && !lightning.Hitbox.Intersects(hitbox) && flightTicks < 60
+                    && Math.Abs(lightning.Hitbox.Bottom - barrierRow * 16) <= 20,
+                    $"native solid terrain stops the jiao strike after {flightTicks} flight ticks before it can reach the player");
+                return;
             }
             check(lightning.active && lightning.Hitbox.Intersects(hitbox) && flightTicks > 0,
                 $"native jiao strike reaches the warned hitbox after {flightTicks} flight ticks");
