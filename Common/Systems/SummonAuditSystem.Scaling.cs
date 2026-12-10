@@ -200,20 +200,25 @@ public partial class SummonAuditSystem
     {
         const int warningFitsAt = 192, arrayFitsAt = 304;
         int right = Main.maxTilesX * 16;
+        int bottom = Main.maxTilesY * 16;
         Vector2 targetCenter = target.Center;
         Vector2 bossCenter = jiao.NPC.Center;
+        Projectile[] SpawnFlanks(Vector2 center)
+        {
+            target.Center = center;
+            jiao.NPC.Center = center - new Vector2(0f, 96f);
+            jiao.NPC.ai[1] = 149f;
+            var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+            tickJiao();
+            return Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
+        }
         try
         {
             foreach (int direction in new[] { -1, 1 })
             foreach (int distance in new[] { warningFitsAt - 1, warningFitsAt, arrayFitsAt - 1, arrayFitsAt })
             {
                 float center = direction < 0 ? distance : right - distance;
-                target.Center = new Vector2(center, targetCenter.Y);
-                jiao.NPC.Center = target.Center - new Vector2(0f, 96f);
-                jiao.NPC.ai[1] = 149f;
-                var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
-                tickJiao();
-                Projectile[] zones = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
+                Projectile[] zones = SpawnFlanks(new Vector2(center, targetCenter.Y));
                 var warnings = zones.Where(zone => zone.ModProjectile is TribulationWarningLineProjectile).ToArray();
                 var arrays = zones.Where(zone => zone.ModProjectile is BossArrayFieldProjectile).ToArray();
                 check(warnings.Length == (distance >= warningFitsAt ? 2 : 1)
@@ -223,6 +228,20 @@ public partial class SummonAuditSystem
                     && warnings.Any(zone => zone.Center.X == center - direction * 160f)
                     && arrays.Any(zone => zone.Center.X == center - direction * 256f),
                     "native jiao keeps registered hitboxes inside the map and preserves inward flank spacing");
+                foreach (Projectile zone in zones)
+                    zone.active = false;
+            }
+            foreach (bool bottomEdge in new[] { false, true })
+            foreach (var (distance, warningCount, arrayCount) in new[] { (7, 0, 0), (8, 2, 0), (47, 2, 0), (48, 2, 2) })
+            {
+                float centerY = bottomEdge ? bottom - distance : distance;
+                Projectile[] zones = SpawnFlanks(new Vector2(right / 2f, centerY));
+                check(zones.Length == warningCount + arrayCount
+                    && zones.Count(zone => zone.ModProjectile is TribulationWarningLineProjectile) == warningCount
+                    && zones.Count(zone => zone.ModProjectile is BossArrayFieldProjectile) == arrayCount,
+                    $"native jiao spawns only usable flanks {distance} pixels from the {(bottomEdge ? "bottom" : "top")}");
+                check(zones.All(zone => zone.Hitbox.Top >= 0 && zone.Hitbox.Bottom <= bottom && zone.Center.Y == centerY),
+                    "native jiao preserves flank height with the actual hitbox inside the map");
                 foreach (Projectile zone in zones)
                     zone.active = false;
             }
