@@ -73,7 +73,8 @@ public partial class SummonAuditSystem
         var clients=(RemoteClient[])Netplay.Clients.Clone();var world=ModContent.GetInstance<DownedBossSystem>();var saved=new TagCompound();world.SaveWorldData(saved);var mod=ModContent.GetInstance<global::XianXia.XianXia>();
         var quests=CommissionQuestFixtures();
         int Type(string name)=>mod.Find<ModItem>(name).Type;
-        int Count(Player actor,int type)=>actor.inventory.Take(58).Where(i=>i.type==type).Sum(i=>i.stack)+Main.item.Take(Main.maxItems).Where(i=>i.active&&i.type==type).Sum(i=>i.stack);
+        int Count(Player actor,int type)=>actor.inventory.Take(58).Where(i=>i.type==type).Sum(i=>i.stack)+Main.item.Take(Main.maxItems).Where(i=>i.active&&i.type==type).Sum(i=>i.stack)
+            + actor.GetModPlayer<CommissionRewardPlayer>().PendingRewards.Where(i => i.type == type).Sum(i => i.stack);
         try {
             for(int i=0;i<Netplay.Clients.Length;i++)Netplay.Clients[i]=new RemoteClient {Id=i,Socket=new AuditOutputSocket(),State=0};
             Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
@@ -182,7 +183,31 @@ public partial class SummonAuditSystem
                     var delivered = (First: actor.inventory.Take(58).Where(item => item.type == first).Sum(item => item.stack),
                         Second: actor.inventory.Take(58).Where(item => item.type == second).Sum(item => item.stack));
                     check(delivered == (fullInventory ? (0, 0) : (q.Stack1, q.Stack2)),
-                        $"native single-player commission stores both rewards in available inventory and drops only overflow: {q.Id}/{fullInventory}");
+                        $"native single-player commission stores both rewards when inventory is available: {q.Id}/{fullInventory}");
+                    if (fullInventory)
+                    {
+                        var pending = actor.GetModPlayer<CommissionRewardPlayer>();
+                        check(pending.PendingRewards.Count == 2 && Main.item.Take(Main.maxItems).All(item => !item.active || item.type == ItemID.DirtBlock),
+                            "native single-player overflow remains with the character instead of becoming a world drop");
+                        var tag = new TagCompound();
+                        pending.SaveData(tag);
+                        using var stream = new MemoryStream();
+                        TagIO.ToStream(tag, stream, true);
+                        stream.Position = 0;
+                        var reloaded = new Player { whoAmI = actor.whoAmI, active = true };
+                        var restored = reloaded.GetModPlayer<CommissionRewardPlayer>();
+                        restored.LoadData(TagIO.FromStream(stream, true));
+                        Main.player[0] = reloaded;
+                        try
+                        {
+                            restored.TryDeliver();
+                            restored.TryDeliver();
+                            check(restored.PendingRewards.Count == 0 && reloaded.inventory.Where(item => item.type == first).Sum(item => item.stack) == q.Stack1
+                                && reloaded.inventory.Where(item => item.type == second).Sum(item => item.stack) == q.Stack2,
+                                "native character tag reload delivers both pending rewards exactly once when inventory becomes available");
+                        }
+                        finally { Main.player[0] = actor; }
+                    }
                 }
                 if (capacity == 2 && netMode == NetmodeID.Server && !fullInventory)
                 {

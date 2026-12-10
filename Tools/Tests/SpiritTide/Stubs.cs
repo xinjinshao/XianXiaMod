@@ -26,3 +26,4 @@ namespace XianXia.Common.Players {public enum CultivationStage {None,QiAwakening
 namespace XianXia.Content.NPCs.Enemies {public class WanderingSpiritSlime{}public class ShatteredJadeWorm{}public class TalismanBat{}public class IronShardSpirit{}public class MiasmaFlowerMoth{}public class ThunderPatternHawk{}}
 namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone{}public class QiRecoveryPill{}}
 namespace XianXia.Content.Items.HandGenerated {public class SpiritHerbSeeds{}}
+namespace XianXia.Common.Players { public sealed class CommissionRewardPlayer { public void Queue(Terraria.Item overflow) => throw new System.InvalidOperationException("Unexpected overflow fixture"); } }

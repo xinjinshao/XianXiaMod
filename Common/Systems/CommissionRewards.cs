@@ -3,6 +3,7 @@ using System.Linq;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
+using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 
@@ -35,8 +36,8 @@ public static class CommissionRewards
             if (Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer)
             {
                 Item overflow = player.GetItem(player.whoAmI, new Item(type, stack), GetItemSettings.InventoryEntityToPlayerInventorySettings);
-                if (overflow.IsAir) return;
-                stack = overflow.stack;
+                if (!overflow.IsAir) player.GetModPlayer<CommissionRewardPlayer>().Queue(overflow);
+                return;
             }
             player.QuickSpawnItem(npc.GetSource_FromThis(), type, stack);
             return;

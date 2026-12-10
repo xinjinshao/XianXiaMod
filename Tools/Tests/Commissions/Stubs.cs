@@ -96,3 +96,4 @@ namespace XianXia.Common.Systems
         internal static string NameKey(DownedBossSystem.EndgameRoute route) => "Mods.XianXia.Routes." + route;
     }
 }
+namespace XianXia.Common.Players { public sealed class CommissionRewardPlayer { public void Queue(Terraria.Item overflow) => throw new System.InvalidOperationException("Unexpected overflow fixture"); } }
