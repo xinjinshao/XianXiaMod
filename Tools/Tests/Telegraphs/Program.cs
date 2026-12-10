@@ -24,7 +24,7 @@ finally { Main.maxTilesX = oldMarkerTileWidth; }
 var field=new BossArrayFieldProjectile();field.SetDefaults();Check(field.Projectile.timeLeft==120&&field.Projectile.hostile,"Native hostile field defaults");
 for(int left=0;left<=120;left++){field.Projectile.timeLeft=left;Check(field.CanDamage()==(left>15&&left<=75),$"Warning/active boundary {left}");}
 Main.dedServ=true;field.Projectile.timeLeft=120;field.AI();Check(field.Projectile.alpha==200&&Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated warning state without graphics/RNG");field.Projectile.timeLeft=75;field.AI();Check(field.Projectile.alpha==40,"Fully visible at activation");
-var warning=new TribulationWarningLineProjectile();warning.SetDefaults();Check(!warning.Projectile.hostile&&!warning.Projectile.friendly&&warning.Projectile.timeLeft==36,"Warning is harmless");warning.AI();Check(Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated marker avoids visuals");Main.netMode=NetmodeID.Server;warning.OnKill(5);Check(Projectile.Spawned==0,"Canceled warning does not fire");warning.OnKill(0);Check(Projectile.Spawned==1,"Natural warning expiry releases strike on server");Main.netMode=NetmodeID.MultiplayerClient;warning.OnKill(0);Check(Projectile.Spawned==1,"Client does not duplicate strike");Main.dedServ=false;warning.AI();Check(Lighting.Calls==1&&Dust.Calls==1,"Client warning remains visible");
+var warning=new TribulationWarningLineProjectile();warning.SetDefaults();Check(!warning.Projectile.hostile&&!warning.Projectile.friendly&&warning.Projectile.timeLeft==36,"Warning is harmless");warning.AI();Check(Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated marker avoids visuals");Main.netMode=NetmodeID.Server;warning.OnKill(5);Check(Projectile.Spawned==0,"Canceled warning does not fire");warning.OnKill(0);Check(Projectile.Spawned==1,"Natural warning expiry releases strike on server");Main.netMode=NetmodeID.MultiplayerClient;warning.OnKill(0);Check(Projectile.Spawned==1,"Client does not duplicate strike");Main.dedServ=false;warning.AI();Check(Lighting.Calls==0&&Dust.Calls==0,"Invalid client warning emits no light or dust");
 
 Check(field.Projectile.netImportant, "Field participates in native late join");
 foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f) })
@@ -47,8 +47,8 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     Main.screenPosition = new(20, 30);
     Main.spriteBatch.Boxes.Clear();
     var warningTint = default(Microsoft.Xna.Framework.Color);
-    preview.PreDraw(ref warningTint);
-    Check(Main.spriteBatch.Boxes.Count == 0, "A client missing warning source metadata does not draw the approach column");
+    Check(!preview.PreDraw(ref warningTint) && Main.spriteBatch.Boxes.Count == 0,
+        "A client missing warning source metadata draws neither the marker sprite nor its approach column");
     warningWire.Position = 0;
     preview.ReceiveExtraAI(new BinaryReader(warningWire));
     int top = (int)spawnY - 32 - 30;
@@ -339,6 +339,23 @@ Console.WriteLine($"Including source/NPC packet ordering and replay: {assertions
 // Spatial warning audio uses actual projectile AI with a recording audio boundary.
 byte[] CueWire(int left) { var sender = new TribulationWarningLineProjectile(); sender.SetDefaults(); sender.Projectile.timeLeft = left; using var bytes = new MemoryStream(); sender.SendExtraAI(new BinaryWriter(bytes)); return bytes.ToArray(); }
 void CueRead(TribulationWarningLineProjectile cue,int left) { using var bytes = new MemoryStream(CueWire(left)); cue.ReceiveExtraAI(new BinaryReader(bytes)); }
+Main.netMode = NetmodeID.MultiplayerClient;
+Main.dedServ = false;
+var cancelledPreview = new TribulationWarningLineProjectile();
+cancelledPreview.SetDefaults();
+cancelledPreview.Projectile.Center = new(200, 200);
+byte[] cancelledPreviewWire = CueWire(6);
+cancelledPreviewWire[2] = 1; // Shared source wire cancellation flag.
+using (var stream = new MemoryStream(cancelledPreviewWire)) cancelledPreview.ReceiveExtraAI(new BinaryReader(stream));
+CueRead(cancelledPreview, 36);
+int previewLights = Lighting.Calls, previewDust = Dust.Calls, previewSounds = Terraria.Audio.SoundEngine.Calls;
+Main.spriteBatch.Boxes.Clear();
+var cancelledTint = default(Microsoft.Xna.Framework.Color);
+cancelledPreview.AI();
+Check(!cancelledPreview.PreDraw(ref cancelledTint) && Main.spriteBatch.Boxes.Count == 0,
+    "A cancelled warning cannot draw its sprite or column after a stale packet");
+Check(Lighting.Calls == previewLights && Dust.Calls == previewDust && Terraria.Audio.SoundEngine.Calls == previewSounds,
+    "A cancelled warning emits no light, dust, or audio after a stale packet");
 for (int left = 1; left <= 36; left++) {
  Main.netMode=NetmodeID.MultiplayerClient; Main.dedServ=false; Terraria.Audio.SoundEngine.Calls=0;
  var cue=new TribulationWarningLineProjectile(); cue.SetDefaults(); cue.Projectile.Center=new(160,80); CueRead(cue,left); cue.AI(); cue.AI();

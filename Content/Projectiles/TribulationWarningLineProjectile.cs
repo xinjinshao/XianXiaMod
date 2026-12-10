@@ -60,15 +60,17 @@ public partial class TribulationWarningLineProjectile : ModProjectile
             ? (int)MathHelper.Lerp(255f, 180f, System.Math.Clamp(Projectile.timeLeft / (float)CancellationFade, 0f, 1f))
             : (int)MathHelper.Lerp(40f, 180f, Projectile.timeLeft / (float)Lifetime);
         if (Main.dedServ) return;
+        bool showsWarning = HasVisibleWarning();
         if (!cueResolved && Main.netMode != NetmodeID.Server) {
             // Late joins and rewound snapshots must not replay an expired warning cue.
             if (Projectile.timeLeft > Lifetime || Projectile.timeLeft <= Lifetime - CueWindow)
                 cueResolved = true;
-            else if (sourceBinding.IsValid()) {
+            else if (showsWarning) {
                 cueResolved = true;
                 SoundEngine.PlaySound(SoundID.Item15 with { Volume = 0.4f, MaxInstances = 3, Identifier = "XianXia:TribulationWarning" },Projectile.Center);
             }
         }
+        if (!showsWarning) return;
         Lighting.AddLight(Projectile.Center, 0.12f, 0.22f, 0.35f);
 
         if (Main.rand.NextBool(2))
@@ -79,11 +81,12 @@ public partial class TribulationWarningLineProjectile : ModProjectile
         }
     }
 
+    private bool HasVisibleWarning() => !strikeReleased && !invalidGeometry
+        && Projectile.timeLeft > 0 && Projectile.timeLeft <= Lifetime && sourceBinding.IsValid();
+
     public override bool PreDraw(ref Color lightColor)
     {
-        if (Main.dedServ || strikeReleased || invalidGeometry || Projectile.timeLeft <= 0
-            || Projectile.timeLeft > Lifetime || !sourceBinding.IsValid())
-            return true;
+        if (Main.dedServ || !HasVisibleWarning()) return false;
 
         Vector2 spawn = StrikeSpawnCenter - Main.screenPosition;
         float markerY = Projectile.Center.Y - Main.screenPosition.Y;
@@ -93,7 +96,7 @@ public partial class TribulationWarningLineProjectile : ModProjectile
         double bottom = System.Math.Ceiling(System.Math.Max(spawn.Y, markerY) + halfHeight);
         if (!(left >= int.MinValue && left <= int.MaxValue - TribulationLightningProjectile.StrikeWidth
             && top >= int.MinValue && bottom <= int.MaxValue && bottom - top is > 0d and <= int.MaxValue))
-            return true;
+            return false;
 
         var bounds = new Rectangle((int)left, (int)top, TribulationLightningProjectile.StrikeWidth, (int)(bottom - top));
         Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, bounds, Color.Cyan * 0.35f);
