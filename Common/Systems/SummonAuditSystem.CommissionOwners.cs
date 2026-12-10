@@ -55,6 +55,33 @@ public partial class SummonAuditSystem
                                 && Main.item[reward.whoAmI].playerIndexTheItemIsReservedFor == owner),
                             "native full claimant inventory leaves both decoded commission stacks reserved and available");
                         receiver.inventory[0].TurnToAir();
+                        grab.Invoke(receiver, new object[] { peer });
+                        var pending = rewards.Where(reward => Main.item[reward.whoAmI].active).ToArray();
+                        check(pending.Length == 1, "native claimant with one free inventory slot picks up exactly one reward stack");
+                        var remainder = pending.Single();
+                        var delivered = rewards.Single(reward => reward.whoAmI != remainder.whoAmI);
+                        check(receiver.inventory[0].type == delivered.type && receiver.inventory[0].stack == delivered.stack
+                            && Main.item[remainder.whoAmI].stack == remainder.stack,
+                            "native partial pickup keeps the exact delivered and remaining quantities");
+
+                        int observerPeer = 1 - peer;
+                        Player previousObserver = Main.player[observerPeer];
+                        try
+                        {
+                            var observer = new Player { whoAmI = observerPeer, active = true, Center = receiver.Center };
+                            Main.player[observerPeer] = observer;
+                            Main.myPlayer = observerPeer;
+                            grab.Invoke(observer, new object[] { observerPeer });
+                            check(observer.inventory.Take(58).All(item => item.IsAir) && Main.item[remainder.whoAmI].active
+                                && Main.item[remainder.whoAmI].playerIndexTheItemIsReservedFor == owner
+                                && Main.item[remainder.whoAmI].stack == remainder.stack,
+                                "native bystander cannot pick up the commission remainder between the owner's two pickups");
+                        }
+                        finally
+                        {
+                            Main.player[observerPeer] = previousObserver;
+                            Main.myPlayer = peer;
+                        }
                         receiver.inventory[1].TurnToAir();
                     }
                     grab.Invoke(receiver,new object[]{peer});
