@@ -393,11 +393,66 @@ public partial class SummonAuditSystem
             check(response == Language.GetTextValue("Mods.XianXia.NPCs.Commission.Unavailable")
                 && claims == DownedBossSystem.ClaimedCommissions.Count && reputation == DownedBossSystem.SectReputation,
                 "fresh resident refuses an out-of-range commission without changing world progress");
+            visitor.Center = resident.Center;
+            AuditReloadedTownCommission(check, provider, visitor);
         }
         finally
         {
             queue.CopyTo(Main.townNPCCanSpawn, 0);
             (Main.netMode, Main.myPlayer, Main.player[0], WorldGen.prioritizedTownNPCType) = before;
+        }
+    }
+
+    private static void AuditReloadedTownCommission(Action<bool, string> check, CultivationTownNPC resident, Player visitor)
+    {
+        var quest = CommissionQuestFixtures().Single(entry => entry.Npc == resident.Name && entry.Prior.Length == 0);
+        int first = resident.Mod.Find<ModItem>(quest.Reward1).Type, second = resident.Mod.Find<ModItem>(quest.Reward2).Type;
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var savedWorld = new TagCompound();
+        world.SaveWorldData(savedWorld);
+        var items = (Item[])Main.item.Clone();
+        var reuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        int mode = Main.netMode, local = Main.myPlayer;
+        try
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            world.LoadWorldData(new TagCompound());
+            for (int i = 0; i < items.Length; i++) Main.item[i] = new Item { whoAmI = i };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+
+            string blocked = resident.ClaimCommissionOnServer(visitor).ToString();
+            check(blocked.Contains(Language.GetTextValue(CultivationBossNames.DisplayKey(quest.Boss)), StringComparison.Ordinal)
+                && DownedBossSystem.ClaimedCommissions.Count == 0 && !Main.item.Any(item => item.active),
+                "fresh resident names the missing prerequisite and grants no reward before the boss defeat");
+
+            DownedBossSystem.MarkDowned(quest.Boss);
+            int reputation = DownedBossSystem.SectReputation;
+            string receipt = resident.ClaimCommissionOnServer(visitor).ToString();
+            var rewards = Main.item.Where(item => item.active).ToArray();
+            string summary = CommissionRewards.Describe(new[] { (first, quest.Stack1), (second, quest.Stack2) }).ToString();
+            int expectedReputation = reputation + quest.Reputation;
+            check(receipt == Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{resident.Name}.Claimed",
+                    quest.Reputation, expectedReputation, summary), "fresh resident returns the localized receipt for the actual reward");
+            check(DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
+                && DownedBossSystem.SectReputation == expectedReputation, "fresh resident records the commission and exact reputation gain");
+            check(rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == visitor.whoAmI)
+                && rewards.Any(item => item.type == first && item.stack == quest.Stack1)
+                && rewards.Any(item => item.type == second && item.stack == quest.Stack2),
+                "fresh resident creates exactly two reserved reward stacks with the configured quantities");
+
+            resident.ClaimCommissionOnServer(visitor);
+            check(Main.item.Where(item => item.active).SequenceEqual(rewards)
+                && DownedBossSystem.SectReputation == expectedReputation && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
+                "fresh resident does not add any reward or reputation on repeat claim");
+        }
+        finally
+        {
+            items.CopyTo(Main.item, 0);
+            reuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            world.LoadWorldData(savedWorld);
+            Main.netMode = mode;
+            Main.myPlayer = local;
         }
     }
 
