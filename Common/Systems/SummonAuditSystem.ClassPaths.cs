@@ -25,7 +25,10 @@ public partial class SummonAuditSystem
         float knockback, bool damageVariation, float luck);
     private delegate NPC.HitInfo HitInfoObserver(HitInfoOriginal orig, ref NPC.HitModifiers modifiers, float damage,
         bool crit, float knockback, bool damageVariation, float luck);
-    private enum ClassPathHitMode { Normal, FixedSeed, FixedSeedAtHit, NoCriticals, NoVariation, NoCriticalsOrVariation }
+    private enum ClassPathHitMode
+    {
+        Normal, FixedSeed, FixedSeedAtHit, FixedSeedAtHitWith15PercentVariation, NoCriticals, NoVariation, NoCriticalsOrVariation
+    }
     private static readonly CultivationStage[] ClassPathRealms = { CultivationStage.QiAwakening, CultivationStage.QiCondensation,
             CultivationStage.Foundation, CultivationStage.NascentSoul, CultivationStage.SpiritSevering,
             CultivationStage.Tribulation };
@@ -511,12 +514,14 @@ public partial class SummonAuditSystem
         int controlledHits = 0;
         int controlledCrits = 0;
         int variationHits = 0;
+        var variationInputs = new HashSet<(float Scale, float Luck)>();
         NPC.HitInfo ConvertHit(HitInfoOriginal orig, ref NPC.HitModifiers modifiers, float damage,
             bool crit, float knockback, bool damageVariation, float luck)
         {
             bool noCriticals = activeHitMode is ClassPathHitMode.NoCriticals or ClassPathHitMode.NoCriticalsOrVariation;
             bool noVariation = activeHitMode is ClassPathHitMode.NoVariation or ClassPathHitMode.NoCriticalsOrVariation;
-            bool seedAtHit = activeHitMode == ClassPathHitMode.FixedSeedAtHit;
+            bool normalizeVariation = activeHitMode == ClassPathHitMode.FixedSeedAtHitWith15PercentVariation;
+            bool seedAtHit = normalizeVariation || activeHitMode == ClassPathHitMode.FixedSeedAtHit;
             if (!noCriticals && !noVariation && !seedAtHit)
                 return orig(ref modifiers, damage, crit, knockback, damageVariation, luck);
 
@@ -526,9 +531,17 @@ public partial class SummonAuditSystem
             if (seedAtHit)
             {
                 var incomingRandom = Main.rand;
+                int incomingVariation = Main.DefaultDamageVariationPercent;
+                variationInputs.Add((modifiers.DamageVariationScale.Value, luck));
                 Main.rand = new Terraria.Utilities.UnifiedRandom(1798 + controlledHits);
+                if (normalizeVariation)
+                    Main.DefaultDamageVariationPercent = 15;
                 try { hit = orig(ref modifiers, damage, crit, knockback, damageVariation, luck); }
-                finally { Main.rand = incomingRandom; }
+                finally
+                {
+                    Main.rand = incomingRandom;
+                    Main.DefaultDamageVariationPercent = incomingVariation;
+                }
             }
             else
                 hit = orig(ref modifiers, damage, !noCriticals && crit, knockback, !noVariation && damageVariation, luck);
@@ -558,6 +571,11 @@ public partial class SummonAuditSystem
                 tile.ClearEverything();
             }
             Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            int worldVariation = Main.DefaultDamageVariationPercent;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1799);
+            int[] variationSamples = Enumerable.Range(0, 256).Select(_ => Main.DamageVar(1000f, 0f)).ToArray();
+            check(variationSamples.Length == 256 && variationSamples.Min() < 1000 && variationSamples.Max() > 1000,
+                $"class path engine damage variation; percent={worldVariation}; samples={variationSamples.Length}; min={variationSamples.Min()}; max={variationSamples.Max()}");
             // Defense values from Spirit Vein Wyrm, Black Furnace Iron Golem, Abyssal Star Womb,
             // Formless Sword Soul, Heaven Tablet Guardian and Moonbone Immortal.
             int[] bossDefenseByStage = { 6, 18, 30, 38, 48, 80 };
@@ -569,6 +587,7 @@ public partial class SummonAuditSystem
                 (true, true, false, false, ClassPathHitMode.Normal), (false, false, true, false, ClassPathHitMode.Normal),
                 (false, false, false, true, ClassPathHitMode.Normal), (false, false, false, false, ClassPathHitMode.FixedSeed),
                 (false, false, false, false, ClassPathHitMode.FixedSeedAtHit),
+                (false, false, false, false, ClassPathHitMode.FixedSeedAtHitWith15PercentVariation),
                 (false, false, false, false, ClassPathHitMode.NoCriticals), (false, false, false, false, ClassPathHitMode.NoVariation),
                 (false, false, false, false, ClassPathHitMode.NoCriticalsOrVariation)
             })
@@ -651,6 +670,7 @@ public partial class SummonAuditSystem
                 int accepted = 0, refused = 0, spent = 0, regenerated = 0, openingCasts = 0, openingDamage = 0;
                 int damagingUpdates = 0, updateDamage = 0;
                 controlledHits = controlledCrits = variationHits = 0;
+                variationInputs.Clear();
                 List<(int Frame, int Damage, int CritChance, int LifeLost)> woodgrainDamage = stage == 0 && path == 0
                     && !moving && !grouped && !fullEnergy && !armored ? new() : null;
                 if (woodgrainDamage != null)
@@ -783,9 +803,10 @@ public partial class SummonAuditSystem
                 if (hitMode is ClassPathHitMode.NoCriticals or ClassPathHitMode.NoVariation or ClassPathHitMode.NoCriticalsOrVariation)
                     check(controlledHits >= damagingUpdates && (hitMode == ClassPathHitMode.NoVariation || controlledCrits == 0),
                         $"class path controlled hit conversion; stage={stage}; weapon={item.ModItem.Name}; hitMode={hitMode}; conversions={controlledHits}; criticalHits={controlledCrits}");
-                if (hitMode == ClassPathHitMode.FixedSeedAtHit)
-                    check(controlledHits >= damagingUpdates && variationHits > 0,
-                        $"class path seeded hit conversion; stage={stage}; weapon={item.ModItem.Name}; conversions={controlledHits}; criticalHits={controlledCrits}; variationHits={variationHits}");
+                if (hitMode is ClassPathHitMode.FixedSeedAtHit or ClassPathHitMode.FixedSeedAtHitWith15PercentVariation)
+                    check(controlledHits >= damagingUpdates && variationHits > 0 && variationInputs.Count > 0
+                        && Main.DefaultDamageVariationPercent == worldVariation,
+                        $"class path seeded hit conversion; stage={stage}; weapon={item.ModItem.Name}; hitMode={hitMode}; conversions={controlledHits}; criticalHits={controlledCrits}; variationHits={variationHits}; scaleLuck={string.Join(",", variationInputs.OrderBy(input => input.Scale).ThenBy(input => input.Luck).Select(input => FormattableString.Invariant($"{input.Scale}/{input.Luck}")))}");
                 if (woodgrainDamage != null)
                 {
                     check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
