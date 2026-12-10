@@ -61,7 +61,34 @@ public abstract class CultivationTownNPC : ModNPC
         Language.GetTextValue($"Mods.XianXia.TownGuidance.Dialogue.{npc}.{dialogue}", args)
         + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
         + ReputationShopHint(npc, Main.LocalPlayer)
+        + InscriptionShopHint(npc, Main.LocalPlayer)
         + CommissionHint(npc, Main.LocalPlayer);
+
+    private static string InscriptionShopHint(string npc, Player player)
+    {
+        (int item, string boss, CultivationStage stage) = npc switch
+        {
+            nameof(TribulationObserver) => (ModContent.ItemType<ThunderInscriptionNeedle>(),
+                TribulationObserver.NeedleBoss, CultivationStage.None),
+            nameof(ArchiveScrollSpirit) => (ModContent.ItemType<StarAbyssInscriptionNeedle>(),
+                ArchiveScrollSpirit.NeedleBoss, CultivationStage.None),
+            nameof(FallenHeavenMessenger) => (ModContent.ItemType<BrokenHeavenInscriptionNeedle>(),
+                FallenHeavenMessenger.NeedleBoss, FallenHeavenMessenger.NeedleStage),
+            _ => (0, null, CultivationStage.None)
+        };
+        if (item == 0 || player is not { active: true, dead: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+            return "";
+
+        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+        string itemName = Lang.GetItemNameValue(item);
+        if (Downed(boss) && cultivation.cultivationStage >= stage)
+            return "\n\n" + Language.GetTextValue(prefix + "Available", itemName);
+
+        string bossName = Language.GetTextValue(CultivationBossNames.DisplayKey(boss));
+        return "\n\n" + (stage == CultivationStage.None
+            ? Language.GetTextValue(prefix + "BossRequirement", itemName, bossName)
+            : Language.GetTextValue(prefix + "BossAndRealmRequirements", itemName, bossName, CultivationStatusText.StageName(stage)));
+    }
 
     private static string ReputationShopHint(string npc, Player player)
     {
@@ -467,6 +494,7 @@ public class WanderingArtificer : CultivationTownNPC
 [AutoloadHead]
 public class TribulationObserver : CultivationTownNPC
 {
+    internal const string NeedleBoss = "thunder_marsh_jiao";
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 16; }
 
     public override void SetStaticDefaults()
@@ -534,7 +562,7 @@ public class TribulationObserver : CultivationTownNPC
             HideShopItem<ThunderTalismanArrayPlate>(items);
             HideShopItem<SummonThunderCallingJade>(items);
         }
-        if (!Downed("thunder_marsh_jiao"))
+        if (!Downed(NeedleBoss))
         {
             HideShopItem<ThunderInscriptionNeedle>(items);
         }
@@ -549,6 +577,7 @@ public class TribulationObserver : CultivationTownNPC
 [AutoloadHead]
 public class ArchiveScrollSpirit : CultivationTownNPC
 {
+    internal const string NeedleBoss = "abyssal_star_womb";
     internal const CultivationStage JadeBoxStage = CultivationStage.GoldenCore;
     internal const int JadeBoxReputation = 80;
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 12; NPC.knockBackResist = 0.75f; NPC.lifeMax = 200; }
@@ -615,7 +644,7 @@ public class ArchiveScrollSpirit : CultivationTownNPC
         {
             HideShopItem<FormlessSwordWheel>(items);
         }
-        if (!Downed("abyssal_star_womb"))
+        if (!Downed(NeedleBoss))
         {
             HideShopItem<StarAbyssInscriptionNeedle>(items);
         }
@@ -630,6 +659,8 @@ public class ArchiveScrollSpirit : CultivationTownNPC
 [AutoloadHead]
 public class FallenHeavenMessenger : CultivationTownNPC
 {
+    internal const string NeedleBoss = "heaven_tablet_guardian";
+    internal const CultivationStage NeedleStage = CultivationStage.SpiritSevering;
     internal const CultivationStage RingStage = CultivationStage.Tribulation;
     internal const int RingReputation = 160;
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 24; NPC.lifeMax = 300; NPC.knockBackResist = 0.6f; }
@@ -707,7 +738,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
             HideShopItem<BrokenHeavenDecree>(items);
             HideShopItem<BrokenHeavenCrownSeal>(items);
         }
-        if (!Downed("heaven_tablet_guardian") || !LocalAtStage(CultivationStage.SpiritSevering))
+        if (!Downed(NeedleBoss) || !LocalAtStage(NeedleStage))
         {
             HideShopItem<BrokenHeavenInscriptionNeedle>(items);
         }

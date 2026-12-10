@@ -50,15 +50,17 @@
           }
         },
         "ShopStock": {
+          "BossRequirement": "Defeat {1} to unlock {0} in my shop.",
+          "BossAndRealmRequirements": "Defeat {1} and reach {2} to unlock {0} in my shop.",
           "Requirements": "{0} requires {1} and {3} sect reputation. Current reputation: {2}.",
           "Available": "{0} is available in my shop."
         },
         "Services": {
           "HerbSectApprentice": "Buy Greenwood Roots, spirit-herb seeds, and early pills here. Foundation Pills appear in the shop at Qi Condensation. Defeat the Tribulation Cloud Avatar before using one. Craft Qi Condensing Pills at an Earth Clay Furnace and Foundation Pills at an Alchemy Cauldron. Pill quality is set when crafted. Plant spirit-herb seeds on grass, in clay pots, or in planter boxes and harvest mature plants for Greenwood Roots. Use the Sect Ledger for your next breakthrough. Shop prices and use requirements are shown on each item. The shop also sells the Four Paths Manual: left-click for this world stage's class candidate and recipe, right-click to change class. You can also craft it with wood and a Fallen Star at a workbench.",
           "WanderingArtificer": "Inscriptions and artificing: use a needle, removal stone, quenching crystal, awakening seal or Dao seal near an Artifact Forge, Thunder Pattern Forge, Heaven Fire Furnace or Dao Severing Altar. Select a supported item in your inventory to preview the cost and requirements, then confirm to apply the change.",
-          "TribulationObserver": "Trials and retries: the shop stocks the Tribulation Gauge and Training Token. Use the Sect Ledger to check preparation. After a failed trial, the token only works when a retry is available. Recover and watch lightning markers before trying again. Thunder Inscription Needles are sold after defeating the Thunder Marsh Jiao.",
+"TribulationObserver": "Trials and retries: the shop stocks the Tribulation Gauge and Training Token. Use the Sect Ledger to check preparation. After a failed trial, the token only works when a retry is available. Recover and watch lightning markers before trying again. ",
           "ArchiveScrollSpirit": "Buy a Sect Ledger for progress and commissions. Craft a Small Artifact Pendant at an Artifact Forge to summon your first spirit. Hold and use the pendant or a spirit contract to summon; equipping it grants its accessory bonus. Each player can summon one spirit of each type. Most use one minion slot, but the Archived Immortal Soul Contract needs two. Check the item's mana and world requirements, and cancel its buff to dismiss it. The Four Paths Manual lists class equipment and recipes for this world stage; right-click to change class.",
-          "FallenHeavenMessenger": "The Heaven Dao Route Hint is a reusable guide to the three endings. Get Route Material directly from the Old Heaven Dao Core in Classic, or open an Old Heaven Dao Core Treasure Bag in Expert or Master. Use the material near a Dao Severing Altar to preview your options. Confirming spends one Route Material and permanently chooses the route for this world. Broken Heaven Inscription Needles require defeating the Heaven Tablet Guardian and reaching Spirit Severing."
+"FallenHeavenMessenger": "The Heaven Dao Route Hint is a reusable guide to the three endings. Get Route Material directly from the Old Heaven Dao Core in Classic, or open an Old Heaven Dao Core Treasure Bag in Expert or Master. Use the material near a Dao Severing Altar to preview your options. Confirming spends one Route Material and permanently chooses the route for this world. "
         }
       }
     }
