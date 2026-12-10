@@ -29,28 +29,35 @@ public class SpiritualEnergyUIState : UIState
         CultivationPanelFocus.EndHudDrag(CultivationPanelFocus.HudDragTarget.EnergyBar);
     }
 
-    private Vector2 Position()
+    private (Vector2 Position, float TextureScale) Layout()
     {
         var config = ModContent.GetInstance<XianXiaClientConfig>();
         Vector2 configured = new(config.EnergyBarX, config.EnergyBarY);
         if (configured != configuredPosition) { configuredPosition = configured; ResetPosition(); }
         Vector2 desired = sessionPosition ?? configured;
         float scale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
-        return new Vector2(
-            CultivationPanelLayoutRules.ClampHudCoordinate(desired.X, Main.screenWidth / scale, frameTexture.Value.Width),
-            CultivationPanelLayoutRules.ClampHudCoordinate(desired.Y, Main.screenHeight / scale, frameTexture.Value.Height));
+        float width = Main.screenWidth / scale, height = Main.screenHeight / scale;
+        Texture2D frame = frameTexture.Value;
+        float textureScale = CultivationPanelLayoutRules.FitHudScale(width, height, frame.Width, frame.Height);
+        return (new Vector2(
+            CultivationPanelLayoutRules.ClampHudCoordinate(desired.X, width, frame.Width * textureScale),
+            CultivationPanelLayoutRules.ClampHudCoordinate(desired.Y, height, frame.Height * textureScale)), textureScale);
     }
+
+    private bool Contains(Vector2 mouse, Vector2 position, float textureScale) =>
+        mouse.X >= position.X && mouse.X < position.X + frameTexture.Value.Width * textureScale
+        && mouse.Y >= position.Y && mouse.Y < position.Y + frameTexture.Value.Height * textureScale;
 
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
         if (!CultivationPanelFocus.CanInteractWithEnergyBar(Main.LocalPlayer)
             || !Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) { CancelDrag(); return; }
-        Vector2 position = Position();
+        var (position, textureScale) = Layout();
         Vector2 mouse = Main.MouseScreen / CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         bool shift = Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
         if (!dragging && shift && Main.mouseLeft && Main.mouseLeftRelease
-            && new Rectangle((int)position.X, (int)position.Y, frameTexture.Value.Width, frameTexture.Value.Height).Contains(mouse.ToPoint())
+            && Contains(mouse, position, textureScale)
             && CultivationPanelFocus.TryBeginHudDrag(CultivationPanelFocus.HudDragTarget.EnergyBar))
         { dragging = true; dragOffset = mouse - position; }
         if (dragging)
@@ -80,29 +87,31 @@ public class SpiritualEnergyUIState : UIState
 
         Texture2D frame = frameTexture.Value;
         Texture2D fill = fillTexture.Value;
-        Vector2 position = Position();
+        var (position, textureScale) = Layout();
+        if (textureScale <= 0) return;
         float ratio = modPlayer.maxSpiritualEnergy <= 0 ? 0f : modPlayer.spiritualEnergy / (float)modPlayer.maxSpiritualEnergy;
         ratio = MathHelper.Clamp(ratio, 0f, 1f);
 
         Rectangle source = new(0, 0, (int)(fill.Width * ratio), fill.Height);
-        spriteBatch.Draw(fill, position + new Vector2(2f, 2f), source, Color.White);
-        spriteBatch.Draw(frame, position, Color.White);
+        spriteBatch.Draw(fill, position + new Vector2(2f, 2f) * textureScale, source, Color.White,
+            0f, Vector2.Zero, textureScale, SpriteEffects.None, 0f);
+        spriteBatch.Draw(frame, position, null, Color.White, 0f, Vector2.Zero, textureScale, SpriteEffects.None, 0f);
 
         string text = $"{modPlayer.spiritualEnergy}/{modPlayer.maxSpiritualEnergy}";
         Utils.DrawBorderStringFourWay(
             spriteBatch,
             FontAssets.ItemStack.Value,
             text,
-            position.X + 52f,
-            position.Y + 18f,
+            position.X + 52f * textureScale,
+            position.Y + 18f * textureScale,
             new Color(115, 255, 230),
             Color.Black,
             Vector2.Zero,
-            0.8f
+            0.8f * textureScale
         );
         Vector2 mouse = Main.MouseScreen / CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         if (CultivationPanelFocus.CanInteractWithEnergyBar(player)
-            && new Rectangle((int)position.X, (int)position.Y, frame.Width, frame.Height).Contains(mouse.ToPoint()))
+            && Contains(mouse, position, textureScale))
         {
             player.mouseInterface = true;
             Main.instance.MouseText(CultivationStatusText.Summary(modPlayer) + "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"));

@@ -2046,6 +2046,15 @@ foreach (float scale in new[] { .75f, 1f, 2f })
 }
 Check(CultivationPanelLayoutRules.ClampHudCoordinate(28, 80, 120) == 0,
     "A viewport narrower than the HUD anchors the bar at its leading edge");
+foreach (var (width, height, expected) in new[] { (320f, 200f, 1f), (60f, 200f, .5f),
+    (320f, 10f, .25f), (60f, 10f, .25f), (0f, 10f, 0f) })
+{
+    float drawScale = CultivationPanelLayoutRules.FitHudScale(width, height, 120, 40);
+    float x = CultivationPanelLayoutRules.ClampHudCoordinate(4000, width, 120 * drawScale);
+    float y = CultivationPanelLayoutRules.ClampHudCoordinate(4000, height, 40 * drawScale);
+    Check(drawScale == expected && x + 120 * drawScale <= width && y + 40 * drawScale <= height,
+        "The energy bar scales proportionally in narrow and short viewports before placement");
+}
 foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
 {
     float safeZoom = float.IsFinite(zoom) ? zoom : 1f;

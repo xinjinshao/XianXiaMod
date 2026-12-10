@@ -7,6 +7,10 @@ public static class CultivationPanelLayoutRules
     internal static float ClampHudCoordinate(float preferred, float viewport, float extent) =>
         System.Math.Clamp(float.IsFinite(preferred) ? preferred : 0, 0, System.Math.Max(0, viewport - extent));
 
+    internal static float FitHudScale(float viewportWidth, float viewportHeight, int textureWidth, int textureHeight) =>
+        System.Math.Min(1f, System.Math.Min(System.Math.Max(0, viewportWidth) / textureWidth,
+            System.Math.Max(0, viewportHeight) / textureHeight));
+
     public static float FitExtent(int pixels,float scale,int maximum)
     {
         float safeScale = SafeScale(scale);
