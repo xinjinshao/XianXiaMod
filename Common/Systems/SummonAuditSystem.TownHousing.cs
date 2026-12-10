@@ -427,6 +427,9 @@ public partial class SummonAuditSystem
                     && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
                     && DownedBossSystem.DownedBosses.SetEquals(new[] { quest.Boss }),
                     "cold server restores the exact boss, commission receipt and reputation from the world file");
+                // Inspect the original post-load item table, before the isolated replay fixture replaces its entries.
+                check(!items.Any(item => item.active && (item.type == first || item.type == second)),
+                    "current world archive restores the receipt but does not restore either uncollected commission reward stack");
                 resident.ClaimCommissionOnServer(visitor);
                 check(!Main.item.Any(item => item.active) && DownedBossSystem.SectReputation == restoredReputation
                     && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
@@ -461,7 +464,11 @@ public partial class SummonAuditSystem
                 && DownedBossSystem.SectReputation == expectedReputation && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
                 "fresh resident does not add any reward or reputation on repeat claim");
             if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_TOWN_CLAIM") == "1")
+            {
+                check(rewards.All(reward => reward.active && reward.playerIndexTheItemIsReservedFor == winner),
+                    "world archive captures the claim with both reward stacks still on the ground");
                 SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TownClaims"), resident.Name);
+            }
         }
         finally
         {
