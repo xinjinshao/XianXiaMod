@@ -85,6 +85,7 @@ public partial class SummonAuditSystem
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its NPC source");
                     Decode(live[peer]);NPC npc=Main.npc[slot];int cooldown=0;
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its trial epoch");
+                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     check(npc.active&&!NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&!NPCLoader.PreAI(npc)&&npc.active,"official live heart receiver waits harmlessly for matching trial epoch without despawning");
                     if (peer == 0)
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
@@ -92,6 +93,7 @@ public partial class SummonAuditSystem
                     receiver.Center = rangedReplica.Center;
                     check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
                         && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
+                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: peer == 0);
                     if (peer == 0)
                     {
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient);
@@ -108,6 +110,7 @@ public partial class SummonAuditSystem
                     }
                     Decode(cancelled[peer]);Decode(cancelled[peer]);
                     check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile cannot damage after its NPC is removed");
+                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
                     rangedReplica.active = false;
                     check(!Main.npc[slot].active&&replica.tribulationTimer==120,"official owner and observer decode removal idempotently even before local trial timer ends");
                 }
@@ -120,5 +123,42 @@ public partial class SummonAuditSystem
             identities.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0);epochs.CopyTo(TribulationEpochSystem.ClientLastSeen,0);
         }
         check(ReferenceEquals(Main.npc[slot],original)&&ReferenceEquals(Main.player[0],previous)&&identities.SequenceEqual(NpcEncounterIdentitySystem.ClientLastSeen)&&epochs.SequenceEqual(TribulationEpochSystem.ClientLastSeen),"native heart removal audit restores entity slots and both replay histories");
+    }
+
+    private static void AuditDecodedHeartProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage)
+    {
+        var engine = (Main.combatText, Netplay.Connection, attack.penetrate);
+        var before = (local.Center, local.velocity, local.statLife, local.statLifeMax2, local.statDefense,
+            local.endurance, local.immune, local.immuneTime);
+        int[] cooldowns = (int[])local.hurtCooldowns.Clone();
+        int[] buffs = (int[])local.buffType.Clone(), buffTimes = (int[])local.buffTime.Clone();
+        try
+        {
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
+            attack.penetrate = -1;
+            local.Center = attack.Center;
+            local.statLife = local.statLifeMax2 = 10000;
+            local.statDefense = Player.DefenseStat.Default;
+            local.endurance = 0f;
+            local.immune = false;
+            local.immuneTime = 0;
+            Array.Clear(local.hurtCooldowns);
+            int debuff = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
+            attack.Damage();
+            check(expectDamage ? local.statLife < 10000 : local.statLife == 10000,
+                $"decoded heart projectile produces expected local health change (peer {local.whoAmI}, damaging {expectDamage})");
+            check(local.HasBuff(debuff) == expectDamage,
+                $"decoded heart projectile applies pressure debuff only on its expected local hit (peer {local.whoAmI}, damaging {expectDamage})");
+        }
+        finally
+        {
+            (Main.combatText, Netplay.Connection, attack.penetrate) = engine;
+            (local.Center, local.velocity, local.statLife, local.statLifeMax2, local.statDefense,
+                local.endurance, local.immune, local.immuneTime) = before;
+            cooldowns.CopyTo(local.hurtCooldowns, 0);
+            buffs.CopyTo(local.buffType, 0);
+            buffTimes.CopyTo(local.buffTime, 0);
+        }
     }
 }
