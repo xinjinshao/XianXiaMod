@@ -45,18 +45,21 @@ public class ShallowSpiritChamberSystem : ModSystem
     internal static Rectangle FindSite(Rectangle search, StructureMap structures)
     {
         Rectangle fallback = default;
+        Rectangle connected = default;
         for (int y = search.Top; y <= search.Bottom - Height; y += 2)
         for (int x = search.Left; x <= search.Right - Width; x += 2)
         {
             var area = new Rectangle(x, y, Width, Height);
-            if (!TryPlan(area, structures, out _, out Rectangle connector))
+            if (!TryPlan(area, structures, out _, out Rectangle connector, out bool naturalEntrance))
                 continue;
-            if (connector.Width > 0)
+            if (naturalEntrance)
                 return area;
+            if (connector.Width > 0 && connected.Width == 0)
+                connected = area;
             if (fallback.Width == 0)
                 fallback = area;
         }
-        return fallback;
+        return connected.Width > 0 ? connected : fallback;
     }
     internal static bool IsSolid(int x,int y) => y >= FloorRow || (y < 2 && (x < 5 || x >= Width - 5))
         || ((x == 0 || x == Width - 1) && y >= 2 && y < 8);
@@ -81,17 +84,19 @@ public class ShallowSpiritChamberSystem : ModSystem
 
     internal static bool TryBuild(Rectangle area,StructureMap structures)
     {
-        if (!TryPlan(area, structures, out int originalOre, out Rectangle connector))
+        if (!TryPlan(area, structures, out int originalOre, out Rectangle connector, out _))
             return false;
 
         Build(area, structures, originalOre, connector);
         return true;
     }
 
-    private static bool TryPlan(Rectangle area, StructureMap structures, out int originalOre, out Rectangle connector)
+    private static bool TryPlan(Rectangle area, StructureMap structures, out int originalOre, out Rectangle connector,
+        out bool naturalEntrance)
     {
         originalOre = 0;
         connector = default;
+        naturalEntrance = false;
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.X,area.Y,12)
             || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12) return false;
@@ -112,11 +117,35 @@ public class ShallowSpiritChamberSystem : ModSystem
         }
         // Six exposed cells plus two complete buried rows: retain every original ore cell or skip.
         if (originalSpirit < 40 || originalOre < 1 || originalOre > OreOffsets.Length + Width * 2) return false;
+        naturalEntrance = HasNaturalEntrance(area, left: true) || HasNaturalEntrance(area, left: false);
+        if (naturalEntrance)
+            return true;
+
         var exteriorTiles = (bool[])allowed.Clone();
         exteriorTiles[moss] = exteriorTiles[ore] = false;
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, 3, 16,
             structures, allowed, exteriorTiles: exteriorTiles);
         return true;
+    }
+
+    private static bool HasNaturalEntrance(Rectangle area, bool left)
+    {
+        int floor = area.Top + FloorRow;
+        int first = left ? area.Left - 1 : area.Right;
+        int outward = left ? -1 : 1;
+        for (int offset = 0; offset < 2; offset++)
+        {
+            int x = first + offset * outward;
+            if (WorldGenerationAccess.GetDryExitDrop(x, floor, outward, 0) != 0)
+                return false;
+            for (int y = floor - 4; y < floor; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                if (tile.HasTile || tile.LiquidAmount > 0)
+                    return false;
+            }
+        }
+        return WorldGenerationAccess.HasDryCavity(first, floor - 2, area, default);
     }
 
     private static void Build(Rectangle area, StructureMap structures, int originalOre, Rectangle connector)

@@ -139,10 +139,10 @@ public partial class SummonAuditSystem
                 "native one-ore source exposes exactly one ore cell without minting others");
             Reset(64); check(ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()) && OreCount() == 64 && ShallowSpiritChamberSystem.OreSeamIntact(area),
                 "native maximum-capacity source preserves all sixty-four ore cells");
-            void OpenNaturalCave(int floorOffset = 0)
+            void OpenNaturalCave(int floorOffset = 0, int distance = 6)
             {
                 int floor = area.Top + ShallowSpiritChamberSystem.FloorRow + floorOffset;
-                for (int x = area.Right + 6; x < area.Right + 19; x++)
+                for (int x = area.Right + distance; x < area.Right + 19; x++)
                 for (int y = floor - 7; y < floor; y++)
                 {
                     Tile tile = Main.tile[x, y];
@@ -179,6 +179,15 @@ public partial class SummonAuditSystem
                 && ShallowSpiritChamberSystem.HasClearEntranceSweep(site, left: false)
                 && OreCount(site) == 12,
                 "native preferred shallow chamber builds its dry entrance and preserves ore");
+            Reset();
+            OpenNaturalCave(distance: 0);
+            int entranceFloor = area.Top + ShallowSpiritChamberSystem.FloorRow;
+            Tile naturalFloor = Main.tile[area.Right + 2, entranceFloor];
+            naturalFloor.TileType = TileID.Dirt;
+            check(ShallowSpiritChamberSystem.TryBuild(area, new StructureMap())
+                && ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false)
+                && naturalFloor.HasTile && naturalFloor.TileType == TileID.Dirt && OreCount() == 12,
+                "native shallow chamber keeps a natural dry entrance and its existing dirt floor");
             tag["shallowSpiritChambers"] = new List<TagCompound> {
                 new() { ["x"] = area.X, ["y"] = area.Y }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
