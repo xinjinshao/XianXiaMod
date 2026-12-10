@@ -22,6 +22,7 @@ public class ThunderPatternHawk : ModNPC
     private const int WarningDuration = 30;
     private int diveWarning;
     private Player diveTarget;
+    private Vector2 diveDirection;
 
     public override void SetStaticDefaults()
     {
@@ -116,6 +117,8 @@ public class ThunderPatternHawk : ModNPC
             if (!diving)
             {
                 int remaining = DiveInterval - (int)NPC.localAI[0];
+                if (remaining <= WarningDuration && diveWarning == 0)
+                    diveDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
                 SetDiveWarning(remaining <= WarningDuration ? remaining : 0);
                 DrawDiveWarning();
             }
@@ -129,9 +132,12 @@ public class ThunderPatternHawk : ModNPC
         }
         else
         {
+            Vector2 direction = diveDirection;
             SetDiveWarning(0);
+            if (direction == Vector2.Zero)
+                return;
             NPC.localAI[1] = 1f;
-            NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 15f;
+            NPC.velocity = direction * 15f;
         }
         NPC.netUpdate = true;
     }
@@ -140,20 +146,33 @@ public class ThunderPatternHawk : ModNPC
     {
         if ((remaining > 0) != (diveWarning > 0)) NPC.netUpdate = true;
         diveWarning = remaining;
+        if (remaining == 0) diveDirection = Vector2.Zero;
     }
 
     private void DrawDiveWarning()
     {
         if (!Main.dedServ && diveWarning > 0 && diveWarning % 5 == 0)
-            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+            Dust.NewDust(NPC.Center + diveDirection * (32 + (WarningDuration - diveWarning) * 4),
+                4, 4, DustID.Electric, diveDirection.X, diveDirection.Y);
     }
 
-    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)diveWarning);
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write((byte)diveWarning);
+        if (diveWarning == 0)
+            return;
+        writer.Write(diveDirection.X);
+        writer.Write(diveDirection.Y);
+    }
 
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         byte remaining = reader.ReadByte();
-        if (remaining <= WarningDuration) diveWarning = remaining;
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float length = direction.LengthSquared();
+        bool valid = remaining is > 0 and <= WarningDuration && float.IsFinite(length) && Math.Abs(length - 1f) < 0.01f;
+        diveWarning = valid ? remaining : 0;
+        diveDirection = valid ? direction : Vector2.Zero;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

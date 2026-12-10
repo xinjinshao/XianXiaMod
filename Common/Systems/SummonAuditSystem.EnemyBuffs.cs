@@ -875,9 +875,12 @@ public partial class SummonAuditSystem
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == 0,
                         "native hawk restarts the full dive windup after the wall is removed");
+                    Vector2 targetCenter = actor.Center;
+                    actor.Center = enemy.Center - new Vector2(100, 0);
                     enemy.ModNPC.PostAI();
+                    actor.Center = targetCenter;
                     check(enemy.localAI[1] == 1 && Math.Abs(enemy.velocity.X - 15f) < 0.001f,
-                        "native hawk dives toward its target on the scheduled frame");
+                        "native hawk launches along its warning on the scheduled frame even if its target changes sides");
 
                     PlaceWall();
                     enemy.netUpdate = false;
@@ -1196,9 +1199,21 @@ public partial class SummonAuditSystem
                 using var phase = new MemoryStream();
                 using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, leaveOpen: true))
                     received.ModNPC.SendExtraAI(writer);
+                using var sentPhase = new MemoryStream();
+                using (var writer = new BinaryWriter(sentPhase, System.Text.Encoding.UTF8, leaveOpen: true))
+                    authority.ModNPC.SendExtraAI(writer);
                 check(kind == MessageID.SyncNPC && received.active && received.type == authority.type
-                    && ReferenceEquals(replica, received) && phase.ToArray().SequenceEqual(new[] { expected }),
+                    && ReferenceEquals(replica, received) && phase.Length > 0 && phase.GetBuffer()[0] == expected
+                    && phase.ToArray().SequenceEqual(sentPhase.ToArray()),
                     "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
+                if (authority.ModNPC is ThunderPatternHawk && expected > 0)
+                {
+                    phase.Position = 1;
+                    using var warning = new BinaryReader(phase);
+                    var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
+                    check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
+                        "native hawk warning packet carries the actual locked launch direction");
+                }
                 Main.npc[slot] = authority;
                 Main.netMode = previousMode;
                 Main.myPlayer = previousLocal;
