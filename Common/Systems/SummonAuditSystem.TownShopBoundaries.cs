@@ -102,10 +102,15 @@ public partial class SummonAuditSystem
                         && slots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0),
                         $"native town shop isolates successive views of one NPC: {rule.Seller}/{rule.Item}/{scenario.Name}/{viewer}");
                     bool inscription = rule.Item is "ThunderInscriptionNeedle" or "StarAbyssInscriptionNeedle" or "BrokenHeavenInscriptionNeedle";
-                    if (rule.Reputation > 0 || inscription)
+                    bool artificer = rule.Seller == "WanderingArtificer";
+                    if (rule.Reputation > 0 || inscription || artificer)
                     {
                         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
                         string itemName = Lang.GetItemNameValue(item);
+                        if (artificer && rule.Boss != null)
+                            itemName = Terraria.Localization.Language.GetTextValue(prefix + "ItemPair",
+                                Lang.GetItemNameValue(mod.Find<ModItem>("CloudpiercerFlyingSword").Type),
+                                Lang.GetItemNameValue(mod.Find<ModItem>("GreenwoodArrayPlate").Type));
                         foreach (int peer in new[] { viewer, 1 - viewer })
                         {
                             Main.myPlayer = peer;
@@ -113,7 +118,7 @@ public partial class SummonAuditSystem
                             string hint;
                             if (allowed)
                                 hint = Terraria.Localization.Language.GetTextValue(prefix + "Available", itemName);
-                            else if (inscription)
+                            else if (rule.Boss != null)
                             {
                                 string bossName = Terraria.Localization.Language.GetTextValue(CultivationBossNames.DisplayKey(rule.Boss));
                                 hint = rule.Stage == CultivationStage.None
@@ -122,6 +127,9 @@ public partial class SummonAuditSystem
                                         CultivationStatusText.StageName(rule.Stage));
                                 check(!hint.Contains("Mods.XianXia."), "native inscription requirement resolves the localized boss name");
                             }
+                            else if (artificer)
+                                hint = Terraria.Localization.Language.GetTextValue(prefix + "RealmRequirement", itemName,
+                                    CultivationStatusText.StageName(rule.Stage));
                             else
                                 hint = Terraria.Localization.Language.GetTextValue(prefix + "Requirements", itemName,
                                     CultivationStatusText.StageName(rule.Stage), scenario.Rep, rule.Reputation);

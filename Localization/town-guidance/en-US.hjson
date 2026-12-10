@@ -53,7 +53,9 @@
           "BossRequirement": "Defeat {1} to unlock {0} in my shop.",
           "BossAndRealmRequirements": "Defeat {1} and reach {2} to unlock {0} in my shop.",
           "Requirements": "{0} requires {1} and {3} sect reputation. Current reputation: {2}.",
-          "Available": "{0} is available in my shop."
+          "Available": "In stock: {0}.",
+          "ItemPair": "{0} and {1}",
+          "RealmRequirement": "Reach {1} to unlock {0} in my shop."
         },
         "Services": {
           "HerbSectApprentice": "Buy Greenwood Roots, spirit-herb seeds, and early pills here. Foundation Pills appear in the shop at Qi Condensation. Defeat the Tribulation Cloud Avatar before using one. Craft Qi Condensing Pills at an Earth Clay Furnace and Foundation Pills at an Alchemy Cauldron. Pill quality is set when crafted. Plant spirit-herb seeds on grass, in clay pots, or in planter boxes and harvest mature plants for Greenwood Roots. Use the Sect Ledger for your next breakthrough. Shop prices and use requirements are shown on each item. The shop also sells the Four Paths Manual: left-click for this world stage's class candidate and recipe, right-click to change class. You can also craft it with wood and a Fallen Star at a workbench.",

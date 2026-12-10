@@ -62,7 +62,29 @@ public abstract class CultivationTownNPC : ModNPC
         + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
         + ReputationShopHint(npc, Main.LocalPlayer)
         + InscriptionShopHint(npc, Main.LocalPlayer)
+        + ArtificerShopHint(npc, Main.LocalPlayer)
         + CommissionHint(npc, Main.LocalPlayer);
+
+    private static string ArtificerShopHint(string npc, Player player)
+    {
+        if (npc != nameof(WanderingArtificer) || player is not { active: true, dead: false }
+            || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+            return "";
+
+        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+        string pair = Language.GetTextValue(prefix + "ItemPair",
+            Lang.GetItemNameValue(ModContent.ItemType<CloudpiercerFlyingSword>()),
+            Lang.GetItemNameValue(ModContent.ItemType<GreenwoodArrayPlate>()));
+        string equipment = DownedBossSystem.DownedSpiritVeinWyrm
+            ? Language.GetTextValue(prefix + "Available", pair)
+            : Language.GetTextValue(prefix + "BossRequirement", pair,
+                Language.GetTextValue(CultivationBossNames.DisplayKey("spirit_vein_wyrm")));
+        string ring = Lang.GetItemNameValue(ModContent.ItemType<FurnaceHeartRing>());
+        string ringHint = cultivation.cultivationStage >= WanderingArtificer.RingStage
+            ? Language.GetTextValue(prefix + "Available", ring)
+            : Language.GetTextValue(prefix + "RealmRequirement", ring, CultivationStatusText.StageName(WanderingArtificer.RingStage));
+        return "\n\n" + equipment + "\n" + ringHint;
+    }
 
     private static string InscriptionShopHint(string npc, Player player)
     {
@@ -422,6 +444,7 @@ public class HerbSectApprentice : CultivationTownNPC
 [AutoloadHead]
 public class WanderingArtificer : CultivationTownNPC
 {
+    internal const CultivationStage RingStage = CultivationStage.Foundation;
     public override void SetStaticDefaults()
     {
         base.SetStaticDefaults();
@@ -450,7 +473,7 @@ public class WanderingArtificer : CultivationTownNPC
             return ServiceChat(nameof(WanderingArtificer), "Early");
         }
 
-        if (!LocalAtStage(CultivationStage.Foundation))
+        if (!LocalAtStage(RingStage))
         {
             return ServiceChat(nameof(WanderingArtificer), "Foundation");
         }
@@ -483,7 +506,7 @@ public class WanderingArtificer : CultivationTownNPC
             HideShopItem<CloudpiercerFlyingSword>(items);
             HideShopItem<GreenwoodArrayPlate>(items);
         }
-        if (!LocalAtStage(CultivationStage.Foundation))
+        if (!LocalAtStage(RingStage))
         {
             HideShopItem<FurnaceHeartRing>(items);
         }
