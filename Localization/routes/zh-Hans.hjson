@@ -27,6 +27,7 @@ Mods: {
    Cancel: 取消
    AlreadyChosen: 本世界已选择终局路线，不能再次选择；未消耗材料。
    WorldRouteLocked: 本世界的终局路线已选定，无法更改。
+   LockedRewardNeedsCore: 在本世界击败旧天道核心，才能解锁已选路线的奖励。
    Requirements: 需要渡劫境并击败旧天道核心；未消耗材料。
    NeedAltar: 请站在斩道台附近；未消耗材料。
    MaterialChanged: 确认前所选路线材料已变化。请手持路线材料重新打开面板。

@@ -82,12 +82,22 @@ public partial class SummonAuditSystem
             world.LoadWorldData(locked);
             check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
                 "native route panel refreshes for a different committed world route");
+            DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
+            ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute);
+            string coreHint = Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.LockedRewardNeedsCore");
             string lockedSummary = EndgameRouteUIState.LockedRouteSummary(DownedBossSystem.ChosenRoute);
             check(lockedSummary.Contains(HeavenDaoRouteHint.DescribeRoute(DownedBossSystem.ChosenRoute))
                 && lockedSummary.Contains(Terraria.Localization.Language.GetTextValue(EndgameRouteTransactions.WorldRouteLocked))
                 && !lockedSummary.Contains(Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"))
                 && EndgameRouteTransactions.PreviewRequirementFailure(actor) == EndgameRouteTransactions.WorldRouteLocked,
                 "native locked route summary and held-item preview use neutral world status after confirmation");
+            check(lockedSummary.Contains(coreHint) && !coreHint.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                "native locked route summary explains the missing Core record without offering to reselect");
+            DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+            check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute)
+                && !EndgameRouteUIState.LockedRouteSummary(DownedBossSystem.ChosenRoute).Contains(coreHint)
+                && !ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute) && material.stack == 2,
+                "native locked panel refreshes once for Core progress on the same route and preserves the material");
             check(EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollUp) == 0
                 && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.ScrollDown) == 80
                 && EndgameRouteUIState.ScrollPosition(20, CultivationPanelFocus.NavigationAction.Ignore) == 20,

@@ -27,6 +27,7 @@ Mods: {
    Cancel: Cancel
    AlreadyChosen: This world's route is already chosen and cannot be changed. No material consumed.
    WorldRouteLocked: This world's ending route has been chosen and cannot be changed.
+   LockedRewardNeedsCore: Defeat the Old Heaven Dao Core in this world to unlock the reward for the recorded route.
    Requirements: Requires the Tribulation realm and defeating the Old Heaven Dao Core. No material consumed.
    NeedAltar: Stand near a Dao Severing Altar. No material consumed.
    MaterialChanged: The selected Route Material changed before confirmation. Hold one and reopen the route panel.

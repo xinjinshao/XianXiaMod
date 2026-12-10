@@ -256,7 +256,7 @@ def main() -> None:
     require_text("Content/Items/HandGenerated/ArtifactQuenchingCrystal.cs", "CreateRecipe(3).AddIngredient<FoundationSeal>()")
     require_text("Common/Systems/BossMaterialRecipeSystem.cs", "ItemType<MoonboneDharmaSword>()", "AddIngredient<StarCalamityCore>()", "AddIngredient<HeavenTabletSeal>()", "AddIngredient<ImperialDecreeItem>()", "ItemType<BrokenHeavenDecree>()", "TileType<DaoSeveringAltarTile>()", "TileType<HeavenFireFurnaceTile>()")
     require_text("Content/Items/HandGenerated/RouteMaterial.cs", "EndgameRouteUISystem", "consumable = false")
-    require_text("Common/Systems/EndgameRouteTransactions.cs", "TryChooseRoute", "NearAltar", "old_heaven_dao_core", "NetworkInitialized")
+    require_text("Common/Systems/EndgameRouteTransactions.cs", "TryChooseRoute", "NearAltar", "OldHeavenDaoCoreDefeated", "NetworkInitialized")
     require_text("Common/UI/EndgameRouteUIState.cs", 'Text("Warning")', 'Text("Confirm"', "ValidSelection")
     require_text("Common/Items/EndgameRouteReward.cs", "AddIngredient<RouteMaterial>()", "ChosenRoute == Route", "AddCondition")
     for reward in ("RebuiltHeavenHeart", "SeveredHeavenEdge", "StarAbyssPact"):

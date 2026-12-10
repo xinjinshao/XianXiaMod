@@ -44,7 +44,7 @@ public static class EndgameRouteTransactions
     {
         const string prefix = "Mods.XianXia.Routes.";
         if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None) return AlreadyChosen;
-        if (!DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core")) return prefix + "NeedCore";
+        if (!DownedBossSystem.OldHeavenDaoCoreDefeated) return prefix + "NeedCore";
         var stage = player.GetModPlayer<XianXiaPlayer>().cultivationStage;
         if (stage < CultivationStage.Tribulation || stage > CultivationStage.DaoSevering) return prefix + "NeedRealm";
         return NearAltar(player) ? "" : prefix + "NeedAltar";

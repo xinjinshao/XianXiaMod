@@ -22,6 +22,7 @@ public class EndgameRouteUIState : UIState
     private ResponsiveTextButton cancel;
     private float lastLayoutWidth = -1;
     private DownedBossSystem.EndgameRoute displayedWorldRoute;
+    private bool displayedCoreDefeat;
     private string lastRequirement;
     private int requirementRefreshTimer;
     private bool revealRequirement;
@@ -188,8 +189,11 @@ public class EndgameRouteUIState : UIState
     }
     internal bool ApplyWorldRouteLock(DownedBossSystem.EndgameRoute route)
     {
-        if (route == displayedWorldRoute || route == DownedBossSystem.EndgameRoute.None) return false;
+        if (route == DownedBossSystem.EndgameRoute.None) return false;
+        bool coreDefeated = DownedBossSystem.OldHeavenDaoCoreDefeated;
+        if (route == displayedWorldRoute && coreDefeated == displayedCoreDefeat) return false;
         displayedWorldRoute = route;
+        displayedCoreDefeat = coreDefeated;
         confirmationWait = 0;
         confirmationFeedback = null;
         revealRequirement = false;
@@ -197,7 +201,8 @@ public class EndgameRouteUIState : UIState
         return true;
     }
     internal static string LockedRouteSummary(DownedBossSystem.EndgameRoute route) =>
-        Text("WorldRouteLocked") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route);
+        Text("WorldRouteLocked") + "\n\n" + HeavenDaoRouteHint.DescribeRoute(route)
+        + (DownedBossSystem.OldHeavenDaoCoreDefeated ? "" : "\n\n" + Text("LockedRewardNeedsCore"));
 
     internal static float ScrollPosition(float position, CultivationPanelFocus.NavigationAction action) => action switch
     {
