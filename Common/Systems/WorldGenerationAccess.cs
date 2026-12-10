@@ -27,7 +27,7 @@ internal static class WorldGenerationAccess
     }
 
     internal static Rectangle FindDrySideConnector(Rectangle area, int floor, int minimumWidth, int maximumWidth,
-        StructureMap structures, bool[] allowed, int maximumExitDrop = 0)
+        StructureMap structures, bool[] allowed, int maximumExitDrop = 0, bool[] exteriorTiles = null)
     {
         for (int width = minimumWidth; width <= maximumWidth; width++)
         foreach (bool left in new[] { true, false })
@@ -57,8 +57,9 @@ internal static class WorldGenerationAccess
             for (int y = path.Top - 2; y < path.Bottom + 2 && safe; y++)
             {
                 Tile tile = Main.tile[x, y];
+                bool[] permitted = exteriorTiles != null && !area.Contains(x, y) ? exteriorTiles : allowed;
                 safe = tile.LiquidAmount == 0 && !WorldGenerationProtection.HasInfrastructure(tile)
-                    && (!tile.HasTile || (tile.TileType < allowed.Length && allowed[tile.TileType]));
+                    && (!tile.HasTile || (tile.TileType < permitted.Length && permitted[tile.TileType]));
             }
             if (safe && HasDryCavity(exit, floor - 2, area, path))
                 return path;

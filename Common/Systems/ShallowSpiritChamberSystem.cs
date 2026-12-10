@@ -71,7 +71,9 @@ public class ShallowSpiritChamberSystem : ModSystem
             || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.X,area.Y,12)
             || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12) return false;
         int moss = ModContent.TileType<SpiritMossTile>(), ore = ModContent.TileType<SpiritOreTile>();
-        var allowed = SectRuinHallSystem.NaturalTiles(); allowed[ModContent.TileType<SectRuinBrickTile>()] = false; allowed[moss] = allowed[ore] = true;
+        var allowed = SectRuinHallSystem.NaturalTiles();
+        allowed[ModContent.TileType<SectRuinBrickTile>()] = false;
+        allowed[moss] = allowed[ore] = true;
         if (!structures.CanPlace(area,allowed,2)) return false;
         int originalOre = 0, originalSpirit = 0;
         for (int x = area.Left - 2; x < area.Right + 2; x++) for (int y = area.Top - 2; y < area.Bottom + 2; y++) {
@@ -85,6 +87,10 @@ public class ShallowSpiritChamberSystem : ModSystem
         }
         // Six exposed cells plus two complete buried rows: retain every original ore cell or skip.
         if (originalSpirit < 40 || originalOre < 1 || originalOre > OreOffsets.Length + Width * 2) return false;
+        var exteriorTiles = (bool[])allowed.Clone();
+        exteriorTiles[moss] = exteriorTiles[ore] = false;
+        Rectangle connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, 3, 16,
+            structures, allowed, exteriorTiles: exteriorTiles);
         for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.HasTile = IsSolid(x,y);
             if (tile.HasTile) tile.TileType = (ushort)moss;
@@ -98,6 +104,11 @@ public class ShallowSpiritChamberSystem : ModSystem
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.TileType = (ushort)ore;
         }
         for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) WorldGen.SquareTileFrame(x,y);
+        if (connector.Width > 0)
+        {
+            WorldGenerationAccess.BuildSideApproach(connector, TileID.Stone);
+            structures.AddProtectedStructure(connector, 2);
+        }
         structures.AddProtectedStructure(area,2);
         return true;
     }
