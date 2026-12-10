@@ -568,6 +568,9 @@ public class SectLedger : ModItem
         };
         if (reward == 0 || CarriedCount(player, reward, 1) > 0 || HasSlottedRouteReward(player, reward))
             return "";
+        if (!EndgameRouteReward.CoreDefeated)
+            return "\n" + Guidance("RouteRewardCraftNeedsCore").Format(Lang.GetItemNameValue(reward),
+                Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()));
         if (HasLocalItemOnCursor(player, reward))
             return "\n" + Guidance("RouteRewardFromCursor").Format(Main.mouseItem.Name);
 

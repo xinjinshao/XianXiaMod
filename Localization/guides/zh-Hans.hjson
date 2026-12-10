@@ -51,6 +51,7 @@ Mods: {
 					SummonMaterialsNeedStation: "已备齐{0}的材料。请前往{1}制作。"
 					RouteRewardMaterialSource: "{0}：{1}"
 					RouteRewardFromCursor: "将光标上的{0}放入背包，再装备它即可使用路线奖励。"
+					RouteRewardCraftNeedsCore: "在本世界击败{1}，即可解锁{0}的配方。"
 					EquippedRouteRewardInactive: "你装备的{0}在此世界未激活路线加成。{1}"
 					RouteRewardBagFromCursor: "将光标上的{1}放入背包，再开启获得{0}。"
 					RouteRewardCarriedBag: "开启背包中的{1}有机会获得{0}。"

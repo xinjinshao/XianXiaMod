@@ -880,11 +880,24 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
             check(!Available(), $"native {route} reward stays out of the crafting list in a different world route with all materials");
             world.LoadWorldData(chosenWorld);
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string lockedRecipe = ledger.GetLocalization("Guidance.RouteRewardCraftNeedsCore").Format(
+                Lang.GetItemNameValue(reward), Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.OldHeavenDaoCore>()));
+            DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
+            check(!Available() && SectLedger.RouteRewardGuidance(route, actor) == "\n" + lockedRecipe
+                && !lockedRecipe.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                $"native {route} funded recipe reports the missing Core defeat in a matching route world");
+            Main.mouseItem = new Item(reward);
+            check(SectLedger.RouteRewardGuidance(route, actor) == "\n" + lockedRecipe,
+                $"native {route} guide avoids promising an active reward from the cursor before defeating the Core");
+            Main.mouseItem = new Item();
+            DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+            check(Available() && !SectLedger.RouteRewardGuidance(route, actor).Contains(lockedRecipe),
+                $"native {route} recipe and crafting guide unlock together after defeating the Core");
             actor.inventory[slots[1]].stack--;
             check(!Available(), $"native {route} reward is unavailable one ingredient short even with the matching route");
             var lastIngredient = new Item(ingredient);
             Main.mouseItem = lastIngredient;
-            var ledger = ModContent.GetInstance<SectLedger>();
             string moveIngredient = ledger.GetLocalization("Guidance.RecipeIngredientFromCursor")
                 .Format(lastIngredient.Name, Lang.GetItemNameValue(reward));
             string cursorGuide = SectLedger.RouteRewardGuidance(route, actor);

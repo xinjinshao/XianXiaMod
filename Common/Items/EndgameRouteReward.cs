@@ -24,7 +24,7 @@ public abstract class EndgameRouteReward : ModItem
         Item.width = Item.height = 32; Item.maxStack = 1; Item.accessory = true;
         Item.rare = ItemRarityID.Purple; Item.value = Item.buyPrice(gold: 5);
     }
-    private static bool CoreDefeated => DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core");
+    internal static bool CoreDefeated => DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core");
     protected bool Active => CoreDefeated && DownedBossSystem.ChosenRoute == Route;
 
     internal string InactiveStatus()

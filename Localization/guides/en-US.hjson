@@ -51,6 +51,7 @@ Mods: {
 					SummonMaterialsNeedStation: "You have the materials for {0}. Find a {1} to craft it."
 					RouteRewardMaterialSource: "{0}: {1}"
 					RouteRewardFromCursor: "Put the {0} on your cursor into your inventory, then equip it to use your route reward."
+					RouteRewardCraftNeedsCore: "Defeat {1} in this world to unlock the recipe for {0}."
 					EquippedRouteRewardInactive: "Your equipped {0} has no route bonus here. {1}"
 					RouteRewardBagFromCursor: "Put the {1} on your cursor into your inventory, then open it for {0}."
 					RouteRewardCarriedBag: "Open {1} from your inventory for a chance to get {0}."
