@@ -38,6 +38,8 @@ foreach(int mode in new[]{0,2})foreach(int invalid in Enumerable.Range(0,10)) {
  Main.netMode=mode;var owner=Caster();var npc=new NPC();var state=new HeartDemonStats();state.OnSpawn(npc,new EntitySource_Parent(owner));int cooldown=0;
  Check(state.PreAI(npc)&&state.CanHitPlayer(npc,owner,ref cooldown)&&!state.CanHitPlayer(npc,Main.player[1],ref cooldown),
      "Valid heart demon contact can harm only its current trial owner");
+ Check(!state.CanHitNPC(npc,new NPC())&&new HeartDemonStats().CanHitNPC(npc,new NPC()),
+     "Heart contact cannot harm other NPCs while ordinary contact retains the engine gate");
  switch(invalid){case 0:owner.State.tribulationTimer=0;break;case 1:owner.dead=true;break;case 2:owner.active=false;break;case 3:owner.State.TribulationSession++;break;case 4:owner.State.tribulationKind=0;break;case 5:Main.player[0]=new Player();break;case 6:npc.Center=new(4001,0);break;case 7:owner.Center=new(float.NaN,0);break;case 8:npc.velocity=new(float.PositiveInfinity,0);break;case 9:Main.player=Array.Empty<Player>();break;}
  Check(!state.IsSourceValid(npc)&&!state.CanHitPlayer(npc,new Player(),ref cooldown)&&!state.CanHitNPC(npc,new NPC())&&state.CanBeHitByItem(npc,new Player(),new Item())==false&&state.CanBeHitByProjectile(npc,new Projectile())==false,"Lost trial owner blocks outgoing and incoming hits before AI");
  Check(!state.TryGetLivingOwner(npc, out var ignored) && ignored == null, "Invalid trial owner cannot fall back to an unrelated target");

@@ -75,10 +75,18 @@ internal sealed class HostileSourceBinding
         if (sourcePlayerSlot >= 0)
             return Main.player is { } players && sourcePlayerSlot < players.Length
                 && ReferenceEquals(players[sourcePlayerSlot], target);
-        if (sourceSlot >= 0 && Main.npc is { } npcs && sourceSlot < npcs.Length
-            && npcs[sourceSlot] is NPC parent && parent.TryGetGlobalNPC<HeartDemonStats>(out var heart) && heart.IsHeartDemon)
+        if (TryGetHeartSource(out NPC parent, out HeartDemonStats heart))
             return heart.TryGetLivingOwner(parent, out Player caster) && ReferenceEquals(caster, target);
         return true;
+    }
+
+    public bool? CanHitNPC() => sourcePlayerSlot != -1 || TryGetHeartSource(out _, out _) ? false : null;
+
+    private bool TryGetHeartSource(out NPC parent, out HeartDemonStats heart)
+    {
+        parent = sourceSlot >= 0 && Main.npc is { } npcs && sourceSlot < npcs.Length ? npcs[sourceSlot] : null;
+        heart = null;
+        return parent != null && parent.TryGetGlobalNPC(out heart) && heart.IsHeartDemon;
     }
 
     public void CancelIfInvalid(Projectile projectile, int fadeTicks, int lifetime)

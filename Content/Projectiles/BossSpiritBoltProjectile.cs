@@ -27,6 +27,7 @@ public class BossSpiritBoltProjectile : ModProjectile
         && sourceBinding.AllowsPlayerTarget(target)
         && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
+    public override bool? CanHitNPC(NPC target) => sourceBinding.CanHitNPC();
 
     public override void SetDefaults()
     {

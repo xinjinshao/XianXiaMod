@@ -421,9 +421,20 @@ foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
         var sameSlotImpostor = new Player { whoAmI = 0 };
         Check(attack.CanHitPlayer(caster) && !attack.CanHitPlayer(spectator) && !attack.CanHitPlayer(sameSlotImpostor),
             "Personal attacks hit the current caster and reject spectators including copied slot metadata");
+        Check(attack.CanHitNPC(new NPC()) == false, "Personal projectile rejects NPC hits after capture or receive");
         int spectatorBuffs = spectator.BuffCalls;
         attack.OnHitPlayer(spectator, default);
         Check(spectator.BuffCalls == spectatorBuffs, "Personal attack callbacks cannot apply debuffs to a spectator");
     }
 }
+Main.netMode = NetmodeID.Server;
+var naturalNpc = Main.npc[3];
+naturalNpc.Heart.IsHeartDemon = false;
+var naturalBolt = new BossSpiritBoltProjectile();
+naturalBolt.SetDefaults();
+naturalBolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(naturalNpc));
+var ambientStrike = new TribulationLightningProjectile();
+ambientStrike.SetDefaults();
+Check(naturalBolt.CanHitNPC(new NPC()) == null && ambientStrike.CanHitNPC(new NPC()) == null,
+    "Ordinary NPC and environmental projectiles keep the engine NPC hit rules");
 Console.WriteLine($"Including personal hazard ownership: {assertions} assertions; engine boundaries mocked.");

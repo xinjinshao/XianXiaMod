@@ -36,6 +36,9 @@ public partial class SummonAuditSystem
                 check(NPCLoader.CanHitPlayer(npc, caster, ref cooldown) && !NPCLoader.CanHitPlayer(npc, observer, ref cooldown)
                     && bolt.CanHitPlayer(caster) && !bolt.CanHitPlayer(observer),
                     "native live heart demon and its released bolt harm the caster while protecting the observer");
+                var townNpc = new NPC { active = true, friendly = true, townNPC = true, Center = npc.Center };
+                check(!npc.GetGlobalNPC<HeartDemonStats>().CanHitNPC(npc, townNpc) && bolt.CanHitNPC(townNpc) == false,
+                    "native live heart demon contact and released projectile exclude town NPCs");
             }
             finally { caster.Center = oldCasterCenter; }
             switch(invalid) {

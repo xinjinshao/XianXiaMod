@@ -58,6 +58,7 @@ public partial class BossArrayFieldProjectile : ModProjectile
     public override bool CanHitPlayer(Player target) => CanDamage() == true
         && target is { active: true, dead: false } && sourceBinding.AllowsPlayerTarget(target)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
+    public override bool? CanHitNPC(NPC target) => sourceBinding.CanHitNPC();
 
     public override void SendExtraAI(BinaryWriter writer) => sourceBinding.Write(writer, Projectile, Lifetime);
     public override void ReceiveExtraAI(BinaryReader reader) => sourceBinding.Read(reader, Projectile, Lifetime);
