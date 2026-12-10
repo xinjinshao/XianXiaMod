@@ -298,6 +298,9 @@ public partial class SummonAuditSystem : ModSystem
                     Check(emitted.All(projectile => projectile.type == beamType), $"tablet {phase} no overlapping spells {frame}");
                 }
                 var beams = Main.projectile.Where(projectile => projectile.active && !priorBeams.Contains(projectile)).ToArray();
+                if (phase == 0)
+                    AuditHostileProjectileHealthLoss(Check, beams[0], Main.player[0],
+                        beams[0].Center + new Vector2(0, 180), 27, "tablet judgment");
                 foreach (Projectile beam in beams) {
                     Check(beam.damage == 27, "native tablet judgment uses baseline launch damage");
                     Check(beam.width == 32 && beam.height == 32 && beam.timeLeft == 30 && beam.netImportant,
@@ -357,6 +360,12 @@ public partial class SummonAuditSystem : ModSystem
                     }
                     var decreeBeams = Main.projectile.Where(projectile => projectile.active && !priorDecreeBeams.Contains(projectile)).ToArray();
                     Check(decreeBeams.All(projectile => projectile.damage == 30), "native inspector decree and blade use baseline launch damage");
+                    if (phase == 0 && law == 0)
+                    {
+                        Projectile column = decreeBeams.Single();
+                        AuditHostileProjectileHealthLoss(Check, column, Main.player[0],
+                            column.Center + new Vector2(40, 0), 30, "inspector decree");
+                    }
                     var bladeProjectiles = decreeBeams.Where(beam => beam.type != decreeType).ToArray();
                     Check(bladeProjectiles.Length == (phase == 2 ? 1 : 0) && bladeProjectiles.All(blade => blade.width == 32 && blade.height == 32 && blade.Center == inspectorNpc.Center && blade.ModProjectile.CanDamage() == true), "registered final-phase close blade body and location");
                     foreach (Projectile blade in bladeProjectiles) blade.active = false;

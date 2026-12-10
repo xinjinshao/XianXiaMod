@@ -134,11 +134,19 @@ public partial class SummonAuditSystem
     {
         var previousWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand);
         var previousPlayer = (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
-            victim.velocity, victim.immune, victim.immuneTime);
+            victim.velocity, victim.immune, victim.immuneTime, victim.statLifeMax2);
+        var previousHitContext = (Main.netMode, Main.myPlayer, Main.combatText, projectile.owner);
         int[] previousCooldowns = (int[])victim.hurtCooldowns.Clone();
         try
         {
             Main.getGoodWorld = Main.zenithWorld = false;
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = projectile.owner = victim.whoAmI;
+            // Occupy the combat text slots so the headless engine does not need client fonts.
+            Main.combatText = new CombatText[100];
+            for (int slot = 0; slot < Main.combatText.Length; slot++)
+                Main.combatText[slot] = new CombatText { active = true };
+            victim.statLifeMax2 = 10000;
             victim.statDefense = Player.DefenseStat.Default;
             victim.endurance = 0f;
             int[] losses = new int[3];
@@ -163,7 +171,8 @@ public partial class SummonAuditSystem
         {
             (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand) = previousWorld;
             (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
-                victim.velocity, victim.immune, victim.immuneTime) = previousPlayer;
+                victim.velocity, victim.immune, victim.immuneTime, victim.statLifeMax2) = previousPlayer;
+            (Main.netMode, Main.myPlayer, Main.combatText, projectile.owner) = previousHitContext;
             previousCooldowns.CopyTo(victim.hurtCooldowns, 0);
         }
     }
