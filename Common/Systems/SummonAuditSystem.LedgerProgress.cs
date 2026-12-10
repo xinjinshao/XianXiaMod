@@ -1529,7 +1529,8 @@ public partial class SummonAuditSystem
             (CultivationStage.Tribulation, ModContent.ItemType<DaoSeveringDust>(), ModContent.ItemType<OldHeavenDaoCoreBag>())
         })
         {
-            var actor = new Player { whoAmI = 0, active = true, statLife = 100, Center = new Vector2(Main.maxTilesX * 8, 480) };
+            var actor = new Player { name = "Guided from " + stage, whoAmI = 0, active = true, statLife = 100,
+                Center = new Vector2(Main.maxTilesX * 8, 480) };
             Main.player[0] = actor;
             var state = actor.GetModPlayer<XianXiaPlayer>();
             state.cultivationStage = stage;
@@ -1632,6 +1633,27 @@ public partial class SummonAuditSystem
                 && !afterTrial.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
                 && !afterTrial.Contains(ledger.GetLocalization("Guidance.RetryTribulation").Value),
                 "native finishing the trial from a bag reward clears the ledger's active and retry guidance");
+
+            var completed = cultivation.CaptureSnapshot();
+            string preparation = SectLedger.GetPreparation(actor);
+            Player reloaded = ReloadEarnedCultivationFiles(check, cultivation, "Guided" + target);
+            Main.player[actor.whoAmI] = reloaded;
+            try
+            {
+                var restoredState = reloaded.GetModPlayer<XianXiaPlayer>();
+                var restored = restoredState.CaptureSnapshot();
+                check(restored.Stage == completed.Stage && restored.ClearedStages == completed.ClearedStages
+                    && restored.Comprehension == completed.Comprehension && restoredState.maxSpiritualEnergy == cultivation.maxSpiritualEnergy
+                    && restored.Energy == completed.Energy && restored.Pressure == completed.Pressure
+                    && restored.Timer == 0 && restoredState.TribulationSession == 0 && !restoredState.CanRetryTribulation(),
+                    $"native reloaded guided trial keeps {target} completion and its resource rewards");
+                check(SectLedger.GetPreparation(reloaded) == preparation && SectLedger.GetNextGuidance(reloaded) == afterTrial,
+                    $"native reloaded guided trial keeps the same next preparation and progression guidance: {target}");
+            }
+            finally
+            {
+                Main.player[actor.whoAmI] = actor;
+            }
         }
         finally
         {
