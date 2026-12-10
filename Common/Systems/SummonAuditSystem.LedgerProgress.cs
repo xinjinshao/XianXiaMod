@@ -1010,8 +1010,38 @@ public partial class SummonAuditSystem
                 ground.HasTile = true;
                 ground.TileType = TileID.Stone;
             }
-            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+            Recipe benchRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                && recipe.createItem.type == ItemID.WorkBench && recipe.requiredTile.Count == 0 && recipe.HasIngredient(ItemID.Wood));
+            beginner.inventory[0] = benchRecipe.requiredItem.Single().Clone();
+            Main.CraftItem(benchRecipe);
+            Item craftedBench = Main.mouseItem;
+            string benchDisplay = Lang.GetItemNameValue(ItemID.WorkBench);
+            string poleDisplay = Lang.GetItemNameValue(ItemID.WoodFishingPole);
+            string talismanDisplay = Lang.GetItemNameValue(ModContent.ItemType<QiDrawingTalisman>());
+            string moveBenchForPole = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(benchDisplay, poleDisplay);
+            string moveBenchForTalisman = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(benchDisplay, talismanDisplay);
+            check(craftedBench.type == ItemID.WorkBench && craftedBench.stack == 1
+                && SectLedger.GetPreparation(beginner).Contains(moveBenchForPole)
+                && !moveBenchForPole.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && Main.mouseItem == craftedBench,
+                "native freshly crafted workbench on the cursor is named for starter pole preparation");
+            beginner.inventory[0] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiDrawingTalisman.SpiritStoneCost);
+            beginner.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
+            check(SectLedger.GetPreparation(beginner).Contains(moveBenchForTalisman) && Main.mouseItem == craftedBench,
+                "native cursor workbench is also named when talisman ingredients are ready");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 2);
+            string placeBench = ledger.GetLocalization("Guidance.TalismanPlaceWorkbench").Format(benchDisplay, talismanDisplay);
+            check(Main.mouseItem.IsAir && beginner.inventory[2].type == ItemID.WorkBench
+                && SectLedger.GetPreparation(beginner).Contains(placeBench),
+                "native storing the crafted workbench changes the instruction to placement");
+            WorldGen.PlaceObject(x, y, beginner.inventory[2].createTile);
             beginner.AdjTiles();
+            check(SectLedger.GetPreparation(beginner).Contains(ledger.GetLocalization("Guidance.ReadyToCraftAtStation")
+                .Format(benchDisplay, talismanDisplay)), "native placed workbench enables talisman preparation");
+            beginner.inventory[0].TurnToAir();
+            beginner.inventory[1].TurnToAir();
+            beginner.inventory[2].TurnToAir();
             string netName = Lang.GetItemNameValue(ItemID.BugNet);
             string wormName = Lang.GetNPCNameValue(NPCID.Worm);
             string moveNet = ledger.GetLocalization("Guidance.TalismanFishingNetFromCursor").Format(netName, wormName);

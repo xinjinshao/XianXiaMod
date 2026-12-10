@@ -24,6 +24,7 @@ Mods: {
 					TalismanMaterialFromCursor: "Your {0} is on the cursor. Put it in your inventory to count it toward the talisman."
 					TalismanNeedsWorkbench: "You have the materials for {1}. Move to a {0} to craft it."
 					TalismanPlaceWorkbench: "You have the materials for {1}. Place the {0} from your inventory and craft beside it."
+					PlaceWorkbenchFromCursor: "Your {0} is on the cursor. Put it in your hotbar and place it as your crafting station for {1}."
 					TalismanCraftWorkbench: "You can craft a {0} by hand from {1}."
 					ClearCursorAtWorkbench: "You are near a {0}. Put away the item on your cursor before crafting {1}."
 					MoveBreakthroughItemFromCursor: "Your {0} is on the cursor. Put it in your hotbar and use it when the breakthrough requirements are met."

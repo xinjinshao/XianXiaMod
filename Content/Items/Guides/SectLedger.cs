@@ -137,6 +137,8 @@ public class SectLedger : ModItem
                 string talismanName = Lang.GetItemNameValue(talisman);
                 if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
                     return materials + "\n" + Guidance("TalismanPlaceWorkbench").Format(workbench, talismanName);
+                if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.WorkBench)
+                    return materials + "\n" + Guidance("PlaceWorkbenchFromCursor").Format(workbench, talismanName);
 
                 string preparation = materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, talismanName);
                 return preparation + WorkbenchRecipeGuidance(workbench);
@@ -220,6 +222,8 @@ public class SectLedger : ModItem
         if (player.adjTile[TileID.WorkBenches]) return hint + progress;
         if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
             return "\n" + Guidance("FishingPolePlaceWorkbench").Format(bench, name) + progress;
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.WorkBench)
+            return "\n" + Guidance("PlaceWorkbenchFromCursor").Format(bench, name) + progress;
         return hint + progress + WorkbenchRecipeGuidance(bench);
     }
 
