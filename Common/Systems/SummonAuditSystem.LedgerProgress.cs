@@ -1033,6 +1033,25 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.IsAir && beginner.inventory[0].type == ItemID.BugNet
                 && netPreparation.Contains(catchBait) && !netPreparation.Contains(moveNet),
                 "native moving the net into the hotbar switches the ledger to catching bait");
+            var baitOnCursor = new Item(ItemID.Worm) { stack = 3 };
+            Main.mouseItem = baitOnCursor;
+            string moveBait = ledger.GetLocalization("Guidance.TalismanFishingBaitFromCursor").Format(baitOnCursor.Name);
+            string baitPreparation = SectLedger.GetPreparation(beginner);
+            check(baitPreparation.Contains(moveBait) && !baitPreparation.Contains(catchBait)
+                && !moveBait.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && Main.mouseItem == baitOnCursor && Main.mouseItem.stack == 3,
+                "native cursor bait takes precedence over catching more and keeps its stack");
+            beginner.inventory[2] = new Item(ItemID.Worm);
+            check(!SectLedger.GetPreparation(beginner).Contains(moveBait),
+                "native existing inventory bait suppresses the cursor bait hint");
+            beginner.inventory[2].TurnToAir();
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 1);
+            baitPreparation = SectLedger.GetPreparation(beginner);
+            check(Main.mouseItem.IsAir && beginner.inventory[1].type == ItemID.Worm && beginner.inventory[1].stack == 3
+                && !baitPreparation.Contains(moveBait) && !baitPreparation.Contains(catchBait),
+                "native moving bait into inventory clears the bait preparation hint");
+            beginner.inventory[1].TurnToAir();
             beginner.inventory[0].TurnToAir();
             int veinCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
             string veinCrateName = Lang.GetItemNameValue(veinCrate);

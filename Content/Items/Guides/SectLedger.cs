@@ -163,14 +163,19 @@ public class SectLedger : ModItem
             fishing += FishingPolePreparation(player, local);
         if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
         {
-            string worm = Lang.GetNPCNameValue(NPCID.Worm);
-            string net = Lang.GetItemNameValue(ItemID.BugNet);
-            fishing += "\n" + (CarriedCount(player, ItemID.BugNet, 1) > 0
-                ? Guidance("TalismanFishingCatchBait").Format(net, worm)
-                : local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.BugNet
-                ? Guidance("TalismanFishingNetFromCursor").Format(net, worm)
-                : Guidance("TalismanFishingBait").Format(net, Lang.GetNPCNameValue(NPCID.Merchant), worm,
-                    ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
+            if (local && !Main.mouseItem.IsAir && Main.mouseItem.bait > 0)
+                fishing += "\n" + Guidance("TalismanFishingBaitFromCursor").Format(Main.mouseItem.Name);
+            else
+            {
+                string worm = Lang.GetNPCNameValue(NPCID.Worm);
+                string net = Lang.GetItemNameValue(ItemID.BugNet);
+                fishing += "\n" + (CarriedCount(player, ItemID.BugNet, 1) > 0
+                    ? Guidance("TalismanFishingCatchBait").Format(net, worm)
+                    : local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.BugNet
+                        ? Guidance("TalismanFishingNetFromCursor").Format(net, worm)
+                        : Guidance("TalismanFishingBait").Format(net, Lang.GetNPCNameValue(NPCID.Merchant), worm,
+                            ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
+            }
         }
         string chest = stones < QiDrawingTalisman.SpiritStoneCost
             ? "\n" + MaterialDropSources.UndergroundChestStoneHint() : "";
