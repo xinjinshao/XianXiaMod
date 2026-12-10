@@ -77,6 +77,35 @@ foreach (int elapsed in new[] { 2, BlackFurnaceIronGolem.ChargeWarningTicks + 1 
 }
 var contactBoss=Setup();int slot=0;contactBoss.NPC.ai[1]=179;for(int frame=1;frame<=104;frame++){contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot)==(frame>40&&frame<=64),"furnace contact matches exact charge frame "+frame);}contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot),"normal contact returns after full recovery");Collision.Blocked=true;Check(!contactBoss.CanHitPlayer(Main.player[0],ref slot),"furnace wall blocks contact");Collision.Blocked=false;Main.player[1].Center=new(float.NaN,0);Check(!contactBoss.CanHitPlayer(Main.player[1],ref slot),"furnace cannot hit nonfinite secondary player");
 foreach (bool useMoon in new[] { true, false })
+foreach (var (velocity, expectedOffset) in new[] {
+    (new Vector2(2f, 3f), new Vector2(36f, 54f)),
+    (new Vector2(50f, 0f), new Vector2(320f, 0f)),
+    (new Vector2(float.MaxValue, 0f), Vector2.Zero) })
+{
+    Setup();
+    Projectile.Shots.Clear();
+    Projectile.Positions.Clear();
+    var target = Main.player[0];
+    target.velocity = velocity;
+    if (useMoon)
+    {
+        var moon = new MoonboneImmortal { NPC = Main.npc[0] };
+        moon.NPC.ai[2] = 165f;
+        for (int frame = 0; frame < MoonboneImmortal.RingWarningTicks; frame++)
+            moon.UpdateMoonRing(target, true, false);
+    }
+    else
+    {
+        var star = new AbyssalStarWomb { NPC = Main.npc[0] };
+        star.NPC.ai[2] = 180f;
+        for (int frame = 0; frame < AbyssalStarWomb.RingWarningTicks; frame++)
+            star.UpdateStarRing(target, true, false);
+    }
+    var positions = Projectile.Shots.Zip(Projectile.Positions).Where(shot => shot.First.Type == 2).Select(shot => shot.Second);
+    Check(positions.SequenceEqual(new[] { target.Center + expectedOffset }),
+        "Ring companion field places ordinary, capped and overflowing predictions at the expected point");
+}
+foreach (bool useMoon in new[] { true, false })
 foreach (int remaining in new[] { 18, 1 })
 foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server })
 {

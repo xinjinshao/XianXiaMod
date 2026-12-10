@@ -12,6 +12,17 @@ public static class BossTargeting
     private static bool FinitePosition(Vector2 value) => Finite(value)
         && float.IsFinite(value.X * value.X + value.Y * value.Y);
 
+    internal static Vector2 PredictPosition(Player target, float leadTicks, float maximumLeadDistance)
+    {
+        float x = target.velocity.X * leadTicks, y = target.velocity.Y * leadTicks;
+        float distanceSquared = x * x + y * y;
+        if (!float.IsFinite(distanceSquared)) return target.Center;
+        float scale = distanceSquared > maximumLeadDistance * maximumLeadDistance
+            ? maximumLeadDistance / MathF.Sqrt(distanceSquared) : 1f;
+        Vector2 predicted = new(target.Center.X + x * scale, target.Center.Y + y * scale);
+        return FinitePosition(predicted) ? predicted : target.Center;
+    }
+
     private static bool Valid(NPC npc, int index) => Main.player != null && index >= 0 && index < Main.maxPlayers && index < Main.player.Length
         && Main.player[index] is Player player && player.active && !player.dead
         && FinitePosition(player.Center) && Finite(player.velocity)

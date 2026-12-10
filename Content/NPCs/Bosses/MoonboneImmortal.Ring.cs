@@ -92,7 +92,7 @@ public partial class MoonboneImmortal
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(), ringDmg, 1.4f, Main.myPlayer);
         }
         if (phaseTwo)
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center + target.velocity * 18f, Vector2.Zero,
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), BossTargeting.PredictPosition(target, 18f, 320f), Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), ringDmg, 1.2f, Main.myPlayer);
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>

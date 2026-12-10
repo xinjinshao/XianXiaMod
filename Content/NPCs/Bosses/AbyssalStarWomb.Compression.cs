@@ -19,8 +19,7 @@ public partial class AbyssalStarWomb
         compressionNext = !compressionNext;
         NPC.netUpdate = true;
         if (!release) return;
-        Vector2 position = target.Center + target.velocity * 18f;
-        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y)) position = target.Center;
+        Vector2 position = BossTargeting.PredictPosition(target, 18f, 320f);
         Projectile.NewProjectile(NPC.GetSource_FromAI(), position, Vector2.Zero,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(),
             System.Math.Max(1, damage), 1.2f, Main.myPlayer);

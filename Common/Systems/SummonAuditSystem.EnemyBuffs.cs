@@ -405,6 +405,31 @@ public partial class SummonAuditSystem
                         $"native {boss.ModNPC.Name} relocations on the release frame cancel all attacks and contact");
                     check(!update() && boss.ai[2] == 1f, $"native {boss.ModNPC.Name} ring restarts its full cooldown");
                 }
+                void AuditRingField(int startCooldown, int warningTicks, Action update)
+                {
+                    var previousNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+                    var previousShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+                    Vector2 savedVelocity = actor.velocity;
+                    try
+                    {
+                        actor.velocity = new Vector2(100f, 75f);
+                        boss.ai[2] = startCooldown;
+                        for (int frame = 0; frame < warningTicks; frame++) update();
+                        var field = Main.projectile.Where(shot => shot.active && !previousShots.Contains(shot)
+                            && shot.ModProjectile is BossArrayFieldProjectile).ToArray();
+                        check(field.Length == 1 && Vector2.DistanceSquared(field[0].Center, actor.Center + new Vector2(256f, 192f)) < 0.01f
+                            && field[0].timeLeft == BossArrayFieldProjectile.Lifetime && field[0].ModProjectile.CanDamage() == false,
+                            $"native {boss.ModNPC.Name} caps diagonal field prediction and keeps its own warning");
+                    }
+                    finally
+                    {
+                        actor.velocity = savedVelocity;
+                        foreach (NPC npc in Main.npc.Where(npc => npc.active && !previousNpcs.Contains(npc)))
+                        { owned.Add(npc); npc.active = false; }
+                        foreach (Projectile shot in Main.projectile.Where(shot => shot.active && !previousShots.Contains(shot)))
+                        { ownedProjectiles.Add(shot); shot.active = false; }
+                    }
+                }
                 if (boss.ModNPC is MoonboneImmortal moon)
                 {
                     boss.ai[2] = 225;
@@ -417,9 +442,13 @@ public partial class SummonAuditSystem
                     foreach (Projectile shot in ring)
                         shot.active = false;
                     AuditDisplacedRing(105, () => moon.UpdateMoonRing(actor, phaseTwo: true, finalPhase: true));
+                    AuditRingField(165, MoonboneImmortal.RingWarningTicks, () => moon.UpdateMoonRing(actor, phaseTwo: true, finalPhase: false));
                 }
                 if (boss.ModNPC is AbyssalStarWomb star)
+                {
                     AuditDisplacedRing(120, () => star.UpdateStarRing(actor, phaseTwo: true, finalPhase: true));
+                    AuditRingField(180, AbyssalStarWomb.RingWarningTicks, () => star.UpdateStarRing(actor, phaseTwo: true, finalPhase: false));
+                }
                 boss.active = false;
             }
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());
