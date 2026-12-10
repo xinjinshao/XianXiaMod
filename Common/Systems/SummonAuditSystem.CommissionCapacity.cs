@@ -89,7 +89,7 @@ public partial class SummonAuditSystem
                 int free=capacity==0?0:capacity==1?1:capacity==5?3:2;
                 for(int i=0;i<free;i++)Main.item[i].active=false;
                 if(capacity>=3)Main.timeItemSlotCannotBeReusedFor[0]=10;if(capacity==4)Main.timeItemSlotCannotBeReusedFor[1]=10;
-                bool ready=capacity==2||capacity==5;
+                bool ready=netMode==NetmodeID.SinglePlayer||capacity==2||capacity==5;
                 Main.myPlayer=netMode==NetmodeID.SinglePlayer?0:Main.maxPlayers;
                 if (capacity == 0 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length > 0)
                 {
@@ -178,6 +178,13 @@ public partial class SummonAuditSystem
                 if (netMode == NetmodeID.SinglePlayer) Main.myPlayer = actor.whoAmI;
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
+                if (capacity == 0 && netMode == NetmodeID.SinglePlayer)
+                {
+                    check(DownedBossSystem.ClaimedCommissions.Contains(q.Id)
+                        && actor.GetModPlayer<CommissionRewardPlayer>().PendingRewards.Count == (fullInventory ? 2 : 0)
+                        && Main.item.Take(Main.maxItems).All(item => item.active && item.type == ItemID.DirtBlock),
+                        $"native single-player commission delivers or queues both rewards even when all world item slots are occupied: {q.Id}/{fullInventory}");
+                }
                 if (capacity == 2 && netMode == NetmodeID.SinglePlayer)
                 {
                     var delivered = (First: actor.inventory.Take(58).Where(item => item.type == first).Sum(item => item.stack),

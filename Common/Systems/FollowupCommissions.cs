@@ -90,7 +90,7 @@ public static class FollowupCommissions
         {
             response = Locked(key, entry, reason); return false;
         }
-        int missingSlots = CommissionRewards.MissingSlots(entry.Rewards.Length);
+        int missingSlots = CommissionRewards.MissingDeliverySlots(player, entry.Rewards.Length);
         if (missingSlots > 0) {
             response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy", missingSlots); return false;
         }

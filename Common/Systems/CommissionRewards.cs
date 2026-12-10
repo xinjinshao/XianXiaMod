@@ -17,10 +17,14 @@ public static class CommissionRewards
             .Aggregate((list, reward) => NetworkText.FromKey(prefix + "RewardList", list, reward));
     }
 
-    // QuickSpawnItem needs an allocatable world slot for each reward stack, even with inventory space.
+    // World drops need one reusable slot per stack. Local commissions use character storage instead.
     public static bool HasCapacity(int stacks) => stacks >= 0 && MissingSlots(stacks) == 0;
 
-    internal static int MissingSlots(int stacks)
+    internal static int MissingDeliverySlots(Player player, int stacks) => UsesCharacterQueue(player) ? 0 : MissingSlots(stacks);
+
+    private static bool UsesCharacterQueue(Player player) => Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer;
+
+    private static int MissingSlots(int stacks)
     {
         if (Main.item == null || Main.timeItemSlotCannotBeReusedFor == null) return stacks;
         int slots = Math.Min(Main.maxItems, Math.Min(Main.item.Length, Main.timeItemSlotCannotBeReusedFor.Length));
@@ -33,7 +37,7 @@ public static class CommissionRewards
     {
         if (Main.netMode != NetmodeID.Server)
         {
-            if (Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer)
+            if (UsesCharacterQueue(player))
             {
                 Item overflow = player.GetItem(player.whoAmI, new Item(type, stack), GetItemSettings.InventoryEntityToPlayerInventorySettings);
                 if (!overflow.IsAir) player.GetModPlayer<CommissionRewardPlayer>().Queue(overflow);
