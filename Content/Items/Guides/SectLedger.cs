@@ -159,8 +159,11 @@ public class SectLedger : ModItem
         string fishing = Guidance(fishingKey).Format(
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
-        if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
+        int poleSlot = System.Array.FindIndex(player.inventory, 0, 58, item => !item.IsAir && item.fishingPole > 0);
+        if (poleSlot < 0)
             fishing += FishingPolePreparation(player, local);
+        else if (poleSlot >= 10)
+            fishing += "\n" + Guidance("TalismanFishingPoleFromInventory").Format(player.inventory[poleSlot].Name);
         if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
         {
             if (local && !Main.mouseItem.IsAir && Main.mouseItem.bait > 0)

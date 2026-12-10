@@ -762,8 +762,9 @@ public partial class SummonAuditSystem
         beginner.inventory[58] = new Item(ItemID.WoodFishingPole);
         check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a fishing pole on the cursor");
         beginner.inventory[57] = new Item(ItemID.ReinforcedFishingPole);
-        check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + poleGuidance, "", StringComparison.Ordinal),
-            "native ledger accepts a different carried pole and still explains bait");
+        string packedPole = ledger.GetLocalization("Guidance.TalismanFishingPoleFromInventory").Format(beginner.inventory[57].Name);
+        check(SectLedger.GetPreparation(beginner) == empty.Replace(poleGuidance, packedPole, StringComparison.Ordinal),
+            "native ledger guides a different carried pole to the hotbar and still explains bait");
         beginner.inventory[57] = new Item();
         beginner.inventory[56] = new Item(ItemID.ApprenticeBait);
         check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + bait, "", StringComparison.Ordinal),
@@ -1125,6 +1126,26 @@ public partial class SummonAuditSystem
             Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
             check(Main.mouseItem.IsAir && beginner.inventory[0].type == poleType && !SectLedger.GetPreparation(beginner).Contains(rodTransfer),
                 "native transferring the rod to the hotbar ends the cursor prompt");
+            var sparePole = new Item(ItemID.ReinforcedFishingPole);
+            beginner.inventory[10] = sparePole;
+            string packedRod = ledger.GetLocalization("Guidance.TalismanFishingPoleFromInventory").Format(sparePole.Name);
+            check(!SectLedger.GetPreparation(beginner).Contains(packedRod),
+                "native a hotbar rod takes precedence over an additional rod in the backpack");
+            beginner.inventory[0].TurnToAir();
+            check(SectLedger.GetPreparation(beginner).Contains(packedRod) && beginner.inventory[10] == sparePole
+                && !packedRod.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                "native the remaining backpack rod is named without moving it");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 10);
+            check(beginner.inventory[10].IsAir && Main.mouseItem.type == ItemID.ReinforcedFishingPole
+                && SectLedger.GetPreparation(beginner).Contains(ledger.GetLocalization("Guidance.TalismanFishingPoleFromCursor").Format(sparePole.Name)),
+                "native lifting the backpack rod changes the guide to its cursor placement step");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 9);
+            check(Main.mouseItem.IsAir && beginner.inventory[9].type == ItemID.ReinforcedFishingPole
+                && !SectLedger.GetPreparation(beginner).Contains(packedRod),
+                "native placing the rod in the last hotbar slot clears the backpack prompt");
+            beginner.inventory[9].TurnToAir();
             beginner.inventory[0] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiDrawingTalisman.SpiritStoneCost);
             beginner.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
             int talisman = ModContent.ItemType<QiDrawingTalisman>();
