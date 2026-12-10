@@ -199,7 +199,7 @@ public partial class SummonAuditSystem
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {
-        var original = (enemy.Center, enemy.damage, target.velocity, Main.rand);
+        var original = (EnemyCenter: enemy.Center, enemy.damage, TargetCenter: target.Center, target.velocity, Main.rand);
         var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         try
         {
@@ -212,8 +212,9 @@ public partial class SummonAuditSystem
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
             int tileX = (int)target.Center.X / 16;
             int tileY = (int)target.Center.Y / 16;
+            int topRow = Math.Max(0, tileY - (enemy.ModNPC is TribulationCloudling ? 38 : 13));
             for (int x = tileX - 17; x <= tileX + 10; x++)
-            for (int y = Math.Max(0, tileY - 13); y <= tileY + 4; y++)
+            for (int y = topRow; y <= tileY + 4; y++)
             {
                 Tile tile = Main.tile[x, y];
                 corridor.Add((x, y, AuditTileSnapshot.Capture(tile)));
@@ -221,12 +222,18 @@ public partial class SummonAuditSystem
             }
             var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
             for (int frame = 0; frame < windup; frame++)
+            {
+                // The archived soul aims along recent player movement. Give it a horizontal trail.
+                if (enemy.ModNPC is ArchivedImmortalSoul)
+                    target.Center = original.TargetCenter - new Vector2(windup - frame - 1, 0f);
                 enemy.ModNPC.PostAI();
+            }
             Projectile[] shots = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
             ownedProjectiles.AddRange(shots);
             check(shots.Length == shotCount && shots.All(shot => shot.damage == launchDamage)
                 && enemy.damage == contactDamage * 3, $"native {name} launches {shotCount} baseline shots without changing contact damage");
-            Projectile sample = shots[0];
+            // For the archive echo's fan, track the central shot aimed directly at the target.
+            Projectile sample = shots.OrderByDescending(shot => Vector2.Dot(shot.velocity, target.Center - shot.Center)).First();
             if (sample.ModProjectile is TribulationWarningLineProjectile)
             {
                 for (int frame = 0; frame < TribulationWarningLineProjectile.Lifetime; frame++)
@@ -236,14 +243,23 @@ public partial class SummonAuditSystem
                 ownedProjectiles.Add(strike);
                 sample = strike;
             }
-            AuditHostileProjectileHealthLoss(check, sample, target, sample.Center, launchDamage, name);
+            Rectangle targetHitbox = target.Hitbox;
+            int flightTicks = 0;
+            while (sample.active && !sample.Hitbox.Intersects(targetHitbox) && flightTicks < 90)
+            {
+                sample.Update(sample.whoAmI);
+                flightTicks++;
+            }
+            check(sample.active && flightTicks > 0 && sample.Hitbox.Intersects(targetHitbox),
+                $"native {name} reaches the stationary target after {flightTicks} flight ticks");
+            AuditHostileProjectileHealthLoss(check, sample, target, target.Center, launchDamage, name);
             foreach (Projectile shot in shots)
                 shot.active = false;
             sample.active = false;
         }
         finally
         {
-            (enemy.Center, enemy.damage, target.velocity, Main.rand) = original;
+            (enemy.Center, enemy.damage, target.Center, target.velocity, Main.rand) = original;
             foreach (var (x, y, tile) in corridor)
                 tile.Restore(Main.tile[x, y]);
         }
