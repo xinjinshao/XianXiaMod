@@ -188,8 +188,9 @@ public partial class SummonAuditSystem
         Player victim, Vector2 strikePoint, bool obstructed)
     {
         const int dropHeight = 540;
-        check(lightning.Center == strikePoint - new Vector2(0, dropHeight),
-            "native jiao strike starts above the warned point at the registered drop height");
+        float startY = Math.Max(48f, strikePoint.Y - dropHeight);
+        check(lightning.Center == new Vector2(strikePoint.X, startY) && startY < strikePoint.Y,
+            $"native jiao strike starts inside the map with a {strikePoint.Y - startY}-pixel drop");
         int tileX = (int)strikePoint.X / 16;
         int firstRow = ((int)lightning.Center.Y - 48) / 16;
         int lastRow = ((int)strikePoint.Y + 48) / 16;

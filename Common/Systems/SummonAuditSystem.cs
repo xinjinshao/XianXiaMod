@@ -876,8 +876,9 @@ public partial class SummonAuditSystem : ModSystem
                 foreach (var warningLine in jiaoZones.Where(zone => zone.ModProjectile is global::XianXia.Content.Projectiles.TribulationWarningLineProjectile))
                 {
                     Vector2 strikePoint = warningLine.Center;
-                    // Move the fixture below the world edge while keeping the native 540-pixel drop.
-                    strikePoint.Y = Math.Max(640f, strikePoint.Y);
+                    // Use the real high-altitude warning in the first open corridor and a full drop in the other cases.
+                    if (jiaoStage != 1 || obstructed)
+                        strikePoint.Y = Math.Max(640f, strikePoint.Y);
                     warningLine.Center = strikePoint;
                     int lightningType = ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationLightningProjectile>();
                     var beforeLightning = Main.projectile.Where(projectile => projectile.active).ToHashSet();

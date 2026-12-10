@@ -6,6 +6,17 @@ Main.dedServ=true;field.Projectile.timeLeft=120;field.AI();Check(field.Projectil
 var warning=new TribulationWarningLineProjectile();warning.SetDefaults();Check(!warning.Projectile.hostile&&!warning.Projectile.friendly&&warning.Projectile.timeLeft==36,"Warning is harmless");warning.AI();Check(Lighting.Calls==0&&Dust.Calls==0&&Main.rand.Calls==0,"Dedicated marker avoids visuals");Main.netMode=NetmodeID.Server;warning.OnKill(5);Check(Projectile.Spawned==0,"Canceled warning does not fire");warning.OnKill(0);Check(Projectile.Spawned==1,"Natural warning expiry releases strike on server");Main.netMode=NetmodeID.MultiplayerClient;warning.OnKill(0);Check(Projectile.Spawned==1,"Client does not duplicate strike");Main.dedServ=false;warning.AI();Check(Lighting.Calls==1&&Dust.Calls==1,"Client warning remains visible");
 
 Check(field.Projectile.netImportant, "Field participates in native late join");
+foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f) })
+{
+    Main.netMode = NetmodeID.Server;
+    var marker = new TribulationWarningLineProjectile();
+    marker.SetDefaults();
+    marker.Projectile.Center = new(200, warningY);
+    int count = Projectile.Spawned;
+    marker.OnKill(0);
+    Check(Projectile.Spawned == count + 1 && Projectile.LastSpawnPosition.X == 200
+        && Projectile.LastSpawnPosition.Y == spawnY, "Warning release stays inside the world and preserves its column");
+}
 using(var initialWire=new MemoryStream()){field.SendExtraAI(new BinaryWriter(initialWire));initialWire.Position=0;field.ReceiveExtraAI(new BinaryReader(initialWire));}
 var victim=new Player();
 for(int left=0;left<=120;left++) {

@@ -83,7 +83,8 @@ public class TribulationWarningLineProjectile : ModProjectile
         }
 
         strikeReleased = true;
-        Vector2 position = Projectile.Center + new Vector2(0f, -540f);
+        // Leave room above the 64-pixel strike hitbox for tile collision at the top of the map.
+        Vector2 position = new(Projectile.Center.X, System.Math.Max(48f, Projectile.Center.Y - 540f));
         Vector2 velocity = new(0f, 11f);
         Projectile.NewProjectile(
             sourceBinding.StrikeSource(Projectile),
