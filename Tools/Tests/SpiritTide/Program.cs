@@ -19,6 +19,11 @@ Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls
     && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.NeedEligiblePlayer"),
     "Dusk and idle guidance skip uninitialized, dead and inactive player slots without rolling the event.");
 Main.player = new[] { loadingPlayer, originalPlayers[0] };
+Main.slimeRain = true;
+Start();
+Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls,
+    "Slime Rain prevents the eligible dusk roll.");
+Main.slimeRain = false;
 Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk starts three-wave event");
 Check(Main.rand.Calls == duskRolls + 1, "An eligible player after an uninitialized slot still allows exactly one dusk roll.");
 Main.player = originalPlayers;
@@ -106,7 +111,13 @@ Check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 1 && SpiritTideSystem.
     && pausedPool.Count == 1 && pausedPool.ContainsKey(0), "A mid-tide conflict preserves progress and yields the spawn pool.");
 Check(SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
     "The active guide reports that a conflicting event paused the tide.");
+Main.slimeRain = true;
 Main.bloodMoon = false;
+system.PostUpdateWorld();
+Kill();
+Check(ChatHelper.Messages == beforePauseMessages + 1 && SpiritTideSystem.Kills == 0
+    && SpawnPressure(Main.player[0]) == (600, 5), "A continuing Slime Rain keeps the tide paused after a blood moon clears.");
+Main.slimeRain = false;
 system.PostUpdateWorld();
 system.PostUpdateWorld();
 Check(ChatHelper.Messages == beforePauseMessages + 2 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Resumed",

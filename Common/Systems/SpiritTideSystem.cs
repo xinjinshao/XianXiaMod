@@ -33,7 +33,8 @@ public class SpiritTideSystem : ModSystem
     public const int StartChance = 8;
     public static int KillTarget(int wave) => wave switch { 1 => 12, 2 => 18, 3 => 24, _ => 0 };
     public static int RequiredKills => KillTarget(Wave);
-    private static bool ConflictingEvent => Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon || Main.invasionType != 0;
+    private static bool ConflictingEvent => Main.bloodMoon || Main.pumpkinMoon || Main.snowMoon
+        || Main.slimeRain || Main.invasionType != 0;
     private static string PauseReason => ConflictingEvent ? "PausedByEvent" : HasActiveBoss() ? "PausedByBoss" : null;
     internal static bool CanProgress => Active && !Main.dayTime && PauseReason == null;
     internal static string ProgressText()

@@ -15,7 +15,7 @@
         "Reinforcements": "Surface reinforcements this wave: {0}.",
         "Optional": "Optional event: Spirit Tide Night (not required for progression)",
         "NeedHardmode": "Spirit Tide Night can begin once this world enters Hardmode.",
-        "ConflictingEvent": "The current moon event or invasion prevents Spirit Tide Night from starting.",
+        "ConflictingEvent": "Spirit Tide Night cannot start while another world event is active.",
         "PausedByEvent": "{0} (paused by another event)",
         "PausedByBoss": "{0} (paused while a boss is active)",
         "Resumed": "Spirit Tide has resumed. {0}",
