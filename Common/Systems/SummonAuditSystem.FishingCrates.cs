@@ -1100,6 +1100,7 @@ public partial class SummonAuditSystem
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         var killCounts = (int[])NPC.killCount.Clone();
+        var previousCombatText = Main.combatText;
         try
         {
             DownedBossSystem.DownedBosses.Remove(prerequisite);
@@ -1110,7 +1111,11 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             Main.netMode = NetmodeID.SinglePlayer;
-            Main.GameMode = GameModeID.Normal;
+            if (!Main.getGoodWorld && !Main.zenithWorld)
+                Main.GameMode = GameModeID.Normal;
+            bool bagDifficulty = Main.expertMode;
+            if (bagDifficulty)
+                Main.combatText = Enumerable.Range(0, previousCombatText.Length).Select(_ => new CombatText { active = true }).ToArray();
             state.cultivationStage = star ? CultivationStage.Foundation : CultivationStage.NascentSoul;
             Main.dayTime = false;
             var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
@@ -1133,18 +1138,25 @@ public partial class SummonAuditSystem
                 "native use consumes the crafted fishing-funded summon and creates the expected boss");
             NPC boss = spawned.Single();
             boss.life = 1;
-            Main.netMode = NetmodeID.Server;
+            if (!bagDifficulty)
+                Main.netMode = NetmodeID.Server;
             actor.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
             Main.netMode = NetmodeID.SinglePlayer;
             check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
                 $"native defeat of the fishing-funded {bossId} records its world progression");
             int material = star ? ModContent.ItemType<StarEclipseCrystal>() : ModContent.ItemType<HeavenDaoFragment>();
+            if (bagDifficulty)
+            {
+                int bag = star ? ModContent.ItemType<Content.Items.TreasureBags.AbyssalStarWombBag>()
+                    : ModContent.ItemType<Content.Items.TreasureBags.HeavenTabletGuardianBag>();
+                AuditOpenEarnedBossBag(check, actor, existingItems, bag, material);
+            }
             var drops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
             var materials = drops.Where(item => item.type == material).ToArray();
             int count = materials.Sum(item => item.stack);
             check(count is >= 24 and <= 44 && (star || drops.Any(item =>
                     item.type == ModContent.ItemType<Content.Items.HandGenerated.HeavenTabletSeal>() && item.stack == 1)),
-                $"native classic loot includes progression materials from the fishing-funded {bossId}");
+                $"native {(bagDifficulty ? "boss bag" : "classic loot")} includes progression materials from the fishing-funded {bossId}");
             foreach (Item drop in materials)
                 check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     $"native inventory accepts the actual {bossId} material drop");
@@ -1212,6 +1224,7 @@ public partial class SummonAuditSystem
         {
             foreach (NPC npc in Main.ActiveNPCs)
                 if (!existing.Contains(npc) && (npc.type == bossType || npc.type == inspectorType)) npc.active = false;
+            Main.combatText = previousCombatText;
             foreach (Item item in Main.item)
                 if (item.active && !existingItems.Contains(item)) item.active = false;
             killCounts.CopyTo(NPC.killCount, 0);
@@ -1256,13 +1269,18 @@ public partial class SummonAuditSystem
 
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         inspector.life = 1;
-        Main.netMode = NetmodeID.Server;
+        bool bagDifficulty = Main.expertMode;
+        if (!bagDifficulty)
+            Main.netMode = NetmodeID.Server;
         actor.ApplyDamageToNPC(inspector, 100, 0f, 1, false, DamageClass.Generic);
         Main.netMode = NetmodeID.SinglePlayer;
         check(!inspector.active && DownedBossSystem.DownedBosses.Contains(inspectorId)
             && state.GetBreakthroughFailure(CultivationStage.Tribulation).Length == 0,
             "native Inspector defeat unlocks the Tribulation breakthrough");
         int decreeType = ModContent.ItemType<Content.Items.HandGenerated.ImperialDecreeItem>();
+        if (bagDifficulty)
+            AuditOpenEarnedBossBag(check, actor, existingItems,
+                ModContent.ItemType<Content.Items.TreasureBags.BrokenHeavenInspectorBag>(), decreeType);
         var decrees = Main.item.Where(item => item.active && item.type == decreeType && !existingItems.Contains(item)).ToArray();
         check(decrees.Length == 1 && decrees[0].stack == 1
             && actor.GetItem(actor.whoAmI, decrees[0].Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
