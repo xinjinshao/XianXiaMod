@@ -1520,10 +1520,7 @@ public partial class SummonAuditSystem
 
     private static void AuditBreakthroughBagGuidance(Action<bool, string> check, SectLedger ledger)
     {
-        var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(Main.maxTilesX * 8, 480) };
-        Main.player[0] = actor;
         Main.mouseItem = new Item();
-        var state = actor.GetModPlayer<XianXiaPlayer>();
         foreach (var (stage, material, bag) in new[]
         {
             (CultivationStage.Foundation, ModContent.ItemType<StarEclipseCrystal>(), ModContent.ItemType<AbyssalStarWombBag>()),
@@ -1532,6 +1529,9 @@ public partial class SummonAuditSystem
             (CultivationStage.Tribulation, ModContent.ItemType<DaoSeveringDust>(), ModContent.ItemType<OldHeavenDaoCoreBag>())
         })
         {
+            var actor = new Player { whoAmI = 0, active = true, statLife = 100, Center = new Vector2(Main.maxTilesX * 8, 480) };
+            Main.player[0] = actor;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
             state.cultivationStage = stage;
             var before = state.CaptureSnapshot();
             string materialName = Lang.GetItemNameValue(material), bagName = Lang.GetItemNameValue(bag);
@@ -1561,9 +1561,10 @@ public partial class SummonAuditSystem
             check(acquired.Contains(use) && !acquired.Contains(open) && !acquired.Contains(move)
                 && actor.inventory[spareSlot].stack == 1 && state.CaptureSnapshot() == before,
                 "native receiving the actual drop switches to breakthrough item guidance and leaves a spare bag untouched");
+            var previousShots = Main.projectile.Where(shot => shot.active).ToArray();
             UseGuidedBreakthroughReward(check, actor, material, stage, ledger);
-            state.ApplySnapshot(before);
-            foreach (Item entry in actor.inventory) entry.TurnToAir();
+            check(Main.projectile.Where(shot => shot.active).SequenceEqual(previousShots),
+                "native guided trial restores the active projectile pool for later audits");
         }
     }
 
@@ -1574,6 +1575,8 @@ public partial class SummonAuditSystem
         var cultivation = actor.GetModPlayer<XianXiaPlayer>();
         var world = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         var inputs = (Main.gameMenu, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
+        var random = Main.rand;
+        var projectileSlots = (Projectile[])Main.projectile.Clone();
         string boss = CultivationRules.GetRequiredBoss(target);
         bool wasDowned = DownedBossSystem.DownedBosses.Contains(boss);
         int materialSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == material && item.stack > 0);
@@ -1614,6 +1617,21 @@ public partial class SummonAuditSystem
             check(obtained.stack == startingStack - 1 && cultivation.cultivationStage == target
                 && cultivation.tribulationTimer == timer,
                 "native repeat use cannot spend the same breakthrough material during the new tribulation");
+
+            Main.rand = new Terraria.Utilities.UnifiedRandom(790);
+            // The engine can reuse a Projectile object in an inactive slot.
+            for (int i = 0; i < Main.projectile.Length; i++)
+                if (!Main.projectile[i].active)
+                    Main.projectile[i] = new Projectile { whoAmI = i };
+            if (target == CultivationStage.GoldenCore)
+                AuditFullMinorTrial(check, cultivation, target);
+            else
+                AuditEarnedFieldTrial(check, cultivation, target);
+            string afterTrial = SectLedger.GetNextGuidance(actor);
+            check(cultivation.cultivationStage == target && obtained.stack == startingStack - 1
+                && !afterTrial.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
+                && !afterTrial.Contains(ledger.GetLocalization("Guidance.RetryTribulation").Value),
+                "native finishing the trial from a bag reward clears the ledger's active and retry guidance");
         }
         finally
         {
@@ -1621,6 +1639,8 @@ public partial class SummonAuditSystem
             else DownedBossSystem.DownedBosses.Add(boss);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = world;
             (Main.gameMenu, Main.playerInventory, Player.tileTargetX, Player.tileTargetY) = inputs;
+            Main.rand = random;
+            projectileSlots.CopyTo(Main.projectile, 0);
         }
     }
 
