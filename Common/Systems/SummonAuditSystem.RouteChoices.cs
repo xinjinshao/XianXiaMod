@@ -123,6 +123,17 @@ public partial class SummonAuditSystem
                 }
                 check(Inventory(requester).SequenceEqual(before) && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
                     "native stale route request does not consume inventory or change the world");
+                if (!cooldown && !unavailable)
+                {
+                    payload.Position = 0;
+                    mod.HandlePacket(packet, 0);
+                    check(outputs[0].Sent.Count(IsRejection) == 1 && transactions.TransactionCooldown == 0,
+                        "native stale material replays are bounded without starting the shared transaction cooldown");
+                    requester.selectedItem = 1;
+                    EndgameRouteTransactions.Handle(requester, 1, material, 1, requestId + 1);
+                    check(requester.inventory[1].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
+                        "native corrected route material can be confirmed immediately after a stale request");
+                }
                 if (cooldown)
                 {
                     payload.Position = 0;

@@ -91,16 +91,17 @@ public static class EndgameRouteTransactions
                 Reject(player.whoAmI, requestId, UnavailablePlayer);
             return;
         }
+        Item item = player.inventory[slot];
+        if (slot != player.selectedItem || item == null || item.type != type || type != ModContent.ItemType<RouteMaterial>() || item.stack <= 0)
+        {
+            if (requestId != 0 && transactions.TryReportRouteMaterialChanged())
+                Reject(player.whoAmI, requestId, "Mods.XianXia.Routes.MaterialChanged");
+            return;
+        }
         if (!transactions.BeginTransaction())
         {
             if (requestId != 0 && transactions.TryReportRouteCooldown())
                 Reject(player.whoAmI, requestId, CooldownFailure);
-            return;
-        }
-        Item item = player.inventory[slot];
-        if (slot != player.selectedItem || item == null || item.type != type || type != ModContent.ItemType<RouteMaterial>() || item.stack <= 0)
-        {
-            if (requestId != 0) Reject(player.whoAmI, requestId, "Mods.XianXia.Routes.MaterialChanged");
             return;
         }
         string result = RequirementFailure(player);
