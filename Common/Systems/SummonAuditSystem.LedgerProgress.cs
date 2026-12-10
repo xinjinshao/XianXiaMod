@@ -1011,6 +1011,29 @@ public partial class SummonAuditSystem
             }
             WorldGen.PlaceObject(x, y, TileID.WorkBenches);
             beginner.AdjTiles();
+            string netName = Lang.GetItemNameValue(ItemID.BugNet);
+            string wormName = Lang.GetNPCNameValue(NPCID.Worm);
+            string moveNet = ledger.GetLocalization("Guidance.TalismanFishingNetFromCursor").Format(netName, wormName);
+            string catchBait = ledger.GetLocalization("Guidance.TalismanFishingCatchBait").Format(netName, wormName);
+            var netOnCursor = new Item(ItemID.BugNet);
+            Main.mouseItem = netOnCursor;
+            string netPreparation = SectLedger.GetPreparation(beginner);
+            check(netPreparation.Contains(moveNet) && !netPreparation.Contains(catchBait)
+                && !netPreparation.Contains(Lang.GetNPCNameValue(NPCID.Merchant))
+                && !moveNet.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && Main.mouseItem == netOnCursor && Main.mouseItem.stack == 1,
+                "native beginner ledger guides an untouched cursor net into the hotbar");
+            beginner.inventory[1] = new Item(ItemID.Worm);
+            check(!SectLedger.GetPreparation(beginner).Contains(moveNet),
+                "native carried bait suppresses the cursor net hint");
+            beginner.inventory[1].TurnToAir();
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+            netPreparation = SectLedger.GetPreparation(beginner);
+            check(Main.mouseItem.IsAir && beginner.inventory[0].type == ItemID.BugNet
+                && netPreparation.Contains(catchBait) && !netPreparation.Contains(moveNet),
+                "native moving the net into the hotbar switches the ledger to catching bait");
+            beginner.inventory[0].TurnToAir();
             int veinCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
             string veinCrateName = Lang.GetItemNameValue(veinCrate);
             string moveCrate = ledger.GetLocalization("Guidance.TalismanOpenCrateFromCursor").Format(veinCrateName);
