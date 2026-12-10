@@ -2164,8 +2164,7 @@ public partial class SummonAuditSystem
                 unselected["chosenRoute"] = (int)route;
                 world.LoadWorldData(unselected);
                 string routeName = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
-                check(SectLedger.RouteReadiness(actor).Length == 0 && RouteHintReadiness().Length == 0
-                    && HeavenDaoRouteHint.CurrentPreparation(actor).Length == 0,
+                check(SectLedger.RouteReadiness(actor).Length == 0 && RouteHintReadiness().Length == 0,
                     "native guides suppress readiness once the world route is chosen");
                 check(RouteHintTooltip("CurrentRoute") == Language.GetTextValue("Mods.XianXia.RouteGuide.Current", routeName),
                     "native route guide tooltip reads the chosen route from the current world");
@@ -2183,8 +2182,13 @@ public partial class SummonAuditSystem
                     && FrameDetail() == description + crafting && ReferenceEquals(actor.inventory[0], carriedAltar)
                     && carriedAltar.stack == 1 && actor.armor[3].IsAir,
                     $"native committed frame interaction gives the registered {route} accessory recipe without granting it");
+                check(HeavenDaoRouteHint.CurrentPreparation(actor) == crafting.TrimStart('\n')
+                    && HeavenDaoRouteHint.CurrentPreparation(null).Length == 0,
+                    $"native portable guide switches to the same {route} accessory guidance as the frame for the viewer");
                 actor.armor[3] = new Item(reward);
                 check(FrameDetail() == description, $"native frame hides {route} crafting guidance once its reward is equipped");
+                check(HeavenDaoRouteHint.CurrentPreparation(actor).Length == 0,
+                    $"native portable guide suppresses the {route} recipe when the accessory is already equipped");
                 actor.armor[3].TurnToAir();
             }
             unselected["chosenRoute"] = 0;

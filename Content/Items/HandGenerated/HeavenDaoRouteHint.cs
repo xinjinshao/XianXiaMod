@@ -22,8 +22,9 @@ public class HeavenDaoRouteHint : ModItem
 
     internal static string CurrentPreparation(Player player)
     {
-        if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None)
-            return "";
+        var route = DownedBossSystem.ChosenRoute;
+        if (route != DownedBossSystem.EndgameRoute.None)
+            return SectLedger.RouteRewardGuidance(route, player).TrimStart('\n');
 
         return (SectLedger.RouteReadiness(player)
             + SectLedger.RouteGuidance(DownedBossSystem.EndgameRoute.None, player)).TrimStart('\n');
@@ -57,15 +58,18 @@ public class HeavenDaoRouteHint : ModItem
     public override bool? UseItem(Player player)
     {
         if (Main.dedServ || player.whoAmI != Main.myPlayer || !player.active || player.dead) return false;
-        Main.NewText(CurrentRouteText(DownedBossSystem.ChosenRoute), 220, 210, 120);
+        var chosenRoute = DownedBossSystem.ChosenRoute;
+        Main.NewText(CurrentRouteText(chosenRoute), 220, 210, 120);
         foreach (var route in new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
             DownedBossSystem.EndgameRoute.SeverHeaven, DownedBossSystem.EndgameRoute.AcceptStarAbyss })
             Main.NewText(DescribeRoute(route), 220, 210, 120);
-        Main.NewText(Language.GetTextValue("Mods.XianXia.Routes.Warning"), 220, 210, 120);
-        Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Materials"), 220, 210, 120);
-        string preparation = CurrentPreparation(player);
-        if (preparation.Length != 0)
-            Main.NewText(preparation, 220, 210, 120);
+        if (chosenRoute == DownedBossSystem.EndgameRoute.None)
+        {
+            Main.NewText(Language.GetTextValue("Mods.XianXia.Routes.Warning"), 220, 210, 120);
+            Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Materials"), 220, 210, 120);
+        }
+        foreach (string line in CurrentPreparation(player).Split('\n', System.StringSplitOptions.RemoveEmptyEntries))
+            Main.NewText(line, 220, 210, 120);
         return true;
     }
 }
