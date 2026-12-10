@@ -2,10 +2,12 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
@@ -20,7 +22,8 @@ public partial class SummonAuditSystem
         int mode = Main.GameMode;
         try
         {
-            Main.GameMode = 0;
+            if (!Main.getGoodWorld && !Main.zenithWorld)
+                Main.GameMode = GameModeID.Normal;
             progress.ClearWorld();
             var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
             var existingItems = Main.item.Where(item => item.active).ToHashSet();
@@ -70,10 +73,25 @@ public partial class SummonAuditSystem
             }
             finally { Main.player[actor.whoAmI] = actor; actor.Center = actorCenter; }
 
-            actor.ApplyDamageToNPC(head, 1, 0f, 1, false, DamageClass.Generic);
-            head.life = 1;
-            NPC body = segments.First(npc => npc.type == bodyType);
-            actor.ApplyDamageToNPC(body, 100, 0f, 1, false, DamageClass.Generic);
+            int coreType = ModContent.ItemType<LowGradeSpiritCore>();
+            bool bagDifficulty = Main.expertMode;
+            var previousCombatContext = (Main.netMode, Main.myPlayer, Main.combatText);
+            try
+            {
+                if (bagDifficulty)
+                {
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = actor.whoAmI;
+                    Main.combatText = previousCombatContext.combatText.Select(_ => new CombatText { active = true }).ToArray();
+                }
+                actor.ApplyDamageToNPC(head, 1, 0f, 1, false, DamageClass.Generic);
+                head.life = 1;
+                NPC body = segments.First(npc => npc.type == bodyType);
+                actor.ApplyDamageToNPC(body, 100, 0f, 1, false, DamageClass.Generic);
+                if (bagDifficulty)
+                    AuditOpenEarnedBossBag(check, actor, existingItems, ModContent.ItemType<SpiritVeinWyrmBag>(), coreType);
+            }
+            finally { (Main.netMode, Main.myPlayer, Main.combatText) = previousCombatContext; }
             check(!head.active && DownedBossSystem.DownedSpiritVeinWyrm
                 && DownedBossSystem.DownedBosses.SetEquals(new[] { "spirit_vein_wyrm" })
                 && DownedBossSystem.SectReputation == 5,
@@ -81,12 +99,11 @@ public partial class SummonAuditSystem
 
             int RewardAmount(int type) => Main.item.Where(item => item.active && !existingItems.Contains(item) && item.type == type)
                 .Sum(item => item.stack);
-            int coreType = ModContent.ItemType<LowGradeSpiritCore>();
             int scaleType = ModContent.ItemType<SpiritVeinScale>();
             int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
             int scale = RewardAmount(scaleType), stones = RewardAmount(stoneType);
             check(RewardAmount(coreType) == 1 && scale is >= 12 and <= 18 && stones is >= 12 and <= 18,
-                "native first wyrm defeat awards the ordinary core, scales and spirit stones");
+                $"native first wyrm defeat awards one core, scales and spirit stones through {(bagDifficulty ? "the bag" : "direct drops")}");
             foreach (NPC segment in segments)
             {
                 segment.NPCLoot();
