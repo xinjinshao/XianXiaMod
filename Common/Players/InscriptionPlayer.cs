@@ -14,13 +14,14 @@ public class InscriptionPlayer : ModPlayer
     private int routeUnavailableReplyCooldown;
     private int routeLockedReplyCooldown;
     private int routeMaterialReplyCooldown;
+    private int routeRequirementReplyCooldown;
     private bool routeCooldownReported;
     public int TransactionCooldown { get; private set; }
     internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
     public override void Initialize()
     {
         accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0;
-        routeUnavailableReplyCooldown = routeLockedReplyCooldown = routeMaterialReplyCooldown = 0;
+        routeUnavailableReplyCooldown = routeLockedReplyCooldown = routeMaterialReplyCooldown = routeRequirementReplyCooldown = 0;
         routeCooldownReported = false;
         LastAcceptedRouteRequest = 0;
     }
@@ -72,6 +73,14 @@ public class InscriptionPlayer : ModPlayer
         routeMaterialReplyCooldown = 60;
         return true;
     }
+
+    internal bool TryReportRouteRequirement()
+    {
+        if (routeRequirementReplyCooldown > 0)
+            return false;
+        routeRequirementReplyCooldown = 60;
+        return true;
+    }
     public override void PostUpdateEquips()
     {
         if (!Player.active || Player.dead) return;
@@ -114,5 +123,6 @@ public class InscriptionPlayer : ModPlayer
         if (routeUnavailableReplyCooldown > 0) routeUnavailableReplyCooldown--;
         if (routeLockedReplyCooldown > 0) routeLockedReplyCooldown--;
         if (routeMaterialReplyCooldown > 0) routeMaterialReplyCooldown--;
+        if (routeRequirementReplyCooldown > 0) routeRequirementReplyCooldown--;
     }
 }

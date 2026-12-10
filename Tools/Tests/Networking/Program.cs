@@ -1002,6 +1002,8 @@ Game.player[1].inventory[0]=new Terraria.Item {type=200,stack=1};ChooseRoute(2,s
 Check(DownedBossSystem.ChosenRoute==DownedBossSystem.EndgameRoute.RebuildHeaven && Game.player[1].inventory[0].stack==1,"Two players racing to choose different routes resolve to the first server commit without consuming the loser's item.");
 var competitor = Game.player[1];
 var competitorTransactions = competitor.GetModPlayer<InscriptionPlayer>();
+Check(competitorTransactions.TransactionCooldown == 0 && competitorTransactions.BeginTransaction(),
+    "Losing a route choice leaves the shared cooldown available for an independent equipment transaction.");
 void ConflictingRoute(uint id) => Packet(1, writer =>
 {
     writer.Write((byte)16); writer.Write((byte)0); writer.Write(200); writer.Write((byte)2); writer.Write(id);

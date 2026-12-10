@@ -58,6 +58,9 @@ public partial class SummonAuditSystem
                 if (netMode == NetmodeID.Server && stage == (int)CultivationStage.Tribulation && gate == 0 && second == 1)
                     AuditCommittedRouteWorldSync(check, world, outputs, Main.player[0], new Microsoft.Xna.Framework.Point(x, y));
                 if(gate!=0&&netMode==NetmodeID.Server)check(ReplyIs(0,expected),"native route server refusal uses exact shared preview reason");
+                if (gate != 0)
+                    check(Main.player[0].GetModPlayer<InscriptionPlayer>().TransactionCooldown == 0,
+                        "native unmet route prerequisites do not start the shared equipment cooldown");
                 byte[] afterFirst=Inventory(Main.player[0]);int sent=outputs.Sum(o=>o.Sent.Count);EndgameRouteTransactions.Handle(Main.player[0],0,material,first);
                 check(Inventory(Main.player[0]).SequenceEqual(afterFirst)&&outputs.Sum(o=>o.Sent.Count)==sent,"native repeated first route request cannot repeat spending or output");
                 DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
@@ -130,9 +133,17 @@ public partial class SummonAuditSystem
                     check(outputs[0].Sent.Count(IsRejection) == 1 && transactions.TransactionCooldown == 0,
                         "native stale material replays are bounded without starting the shared transaction cooldown");
                     requester.selectedItem = 1;
+                    var altarCenter = requester.Center;
+                    requester.Center += new Microsoft.Xna.Framework.Vector2(400, 0);
                     EndgameRouteTransactions.Handle(requester, 1, material, 1, requestId + 1);
+                    EndgameRouteTransactions.Handle(requester, 1, material, 1, requestId + 2);
+                    check(outputs[0].Sent.Count(IsRejection) == 2 && transactions.TransactionCooldown == 0
+                        && requester.inventory[1].stack == 1,
+                        "native repeated requests outside altar range report once without blocking a corrected attempt");
+                    requester.Center = altarCenter;
+                    EndgameRouteTransactions.Handle(requester, 1, material, 1, requestId + 3);
                     check(requester.inventory[1].IsAir && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.RebuildHeaven,
-                        "native corrected route material can be confirmed immediately after a stale request");
+                        "native corrected route material and altar distance allow immediate confirmation");
                 }
                 if (cooldown)
                 {

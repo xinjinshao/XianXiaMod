@@ -98,22 +98,27 @@ public static class EndgameRouteTransactions
                 Reject(player.whoAmI, requestId, "Mods.XianXia.Routes.MaterialChanged");
             return;
         }
+        string result = RequirementFailure(player);
+        if (result.Length != 0)
+        {
+            if (transactions.TryReportRouteRequirement())
+                Reject(player.whoAmI, requestId, result);
+            return;
+        }
         if (!transactions.BeginTransaction())
         {
             if (requestId != 0 && transactions.TryReportRouteCooldown())
                 Reject(player.whoAmI, requestId, CooldownFailure);
             return;
         }
-        string result = RequirementFailure(player);
-        if (result.Length == 0 && DownedBossSystem.TryChooseRoute((DownedBossSystem.EndgameRoute)route)) {
+        if (DownedBossSystem.TryChooseRoute((DownedBossSystem.EndgameRoute)route)) {
             transactions.LastAcceptedRouteRequest = requestId;
             item.stack--; if (item.stack == 0) item.TurnToAir();
             if (Main.netMode == NetmodeID.Server) AuthoritativeInventorySync.Send(player, slot);
             BroadcastChoice((DownedBossSystem.EndgameRoute)route);
             return;
         }
-        if (result.Length == 0) result = AlreadyChosen;
-        Reject(player.whoAmI, requestId, result);
+        Reject(player.whoAmI, requestId, AlreadyChosen);
     }
 
     private static void Reject(int player, uint requestId, string result)
