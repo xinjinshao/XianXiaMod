@@ -82,9 +82,10 @@ public partial class SummonAuditSystem
                 for (int peer = 0; peer < 2; peer++)
                     NetMessage.SendData(MessageID.SyncProjectile, peer, number: shot);
                 byte[][] rangedCancellation = outputs.Select(output => output.Sent.Single(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
-                authorityShot.active = false;
+                AuditHeartProjectileFade(check, authorityShot);
                 for(int peer=0;peer<2;peer++) {
-                    Main.netMode=NetmodeID.MultiplayerClient;Main.myPlayer=peer;Netplay.Connection=new RemoteServer();
+                    Main.netMode=NetmodeID.MultiplayerClient;Main.myPlayer=peer;
+                    Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
                     Array.Clear(NpcEncounterIdentitySystem.ClientLastSeen);Array.Clear(TribulationEpochSystem.ClientLastSeen);
                     var receiver=new Player {whoAmI=0,active=true,statLife=100};receiver.Center=actor.Center;Main.player[0]=receiver;
                     var replica=receiver.GetModPlayer<XianXiaPlayer>();replica.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;replica.tribulationTimer=120;
@@ -117,8 +118,8 @@ public partial class SummonAuditSystem
                     check(rangedReplica.timeLeft == 3 && rangedReplica.velocity == Vector2.Zero,
                         "decoded cancelled heart projectile keeps its remaining stationary fade after stale updates");
                     AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
+                    AuditHeartProjectileFade(check, rangedReplica);
                     // Use a fresh replica for the independent NPC and epoch invalidation checks.
-                    rangedReplica.active = false;
                     Decode(ranged[peer], MessageID.SyncProjectile);
                     rangedReplica = Main.projectile.Single(p => p.active && p.type == projectileType);
                     check(rangedReplica.ModProjectile.CanDamage() == true,
@@ -152,6 +153,19 @@ public partial class SummonAuditSystem
             identities.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0);epochs.CopyTo(TribulationEpochSystem.ClientLastSeen,0);
         }
         check(ReferenceEquals(Main.npc[slot],original)&&ReferenceEquals(Main.player[0],previous)&&identities.SequenceEqual(NpcEncounterIdentitySystem.ClientLastSeen)&&epochs.SequenceEqual(TribulationEpochSystem.ClientLastSeen),"native heart removal audit restores entity slots and both replay histories");
+    }
+
+    private static void AuditHeartProjectileFade(Action<bool, string> check, Projectile attack)
+    {
+        for (int remaining = attack.timeLeft - 1; remaining > 0; remaining--)
+        {
+            attack.Update(attack.whoAmI);
+            check(attack.active && attack.timeLeft == remaining && attack.velocity == Vector2.Zero
+                && attack.ModProjectile.CanDamage() == false, "native cancelled heart projectile stays stationary and harmless as its fade counts down");
+        }
+        attack.Update(attack.whoAmI);
+        check(!attack.active && !Main.projectile.Any(projectile => projectile.active),
+            "native heart projectile expires on its final fade update without creating another attack");
     }
 
     private static void AuditDecodedHeartProjectileDamage(Action<bool, string> check, Projectile attack, Player local, bool expectDamage)
