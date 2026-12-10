@@ -648,9 +648,11 @@ public class SectLedger : ModItem
             return $"{reputation} {Lang.GetNPCNameValue(summon.BossType)}\n{failure}";
 
         string requirement = $"{reputation} {GuidanceValue(objective)}" + (failure == null ? "" : "\n" + failure);
-        if (CarriedCount(player, summon.Type, 1) == 0)
+        bool carried = CarriedCount(player, summon.Type, 1) > 0;
+        bool onCursor = !carried && HasLocalItemOnCursor(player, summon.Type);
+        if (!carried && !onCursor)
             return requirement + RecipeGuidance(summon.Type, player);
-        return requirement + "\n" + Guidance("CarriedSummon").Format(Lang.GetItemNameValue(summon.Type))
+        return requirement + "\n" + Guidance(onCursor ? "SummonFromCursor" : "CarriedSummon").Format(Lang.GetItemNameValue(summon.Type))
             + (failure == null ? "" : ArenaRecipeGuidance(summon.Type, player));
     }
 

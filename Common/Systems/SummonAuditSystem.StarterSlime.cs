@@ -177,6 +177,40 @@ public partial class SummonAuditSystem
                 "native replay cannot consume the incense or grant another awakening after the talisman is spent");
             actor.selectedItem = incenseSlot;
 
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string summonName = Lang.GetItemNameValue(incenseType);
+            string cursorHint = ledger.GetLocalization("Guidance.SummonFromCursor").Format(summonName);
+            string carriedHint = ledger.GetLocalization("Guidance.CarriedSummon").Format(summonName);
+            var previousContext = (Main.netMode, Main.myPlayer, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem);
+            Item savedIncense = actor.inventory[incenseSlot];
+            try
+            {
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = actor.whoAmI;
+                Main.mouseItem = new Item();
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, incenseSlot);
+                string cursorGuide = SectLedger.GetNextGuidance(actor);
+                check(cursorGuide.Contains(cursorHint) && !cursorGuide.Contains(carriedHint)
+                    && !cursorGuide.Contains("[i:XianXia/SpiritVeinIncense]")
+                    && Main.mouseItem == savedIncense && actor.inventory[incenseSlot].IsAir,
+                    "native ledger replaces incense crafting with a cursor transfer action after actual pickup");
+                Main.netMode = NetmodeID.Server;
+                check(!SectLedger.GetNextGuidance(actor).Contains(cursorHint),
+                    "native server ledger does not read the local cursor");
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, incenseSlot);
+                check(SectLedger.GetNextGuidance(actor).Contains(carriedHint) && Main.mouseItem.IsAir
+                    && actor.inventory[incenseSlot] == savedIncense,
+                    "native inventory transfer restores the normal carried summon action");
+            }
+            finally
+            {
+                (Main.netMode, Main.myPlayer, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem) = previousContext;
+                actor.inventory[incenseSlot] = savedIncense;
+            }
+
             using var probe = incense.Mod.GetPacket();
             int messageOffset = (int)probe.BaseStream.Position;
             var beforeCapacity = (NPC[])Main.npc.Clone();
@@ -206,8 +240,6 @@ public partial class SummonAuditSystem
             DeliverSummon(actor, incenseSlot);
             check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native crafted incense summons one first wyrm and is consumed by the server");
-            var ledger = ModContent.GetInstance<SectLedger>();
-            string summonName = Lang.GetItemNameValue(incenseType);
             string activeReason = Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent");
             string activeGuide = SectLedger.GetNextGuidance(actor);
             check(activeGuide.Contains(activeReason) && activeGuide.Contains(Lang.GetNPCNameValue(bossType))
@@ -216,7 +248,6 @@ public partial class SummonAuditSystem
             actor.inventory[incenseSlot] = new Item(incenseType);
             try
             {
-                string carriedHint = ledger.GetLocalization("Guidance.CarriedSummon").Format(summonName);
                 check(SectLedger.GetNextGuidance(actor) == activeGuide && !activeGuide.Contains(carriedHint)
                     && actor.inventory[incenseSlot].stack == 1,
                     "native ledger keeps the fight objective when a spare incense is carried");
