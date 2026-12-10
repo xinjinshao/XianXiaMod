@@ -563,8 +563,12 @@ public class SectLedger : ModItem
             string name = Lang.GetItemNameValue(type);
             var bossDrops = bossSources.ForItem(type);
             foreach (int bag in bossDrops.Select(source => source.BagType).Where(bag => bag > 0).Distinct())
+            {
                 if (CarriedCount(player, bag, 1) > 0)
                     sources += "\n" + Guidance("RouteRewardCarriedBag").Format(name, Lang.GetItemNameValue(bag));
+                else if (HasLocalItemOnCursor(player, bag))
+                    sources += "\n" + Guidance("RouteRewardBagFromCursor").Format(name, Main.mouseItem.Name);
+            }
             foreach (string source in bossDrops.Select(bossSources.Description)
                 .Concat(enemySources.ForItem(type).Select(enemySources.Description)).Distinct())
                 sources += "\n" + Guidance("RouteRewardMaterialSource").Format(name, source);

@@ -1732,6 +1732,25 @@ public partial class SummonAuditSystem
                     && actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot() == before && SectLedger.RouteReadiness(actor).Length == 0
                     && SectLedger.RouteGuidance(route, actor).Contains(Language.GetTextValue(EndgameRouteTransactions.NameKey(route))),
                     $"native route choice consumes only the bag reward and updates the ledger after final trial reload: {route}");
+                int coreBag = ModContent.ItemType<OldHeavenDaoCoreBag>();
+                int bagSlot = Array.FindIndex(actor.inventory, 0, 58, entry => entry.type == coreBag && entry.stack == 1);
+                check(bagSlot >= 0, "native a spare Core bag survives the route commitment");
+                string materialName = Lang.GetItemNameValue(material), bagName = Lang.GetItemNameValue(coreBag);
+                string openBag = ledger.GetLocalization("Guidance.RouteRewardCarriedBag").Format(materialName, bagName);
+                string moveBag = ledger.GetLocalization("Guidance.RouteRewardBagFromCursor").Format(materialName, bagName);
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, bagSlot);
+                string guideWithCursor = SectLedger.RouteRewardGuidance(route, actor);
+                check(actor.inventory[bagSlot].IsAir && Main.mouseItem.type == coreBag && Main.mouseItem.stack == 1
+                    && guideWithCursor.Contains(moveBag) && !guideWithCursor.Contains(openBag)
+                    && !moveBag.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                    "native reward guide can locate the replacement route material in a Core bag on the cursor");
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, bagSlot);
+                string guideWithBag = SectLedger.RouteRewardGuidance(route, actor);
+                check(Main.mouseItem.IsAir && actor.inventory[bagSlot].type == coreBag && actor.inventory[bagSlot].stack == 1
+                    && guideWithBag.Contains(openBag) && !guideWithBag.Contains(moveBag),
+                    "native returning the spare Core bag to inventory switches back to the opening hint");
             }
         }
         finally
