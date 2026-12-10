@@ -922,11 +922,42 @@ public partial class SummonAuditSystem
             actor.inventory[craftedSlot] = new Item();
             actor.armor[3] = restored;
             CheckEquippedEffects(true);
+            string inactiveKey = "Guidance.EquippedRouteRewardInactive";
+            string InactiveHint(string reason) => ledger.GetLocalization(inactiveKey).Format(restored.Name, reason);
             world.LoadWorldData(otherRoute);
             DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
             CheckEquippedEffects(false);
+            string wrongRoute = Language.GetTextValue("Mods.XianXia.Routes.RewardWrongRoute",
+                Language.GetTextValue(EndgameRouteTransactions.NameKey(route)),
+                Language.GetTextValue(EndgameRouteTransactions.NameKey(DownedBossSystem.ChosenRoute)));
+            string mismatch = InactiveHint(wrongRoute);
+            check(SectLedger.GetPreparation(actor).Contains(mismatch) && !mismatch.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && actor.armor[3] == restored, $"native equipped {route} accessory explains its mismatch in another world");
+            actor.armor[3] = new Item();
+            Item previousVanity = actor.armor[13];
+            actor.armor[13] = restored;
+            check(!SectLedger.GetPreparation(actor).Contains(mismatch),
+                $"native {route} accessory in a vanity slot does not generate a functional-slot warning");
+            actor.armor[13] = previousVanity;
+            actor.armor[3] = restored;
+            var unchosen = new TagCompound { ["chosenRoute"] = 0 };
+            world.LoadWorldData(unchosen);
+            DownedBossSystem.DownedBosses.Add("old_heaven_dao_core");
+            string unchosenReason = Language.GetTextValue("Mods.XianXia.Routes.RewardNeedsRoute",
+                Language.GetTextValue(EndgameRouteTransactions.NameKey(route)));
+            check(SectLedger.GetPreparation(actor).Contains(InactiveHint(unchosenReason)),
+                $"native equipped {route} accessory identifies its required route in an uncommitted world");
+            DownedBossSystem.DownedBosses.Remove("old_heaven_dao_core");
+            string missingBoss = Language.GetTextValue("Mods.XianXia.Routes.RewardNeedsCore",
+                Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.OldHeavenDaoCore>()));
+            check(SectLedger.GetPreparation(actor).Contains(InactiveHint(missingBoss))
+                && !SectLedger.GetPreparation(actor).Contains(mismatch),
+                $"native equipped {route} accessory gives the Core defeat prerequisite before a route mismatch");
             world.LoadWorldData(chosenWorld);
             CheckEquippedEffects(true);
+            check(!SectLedger.GetPreparation(actor).Contains(mismatch)
+                && !SectLedger.GetPreparation(actor).Contains(InactiveHint(missingBoss)),
+                $"native {route} accessory no longer needs an inactive warning in its own completed world");
             actor.inventory[craftedSlot] = actor.armor[3];
             actor.armor[3] = new Item();
             CheckEquippedEffects(false);

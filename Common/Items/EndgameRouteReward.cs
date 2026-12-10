@@ -27,19 +27,23 @@ public abstract class EndgameRouteReward : ModItem
     private static bool CoreDefeated => DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core");
     protected bool Active => CoreDefeated && DownedBossSystem.ChosenRoute == Route;
 
+    internal string InactiveStatus()
+    {
+        const string key = "Mods.XianXia.Routes.";
+        if (!CoreDefeated)
+            return Language.GetTextValue(key + "RewardNeedsCore", Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()));
+        if (Active)
+            return null;
+        string route = Language.GetTextValue(key + Route);
+        return DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
+            ? Language.GetTextValue(key + "RewardNeedsRoute", route)
+            : Language.GetTextValue(key + "RewardWrongRoute", route, Language.GetTextValue(key + DownedBossSystem.ChosenRoute));
+    }
+
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         const string key = "Mods.XianXia.Routes.";
-        string route = Language.GetTextValue(key + Route);
-        string status;
-        if (Active)
-            status = Language.GetTextValue(key + "RewardActive", route);
-        else if (!CoreDefeated)
-            status = Language.GetTextValue(key + "RewardNeedsCore", Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>()));
-        else if (DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None)
-            status = Language.GetTextValue(key + "RewardNeedsRoute", route);
-        else
-            status = Language.GetTextValue(key + "RewardWrongRoute", route, Language.GetTextValue(key + DownedBossSystem.ChosenRoute));
+        string status = InactiveStatus() ?? Language.GetTextValue(key + "RewardActive", Language.GetTextValue(key + Route));
         tooltips.Add(new TooltipLine(Mod, "RouteRewardStatus", status));
     }
 

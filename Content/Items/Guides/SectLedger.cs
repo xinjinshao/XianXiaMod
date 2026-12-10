@@ -79,7 +79,22 @@ public class SectLedger : ModItem
             .Register();
     }
 
-    internal static string GetPreparation(Player player)
+    internal static string GetPreparation(Player player) => PreparationForNextRealm(player) + EquippedRouteRewardGuidance(player);
+
+    private static string EquippedRouteRewardGuidance(Player player)
+    {
+        string guidance = "";
+        for (int slot = 3; slot < 10; slot++)
+        {
+            Item accessory = player.armor[slot];
+            if (!accessory.IsAir && accessory.ModItem is EndgameRouteReward reward
+                && player.IsItemSlotUnlockedAndUsable(slot) && reward.InactiveStatus() is string reason)
+                guidance += "\n" + Guidance("EquippedRouteRewardInactive").Format(accessory.Name, reason);
+        }
+        return guidance;
+    }
+
+    private static string PreparationForNextRealm(Player player)
     {
         var cultivation = player.GetModPlayer<XianXiaPlayer>();
         if (cultivation.cultivationStage >= CultivationStage.DaoSevering)
