@@ -920,6 +920,7 @@ public partial class SummonAuditSystem
                     {
                         Main.player[targetSlot] = original;
                     }
+                    AuditNativeHawkDive(check, actor, enemy.whoAmI);
                 }
                 finally
                 {
@@ -1168,6 +1169,83 @@ public partial class SummonAuditSystem
             Main.player[0] = previous;
             Main.combatText = hitText;
             (Main.netMode, Main.myPlayer, Netplay.Connection) = context;
+        }
+    }
+
+    private static void AuditNativeHawkDive(Action<bool, string> check, Player actor, int slot)
+    {
+        int tileX = Main.maxTilesX / 2, tileY = 12;
+        const int wallOffset = 8;
+        int wallX = (tileX + wallOffset) * 16;
+        Vector2 spawn = new(tileX * 16, tileY * 16);
+        var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
+        NPC original = Main.npc[slot];
+        Vector2 originalCenter = actor.Center;
+        Player other = Main.player[1 - actor.whoAmI];
+        bool otherActive = other.active;
+        UnifiedRandom originalRandom = Main.rand;
+        try
+        {
+            other.active = false;
+            Main.rand = new UnifiedRandom(21973);
+            for (int x = tileX - 8; x <= tileX + 24; x++)
+            for (int y = tileY - 6; y <= tileY + 6; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                saved.Add((x, y, AuditTileSnapshot.Capture(tile)));
+                tile.ClearEverything();
+            }
+
+            NPC StartDive()
+            {
+                var hawk = new NPC();
+                hawk.SetDefaults(ModContent.NPCType<ThunderPatternHawk>());
+                hawk.whoAmI = slot;
+                hawk.active = true;
+                hawk.target = actor.whoAmI;
+                hawk.Center = spawn;
+                hawk.oldPosition = hawk.position;
+                Main.npc[slot] = hawk;
+                actor.Center = spawn + new Vector2(180, 0);
+                hawk.localAI[0] = 109;
+                for (int frame = 0; frame < 31; frame++)
+                    hawk.ModNPC.PostAI();
+                check(hawk.localAI[1] == 1 && hawk.velocity == new Vector2(15, 0), "native hawk begins the prepared horizontal dive");
+                actor.Center = spawn - new Vector2(96, 0);
+                return hawk;
+            }
+
+            NPC open = StartDive();
+            for (int frame = 0; frame < 10; frame++)
+                open.UpdateNPC(slot);
+            check(open.active && open.localAI[1] == 1 && Vector2.DistanceSquared(open.Center, spawn + new Vector2(150, 0)) < 1f,
+                $"native hawk stays on the warned horizontal path through ten complete NPC updates: {open.Center - spawn}");
+
+            NPC blocked = StartDive();
+            for (int row = -4; row <= 4; row++)
+            {
+                Tile tile = Main.tile[tileX + wallOffset, tileY + row];
+                tile.TileType = TileID.Stone;
+                tile.HasTile = true;
+            }
+            bool touchedWall = false, crossedWall = false;
+            for (int frame = 0; frame < 20 && blocked.localAI[1] > 0; frame++)
+            {
+                blocked.UpdateNPC(slot);
+                touchedWall |= blocked.collideX && blocked.Hitbox.Right == wallX;
+                crossedWall |= blocked.Hitbox.Right > wallX;
+            }
+            check(blocked.active && touchedWall && !crossedWall && blocked.localAI[1] == 0,
+                $"native hawk collides with a wall in its flight path and exits the dive without crossing it: {blocked.Hitbox.Right}/{wallX}");
+        }
+        finally
+        {
+            foreach (var tile in saved)
+                tile.Snapshot.Restore(Main.tile[tile.X, tile.Y]);
+            Main.npc[slot] = original;
+            actor.Center = originalCenter;
+            other.active = otherActive;
+            Main.rand = originalRandom;
         }
     }
 
