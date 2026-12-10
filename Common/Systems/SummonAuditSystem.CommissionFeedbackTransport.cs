@@ -218,6 +218,29 @@ public partial class SummonAuditSystem
                     using var reopenedReply = new BinaryReader(new MemoryStream(owner.Sent.Single(IsReply)[offset..]));
                     mod.HandlePacket(reopenedReply, 256);
                     check(Main.npcChatText == expected, "native new request after reopening the same NPC still displays its reply");
+
+                    var replacement = new NPC { whoAmI = slot };
+                    replacement.SetDefaults(npc.type);
+                    replacement.active = true;
+                    replacement.Center = npc.Center;
+                    Main.npcChatText = "unchanged";
+                    try
+                    {
+                        DeliverLate(() => Main.npc[slot] = replacement,
+                            "native reply for the old resident cannot overwrite dialogue for a same-type replacement in its slot");
+                        check(actor.talkNPC == slot && replacement.ModNPC is ArchiveScrollSpirit,
+                            "native resident replacement keeps the active conversation on the same registered service type and slot");
+
+                        owner.Sent.Clear();
+                        Request(0);
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                        Main.myPlayer = 0;
+                        using var replacementReply = new BinaryReader(new MemoryStream(owner.Sent.Single(IsReply)[offset..]));
+                        mod.HandlePacket(replacementReply, 256);
+                        check(Main.npcChatText == expected,
+                            "native new request to the replacement resident displays its own localized reply");
+                    }
+                    finally { Main.npc[slot] = npc; }
                 }
             }
 
