@@ -1365,8 +1365,11 @@ public partial class SummonAuditSystem : ModSystem
             AuditTrialSaves(Check);
             AuditForgeRequirements(Check);
             AuditDaoRequirements(Check);
-            AuditRouteChoices(Check);
-            AuditRouteTownDialogue(Check);
+            using (SkipBossChecklistClientUiForHeadlessWorldAudit())
+            {
+                AuditRouteChoices(Check);
+                AuditRouteTownDialogue(Check);
+            }
             AuditCommissionCapacity(Check);
             AuditLedgerCommissionProgress(Check);
             AuditCommissionFeedbackTransport(Check);
@@ -1465,7 +1468,8 @@ public partial class SummonAuditSystem : ModSystem
             AuditSummonMaterialRecipes(Check);
             AuditEarlyThunderBiome(Check);
             AuditRetryItem(Check);
-            AuditSpiritTideWorldClockPackets(Check);
+            using (SkipBossChecklistClientUiForHeadlessWorldAudit())
+                AuditSpiritTideWorldClockPackets(Check);
             }
         }
         catch (Exception exception) { error = exception.ToString(); }

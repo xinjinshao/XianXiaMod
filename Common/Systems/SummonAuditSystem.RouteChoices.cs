@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using MonoMod.RuntimeDetour;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -15,6 +17,22 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static Hook SkipBossChecklistClientUiForHeadlessWorldAudit()
+    {
+        if (!Main.dedServ || !ModLoader.TryGetMod("BossChecklist", out Mod checklist))
+            return null;
+
+        var receive = checklist.GetType().Assembly.GetType("BossChecklist.Systems.BossLogSystem")
+            ?.GetMethod(nameof(ModSystem.NetReceive), BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly,
+                null, new[] { typeof(BinaryReader) }, null);
+        if (receive == null)
+            return null;
+
+        // tModLoader isolates each ModSystem's section. The headless replica cannot initialize Boss Checklist's UI.
+        return new Hook(receive, (Action<ModSystem, BinaryReader>)((_, reader) =>
+            reader.BaseStream.Position = reader.BaseStream.Length));
+    }
+
     private static void AuditRouteChoices(Action<bool,string> check)
     {
         var routeEntries = new[] { DownedBossSystem.EndgameRoute.RebuildHeaven,
