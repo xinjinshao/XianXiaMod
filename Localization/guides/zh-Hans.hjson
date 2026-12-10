@@ -106,6 +106,7 @@ Mods: {
 					RouteNeedMaterial: "选择终局路线前，请先将{0}放入背包。"
 					RouteReady: "在快捷栏选中并使用{0}，即可预览终局路线。"
 					RouteMoveMaterial: "将{0}从背包移到快捷栏，再选中并使用，即可预览终局路线。"
+					RouteMaterialFromCursor: "将光标上的{0}放入快捷栏，再选中并使用，即可预览终局路线。"
 					CommissionNoneReady: "当前没有待领取宗门委托。"
 					CommissionProgress: "本世界宗门委托已领取 {0}/{1} 项。"
 					CommissionAllClaimed: "本世界的 {0} 项宗门委托均已领取。"

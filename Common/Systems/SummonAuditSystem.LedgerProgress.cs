@@ -1712,6 +1712,19 @@ public partial class SummonAuditSystem
                 check(slot >= 0 && actor.inventory[slot].stack == 1 && SectLedger.RouteReadiness(actor)
                     .Contains(ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material))),
                     "native the reloaded Core bag reward qualifies for the ledger's route selection hint");
+                string move = ledger.GetLocalization("Guidance.RouteMaterialFromCursor").Format(Lang.GetItemNameValue(material));
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, slot);
+                check(actor.inventory[slot].IsAir && Main.mouseItem.type == material && Main.mouseItem.stack == 1
+                    && SectLedger.RouteReadiness(actor).Contains(move) && SectLedger.RouteMaterialSourceHint(actor).Length == 0
+                    && HeavenDaoRouteHint.CurrentPreparation(actor).StartsWith(move, StringComparison.Ordinal)
+                    && !move.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                    "native locally held route reward points to hotbar transfer without repeating its source");
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, slot);
+                check(Main.mouseItem.IsAir && actor.inventory[slot].type == material
+                    && SectLedger.RouteReadiness(actor).Contains(ledger.GetLocalization("Guidance.RouteReady").Format(Lang.GetItemNameValue(material))),
+                    "native placing the actual route reward back in its hotbar slot restores readiness");
                 actor.selectedItem = slot;
                 var before = actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
                 EndgameRouteTransactions.Request(actor, slot, route);
