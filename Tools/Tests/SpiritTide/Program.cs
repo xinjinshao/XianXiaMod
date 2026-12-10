@@ -180,6 +180,13 @@ hook.EditSpawnPool(pool, new());
 Check(SpawnPressure(Main.player[0]) == (390, 7), "The second tide wave increases spawn pressure.");
 Check(pool.Count == 4 && pool[shardType] == 0.3f, "Iron Shard Spirits join the second wave at low weight.");
 int mothType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.MiasmaFlowerMoth>();
+int hawkType = ModContent.NPCType<XianXia.Content.NPCs.Enemies.ThunderPatternHawk>();
+var hawkHook = new SpiritTideEnemies();
+var earlyHawk = new NPC { type = hawkType };
+hawkHook.OnSpawn(earlyHawk, new EntitySource_SpawnNPC());
+hawkHook.OnKill(earlyHawk);
+Check(!pool.ContainsKey(hawkType) && earlyHawk.lifeMax == 40 && SpiritTideSystem.Kills == 0,
+    "Wave two neither spawns, boosts, nor credits Thunder Pattern Hawks as tide enemies.");
 var earlyMoth = new NPC { type = mothType };
 var mothHook = new SpiritTideEnemies();
 mothHook.OnSpawn(earlyMoth, new EntitySource_SpawnNPC());
@@ -193,16 +200,22 @@ Check(waveTwoShard.lifeMax == 120 && SpiritTideSystem.Kills == 1, "The second-wa
 for(int i=1;i<18;i++)Kill();Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.RequiredKills==24,"Wave three transition");
 hook.EditSpawnPool(pool, new());
 Check(SpawnPressure(Main.player[0]) == (330, 8), "The last tide wave uses the shortest interval and highest cap.");
-Check(pool.Count == 5 && pool[shardType] == 0.65f && pool[mothType] == 0.25f,
-    "The final wave introduces low-weight Miasma Flower Moths alongside more Iron Shard Spirits.");
+Check(pool.Count == 6 && pool[shardType] == 0.65f && pool[mothType] == 0.25f && pool[hawkType] == 0.15f,
+    "The final wave adds rare Thunder Pattern Hawks alongside Miasma Flower Moths and Iron Shard Spirits.");
 var finalMoth = new NPC { type = mothType };
 mothHook.OnSpawn(finalMoth, new EntitySource_SpawnNPC());
 Check(finalMoth.lifeMax == 160 && finalMoth.netUpdate, "The final-wave moth receives synchronized combat enhancement.");
+var finalHawk = new NPC { type = hawkType };
+hawkHook.OnSpawn(finalHawk, new EntitySource_SpawnNPC());
+hawkHook.OnKill(finalHawk);
+hawkHook.OnKill(finalHawk);
+Check(finalHawk.lifeMax == 160 && finalHawk.netUpdate && SpiritTideSystem.Kills == 1,
+    "The final-wave hawk receives the tide enhancement and counts exactly once.");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {3,24}),
  "Wave three announcement sends the new wave and its target.");
-var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==0,"Saved wave progress restored");
+var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==1,"Saved wave progress restored");
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
-Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==0,"Clients cannot progress event");Main.netMode=2;
+Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==1,"Clients cannot progress event");Main.netMode=2;
 Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");
 Check(SpawnPressure(Main.player[0]) == (600, 5), "Completion restores ordinary spawn pressure.");
 Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Completed", "Immediate rewards use the original completion announcement");

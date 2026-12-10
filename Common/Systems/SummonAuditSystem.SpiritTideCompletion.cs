@@ -115,6 +115,28 @@ public partial class SummonAuditSystem
                 check(ordinary.Count == 2 && ordinary[0] == 1 && ordinary[NPCID.Zombie] == 0.25f,
                     "native Spirit Tide spawn pool preserves ordinary candidates at a protected, underwater, aerial, or underground site");
             }
+            int hawkType = ModContent.NPCType<ThunderPatternHawk>();
+            NPC earlyHawk = Spawn(hawkType, new EntitySource_SpawnNPC());
+            int hawkLife = earlyHawk.lifeMax;
+            int hawkDamage = earlyHawk.damage;
+            earlyHawk.GetGlobalNPC<SpiritTideEnemies>().OnKill(earlyHawk);
+            earlyHawk.active = false;
+            check(SpiritTideSystem.Kills == 0, "native first-wave hawk does not credit the tide");
+            system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 3 });
+            var finalPool = new System.Collections.Generic.Dictionary<int, float> { [0] = 1f };
+            tideEnemies.EditSpawnPool(finalPool, new NPCSpawnInfo { Player = surface, SpawnTileY = (int)Main.worldSurface - 1 });
+            check(finalPool.TryGetValue(hawkType, out float weight) && weight == 0.15f,
+                "native final Spirit Tide wave offers Thunder Pattern Hawks at the intended weight");
+            NPC finalHawk = Spawn(hawkType, new EntitySource_SpawnNPC());
+            check(finalHawk.lifeMax == hawkLife * 4 && finalHawk.life == finalHawk.lifeMax
+                && finalHawk.damage == (int)Math.Ceiling(hawkDamage * 1.75f) && finalHawk.netUpdate,
+                "native final-wave hawk receives the existing tide combat enhancement");
+            var finalHawkState = finalHawk.GetGlobalNPC<SpiritTideEnemies>();
+            finalHawkState.OnKill(finalHawk);
+            finalHawkState.OnKill(finalHawk);
+            finalHawk.active = false;
+            check(SpiritTideSystem.Kills == 1, "native final-wave hawk credits one kill");
+            system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 1 });
             var previousCulture = Language.ActiveCulture;
             try
             {
@@ -205,7 +227,11 @@ public partial class SummonAuditSystem
                     undergroundViewer.ZoneOverworldHeight = false;
                     var expected = types.ToHashSet();
                     if (wave >= 2) expected.Add(ModContent.NPCType<IronShardSpirit>());
-                    if (wave == 3) expected.Add(ModContent.NPCType<MiasmaFlowerMoth>());
+                    if (wave == 3)
+                    {
+                        expected.Add(ModContent.NPCType<MiasmaFlowerMoth>());
+                        expected.Add(hawkType);
+                    }
                     var spawnInfo = new NPCSpawnInfo
                     {
                         Player = surface,
@@ -239,6 +265,7 @@ public partial class SummonAuditSystem
                 }
                 int type = wave >= 2 && before % 4 == 0 ? ModContent.NPCType<IronShardSpirit>() : types[(kill-1)%types.Length];
                 if (wave == 3 && before % 4 == 1) type = ModContent.NPCType<MiasmaFlowerMoth>();
+                if (wave == 3 && before % 4 == 2) type = hawkType;
                 var baseline=new NPC(); baseline.SetDefaults(type);
                 NPC npc=Spawn(type,new EntitySource_SpawnNPC());
                 check(npc.lifeMax==baseline.lifeMax * (wave+1) && npc.life==npc.lifeMax && npc.damage==(int)Math.Ceiling(baseline.damage*(1f+0.25f*wave)) && npc.defDamage==npc.damage && npc.defense==baseline.defense+3*wave,"native natural spawn factory applies actual tide wave combat enhancement to current and default damage");

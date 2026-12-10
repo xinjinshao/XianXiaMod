@@ -12,6 +12,7 @@ public class SpiritTideEnemies : GlobalNPC
 {
     internal const int FirstShardWave = 2;
     internal const int FirstMothWave = 3;
+    internal const int FirstHawkWave = 3;
     public override bool InstancePerEntity=>true;
     private bool tideEnemy;
     private bool tideSpawnApplied;
@@ -21,7 +22,9 @@ public class SpiritTideEnemies : GlobalNPC
     private static int Bat=>ModContent.NPCType<TalismanBat>();
     private static int Shard=>ModContent.NPCType<IronShardSpirit>();
     private static int Moth=>ModContent.NPCType<MiasmaFlowerMoth>();
-    internal static int FirstReinforcementWave(int type) => type == Shard ? FirstShardWave : type == Moth ? FirstMothWave : 0;
+    private static int Hawk=>ModContent.NPCType<ThunderPatternHawk>();
+    internal static int FirstReinforcementWave(int type) => type == Shard ? FirstShardWave
+        : type == Moth ? FirstMothWave : type == Hawk ? FirstHawkWave : 0;
     public override void SetDefaults(NPC npc)
     {
         tideEnemy = false;
@@ -50,6 +53,7 @@ public class SpiritTideEnemies : GlobalNPC
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;
         if (SpiritTideSystem.Wave >= FirstShardWave) pool[Shard] = SpiritTideSystem.Wave == FirstShardWave ? 0.3f : 0.65f;
         if (SpiritTideSystem.Wave >= FirstMothWave) pool[Moth] = 0.25f;
+        if (SpiritTideSystem.Wave >= FirstHawkWave) pool[Hawk] = 0.15f;
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {

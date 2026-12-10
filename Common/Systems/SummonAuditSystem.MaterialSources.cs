@@ -50,6 +50,7 @@ public partial class SummonAuditSystem
                 .Where(i => catalog.ForItem(i.type).Count > 0 || catalog.FishingForItem(i.type).Count > 0).ToArray();
             int ironShard = ModContent.NPCType<IronShardSpirit>();
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
+            int hawk = ModContent.NPCType<ThunderPatternHawk>();
             var catchBiomes = CultivationFishingRules.CrateSites().ToDictionary(site => site.Crate.Type, site => site.Biome.DisplayName.Value);
             var tideRewards = new Dictionary<int, int>
             {
@@ -68,8 +69,9 @@ public partial class SummonAuditSystem
                 bool stoneTooltip = item.type == stone;
                 bool tideSource = item.type == ModContent.ItemType<ArtifactBlankShard>() || item.type == ModContent.ItemType<FurnaceSlagIron>();
                 bool mothSource = item.type == ModContent.ItemType<HerbDew>() || item.type == ModContent.ItemType<CinnabarPowder>();
+                bool hawkSource = item.type == ModContent.ItemType<ThunderPatternFeather>() || item.type == ModContent.ItemType<TribulationCloudDew>();
                 check(lines.Count == sources.Count + (sources.Count > 0 ? 1 : 0) + (stoneTooltip ? 3 : fishing.Count)
-                    + (tideSource ? 1 : 0) + (mothSource ? 1 : 0) + (tideRewards.ContainsKey(item.type) ? 1 : 0)
+                    + (tideSource ? 1 : 0) + (mothSource ? 1 : 0) + (hawkSource ? 1 : 0) + (tideRewards.ContainsKey(item.type) ? 1 : 0)
                     && lines.All(l => !l.Text.Contains("Mods.XianXia.") && !l.Text.Contains("{0}")),
                     "native source tooltip resolves all source lines and explicitly limits its scope");
                 if (tideSource)
@@ -80,6 +82,10 @@ public partial class SummonAuditSystem
                     check(lines.Single(line => line.Name == "SpiritTideEnemySource" + moth).Text
                         == Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(moth), 3),
                         "native moth drops display the localized alternative surface source from tide wave three");
+                if (hawkSource)
+                    check(lines.Single(line => line.Name == "SpiritTideEnemySource" + hawk).Text
+                        == Language.GetTextValue("Mods.XianXia.MaterialSources.SpiritTideEnemySource", Lang.GetNPCNameValue(hawk), 3),
+                        "native hawk drops display the localized alternative surface source from tide wave three");
                 foreach (var source in sources) {
                     string line = lines.Single(l => l.Name == "EnemySource" + source.NpcType).Text;
                     bool unlocked = EnemySpawnRules.Allows(source.Enemy,Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
