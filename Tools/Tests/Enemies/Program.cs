@@ -821,4 +821,29 @@ var noTargetNpc=new NPC {life=100};Check(!XianXia.Common.Systems.EnemyTargeting.
 Main.player=new Player[]{new(){active=true},new(){active=true}};
 foreach(int badNpc in Enumerable.Range(0,6)) {var invalidNpc=new NPC{life=100};switch(badNpc){case 0:invalidNpc=null;break;case 1:invalidNpc.active=false;break;case 2:invalidNpc.life=0;break;case 3:invalidNpc.Center=new(float.NaN,0);break;case 4:invalidNpc.velocity=new(float.PositiveInfinity,0);break;case 5:invalidNpc.Center=new(float.MaxValue,0);break;}
  Check(!XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(invalidNpc,out _),"Invalid enemy cannot acquire a live target");}
-Console.WriteLine($"Including safe ordinary enemy targeting: {checks} assertions; native targeting boundary mocked.");
+foreach (var trialEnemy in new Terraria.ModLoader.ModNPC[] { new StarEclipsedCultivator(), new TribulationCloudling() })
+{
+    Main.netMode = NetmodeID.Server;
+    Main.dedServ = true;
+    var caster = new Player { whoAmI = 0, Center = new(900f, 500f) };
+    var spectator = new Player { whoAmI = 1, Center = new(300f, 500f) };
+    Main.player = [caster, spectator];
+    trialEnemy.SetDefaults();
+    trialEnemy.NPC.Center = new(400f, 500f);
+    trialEnemy.NPC.target = 1;
+    var binding = trialEnemy.NPC.GetGlobalNPC<XianXia.Common.Systems.HeartDemonStats>();
+    binding.IsHeartDemon = true;
+    binding.Owner = caster;
+    int shotCount = Projectile.Spawns;
+    int windup = trialEnemy is StarEclipsedCultivator ? 135 : 150;
+    for (int tick = 0; tick < windup; tick++) trialEnemy.PostAI();
+    Check(Projectile.Spawns == shotCount + 1 && (trialEnemy is StarEclipsedCultivator
+        ? Projectile.LastVelocity.X > 0f : Projectile.LastPosition.X == caster.Center.X),
+        "Heart demon ranged attack follows the caster despite a nearer selected spectator");
+    caster.dead = true;
+    trialEnemy.NPC.localAI[0] = windup - 1;
+    trialEnemy.PostAI();
+    Check(Projectile.Spawns == shotCount + 1 && trialEnemy.NPC.localAI[0] == 0f,
+        "Invalid heart demon caster cannot redirect an armed attack to a spectator");
+}
+Console.WriteLine($"Including safe ordinary enemy targeting and heart demon ownership: {checks} assertions; native targeting boundary mocked.");

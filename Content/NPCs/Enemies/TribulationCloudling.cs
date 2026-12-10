@@ -87,7 +87,10 @@ public partial class TribulationCloudling : ModNPC
     {
         if (!NPC.active || Main.netMode == NetmodeID.MultiplayerClient) return;
         if (!SynchronizeSummonTarget()) return;
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
+        var heart = NPC.GetGlobalNPC<global::XianXia.Common.Systems.HeartDemonStats>();
+        bool hasTarget = heart.IsHeartDemon ? heart.TryGetLivingOwner(NPC, out Player target)
+            : global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out target);
+        if (!hasTarget
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;

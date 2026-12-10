@@ -37,6 +37,13 @@ public class HeartDemonStats : GlobalNPC
         return state.tribulationTimer > 0 && state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon && state.TribulationSession == ownerSession;
     }
     public bool IsSourceValid(NPC npc) => !heartDemon || Valid(npc);
+    internal bool TryGetLivingOwner(NPC npc, out Player target)
+    {
+        target = null;
+        if (!heartDemon || !Valid(npc)) return false;
+        target = Main.player[ownerSlot];
+        return true;
+    }
     private void Cancel(NPC npc)
     {
         rejected = true; npc.damage = npc.defDamage = 0; npc.velocity = Vector2.Zero;
@@ -54,12 +61,22 @@ public class HeartDemonStats : GlobalNPC
             ownerSlot = (short)player.whoAmI; ownerSession = state.TribulationSession;
         }
         if (!Valid(npc)) { Cancel(npc); return; }
+        npc.target = ownerSlot;
         npc.lifeMax = Math.Max(1,(int)(npc.lifeMax * 0.5f)); npc.life = npc.lifeMax;
         npc.damage = Math.Max(1,npc.damage * 2 / 3); npc.defDamage = npc.damage; npc.netUpdate = true;
     }
     public override bool PreAI(NPC npc)
     {
-        if (!heartDemon || Valid(npc)) return true;
+        if (!heartDemon) return true;
+        if (Valid(npc))
+        {
+            if (Main.netMode != NetmodeID.MultiplayerClient && npc.target != ownerSlot)
+            {
+                npc.target = ownerSlot;
+                npc.netUpdate = true;
+            }
+            return true;
+        }
         npc.velocity = Vector2.Zero;
         if (Main.netMode != NetmodeID.MultiplayerClient) Cancel(npc);
         else if (rejected) npc.damage = npc.defDamage = 0;

@@ -1,6 +1,6 @@
 namespace Terraria {
  public static class Main { public static int netMode;public const int maxPlayers=2;public static Player[] player=new Player[2]; }
- public class NPC { public int type=1,lifeMax=101,life=101,damage=11,defDamage=11,whoAmI;public bool netUpdate,active=true;public Microsoft.Xna.Framework.Vector2 Center,velocity; }
+ public class NPC { public int type=1,lifeMax=101,life=101,damage=11,defDamage=11,whoAmI,target;public bool netUpdate,active=true;public Microsoft.Xna.Framework.Vector2 Center,velocity; }
  public class Player {public int whoAmI;public Microsoft.Xna.Framework.Vector2 Center,velocity;public bool active=true,dead; public XianXia.Common.Players.XianXiaPlayer State=new();public bool TryGetModPlayer<T>(out T state) where T:class {state=State as T;return state!=null;} }
 }
 namespace Terraria.ID { public static class NetmodeID {public const int SinglePlayer=0,MultiplayerClient=1,Server=2;} }

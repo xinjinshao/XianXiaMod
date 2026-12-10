@@ -14,7 +14,7 @@ public partial class SummonAuditSystem
     private static void AuditHeartDemonRemoval(Action<bool,string> check)
     {
         int slot=Enumerable.Range(0,Main.maxNPCs).First(i=>!Main.npc[i].active);
-        NPC original=Main.npc[slot];Player previous=Main.player[0];
+        NPC original=Main.npc[slot];Player previous=Main.player[0], previousObserver=Main.player[1];
         int mode=Main.netMode,local=Main.myPlayer;var random=Main.rand;
         var clients=(RemoteClient[])Netplay.Clients.Clone();var connection=Netplay.Connection;
         bool[] broadcast=NetMessage.buffer.Take(2).Select(b=>b.broadcast).ToArray();
@@ -36,7 +36,16 @@ public partial class SummonAuditSystem
                 var state=actor.GetModPlayer<XianXiaPlayer>();state.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;state.tribulationTimer=120;state.tribulationStage=stage;
                 Main.npc[slot]=new NPC {whoAmI=slot};
                 typeof(XianXiaPlayer).GetMethod("SpawnHeartDemonEnemy",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(state,null);
-                NPC authority=Main.npc[slot];authority.target=0;long session=state.TribulationSession;
+                NPC authority=Main.npc[slot];long session=state.TribulationSession;
+                var observer = new Player { whoAmI = 1, active = true, statLife = 100, Center = authority.Center };
+                Main.player[1] = observer;
+                var heart = authority.GetGlobalNPC<HeartDemonStats>();
+                check(authority.target == actor.whoAmI, "native heart demon targets its caster on spawn");
+                authority.target = observer.whoAmI;
+                authority.netUpdate = false;
+                check(NPCLoader.PreAI(authority) && authority.target == actor.whoAmI && authority.netUpdate
+                    && heart.TryGetLivingOwner(authority, out var bound) && ReferenceEquals(bound, actor),
+                    "native heart AI restores the caster even with a closer observer");
                 foreach(var output in outputs)output.Sent.Clear();
                 for(int peer=0;peer<2;peer++)NetMessage.SendData(MessageID.SyncNPC,peer,-1,null,slot);
                 byte[][] live=outputs.Select(o=>o.Sent.Single(p=>p.Length>2&&p[2]==MessageID.SyncNPC)).ToArray();
@@ -63,7 +72,7 @@ public partial class SummonAuditSystem
                 }
             }
         } finally {
-            Main.npc[slot]=original;Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;
+            Main.npc[slot]=original;Main.player[0]=previous;Main.player[1]=previousObserver;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;
             clients.CopyTo(Netplay.Clients,0);Netplay.Connection=connection;
             for(int i=0;i<2;i++)NetMessage.buffer[i].broadcast=broadcast[i];
             identities.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0);epochs.CopyTo(TribulationEpochSystem.ClientLastSeen,0);

@@ -91,7 +91,10 @@ public class StarEclipsedCultivator : ModNPC
             if (shotWarning > 0) shotWarning--;
             return;
         }
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        var heart = NPC.GetGlobalNPC<global::XianXia.Common.Systems.HeartDemonStats>();
+        bool hasTarget = heart.IsHeartDemon ? heart.TryGetLivingOwner(NPC, out Player target)
+            : global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out target);
+        if (!hasTarget)
         {
             NPC.localAI[0] = NPC.localAI[1] = 0f;
             combatTarget = null;
