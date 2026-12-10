@@ -386,4 +386,44 @@ foreach(bool lightning in new[]{false,true}) foreach(int axis in new[]{0,1,2,3})
  Main.netMode=NetmodeID.Server;int before=Projectile.Spawned;receiver.OnKill(0);
  Check(lightning?receiver.CanDamage()==false:Projectile.Spawned==before,"Cancelled receiver cannot revive attack after older valid payload replay");
 }
-Console.WriteLine($"Including geometry cancellation wire replay: {assertions} assertions; engine boundaries mocked.");
+foreach (bool npcSource in new[] { false, true })
+foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+{
+    Main.netMode = NetmodeID.Server;
+    Collision.Blocked = false;
+    Main.player = [new Player { whoAmI = 0 }, new Player { whoAmI = 1 }];
+    Player caster = Main.player[0], spectator = Main.player[1];
+    caster.Cultivation.tribulationTimer = 150;
+    Main.npc = Enumerable.Range(0, Main.maxNPCs).Select(i => new NPC { whoAmI = i }).ToArray();
+    NPC parent = Main.npc[3];
+    parent.Heart.IsHeartDemon = true;
+    parent.Heart.Caster = caster;
+    PrimeIdentity(parent);
+    foreach (var make in new Func<Terraria.ModLoader.ModProjectile>[] {
+        () => new BossArrayFieldProjectile(), () => new TribulationLightningProjectile(),
+        () => new BossSpiritBoltProjectile(), () => new EnemySpiritBoltProjectile() })
+    {
+        Main.netMode = NetmodeID.Server;
+        var attack = make();
+        attack.SetDefaults();
+        attack.Projectile.timeLeft = 50;
+        attack.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(npcSource ? (object)parent : caster));
+        if (mode == NetmodeID.MultiplayerClient)
+        {
+            using var wire = new MemoryStream();
+            attack.SendExtraAI(new BinaryWriter(wire));
+            Main.netMode = mode;
+            attack = make();
+            attack.SetDefaults();
+            wire.Position = 0;
+            attack.ReceiveExtraAI(new BinaryReader(wire));
+        }
+        var sameSlotImpostor = new Player { whoAmI = 0 };
+        Check(attack.CanHitPlayer(caster) && !attack.CanHitPlayer(spectator) && !attack.CanHitPlayer(sameSlotImpostor),
+            "Personal attacks hit the current caster and reject spectators including copied slot metadata");
+        int spectatorBuffs = spectator.BuffCalls;
+        attack.OnHitPlayer(spectator, default);
+        Check(spectator.BuffCalls == spectatorBuffs, "Personal attack callbacks cannot apply debuffs to a spectator");
+    }
+}
+Console.WriteLine($"Including personal hazard ownership: {assertions} assertions; engine boundaries mocked.");

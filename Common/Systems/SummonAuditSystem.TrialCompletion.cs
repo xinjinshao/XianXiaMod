@@ -152,6 +152,15 @@ public partial class SummonAuditSystem
                 foreach(int i in freeShots.Where(i=>Main.projectile[i].active)) {
                     var shot=Main.projectile[i];if(shot.ModProjectile is BossArrayFieldProjectile)shot.timeLeft=50;
                     check(shot.ModProjectile.CanDamage()==true,"native earlier trial hazards have a genuinely damaging positive control before completion");
+                    var spectator = new Player { whoAmI = 1, active = true, statLife = 100, Center = shot.Center };
+                    var savedPosition = actor.Center;
+                    try
+                    {
+                        actor.Center = shot.Center;
+                        check(shot.ModProjectile.CanHitPlayer(actor) && !shot.ModProjectile.CanHitPlayer(spectator),
+                            "native active personal field and strike protect a spectator occupying the same space");
+                    }
+                    finally { actor.Center = savedPosition; }
                 }
                 foreach(int i in freeNpcs.Where(i=>Main.npc[i].active)) {
                     Main.npc[i].target=0;int cooldown=0;check(NPCLoader.CanHitPlayer(Main.npc[i],actor,ref cooldown),"native earlier heart NPC remains damaging before trial completion");

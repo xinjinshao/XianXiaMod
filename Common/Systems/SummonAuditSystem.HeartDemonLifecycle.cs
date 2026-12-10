@@ -27,7 +27,17 @@ public partial class SummonAuditSystem
             var state=caster.GetModPlayer<XianXiaPlayer>();state.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;state.tribulationTimer=120;state.tribulationStage=stage;
             Main.npc[slot]=new NPC {whoAmI=slot};typeof(XianXiaPlayer).GetMethod("SpawnHeartDemonEnemy",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(state,null);NPC npc=Main.npc[slot];npc.target=1;
             int shot=Projectile.NewProjectile(npc.GetSource_FromAI(),npc.Center,new Microsoft.Xna.Framework.Vector2(4,0),ModContent.ProjectileType<EnemySpiritBoltProjectile>(),10,0,Main.maxPlayers);
-            int cooldown=0;check(NPCLoader.CanHitPlayer(npc,observer,ref cooldown)&&Main.projectile[shot].ModProjectile.CanDamage()==true,"native live heart demon and released bolt retain valid positive damage control");
+            int cooldown=0;
+            var oldCasterCenter = caster.Center;
+            try
+            {
+                caster.Center = npc.Center;
+                var bolt = Main.projectile[shot].ModProjectile;
+                check(NPCLoader.CanHitPlayer(npc, caster, ref cooldown) && !NPCLoader.CanHitPlayer(npc, observer, ref cooldown)
+                    && bolt.CanHitPlayer(caster) && !bolt.CanHitPlayer(observer),
+                    "native live heart demon and its released bolt harm the caster while protecting the observer");
+            }
+            finally { caster.Center = oldCasterCenter; }
             switch(invalid) {
                 case 0: state.tribulationTimer=0; break;
                 case 1: caster.dead=true; break;
@@ -39,7 +49,7 @@ public partial class SummonAuditSystem
                 case 5: caster.Center=npc.Center+new Microsoft.Xna.Framework.Vector2(4001,0);break;
                 case 6: state.tribulationKind=XianXiaPlayer.TribulationKind.None;break;
             }
-            check(!NPCLoader.CanHitPlayer(npc,observer,ref cooldown),"native ended heart trial blocks remnant contact before next NPC AI");
+            check(!NPCLoader.CanHitPlayer(npc,caster,ref cooldown),"native ended heart trial blocks remnant contact before next NPC AI");
             check(Main.projectile[shot].ModProjectile.CanDamage()==false,"native ended heart trial blocks already released NPC bolt before cleanup");
             npc.StrikeNPC(new NPC.HitInfo {Damage=npc.life+100,HitDirection=1},noPlayerInteraction:true);
             check(!npc.active&&NPC.killCount.SequenceEqual(kills)&&Main.item.Where(i=>i.active).ToHashSet().SetEquals(items),"native forced fatal strike on invalid heart remnant produces no loot or kill progress");

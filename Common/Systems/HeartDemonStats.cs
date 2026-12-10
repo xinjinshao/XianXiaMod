@@ -82,7 +82,8 @@ public class HeartDemonStats : GlobalNPC
         else if (rejected) npc.damage = npc.defDamage = 0;
         return false;
     }
-    public override bool CanHitPlayer(NPC npc,Player target,ref int cooldownSlot) => !heartDemon || Valid(npc);
+    public override bool CanHitPlayer(NPC npc,Player target,ref int cooldownSlot) =>
+        !heartDemon || (TryGetLivingOwner(npc, out Player caster) && ReferenceEquals(caster, target));
     public override bool CanHitNPC(NPC npc,NPC target) => !heartDemon || Valid(npc);
     public override bool? CanBeHitByItem(NPC npc,Player player,Item item) => !heartDemon || Valid(npc) ? null : false;
     public override bool? CanBeHitByProjectile(NPC npc,Projectile projectile) => !heartDemon || Valid(npc) ? null : false;

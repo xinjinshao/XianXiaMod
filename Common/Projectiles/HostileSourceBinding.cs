@@ -47,7 +47,8 @@ internal sealed class HostileSourceBinding
     {
         if (IsCancelled || (Main.netMode == NetmodeID.MultiplayerClient && !hasSourceMetadata)) return false;
         if (sourcePlayerSlot != -1) {
-            if (sourcePlayerSlot < 0 || sourcePlayerSlot >= Main.maxPlayers || sourcePlayerSession <= 0) return false;
+            if (sourcePlayerSlot < 0 || sourcePlayerSlot >= Main.maxPlayers || sourcePlayerSession <= 0
+                || Main.player == null || sourcePlayerSlot >= Main.player.Length) return false;
             Player player = Main.player[sourcePlayerSlot];
             if (player == null || !player.active || player.dead
                 || !float.IsFinite(player.Center.X) || !float.IsFinite(player.Center.Y)
@@ -57,7 +58,7 @@ internal sealed class HostileSourceBinding
                 && (ReferenceEquals(player,sourcePlayer) || (Main.netMode == NetmodeID.MultiplayerClient && sourcePlayer == null));
         }
         if (sourceSlot == -1) return sourceType == 0;
-        if (sourceSlot < 0 || sourceSlot >= Main.maxNPCs) return false;
+        if (sourceSlot < 0 || sourceSlot >= Main.maxNPCs || Main.npc == null || sourceSlot >= Main.npc.Length) return false;
         NPC parent = Main.npc[sourceSlot];
         if (parent == null || parent.type != sourceType || sourceNpcIdentity <= 0 || !BossTargeting.HasLivingTarget(parent)
             || GetNpcIdentity(parent) != sourceNpcIdentity) return false;
@@ -66,6 +67,18 @@ internal sealed class HostileSourceBinding
         // Network-spawned client shots have no local source reference; the server identity is decisive.
         bool sameReferences = ReferenceEquals(parent,sourceNpc) && ReferenceEquals(parent.ModNPC,sourceModNpc);
         return sameReferences || (Main.netMode == NetmodeID.MultiplayerClient && sourceNpc == null);
+    }
+
+    // Call after the attack validates its lifetime and source.
+    public bool AllowsPlayerTarget(Player target)
+    {
+        if (sourcePlayerSlot >= 0)
+            return Main.player is { } players && sourcePlayerSlot < players.Length
+                && ReferenceEquals(players[sourcePlayerSlot], target);
+        if (sourceSlot >= 0 && Main.npc is { } npcs && sourceSlot < npcs.Length
+            && npcs[sourceSlot] is NPC parent && parent.TryGetGlobalNPC<HeartDemonStats>(out var heart) && heart.IsHeartDemon)
+            return heart.TryGetLivingOwner(parent, out Player caster) && ReferenceEquals(caster, target);
+        return true;
     }
 
     public void CancelIfInvalid(Projectile projectile, int fadeTicks, int lifetime)

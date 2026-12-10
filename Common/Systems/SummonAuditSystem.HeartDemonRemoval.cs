@@ -46,6 +46,9 @@ public partial class SummonAuditSystem
                 check(NPCLoader.PreAI(authority) && authority.target == actor.whoAmI && authority.netUpdate
                     && heart.TryGetLivingOwner(authority, out var bound) && ReferenceEquals(bound, actor),
                     "native heart AI restores the caster even with a closer observer");
+                int contactSlot = 0;
+                check(NPCLoader.CanHitPlayer(authority, actor, ref contactSlot) && !NPCLoader.CanHitPlayer(authority, observer, ref contactSlot),
+                    "native heart contact harms only the player in the owning trial");
                 foreach(var output in outputs)output.Sent.Clear();
                 for(int peer=0;peer<2;peer++)NetMessage.SendData(MessageID.SyncNPC,peer,-1,null,slot);
                 byte[][] live=outputs.Select(o=>o.Sent.Single(p=>p.Length>2&&p[2]==MessageID.SyncNPC)).ToArray();

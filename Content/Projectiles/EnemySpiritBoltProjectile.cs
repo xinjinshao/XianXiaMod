@@ -22,7 +22,8 @@ public class EnemySpiritBoltProjectile : ModProjectile
     public override bool? CanDamage() => !invalidAge && !invalidGeometry && Projectile.timeLeft > 0 && Projectile.timeLeft <= Lifetime
         && float.IsFinite(Projectile.Center.X) && float.IsFinite(Projectile.Center.Y)
         && float.IsFinite(Projectile.velocity.X) && float.IsFinite(Projectile.velocity.Y) && sourceBinding.IsValid();
-    public override bool CanHitPlayer(Player target) => CanDamage() == true && target.active && !target.dead
+    public override bool CanHitPlayer(Player target) => CanDamage() == true && target is { active: true, dead: false }
+        && sourceBinding.AllowsPlayerTarget(target)
         && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
 
