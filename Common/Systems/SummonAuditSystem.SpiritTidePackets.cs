@@ -39,6 +39,7 @@ public partial class SummonAuditSystem
         NPC original = Main.npc[slot]; int mode = Main.netMode, local = Main.myPlayer; bool day = Main.dayTime;
         var bosses = Main.npc.Where(npc => npc.active && npc.boss).ToArray();
         var clients = (RemoteClient[])Netplay.Clients.Clone(); var connection = Netplay.Connection;
+        bool[] broadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
         var history = (long[])NpcEncounterIdentitySystem.ClientLastSeen.Clone();
         var eventFields = typeof(SpiritTideSystem).GetFields(BindingFlags.Static | BindingFlags.NonPublic).Where(f => !f.IsLiteral && !f.IsInitOnly).Select(f => (Field:f,Value:f.GetValue(null))).ToArray();
         var system = ModContent.GetInstance<SpiritTideSystem>(); var output = new AuditOutputSocket(true);
@@ -91,12 +92,78 @@ public partial class SummonAuditSystem
                         check(receiver.localAI[0] == 30, "official tide NPC decoding carries the moth's poison warning frame to a fresh replica");
                 }
             }
+            AuditSpiritTideRetirementPackets(system, slot, check);
         } finally {
             foreach (var boss in bosses) boss.active = true;
             Main.npc[slot]=original; clients.CopyTo(Netplay.Clients,0); Netplay.Connection=connection; Main.netMode=mode;Main.myPlayer=local;Main.dayTime=day;
+            for (int peer = 0; peer < broadcast.Length; peer++)
+                NetMessage.buffer[peer].broadcast = broadcast[peer];
             history.CopyTo(NpcEncounterIdentitySystem.ClientLastSeen,0); foreach (var field in eventFields) field.Field.SetValue(null,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && SpiritTideSystem.Active == (bool)eventFields.First(f => f.Field.Name.Contains("<Active>")).Value,"native tide packet audit restores event NPC and networking context");
+    }
+
+    private static void AuditSpiritTideRetirementPackets(SpiritTideSystem system, int slot, Action<bool, string> check)
+    {
+        AuditOutputSocket[] outputs = [new(true), new(true)];
+        for (int peer = 0; peer < outputs.Length; peer++)
+        {
+            Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = outputs[peer], State = 10, IsActive = true };
+            NetMessage.buffer[peer].broadcast = true;
+        }
+
+        void Decode(byte[] packet, int peer, NPC target)
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Netplay.Connection = new RemoteServer { State = 10 };
+            Main.npc[slot] = target;
+            byte[] payload = packet[2..];
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            check(kind == MessageID.SyncNPC, $"native tide retirement audit decodes SyncNPC for receiver {peer}");
+        }
+
+        foreach (bool dawn in new[] { true, false })
+        {
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Main.dayTime = false;
+            system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 3 });
+            var authority = new NPC { whoAmI = slot };
+            Main.npc[slot] = authority;
+            authority.SetDefaults(ModContent.NPCType<WanderingSpiritSlime>());
+            authority.active = true;
+            authority.Center = new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8, 100);
+            var state = authority.GetGlobalNPC<SpiritTideEnemies>();
+            state.OnSpawn(authority, new EntitySource_SpawnNPC());
+            var appeared = new byte[outputs.Length][];
+            for (int peer = 0; peer < outputs.Length; peer++)
+            {
+                outputs[peer].Sent.Clear();
+                NetMessage.SendData(MessageID.SyncNPC, peer, number: slot);
+                appeared[peer] = outputs[peer].Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.SyncNPC);
+                outputs[peer].Sent.Clear();
+            }
+
+            Main.dayTime = dawn;
+            if (!dawn)
+                system.LoadWorldData(new TagCompound());
+            check(!state.PreAI(authority) && !authority.active && !state.PreAI(authority)
+                && outputs.All(socket => socket.Sent.Count(packet => packet.Length > 2 && packet[2] == MessageID.SyncNPC) == 1),
+                $"native tide retirement broadcasts just one removal to each receiver: dawn={dawn}");
+
+            for (int peer = 0; peer < outputs.Length; peer++)
+            {
+                Array.Clear(NpcEncounterIdentitySystem.ClientLastSeen);
+                Decode(appeared[peer], peer, new NPC { whoAmI = slot });
+                NPC replica = Main.npc[slot];
+                check(replica.active && replica.lifeMax == authority.lifeMax, $"native receiver {peer} starts with a live boosted tide enemy");
+                Decode(outputs[peer].Sent.Single(packet => packet.Length > 2 && packet[2] == MessageID.SyncNPC), peer, replica);
+                check(!Main.npc[slot].active, $"native receiver {peer} removes the tide enemy from the same slot: dawn={dawn}");
+            }
+        }
     }
 
     private static void AuditSpiritTideClock(SpiritTideSystem system, Action<bool, string> check)
