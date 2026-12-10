@@ -3,7 +3,15 @@ Mods: {
   WorldGeneration: {
    CultivationDomains: Carving cultivation domains
    ShallowSpiritVeins: Awakening shallow spirit veins
-   CultivationStructures: Placing cultivation structures
+   CultivationStructure: "Placing cultivation structures ({0})"
+   SectRuins: Sect ruins
+   ThunderShrines: Thunder shrines
+   StarBridges: Star Abyss bridges
+   FallenCourts: Fallen Heaven courts
+   GreenwoodGardens: Greenwood gardens
+   FurnaceWorkshops: Black Furnace workshops
+   MoonboneTerraces: Moonbone terraces
+   ShallowChambers: Shallow Spirit Vein chambers
   }
  }
 }

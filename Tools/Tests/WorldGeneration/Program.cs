@@ -28,8 +28,12 @@ Check(veinProgress.Message == "Mods.XianXia.WorldGeneration.ShallowSpiritVeins",
 var structureProgress = new Terraria.GameContent.Generation.GenerationProgress();
 type.GetMethod("PlaceCultivationObjects", BindingFlags.NonPublic | BindingFlags.Instance)
     .Invoke(new GeneratedBiomeWorldGenSystem(), new object[] { structureProgress, new Terraria.IO.GameConfiguration() });
-Check(structureProgress.Message == "Mods.XianXia.WorldGeneration.CultivationStructures",
-    "Structure placement reports its own localized stage after terrain is finished.");
+string[] structures = ["SectRuins", "ThunderShrines", "StarBridges", "FallenCourts", "GreenwoodGardens",
+    "FurnaceWorkshops", "MoonboneTerraces", "ShallowChambers"];
+Check(structureProgress.Updates.SequenceEqual(structures.Select((name, index) =>
+    ($"Mods.XianXia.WorldGeneration.CultivationStructure (Mods.XianXia.WorldGeneration.{name})", index / 8d))
+    .Append(("Mods.XianXia.WorldGeneration.CultivationStructure (Mods.XianXia.WorldGeneration.ShallowChambers)", 1d))),
+    "Structure placement reports distinct localized names and advances through every checkpoint to completion.");
 foreach (bool veinsFirst in new[] { false, true })
 {
     passes = [new() { Name = "Shinies" }];

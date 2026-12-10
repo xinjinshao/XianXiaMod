@@ -3,7 +3,15 @@ Mods: {
   WorldGeneration: {
    CultivationDomains: 开辟修行秘境
    ShallowSpiritVeins: 唤醒浅层灵脉
-   CultivationStructures: 布置修行遗迹
+   CultivationStructure: "布置修行遗迹（{0}）"
+   SectRuins: 万宗遗址
+   ThunderShrines: 雷泽云台
+   StarBridges: 星渊晶桥
+   FallenCourts: 坠天玉庭
+   GreenwoodGardens: 青木药园
+   FurnaceWorkshops: 黑炉工坊
+   MoonboneTerraces: 月骸阶台
+   ShallowChambers: 浅灵脉洞室
   }
  }
 }

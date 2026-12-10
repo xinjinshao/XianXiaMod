@@ -5,7 +5,8 @@ param(
     [ValidateSet(1, 2, 3)][int]$WorldSize = 1,
     [string]$Seed = "20261005",
     [ValidateSet(0, 1, 2)][int]$Difficulty = 0,
-    [string]$ExistingWorld
+    [string]$ExistingWorld,
+    [ValidateSet("en-US", "zh-Hans")][string]$Language = "en-US"
 )
 
 $ErrorActionPreference = "Stop"
@@ -33,11 +34,13 @@ $port = Get-Random -Minimum 19000 -Maximum 29000
 @(
     "world=$world", "autocreate=$WorldSize", "seed=$Seed", "difficulty=$Difficulty",
     "worldname=GenerationProbe", "maxplayers=1", "ip=127.0.0.1", "port=$port",
-    "password=$([guid]::NewGuid().ToString('N'))", "upnp=0", "language=en-US",
+    "password=$([guid]::NewGuid().ToString('N'))", "upnp=0", "language=$Language",
     "banlist=$(Join-Path $runRoot 'banlist.txt')", "priority=3"
 ) | Set-Content -LiteralPath $config -Encoding UTF8
 Write-Output "Isolated world-generation run: $runRoot"
-Write-Output "Wait for Server started; run xianxia-world-audit to inspect, then exit to save and stop."
+$readyText = if ($Language -eq "zh-Hans") { "服务器已启动" } else { "Server started" }
+$exitCommand = if ($Language -eq "zh-Hans") { "退出" } else { "exit" }
+Write-Output "Wait for '$readyText'; run xianxia-world-audit to inspect, then '$exitCommand' to save and stop."
 Push-Location $tmlRoot
 try {
     & $dotnetExe tModLoader.dll -server -nosteam -noupnp -config $config -tmlsavedirectory $saveRoot -modpath $mods
@@ -46,7 +49,11 @@ try {
 if (!(Test-Path -LiteralPath $world) -or (Get-Item -LiteralPath $world).Length -eq 0) {
     throw "No generated world was saved: $world"
 }
-$runtimeLog = Join-Path $tmlRoot "tModLoader-Logs\server.log"
-if (Test-Path -LiteralPath $runtimeLog) { Copy-Item -LiteralPath $runtimeLog -Destination (Join-Path $runRoot "runtime.log") }
+# tModLoader allocates numbered server logs when multiple instances run together.
+$runtimeLog = Get-ChildItem -LiteralPath (Join-Path $tmlRoot "tModLoader-Logs") -Filter "server*.log" -File |
+    Where-Object { Select-String -LiteralPath $_.FullName -SimpleMatch $saveRoot -Quiet } |
+    Select-Object -First 1
+if (!$runtimeLog) { throw "No runtime log matched isolated save directory: $saveRoot" }
+Copy-Item -LiteralPath $runtimeLog.FullName -Destination (Join-Path $runRoot "runtime.log")
 Write-Output "Generated world saved: $world"
 Write-Output "This proves generation/startup, not biome completeness or playability."

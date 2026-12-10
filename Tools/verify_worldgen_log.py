@@ -17,11 +17,11 @@ assert len(records) == 5, "Expected five object placement reports"
 assert len({row[0] for row in records}) == 5, "Duplicate object reports"
 assert sorted(int(row[2]) for row in records) == [2, 2, 3, 3, 4], "Unexpected placement targets"
 assert all(int(row[1]) == int(row[2]) and int(row[3]) > 0 for row in records), "Object shortage"
-assert "Server started" in log, "Generated world did not start"
-assert "Saving modded world data" in log, "Modded world was not saved"
+assert any(text in log for text in ("Server started", "服务器已启动")), "Generated world did not start"
+assert any(text in log for text in ("Saving modded world data", "保存修改后的世界数据")), "Modded world was not saved"
 assert "/ERROR]" not in log, "Runtime error in generation log"
-for key in ("CultivationDomains", "ShallowSpiritVeins", "CultivationStructures"):
-    assert f"Mods.XianXia.WorldGeneration.{key}" not in log, f"Untranslated world-generation key: {key}"
+untranslated = re.findall(r"Mods\.XianXia\.WorldGeneration\.\w+", log)
+assert not untranslated, f"Untranslated world-generation keys: {sorted(set(untranslated))}"
 worlds = args.run / "save" / "Worlds"
 for suffix in ("wld", "twld"):
     assert (worlds / f"GenerationProbe.{suffix}").stat().st_size > 0, f"Missing saved {suffix}"

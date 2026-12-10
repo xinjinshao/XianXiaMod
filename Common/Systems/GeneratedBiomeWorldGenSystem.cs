@@ -57,20 +57,35 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
 
     private void PlaceCultivationObjects(GenerationProgress progress, GameConfiguration configuration)
     {
-        progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationStructures");
+        void Report(string structureKey, int completed)
+        {
+            progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationStructure",
+                Language.GetTextValue(structureKey));
+            progress.Set(completed / 8d);
+        }
+
+        Report("Mods.XianXia.WorldGeneration.SectRuins", 0);
         sect = ModContent.GetInstance<SectRuinHallSystem>().Generate(sect);
         PlaceObjects(ModContent.TileType<SwordTabletTile>(), 4, sect, ModContent.TileType<SectRuinBrickTile>(), 3);
+        Report("Mods.XianXia.WorldGeneration.ThunderShrines", 1);
         ModContent.GetInstance<ThunderCloudShrineSystem>().Generate(thunder);
         PlaceObjects(ModContent.TileType<SingingThunderStoneTile>(), 3, thunder, ModContent.TileType<ThunderCloudTile>(), 2);
+        Report("Mods.XianXia.WorldGeneration.StarBridges", 2);
         ModContent.GetInstance<StarAbyssBridgeSystem>().Generate(star);
         PlaceObjects(ModContent.TileType<RiftMembraneTile>(), 3, star, ModContent.TileType<StarAbyssCrystalTile>(), 2);
+        Report("Mods.XianXia.WorldGeneration.FallenCourts", 3);
         ModContent.GetInstance<FallenHeavenCourtSystem>().Generate(heaven);
         PlaceObjects(ModContent.TileType<BrokenHeavenTabletTile>(), 2, heaven, ModContent.TileType<FallenHeavenJadeTile>(), 4);
         PlaceObjects(ModContent.TileType<ArchiveLightPillarTile>(), 2, heaven, ModContent.TileType<FallenHeavenJadeTile>(), 6);
+        Report("Mods.XianXia.WorldGeneration.GreenwoodGardens", 4);
         ModContent.GetInstance<GreenwoodGardenSystem>().Generate(greenwood);
+        Report("Mods.XianXia.WorldGeneration.FurnaceWorkshops", 5);
         ModContent.GetInstance<FurnaceWorkshopSystem>().Generate(furnace);
+        Report("Mods.XianXia.WorldGeneration.MoonboneTerraces", 6);
         ModContent.GetInstance<MoonboneTerraceSystem>().Generate(moonbone);
+        Report("Mods.XianXia.WorldGeneration.ShallowChambers", 7);
         ModContent.GetInstance<ShallowSpiritChamberSystem>().Generate(ModContent.GetInstance<SpiritVeinWorldGenSystem>().Regions);
+        progress.Set(1d);
     }
 
     private void PlaceObjects(int tileType, int count, List<Rectangle> regions, int groundType, int height)
