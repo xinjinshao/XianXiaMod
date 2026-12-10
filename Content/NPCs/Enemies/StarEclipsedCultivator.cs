@@ -18,6 +18,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public class StarEclipsedCultivator : ModNPC
 
 {
+    private const int BaseDamage = 50;
     private const int ShotInterval = 135;
     private const int WarningDuration = 30;
     private int shotWarning;
@@ -48,7 +49,7 @@ public class StarEclipsedCultivator : ModNPC
 
         NPC.lifeMax = 360;
 
-        NPC.damage = 50;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 20;
 
@@ -138,7 +139,7 @@ public class StarEclipsedCultivator : ModNPC
         Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7.5f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-            Math.Max(1, NPC.damage / 3), 1f);
+            BaseDamage / 3, 1f);
     }
 
     private void SetShotWarning(int remaining)

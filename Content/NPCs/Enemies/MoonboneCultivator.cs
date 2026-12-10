@@ -18,6 +18,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public class MoonboneCultivator : ModNPC
 
 {
+    private const int BaseDamage = 160;
     private const int AttackInterval = 70;
     private const int WarningDuration = 25;
     private Player attackTarget;
@@ -49,7 +50,7 @@ public class MoonboneCultivator : ModNPC
 
         NPC.lifeMax = 4200;
 
-        NPC.damage = 160;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 72;
 
@@ -115,7 +116,7 @@ public class MoonboneCultivator : ModNPC
         Vector2 velocity = (predicted - NPC.Center).SafeNormalize(Vector2.UnitY) * 9f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-            Math.Max(1, NPC.damage / 2), 1f);
+            BaseDamage / 2, 1f);
         NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 12f;
         NPC.netUpdate = true;
     }

@@ -12,6 +12,7 @@ namespace XianXia.Content.NPCs.Enemies;
 
 public class TalismanBat : ModNPC
 {
+    private const int BaseDamage = 13;
     private Player shotTarget;
 
     public override void SetStaticDefaults()
@@ -28,7 +29,7 @@ public class TalismanBat : ModNPC
     {
         NPC.width = 38;
         NPC.height = 26;
-        NPC.damage = 13;
+        NPC.damage = BaseDamage;
         NPC.defense = 2;
         NPC.lifeMax = 38;
         NPC.HitSound = SoundID.NPCHit1;
@@ -67,7 +68,7 @@ NPC.noGravity = true;
         Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 5f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>(),
-            Math.Max(1, NPC.damage / 3), 0.5f);
+            BaseDamage / 3, 0.5f);
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

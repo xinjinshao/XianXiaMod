@@ -71,6 +71,7 @@ Main.player[0].Center = new(200, 0);
 vine.NPC.life = vine.NPC.lifeMax - 2;
 vine.NPC.localAI[0] = 89;
 vine.NPC.localAI[1] = 129;
+vine.NPC.damage = 72;
 int vineBolts = Projectile.Spawns;
 Collision.LineBlocked = true;
 vine.PostAI();
@@ -85,6 +86,7 @@ Check(vine.NPC.localAI[1] == 129 && Projectile.Spawns == vineBolts, "Replica doe
 Main.netMode = NetmodeID.Server;
 vine.PostAI();
 Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 1, "A visible target in range receives the scheduled vine shot.");
+Check(Projectile.LastDamage == 8 && vine.NPC.damage == 72, "HerbGardenVineSpirit keeps baseline launch damage when contact damage is scaled.");
 Player previousVineTarget = Main.player[1];
 Main.player[1] = new Player { whoAmI = 1, Center = new(-200, 0) };
 for (int frame = 0; frame < 129; frame++) vine.PostAI();
@@ -195,6 +197,7 @@ Check(counterGuard.NPC.localAI[0] == 1 && counterGuard.NPC.localAI[1] == 0 && co
 Main.player[1] = previousCounterBystander;
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;var echo=new ScriptureArchiveEcho();echo.SetDefaults();echo.NPC.life=echo.NPC.lifeMax;int beforeSpawns=Projectile.Spawns;dust=Dust.Calls;
+echo.NPC.damage = 198;
 for (int frame = 0; frame < 314; frame++) echo.PostAI();
 Collision.LineBlocked = true;
 echo.PostAI();
@@ -202,6 +205,7 @@ Check(echo.NPC.localAI[0] == 0 && echo.NPC.localAI[1] == 2 && echo.NPC.localAI[2
     && Projectile.Spawns == beforeSpawns + 6 && echo.NPC.defense == 28,
     "A wall cancels the prepared third volley without granting a shield or resetting the completed volleys.");
 Collision.LineBlocked = false;
+Check(Projectile.LastDamage == 16 && echo.NPC.damage == 198, "ScriptureArchiveEcho keeps baseline launch damage when contact damage is scaled.");
 for (int frame = 0; frame < 104; frame++) echo.PostAI();
 Check(echo.NPC.localAI[0] == 104 && echo.NPC.localAI[2] == 0 && Projectile.Spawns == beforeSpawns + 6,
     "Restoring sight requires a full new windup before the third volley.");
@@ -298,7 +302,9 @@ Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;hawk.NPC.velocity=ne
 Console.WriteLine($"Enemy regression final count: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(500,0);var eclipse=new StarEclipsedCultivator();eclipse.SetDefaults();eclipse.NPC.life=1;beforeSpawns=Projectile.Spawns;
+eclipse.NPC.damage = 150;
 for(int i=0;i<181;i++)eclipse.PostAI();Check(eclipse.NPC.velocity.X==0&&Projectile.Spawns==beforeSpawns+1,"No early retreat; server fires at 135 ticks");eclipse.NPC.netUpdate=false;eclipse.PostAI();Check(eclipse.NPC.velocity.X==-6&&eclipse.NPC.localAI[1]==0&&eclipse.NPC.netUpdate,"Low-life retreat after 182 ticks marks movement sync");
+Check(Projectile.LastDamage == 16 && eclipse.NPC.damage == 150, "StarEclipsedCultivator keeps baseline launch damage when contact damage is scaled.");
 eclipse.NPC.localAI[1]=100;eclipse.NPC.life=eclipse.NPC.lifeMax;eclipse.PostAI();Check(eclipse.NPC.localAI[1]==0,"Leaving low-life state resets retreat buildup");
 eclipse.NPC.localAI[0]=100;eclipse.NPC.localAI[1]=100;Main.player[0].dead=true;eclipse.PostAI();Check(eclipse.NPC.localAI[0]==0&&eclipse.NPC.localAI[1]==0,"No living target clears timers");
 Main.netMode=NetmodeID.MultiplayerClient;eclipse.NPC.localAI[0]=134;eclipse.NPC.localAI[1]=181;eclipse.NPC.life=1;float vx=eclipse.NPC.velocity.X;int projectiles=Projectile.Spawns;eclipse.PostAI();Check(eclipse.NPC.velocity.X==vx&&eclipse.NPC.localAI[0]==134&&eclipse.NPC.localAI[1]==181&&Projectile.Spawns==projectiles,"Client never executes retreat or shot timers");
@@ -458,7 +464,9 @@ Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 Lighting.Calls = 0;
 Collision.LineBlocked = false;
+moon.NPC.damage = 480;
 for(int i=0;i<69;i++)moon.PostAI();Check(Projectile.Spawns==projectiles,"Moon attack waits full interval after sight returns");moon.PostAI();Check(Projectile.Spawns==projectiles+1&&moon.NPC.velocity.X==12&&moon.NPC.netUpdate&&Lighting.Calls==0,"Server moon attack shoots and dashes without lighting");Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;moon.NPC.localAI[0]=69;moon.NPC.velocity=new(0,0);moon.PostAI();Check(moon.NPC.velocity.X==0&&moon.NPC.localAI[0]==69&&Lighting.Calls==1,"Client draws moon light without attack transition");
+Check(Projectile.LastDamage == 80 && moon.NPC.damage == 480, "MoonboneCultivator keeps baseline launch damage when contact damage is scaled.");
 Console.WriteLine($"Enemy behavior assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var guard=new HeavenTabletGuard();guard.SetDefaults();for(int i=0;i<160;i++)guard.PostAI();Check(guard.NPC.localAI[1]==180&&guard.NPC.defense==82&&guard.NPC.netUpdate,"Guard begins synchronized push after 160 ticks");projectiles=Projectile.Spawns;for(int i=0;i<180;i++)guard.PostAI();Check(Projectile.Spawns==projectiles+4&&guard.NPC.defense==54&&guard.NPC.localAI[1]==0,"Push fires four pulses and restores moving defense immediately");
@@ -466,6 +474,7 @@ guard.NPC.localAI[1]=100;guard.NPC.defense=82;Main.player[0].dead=true;guard.Pos
 Main.player[0].dead = false;
 Main.player[0].Center = new(30, 0);
 Main.player[0].velocity = new(0, 0);
+guard.NPC.damage = 276;
 guard.NPC.localAI[1] = 136;
 projectiles = Projectile.Spawns;
 HeavenTabletGuardPush.Sent.Clear();
@@ -480,6 +489,7 @@ guard.PostAI();
 Check(Projectile.Spawns == projectiles, "The guard does not replay a skipped pulse when sight returns.");
 for (int frame = 0; frame < 44; frame++) guard.PostAI();
 Check(Projectile.Spawns == projectiles + 1 && guard.NPC.localAI[1] == 90, "The next scheduled visible guard pulse fires.");
+Check(Projectile.LastDamage == 30 && guard.NPC.damage == 276, "HeavenTabletGuard keeps baseline launch damage when contact damage is scaled.");
 Main.player[0].dead=false;Main.player[0].Center=new(30,0);guard.NPC.localAI[1]=100;Main.player[0].velocity=new(0,0);guard.PostAI();Check(guard.NPC.localAI[1]==0&&guard.NPC.defense==54&&Main.player[0].velocity.X==2,"Close contact ends push in server simulation");
 Check(HeavenTabletGuardPush.Sent.Single().Target == Main.player[0] && HeavenTabletGuardPush.Sent.Single().Impulse.X == 2,
     "Guard sends the same displacement impulse to the targeted player only.");
@@ -577,6 +587,7 @@ bat.SetDefaults();
 projectiles = Projectile.Spawns;
 bat.NPC.localAI[0] = 119;
 Collision.LineBlocked = true;
+bat.NPC.damage = 39;
 for (int frame = 0; frame < 120; frame++) bat.PostAI();
 Check(Main.rand.Calls == 0 && Projectile.Spawns == projectiles && bat.NPC.localAI[0] == 0,
     "Walls cancel a prepared bat shot before its chance roll and prevent hidden charging.");
@@ -592,6 +603,7 @@ Check(Main.rand.Calls == 1, "Failed chance cannot reroll each following frame.")
 Main.rand.Value = 0.1f;
 bat.PostAI();
 Check(Main.rand.Calls == 2 && Projectile.Spawns == projectiles + 1, "Successful next window shoots once.");
+Check(Projectile.LastDamage == 4 && bat.NPC.damage == 39, "TalismanBat keeps baseline launch damage when contact damage is scaled.");
 Main.netMode = NetmodeID.MultiplayerClient;
 bat.NPC.localAI[0] = 119;
 bat.PostAI();
@@ -612,10 +624,12 @@ soul.PostAI();
 Check(soul.NPC.localAI[0] == 0 && (int)countField.GetValue(soul) == 0 && Projectile.Spawns == projectiles,
     "An obstruction clears both the prepared archive shot and its recorded target path.");
 Collision.LineBlocked = false;
+soul.NPC.damage = 450;
 for (int frame = 0; frame < 94; frame++) soul.PostAI();
 Check(soul.NPC.localAI[0] == 94 && Projectile.Spawns == projectiles, "Restoring sight requires a full new archive windup.");
 soul.PostAI();
 Check(Projectile.Spawns == projectiles + 1 && soul.NPC.localAI[0] == 0, "The archive soul fires on frame 95 after restoring sight.");
+Check(Projectile.LastDamage == 50 && soul.NPC.damage == 450, "ArchivedImmortalSoul keeps baseline launch damage when contact damage is scaled.");
 for (int frame = 0; frame < 94; frame++) soul.PostAI();
 Player previousSoulTarget = Main.player[1];
 Main.player[1] = new Player { whoAmI = 1, Center = new(200, 0) };
@@ -642,12 +656,14 @@ Check(cloud.NPC.localAI[0] == 0 && cloud.NPC.Center.X == 100 && cloud.NPC.Center
     && Projectile.Spawns == projectiles && Collision.Calls == cloudSearches && Main.rand.Calls == cloudRandomRolls,
     "An obscured cloud target cancels the teleport before any search, random choice or lightning warning.");
 Collision.LineBlocked = false;
+cloud.NPC.damage = 126;
 for (int frame = 0; frame < 149; frame++) cloud.PostAI();
 Check(cloud.NPC.localAI[0] == 149 && Projectile.Spawns == projectiles && cloud.NPC.Center.X == 100,
     "The cloud waits a fresh 150 ticks after sight returns.");
 cloud.PostAI();
 Check(cloud.NPC.Center.X == 1030 && cloud.NPC.Center.Y == 880 && Projectile.Spawns == projectiles + 1 && cloud.NPC.netUpdate,
     "Safe server teleport predicts target and synchronizes.");
+Check(Projectile.LastDamage == 21 && cloud.NPC.damage == 126, "TribulationCloudling keeps baseline launch damage when contact damage is scaled.");
 Check(Projectile.LastPosition.X == 1030 && Projectile.LastPosition.Y == 1000,
     "Warning is placed at the predicted player location.");
 cloud.NPC.localAI[0]=149;Collision.Blocked=true;int attempts=Collision.Calls;projectiles=Projectile.Spawns;var previous=cloud.NPC.Center;cloud.PostAI();Check(Collision.Calls==attempts+12&&Projectile.Spawns==projectiles&&cloud.NPC.Center.X==previous.X&&cloud.NPC.Center.Y==previous.Y,"Blocked area exhausts bounded search and skips teleport attack");

@@ -17,6 +17,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class TribulationCloudling : ModNPC
 
 {
+    private const int BaseDamage = 42;
     private Player teleportTarget;
 
     public override void SetStaticDefaults()
@@ -45,7 +46,7 @@ public partial class TribulationCloudling : ModNPC
 
         NPC.lifeMax = 240;
 
-        NPC.damage = 42;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 16;
 
@@ -114,7 +115,7 @@ public partial class TribulationCloudling : ModNPC
             NPC.velocity = Vector2.Zero;
             Projectile.NewProjectile(NPC.GetSource_FromAI(), predicted, Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationWarningLineProjectile>(),
-                Math.Max(1, NPC.damage / 2), 0f);
+                BaseDamage / 2, 0f);
             NPC.netUpdate = true;
             return;
         }

@@ -18,6 +18,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public class HeavenTabletGuard : ModNPC
 
 {
+    private const int BaseDamage = 92;
     private Player pushTarget;
 
     public override void SetStaticDefaults()
@@ -46,7 +47,7 @@ public class HeavenTabletGuard : ModNPC
 
         NPC.lifeMax = 1500;
 
-        NPC.damage = 92;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 54;
 
@@ -104,7 +105,7 @@ public class HeavenTabletGuard : ModNPC
                 Vector2 bolt = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 6f;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, bolt,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-                    Math.Max(1, NPC.damage / 3), 1f);
+                    BaseDamage / 3, 1f);
                 NPC.netUpdate = true;
             }
             if (canSeeTarget && Vector2.Distance(NPC.Center, target.Center) < 48f)

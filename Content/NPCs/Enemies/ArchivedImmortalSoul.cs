@@ -17,6 +17,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class ArchivedImmortalSoul : ModNPC
 
 {
+    private const int BaseDamage = 150;
     public override void SetStaticDefaults()
     {
         Main.npcFrameCount[Type] = global::XianXia.Common.Animation.NpcFrameAnimator.EnemyFrameCount;
@@ -43,7 +44,7 @@ public partial class ArchivedImmortalSoul : ModNPC
 
         NPC.lifeMax = 3600;
 
-        NPC.damage = 150;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 64;
 
@@ -108,7 +109,7 @@ public partial class ArchivedImmortalSoul : ModNPC
         Vector2 velocity = (target.Center - oldPos).SafeNormalize(Vector2.UnitY) * 7f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-            Math.Max(1, NPC.damage / 3), 1f);
+            BaseDamage / 3, 1f);
     }
 
     private void ResetHistory()

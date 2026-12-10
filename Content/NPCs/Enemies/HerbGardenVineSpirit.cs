@@ -17,6 +17,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class HerbGardenVineSpirit : ModNPC
 
 {
+    private const int BaseDamage = 24;
     private Player shotTarget;
 
     public override void SetStaticDefaults()
@@ -45,7 +46,7 @@ public partial class HerbGardenVineSpirit : ModNPC
 
         NPC.lifeMax = 140;
 
-        NPC.damage = 24;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 8;
 
@@ -122,7 +123,7 @@ public partial class HerbGardenVineSpirit : ModNPC
             Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 6f;
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>(),
-                Math.Max(1, NPC.damage / 3), 0.8f);
+                BaseDamage / 3, 0.8f);
         }
     }
 

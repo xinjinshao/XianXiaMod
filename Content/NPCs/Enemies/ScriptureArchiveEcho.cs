@@ -17,6 +17,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public class ScriptureArchiveEcho : ModNPC
 
 {
+    private const int BaseDamage = 66;
     private Player volleyTarget;
 
     public override void SetStaticDefaults()
@@ -45,7 +46,7 @@ public class ScriptureArchiveEcho : ModNPC
 
         NPC.lifeMax = 720;
 
-        NPC.damage = 66;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 28;
 
@@ -121,7 +122,7 @@ public class ScriptureArchiveEcho : ModNPC
             Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).RotatedBy(MathHelper.ToRadians(12f * i)) * 6.5f;
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-                Math.Max(1, NPC.damage / 4), 0.5f);
+                BaseDamage / 4, 0.5f);
         }
     }
 
