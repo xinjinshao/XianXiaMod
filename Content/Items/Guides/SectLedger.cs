@@ -469,18 +469,18 @@ public class SectLedger : ModItem
         bool IsRouteMaterial(Item item) => item != null && item.type == material && item.stack > 0;
         string hint = player.inventory.Take(10).Any(IsRouteMaterial) ? "RouteReady"
             : player.inventory.Skip(10).Take(48).Any(IsRouteMaterial) ? "RouteMoveMaterial"
-            : HasLocalRouteMaterialOnCursor(player, material) ? "RouteMaterialFromCursor" : "RouteNeedMaterial";
+            : HasLocalItemOnCursor(player, material) ? "RouteMaterialFromCursor" : "RouteNeedMaterial";
         return "\n" + Guidance(hint).Format(Lang.GetItemNameValue(material));
     }
 
-    private static bool HasLocalRouteMaterialOnCursor(Player player, int material) =>
+    private static bool HasLocalItemOnCursor(Player player, int material) =>
         Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
         && !Main.mouseItem.IsAir && Main.mouseItem.type == material;
 
     internal static string RouteMaterialSourceHint(Player player)
     {
         int material = ModContent.ItemType<RouteMaterial>();
-        if (CarriedCount(player, material, 1) > 0 || HasLocalRouteMaterialOnCursor(player, material))
+        if (CarriedCount(player, material, 1) > 0 || HasLocalItemOnCursor(player, material))
             return "";
         string source = ClassPathManual.BossMaterialGuidance(player, material);
         return string.IsNullOrEmpty(source) ? "" : "\n" + source;
@@ -497,7 +497,7 @@ public class SectLedger : ModItem
         int material = ModContent.ItemType<RouteMaterial>();
         string materialName = Lang.GetItemNameValue(material);
         string guidance = "\n";
-        if (player == null || (CarriedCount(player, material, 1) == 0 && !HasLocalRouteMaterialOnCursor(player, material)))
+        if (player == null || (CarriedCount(player, material, 1) == 0 && !HasLocalItemOnCursor(player, material)))
         {
             string specificSource = player == null ? "" : RouteMaterialSourceHint(player).TrimStart('\n');
             string source = specificSource.Length > 0 ? specificSource : Guidance("RouteMaterialSource").Format(materialName,
@@ -528,6 +528,8 @@ public class SectLedger : ModItem
         };
         if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
             return "";
+        if (HasLocalItemOnCursor(player, reward))
+            return "\n" + Guidance("RouteRewardFromCursor").Format(Main.mouseItem.Name);
 
         int rewardStation = ModContent.TileType<DaoSeveringAltarTile>();
         int rewardStationItem = ModContent.ItemType<DaoSeveringAltar>();

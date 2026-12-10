@@ -884,10 +884,20 @@ public partial class SummonAuditSystem
             check(!Available(), $"native {route} reward is unavailable one ingredient short even with the matching route");
             actor.inventory[slots[1]].stack++;
 
-            int craftedSlot = CraftProgressionAuditItem(check, actor, reward);
+            int craftedSlot = CraftProgressionAuditItem(check, actor, reward, output =>
+            {
+                var ledger = ModContent.GetInstance<SectLedger>();
+                string transfer = ledger.GetLocalization("Guidance.RouteRewardFromCursor").Format(output.Name);
+                check(output.type == reward && output.stack == 1
+                    && SectLedger.RouteRewardGuidance(route, actor) == "\n" + transfer
+                    && !transfer.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                    && Main.mouseItem == output,
+                    $"native {route} crafting switches its guide to transferring the actual accessory from the cursor");
+            });
             check(!actor.inventory.Take(58).Any(item => item.type == routeMaterial)
                 && actor.inventory[slots[0]].IsAir && actor.inventory[slots[1]].IsAir
-                && actor.inventory[craftedSlot].accessory && !Available(),
+                && actor.inventory[craftedSlot].accessory && !Available()
+                && SectLedger.RouteRewardGuidance(route, actor).Length == 0,
                 $"native {route} reward consumes exactly its route material, boss material and ingredient batch");
             Item restored = ItemIO.Load(ItemIO.Save(actor.inventory[craftedSlot]));
             check(restored.type == reward && restored.accessory && restored.stack == 1,
