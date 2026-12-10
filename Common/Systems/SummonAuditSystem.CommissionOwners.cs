@@ -46,8 +46,26 @@ public partial class SummonAuditSystem
                     }
                     check(rewards.All(r=>Main.item[r.whoAmI].active&&Main.item[r.whoAmI].type==r.type&&Main.item[r.whoAmI].stack==r.stack&&Main.item[r.whoAmI].prefix==r.prefix&&Main.item[r.whoAmI].playerIndexTheItemIsReservedFor==owner)&&Main.item.Take(Main.maxItems).Count(i=>i.active)==2,"official owner and observer replay preserve exactly two correctly reserved rewards");
                     foreach(var reward in rewards){Main.item[reward.whoAmI].position=receiver.position;Main.item[reward.whoAmI].velocity=Microsoft.Xna.Framework.Vector2.Zero;Main.item[reward.whoAmI].noGrabDelay=0;}
+                    if (peer == owner)
+                    {
+                        for (int index = 0; index < 58; index++) receiver.inventory[index] = new Item(ItemID.DirtBlock, 9999);
+                        grab.Invoke(receiver, new object[] { peer });
+                        check(rewards.All(reward => Main.item[reward.whoAmI].active
+                                && Main.item[reward.whoAmI].stack == reward.stack
+                                && Main.item[reward.whoAmI].playerIndexTheItemIsReservedFor == owner),
+                            "native full claimant inventory leaves both decoded commission stacks reserved and available");
+                        receiver.inventory[0].TurnToAir();
+                        receiver.inventory[1].TurnToAir();
+                    }
                     grab.Invoke(receiver,new object[]{peer});
-                    if(peer==owner)check(rewards.All(r=>receiver.inventory.Take(58).Where(i=>i.type==r.type).Sum(i=>i.stack)==r.stack)&&Main.item.Take(Main.maxItems).All(i=>!i.active),"native claimant GrabItems actually picks up both decoded reserved rewards");
+                    if(peer==owner)
+                    {
+                        check(rewards.All(r=>receiver.inventory.Take(58).Where(i=>i.type==r.type).Sum(i=>i.stack)==r.stack)&&Main.item.Take(Main.maxItems).All(i=>!i.active),
+                            "native claimant GrabItems picks up both decoded reserved rewards after freeing inventory space");
+                        grab.Invoke(receiver, new object[] { peer });
+                        check(rewards.All(r => receiver.inventory.Take(58).Where(i => i.type == r.type).Sum(i => i.stack) == r.stack),
+                            "native repeated pickup after collecting both reserved commission rewards cannot add another stack");
+                    }
                     else check(receiver.inventory.Take(58).All(i=>i.IsAir)&&Main.item.Take(Main.maxItems).Count(i=>i.active)==2,"native bystander GrabItems cannot take decoded rewards reserved for claimant");
                 }
             }
