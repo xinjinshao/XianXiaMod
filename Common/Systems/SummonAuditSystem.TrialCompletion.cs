@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Terraria;
@@ -52,8 +53,69 @@ public partial class SummonAuditSystem
                         Math.Clamp(trialPoint.Y + expectedRandom.NextFloat(-160f, -80f), 64f, Main.maxTilesY * 16f - 64f)))
                         .Distinct().OrderBy(point => point.X).ToArray();
                 }
-                try { state.tribulationTimer=interval+1;update.Invoke(state,null); }
-                finally { actor.Center = previousCenter; }
+                try
+                {
+                    if (state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon)
+                    {
+                        bool leftEdge = netMode == NetmodeID.SinglePlayer;
+                        actor.Center = new Microsoft.Xna.Framework.Vector2(leftEdge ? 8f : Main.maxTilesX * 16f - 8f, 8f);
+                        var tiles = new List<(int X, int Y, AuditTileSnapshot State)>();
+                        try
+                        {
+                            for (int distance = 1; distance <= 16; distance++)
+                            for (int row = 1; row <= 3; row++)
+                            {
+                                int column = leftEdge ? distance : Main.maxTilesX - 1 - distance;
+                                Tile tile = Main.tile[column, row];
+                                tiles.Add((column, row, AuditTileSnapshot.Capture(tile)));
+                                tile.ClearEverything();
+                                tile.TileType = TileID.Stone;
+                                tile.HasTile = row == 2;
+                            }
+                            foreach (bool lava in new[] { false, true })
+                            {
+                                if (lava)
+                                    foreach (var entry in tiles.Where(entry => entry.Y == 2))
+                                    {
+                                        Tile tile = Main.tile[entry.X, entry.Y];
+                                        tile.HasTile = false;
+                                        tile.LiquidType = LiquidID.Lava;
+                                        tile.LiquidAmount = 255;
+                                    }
+                                const int seed = 923;
+                                Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                                var expectedRandom = new Terraria.Utilities.UnifiedRandom(seed);
+                                for (int attempt = 0; attempt < 12; attempt++)
+                                {
+                                    expectedRandom.NextFloat(-200f, 200f);
+                                    expectedRandom.NextFloat(-200f, -120f);
+                                }
+                                state.tribulationTimer = interval + 1;
+                                update.Invoke(state, null);
+                                check(!freeNpcs.Any(i => Main.npc[i].active) && Main.rand.Next() == expectedRandom.Next(),
+                                    $"native {(lava ? "lava" : "solid")} top-edge row blocks all twelve heart demon spawn attempts");
+                            }
+                            foreach (var tile in tiles) Main.tile[tile.X, tile.Y].ClearEverything();
+                            state.tribulationTimer = interval + 1;
+                            update.Invoke(state, null);
+                            var demons = freeNpcs.Select(i => Main.npc[i]).Where(npc => npc.active).ToArray();
+                            check(demons.Length == 1 && demons[0].GetGlobalNPC<HeartDemonStats>().IsHeartDemon
+                                && demons[0].Hitbox.Left >= 16 && demons[0].Hitbox.Right <= Main.maxTilesX * 16 - 16
+                                && demons[0].Hitbox.Top == 16 && !Collision.SolidCollision(demons[0].position, demons[0].width, demons[0].height, true),
+                                "native heart demon uses a clear full-body spawn at the world edge and binds to its trial");
+                        }
+                        finally
+                        {
+                            foreach (var tile in tiles) tile.State.Restore(Main.tile[tile.X, tile.Y]);
+                        }
+                    }
+                    else { state.tribulationTimer = interval + 1; update.Invoke(state, null); }
+                }
+                finally
+                {
+                    if (state.tribulationKind != XianXiaPlayer.TribulationKind.HeartDemon)
+                        actor.Center = previousCenter;
+                }
                 check(state.tribulationTimer==interval&&state.TribulationSession==session&&(freeShots.Any(i=>Main.projectile[i].active)||freeNpcs.Any(i=>Main.npc[i].active)),"native positive trial interval still creates real hazards before terminal tick");
                 var fields = freeShots.Select(i => Main.projectile[i]).Where(shot => shot.active && shot.ModProjectile is BossArrayFieldProjectile).ToArray();
                 if (state.tribulationKind == XianXiaPlayer.TribulationKind.HeavenTablet)

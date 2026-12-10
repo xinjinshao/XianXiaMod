@@ -580,17 +580,27 @@ public class XianXiaPlayer : ModPlayer
 
     private void SpawnHeartDemonEnemy()
     {
-        if (Main.netMode == Terraria.ID.NetmodeID.MultiplayerClient)
-            return;
-
-        float offsetX = Main.rand.NextFloat(-200f, 200f);
-        float offsetY = Main.rand.NextFloat(-200f, -120f);
+        if (Main.netMode == NetmodeID.MultiplayerClient || !float.IsFinite(Player.Center.LengthSquared())) return;
         int npcType = tribulationStage >= 5
             ? ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.StarEclipsedCultivator>()
             : ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.TribulationCloudling>();
-        NPC.NewNPC(Player.GetSource_FromThis(global::XianXia.Common.Systems.HeartDemonStats.SpawnContext), (int)(Player.Center.X + offsetX), (int)(Player.Center.Y + offsetY),
-            npcType);
-        // HeartDemonStats applies and synchronizes the reduction during native OnSpawn.
+        if (!ContentSamples.NpcsByNetId.TryGetValue(npcType, out NPC sample)) return;
+        int halfWidth = sample.width / 2;
+        int left = halfWidth + 16, top = sample.height + 16;
+        int right = Main.maxTilesX * 16 - (sample.width - halfWidth) - 16;
+        int bottom = Main.maxTilesY * 16 - 16;
+        if (right < left || bottom < top) return;
+        for (int attempt = 0; attempt < 12; attempt++)
+        {
+            int x = (int)Math.Clamp(Player.Center.X + Main.rand.NextFloat(-200f, 200f), left, right);
+            int y = (int)Math.Clamp(Player.Center.Y + Main.rand.NextFloat(-200f, -120f), top, bottom);
+            Vector2 topLeft = new(x - halfWidth, y - sample.height);
+            if (Collision.SolidCollision(topLeft, sample.width, sample.height, acceptTopSurfaces: true)
+                || Collision.LavaCollision(topLeft, sample.width, sample.height)) continue;
+            // NewNPC takes center X and bottom Y. OnSpawn binds the heart demon to the trial.
+            NPC.NewNPC(Player.GetSource_FromThis(HeartDemonStats.SpawnContext), x, y, npcType);
+            return;
+        }
     }
 
     private void SpawnHeavenTabletSeal()
