@@ -10,6 +10,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Items;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Players;
 
@@ -601,9 +602,10 @@ public class XianXiaPlayer : ModPlayer
         {
             float angle = MathHelper.PiOver2 * i;
             Vector2 pos = Player.Center + new Vector2((float)Math.Cos(angle), (float)Math.Sin(angle)) * 160f;
+            if (!BossArrayFieldProjectile.TryFitCenter(pos, out Vector2 fitted) || fitted != pos) continue;
             int dmg = 22 + tribulationIntensity * 8;
             Projectile.NewProjectile(Player.GetSource_FromThis(), pos, Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(),
+                ModContent.ProjectileType<BossArrayFieldProjectile>(),
                 dmg, 1f, Player.whoAmI);
         }
         if (tribulationIntensity >= 5
@@ -620,11 +622,13 @@ public class XianXiaPlayer : ModPlayer
         if (Main.netMode == Terraria.ID.NetmodeID.MultiplayerClient)
             return;
 
+        var placed = new HashSet<Vector2>();
         for (int i = 0; i < 3; i++)
         {
             Vector2 pos = Player.Center + new Vector2(Main.rand.NextFloat(-200f, 200f), Main.rand.NextFloat(-160f, -80f));
-            Projectile.NewProjectile(Player.GetSource_FromThis(), pos, Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(),
+            if (!BossArrayFieldProjectile.TryFitCenter(pos, out Vector2 fitted) || !placed.Add(fitted)) continue;
+            Projectile.NewProjectile(Player.GetSource_FromThis(), fitted, Vector2.Zero,
+                ModContent.ProjectileType<BossArrayFieldProjectile>(),
                 28 + tribulationIntensity * 6, 1f, Player.whoAmI);
         }
     }

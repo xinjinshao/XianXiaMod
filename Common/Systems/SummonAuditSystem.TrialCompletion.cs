@@ -38,10 +38,38 @@ public partial class SummonAuditSystem
                     _=>Math.Max(38,110-intensity*8)};
                 var previousCenter = actor.Center;
                 bool topWarning = state.tribulationKind is XianXiaPlayer.TribulationKind.Minor or XianXiaPlayer.TribulationKind.HeavenTablet;
+                bool daoFields = state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering;
                 if (topWarning) actor.Center = new Microsoft.Xna.Framework.Vector2(previousCenter.X, 32f);
+                Microsoft.Xna.Framework.Vector2[] expectedDao = null;
+                if (daoFields)
+                {
+                    actor.Center = new Microsoft.Xna.Framework.Vector2(netMode == NetmodeID.SinglePlayer ? 8f : Main.maxTilesX * 16f - 8f, 32f);
+                    Main.rand = new Terraria.Utilities.UnifiedRandom(323);
+                    var expectedRandom = new Terraria.Utilities.UnifiedRandom(323);
+                    var trialPoint = actor.Center;
+                    expectedDao = Enumerable.Range(0, 3).Select(_ => new Microsoft.Xna.Framework.Vector2(
+                        Math.Clamp(trialPoint.X + expectedRandom.NextFloat(-200f, 200f), 64f, Main.maxTilesX * 16f - 64f),
+                        Math.Clamp(trialPoint.Y + expectedRandom.NextFloat(-160f, -80f), 64f, Main.maxTilesY * 16f - 64f)))
+                        .Distinct().OrderBy(point => point.X).ToArray();
+                }
                 try { state.tribulationTimer=interval+1;update.Invoke(state,null); }
                 finally { actor.Center = previousCenter; }
                 check(state.tribulationTimer==interval&&state.TribulationSession==session&&(freeShots.Any(i=>Main.projectile[i].active)||freeNpcs.Any(i=>Main.npc[i].active)),"native positive trial interval still creates real hazards before terminal tick");
+                var fields = freeShots.Select(i => Main.projectile[i]).Where(shot => shot.active && shot.ModProjectile is BossArrayFieldProjectile).ToArray();
+                if (state.tribulationKind == XianXiaPlayer.TribulationKind.HeavenTablet)
+                    check(fields.Length == 1 && fields[0].Center == new Microsoft.Xna.Framework.Vector2(previousCenter.X, 192f),
+                        "native top-edge tablet seal retains the inward field without shifting the other three offsets");
+                if (daoFields)
+                    check(fields.Select(field => field.Center).OrderBy(point => point.X).SequenceEqual(expectedDao),
+                        "native edge dao fields fit their original rolls and do not stack identical clamped positions");
+                foreach (Projectile field in fields)
+                {
+                    field.Update(field.whoAmI);
+                    check(field.active && field.timeLeft == BossArrayFieldProjectile.Lifetime - 1 && field.ModProjectile.CanDamage() == false
+                        && field.Hitbox.Left >= 16 && field.Hitbox.Right <= Main.maxTilesX * 16
+                        && field.Hitbox.Top >= 16 && field.Hitbox.Bottom <= Main.maxTilesY * 16,
+                        "native personal field survives its first harmless warning update inside the world");
+                }
                 var warningSlots = freeShots.Where(i => Main.projectile[i].active && Main.projectile[i].ModProjectile is TribulationWarningLineProjectile).ToArray();
                 if (topWarning)
                     check(warningSlots.Length == 1 && Main.projectile[warningSlots[0]].Center.Y == 24f,
