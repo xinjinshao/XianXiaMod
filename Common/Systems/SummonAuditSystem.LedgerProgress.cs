@@ -1520,7 +1520,7 @@ public partial class SummonAuditSystem
 
     private static void AuditBreakthroughBagGuidance(Action<bool, string> check, SectLedger ledger)
     {
-        var actor = new Player { whoAmI = 0, active = true };
+        var actor = new Player { whoAmI = 0, active = true, Center = new Vector2(Main.maxTilesX * 8, 480) };
         Main.player[0] = actor;
         Main.mouseItem = new Item();
         var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -1551,11 +1551,51 @@ public partial class SummonAuditSystem
             check(stored.Contains(open) && !stored.Contains(move) && Main.mouseItem.IsAir
                 && actor.inventory[1].type == bag && actor.inventory[1].stack == 1 && state.CaptureSnapshot() == before,
                 "native putting the boss bag in inventory changes the guide to opening it");
-            actor.inventory[2] = new Item(material);
-            check(!SectLedger.GetPreparation(actor).Contains(open) && actor.inventory[1].stack == 1,
-                "native acquiring the breakthrough material hides the bag hint without opening it");
-            actor.inventory[1].TurnToAir();
-            actor.inventory[2].TurnToAir();
+            OpenGuidedBreakthroughBag(check, actor, material);
+            int spareSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(spareSlot >= 0 && actor.inventory.Take(58).Any(item => item.type == material && item.stack > 0),
+                "native bag reward remains in its actual inventory slot before adding a spare bag");
+            actor.inventory[spareSlot] = new Item(bag);
+            string acquired = SectLedger.GetPreparation(actor);
+            string use = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(materialName);
+            check(acquired.Contains(use) && !acquired.Contains(open) && !acquired.Contains(move)
+                && actor.inventory[spareSlot].stack == 1 && state.CaptureSnapshot() == before,
+                "native receiving the actual drop switches to breakthrough item guidance and leaves a spare bag untouched");
+            foreach (Item entry in actor.inventory) entry.TurnToAir();
+        }
+    }
+
+    private static void OpenGuidedBreakthroughBag(Action<bool, string> check, Player actor, int material)
+    {
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        bool right = Main.mouseRight, release = Main.mouseRightRelease;
+        int split = Main.stackSplit, focus = Main.focusRecipe;
+        var random = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(316);
+            Main.mouseRight = Main.mouseRightRelease = true;
+            Main.stackSplit = 0;
+            Terraria.UI.ItemSlot.RightClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 1);
+            Item[] drops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
+            Item[] rewards = drops.Where(item => item.type == material).ToArray();
+            check(actor.inventory[1].IsAir && rewards.Sum(item => item.stack) > 0,
+                "native opening the bag named by the guide consumes it and drops the required breakthrough material");
+            Terraria.UI.ItemSlot.RightClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 1);
+            check(actor.inventory[1].IsAir && drops.SequenceEqual(Main.item.Where(item => item.active && !existing.Contains(item))),
+                "native repeated right click cannot produce a second set of rewards");
+            foreach (Item reward in rewards)
+                check(actor.GetItem(actor.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native inventory pickup accepts the actual breakthrough material from the bag");
+        }
+        finally
+        {
+            foreach (Item item in Main.item.Where(item => item.active && !existing.Contains(item))) item.TurnToAir();
+            Main.mouseRight = right;
+            Main.mouseRightRelease = release;
+            Main.stackSplit = split;
+            Main.focusRecipe = focus;
+            Main.rand = random;
         }
     }
 
