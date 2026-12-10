@@ -1405,7 +1405,7 @@ public partial class SummonAuditSystem
                     "native an occupied cursor does not mask a one-stone shortfall for the pill");
                 var lastStone = new Item(ModContent.ItemType<LowGradeSpiritStone>());
                 Main.mouseItem = lastStone;
-                string moveStone = ledger.GetLocalization("Guidance.PillIngredientFromCursor").Format(lastStone.Name, Lang.GetItemNameValue(pill));
+                string moveStone = ledger.GetLocalization("Guidance.RecipeIngredientFromCursor").Format(lastStone.Name, Lang.GetItemNameValue(pill));
                 check(SectLedger.GetPreparation(actor).Contains(moveStone) && Main.mouseItem == lastStone
                     && actor.inventory[11].stack == stoneCost - 1 && !moveStone.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
                     "native the missing stone on the cursor gets a specific inventory transfer hint");

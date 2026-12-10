@@ -277,7 +277,7 @@ public class SectLedger : ModItem
             else if (!Main.mouseItem.IsAir && candidates.Any(recipe => recipe.requiredItem.All(ingredient =>
                 CarriedCount(player, ingredient.type, ingredient.stack)
                     + (Main.mouseItem.type == ingredient.type ? Main.mouseItem.stack : 0) >= ingredient.stack)))
-                cursorIngredient = "\n" + Guidance("PillIngredientFromCursor").Format(Main.mouseItem.Name, name);
+                cursorIngredient = "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, name);
         }
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
@@ -544,8 +544,10 @@ public class SectLedger : ModItem
         string progress = string.Join(", ", requirements.Select(group =>
             MaterialProgress(player, group.Type, group.Count)));
         string rewardName = Lang.GetItemNameValue(reward);
+        string materials = recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress);
         string readiness = "";
-        if (rewardRecipe.requiredTile.Count == 1 && requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count))
+        bool funded = requirements.All(group => CarriedCount(player, group.Type, group.Count) == group.Count);
+        if (rewardRecipe.requiredTile.Count == 1 && funded)
         {
             bool nearby = player.adjTile[rewardStation];
             readiness = !nearby && CarriedCount(player, rewardStationItem, 1) > 0
@@ -554,6 +556,10 @@ public class SectLedger : ModItem
             if (!nearby && CarriedCount(player, rewardStationItem, 1) == 0)
                 readiness += RouteAltarRecipeGuidance(player, rewardStationItem, rewardStationName);
         }
+        else if (!funded && requirements.Any(group => HasLocalItemOnCursor(player, group.Type))
+            && requirements.All(group => CarriedCount(player, group.Type, group.Count)
+                + (Main.mouseItem.type == group.Type ? Main.mouseItem.stack : 0) >= group.Count))
+            return materials + "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, rewardName);
         var bossSources = ModContent.GetInstance<BossRewardSources>();
         var enemySources = ModContent.GetInstance<MaterialDropSources>();
         string sources = "";
@@ -573,7 +579,7 @@ public class SectLedger : ModItem
                 .Concat(enemySources.ForItem(type).Select(enemySources.Description)).Distinct())
                 sources += "\n" + Guidance("RouteRewardMaterialSource").Format(name, source);
         }
-        return recipeText + "\n" + Guidance("SummonMaterials").Format(rewardName, progress) + readiness + sources;
+        return materials + readiness + sources;
     }
 
     private static string RouteAltarRecipeGuidance(Player player, int altar, string altarName)

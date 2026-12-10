@@ -882,11 +882,28 @@ public partial class SummonAuditSystem
             world.LoadWorldData(chosenWorld);
             actor.inventory[slots[1]].stack--;
             check(!Available(), $"native {route} reward is unavailable one ingredient short even with the matching route");
-            actor.inventory[slots[1]].stack++;
+            var lastIngredient = new Item(ingredient);
+            Main.mouseItem = lastIngredient;
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string moveIngredient = ledger.GetLocalization("Guidance.RecipeIngredientFromCursor")
+                .Format(lastIngredient.Name, Lang.GetItemNameValue(reward));
+            string cursorGuide = SectLedger.RouteRewardGuidance(route, actor);
+            check(cursorGuide.Contains(moveIngredient) && !moveIngredient.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && Main.mouseItem == lastIngredient && actor.inventory[slots[1]].stack == count - 1,
+                $"native {route} guide gives a transfer hint for the ingredient that completes its recipe");
+            Item otherIngredient = actor.inventory[slots[0]];
+            actor.inventory[slots[0]] = new Item();
+            check(!SectLedger.RouteRewardGuidance(route, actor).Contains(moveIngredient),
+                $"native {route} guide only reports complete preparation when all other recipe ingredients are present");
+            actor.inventory[slots[0]] = otherIngredient;
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, slots[1]);
+            check(Main.mouseItem.IsAir && actor.inventory[slots[1]].stack == count && Available()
+                && !SectLedger.RouteRewardGuidance(route, actor).Contains(moveIngredient),
+                $"native {route} real inventory transfer makes its reward craftable");
 
             int craftedSlot = CraftProgressionAuditItem(check, actor, reward, output =>
             {
-                var ledger = ModContent.GetInstance<SectLedger>();
                 string transfer = ledger.GetLocalization("Guidance.RouteRewardFromCursor").Format(output.Name);
                 check(output.type == reward && output.stack == 1
                     && SectLedger.RouteRewardGuidance(route, actor) == "\n" + transfer
