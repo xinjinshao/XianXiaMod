@@ -2,10 +2,12 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -20,17 +22,19 @@ public partial class SummonAuditSystem
         bool[] broadcast=NetMessage.buffer.Take(2).Select(b=>b.broadcast).ToArray();
         long[] identities=(long[])NpcEncounterIdentitySystem.ClientLastSeen.Clone(),epochs=(long[])TribulationEpochSystem.ClientLastSeen.Clone();
         var outputs=new[] {new AuditOutputSocket(true),new AuditOutputSocket(true)};
-        void Decode(byte[] packet) {
+        Projectile[] savedProjectiles = Main.projectile;
+        void Decode(byte[] packet, int expectedKind = MessageID.SyncNPC) {
             byte[] payload=packet[2..];
             using var reader=new BinaryReader(new MemoryStream(payload));
             var buffer=new MessageBuffer {whoAmI=256,readBuffer=payload,reader=reader};
             buffer.GetData(0,payload.Length,out int kind);
-            check(kind==MessageID.SyncNPC,"official heart removal decoder accepts actual vanilla NPC packet");
+            check(kind == expectedKind, "official heart receiver decodes the actual native synchronization packet");
         }
         try {
             for(int i=0;i<Netplay.Clients.Length;i++)Netplay.Clients[i]=new RemoteClient {Id=i,Socket=i<2?outputs[i]:new AuditOutputSocket(),State=i<2?10:0,IsActive=i<2};
             for(int i=0;i<2;i++)NetMessage.buffer[i].broadcast=true;
             foreach(int stage in new[] {3,5})foreach(int invalid in Enumerable.Range(0,3)) {
+                Main.projectile = savedProjectiles.Select(_ => new Projectile()).ToArray();
                 Main.netMode=NetmodeID.Server;Main.myPlayer=Main.maxPlayers;Main.rand=new Terraria.Utilities.UnifiedRandom(322);
                 var actor=new Player {whoAmI=0,active=true,statLife=100};actor.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,400);Main.player[0]=actor;
                 var state=actor.GetModPlayer<XianXiaPlayer>();state.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;state.tribulationTimer=120;state.tribulationStage=stage;
@@ -53,6 +57,14 @@ public partial class SummonAuditSystem
                 for(int peer=0;peer<2;peer++)NetMessage.SendData(MessageID.SyncNPC,peer,-1,null,slot);
                 byte[][] live=outputs.Select(o=>o.Sent.Single(p=>p.Length>2&&p[2]==MessageID.SyncNPC)).ToArray();
                 check(live[0].SequenceEqual(live[1]),"native active heart NPC sends identical addressed spawn metadata to owner and observer sockets");
+                int projectileType = stage == 3 ? ModContent.ProjectileType<TribulationLightningProjectile>()
+                    : ModContent.ProjectileType<BossSpiritBoltProjectile>();
+                int shot = Projectile.NewProjectile(authority.GetSource_FromAI(), authority.Center, Vector2.Zero,
+                    projectileType, 20, 0f, Main.maxPlayers);
+                for (int peer = 0; peer < 2; peer++)
+                    NetMessage.SendData(MessageID.SyncProjectile, peer, number: shot);
+                byte[][] ranged = outputs.Select(output => output.Sent.Last(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
+                Main.projectile[shot].active = false;
                 foreach(var output in outputs)output.Sent.Clear();
                 if(invalid==0)state.tribulationTimer=0;
                 else if(invalid==1)actor.dead=true;
@@ -67,11 +79,19 @@ public partial class SummonAuditSystem
                     Array.Clear(NpcEncounterIdentitySystem.ClientLastSeen);Array.Clear(TribulationEpochSystem.ClientLastSeen);
                     var receiver=new Player {whoAmI=0,active=true,statLife=100};receiver.Center=actor.Center;Main.player[0]=receiver;
                     var replica=receiver.GetModPlayer<XianXiaPlayer>();replica.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;replica.tribulationTimer=120;
-                    Main.npc[slot]=new NPC {whoAmI=slot};Decode(live[peer]);NPC npc=Main.npc[slot];int cooldown=0;
+                    Main.npc[slot] = new NPC { whoAmI = slot };
+                    Decode(ranged[peer], MessageID.SyncProjectile);
+                    Projectile rangedReplica = Main.projectile.Single(p => p.active && p.type == projectileType);
+                    check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its NPC source");
+                    Decode(live[peer]);NPC npc=Main.npc[slot];int cooldown=0;
+                    check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile waits harmlessly for its trial epoch");
                     check(npc.active&&!NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&!NPCLoader.PreAI(npc)&&npc.active,"official live heart receiver waits harmlessly for matching trial epoch without despawning");
                     if (peer == 0)
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
                     check(replica.TryReceiveTribulationEpoch(0,session)&&NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&NPCLoader.PreAI(npc),"official heart receiver resumes valid damage after matching epoch arrives");
+                    receiver.Center = rangedReplica.Center;
+                    check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
+                        && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
                     if (peer == 0)
                     {
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient);
@@ -81,15 +101,19 @@ public partial class SummonAuditSystem
                         check(!replica.TryReceiveTribulationEpoch(0, session) && replica.TribulationSession == session + 1,
                             "replaying the old heart and trial epoch cannot restore the previous trial session");
                         NPC remnant = Main.npc[slot];
+                        check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile rejects a newer trial before removal arrives");
                         check(remnant.active && !NPCLoader.CanHitPlayer(remnant, receiver, ref cooldown),
                             "decoded stale heart stays harmless even before authoritative removal");
                         AuditHeartDemonContactHealthLoss(check, remnant, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
                     }
                     Decode(cancelled[peer]);Decode(cancelled[peer]);
+                    check(rangedReplica.ModProjectile.CanDamage() == false, "decoded heart projectile cannot damage after its NPC is removed");
+                    rangedReplica.active = false;
                     check(!Main.npc[slot].active&&replica.tribulationTimer==120,"official owner and observer decode removal idempotently even before local trial timer ends");
                 }
             }
         } finally {
+            Main.projectile = savedProjectiles;
             Main.npc[slot]=original;Main.player[0]=previous;Main.player[1]=previousObserver;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;
             clients.CopyTo(Netplay.Clients,0);Netplay.Connection=connection;
             for(int i=0;i<2;i++)NetMessage.buffer[i].broadcast=broadcast[i];
