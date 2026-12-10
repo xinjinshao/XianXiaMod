@@ -130,7 +130,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditHostileProjectileHealthLoss(Action<bool, string> check, Projectile projectile,
-        Player victim, Vector2 hitPoint, int launchDamage, string attack)
+        Player victim, Vector2 hitPoint, int launchDamage, string attack, Vector2? missPoint = null)
     {
         var previousWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand);
         var previousPlayer = (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
@@ -164,6 +164,14 @@ public partial class SummonAuditSystem
                 victim.immune = false;
                 victim.immuneTime = 0;
                 Array.Clear(victim.hurtCooldowns);
+                if (missPoint is Vector2 dodgePoint)
+                {
+                    victim.Center = dodgePoint;
+                    projectile.Damage();
+                    check(victim.statLife == victim.statLifeMax2,
+                        $"native {attack} misses a player adjacent to the hitbox in difficulty {difficulty}");
+                    victim.Center = hitPoint;
+                }
                 projectile.Damage();
                 losses[difficulty] = victim.statLifeMax2 - victim.statLife;
             }
@@ -231,7 +239,9 @@ public partial class SummonAuditSystem
             }
             check(lightning.active && lightning.Hitbox.Intersects(hitbox) && flightTicks > 0,
                 $"native jiao strike reaches the warned hitbox after {flightTicks} flight ticks");
-            AuditHostileProjectileHealthLoss(check, lightning, victim, strikePoint, 19, "jiao lightning");
+            // Place the player's left edge at the strike's exclusive right edge.
+            Vector2 dodgePoint = new(lightning.Hitbox.Right + victim.width / 2f, strikePoint.Y);
+            AuditHostileProjectileHealthLoss(check, lightning, victim, strikePoint, 19, "jiao lightning", dodgePoint);
         }
         finally
         {
