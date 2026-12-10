@@ -45,6 +45,9 @@ if ($BossChecklistPackagePath) {
     $enabled = '["BossChecklist","XianXia"]'
 }
 $enabled | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
+# Select English for the log milestones. tModLoader treats version 0.0 as a first launch.
+@{ Language = "en-US"; LastLaunchedTModLoaderVersion = "1.0" } | ConvertTo-Json |
+    Set-Content -LiteralPath (Join-Path $runRoot "config.json") -Encoding UTF8
 $stdout = Join-Path $runRoot "client.log"
 $stderr = Join-Path $runRoot "client.err.log"
 Write-Output "Isolated client logs: $stdout; $stderr"
@@ -73,7 +76,7 @@ try {
                 throw "Boss Checklist did not register all twelve XianXia bosses. See isolated logs in $runRoot"
             }
         }
-        if ($Baseline -and $log -match "Adding Content: (?!tModLoader(?:\s|$))") {
+        if ($Baseline -and $log -match "Adding Content: (?!(?:tModLoader|ModLoader \(tModLoader\))(?:\s|$))") {
             throw "The baseline unexpectedly loaded a mod. See isolated logs in $runRoot"
         }
     } while (!$failed -and !$loaded -and !$client.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)

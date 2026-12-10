@@ -19,6 +19,10 @@ function Start-Process {
     param($FilePath, $ArgumentList, $WorkingDirectory, $WindowStyle, [switch]$PassThru, $RedirectStandardOutput, $RedirectStandardError)
     $fixture.Launches++
     $run = Split-Path $RedirectStandardOutput
+    $config = Get-Content -Raw -LiteralPath (Join-Path $run "config.json") | ConvertFrom-Json
+    if ($config.Language -ne "en-US" -or [version]$config.LastLaunchedTModLoaderVersion -le [version]"0.0") {
+        throw "The isolated client must start with its language and first-run welcome preconfigured"
+    }
     if ($ArgumentList[3] -ne ('"' + $run + '"') -or $ArgumentList[5] -ne ('"' + (Join-Path $run Mods) + '"')) {
         throw "Launch arguments must preserve spaces in both isolated paths"
     }
@@ -39,7 +43,7 @@ function Start-Process {
     }
     $messages = @("Adding Content: XianXia", "Finalizing Content: XianXia", "Adding Recipes", "Mod Load Completed")
     if ($fixture.Launches -eq 3) { $messages = $messages[0..2] }
-    if ($fixture.Launches -eq 5) { $messages = @("Adding Content: tModLoader v2026.10.3.1") + $messages[2..3] }
+    if ($fixture.Launches -eq 5) { $messages = @("Adding Content: ModLoader (tModLoader) v2026.10.3.1") + $messages[2..3] }
     if ($fixture.Launches -eq 6) { $messages[0] = "Adding Content: Unexpected Workshop Mod" }
     if ($fixture.Launches -ge 7) {
         $messages += "Adding Content: Boss Checklist v2.2.4"
