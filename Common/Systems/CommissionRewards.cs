@@ -30,7 +30,17 @@ public static class CommissionRewards
     }
     public static void Spawn(Player player, NPC npc, int type, int stack)
     {
-        if (Main.netMode != NetmodeID.Server) { player.QuickSpawnItem(npc.GetSource_FromThis(), type, stack); return; }
+        if (Main.netMode != NetmodeID.Server)
+        {
+            if (Main.netMode == NetmodeID.SinglePlayer && player.whoAmI == Main.myPlayer)
+            {
+                Item overflow = player.GetItem(player.whoAmI, new Item(type, stack), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                if (overflow.IsAir) return;
+                stack = overflow.stack;
+            }
+            player.QuickSpawnItem(npc.GetSource_FromThis(), type, stack);
+            return;
+        }
         // Set ownership before any broadcast; do not expose an initially unreserved reward.
         int slot = Item.NewItem(npc.GetSource_FromThis(), player.getRect(), type, stack, noBroadcast: true);
         if (slot < 0 || slot >= Main.maxItems || !Main.item[slot].active) return;

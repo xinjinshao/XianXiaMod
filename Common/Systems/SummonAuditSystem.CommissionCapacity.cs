@@ -174,8 +174,16 @@ public partial class SummonAuditSystem
                         && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(q.Id),
                         $"native {q.Npc} previews the initial rewards in both locked and ready dialogue without claiming");
                 }
+                if (netMode == NetmodeID.SinglePlayer) Main.myPlayer = actor.whoAmI;
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
+                if (capacity == 2 && netMode == NetmodeID.SinglePlayer)
+                {
+                    var delivered = (First: actor.inventory.Take(58).Where(item => item.type == first).Sum(item => item.stack),
+                        Second: actor.inventory.Take(58).Where(item => item.type == second).Sum(item => item.stack));
+                    check(delivered == (fullInventory ? (0, 0) : (q.Stack1, q.Stack2)),
+                        $"native single-player commission stores both rewards in available inventory and drops only overflow: {q.Id}/{fullInventory}");
+                }
                 if (capacity == 2 && netMode == NetmodeID.Server && !fullInventory)
                 {
                     bool chinese = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese);
