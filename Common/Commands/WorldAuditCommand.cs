@@ -244,15 +244,24 @@ public class WorldAuditCommand : ModCommand
         var bridgeReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.StarAbyssBridgeSystem>().Bridges) {
             int crystals = 0; bool geometry = true, clear = true, dry = true;
+            int chestOffsetX = StarAbyssBridgeSystem.SupplyChestOffset, chestOffsetY = StarAbyssBridgeSystem.LowerLandingRow - 2;
+            int chestIndex = Chest.FindChest(area.X + chestOffsetX, area.Y + chestOffsetY);
+            Item[] supplies = chestIndex < 0 ? System.Array.Empty<Item>() : Main.chest[chestIndex].item;
             for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) {
                 Tile tile = Main.tile[area.X + x,area.Y + y]; dry &= tile.LiquidAmount == 0;
                 bool crystal = tile.HasTile && tile.TileType == ModContent.TileType<StarAbyssCrystalTile>();
                 if (crystal) crystals++;
                 if (global::XianXia.Common.Systems.StarAbyssBridgeSystem.IsCrystal(x,y)) geometry &= crystal && tile.Slope == 0 && !tile.IsHalfBlock;
-                else clear &= !tile.HasTile || (x >= 21 && x < 23 && y >= 13 && y < 15 && tile.TileType == ModContent.TileType<RiftMembraneTile>());
+                else clear &= !tile.HasTile || (x >= 21 && x < 23 && y >= 13 && y < 15 && tile.TileType == ModContent.TileType<RiftMembraneTile>())
+                    || (chestIndex >= 0 && x >= chestOffsetX && x < chestOffsetX + 2 && y >= chestOffsetY
+                        && y < chestOffsetY + 2 && tile.TileType == TileID.Containers);
             }
             bool biomeActive = IsBiomeActiveAt<StarAbyssRiftBiome>(new Point(area.Center.X, area.Y + 12));
             bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+                SupplyChestPresent = chestIndex >= 0,
+                Rope = supplies.Where(item => item?.type == ItemID.Rope).Sum(item => item.stack),
+                Glowsticks = supplies.Where(item => item?.type == ItemID.Glowstick).Sum(item => item.stack),
+                RecallPotions = supplies.Where(item => item?.type == ItemID.RecallPotion).Sum(item => item.stack),
                 MembraneIntact = global::XianXia.Common.Systems.StarAbyssBridgeSystem.MembraneIntact(area) });
         }
         var terraceReports = new List<object>();

@@ -13,6 +13,7 @@ namespace XianXia.Common.Systems;
 public class StarAbyssBridgeSystem : ModSystem
 {
     internal const int Width = 45, Height = 27, BridgeRow = 15, MembraneOffset = 21;
+    internal const int LowerLandingRow = 25, SupplyChestOffset = 15;
     internal readonly List<Rectangle> Bridges = new();
     public override void ClearWorld() => Bridges.Clear();
     public override void SaveWorldData(TagCompound tag) => tag["starAbyssBridges"] = Bridges.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
@@ -38,7 +39,12 @@ public class StarAbyssBridgeSystem : ModSystem
             for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
                 for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
                     var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area,GenVars.structures,out string reason)) { Bridges.Add(area); built = true; }
+                    if (TryBuild(area,GenVars.structures,out string reason))
+                    {
+                        Bridges.Add(area);
+                        TryPlaceSupplyChest(area);
+                        built = true;
+                    }
                     else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
                 }
         }
@@ -49,9 +55,27 @@ public class StarAbyssBridgeSystem : ModSystem
     {
         bool upperDoor = y >= 11 && y < 15, lowerDoor = y >= 20 && y < 25;
         bool gap = (x >= 8 && x <= 10) || (x >= 34 && x <= 36);
-        return y >= 25 || (y < 2 && (x < 9 || x >= 36))
+        return y >= LowerLandingRow || (y < 2 && (x < 9 || x >= 36))
             || ((y == 15 || y == 16) && !gap)
             || ((x < 2 || x >= Width - 2) && !upperDoor && !lowerDoor);
+    }
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12)
+            return -1;
+
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Top + LowerLandingRow,
+            ModContent.TileType<StarAbyssCrystalTile>());
+        if (index < 0)
+            return -1;
+
+        Item[] supplies = Main.chest[index].item;
+        supplies[0] = new Item(ItemID.Rope, 40);
+        supplies[1] = new Item(ItemID.Glowstick, 20);
+        supplies[2] = new Item(ItemID.RecallPotion, 1);
+        return index;
     }
     internal static bool TryBuild(Rectangle area,StructureMap structures) => TryBuild(area,structures,out _);
     private static bool TryBuild(Rectangle area,StructureMap structures,out string reason)

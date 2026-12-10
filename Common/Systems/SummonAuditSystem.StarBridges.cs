@@ -15,6 +15,7 @@ public partial class SummonAuditSystem
     private static void AuditStarBridges(Action<bool,string> check)
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,45,27);
+        var previousChests = (Chest[])Main.chest.Clone();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
@@ -80,8 +81,32 @@ public partial class SummonAuditSystem
                 "native bridge places actual two-by-two rift membrane with complete frames");
             Tile frame = Main.tile[stoneX,floor - 2]; short before = frame.TileFrameX; frame.TileFrameX = 16;
             try { check(!StarAbyssBridgeSystem.MembraneIntact(area),"native membrane audit rejects wrong frames without relying on counts"); } finally { frame.TileFrameX = before; }
+            int landing = area.Top + StarAbyssBridgeSystem.LowerLandingRow;
+            int chestX = area.Left + StarAbyssBridgeSystem.SupplyChestOffset, chestY = landing - 2;
+            Tile chestCell = Main.tile[chestX, chestY];
+            chestCell.HasTile = true;
+            chestCell.TileType = TileID.Stone;
+            check(StarAbyssBridgeSystem.TryPlaceSupplyChest(area) < 0 && chestCell.HasTile && chestCell.TileType == TileID.Stone,
+                "native star bridge supplies preserve an occupied chest position");
+            chestCell.ClearEverything();
+            int chestIndex = StarAbyssBridgeSystem.TryPlaceSupplyChest(area);
+            check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex && StarAbyssBridgeSystem.MembraneIntact(area),
+                "native star bridge places a supply chest on the lower landing without disturbing the membrane");
+            check(WorldGenerationAccess.HasPathClearance(new Rectangle(area.Left + 1, landing - 5, area.Width - 2, 6)),
+                "native player-sized collision sweep crosses the entire lower landing with the chest in place");
+            Item[] supplies = Main.chest[chestIndex].item;
+            check(supplies[0].type == ItemID.Rope && supplies[0].stack == 40
+                && supplies[1].type == ItemID.Glowstick && supplies[1].stack == 20
+                && supplies[2].type == ItemID.RecallPotion && supplies[2].stack == 1,
+                "native star bridge chest supplies traversal and a return potion");
+            foreach (Item item in supplies)
+                item.TurnToAir();
+            check(StarAbyssBridgeSystem.TryPlaceSupplyChest(area) < 0 && supplies[0].IsAir,
+                "native star bridge chest cannot be refilled");
             var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Bridges.Count == 1 && system.Bridges[0] == area,"native bridge bounds survive world data roundtrip");
+            check(Chest.FindChest(chestX, chestY) == chestIndex && supplies[0].IsAir,
+                "native star bridge metadata preserves the looted chest");
             frame.HasTile = false; Tile lower = Main.tile[area.X,area.Y + 25]; lower.HasTile = false; system.LoadWorldData(tag);
             check(!frame.HasTile && !lower.HasTile,"native bridge loading does not restore removed membrane or landing");
             tag["starAbyssBridges"] = new List<TagCompound> {
@@ -91,6 +116,7 @@ public partial class SummonAuditSystem
             system.LoadWorldData(tag);
             check(system.Bridges.Count == 1 && system.Bridges[0] == area,"native bridge load rejects overlapping duplicate and invalid records");
         } finally {
+            previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved)
                 cell.Tile.Restore(Main.tile[cell.X, cell.Y]);
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled;
