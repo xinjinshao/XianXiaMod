@@ -86,12 +86,25 @@ public class SectLedger : ModItem
         string guidance = "";
         for (int slot = 3; slot < 10; slot++)
         {
-            Item accessory = player.armor[slot];
-            if (!accessory.IsAir && accessory.ModItem is EndgameRouteReward reward
-                && player.IsItemSlotUnlockedAndUsable(slot) && reward.InactiveStatus() is string reason)
-                guidance += "\n" + Guidance("EquippedRouteRewardInactive").Format(accessory.Name, reason);
+            if (player.IsItemSlotUnlockedAndUsable(slot))
+                AppendInactiveReward(player.armor[slot]);
+        }
+
+        using var playerContext = new Main.CurrentPlayerOverride(player);
+        var loader = LoaderManager.Get<AccessorySlotLoader>();
+        foreach (ModAccessorySlot slot in ModContent.GetContent<ModAccessorySlot>())
+        {
+            if (loader.ModdedIsSpecificItemSlotUnlockedAndUsable(slot.Type, player, vanity: false))
+                AppendInactiveReward(slot.FunctionalItem);
         }
         return guidance;
+
+        void AppendInactiveReward(Item accessory)
+        {
+            if (!accessory.IsAir && accessory.ModItem is EndgameRouteReward reward
+                && reward.InactiveStatus() is string reason)
+                guidance += "\n" + Guidance("EquippedRouteRewardInactive").Format(accessory.Name, reason);
+        }
     }
 
     private static string PreparationForNextRealm(Player player)

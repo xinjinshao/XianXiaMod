@@ -939,6 +939,35 @@ public partial class SummonAuditSystem
             check(!SectLedger.GetPreparation(actor).Contains(mismatch),
                 $"native {route} accessory in a vanity slot does not generate a functional-slot warning");
             actor.armor[13] = previousVanity;
+            var extraSlot = ModContent.GetInstance<RouteRewardAuditAccessorySlot>();
+            using (new Main.CurrentPlayerOverride(actor))
+            {
+                Item previousFunctional = extraSlot.FunctionalItem;
+                Item previousExtraVanity = extraSlot.VanityItem;
+                try
+                {
+                    extraSlot.VanityItem = restored;
+                    check(!SectLedger.GetPreparation(actor).Contains(mismatch),
+                        $"native {route} accessory in an extra vanity slot produces no warning");
+                    extraSlot.VanityItem = previousExtraVanity;
+                    extraSlot.FunctionalItem = restored;
+                    extraSlot.Enabled = false;
+                    check(!SectLedger.GetPreparation(actor).Contains(mismatch),
+                        $"native {route} accessory in a disabled extra slot produces no warning");
+                    extraSlot.Enabled = true;
+                    check(SectLedger.GetPreparation(actor).Contains(mismatch),
+                        $"native {route} accessory in an enabled extra slot explains its mismatch");
+                    world.LoadWorldData(chosenWorld);
+                    check(!SectLedger.GetPreparation(actor).Contains(mismatch),
+                        $"native {route} accessory in an extra slot clears the warning in its completed world");
+                }
+                finally
+                {
+                    extraSlot.Enabled = true;
+                    extraSlot.FunctionalItem = previousFunctional;
+                    extraSlot.VanityItem = previousExtraVanity;
+                }
+            }
             actor.armor[3] = restored;
             var unchosen = new TagCompound { ["chosenRoute"] = 0 };
             world.LoadWorldData(unchosen);
