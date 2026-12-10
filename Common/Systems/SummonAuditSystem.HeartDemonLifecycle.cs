@@ -47,6 +47,17 @@ public partial class SummonAuditSystem
                 AuditHeartDemonContactHealthLoss(check, npc, caster, observer);
                 AuditHeartDemonRangedHealthLoss(check, npc, caster, observer);
             }
+            Projectile pendingWarning = null;
+            if (stage == 3 && invalid != 0)
+            {
+                int warningSlot = Projectile.NewProjectile(npc.GetSource_FromAI(), caster.Center, Vector2.Zero,
+                    ModContent.ProjectileType<TribulationWarningLineProjectile>(), 20, 0f, Main.maxPlayers);
+                pendingWarning = Main.projectile[warningSlot];
+                for (int frame = 1; frame < TribulationWarningLineProjectile.Lifetime; frame++)
+                    pendingWarning.Update(pendingWarning.whoAmI);
+                check(pendingWarning.active && pendingWarning.timeLeft == 1,
+                    $"native cloudling warning reaches the final frame while trial is still valid (scenario {invalid})");
+            }
             switch(invalid) {
                 case 0: state.tribulationTimer=0; break;
                 case 1: caster.dead=true; break;
@@ -57,6 +68,13 @@ public partial class SummonAuditSystem
                     var next=replacement.GetModPlayer<XianXiaPlayer>();next.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;next.tribulationTimer=120;break;
                 case 5: caster.Center=npc.Center+new Microsoft.Xna.Framework.Vector2(4001,0);break;
                 case 6: state.tribulationKind=XianXiaPlayer.TribulationKind.None;break;
+            }
+            if (pendingWarning != null)
+            {
+                var otherProjectiles = Main.projectile.Where(p => p.active && p != pendingWarning).ToHashSet();
+                pendingWarning.Update(pendingWarning.whoAmI);
+                check(!pendingWarning.active && Main.projectile.Where(p => p.active).ToHashSet().SetEquals(otherProjectiles),
+                    $"native cloudling warning expires without a strike after the trial becomes invalid (scenario {invalid})");
             }
             check(!NPCLoader.CanHitPlayer(npc,caster,ref cooldown),"native ended heart trial blocks remnant contact before next NPC AI");
             check(Main.projectile[shot].ModProjectile.CanDamage()==false,"native ended heart trial blocks already released NPC bolt before cleanup");
