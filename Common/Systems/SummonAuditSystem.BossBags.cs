@@ -10,6 +10,27 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditDefeatForProgressionLoot(Action<bool, string> check, Player player, NPC boss,
+        HashSet<Item> itemsBeforeDefeat, int bagType, int material)
+    {
+        var previousContext = (Main.netMode, Main.myPlayer, Main.combatText);
+        bool useBag = Main.expertMode;
+        try
+        {
+            if (useBag)
+            {
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = player.whoAmI;
+                Main.combatText = previousContext.combatText.Select(_ => new CombatText { active = true }).ToArray();
+            }
+            boss.life = 1;
+            player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+            if (useBag)
+                AuditOpenEarnedBossBag(check, player, itemsBeforeDefeat, bagType, material);
+        }
+        finally { (Main.netMode, Main.myPlayer, Main.combatText) = previousContext; }
+    }
+
     private static void AuditOpenEarnedBossBag(Action<bool, string> check, Player player, HashSet<Item> itemsBeforeDefeat,
         int bagType, int material)
     {

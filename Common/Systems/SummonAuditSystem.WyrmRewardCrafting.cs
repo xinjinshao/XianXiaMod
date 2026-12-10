@@ -18,6 +18,7 @@ using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
+using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Town;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.NPCs.Enemies;
@@ -468,12 +469,12 @@ public partial class SummonAuditSystem
                 "native same character spends a broken key to summon exactly one garden warden in artificial greenwood");
             var beforeLoot = Main.item.Where(item => item.active).ToHashSet();
             NPC warden = Main.npc.Single(npc => npc.active && npc.type == bossType);
-            warden.life = 1;
-            actor.ApplyDamageToNPC(warden, 100, 0f, 1, false, DamageClass.Generic);
+            AuditDefeatForProgressionLoot(check, actor, warden, beforeLoot,
+                ModContent.ItemType<GardenWardenBag>(), ModContent.ItemType<GreenwoodRoot>());
             Item[] loot = Main.item.Where(item => item.active && !beforeLoot.Contains(item)).ToArray();
             check(!warden.active && DownedBossSystem.DownedBosses.Contains(garden)
                 && loot.Where(item => item.type == ModContent.ItemType<GreenwoodRoot>()).Sum(item => item.stack) is >= 24 and <= 44,
-                "native garden warden victory records the prerequisite and drops normal greenwood roots");
+                "native garden warden victory records the prerequisite and yields the expected greenwood roots");
             foreach (Item drop in loot)
             {
                 if (drop.type == ModContent.ItemType<GreenwoodRoot>())
@@ -604,12 +605,12 @@ public partial class SummonAuditSystem
             "native authority preserves the actual crafted pill and its quality when the prerequisite trial is missing");
 
         var previousLoot = Main.item.Where(item => item.active).ToHashSet();
-        avatar.life = 1;
-        actor.ApplyDamageToNPC(avatar, 100, 0f, 1, false, DamageClass.Generic);
+        AuditDefeatForProgressionLoot(check, actor, avatar, previousLoot,
+            ModContent.ItemType<TribulationCloudAvatarBag>(), ModContent.ItemType<FoundationSeal>());
         Item[] loot = Main.item.Where(item => item.active && !previousLoot.Contains(item)).ToArray();
         check(!avatar.active && DownedBossSystem.DownedBosses.Contains(requiredTrial)
             && loot.Where(item => item.type == ModContent.ItemType<FoundationSeal>()).Sum(item => item.stack) == 1,
-            "native actual cloud avatar defeat unlocks foundation and drops exactly one ordinary seal");
+            "native actual cloud avatar defeat unlocks foundation and yields exactly one seal");
         check(actor.inventory[slot] == pill && pill.stack == 1 && state.CaptureSnapshot() == before,
             "native prerequisite defeat alone preserves the crafted pill and cultivation resources");
         foreach (Item drop in loot)

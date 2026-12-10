@@ -55,7 +55,6 @@ public partial class SummonAuditSystem
 
             if (!Main.getGoodWorld && !Main.zenithWorld)
                 Main.GameMode = GameModeID.Normal;
-            bool bagDifficulty = Main.expertMode;
             ushort brick = (ushort)ModContent.TileType<FallenHeavenConstructedTile>();
             for (int column = 0; column < width; column++)
                 for (int row = 0; row < height; row++)
@@ -80,18 +79,10 @@ public partial class SummonAuditSystem
             check(player.inventory[summonSlot].IsAir && bosses.Length == 1,
                 "native Fallen Heaven summon consumes one rubbing and creates its registered Guardian");
             NPC boss = bosses.Single();
-            boss.life = 1;
-            if (bagDifficulty)
-            {
-                Main.netMode = NetmodeID.SinglePlayer;
-                Main.myPlayer = player.whoAmI;
-            }
-            player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
+            AuditDefeatForProgressionLoot(check, player, boss, beforeDefeat,
+                ModContent.ItemType<Content.Items.TreasureBags.HeavenTabletGuardianBag>(), fragment);
             check(!boss.active && DownedBossSystem.DownedBosses.Contains(guardian),
                 "native Guardian defeat establishes its progression flag");
-            if (bagDifficulty)
-                AuditOpenEarnedBossBag(check, player, beforeDefeat,
-                    ModContent.ItemType<Content.Items.TreasureBags.HeavenTabletGuardianBag>(), fragment);
             Item[] drops = Main.item.Where(item => item.active && item.type == fragment && !beforeDefeat.Contains(item)).ToArray();
             int count = drops.Sum(item => item.stack);
             check(count > 0, "native Guardian defeat awards actual Heaven Dao fragments through the expected reward path");

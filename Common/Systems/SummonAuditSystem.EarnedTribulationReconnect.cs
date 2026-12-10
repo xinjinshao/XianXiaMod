@@ -196,29 +196,13 @@ public partial class SummonAuditSystem
             check(player.inventory[slot].IsAir && bosses.Length == 1,
                 $"native nighttime Moonbone Abyss consumes one summon and spawns {bossId}");
             NPC boss = bosses.Single();
-            boss.life = 1;
-            bool bagDifficulty = Main.expertMode;
-            var previousContext = (Main.netMode, Main.myPlayer);
             var itemsBeforeDefeat = Main.item.Where(item => item.active).ToHashSet();
-            try
-            {
-                if (bagDifficulty)
-                {
-                    Main.netMode = NetmodeID.SinglePlayer;
-                    Main.myPlayer = player.whoAmI;
-                }
-                player.ApplyDamageToNPC(boss, 100, 0f, 1, false, DamageClass.Generic);
-                check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
-                    $"native defeat sets the real {bossId} progression flag");
-                if (bagDifficulty)
-                {
-                    var (bag, material) = bossId == immortal
-                        ? (ModContent.ItemType<MoonboneImmortalBag>(), ModContent.ItemType<Moonbone>())
-                        : (ModContent.ItemType<OldHeavenDaoCoreBag>(), ModContent.ItemType<DaoSeveringDust>());
-                    AuditOpenEarnedBossBag(check, player, itemsBeforeDefeat, bag, material);
-                }
-            }
-            finally { (Main.netMode, Main.myPlayer) = previousContext; }
+            var (bag, material) = bossId == immortal
+                ? (ModContent.ItemType<MoonboneImmortalBag>(), ModContent.ItemType<Moonbone>())
+                : (ModContent.ItemType<OldHeavenDaoCoreBag>(), ModContent.ItemType<DaoSeveringDust>());
+            AuditDefeatForProgressionLoot(check, player, boss, itemsBeforeDefeat, bag, material);
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                $"native defeat sets the real {bossId} progression flag");
         }
     }
 
