@@ -1112,6 +1112,57 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditEnemyContactMatrix(Action<bool, string> check)
+    {
+        int wallX = Main.maxTilesX / 2, wallY = 12, previousMode = Main.netMode;
+        UnifiedRandom previousRandom = Main.rand;
+        var snapshot = Enumerable.Range(-3, 7)
+            .Select(dy => AuditTileSnapshot.Capture(Main.tile[wallX, wallY + dy])).ToArray();
+        int[] types = [
+            ModContent.NPCType<ShatteredJadeWorm>(), ModContent.NPCType<TalismanBat>(),
+            ModContent.NPCType<MiasmaFlowerMoth>(), ModContent.NPCType<StarAbyssLarva>(),
+            ModContent.NPCType<StarEclipsedCultivator>(), ModContent.NPCType<ScriptureArchiveEcho>(),
+            ModContent.NPCType<HeavenTabletGuard>(), ModContent.NPCType<MoonboneCultivator>()
+        ];
+        try
+        {
+            Main.rand = new UnifiedRandom(1832);
+            var actor = new Player { active = true, statLife = 100, Center = new Vector2(wallX * 16 + 17, wallY * 16) };
+            foreach (int type in types)
+            {
+                var enemy = new NPC();
+                enemy.SetDefaults(type);
+                enemy.Center = new Vector2(wallX * 16 - 1, wallY * 16);
+                check(enemy.Hitbox.Intersects(actor.Hitbox), $"native contact fixture overlaps across the wall: {enemy.ModNPC.Name}");
+                foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+                {
+                    Main.netMode = mode;
+                    int cooldownSlot = -1;
+                    for (int dy = -3; dy <= 3; dy++)
+                    {
+                        Tile tile = Main.tile[wallX, wallY + dy];
+                        tile.ClearEverything();
+                        tile.HasTile = true;
+                        tile.TileType = TileID.Stone;
+                    }
+                    check(!enemy.ModNPC.CanHitPlayer(actor, ref cooldownSlot) && cooldownSlot == -1,
+                        $"native actual tile collision blocks the contact hook: {enemy.ModNPC.Name}/{mode}");
+                    for (int dy = -3; dy <= 3; dy++)
+                        Main.tile[wallX, wallY + dy].ClearEverything();
+                    check(enemy.ModNPC.CanHitPlayer(actor, ref cooldownSlot) && cooldownSlot == -1,
+                        $"native contact hook works when the wall is removed: {enemy.ModNPC.Name}/{mode}");
+                }
+            }
+        }
+        finally
+        {
+            for (int dy = -3; dy <= 3; dy++)
+                snapshot[dy + 3].Restore(Main.tile[wallX, wallY + dy]);
+            Main.rand = previousRandom;
+            Main.netMode = previousMode;
+        }
+    }
+
     private static void AuditOrdinaryEnemyContact(Action<bool, string> check, NPC enemy, int wallX, Action placeWall, Action restoreWall)
     {
         var collide = typeof(Player).GetMethod("Update_NPCCollision", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);

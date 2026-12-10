@@ -5,6 +5,37 @@ using XianXia.Common.Systems;
 using XianXia.Content.NPCs.Enemies;
 int checks=0;
 void Check(bool value,string text){checks++;if(!value)throw new Exception(text);}
+foreach (var candidate in new Terraria.ModLoader.ModNPC[]
+{
+    new ShatteredJadeWorm(), new TalismanBat(), new MiasmaFlowerMoth(), new StarAbyssLarva(),
+    new StarEclipsedCultivator(), new ScriptureArchiveEcho(), new HeavenTabletGuard(), new MoonboneCultivator()
+})
+{
+    candidate.SetDefaults();
+    var victim = new Player { active = true };
+    int slot = -1;
+    foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+    {
+        Main.netMode = mode;
+        Collision.LineBlocked = true;
+        Check(!candidate.CanHitPlayer(victim, ref slot) && slot == -1, "Ordinary enemy contact cannot cross a solid wall.");
+        Collision.LineBlocked = false;
+        Check(candidate.CanHitPlayer(victim, ref slot) && slot == -1, "Ordinary enemy contact works with a clear path.");
+    }
+    victim.dead = true;
+    Check(!candidate.CanHitPlayer(victim, ref slot), "Dead players cannot receive ordinary contact damage.");
+    victim.dead = false;
+    victim.Center = new Vector2(float.NaN, 0);
+    Check(!candidate.CanHitPlayer(victim, ref slot), "Invalid player position never enters native line collision.");
+    if (candidate is StarEclipsedCultivator)
+    {
+        victim.Center = Vector2.Zero;
+        candidate.NPC.GetGlobalNPC<HeartDemonStats>().IsHeartDemon = true;
+        Collision.LineBlocked = true;
+        Check(candidate.CanHitPlayer(victim, ref slot), "Trial Heart Demons retain the encounter-specific contact policy.");
+        Collision.LineBlocked = false;
+    }
+}
 var enemy=new CelestialPuppet();enemy.SetDefaults();Main.netMode=NetmodeID.Server;Main.player[0].Center=new(100,0);
 void Tick(int count){for(int i=0;i<count;i++)enemy.PostAI();}
 Tick(129);Check(!enemy.NPC.netUpdate&&Projectile.Spawns==0,"No early attack");

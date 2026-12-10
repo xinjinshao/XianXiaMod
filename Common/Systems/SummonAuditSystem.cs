@@ -1472,6 +1472,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditRetryItem(Check);
             using (SkipBossChecklistClientUiForHeadlessWorldAudit())
                 AuditSpiritTideWorldClockPackets(Check);
+            AuditEnemyContactMatrix(Check);
             }
         }
         catch (Exception exception) { error = exception.ToString(); }

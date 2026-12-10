@@ -147,6 +147,9 @@ public class HeavenTabletGuard : ModNPC
         NPC.defense = reader.ReadInt32();
     }
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+
     public override void ModifyNPCLoot(NPCLoot npcLoot)
 
     {

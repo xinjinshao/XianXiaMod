@@ -162,6 +162,10 @@ public class StarEclipsedCultivator : ModNPC
         if (remaining <= WarningDuration) shotWarning = remaining;
     }
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => NPC.GetGlobalNPC<global::XianXia.Common.Systems.HeartDemonStats>().IsHeartDemon
+            || global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+
     public override void ModifyNPCLoot(NPCLoot npcLoot)
 
     {

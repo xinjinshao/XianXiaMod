@@ -71,6 +71,9 @@ NPC.noGravity = true;
             BaseDamage / 3, 0.5f);
     }
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+
     public override void ModifyNPCLoot(NPCLoot npcLoot)
     {
         npcLoot.Add(ItemDropRule.Common(ModContent.ItemType<SpiritGel>(), 2, 1, 2));
