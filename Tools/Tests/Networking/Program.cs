@@ -272,6 +272,8 @@ Summon(); Summon(); Summon(1);
 Check(Terraria.NPC.SpawnCalls == 1 && Game.npc.Count(n => n.active && n.type == 100) == 1,
     "Repeated requests and two competing players produce only one boss.");
 Check(summonItem.stack == 2 && otherItem.stack == 3, "Only the successful summoner spends one material.");
+Check(BossSummonTransactions.PreviewEligibilityFailure(Game.player[0], boss)?.ToString()
+    == "Mods.XianXia.Progression.BossAlreadyPresent", "The summon preview identifies the active encounter.");
 int calls = Terraria.NPC.SpawnCalls;
 boss.UseItem(Game.player[0]);
 Check(Terraria.NPC.SpawnCalls == calls, "Replicated server item-use hook cannot bypass the transaction.");
@@ -288,6 +290,8 @@ using (var reader = new BinaryReader(new MemoryStream(ModPacket.Sent.Last().Data
         == "Mods.XianXia.Progression.BossSummonCapacity", "NPC capacity exhaustion returns the specific reason.");
 }
 foreach (var npc in Game.npc) npc.active = false;
+Check(BossSummonTransactions.PreviewEligibilityFailure(Game.player[0], boss) == null,
+    "The active encounter warning clears after the boss is gone.");
 Game.player[0].State.BossSummonCooldown = 0;
 summonItem.stack = 0; Summon();
 Check(Terraria.NPC.SpawnCalls == calls, "Empty summon stack is rejected without invoking spawning.");

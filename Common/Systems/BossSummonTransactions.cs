@@ -23,8 +23,12 @@ public static class BossSummonTransactions
             Main.NewText(reason.ToString(), 255, 210, 120);
     }
 
-    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon) =>
-        CheckEligibility(player, () => summon.CanUseItem(player), out var reason) ? null : reason;
+    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon)
+    {
+        if (NPC.AnyNPCs(summon.BossType))
+            return NetworkText.FromKey(ProgressionPrefix + DuplicateFailure);
+        return CheckEligibility(player, () => summon.CanUseItem(player), out var reason) ? null : reason;
+    }
 
     private static bool CheckEligibility(Player player, Func<bool> check, out NetworkText reason)
     {

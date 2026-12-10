@@ -528,7 +528,11 @@ public partial class SummonAuditSystem
 
                 if (validSite)
                 {
-                    SubmitAndCheckPackets(summon, owner, Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent"));
+                    string duplicateReason = Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent");
+                    check(BossSummonTransactions.PreviewEligibilityFailure(actor, summon)?.ToString() == duplicateReason
+                        && actor.inventory[inventorySlot].stack == 1,
+                        $"native {summon.Name} preview identifies the active encounter without spending another summon");
+                    SubmitAndCheckPackets(summon, owner, duplicateReason);
                     check(actor.inventory[inventorySlot].stack == 1
                         && Main.npc.Count(npc => npc.active && npc.type == summon.BossType) == 1,
                         $"native repeated {summon.Name} request cannot consume another item or create a duplicate boss");
