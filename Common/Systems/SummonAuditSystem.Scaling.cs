@@ -8,6 +8,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
@@ -195,40 +196,54 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditCelestialPuppetBolt(Action<bool, string> check, NPC puppet, Player target,
-        List<Projectile> ownedProjectiles, string origin)
+    private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
+        List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {
-        Vector2 originalCenter = puppet.Center;
-        int originalDamage = puppet.damage;
+        var original = (enemy.Center, enemy.damage, target.velocity, Main.rand);
         var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         try
         {
-            puppet.damage = 264;
-            puppet.Center = target.Center - new Vector2(32f, 0f);
+            enemy.damage = contactDamage * 3;
+            enemy.Center = target.Center - new Vector2(208f, 0f);
+            target.velocity = Vector2.Zero;
+            int seed = enemy.ModNPC is TalismanBat
+                ? Enumerable.Range(0, 100).First(candidate => new Terraria.Utilities.UnifiedRandom(candidate).NextFloat() < 0.15f)
+                : 1785;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
             int tileX = (int)target.Center.X / 16;
             int tileY = (int)target.Center.Y / 16;
-            for (int x = tileX - 5; x <= tileX + 3; x++)
-            for (int y = tileY - 4; y <= tileY + 4; y++)
+            for (int x = tileX - 17; x <= tileX + 10; x++)
+            for (int y = Math.Max(0, tileY - 13); y <= tileY + 4; y++)
             {
                 Tile tile = Main.tile[x, y];
                 corridor.Add((x, y, AuditTileSnapshot.Capture(tile)));
                 tile.ClearEverything();
             }
             var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
-            for (int frame = 0; frame < 260; frame++)
-                puppet.ModNPC.PostAI();
+            for (int frame = 0; frame < windup; frame++)
+                enemy.ModNPC.PostAI();
             Projectile[] shots = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
             ownedProjectiles.AddRange(shots);
-            check(shots.Length == 1 && shots[0].ModProjectile is BossSpiritBoltProjectile && shots[0].damage == 29
-                && puppet.damage == 264, $"native {origin} puppet launches one baseline bolt without changing contact damage");
-            Projectile bolt = shots.Single();
-            AuditHostileProjectileHealthLoss(check, bolt, target, bolt.Center, 29, $"{origin} celestial puppet bolt");
-            bolt.active = false;
+            check(shots.Length == shotCount && shots.All(shot => shot.damage == launchDamage)
+                && enemy.damage == contactDamage * 3, $"native {name} launches {shotCount} baseline shots without changing contact damage");
+            Projectile sample = shots[0];
+            if (sample.ModProjectile is TribulationWarningLineProjectile)
+            {
+                for (int frame = 0; frame < TribulationWarningLineProjectile.Lifetime; frame++)
+                    sample.Update(sample.whoAmI);
+                var strike = Main.projectile.Single(projectile => projectile.active && !existing.Contains(projectile)
+                    && projectile.ModProjectile is TribulationLightningProjectile);
+                ownedProjectiles.Add(strike);
+                sample = strike;
+            }
+            AuditHostileProjectileHealthLoss(check, sample, target, sample.Center, launchDamage, name);
+            foreach (Projectile shot in shots)
+                shot.active = false;
+            sample.active = false;
         }
         finally
         {
-            puppet.Center = originalCenter;
-            puppet.damage = originalDamage;
+            (enemy.Center, enemy.damage, target.velocity, Main.rand) = original;
             foreach (var (x, y, tile) in corridor)
                 tile.Restore(Main.tile[x, y]);
         }

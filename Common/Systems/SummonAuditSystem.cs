@@ -398,18 +398,42 @@ public partial class SummonAuditSystem : ModSystem
                 }
                 if (phase == 1)
                 {
-                    AuditCelestialPuppetBolt(Check, puppets.First(), Main.player[0], ownedProjectiles, "summoned");
+                    AuditEnemyRangedDamage(Check, puppets.First(), Main.player[0], ownedProjectiles,
+                        "summoned celestial puppet", 88, 29, 260, 1);
                     int naturalSlot = NPC.NewNPC(new EntitySource_Misc("XianXiaPuppetBoltAudit"), x, y, ModContent.NPCType<CelestialPuppet>());
                     Check(naturalSlot >= 0 && naturalSlot < Main.maxNPCs, "registered natural puppet for bolt damage");
                     NPC naturalPuppet = Main.npc[naturalSlot];
                     owned.Add(naturalPuppet);
                     naturalPuppet.target = 0;
-                    AuditCelestialPuppetBolt(Check, naturalPuppet, Main.player[0], ownedProjectiles, "natural");
+                    AuditEnemyRangedDamage(Check, naturalPuppet, Main.player[0], ownedProjectiles,
+                        "natural celestial puppet", 88, 29, 260, 1);
                     naturalPuppet.active = false;
                 }
                 inspectorNpc.active = false;
                 foreach (NPC puppet in puppets)
                     Check(!puppet.ModNPC.PreAI() && !puppet.active && puppet.damage == 0, "registered puppet source loss despawns without death rewards");
+            }
+            var rangedEnemies = new (int Type, string Name, int Contact, int Launch, int Windup, int Count)[]
+            {
+                (ModContent.NPCType<TalismanBat>(), "talisman bat", 13, 4, 120, 1),
+                (ModContent.NPCType<HerbGardenVineSpirit>(), "garden vine", 24, 8, 130, 1),
+                (ModContent.NPCType<StarEclipsedCultivator>(), "star eclipsed cultivator", 50, 16, 135, 1),
+                (ModContent.NPCType<ScriptureArchiveEcho>(), "scripture archive echo", 66, 16, 105, 3),
+                (ModContent.NPCType<HeavenTabletGuard>(), "heaven tablet guard", 92, 30, 205, 1),
+                (ModContent.NPCType<ArchivedImmortalSoul>(), "archived immortal soul", 150, 50, 95, 1),
+                (ModContent.NPCType<MoonboneCultivator>(), "moonbone cultivator", 160, 80, 70, 1),
+                (ModContent.NPCType<TribulationCloudling>(), "tribulation cloudling", 42, 21, 150, 1),
+            };
+            foreach (var entry in rangedEnemies)
+            {
+                int slot = NPC.NewNPC(new EntitySource_Misc("XianXiaEnemyRangedAudit"), x, y, entry.Type);
+                Check(slot >= 0 && slot < Main.maxNPCs, $"registered {entry.Name} ranged fixture");
+                NPC enemy = Main.npc[slot];
+                owned.Add(enemy);
+                enemy.target = 0;
+                AuditEnemyRangedDamage(Check, enemy, Main.player[0], ownedProjectiles, entry.Name,
+                    entry.Contact, entry.Launch, entry.Windup, entry.Count);
+                enemy.active = false;
             }
             byte[] CorePayload(byte[] prefix){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);writer.Write(prefix);writer.Write(1L);writer.Write((byte)3);writer.Write((short)0);writer.Write((byte)15);for(int index=0;index<4;index++)writer.Write((short)-1);return stream.ToArray();}
             for (int corePhase = 0; corePhase < 3; corePhase++) {
