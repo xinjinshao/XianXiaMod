@@ -38,15 +38,27 @@ public class SpiritTideSystem : ModSystem
         || Main.slimeRain || Main.invasionType != 0 || DD2Event.Ongoing;
     private static string PauseReason => ConflictingEvent ? "PausedByEvent" : HasActiveBoss() ? "PausedByBoss" : null;
     internal static bool CanProgress => Active && !Main.dayTime && PauseReason == null;
-    internal static string ProgressText()
+    internal static string ProgressText() => ProgressText(Main.dayTime ? null : PauseReason);
+
+    private static string ProgressText(string pause)
     {
         string progress = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills);
-        string pause = Main.dayTime ? null : PauseReason;
         return pause == null ? progress : Language.GetTextValue("Mods.XianXia.SpiritTide." + pause, progress);
     }
 
-    internal string HudText() => Active ? ProgressText() + DawnCountdown()
-        : HasPendingReward ? Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") : null;
+    internal string HudText(Player player = null)
+    {
+        if (!Active)
+            return HasPendingReward ? Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") : null;
+
+        string pause = Main.dayTime ? null : PauseReason;
+        return ProgressText(pause) + DawnCountdown() + LocationHint(player, !Main.dayTime && pause == null);
+    }
+
+    private static string LocationHint(Player player, bool canProgress) =>
+        canProgress && IsLiving(player) && LocationBlocker(player) is string location
+            ? "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location)
+            : "";
 
     public static string GetGuidance(Player player = null)
     {
@@ -55,9 +67,9 @@ public class SpiritTideSystem : ModSystem
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
         status += DawnCountdown();
-        if (CanProgress && IsLiving(player) && LocationBlocker(player) is string location)
-            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + location);
-        if (CanProgress && Wave >= SpiritTideEnemies.FirstShardWave)
+        bool canProgress = CanProgress;
+        status += LocationHint(player, canProgress);
+        if (canProgress && Wave >= SpiritTideEnemies.FirstShardWave)
         {
             string reinforcements = string.Join(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardSeparator"),
                 SpiritTideEnemies.ReinforcementsForWave(Wave).Select(entry => Lang.GetNPCNameValue(entry.Type)));

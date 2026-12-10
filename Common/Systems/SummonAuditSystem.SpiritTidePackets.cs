@@ -104,6 +104,7 @@ public partial class SummonAuditSystem
         const string key = "Mods.XianXia.SpiritTide.TimeUntilDawn";
         double timeBefore = Main.time;
         bool dayBefore = Main.dayTime;
+        bool rainBefore = Main.slimeRain;
         var cultureBefore = Language.ActiveCulture;
         try
         {
@@ -121,6 +122,18 @@ public partial class SummonAuditSystem
                         && !expected.Contains(key, StringComparison.Ordinal) && SpiritTideSystem.Wave == 2 && SpiritTideSystem.Kills == 5,
                         $"native {culture} spirit tide HUD and ledger display {hours}:{minutes:00} until dawn without changing progress");
                 }
+                var viewer = new Player { active = true, statLife = 100, townNPCs = 1, ZoneOverworldHeight = false };
+                string surface = Language.GetTextValue("Mods.XianXia.SpiritTide.MoveToSurface");
+                string town = Language.GetTextValue("Mods.XianXia.SpiritTide.LeaveTown");
+                check(system.HudText(viewer) == system.HudText() + "\n" + surface && !surface.Contains("Mods.XianXia."),
+                    $"native {culture} tide HUD advises an underground viewer to move to the surface");
+                viewer.ZoneOverworldHeight = true;
+                check(system.HudText(viewer) == system.HudText() + "\n" + town && !town.Contains("Mods.XianXia."),
+                    $"native {culture} tide HUD advises a surface viewer to leave town");
+                Main.slimeRain = true;
+                check(system.HudText(viewer) == system.HudText() && SpiritTideSystem.Kills == 5,
+                    $"native {culture} global tide pause suppresses personal location guidance without changing kills");
+                Main.slimeRain = rainBefore;
                 Main.dayTime = true;
                 check(!SpiritTideSystem.GetGuidance().Contains(Language.GetTextValue(key, 0, 1), StringComparison.Ordinal)
                     && system.HudText() == SpiritTideSystem.ProgressText(),
@@ -131,6 +144,7 @@ public partial class SummonAuditSystem
         {
             Main.time = timeBefore;
             Main.dayTime = dayBefore;
+            Main.slimeRain = rainBefore;
             LanguageManager.Instance.SetLanguage(cultureBefore);
         }
     }
@@ -207,6 +221,11 @@ public partial class SummonAuditSystem
                         : system.HudText() == SpiritTideSystem.ProgressText() + "\n" + countdown
                             && SpiritTideSystem.GetGuidance().Contains(countdown, StringComparison.Ordinal),
                         $"native receiver {peer} displays or clears the Spirit Tide countdown from the synchronized clock, wave {wave}");
+                    var viewer = new Player { active = true, statLife = 100, ZoneOverworldHeight = peer == 1, townNPCs = 1 };
+                    string hint = Language.GetTextValue(peer == 0 ? "Mods.XianXia.SpiritTide.MoveToSurface" : "Mods.XianXia.SpiritTide.LeaveTown");
+                    string expectedHud = SpiritTideSystem.CanProgress ? system.HudText() + "\n" + hint : system.HudText();
+                    check(system.HudText(viewer) == expectedHud,
+                        $"native receiver {peer} derives personal location guidance from its own viewer after the world packet, wave {wave}");
                 }
             }
         }

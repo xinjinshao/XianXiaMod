@@ -17,7 +17,7 @@ public class SpiritTideUISystem : ModSystem
         {
             if (Main.gameMenu) return true;
 
-            string label = ModContent.GetInstance<SpiritTideSystem>().HudText();
+            string label = ModContent.GetInstance<SpiritTideSystem>().HudText(Main.LocalPlayer);
             if (label == null) return true;
             Vector2 size = FontAssets.MouseText.Value.MeasureString(label);
             var layout = CultivationPanelLayoutRules.SpiritTideHud(Main.screenWidth, Main.screenHeight, Main.UIScale,

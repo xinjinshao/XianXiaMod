@@ -60,6 +60,18 @@ Check(SpiritTideSystem.GetGuidance(new Player { ZoneOverworldHeight = false }).C
     && !SpiritTideSystem.GetGuidance(new Player { statLife = 0, townNPCs = 1 }).Contains(TownHint)
     && !SpiritTideSystem.GetGuidance(new Player()).Contains(TownHint),
     "The ledger directs a living player to the valid fight location.");
+var belowGroundViewer = new Player { ZoneOverworldHeight = false, townNPCs = 1 };
+var townViewer = new Player { townNPCs = 1 };
+Check(system.HudText(belowGroundViewer).EndsWith("\n" + SurfaceHint)
+    && system.HudText(townViewer).EndsWith("\n" + TownHint)
+    && system.HudText(new Player()) == system.HudText()
+    && system.HudText(new Player { dead = true, townNPCs = 1 }) == system.HudText(),
+    "The HUD gives living viewers their own location instruction without changing shared progress.");
+bool slimeRainBeforeHudCheck = Main.slimeRain;
+Main.slimeRain = true;
+Check(system.HudText(townViewer) == system.HudText() && !system.HudText(townViewer).Contains(TownHint),
+    "A global pause takes precedence over the viewer's location instruction.");
+Main.slimeRain = slimeRainBeforeHudCheck;
 var townAdjacentPool = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(townAdjacentPool, new NPCSpawnInfo { Player = new Player { townNPCs = 1 } });
 Check(townAdjacentPool.Count == 1 && townAdjacentPool.ContainsKey(0),
