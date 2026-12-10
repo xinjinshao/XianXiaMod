@@ -15,7 +15,10 @@ public partial class SummonAuditSystem {
     private static void AuditPetOwners(Action<bool,string> check) {
         var previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer; var clients = (RemoteClient[])Netplay.Clients.Clone();
         var before = Main.projectile.Where(p => p.active).ToHashSet(); var text = Main.combatText;
-        var entries = new[] { (ModContent.ProjectileType<SmallTabletPetProjectile>(),ModContent.BuffType<SmallTabletPetBuff>()), (ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>(),ModContent.BuffType<BlackFurnaceIronGolemPetBuff>()) };
+        (int Type, int Buff)[] entries = [
+            (ModContent.ProjectileType<SmallTabletPetProjectile>(), ModContent.BuffType<SmallTabletPetBuff>()),
+            (ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>(), ModContent.BuffType<BlackFurnaceIronGolemPetBuff>())
+        ];
         void Clear() { foreach (var p in Main.projectile.Where(p => p.active && !before.Contains(p))) { p.damage = 0; p.active = false; } }
         Projectile Spawn((int Type,int Buff) entry,int netMode) {
             Clear(); Main.netMode = netMode; Main.myPlayer = netMode == NetmodeID.Server ? Main.maxPlayers : 0;
@@ -95,6 +98,50 @@ public partial class SummonAuditSystem {
                 p.ModProjectile.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
                 p.ModProjectile.AI();
                 check(p.hide && p.velocity == Vector2.Zero, "native stale update cannot reveal a cancelled pet despite a valid owner and buff");
+            }
+            foreach (var entry in entries)
+            {
+                Projectile pet = Spawn(entry, NetmodeID.SinglePlayer);
+                Player actor = Main.player[0];
+                actor.direction = 1;
+                Vector2 idle = actor.Center + new Vector2(-48, -56);
+                float startDistance = Vector2.Distance(pet.Center, idle);
+                for (int frame = 0; frame < 90; frame++)
+                    pet.Update(pet.whoAmI);
+                check(pet.active && !pet.hide && Vector2.Distance(pet.Center, idle) <= 20
+                    && startDistance > 100 && !pet.tileCollide && pet.ModProjectile.CanDamage() == false,
+                    "native vanity pet engine updates converge on its owner without collision or damage");
+
+                actor.Center += new Vector2(200, 0);
+                actor.direction = -1;
+                idle = actor.Center + new Vector2(48, -56);
+                for (int frame = 0; frame < 90; frame++)
+                    pet.Update(pet.whoAmI);
+                check(pet.active && pet.spriteDirection == -1 && Vector2.Distance(pet.Center, idle) <= 20,
+                    "native vanity pet follows its repositioned owner and takes the new facing through engine updates");
+                actor.ClearBuff(entry.Buff);
+                pet.Update(pet.whoAmI);
+                check(!pet.active, "native owner buff removal retires the pet on the next engine update");
+
+                pet = Spawn(entry, NetmodeID.SinglePlayer);
+                actor = Main.player[0];
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = 1;
+                actor.ClearBuff(entry.Buff);
+                pet.timeLeft = 10;
+                pet.velocity = Vector2.UnitX;
+                Vector2 waitingPosition = pet.Center;
+                pet.Update(pet.whoAmI);
+                check(pet.active && pet.hide && pet.timeLeft < 10 && pet.Center == waitingPosition,
+                    "native observing pet does not move, draw or renew its lease during an engine update without the buff");
+                actor.AddBuff(entry.Buff, 18000);
+                pet.Update(pet.whoAmI);
+                check(pet.active && !pet.hide && pet.timeLeft is > 0 and <= 2,
+                    "native observing pet resumes through the engine update after the buff arrives");
+                actor.ClearBuff(entry.Buff);
+                for (int frame = 0; frame < 6 && pet.active; frame++)
+                    pet.Update(pet.whoAmI);
+                check(!pet.active, "native observing pet naturally expires when the buff stays absent");
             }
         } finally { Clear(); Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; Main.combatText = text; clients.CopyTo(Netplay.Clients,0); }
     }
