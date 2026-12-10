@@ -443,7 +443,7 @@ public partial class SummonAuditSystem
 
             DownedBossSystem.MarkDowned(quest.Boss);
             int reputation = DownedBossSystem.SectReputation;
-            string receipt = resident.ClaimCommissionOnServer(visitor).ToString();
+            var (winner, receipt) = AuditCompetingTownCommissionRequests(check, resident, visitor);
             var rewards = Main.item.Where(item => item.active).ToArray();
             string summary = CommissionRewards.Describe(new[] { (first, quest.Stack1), (second, quest.Stack2) }).ToString();
             int expectedReputation = reputation + quest.Reputation;
@@ -451,7 +451,7 @@ public partial class SummonAuditSystem
                     quest.Reputation, expectedReputation, summary), "fresh resident returns the localized receipt for the actual reward");
             check(DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
                 && DownedBossSystem.SectReputation == expectedReputation, "fresh resident records the commission and exact reputation gain");
-            check(rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == visitor.whoAmI)
+            check(rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == winner)
                 && rewards.Any(item => item.type == first && item.stack == quest.Stack1)
                 && rewards.Any(item => item.type == second && item.stack == quest.Stack2),
                 "fresh resident creates exactly two reserved reward stacks with the configured quantities");
@@ -470,6 +470,73 @@ public partial class SummonAuditSystem
             world.LoadWorldData(savedWorld);
             Main.netMode = mode;
             Main.myPlayer = local;
+        }
+    }
+
+    private static (int Winner, string Receipt) AuditCompetingTownCommissionRequests(Action<bool, string> check,
+        CultivationTownNPC resident, Player visitor)
+    {
+        var before = (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
+            NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast);
+        var replies = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
+        var outgoing = new AuditOutputSocket(true);
+        using var header = resident.Mod.GetPacket();
+        int offset = (int)header.BaseStream.Position;
+        byte kind = ((MemoryStream)header.BaseStream).ToArray()[2];
+        bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == kind && packet[offset] == 2;
+        try
+        {
+            var other = new Player { whoAmI = 1, active = true, statLife = 100, Center = visitor.Center };
+            Main.player[1] = other;
+            other.SetTalkNPC(resident.NPC.whoAmI, false);
+            var requests = new byte[2][];
+            Netplay.Connection = new RemoteServer { Socket = outgoing };
+            Main.netMode = NetmodeID.MultiplayerClient;
+            for (int peer = 0; peer < 2; peer++)
+            {
+                Netplay.Clients[peer] = new RemoteClient { Id = peer, State = 10, IsActive = true, Socket = replies[peer] };
+                NetMessage.buffer[peer].broadcast = true;
+                Main.myPlayer = peer;
+                outgoing.Sent.Clear();
+                string shop = null;
+                resident.OnChatButtonClicked(false, ref shop);
+                requests[peer] = outgoing.Sent.Single()[offset..];
+                check(requests[peer].Length == 7 && requests[peer][0] == 1
+                    && BitConverter.ToInt16(requests[peer], 1) == resident.NPC.whoAmI,
+                    "both visitors address the cold-reloaded NPC through the actual commission button");
+            }
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            int winner = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese) ? 1 : 0;
+            int otherPeer = 1 - winner;
+            using (var first = new BinaryReader(new MemoryStream(requests[winner]))) resident.Mod.HandlePacket(first, winner);
+            check(replies[winner].Sent.Count(IsReply) == 1 && !replies[otherPeer].Sent.Any(IsReply),
+                "winning commission response is addressed only to its requester");
+            var awarded = Main.item.Where(item => item.active)
+                .Select(item => (item.whoAmI, item.type, item.stack, item.playerIndexTheItemIsReservedFor)).ToArray();
+            using (var second = new BinaryReader(new MemoryStream(requests[otherPeer]))) resident.Mod.HandlePacket(second, otherPeer);
+            check(replies[winner].Sent.Count(IsReply) == 1 && replies[otherPeer].Sent.Count(IsReply) == 1
+                && Main.item.Where(item => item.active)
+                    .Select(item => (item.whoAmI, item.type, item.stack, item.playerIndexTheItemIsReservedFor)).SequenceEqual(awarded),
+                "second pending commission receives private feedback without new drops or changed reservations");
+
+            string ReadReceipt(int peer)
+            {
+                using var reader = new BinaryReader(new MemoryStream(replies[peer].Sent.Single(IsReply)[offset..]));
+                check(reader.ReadByte() == 2 && reader.ReadInt16() == resident.NPC.whoAmI
+                    && reader.ReadUInt32() == BitConverter.ToUInt32(requests[peer], 3),
+                    "native receipt matches the request ID of the addressed visitor");
+                return NetworkText.Deserialize(reader).ToString();
+            }
+            string receipt = ReadReceipt(winner);
+            check(ReadReceipt(otherPeer) != receipt, "second visitor does not receive the success receipt");
+            return (winner, receipt);
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
+                NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast) = before;
         }
     }
 
