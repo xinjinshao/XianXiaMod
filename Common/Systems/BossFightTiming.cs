@@ -10,6 +10,7 @@ namespace XianXia.Common.Systems;
 public sealed class BossFightTiming : GlobalNPC
 {
     private static readonly bool Enabled = Environment.GetEnvironmentVariable("XIANXIA_RECORD_BOSS_FIGHTS") == "1";
+    private static readonly bool Audit = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1";
     private uint? spawnTick;
     private int activePlayersAtSpawn;
     private int lifeAtSpawn;
@@ -60,9 +61,9 @@ public sealed class BossFightTiming : GlobalNPC
                 creditedParticipants++;
         }
         return new Sample(npc.ModNPC.Name, Main.GameMode, Main.getGoodWorld, Main.zenithWorld, activePlayersAtSpawn,
-            creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start));
+            creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start), Audit);
     }
 
     internal readonly record struct Sample(string Boss, int Difficulty, bool ForTheWorthy, bool Zenith,
-        int ActivePlayersAtSpawn, int CreditedParticipants, int SpawnLife, int SpawnContactDamage, uint ElapsedTicks);
+        int ActivePlayersAtSpawn, int CreditedParticipants, int SpawnLife, int SpawnContactDamage, uint ElapsedTicks, bool Audit);
 }

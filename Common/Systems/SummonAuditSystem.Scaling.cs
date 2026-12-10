@@ -114,7 +114,8 @@ public partial class SummonAuditSystem
             boss.damage = 0;
             var sample = timing.Complete(boss, 30);
             check(sample is { Boss: "GardenWarden", ElapsedTicks: 60, CreditedParticipants: 2 }
-                && sample.Value.SpawnLife == life && sample.Value.SpawnContactDamage == damage,
+                && sample.Value.SpawnLife == life && sample.Value.SpawnContactDamage == damage
+                && sample.Value.Audit == (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1"),
                 "native timing retains spawn stats, counts credited slots and handles tick wraparound");
             check(timing.Complete(boss, 31) == null, "native timing reports each defeat at most once");
             timing.Begin(boss, 50);
