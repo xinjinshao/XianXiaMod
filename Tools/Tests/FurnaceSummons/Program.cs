@@ -151,4 +151,20 @@ foreach(int kind in Enumerable.Range(0,6)){
 }
 Reset();Check(new IronShardSpirit().CheckDead()&&new ArchivedImmortalSoul().CheckDead()&&new TribulationCloudling().CheckDead()&&new ObsessedSwordCultivator().CheckDead()&&new HerbGardenVineSpirit().CheckDead()&&new CelestialPuppet().CheckDead(),"natural companion deaths remain ordinary");
 foreach(int rewardMode in new[]{0,1,2}){Reset();var rewardBoss=Parent();var summonedReward=Child(rewardBoss);Main.netMode=rewardMode;Check(!summonedReward.PreKill(),"replenished furnace summons never run ordinary loot/death event path");Check(new IronShardSpirit().PreKill(),"natural furnace shards retain normal rewards");}
+Terraria.ModLoader.ModNPC[] naturalForms = [new IronShardSpirit(), new ArchivedImmortalSoul(),
+    new TribulationCloudling(), new ObsessedSwordCultivator(), new HerbGardenVineSpirit(), new CelestialPuppet()];
+int contactSlot = -1;
+foreach (var enemy in naturalForms)
+{
+    Collision.Blocked = true;
+    Check(!enemy.CanHitPlayer(Main.player[0], ref contactSlot), "Natural enemy contact is blocked by solid terrain.");
+    Collision.Blocked = false;
+    Check(enemy.CanHitPlayer(Main.player[0], ref contactSlot) && contactSlot == -1,
+        "Natural enemy contact resumes without changing the cooldown slot.");
+}
+Collision.Blocked = true;
+var trialCloud = new TribulationCloudling();
+trialCloud.NPC.GetGlobalNPC<global::XianXia.Common.Systems.HeartDemonStats>().IsHeartDemon = true;
+Check(trialCloud.CanHitPlayer(Main.player[0], ref contactSlot), "Heart Demon cloud retains its trial-specific contact rules.");
+Collision.Blocked = false;
 Console.WriteLine($"Furnace summon lifecycle: {checks} checks passed (mock engine boundary).");

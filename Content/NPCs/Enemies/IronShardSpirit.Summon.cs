@@ -123,7 +123,8 @@ public partial class IronShardSpirit
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => !furnaceSummon || (target.active && !target.dead && HasFinishedSummonWarning() && HasSynchronizedSummonTarget());
+        => furnaceSummon ? target.active && !target.dead && HasFinishedSummonWarning() && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !furnaceSummon || (HasFinishedSummonWarning() && HasSynchronizedSummonTarget());
 

@@ -94,7 +94,8 @@ public partial class HerbGardenVineSpirit
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => !vineSummon || (target.active && !target.dead && HasSynchronizedSummonTarget());
+        => vineSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !vineSummon || HasSynchronizedSummonTarget();
 

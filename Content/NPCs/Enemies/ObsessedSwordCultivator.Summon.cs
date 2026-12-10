@@ -94,7 +94,8 @@ public partial class ObsessedSwordCultivator
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => !swordSummon || (target.active && !target.dead && HasSynchronizedSummonTarget());
+        => swordSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !swordSummon || HasSynchronizedSummonTarget();
 

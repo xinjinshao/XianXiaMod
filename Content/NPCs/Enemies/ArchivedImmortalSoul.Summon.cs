@@ -94,7 +94,8 @@ public partial class ArchivedImmortalSoul
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => !moonSummon || (target.active && !target.dead && HasSynchronizedSummonTarget());
+        => moonSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !moonSummon || HasSynchronizedSummonTarget();
 

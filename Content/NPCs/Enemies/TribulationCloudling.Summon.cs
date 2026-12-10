@@ -94,7 +94,9 @@ public partial class TribulationCloudling
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => !cloudSummon || (target.active && !target.dead && HasSynchronizedSummonTarget());
+        => cloudSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
+            : NPC.GetGlobalNPC<global::XianXia.Common.Systems.HeartDemonStats>().IsHeartDemon
+                || global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !cloudSummon || HasSynchronizedSummonTarget();
 

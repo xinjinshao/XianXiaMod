@@ -1122,7 +1122,10 @@ public partial class SummonAuditSystem
             ModContent.NPCType<ShatteredJadeWorm>(), ModContent.NPCType<TalismanBat>(),
             ModContent.NPCType<MiasmaFlowerMoth>(), ModContent.NPCType<StarAbyssLarva>(),
             ModContent.NPCType<StarEclipsedCultivator>(), ModContent.NPCType<ScriptureArchiveEcho>(),
-            ModContent.NPCType<HeavenTabletGuard>(), ModContent.NPCType<MoonboneCultivator>()
+            ModContent.NPCType<HeavenTabletGuard>(), ModContent.NPCType<MoonboneCultivator>(),
+            ModContent.NPCType<ArchivedImmortalSoul>(), ModContent.NPCType<CelestialPuppet>(),
+            ModContent.NPCType<HerbGardenVineSpirit>(), ModContent.NPCType<ObsessedSwordCultivator>(),
+            ModContent.NPCType<IronShardSpirit>(), ModContent.NPCType<TribulationCloudling>()
         ];
         try
         {
