@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -353,5 +354,47 @@ public partial class SummonAuditSystem
             $"fresh server restores room ownership for {name} at the NPC's anchor");
         check(WorldGen.StartRoomCheck(center, floor - 2) && WorldGen.RoomNeeds(resident.type),
             $"fresh server loads a furnished room for {name}");
+        AuditReloadedTownServices(check, resident);
+    }
+
+    private static void AuditReloadedTownServices(Action<bool, string> check, NPC resident)
+    {
+        var before = (Main.netMode, Main.myPlayer, Main.player[0], WorldGen.prioritizedTownNPCType);
+        var queue = (bool[])Main.townNPCCanSpawn.Clone();
+        try
+        {
+            Array.Clear(Main.townNPCCanSpawn);
+            NPCLoader.CanTownNPCSpawn(1);
+            check(!Main.townNPCCanSpawn[resident.type], "fresh server does not queue a second copy of the reloaded resident");
+
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            var visitor = new Player { whoAmI = 0, active = true, statLife = 100, Center = resident.Center };
+            Main.player[0] = visitor;
+            visitor.SetTalkNPC(resident.whoAmI, false);
+            var provider = (CultivationTownNPC)resident.ModNPC;
+            AuditTownServiceChat(provider, check);
+
+            string shopName = null;
+            provider.OnChatButtonClicked(true, ref shopName);
+            var shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                .Single(candidate => candidate.FullName == $"XianXia/{provider.Name}/{shopName}");
+            var rows = new List<Item>();
+            shop.FillShop(rows, resident);
+            check(rows.Any(item => item != null && !item.IsAir), "fresh resident opens a populated registered shop for a visiting player");
+
+            visitor.Center = resident.Center + new Microsoft.Xna.Framework.Vector2(601, 0);
+            int claims = DownedBossSystem.ClaimedCommissions.Count;
+            int reputation = DownedBossSystem.SectReputation;
+            string response = provider.ClaimCommissionOnServer(visitor).ToString();
+            check(response == Language.GetTextValue("Mods.XianXia.NPCs.Commission.Unavailable")
+                && claims == DownedBossSystem.ClaimedCommissions.Count && reputation == DownedBossSystem.SectReputation,
+                "fresh resident refuses an out-of-range commission without changing world progress");
+        }
+        finally
+        {
+            queue.CopyTo(Main.townNPCCanSpawn, 0);
+            (Main.netMode, Main.myPlayer, Main.player[0], WorldGen.prioritizedTownNPCType) = before;
+        }
     }
 }
