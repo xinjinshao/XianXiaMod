@@ -21,6 +21,13 @@ namespace XianXia.Content.NPCs.Town;
 
 public abstract class CultivationTownNPC : ModNPC
 {
+    public override List<string> SetNPCNameList()
+    {
+        string prefix = $"Mods.XianXia.TownGuidance.Names.{Name}.";
+        return new List<string> { Language.GetTextValue(prefix + "First"), Language.GetTextValue(prefix + "Second"),
+            Language.GetTextValue(prefix + "Third") };
+    }
+
     private const string CommissionPrefix = "Mods.XianXia.NPCs.Commission.";
     private sealed record InitialCommission(string Id, string Boss, int Reputation, (int Type, int Stack)[] Rewards);
     private static readonly string[] CommissionOrder =
@@ -393,8 +400,6 @@ public class HerbSectApprentice : CultivationTownNPC
         return AnyPlayerHasItem<GreenwoodRoot>() || AnyPlayerAtStage(CultivationStage.QiAwakening);
     }
 
-    public override List<string> SetNPCNameList() => new() { "青萝", "木苓", "药篱" };
-
     public override string GetChat()
     {
         if (TryRouteChat(nameof(HerbSectApprentice), out string routeChat)) return routeChat;
@@ -462,8 +467,6 @@ public class WanderingArtificer : CultivationTownNPC
     {
         return AnyPlayerHasItem<FurnaceSlagIron>() || DownedBossSystem.DownedSpiritVeinWyrm;
     }
-
-    public override List<string> SetNPCNameList() => new() { "炉叟", "铁照", "游匠" };
 
     public override string GetChat()
     {
@@ -536,8 +539,6 @@ public class TribulationObserver : CultivationTownNPC
     {
         return AnyPlayerAtStage(CultivationStage.Foundation) || AnyPlayerHasItem<TribulationCloudDew>();
     }
-
-    public override List<string> SetNPCNameList() => new() { "观劫子", "听雷", "云衡" };
 
     public override string GetChat()
     {
@@ -622,8 +623,6 @@ public class ArchiveScrollSpirit : CultivationTownNPC
         return AnyPlayerAtStage(CultivationStage.GoldenCore) || AnyPlayerHasItem<SectTrialToken>();
     }
 
-    public override List<string> SetNPCNameList() => new() { "卷灵", "残页", "墨守" };
-
     public override string GetChat()
     {
         if (TryRouteChat(nameof(ArchiveScrollSpirit), out string routeChat)) return routeChat;
@@ -704,8 +703,6 @@ public class FallenHeavenMessenger : CultivationTownNPC
     {
         return AnyPlayerAtStage(CultivationStage.NascentSoul) || DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian");
     }
-
-    public override List<string> SetNPCNameList() => new() { "坠使", "玄告", "天残" };
 
     public override string GetChat()
     {

@@ -2,6 +2,13 @@
   "Mods": {
     "XianXia": {
       "TownGuidance": {
+        "Names": {
+          "HerbSectApprentice": { "First": "青萝", "Second": "木苓", "Third": "药篱" },
+          "WanderingArtificer": { "First": "炉叟", "Second": "铁照", "Third": "游匠" },
+          "TribulationObserver": { "First": "观劫子", "Second": "听雷", "Third": "云衡" },
+          "ArchiveScrollSpirit": { "First": "卷灵", "Second": "残页", "Third": "墨守" },
+          "FallenHeavenMessenger": { "First": "坠使", "Second": "玄告", "Third": "天残" }
+        },
         "Dialogue": {
           "HerbSectApprentice": {
             "Ready": "草木有灵，丹火要慢。筑基之前，丹药只是助缘，不是替你走路。",

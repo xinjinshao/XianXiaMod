@@ -277,6 +277,12 @@ public partial class SummonAuditSystem
             {
                 var culture = GameCulture.FromCultureName(language);
                 LanguageManager.Instance.SetLanguage(culture);
+                var spawnNames = npc.SetNPCNameList();
+                check(spawnNames.Count == 3 && spawnNames.Distinct().Count() == 3 && spawnNames.All(name =>
+                        name.Length >= 2 && (language == GameCulture.CultureName.Chinese
+                            ? name.All(character => character is >= '\u4E00' and <= '\u9FFF')
+                            : name.All(char.IsAsciiLetter))),
+                    $"native town NPC offers three localized spawn names: {npc.Name}/{language}");
                 string shopButton = "", commissionButton = "";
                 npc.SetChatButtons(ref shopButton, ref commissionButton);
                 string serviceKey = $"Mods.XianXia.TownGuidance.Services.{npc.Name}";

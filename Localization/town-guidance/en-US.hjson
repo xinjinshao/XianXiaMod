@@ -2,6 +2,13 @@
   "Mods": {
     "XianXia": {
       "TownGuidance": {
+        "Names": {
+          "HerbSectApprentice": { "First": "Qingluo", "Second": "Muling", "Third": "Yaoli" },
+          "WanderingArtificer": { "First": "Lusou", "Second": "Tiezhao", "Third": "Youjiang" },
+          "TribulationObserver": { "First": "Guanjiezi", "Second": "Tinglei", "Third": "Yunheng" },
+          "ArchiveScrollSpirit": { "First": "Juanling", "Second": "Canye", "Third": "Moshou" },
+          "FallenHeavenMessenger": { "First": "Zhuishi", "Second": "Xuangao", "Third": "Tiancan" }
+        },
         "Dialogue": {
           "HerbSectApprentice": {
             "Ready": "Herbs have spirit, and pill fire needs patience. Pills help your journey; they cannot walk it for you.",
