@@ -39,6 +39,7 @@ Mods: {
 					FishingPolePlaceWorkbench: "放下背包里的{0}，靠近它即可制作{1}。"
 					TalismanFishingPoleFromCursor: "{0}在鼠标光标上。将它放入快捷栏，选中后钓鱼。"
 					TalismanFishingPoleFromInventory: "将背包中的{0}移入快捷栏，选中后钓鱼。"
+					TalismanFishingCastAndReel: "选中{0}并向池中抛竿，浮标下沉时再次使用钓竿收线。"
 					TalismanFishingBait: "没有鱼饵时，可向{1}购买{0}（基础价格为{3}银币），捕捉{2}作鱼饵。"
 					TalismanFishingCatchBait: "选中快捷栏中的{0}，捕捉{1}作鱼饵。"
 					TalismanFishingNetFromInventory: "将背包中的{0}移入快捷栏，选中后捕捉{1}作鱼饵。"

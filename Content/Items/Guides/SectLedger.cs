@@ -164,7 +164,10 @@ public class SectLedger : ModItem
             fishing += FishingPolePreparation(player, local);
         else if (poleSlot >= 10)
             fishing += "\n" + Guidance("TalismanFishingPoleFromInventory").Format(player.inventory[poleSlot].Name);
-        if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
+        bool hasBait = player.inventory.Take(58).Any(item => !item.IsAir && item.bait > 0);
+        if (inVeins && poleSlot is >= 0 and < 10 && hasBait)
+            fishing += "\n" + Guidance("TalismanFishingCastAndReel").Format(player.inventory[poleSlot].Name);
+        if (!hasBait)
         {
             if (local && !Main.mouseItem.IsAir && Main.mouseItem.bait > 0)
                 fishing += "\n" + Guidance("TalismanFishingBaitFromCursor").Format(Main.mouseItem.Name);

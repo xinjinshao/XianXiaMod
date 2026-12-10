@@ -473,6 +473,23 @@ public partial class SummonAuditSystem
             }
             Main.showItemText = Main.gameMenu = Main.playerInventory = false;
             Main.mouseItem = new Item();
+            if (starterGear)
+            {
+                var ledger = ModContent.GetInstance<SectLedger>();
+                string castHint = ledger.GetLocalization("Guidance.TalismanFishingCastAndReel").Format(actor.HeldItem.Name);
+                int baitSlot = Array.FindIndex(actor.inventory, item => item.type == baitType && item.stack > 0);
+                Item bait = actor.inventory[baitSlot];
+                actor.inventory[baitSlot] = new Item();
+                check(!SectLedger.GetPreparation(actor).Contains(castHint),
+                    "native starter pond omits the casting guide while caught bait is absent from inventory");
+                actor.inventory[baitSlot] = bait;
+                int rodSlot = actor.selectedItem;
+                Item rod = actor.inventory[rodSlot];
+                check(SectLedger.GetPreparation(actor).Contains(castHint)
+                    && !castHint.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                    && actor.inventory[baitSlot] == bait && actor.inventory[rodSlot] == rod,
+                    "native starter pond names the crafted hotbar rod and explains casting and reeling before actual rod input");
+            }
             Main.screenPosition = actor.Center - new Vector2(400, 300);
             var aim = new Vector2((x + 18) * 16, (y + 8) * 16);
             Main.mouseX = (int)(aim.X - Main.screenPosition.X);
