@@ -5,6 +5,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
@@ -167,6 +168,8 @@ public partial class SummonAuditSystem
                 && !ReferenceEquals(npc, saved[npc.whoAmI]));
             check(resident != null && resident.townNPC && resident.friendly && !resident.homeless,
                 $"native prioritized town spawn creates and houses {template.Name}: {result}");
+            check(resident.ModNPC.SetNPCNameList().Contains(resident.GivenName),
+                $"native prioritized town spawn assigns a localized name to {template.Name}");
             check(Math.Abs(resident.homeTileX - center) < 7 && resident.homeTileY <= floor && resident.homeTileY > floor - 7,
                 $"native prioritized town spawn anchors {template.Name} inside the fixture");
             NPCLoader.CanTownNPCSpawn(1);
@@ -274,12 +277,18 @@ public partial class SummonAuditSystem
         int homeX = resident.homeTileX;
         int homeY = resident.homeTileY;
         string name = resident.ModNPC.Name;
+        var savedCulture = Language.ActiveCulture;
+        string savedGivenName = resident.GivenName;
+        string expectedGivenName = resident.ModNPC.SetNPCNameList()[0];
+        var reloadCulture = GameCulture.FromCultureName(savedCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese)
+            ? GameCulture.CultureName.English : GameCulture.CultureName.Chinese);
 
         var isolated = Enumerable.Range(0, savedNpcs.Length).Select(index => new NPC { whoAmI = index }).ToArray();
         try
         {
             Main.npc = (NPC[])isolated.Clone();
             Main.npc[resident.whoAmI] = resident;
+            resident.GivenName = expectedGivenName;
             using var stream = new MemoryStream();
             TagIO.ToStream(new TagCompound
             {
@@ -289,6 +298,7 @@ public partial class SummonAuditSystem
 
             Main.npc = isolated;
             WorldGen.TownManager = new TownRoomManager();
+            LanguageManager.Instance.SetLanguage(reloadCulture);
             stream.Position = 0;
             TagCompound sections = TagIO.FromStream(stream, true);
             loadNpcs.Invoke(null, new object[] { sections.GetList<TagCompound>("npcs") });
@@ -297,6 +307,9 @@ public partial class SummonAuditSystem
             check(reloaded != null && !ReferenceEquals(reloaded, resident) && !reloaded.homeless
                 && reloaded.homeTileX == homeX && reloaded.homeTileY == homeY,
                 $"native mod world NPC section restores {name} and its housing coordinates");
+            check(!reloaded.ModNPC.SetNPCNameList().Contains(expectedGivenName)
+                && reloaded.GivenOrTypeName == expectedGivenName,
+                $"native mod world NPC section restores the stored name of {name} in a different language");
             check(WorldGen.TownManager.HasRoom(resident.type, out var home) && home.X == homeX && home.Y == homeY,
                 $"native mod world housing section restores the room registration for {name}");
 
@@ -310,6 +323,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            resident.GivenName = savedGivenName;
+            LanguageManager.Instance.SetLanguage(savedCulture);
             Main.npc = savedNpcs;
             WorldGen.TownManager = savedRooms;
             NPC.ShimmeredTownNPCs[resident.type] = shimmered;
