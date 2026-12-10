@@ -32,6 +32,7 @@ Mods: {
 					TalismanLocalFishing: "你已进入{1}。可在此处的水池钓鱼，有机会钓到{0}。"
 					TalismanLocalHoneyFishing: "你已进入{1}。可在此处的水池或蜂蜜池钓鱼，有机会钓到{0}。"
 					TalismanMaterialFromCursor: "{0}在鼠标光标上。将它放入背包，计入引气符材料。"
+					BreakthroughBagFromCursor: "将光标上的{0}放入背包，再开启获得{1}。"
 					TalismanOpenCrateFromCursor: "{0}在鼠标光标上。将它放入背包，再右键开启。"
 					TalismanFishingNetFromCursor: "{0}在鼠标光标上。将它放入快捷栏，选中后捕捉{1}作鱼饵。"
 					TalismanFishingBaitFromCursor: "{0}在鼠标光标上。将它放入背包即可用作鱼饵。"

@@ -117,8 +117,22 @@ public class SectLedger : ModItem
         {
             CultivationStage.QiAwakening => FirstTalismanPreparation(player, item, local),
             CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local),
-            _ => ""
+            _ => BreakthroughBagPreparation(player, item, local)
         });
+    }
+
+    private static string BreakthroughBagPreparation(Player player, int item, bool local)
+    {
+        var bags = ModContent.GetInstance<BossRewardSources>().ForItem(item)
+            .Where(source => source.BagType > 0 && source.Conditions.Length == 0)
+            .Select(source => source.BagType).Distinct();
+        int carriedBag = bags.FirstOrDefault(bag => CarriedCount(player, bag, 1) > 0);
+        if (carriedBag > 0)
+            return "\n" + Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag",
+                Lang.GetItemNameValue(item), Lang.GetItemNameValue(carriedBag));
+        if (local && !Main.mouseItem.IsAir && bags.Contains(Main.mouseItem.type))
+            return "\n" + Guidance("BreakthroughBagFromCursor").Format(Main.mouseItem.Name, Lang.GetItemNameValue(item));
+        return "";
     }
 
     private static string FirstTalismanPreparation(Player player, int talisman, bool local)

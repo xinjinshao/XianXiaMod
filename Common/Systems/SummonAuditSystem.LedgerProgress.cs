@@ -1499,6 +1499,7 @@ public partial class SummonAuditSystem
                         "native Foundation breakthrough immediately changes the ledger to the active tribulation");
                 craftedPill.TurnToAir();
             }
+            AuditBreakthroughBagGuidance(check, ledger);
         }
         finally
         {
@@ -1514,6 +1515,47 @@ public partial class SummonAuditSystem
             Main.showItemText = oldShowItemText;
             Main.numAvailableRecipes = oldRecipeCount;
             Array.Copy(oldRecipes, Main.availableRecipe, oldRecipes.Length);
+        }
+    }
+
+    private static void AuditBreakthroughBagGuidance(Action<bool, string> check, SectLedger ledger)
+    {
+        var actor = new Player { whoAmI = 0, active = true };
+        Main.player[0] = actor;
+        Main.mouseItem = new Item();
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        foreach (var (stage, material, bag) in new[]
+        {
+            (CultivationStage.Foundation, ModContent.ItemType<StarEclipseCrystal>(), ModContent.ItemType<AbyssalStarWombBag>()),
+            (CultivationStage.NascentSoul, ModContent.ItemType<HeavenDaoFragment>(), ModContent.ItemType<BrokenHeavenInspectorBag>()),
+            (CultivationStage.SpiritSevering, ModContent.ItemType<Moonbone>(), ModContent.ItemType<MoonboneImmortalBag>()),
+            (CultivationStage.Tribulation, ModContent.ItemType<DaoSeveringDust>(), ModContent.ItemType<OldHeavenDaoCoreBag>())
+        })
+        {
+            state.cultivationStage = stage;
+            var before = state.CaptureSnapshot();
+            string materialName = Lang.GetItemNameValue(material), bagName = Lang.GetItemNameValue(bag);
+            string move = ledger.GetLocalization("Guidance.BreakthroughBagFromCursor").Format(bagName, materialName);
+            string open = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag", materialName, bagName);
+            actor.inventory[0] = new Item(ModContent.ItemType<SpiritVeinWyrmBag>());
+            check(!SectLedger.GetPreparation(actor).Contains(open) && !SectLedger.GetPreparation(actor).Contains(move),
+                "native unrelated boss bag does not produce breakthrough guidance");
+            Main.mouseItem = new Item(bag);
+            string held = SectLedger.GetPreparation(actor);
+            check(held.Contains(move) && !held.Contains(open) && Main.mouseItem.stack == 1
+                && !move.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                "native bag on the cursor is named for the next breakthrough material");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 1);
+            string stored = SectLedger.GetPreparation(actor);
+            check(stored.Contains(open) && !stored.Contains(move) && Main.mouseItem.IsAir
+                && actor.inventory[1].type == bag && actor.inventory[1].stack == 1 && state.CaptureSnapshot() == before,
+                "native putting the boss bag in inventory changes the guide to opening it");
+            actor.inventory[2] = new Item(material);
+            check(!SectLedger.GetPreparation(actor).Contains(open) && actor.inventory[1].stack == 1,
+                "native acquiring the breakthrough material hides the bag hint without opening it");
+            actor.inventory[1].TurnToAir();
+            actor.inventory[2].TurnToAir();
         }
     }
 
