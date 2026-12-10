@@ -101,6 +101,22 @@ public partial class SummonAuditSystem
                         && reopenedSlots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0)
                         && slots.Count(entry => entry?.type == item) == (scenario.Allowed ? 1 : 0),
                         $"native town shop isolates successive views of one NPC: {rule.Seller}/{rule.Item}/{scenario.Name}/{viewer}");
+                    if (rule.Reputation > 0)
+                    {
+                        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+                        string itemName = Lang.GetItemNameValue(item);
+                        foreach (int peer in new[] { viewer, 1 - viewer })
+                        {
+                            Main.myPlayer = peer;
+                            bool allowed = peer == viewer ? scenario.Allowed : otherAllowed;
+                            string hint = allowed
+                                ? Terraria.Localization.Language.GetTextValue(prefix + "Available", itemName)
+                                : Terraria.Localization.Language.GetTextValue(prefix + "Requirements", itemName,
+                                    CultivationStatusText.StageName(rule.Stage), scenario.Rep, rule.Reputation);
+                            check(!hint.Contains(prefix) && npc.ModNPC.GetChat().Contains(hint, StringComparison.Ordinal),
+                                $"native town dialogue matches the active stock and current reputation: {rule.Seller}/{scenario.Name}/{peer}");
+                        }
+                    }
                 }
             }
         } finally {

@@ -1,8 +1,8 @@
 using System.IO;
 namespace Microsoft.Xna.Framework {public record struct Vector2(float X,float Y){public static float DistanceSquared(Vector2 a,Vector2 b)=>(a.X-b.X)*(a.X-b.X)+(a.Y-b.Y)*(a.Y-b.Y);}}
 namespace Terraria {
-public static class Lang {public static (string Key, int Type) GetItemName(int type)=>(Terraria.ModLoader.ModContent.ItemName(type),type);}
-public class Player {public bool active=true,dead,CCed,noItems;public int talkNPC=-1;public Microsoft.Xna.Framework.Vector2 Center;public XianXia.Common.Players.XianXiaPlayer State=new();public List<(int Type,int Stack)> Rewards=new();public T GetModPlayer<T>()=>(T)(object)State;public bool HasItem(int type)=>false;public int whoAmI;public object getRect()=>this;public void QuickSpawnItem(object source,int type,int stack)=>Rewards.Add((type,stack));}
+public static class Lang {public static (string Key, int Type) GetItemName(int type)=>(Terraria.ModLoader.ModContent.ItemName(type),type);public static string GetItemNameValue(int type)=>Terraria.ModLoader.ModContent.ItemName(type);}
+public class Player {public bool active=true,dead,CCed,noItems;public int talkNPC=-1;public Microsoft.Xna.Framework.Vector2 Center;public XianXia.Common.Players.XianXiaPlayer State=new();public List<(int Type,int Stack)> Rewards=new();public T GetModPlayer<T>()=>(T)(object)State;public bool TryGetModPlayer<T>(out T value){value=GetModPlayer<T>();return true;}public bool HasItem(int type)=>false;public int whoAmI;public object getRect()=>this;public void QuickSpawnItem(object source,int type,int stack)=>Rewards.Add((type,stack));}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;public bool active=true,townNPC,friendly;public int whoAmI,width,height,aiStyle,damage,defense,lifeMax;public float knockBackResist;public object HitSound,DeathSound;public Terraria.ModLoader.ModNPC ModNPC;public Microsoft.Xna.Framework.Vector2 Center;public HappinessStub Happiness=new();public object GetSource_FromThis()=>this;}
 public class HappinessStub {public void SetBiomeAffection<T>(Terraria.GameContent.Personalities.AffectionLevel level){}}
 public class Item {public bool active;public int type,stack,playerIndexTheItemIsReservedFor,timeSinceTheItemHasBeenReservedForSomeone;
@@ -28,6 +28,7 @@ public class NPCShop {public NPCShop(int type){}public void Add<T>() where T:Mod
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=100+ids.Count;return ids[t];}public static int ItemType<T>() where T:ModItem=>Id(typeof(T));public static string ItemName(int type)=>ids.Single(p=>p.Value==type).Key.Name;}
 }
 namespace XianXia.Common.Players {public class XianXiaPlayer {public CultivationStage cultivationStage;public int spiritPressure,tribulationTimer; public bool CanRetryTribulation()=>cultivationStage>=CultivationStage.Foundation&&tribulationTimer==0;}}
+namespace XianXia.Common.Players {public static class CultivationStatusText {public static string StageName(CultivationStage stage)=>stage.ToString();}}
 namespace XianXia.Common.Animation {public static class NpcFrameAnimator {public const int TownFrameCount=25;public static void Animate(Terraria.NPC npc,int h,int count,int ticks){}}}
 namespace XianXia.Content.Items.Stations {public class AlchemyCauldron : Terraria.ModLoader.ModItem{}}
 namespace XianXia.Content.Items.HandGenerated {public class ArchiveRemnantLight : Terraria.ModLoader.ModItem{}}

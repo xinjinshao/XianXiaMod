@@ -60,7 +60,40 @@ public abstract class CultivationTownNPC : ModNPC
     protected static string ServiceChat(string npc, string dialogue, params object[] args) =>
         Language.GetTextValue($"Mods.XianXia.TownGuidance.Dialogue.{npc}.{dialogue}", args)
         + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
+        + ReputationShopHint(npc, Main.LocalPlayer)
         + CommissionHint(npc, Main.LocalPlayer);
+
+    private static string ReputationShopHint(string npc, Player player)
+    {
+        int item;
+        CultivationStage stage;
+        int reputation;
+        switch (npc)
+        {
+            case nameof(ArchiveScrollSpirit):
+                item = ModContent.ItemType<NascentSoulJadeBox>();
+                stage = ArchiveScrollSpirit.JadeBoxStage;
+                reputation = ArchiveScrollSpirit.JadeBoxReputation;
+                break;
+            case nameof(FallenHeavenMessenger):
+                item = ModContent.ItemType<DaoSeveringRing>();
+                stage = FallenHeavenMessenger.RingStage;
+                reputation = FallenHeavenMessenger.RingReputation;
+                break;
+            default:
+                return "";
+        }
+        if (player is not { active: true, dead: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+            return "";
+
+        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+        string itemName = Lang.GetItemNameValue(item);
+        string hint = cultivation.cultivationStage >= stage && DownedBossSystem.HasSectReputation(reputation)
+            ? Language.GetTextValue(prefix + "Available", itemName)
+            : Language.GetTextValue(prefix + "Requirements", itemName, CultivationStatusText.StageName(stage),
+                DownedBossSystem.SectReputation, reputation);
+        return "\n\n" + hint;
+    }
 
     private static string CommissionHint(string npc, Player player)
     {
@@ -516,6 +549,8 @@ public class TribulationObserver : CultivationTownNPC
 [AutoloadHead]
 public class ArchiveScrollSpirit : CultivationTownNPC
 {
+    internal const CultivationStage JadeBoxStage = CultivationStage.GoldenCore;
+    internal const int JadeBoxReputation = 80;
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 12; NPC.knockBackResist = 0.75f; NPC.lifeMax = 200; }
 
     public override void SetStaticDefaults()
@@ -550,9 +585,9 @@ public class ArchiveScrollSpirit : CultivationTownNPC
             return ServiceChat(nameof(ArchiveScrollSpirit), "SwordSoul");
         }
 
-        if (!DownedBossSystem.HasSectReputation(80))
+        if (!DownedBossSystem.HasSectReputation(JadeBoxReputation))
         {
-            return ServiceChat(nameof(ArchiveScrollSpirit), "Reputation", DownedBossSystem.SectReputation);
+            return ServiceChat(nameof(ArchiveScrollSpirit), "Reputation");
         }
 
         return ServiceChat(nameof(ArchiveScrollSpirit), "Ready");
@@ -579,13 +614,12 @@ public class ArchiveScrollSpirit : CultivationTownNPC
         if (!LocalAtStage(CultivationStage.GoldenCore))
         {
             HideShopItem<FormlessSwordWheel>(items);
-            HideShopItem<NascentSoulJadeBox>(items);
         }
         if (!Downed("abyssal_star_womb"))
         {
             HideShopItem<StarAbyssInscriptionNeedle>(items);
         }
-        if (!DownedBossSystem.HasSectReputation(80))
+        if (!LocalAtStage(JadeBoxStage) || !DownedBossSystem.HasSectReputation(JadeBoxReputation))
         {
             HideShopItem<NascentSoulJadeBox>(items);
         }
@@ -596,6 +630,8 @@ public class ArchiveScrollSpirit : CultivationTownNPC
 [AutoloadHead]
 public class FallenHeavenMessenger : CultivationTownNPC
 {
+    internal const CultivationStage RingStage = CultivationStage.Tribulation;
+    internal const int RingReputation = 160;
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 24; NPC.lifeMax = 300; NPC.knockBackResist = 0.6f; }
 
     public override void SetStaticDefaults()
@@ -642,9 +678,9 @@ public class FallenHeavenMessenger : CultivationTownNPC
             return ServiceChat(nameof(FallenHeavenMessenger), "Guardian");
         }
 
-        if (!DownedBossSystem.HasSectReputation(160))
+        if (!DownedBossSystem.HasSectReputation(RingReputation))
         {
-            return ServiceChat(nameof(FallenHeavenMessenger), "Reputation", DownedBossSystem.SectReputation);
+            return ServiceChat(nameof(FallenHeavenMessenger), "Reputation");
         }
 
         return ServiceChat(nameof(FallenHeavenMessenger), "Ready");
@@ -675,11 +711,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
         {
             HideShopItem<BrokenHeavenInscriptionNeedle>(items);
         }
-        if (!LocalAtStage(CultivationStage.Tribulation))
-        {
-            HideShopItem<DaoSeveringRing>(items);
-        }
-        if (!DownedBossSystem.HasSectReputation(160))
+        if (!LocalAtStage(RingStage) || !DownedBossSystem.HasSectReputation(RingReputation))
         {
             HideShopItem<DaoSeveringRing>(items);
         }
