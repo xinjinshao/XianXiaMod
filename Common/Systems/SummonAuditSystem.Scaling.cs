@@ -244,15 +244,33 @@ public partial class SummonAuditSystem
                 sample = strike;
             }
             Rectangle targetHitbox = target.Hitbox;
-            int flightTicks = 0;
-            while (sample.active && !sample.Hitbox.Intersects(targetHitbox) && flightTicks < 90)
-            {
-                sample.Update(sample.whoAmI);
-                flightTicks++;
-            }
+            Vector2 launchPoint = sample.Center;
+            Vector2 launchVelocity = sample.velocity;
+            int flightTicks = AdvanceEnemyShot(sample, targetHitbox);
             check(sample.active && flightTicks > 0 && sample.Hitbox.Intersects(targetHitbox),
                 $"native {name} reaches the stationary target after {flightTicks} flight ticks");
             AuditHostileProjectileHealthLoss(check, sample, target, target.Center, launchDamage, name);
+            int replaySlot = Projectile.NewProjectile(enemy.GetSource_FromAI(), launchPoint, launchVelocity,
+                sample.type, sample.damage, sample.knockBack, sample.owner);
+            check(replaySlot >= 0 && replaySlot < Main.maxProjectiles, $"native {name} can replay the launch for terrain collision");
+            Projectile replay = Main.projectile[replaySlot];
+            ownedProjectiles.Add(replay);
+            bool falls = replay.ModProjectile is TribulationLightningProjectile;
+            Vector2 midpoint = (launchPoint + target.Center) * 0.5f;
+            int barrierX = (int)midpoint.X / 16;
+            int barrierY = (int)midpoint.Y / 16;
+            for (int offset = -3; offset <= 3; offset++)
+            {
+                Tile stone = Main.tile[barrierX + (falls ? offset : 0), barrierY + (falls ? 0 : offset)];
+                stone.TileType = TileID.Stone;
+                stone.HasTile = true;
+            }
+            int blockedTicks = AdvanceEnemyShot(replay, targetHitbox);
+            int projectileEdge = falls ? replay.Hitbox.Bottom : replay.Hitbox.Right;
+            int barrierEdge = (falls ? barrierY : barrierX) * 16;
+            check(!replay.active && !replay.Hitbox.Intersects(targetHitbox) && blockedTicks > 0 && blockedTicks < flightTicks
+                && Math.Abs(projectileEdge - barrierEdge) <= 20,
+                $"native terrain blocks {name} after {blockedTicks} ticks versus {flightTicks} in open air");
             foreach (Projectile shot in shots)
                 shot.active = false;
             sample.active = false;
@@ -263,6 +281,17 @@ public partial class SummonAuditSystem
             foreach (var (x, y, tile) in corridor)
                 tile.Restore(Main.tile[x, y]);
         }
+    }
+
+    private static int AdvanceEnemyShot(Projectile shot, Rectangle targetHitbox)
+    {
+        int ticks = 0;
+        while (shot.active && !shot.Hitbox.Intersects(targetHitbox) && ticks < 90)
+        {
+            shot.Update(shot.whoAmI);
+            ticks++;
+        }
+        return ticks;
     }
 
     private static void AuditJiaoFlankWorldEdges(Action<bool, string> check, ThunderMarshJiao jiao,
