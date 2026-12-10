@@ -532,9 +532,6 @@ public partial class SummonAuditSystem
             for (int stage = 0; stage < ClassPathRealms.Length; stage++)
             for (int path = 0; path < 4; path++)
             {
-                if (fixedRolls && (stage != 0 || path != 0))
-                    continue;
-
                 Main.hardMode = stage >= 2;
                 NPC.downedPlantBoss = stage >= 3;
                 NPC.downedGolemBoss = stage >= 4;
@@ -720,7 +717,7 @@ public partial class SummonAuditSystem
                     check(accepted > 0 && (fullEnergy || refused > 0) && spent == accepted * paidCost && regenerated > 0
                         && state.spiritualEnergy == initialEnergy + regenerated - spent && state.spiritualEnergy >= 0,
                         $"class path spirit endurance; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={weapon.Name}; frames={frames}; cadence={cadence}; initial={initialEnergy}; accepted={accepted}; refused={refused}; openingCasts={openingCasts}; spent={spent}; regenerated={regenerated}; remaining={state.spiritualEnergy}");
-                if (weapon != null && !moving && !grouped)
+                if (weapon != null && !moving && !grouped && !fixedRolls)
                 {
                     if (!fullEnergy)
                         lowEnergyOpeningCasts[stage, path] = openingCasts;
@@ -736,7 +733,7 @@ public partial class SummonAuditSystem
                     check(targetDamage <= unarmoredMovingDamage[stage, path],
                         $"class path armor comparison; stage={stage}; weapon={item.ModItem.Name}; defense={defense}; damage={targetDamage}; unarmored={unarmoredMovingDamage[stage, path]}");
                 check(target.active && targetDamage > 0 && damagingUpdates > 0 && updateDamage <= targetDamage,
-                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}"));
+                    FormattableString.Invariant($"class path target damage; moving={moving}; grouped={grouped}; fullEnergy={fullEnergy}; defense={defense}; stage={stage}; weapon={item.ModItem.Name}; update=projectile; frames={frames}; openingDamage={openingDamage}; damage={targetDamage}; dps={targetDamage * 60d / frames:F2}; damagingUpdates={damagingUpdates}; updateDamage={updateDamage}; fixedRolls={fixedRolls}"));
                 if (woodgrainDamage != null)
                 {
                     check(woodgrainDamage.Count == damagingUpdates && woodgrainDamage.Sum(entry => entry.LifeLost) == targetDamage,
