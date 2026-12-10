@@ -151,6 +151,10 @@ public class SectLedger : ModItem
             return materials + "\n" + Guidance("TalismanOpenCarriedCrate").Format(crateName);
         if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == crate)
             return materials + "\n" + Guidance("TalismanOpenCrateFromCursor").Format(crateName);
+        if (local && !Main.mouseItem.IsAir &&
+            ((Main.mouseItem.type == stone && stones < QiDrawingTalisman.SpiritStoneCost)
+                || (Main.mouseItem.type == gel && gels < QiDrawingTalisman.SpiritGelCost)))
+            return materials + "\n" + Guidance("TalismanMaterialFromCursor").Format(Main.mouseItem.Name);
 
         bool inVeins = player.InModBiome<ShallowSpiritVeinsBiome>();
         string fishingKey = inVeins

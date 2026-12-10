@@ -1152,6 +1152,27 @@ public partial class SummonAuditSystem
             string benchName = Lang.GetItemNameValue(ItemID.WorkBench), talismanName = Lang.GetItemNameValue(talisman);
             string clearWorkbenchCursor = ledger.GetLocalization("Guidance.ClearCursorAtWorkbench").Format(benchName, talismanName);
             string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(benchName, talismanName);
+            foreach (int materialSlot in new[] { 0, 1 })
+            {
+                Item material = beginner.inventory[materialSlot];
+                int materialType = material.type;
+                int count = material.stack;
+                Main.mouseItem = material;
+                beginner.inventory[materialSlot] = new Item();
+                string moveMaterial = ledger.GetLocalization("Guidance.TalismanMaterialFromCursor").Format(material.Name);
+                string pending = SectLedger.GetPreparation(beginner);
+                check(pending.Contains(moveMaterial) && !pending.Contains(readyAtWorkbench)
+                    && !moveMaterial.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                    && Main.mouseItem == material && Main.mouseItem.stack == count,
+                    "native starter ledger guides a missing talisman ingredient into inventory without moving it");
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, materialSlot);
+                string stocked = SectLedger.GetPreparation(beginner);
+                check(Main.mouseItem.IsAir && beginner.inventory[materialSlot].type == materialType
+                    && beginner.inventory[materialSlot].stack == count
+                    && stocked.Contains(readyAtWorkbench) && !stocked.Contains(moveMaterial),
+                    "native storing the talisman ingredient enables the workbench guidance");
+            }
             bool TalismanIsListed()
             {
                 Recipe.FindRecipes();
