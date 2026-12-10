@@ -1,4 +1,3 @@
-using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -36,10 +35,10 @@ public class SpiritualEnergyUIState : UIState
         Vector2 configured = new(config.EnergyBarX, config.EnergyBarY);
         if (configured != configuredPosition) { configuredPosition = configured; ResetPosition(); }
         Vector2 desired = sessionPosition ?? configured;
-        float scale = Math.Max(0.01f, Main.UIScale);
+        float scale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         return new Vector2(
-            MathHelper.Clamp(desired.X, 0f, Math.Max(0f, Main.screenWidth / scale - frameTexture.Value.Width)),
-            MathHelper.Clamp(desired.Y, 0f, Math.Max(0f, Main.screenHeight / scale - frameTexture.Value.Height)));
+            CultivationPanelLayoutRules.ClampHudCoordinate(desired.X, Main.screenWidth / scale, frameTexture.Value.Width),
+            CultivationPanelLayoutRules.ClampHudCoordinate(desired.Y, Main.screenHeight / scale, frameTexture.Value.Height));
     }
 
     public override void Update(GameTime gameTime)
@@ -48,7 +47,7 @@ public class SpiritualEnergyUIState : UIState
         if (!CultivationPanelFocus.CanInteractWithEnergyBar(Main.LocalPlayer)
             || !Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) { CancelDrag(); return; }
         Vector2 position = Position();
-        Vector2 mouse = Main.MouseScreen / Math.Max(0.01f, Main.UIScale);
+        Vector2 mouse = Main.MouseScreen / CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         bool shift = Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
         if (!dragging && shift && Main.mouseLeft && Main.mouseLeftRelease
             && new Rectangle((int)position.X, (int)position.Y, frameTexture.Value.Width, frameTexture.Value.Height).Contains(mouse.ToPoint())
@@ -101,7 +100,7 @@ public class SpiritualEnergyUIState : UIState
             Vector2.Zero,
             0.8f
         );
-        Vector2 mouse = Main.MouseScreen / Main.UIScale;
+        Vector2 mouse = Main.MouseScreen / CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         if (CultivationPanelFocus.CanInteractWithEnergyBar(player)
             && new Rectangle((int)position.X, (int)position.Y, frame.Width, frame.Height).Contains(mouse.ToPoint()))
         {

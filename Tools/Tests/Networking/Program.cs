@@ -2028,6 +2028,24 @@ Check(deferredSkillLabel.Text == "Rune Shot" && Game.hoverItemName == "Rune Shot
 foreach(int pixels in new[]{320,480,720,1080,1920})foreach(float scale in new[]{.75f,1f,1.5f,2f})foreach(int maximum in new[]{410,680}) {
  float extent=CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);Check(extent>0&&extent<=maximum&&extent<=pixels/scale-20+.001f,"World route shell fits scaled viewport without a forced overflowing minimum");
 }
+foreach (float invalidScale in new[] { 0f, -1f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+{
+    Check(CultivationPanelLayoutRules.SafeScale(invalidScale) == 1f
+        && CultivationPanelLayoutRules.FitExtent(320, invalidScale, 680) == 300f,
+        "Invalid UI scaling uses the same unscaled geometry and mouse input origin");
+}
+foreach (float scale in new[] { .75f, 1f, 2f })
+{
+    float viewport = 320f / scale;
+    Check(CultivationPanelLayoutRules.SafeScale(scale) == scale
+        && CultivationPanelLayoutRules.ClampHudCoordinate(4000f, viewport, 120) == viewport - 120,
+        "A valid high or low scale clamps the HUD to the visible right edge");
+    foreach (float invalidPosition in new[] { -20f, float.NaN, float.PositiveInfinity, float.NegativeInfinity })
+        Check(CultivationPanelLayoutRules.ClampHudCoordinate(invalidPosition, viewport, 120) == 0,
+            "Negative or invalid HUD positions resolve to the visible origin");
+}
+Check(CultivationPanelLayoutRules.ClampHudCoordinate(28, 80, 120) == 0,
+    "A viewport narrower than the HUD anchors the bar at its leading edge");
 foreach (var (width, height, zoom) in new[] { (1920, 1080, 1f), (320, 200, 2f), (640, 240, 1.75f), (320, 200, float.NaN) })
 {
     float safeZoom = float.IsFinite(zoom) ? zoom : 1f;

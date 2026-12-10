@@ -2,9 +2,14 @@ namespace XianXia.Common.Systems;
 
 public static class CultivationPanelLayoutRules
 {
+    internal static float SafeScale(float scale) => float.IsFinite(scale) && scale > 0 ? scale : 1f;
+
+    internal static float ClampHudCoordinate(float preferred, float viewport, float extent) =>
+        System.Math.Clamp(float.IsFinite(preferred) ? preferred : 0, 0, System.Math.Max(0, viewport - extent));
+
     public static float FitExtent(int pixels,float scale,int maximum)
     {
-        float safeScale = float.IsFinite(scale) && scale > 0 ? scale : 1f;
+        float safeScale = SafeScale(scale);
         float viewport = System.Math.Max(1,pixels / safeScale);
         return System.Math.Min(maximum,System.Math.Max(1,viewport - 20));
     }
@@ -12,11 +17,11 @@ public static class CultivationPanelLayoutRules
     internal static (float X, float Y, float Width, float Height) SkillPanelBounds(
         int pixelsWide, int pixelsHigh, float uiScale, float preferredX, float preferredY)
     {
-        float scale = float.IsFinite(uiScale) && uiScale > 0 ? uiScale : 1f;
+        float scale = SafeScale(uiScale);
         float width = FitExtent(pixelsWide, scale, 300);
         float height = FitExtent(pixelsHigh, scale, 300);
-        return (System.Math.Clamp(float.IsFinite(preferredX) ? preferredX : 0, 0, System.Math.Max(0, pixelsWide / scale - width)),
-            System.Math.Clamp(float.IsFinite(preferredY) ? preferredY : 0, 0, System.Math.Max(0, pixelsHigh / scale - height)),
+        return (ClampHudCoordinate(preferredX, pixelsWide / scale, width),
+            ClampHudCoordinate(preferredY, pixelsHigh / scale, height),
             width, height);
     }
 

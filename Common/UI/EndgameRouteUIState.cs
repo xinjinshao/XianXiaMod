@@ -214,9 +214,9 @@ public class EndgameRouteUIState : UIState
     public override void Update(GameTime gameTime)
     {
         if (!ValidSelection() || Main.keyState.IsKeyDown(Keys.Escape) || ArtifactKeybindSystem.RouteCancelKey?.JustPressed == true) { ModContent.GetInstance<EndgameRouteUISystem>().Close(); return; }
-        float scale = Math.Max(0.01f, Main.UIScale);
-        float width = CultivationPanelLayoutRules.FitExtent(Main.screenWidth,Main.UIScale,680);
-        float height = CultivationPanelLayoutRules.FitExtent(Main.screenHeight,Main.UIScale,410);
+        float scale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
+        float width = CultivationPanelLayoutRules.FitExtent(Main.screenWidth,scale,680);
+        float height = CultivationPanelLayoutRules.FitExtent(Main.screenHeight,scale,410);
         if (panel.Width.Pixels != width || panel.Height.Pixels != height)
         {
             panel.Width.Set(width,0); panel.Height.Set(height,0); panel.Recalculate();

@@ -234,11 +234,12 @@ public class InscriptionUIState : UIState
         Player player = Main.LocalPlayer;
         if (!ToolStillMatches(player) || Main.keyState.IsKeyDown(Keys.Escape)
             || ArtifactKeybindSystem.ForgeCancelKey?.JustPressed == true) { Close(); return; }
-        float width = InscriptionRules.PanelExtent(Main.screenWidth,Main.UIScale,540), height = InscriptionRules.PanelExtent(Main.screenHeight,Main.UIScale,500);
+        float scale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
+        float width = InscriptionRules.PanelExtent(Main.screenWidth,scale,540), height = InscriptionRules.PanelExtent(Main.screenHeight,scale,500);
         if (panel.Width.Pixels != width || panel.Height.Pixels != height) {
             panel.Width.Set(width,0); panel.Height.Set(height,0); panel.Recalculate(); LayoutContent();
         }
-        if (panel.ContainsPoint(Main.MouseScreen / Math.Max(0.01f, Main.UIScale))) player.mouseInterface = true;
+        if (panel.ContainsPoint(Main.MouseScreen / scale)) player.mouseInterface = true;
         bool staleTarget = targetSlot >= 0 && !TargetStillMatches(player);
         if (staleTarget) InvalidateTarget();
         if (revealConfirmationFailure)

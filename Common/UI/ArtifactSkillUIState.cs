@@ -117,7 +117,7 @@ public class ArtifactSkillUIState : UIState
             buttonCulture = Language.ActiveCulture;
         }
         var config = Terraria.ModLoader.ModContent.GetInstance<XianXiaClientConfig>();
-        float scale = float.IsFinite(Main.UIScale) && Main.UIScale > 0 ? Main.UIScale : 1f;
+        float scale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         Vector2 mouse = Main.MouseScreen / scale;
         Vector2 configured = new(config.SkillPanelX, config.SkillPanelY);
         Vector2 preferred = PreferredPosition(configured);
