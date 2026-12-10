@@ -250,18 +250,13 @@ public class SectLedger : ModItem
         Recipe[] readyRecipes = System.Array.Empty<Recipe>();
         if (local && player.adjTile[stationTile])
         {
-            if (!Main.mouseItem.IsAir)
-                stationHint = "ClearCursorAtAlchemyStation";
-            else
-            {
-                readyRecipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
-                    && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
-                    && recipe.Conditions.All(condition => condition.IsMet())
-                    && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack))
-                    .ToArray();
-                if (readyRecipes.Length > 0)
-                    stationHint = "ReadyToCraftAtStation";
-            }
+            readyRecipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled && recipe.createItem.type == pill
+                && recipe.HasTile(stationTile) && recipe.requiredTile.All(tile => player.adjTile[tile])
+                && recipe.Conditions.All(condition => condition.Description.Key == "Mods.XianXia.PillQuality.EmptyCursor" || condition.IsMet())
+                && recipe.requiredItem.All(ingredient => CarriedCount(player, ingredient.type, ingredient.stack) == ingredient.stack))
+                .ToArray();
+            if (readyRecipes.Length > 0)
+                stationHint = Main.mouseItem.IsAir ? "ReadyToCraftAtStation" : "ClearCursorAtAlchemyStation";
         }
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
@@ -290,7 +285,7 @@ public class SectLedger : ModItem
             Ingredient(slag, FoundationPill.FurnaceSlagCost));
         int core = ModContent.ItemType<LowGradeSpiritCore>();
         string readyChoice = "";
-        if (readyRecipes.Any(recipe => recipe.HasIngredient(core)))
+        if (stationHint == "ReadyToCraftAtStation" && readyRecipes.Any(recipe => recipe.HasIngredient(core)))
         {
             var regular = readyRecipes.FirstOrDefault(recipe => !recipe.HasIngredient(core) && recipe.HasIngredient(stone));
             readyChoice = regular == null

@@ -1309,6 +1309,14 @@ public partial class SummonAuditSystem
                 check(!RecipeIsListed() && SectLedger.GetPreparation(actor).Contains(nearby)
                     && !SectLedger.GetPreparation(actor).Contains(ready),
                     "native one missing spirit stone removes both the recipe and the ready hint");
+                var occupiedCursor = new Item(ItemID.StoneBlock);
+                Main.mouseItem = occupiedCursor;
+                string missingWithCursor = SectLedger.GetPreparation(actor);
+                check(missingWithCursor.Contains(nearby) && !missingWithCursor.Contains(clearCursor)
+                    && !missingWithCursor.Contains(ready) && Main.mouseItem == occupiedCursor
+                    && actor.inventory[11].stack == stoneCost - 1,
+                    "native an occupied cursor does not mask a one-stone shortfall for the pill");
+                Main.mouseItem = new Item();
                 actor.inventory[11].stack = stoneCost;
                 if (useCore)
                 {
