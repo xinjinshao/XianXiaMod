@@ -292,7 +292,7 @@ public partial class SummonAuditSystem
     private static void AuditJiaoFlankWorldEdges(Action<bool, string> check, ThunderMarshJiao jiao,
         Player target, Action tickJiao)
     {
-        const int warningFitsAt = 192, arrayFitsAt = 304;
+        const int warningFitsAt = 208, arrayFitsAt = 320;
         int right = Main.maxTilesX * 16;
         int bottom = Main.maxTilesY * 16;
         Vector2 targetCenter = target.Center;
@@ -309,7 +309,7 @@ public partial class SummonAuditSystem
         try
         {
             foreach (int direction in new[] { -1, 1 })
-            foreach (int distance in new[] { warningFitsAt - 1, warningFitsAt, arrayFitsAt - 1, arrayFitsAt })
+            foreach (int distance in new[] { 192, warningFitsAt - 1, warningFitsAt, 304, arrayFitsAt - 1, arrayFitsAt })
             {
                 float center = direction < 0 ? distance : right - distance;
                 Projectile[] zones = SpawnFlanks(new Vector2(center, targetCenter.Y));
@@ -318,15 +318,22 @@ public partial class SummonAuditSystem
                 check(warnings.Length == (distance >= warningFitsAt ? 2 : 1)
                     && arrays.Length == (distance >= arrayFitsAt ? 2 : 1) && zones.Length == warnings.Length + arrays.Length,
                     $"native jiao spawns only usable flank zones {distance} pixels from edge {direction}");
-                check(zones.All(zone => zone.Hitbox.Left >= 0 && zone.Hitbox.Right <= right && zone.Center.Y == target.Center.Y)
+                check(zones.All(zone => zone.Hitbox.Left >= 16 && zone.Hitbox.Right <= right - 16 && zone.Center.Y == target.Center.Y)
                     && warnings.Any(zone => zone.Center.X == center - direction * 160f)
                     && arrays.Any(zone => zone.Center.X == center - direction * 256f),
                     "native jiao keeps registered hitboxes inside the map and preserves inward flank spacing");
                 foreach (Projectile zone in zones)
+                {
+                    int previousLifetime = zone.timeLeft;
+                    zone.Update(zone.whoAmI);
+                    check(zone.active && zone.timeLeft == previousLifetime - 1 && zone.ModProjectile.CanDamage() == false,
+                        "native horizontal flank starts its harmless warning inside the world");
                     zone.active = false;
+                }
             }
             foreach (bool bottomEdge in new[] { false, true })
-            foreach (var (distance, warningCount, arrayCount) in new[] { (7, 0, 0), (8, 2, 0), (47, 2, 0), (48, 2, 2) })
+            foreach (var (distance, warningCount, arrayCount) in new[] { (8, 0, 0), (23, 0, 0), (24, 2, 0),
+                (48, 2, 0), (63, 2, 0), (64, 2, 2) })
             {
                 float centerY = bottomEdge ? bottom - distance : distance;
                 Projectile[] zones = SpawnFlanks(new Vector2(right / 2f, centerY));
@@ -334,10 +341,16 @@ public partial class SummonAuditSystem
                     && zones.Count(zone => zone.ModProjectile is TribulationWarningLineProjectile) == warningCount
                     && zones.Count(zone => zone.ModProjectile is BossArrayFieldProjectile) == arrayCount,
                     $"native jiao spawns only usable flanks {distance} pixels from the {(bottomEdge ? "bottom" : "top")}");
-                check(zones.All(zone => zone.Hitbox.Top >= 0 && zone.Hitbox.Bottom <= bottom && zone.Center.Y == centerY),
+                check(zones.All(zone => zone.Hitbox.Top >= 16 && zone.Hitbox.Bottom <= bottom - 16 && zone.Center.Y == centerY),
                     "native jiao preserves flank height with the actual hitbox inside the map");
                 foreach (Projectile zone in zones)
+                {
+                    int previousLifetime = zone.timeLeft;
+                    zone.Update(zone.whoAmI);
+                    check(zone.active && zone.timeLeft == previousLifetime - 1 && zone.ModProjectile.CanDamage() == false,
+                        "native vertical flank starts its harmless warning inside the world");
                     zone.active = false;
+                }
             }
         }
         finally

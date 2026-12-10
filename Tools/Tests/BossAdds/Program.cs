@@ -763,7 +763,8 @@ foreach(int mode in new[]{0,1,2})foreach(int stage in new[]{0,1,2}) {
  Check(Projectile.Positions.Count==births&&Projectile.Positions.SequenceEqual(savedThunder),"jiao opening consumed once and positions never retarget");
 }
 foreach (bool rightEdge in new[] { false, true })
-foreach (var (distance, outerOffsets) in new[] { (191, new int[0]), (192, new[] { 160 }), (303, new[] { 160 }), (304, new[] { 160, 256 }) })
+foreach (var (distance, outerOffsets) in new[] { (192, new int[0]), (207, new int[0]), (208, new[] { 160 }),
+    (304, new[] { 160 }), (319, new[] { 160 }), (320, new[] { 160, 256 }) })
 {
  Setup();
  Projectile.Positions.Clear();
@@ -781,7 +782,7 @@ foreach (var (distance, outerOffsets) in new[] { (191, new int[0]), (192, new[] 
     "jiao skips only the off-map flank zones and preserves exact-fit and inward positions");
 }
 foreach (bool bottomEdge in new[] { false, true })
-foreach (var (distance, expectedCount) in new[] { (7, 0), (8, 2), (47, 2), (48, 4) })
+foreach (var (distance, expectedCount) in new[] { (8, 0), (23, 0), (24, 2), (48, 2), (63, 2), (64, 4) })
 {
  Setup();
  Projectile.Positions.Clear();

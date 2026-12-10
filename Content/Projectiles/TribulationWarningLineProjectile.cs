@@ -14,6 +14,7 @@ public class TribulationWarningLineProjectile : ModProjectile
 {
     public const int Lifetime = 36;
     public const int CancellationFade = 6;
+    internal const int MarkerWidth = 64, MarkerHeight = 16;
     private readonly HostileSourceBinding sourceBinding = new();
     private bool strikeReleased, invalidGeometry;
     private bool cueResolved;
@@ -29,8 +30,8 @@ public class TribulationWarningLineProjectile : ModProjectile
 
     public override void SetDefaults()
     {
-        Projectile.width = 64;
-        Projectile.height = 16;
+        Projectile.width = MarkerWidth;
+        Projectile.height = MarkerHeight;
         Projectile.hostile = false;
         Projectile.friendly = false;
         Projectile.penetrate = -1;

@@ -60,6 +60,6 @@ namespace XianXia.Content.Projectiles{public class CoreArchiveCompressionProject
 
 namespace XianXia.Content.NPCs.Bosses{public partial class ThunderMarshJiao:Terraria.ModLoader.ModNPC{}}
 
-namespace XianXia.Content.Projectiles{public class TribulationWarningLineProjectile{}}
+namespace XianXia.Content.Projectiles{public class TribulationWarningLineProjectile{public const int MarkerWidth=64,MarkerHeight=16;}}
 
 namespace XianXia.Content.Projectiles{public class FurnaceSlamWaveProjectile{public const int WaveWidth=280,WaveHeight=32;}}
