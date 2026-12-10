@@ -73,7 +73,18 @@ public partial class SummonAuditSystem
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
                     check(replica.TryReceiveTribulationEpoch(0,session)&&NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&NPCLoader.PreAI(npc),"official heart receiver resumes valid damage after matching epoch arrives");
                     if (peer == 0)
+                    {
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient);
+                        check(replica.TryReceiveTribulationEpoch(0, session + 1) && npc.active,
+                            "official heart receiver advances to a newer trial before the old NPC removal arrives");
+                        Decode(live[peer]);
+                        check(!replica.TryReceiveTribulationEpoch(0, session) && replica.TribulationSession == session + 1,
+                            "replaying the old heart and trial epoch cannot restore the previous trial session");
+                        NPC remnant = Main.npc[slot];
+                        check(remnant.active && !NPCLoader.CanHitPlayer(remnant, receiver, ref cooldown),
+                            "decoded stale heart stays harmless even before authoritative removal");
+                        AuditHeartDemonContactHealthLoss(check, remnant, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
+                    }
                     Decode(cancelled[peer]);Decode(cancelled[peer]);
                     check(!Main.npc[slot].active&&replica.tribulationTimer==120,"official owner and observer decode removal idempotently even before local trial timer ends");
                 }

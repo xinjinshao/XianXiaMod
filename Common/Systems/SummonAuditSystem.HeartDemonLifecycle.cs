@@ -124,7 +124,7 @@ public partial class SummonAuditSystem
             if (expectCasterDamage)
                 check(caster.statLife < 10000, "native heart contact still damages its overlapping trial owner");
             else
-                check(caster.statLife == 10000, "native decoded heart contact leaves its overlapping caster unharmed before the matching trial epoch");
+                check(caster.statLife == 10000, "native decoded heart contact leaves its overlapping caster unharmed without a matching trial epoch");
         }
         finally
         {
