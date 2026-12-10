@@ -176,6 +176,13 @@ public partial class SummonAuditSystem
                 }
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
+                if (capacity == 2 && netMode == NetmodeID.Server && !fullInventory)
+                {
+                    bool chinese = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese);
+                    string reminder = chinese ? "若有掉落，请在离开世界前拾取。" : "Pick up any dropped rewards before leaving the world.";
+                    check(response.ToString().EndsWith(reminder, StringComparison.Ordinal),
+                        $"native localized commission receipt reminds its claimant to collect drops before leaving: {q.Id}");
+                }
                 if (capacity == 2 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length == 0)
                 {
                     string rewards = $"{Lang.GetItemNameValue(first)} ×{q.Stack1}, {Lang.GetItemNameValue(second)} ×{q.Stack2}";
