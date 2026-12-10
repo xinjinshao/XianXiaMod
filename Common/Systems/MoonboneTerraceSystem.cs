@@ -164,7 +164,8 @@ public class MoonboneTerraceSystem : ModSystem
             if (tile.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
-        connector = FindConnector(area, structures, allowed);
+        connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, LandingWidth + 1,
+            ConnectorLimit, structures, allowed);
         for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.HasTile = IsBone(x,y);
             if (tile.HasTile) tile.TileType = (ushort)bone;
@@ -173,63 +174,12 @@ public class MoonboneTerraceSystem : ModSystem
         for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) WorldGen.SquareTileFrame(x,y);
         int leftWidth = connector.Right == area.Left ? connector.Width : LandingWidth;
         int rightWidth = connector.Left == area.Right ? connector.Width : LandingWidth;
-        BuildApproach(area.Left - leftWidth, leftWidth, area.Top + FloorRow, bone);
-        BuildApproach(area.Right, rightWidth, area.Top + FloorRow, bone);
+        WorldGenerationAccess.BuildSideApproach(new Rectangle(area.Left - leftWidth, area.Top + FloorRow - 4, leftWidth, 5), bone);
+        WorldGenerationAccess.BuildSideApproach(new Rectangle(area.Right, area.Top + FloorRow - 4, rightWidth, 5), bone);
         if (connector.Width > 0)
             structures.AddProtectedStructure(connector, 2);
         structures.AddProtectedStructure(area,ProtectionPadding); reason = "placed";
         return true;
     }
 
-    private static Rectangle FindConnector(Rectangle area, StructureMap structures, bool[] allowed)
-    {
-        int floor = area.Top + FloorRow;
-        for (int width = LandingWidth + 1; width <= ConnectorLimit; width++)
-        foreach (bool left in new[] { true, false })
-        {
-            int entrance = left ? area.Left : area.Right;
-            int exit = entrance + (left ? -width - 1 : width);
-            if (!WorldGen.InWorld(exit, floor - 4, 14) || !WorldGen.InWorld(exit, floor, 14))
-                continue;
-
-            var path = new Rectangle(left ? exit + 1 : entrance, floor - 4, width, 5);
-            Tile support = Main.tile[exit, floor];
-            if (!support.HasTile || !Main.tileSolid[support.TileType] || Main.tileSolidTop[support.TileType]
-                || support.IsActuated || support.IsHalfBlock || support.Slope != SlopeType.Solid || support.LiquidAmount > 0)
-                continue;
-
-            bool safe = structures.CanPlace(path, allowed, 2);
-            for (int y = floor - 4; y < floor && safe; y++)
-                safe = !Main.tile[exit, y].HasTile && Main.tile[exit, y].LiquidAmount == 0;
-            for (int x = path.Left - 2; x < path.Right + 2 && safe; x++)
-            for (int y = path.Top - 2; y < path.Bottom + 2 && safe; y++)
-            {
-                Tile tile = Main.tile[x, y];
-                safe = tile.LiquidAmount == 0 && !WorldGenerationProtection.HasInfrastructure(tile)
-                    && (!tile.HasTile || (tile.TileType < allowed.Length && allowed[tile.TileType]));
-            }
-            if (safe && WorldGenerationAccess.HasDryCavity(exit, floor - 2, area, path))
-                return path;
-        }
-        return default;
-    }
-
-    private static void BuildApproach(int left, int width, int floor, int bone)
-    {
-        const int headroom = 4;
-        for (int x = left; x < left + width; x++)
-        for (int y = floor - headroom; y <= floor; y++)
-        {
-            Tile tile = Main.tile[x, y];
-            tile.HasTile = y == floor;
-            if (tile.HasTile)
-                tile.TileType = (ushort)bone;
-            tile.Slope = SlopeType.Solid;
-            tile.IsHalfBlock = false;
-            tile.TileFrameX = tile.TileFrameY = 0;
-        }
-        for (int x = left; x < left + width; x++)
-        for (int y = floor - headroom; y <= floor; y++)
-            WorldGen.SquareTileFrame(x, y);
-    }
 }

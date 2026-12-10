@@ -242,7 +242,8 @@ public class WorldAuditCommand : ModCommand
                 PillarIntact = global::XianXia.Common.Systems.FallenHeavenCourtSystem.ObjectIntact(area,true) });
         }
         var bridgeReports = new List<object>();
-        foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.StarAbyssBridgeSystem>().Bridges) {
+        var starBridges = ModContent.GetInstance<StarAbyssBridgeSystem>();
+        foreach (var area in starBridges.Bridges) {
             int crystals = 0; bool geometry = true, clear = true, dry = true;
             int chestOffsetX = StarAbyssBridgeSystem.SupplyChestOffset, chestOffsetY = StarAbyssBridgeSystem.LowerLandingRow - 2;
             int chestIndex = Chest.FindChest(area.X + chestOffsetX, area.Y + chestOffsetY);
@@ -257,7 +258,26 @@ public class WorldAuditCommand : ModCommand
                         && y < chestOffsetY + 2 && tile.TileType == TileID.Containers);
             }
             bool biomeActive = IsBiomeActiveAt<StarAbyssRiftBiome>(new Point(area.Center.X, area.Y + 12));
+            object connector = null;
+            if (starBridges.Connectors.TryGetValue(area, out var path))
+            {
+                bool supported = true, pathDry = true;
+                int floor = path.Bottom - 1;
+                for (int x = path.Left; x < path.Right; x++)
+                {
+                    Tile support = Main.tile[x, floor];
+                    supported &= support.HasTile && support.TileType == ModContent.TileType<StarAbyssCrystalTile>()
+                        && support.Slope == SlopeType.Solid && !support.IsHalfBlock && !support.IsActuated;
+                    for (int y = path.Top; y < path.Bottom; y++)
+                        pathDry &= Main.tile[x, y].LiquidAmount == 0;
+                }
+                int exitX = path.Right == area.Left ? path.Left - 1 : path.Right;
+                connector = new { path.X, path.Y, path.Width, path.Height, Supported = supported, Dry = pathDry,
+                    Clear = WorldGenerationAccess.HasPathClearance(path),
+                    OpenCavityExit = WorldGenerationAccess.HasDryCavity(exitX, floor - 2, area, path) };
+            }
             bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+                Connector = connector,
                 SupplyChestPresent = chestIndex >= 0,
                 Rope = supplies.Where(item => item?.type == ItemID.Rope).Sum(item => item.stack),
                 Glowsticks = supplies.Where(item => item?.type == ItemID.Glowstick).Sum(item => item.stack),

@@ -17,7 +17,7 @@ public partial class SummonAuditSystem
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,45,27);
         var previousChests = (Chest[])Main.chest.Clone();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
-        for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
+        for (int x = area.Left - 30; x < area.Right + 30; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
         var system = ModContent.GetInstance<StarAbyssBridgeSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
@@ -115,6 +115,59 @@ public partial class SummonAuditSystem
             };
             system.LoadWorldData(tag);
             check(system.Bridges.Count == 1 && system.Bridges[0] == area,"native bridge load rejects overlapping duplicate and invalid records");
+            check(system.Connectors.Count == 0, "native legacy bridge records do not create a connector on load");
+
+            foreach (bool left in new[] { true, false })
+            {
+                void ResetCave()
+                {
+                    foreach (var cell in saved)
+                    {
+                        Tile tile = Main.tile[cell.X, cell.Y];
+                        tile.ClearEverything();
+                        tile.HasTile = true;
+                        tile.TileType = TileID.Stone;
+                    }
+                    int caveStart = left ? area.Left - 28 : area.Right + 8;
+                    for (int x = caveStart; x < caveStart + 20; x++)
+                    for (int y = landing - 6; y < landing; y++)
+                    {
+                        Tile cavity = Main.tile[x, y];
+                        cavity.HasTile = false;
+                    }
+                }
+                ResetCave();
+                int blockX = left ? area.Left - 5 : area.Right + 5;
+                Tile wired = Main.tile[blockX, landing - 2];
+                wired.RedWire = true;
+                check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var blocked) && blocked.Width == 0
+                    && Main.tile[blockX, landing - 2].RedWire,
+                    "native star bridge omits a cable-obstructed connector without changing the wiring");
+                ResetCave();
+                if (!left)
+                {
+                    var fallback = new Rectangle(area.X, area.Y - 6, area.Width, area.Height);
+                    var search = new Rectangle(area.X - 24, area.Y - 24, area.Width + 48, area.Height + 48);
+                    var preferred = StarAbyssBridgeSystem.PreferConnectedSite(fallback, search, new StructureMap());
+                    check(preferred == area && Main.tile[area.Right, landing - 2].HasTile,
+                        "native bridge prefers a nearby connected site without carving during the search");
+                }
+                var connectedMap = new StructureMap();
+                var expected = new Rectangle(left ? area.Left - 8 : area.Right, landing - 4, 8, 5);
+                check(StarAbyssBridgeSystem.TryBuild(area, connectedMap, out var connector) && connector == expected
+                    && WorldGenerationAccess.HasPathClearance(connector) && !connectedMap.CanPlace(connector, 2),
+                    "native star bridge protects the shortest dry, walkable side connector");
+                system.Connectors.Add(area, connector);
+                var connectedTag = new TagCompound();
+                system.SaveWorldData(connectedTag);
+                Tile removedSupport = Main.tile[connector.Left, landing];
+                removedSupport.HasTile = false;
+                system.LoadWorldData(connectedTag);
+                check(system.Connectors.TryGetValue(area, out var loaded) && loaded == connector
+                    && !Main.tile[connector.Left, landing].HasTile,
+                    "native connected bridge saves side and width without rebuilding a removed connector tile");
+                system.LoadWorldData(tag);
+            }
         } finally {
             previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved)

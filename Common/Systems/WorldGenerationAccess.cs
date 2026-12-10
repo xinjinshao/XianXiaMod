@@ -1,6 +1,8 @@
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
+using Terraria.WorldBuilding;
 
 namespace XianXia.Common.Systems;
 
@@ -22,6 +24,58 @@ internal static class WorldGenerationAccess
                 return false;
         }
         return true;
+    }
+
+    internal static Rectangle FindDrySideConnector(Rectangle area, int floor, int minimumWidth, int maximumWidth,
+        StructureMap structures, bool[] allowed)
+    {
+        for (int width = minimumWidth; width <= maximumWidth; width++)
+        foreach (bool left in new[] { true, false })
+        {
+            int entrance = left ? area.Left : area.Right;
+            int exit = entrance + (left ? -width - 1 : width);
+            if (!WorldGen.InWorld(exit, floor - 4, 14) || !WorldGen.InWorld(exit, floor, 14))
+                continue;
+
+            var path = new Rectangle(left ? exit + 1 : entrance, floor - 4, width, 5);
+            Tile support = Main.tile[exit, floor];
+            if (!support.HasTile || !Main.tileSolid[support.TileType] || Main.tileSolidTop[support.TileType]
+                || support.IsActuated || support.IsHalfBlock || support.Slope != SlopeType.Solid || support.LiquidAmount > 0)
+                continue;
+
+            bool safe = structures.CanPlace(path, allowed, 2);
+            for (int y = floor - 4; y < floor && safe; y++)
+                safe = !Main.tile[exit, y].HasTile && Main.tile[exit, y].LiquidAmount == 0;
+            for (int x = path.Left - 2; x < path.Right + 2 && safe; x++)
+            for (int y = path.Top - 2; y < path.Bottom + 2 && safe; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                safe = tile.LiquidAmount == 0 && !WorldGenerationProtection.HasInfrastructure(tile)
+                    && (!tile.HasTile || (tile.TileType < allowed.Length && allowed[tile.TileType]));
+            }
+            if (safe && HasDryCavity(exit, floor - 2, area, path))
+                return path;
+        }
+        return default;
+    }
+
+    internal static void BuildSideApproach(Rectangle path, int supportType)
+    {
+        int floor = path.Bottom - 1;
+        for (int x = path.Left; x < path.Right; x++)
+        for (int y = path.Top; y < path.Bottom; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            tile.HasTile = y == floor;
+            if (tile.HasTile)
+                tile.TileType = (ushort)supportType;
+            tile.Slope = SlopeType.Solid;
+            tile.IsHalfBlock = false;
+            tile.TileFrameX = tile.TileFrameY = 0;
+        }
+        for (int x = path.Left; x < path.Right; x++)
+        for (int y = path.Top; y < path.Bottom; y++)
+            WorldGen.SquareTileFrame(x, y);
     }
 
     internal static bool HasDryCavity(int x, int y, Rectangle hall,Rectangle path)
