@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -125,6 +126,45 @@ public partial class SummonAuditSystem
         finally
         {
             Main.netMode = previousMode;
+        }
+    }
+
+    private static void AuditHostileProjectileHealthLoss(Action<bool, string> check, Projectile projectile,
+        Player victim, Vector2 hitPoint, int launchDamage, string attack)
+    {
+        var previousWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand);
+        var previousPlayer = (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
+            victim.velocity, victim.immune, victim.immuneTime);
+        int[] previousCooldowns = (int[])victim.hurtCooldowns.Clone();
+        try
+        {
+            Main.getGoodWorld = Main.zenithWorld = false;
+            victim.statDefense = Player.DefenseStat.Default;
+            victim.endurance = 0f;
+            int[] losses = new int[3];
+            for (int difficulty = 0; difficulty < losses.Length; difficulty++)
+            {
+                Main.GameMode = difficulty;
+                Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+                victim.statLife = victim.statLifeMax2;
+                victim.Center = hitPoint;
+                victim.velocity = Vector2.Zero;
+                victim.immune = false;
+                victim.immuneTime = 0;
+                Array.Clear(victim.hurtCooldowns);
+                projectile.Damage();
+                losses[difficulty] = victim.statLifeMax2 - victim.statLife;
+            }
+            check(losses[0] > 0 && Math.Abs(losses[1] - 2 * losses[0]) <= 3
+                && Math.Abs(losses[2] - 3 * losses[0]) <= 4 && projectile.damage == launchDamage,
+                $"native {attack} scales actual health loss once: {string.Join("/", losses)}");
+        }
+        finally
+        {
+            (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand) = previousWorld;
+            (victim.statDefense, victim.endurance, victim.statLife, victim.Center,
+                victim.velocity, victim.immune, victim.immuneTime) = previousPlayer;
+            previousCooldowns.CopyTo(victim.hurtCooldowns, 0);
         }
     }
 }

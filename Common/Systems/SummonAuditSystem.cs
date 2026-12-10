@@ -485,37 +485,15 @@ public partial class SummonAuditSystem : ModSystem
             }
             Player compressionVictim=Main.player[0];Vector2 previousCompressionCenter=compressionVictim.Center,previousCompressionVelocity=compressionVictim.velocity;int previousCompressionLife=compressionVictim.statLife,previousCompressionMax=compressionVictim.statLifeMax2,previousCompressionMode=Main.netMode,previousCompressionOwner=archiveCompression.owner,previousLocalPlayer=Main.myPlayer,previousCompressionImmuneTime=compressionVictim.immuneTime;bool previousCompressionImmune=compressionVictim.immune;var previousCompressionCooldowns=(int[])compressionVictim.hurtCooldowns.Clone();
             var previousCompressionCombatText=Main.combatText;
-            var previousCompressionWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand);
-            var previousCompressionDefense = (compressionVictim.statDefense, compressionVictim.endurance);
             try {
                 // Saturate the text pool: damage runs through the real engine without requiring server-side fonts.
                 Main.combatText=Enumerable.Range(0,100).Select(_=>new CombatText{active=true}).ToArray();
                 Main.netMode=NetmodeID.SinglePlayer;Main.myPlayer=0;archiveCompression.owner=0;compressionVictim.statLife=compressionVictim.statLifeMax2=10000;compressionVictim.velocity=Vector2.Zero;compressionVictim.immune=false;compressionVictim.immuneTime=0;Array.Clear(compressionVictim.hurtCooldowns);
                 compressionVictim.Center=archiveCompression.Center;archiveCompression.Damage();Check(compressionVictim.statLife==10000,"native projectile damage leaves compression center unharmed");
                 compressionVictim.Center=archiveCompression.Center+new Vector2(600,0);archiveCompression.Damage();Check(compressionVictim.statLife<10000,"native projectile damage hits outside compression despite small anchor hitbox");
-                Main.getGoodWorld = Main.zenithWorld = false;
-                compressionVictim.statDefense = Player.DefenseStat.Default;
-                compressionVictim.endurance = 0f;
-                int[] losses = new int[3];
-                for (int difficulty = 0; difficulty < losses.Length; difficulty++)
-                {
-                    Main.GameMode = difficulty;
-                    Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
-                    compressionVictim.statLife = 10000;
-                    compressionVictim.Center = archiveCompression.Center + new Vector2(600, 0);
-                    compressionVictim.velocity = Vector2.Zero;
-                    compressionVictim.immune = false;
-                    compressionVictim.immuneTime = 0;
-                    Array.Clear(compressionVictim.hurtCooldowns);
-                    archiveCompression.Damage();
-                    losses[difficulty] = 10000 - compressionVictim.statLife;
-                }
-                Check(losses[0] > 0 && Math.Abs(losses[1] - 2 * losses[0]) <= 3
-                    && Math.Abs(losses[2] - 3 * losses[0]) <= 4 && archiveCompression.damage == 73,
-                    $"native compression keeps the same launch value and scales actual health loss once: {string.Join("/", losses)}");
+                AuditHostileProjectileHealthLoss(Check, archiveCompression, compressionVictim,
+                    archiveCompression.Center + new Vector2(600, 0), 73, "archive compression");
             } finally {
-                (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand) = previousCompressionWorld;
-                (compressionVictim.statDefense, compressionVictim.endurance) = previousCompressionDefense;
                 Main.combatText=previousCompressionCombatText;Main.netMode=previousCompressionMode;Main.myPlayer=previousLocalPlayer;archiveCompression.owner=previousCompressionOwner;compressionVictim.Center=previousCompressionCenter;compressionVictim.velocity=previousCompressionVelocity;compressionVictim.statLife=previousCompressionLife;compressionVictim.statLifeMax2=previousCompressionMax;compressionVictim.immune=previousCompressionImmune;compressionVictim.immuneTime=previousCompressionImmuneTime;previousCompressionCooldowns.CopyTo(compressionVictim.hurtCooldowns,0);
             }
             Player previousCompressionGuest=Main.player[1];
@@ -564,6 +542,7 @@ public partial class SummonAuditSystem : ModSystem
                     slamVictim.Center=slamWave.Center+new Vector2(0,-60);ClearSlamImmunity();slamWave.Damage();Check(slamVictim.statLife==10000,"native slam damage above locked height leaves life unchanged");
                     slamVictim.Center=slamWave.Center+new Vector2(120,0);Check(slamWave.ModProjectile.CanHitPlayer(slamVictim),"native slam source valid before actual wall test");int slamWallX=(int)(slamWave.Center.X+64)/16;for(int wallY=(int)(slamWave.Center.Y-48)/16;wallY<=(int)(slamWave.Center.Y+48)/16;wallY++){Tile tile=Main.tile[slamWallX,wallY];slamWallSnapshot.Add((slamWallX,wallY,tile.HasTile,tile.TileType,tile.IsActuated,tile.Slope,tile.IsHalfBlock));tile.HasTile=true;tile.TileType=TileID.Stone;tile.IsActuated=false;tile.Slope=Terraria.ID.SlopeType.Solid;tile.IsHalfBlock=false;}
                     ClearSlamImmunity();slamWave.Damage();Check(slamVictim.statLife==10000&&!slamWave.ModProjectile.CanHitPlayer(slamVictim),"native slam solid wall blocks real player damage");RestoreSlamWall();slamVictim.Center=slamWave.Center;ClearSlamImmunity();slamWave.Damage();Check(slamVictim.statLife<10000,"native slam damage inside warned zone reduces player life");slamVictim.statLife=10000;slamVictim.Center=slamWave.Center+new Vector2(120,0);ClearSlamImmunity();slamWave.Damage();Check(slamVictim.statLife<10000,"native slam custom collision damages player far outside small anchor");
+                    AuditHostileProjectileHealthLoss(Check, slamWave, slamVictim, slamWave.Center, 18, "furnace slam");
                     foreach(int fullHeightType in new[]{ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(),ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorDecreeBeamProjectile>()}) {int tallColumnIndex=Projectile.NewProjectile(slamParent.GetSource_FromAI(),slamWave.Center,Vector2.Zero,fullHeightType,18,0,0);Check(tallColumnIndex>=0&&tallColumnIndex<Main.maxProjectiles,"registered tall-column damage fixture created");Projectile tallColumn=Main.projectile[tallColumnIndex];ownedProjectiles.Add(tallColumn);slamVictim.statLife=10000;slamVictim.Center=tallColumn.Center+new Vector2(0,180);ClearSlamImmunity();tallColumn.Damage();Check(slamVictim.statLife<10000,"native full-height tablet column damages player beyond small anchor");slamVictim.statLife=10000;slamVictim.Center=tallColumn.Center+new Vector2(0,270);ClearSlamImmunity();tallColumn.Damage();Check(slamVictim.statLife==10000,"native tablet column outside full visual height harmless");if(fullHeightType==ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorDecreeBeamProjectile>()){slamVictim.statLife=10000;slamVictim.Center=tallColumn.Center+new Vector2(40,0);ClearSlamImmunity();tallColumn.Damage();Check(slamVictim.statLife<10000,"native inspector full-width fringe beyond anchor damages player");}tallColumn.active=false;}
 
                     foreach(var bladeGeometry in new[]{(ModContent.ProjectileType<global::XianXia.Content.Projectiles.CoreSeveranceBladeProjectile>(),220f,270f),(ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorVerdictBladeProjectile>(),60f,110f)}){int wideBladeIndex=Projectile.NewProjectile(slamParent.GetSource_FromAI(),slamWave.Center,Vector2.Zero,bladeGeometry.Item1,18,0,0);Check(wideBladeIndex>=0&&wideBladeIndex<Main.maxProjectiles,"registered wide blade damage fixture created");Projectile wideBlade=Main.projectile[wideBladeIndex];ownedProjectiles.Add(wideBlade);slamVictim.statLife=10000;slamVictim.Center=wideBlade.Center+new Vector2(bladeGeometry.Item2,0);ClearSlamImmunity();wideBlade.Damage();Check(slamVictim.statLife<10000,"native wide blade full range outside anchor damages player");slamVictim.statLife=10000;slamVictim.Center=wideBlade.Center+new Vector2(bladeGeometry.Item3,0);ClearSlamImmunity();wideBlade.Damage();Check(slamVictim.statLife==10000,"native wide blade beyond visual extent harmless");wideBlade.active=false;}
