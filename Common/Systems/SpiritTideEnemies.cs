@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Content.NPCs.Enemies;
@@ -49,6 +50,11 @@ public class SpiritTideEnemies : GlobalNPC
         tideEnemy = false;
         tideSpawnApplied = false;
         tideRun = 0;
+    }
+    public override void ModifyTypeName(NPC npc, ref string typeName)
+    {
+        if (npc.active && tideEnemy)
+            typeName = Language.GetTextValue("Mods.XianXia.SpiritTide.EnemyName", typeName);
     }
     public override void EditSpawnRate(Player player, ref int spawnRate, ref int maxSpawns)
     {

@@ -47,12 +47,14 @@ public partial class SummonAuditSystem
             foreach (var boss in bosses) boss.active = false;
             AuditSpiritTideClock(system, check);
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
-            for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>(),moth }) {
-                if (type == moth && wave != 3) continue;
+            int hawk = ModContent.NPCType<ThunderPatternHawk>();
+            for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>(),moth,hawk }) {
+                if ((type == moth || type == hawk) && wave != 3) continue;
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
                 for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id=i,Socket=i == 0 ? output : new AuditOutputSocket(),State=i == 0 ? 10 : 0,IsActive=i == 0 };
                 system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=wave,["spiritTideKills"]=0 });
                 Main.npc[slot] = new NPC { whoAmI=slot }; NPC authority = Main.npc[slot]; authority.SetDefaults(type); authority.active=true; authority.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8,100);
+                check(authority.TypeName == Lang.GetNPCNameValue(type), "native ordinary NPC retains its name before tide tagging");
                 int baseline = authority.lifeMax; authority.GetGlobalNPC<SpiritTideEnemies>().OnSpawn(authority,new EntitySource_SpawnNPC());
                 if (type == moth) authority.localAI[0] = 30;
                 check(authority.lifeMax == baseline * (wave + 1),"native tide fixture boosts actual registered enemy by wave");
@@ -68,6 +70,23 @@ public partial class SummonAuditSystem
                     NPC receiver=Main.npc[slot];
                     check(receiver.active && receiver.type == type && receiver.lifeMax == authority.lifeMax && receiver.damage == authority.damage && receiver.defense == authority.defense,"official tide NPC decoding preserves boosted type and combat stats");
                     check(receiver.life == authority.life,"official tide NPC decoding preserves current life for full and wounded enemies: " + type + "/" + wave + "/" + wounded + $" actual={receiver.life} expected={authority.life}");
+                    var previousCulture = Language.ActiveCulture;
+                    try
+                    {
+                        foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                        {
+                            LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                            string ordinaryName = Lang.GetNPCNameValue(type);
+                            string expected = Language.GetTextValue("Mods.XianXia.SpiritTide.EnemyName", ordinaryName);
+                            check(expected != ordinaryName && !expected.StartsWith("Mods.", StringComparison.Ordinal)
+                                && authority.TypeName == expected && receiver.TypeName == expected,
+                                "native authority and fresh client replica resolve the localized event enemy name");
+                        }
+                    }
+                    finally
+                    {
+                        LanguageManager.Instance.SetLanguage(previousCulture);
+                    }
                     if (type == moth)
                         check(receiver.localAI[0] == 30, "official tide NPC decoding carries the moth's poison warning frame to a fresh replica");
                 }
