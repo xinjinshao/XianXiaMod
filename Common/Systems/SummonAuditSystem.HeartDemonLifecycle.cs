@@ -76,7 +76,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditHeartDemonContactHealthLoss(Action<bool, string> check, NPC heart, Player caster, Player observer,
-        int collisionMode = NetmodeID.SinglePlayer)
+        int collisionMode = NetmodeID.SinglePlayer, bool expectCasterDamage = true)
     {
         var contact = typeof(Player).GetMethod("Update_NPCCollision", BindingFlags.Instance | BindingFlags.NonPublic
             | BindingFlags.Public, null, Type.EmptyTypes, null);
@@ -121,7 +121,10 @@ public partial class SummonAuditSystem
             Main.npc[heart.whoAmI] = heart;
             Main.myPlayer = caster.whoAmI;
             contact.Invoke(caster, null);
-            check(caster.statLife < 10000, "native heart contact still damages its overlapping trial owner");
+            if (expectCasterDamage)
+                check(caster.statLife < 10000, "native heart contact still damages its overlapping trial owner");
+            else
+                check(caster.statLife == 10000, "native decoded heart contact leaves its overlapping caster unharmed before the matching trial epoch");
         }
         finally
         {

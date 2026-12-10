@@ -69,6 +69,8 @@ public partial class SummonAuditSystem
                     var replica=receiver.GetModPlayer<XianXiaPlayer>();replica.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;replica.tribulationTimer=120;
                     Main.npc[slot]=new NPC {whoAmI=slot};Decode(live[peer]);NPC npc=Main.npc[slot];int cooldown=0;
                     check(npc.active&&!NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&!NPCLoader.PreAI(npc)&&npc.active,"official live heart receiver waits harmlessly for matching trial epoch without despawning");
+                    if (peer == 0)
+                        AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
                     check(replica.TryReceiveTribulationEpoch(0,session)&&NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&NPCLoader.PreAI(npc),"official heart receiver resumes valid damage after matching epoch arrives");
                     if (peer == 0)
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient);
