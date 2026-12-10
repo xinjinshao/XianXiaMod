@@ -183,4 +183,46 @@ public partial class SummonAuditSystem
             previousBuffTimes.CopyTo(victim.buffTime, 0);
         }
     }
+
+    private static void AuditJiaoLightningFlight(Action<bool, string> check, Projectile lightning, Player victim, Vector2 strikePoint)
+    {
+        const int dropHeight = 540;
+        check(lightning.Center == strikePoint - new Vector2(0, dropHeight),
+            "native jiao strike starts above the warned point at the registered drop height");
+        int tileX = (int)strikePoint.X / 16;
+        int firstRow = ((int)lightning.Center.Y - 48) / 16;
+        int lastRow = ((int)strikePoint.Y + 48) / 16;
+        var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
+        try
+        {
+            for (int x = tileX - 2; x <= tileX + 2; x++)
+                for (int y = firstRow; y <= lastRow; y++)
+                {
+                    Tile tile = Main.tile[x, y];
+                    corridor.Add((x, y, AuditTileSnapshot.Capture(tile)));
+                    tile.HasTile = false;
+                    tile.LiquidAmount = 0;
+                }
+
+            var hitbox = new Rectangle((int)strikePoint.X - victim.width / 2,
+                (int)strikePoint.Y - victim.height / 2, victim.width, victim.height);
+            int flightTicks = 0;
+            while (lightning.active && !lightning.Hitbox.Intersects(hitbox) && flightTicks < 60)
+            {
+                float previousY = lightning.Center.Y;
+                lightning.Update(lightning.whoAmI);
+                flightTicks++;
+                check(lightning.Center.X == strikePoint.X && lightning.Center.Y > previousY,
+                    "native jiao strike travels downward along the warned column");
+            }
+            check(lightning.active && lightning.Hitbox.Intersects(hitbox) && flightTicks > 0,
+                $"native jiao strike reaches the warned hitbox after {flightTicks} flight ticks");
+            AuditHostileProjectileHealthLoss(check, lightning, victim, strikePoint, 19, "jiao lightning");
+        }
+        finally
+        {
+            foreach (var (x, y, tile) in corridor)
+                tile.Restore(Main.tile[x, y]);
+        }
+    }
 }

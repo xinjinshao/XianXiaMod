@@ -874,6 +874,9 @@ public partial class SummonAuditSystem : ModSystem
                 Check(jiaoNpc.ai.All(value=>value==0),"registered jiao full recovery clears attack clocks");
                 var warningLine = jiaoZones.First(zone => zone.ModProjectile is global::XianXia.Content.Projectiles.TribulationWarningLineProjectile);
                 Vector2 strikePoint = warningLine.Center;
+                // Move the fixture below the world edge while keeping the native 540-pixel drop.
+                strikePoint.Y = Math.Max(640f, strikePoint.Y);
+                warningLine.Center = strikePoint;
                 int lightningType = ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationLightningProjectile>();
                 var beforeLightning = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 Projectile[] ReleasedLightning() => Main.projectile.Where(projectile => projectile.active
@@ -887,8 +890,7 @@ public partial class SummonAuditSystem : ModSystem
                 ownedProjectiles.Add(lightning);
                 Check(lightning.damage == 19 && lightning.penetrate == 1 && lightning.ModProjectile.CanDamage() == true,
                     "native jiao warning releases one live strike with the baseline launch damage");
-                lightning.Center = strikePoint;
-                AuditHostileProjectileHealthLoss(Check, lightning, Main.player[0], strikePoint, 19, "jiao lightning");
+                AuditJiaoLightningFlight(Check, lightning, Main.player[0], strikePoint);
                 lightning.active = false;
                 foreach(Projectile zone in jiaoZones)zone.active=false;foreach(NPC segment in jiaoSegments)segment.active=false;jiaoNpc.active=false;Main.player[0].position.X-=64;
             }
