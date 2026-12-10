@@ -201,6 +201,7 @@ public partial class SummonAuditSystem
                         lamp.ModifyLight(x, y, ref red, ref green, ref blue);
                         check(Complete(type) && blue > red && red > 0f,
                             "native lamp wire input through another cell restores default frames and violet light");
+                        AuditLampCircuit(check, lamp, x, y);
                         lamp.HitWire(x, y);
                     }
                     if (name == "EndgameRouteFrame" && side == 0)
@@ -235,6 +236,51 @@ public partial class SummonAuditSystem
             Main.netMode = mode;
         }
         check(saved.All(c => { Tile t = Main.tile[c.X,c.Y]; return t.HasTile == c.Has && t.TileType == c.Type && t.TileFrameX == c.FX && t.TileFrameY == c.FY && t.LiquidAmount == c.Liquid && t.Slope == c.Slope && t.IsHalfBlock == c.Half && t.IsActuated == c.Actuated; }),"native monument fixture restores all patched tile fields");
+    }
+
+    private static void AuditLampCircuit(Action<bool, string> check, AbyssalStarWombLampTile lamp, int left, int bottom)
+    {
+        var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
+        try
+        {
+            for (int x = left - 2; x <= left + 2; x++)
+            for (int y = bottom - 3; y <= bottom + 1; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                saved.Add((x, y, AuditTileSnapshot.Capture(tile)));
+                tile.RedWire = tile.BlueWire = tile.GreenWire = tile.YellowWire = false;
+                tile.HasActuator = false;
+            }
+
+            // Feed one red line through both bottom cells and one middle cell of the same lamp.
+            foreach (var (x, y) in new[] { (left - 1, bottom), (left, bottom), (left + 1, bottom), (left + 1, bottom - 1) })
+            {
+                Tile tile = Main.tile[x, y];
+                tile.RedWire = true;
+            }
+
+            foreach (int state in new[] { 32, 0 })
+            {
+                Wiring.TripWire(left - 1, bottom, 1, 1);
+                bool complete = true;
+                for (int x = 0; x < 2; x++)
+                for (int y = 0; y < 3; y++)
+                {
+                    Tile tile = Main.tile[left + x, bottom - 2 + y];
+                    complete &= tile.HasTile && tile.TileType == lamp.Type
+                        && tile.TileFrameX == state + 16 * x && tile.TileFrameY == 16 * y;
+                }
+                float r = 0, g = 0, b = 0;
+                lamp.ModifyLight(left + 1, bottom - 1, ref r, ref g, ref b);
+                check(complete && (state == 0 ? b > r && r > 0 : r == 0 && g == 0 && b == 0),
+                    $"native single circuit pulse toggles the lamp once despite crossing three cells: frame offset {state}");
+            }
+        }
+        finally
+        {
+            foreach (var cell in saved)
+                cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
+        }
     }
 
     private static void AuditRouteFrameInteraction(Action<bool, string> check, EndgameRouteFrameTile frame, int item, int x, int y)
