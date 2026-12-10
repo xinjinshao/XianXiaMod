@@ -588,14 +588,33 @@ Setup();Main.netMode=1;var clientJiao=new ThunderMarshJiao{NPC=Main.npc[0]};clie
 Setup();var drawingJiao=new ThunderMarshJiao{NPC=Main.npc[0]};drawingJiao.NPC.width=78;drawingJiao.NPC.height=66;drawingJiao.NPC.ai[1]=-20;var jiaoBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();Main.dedServ=true;drawingJiao.PreDraw(jiaoBatch,new(10,20),default);Check(jiaoBatch.Calls==0,"jiao dedicated server skips graphics");Main.dedServ=false;drawingJiao.PreDraw(jiaoBatch,new(10,20),default);Check(jiaoBatch.Calls==3&&jiaoBatch.LastScale.X==546,"jiao warning includes 468 pixel dash and head body");
 foreach(int mode in new[]{0,1,2})foreach(int stage in new[]{0,1,2}) {
  Setup();Main.netMode=mode;Projectile.Positions.Clear();Projectile.Shots.Clear();var thunderJiao=new ThunderMarshJiao{NPC=Main.npc[0]};thunderJiao.NPC.ai[1]=239;thunderJiao.UpdateJiaoCharge(Main.player[0],240);
+ Main.player[0].Center=new(400,100);
  thunderJiao.SpawnDiveThunderZones(Main.player[0],stage>0,stage>1);int births=mode==1||stage==0?0:stage==1?2:4;
  Check(Projectile.Positions.Count==births,"jiao phase and authority bound thunder births");
- foreach(var thunderPosition in Projectile.Positions)Check(MathF.Abs(thunderPosition.X-100)==160||MathF.Abs(thunderPosition.X-100)==256,"jiao fixed flank positions leave central lane");
+ foreach(var thunderPosition in Projectile.Positions)Check(MathF.Abs(thunderPosition.X-400)==160||MathF.Abs(thunderPosition.X-400)==256,"jiao fixed flank positions leave central lane");
  var savedThunder=Projectile.Positions.ToArray();Main.player[0].Center=new(500,200);thunderJiao.SpawnDiveThunderZones(Main.player[0],stage>0,stage>1);
  Check(Projectile.Positions.Count==births&&Projectile.Positions.SequenceEqual(savedThunder),"jiao opening consumed once and positions never retarget");
 }
+foreach (bool rightEdge in new[] { false, true })
+foreach (var (distance, outerOffsets) in new[] { (191, new int[0]), (192, new[] { 160 }), (303, new[] { 160 }), (304, new[] { 160, 256 }) })
+{
+ Setup();
+ Projectile.Positions.Clear();
+ float center = rightEdge ? Main.maxTilesX * 16f - distance : distance;
+ Main.npc[0].Center = new(center, 200);
+ Main.player[0].Center = new(center, 100);
+ var edgeJiao = new ThunderMarshJiao { NPC = Main.npc[0] };
+ edgeJiao.NPC.ai[1] = 149;
+ edgeJiao.UpdateJiaoCharge(Main.player[0], 150);
+ edgeJiao.SpawnDiveThunderZones(Main.player[0], true, true);
+ int outward = rightEdge ? 1 : -1;
+ var expected = outerOffsets.Select(offset => center + outward * offset)
+    .Concat(new[] { center - outward * 160, center - outward * 256 }).OrderBy(x => x);
+ Check(Projectile.Positions.Select(position => position.X).OrderBy(x => x).SequenceEqual(expected),
+    "jiao skips only the off-map flank zones and preserves exact-fit and inward positions");
+}
 foreach(int failure in new[]{-1,Main.maxProjectiles,int.MaxValue}) {
- Setup();Projectile.Positions.Clear();Projectile.FailureResult=failure;var failJiao=new ThunderMarshJiao{NPC=Main.npc[0]};failJiao.NPC.ai[1]=149;failJiao.UpdateJiaoCharge(Main.player[0],150);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);Check(Projectile.Positions.Count==4,"jiao failed capacity never retries event");
+ Setup();Main.player[0].Center=new(400,100);Projectile.Positions.Clear();Projectile.FailureResult=failure;var failJiao=new ThunderMarshJiao{NPC=Main.npc[0]};failJiao.NPC.ai[1]=149;failJiao.UpdateJiaoCharge(Main.player[0],150);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);Check(Projectile.Positions.Count==4,"jiao failed capacity never retries event");
 }
 foreach(bool replacement in new[]{false,true}) {
  Setup();Projectile.Positions.Clear();var invalidJiao=new ThunderMarshJiao{NPC=Main.npc[0]};invalidJiao.NPC.ai[1]=149;invalidJiao.UpdateJiaoCharge(Main.player[0],150);

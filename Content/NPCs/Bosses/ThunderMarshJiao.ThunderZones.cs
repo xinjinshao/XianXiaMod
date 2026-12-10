@@ -19,12 +19,17 @@ public partial class ThunderMarshJiao
         // Consume the opening event before attempting creation: no capacity retry bursts.
         chargeStarted = false;
         Vector2 origin = target.Center;
+        float worldRight = Main.maxTilesX * 16f;
         for (int sign = -1; sign <= 1; sign += 2) {
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), origin + new Vector2(sign * DiveLightningOffset, 0f),
-                Vector2.Zero, ModContent.ProjectileType<TribulationWarningLineProjectile>(),
-                BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18), 1.2f, Main.myPlayer);
-            if (finalPhase)
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), origin + new Vector2(sign * DiveArrayOffset, 0f),
+            // Keep the fixed flank spacing and omit zones whose hitboxes would cross the map edge.
+            Vector2 warning = origin + new Vector2(sign * DiveLightningOffset, 0f);
+            if (warning.X >= 32f && warning.X <= worldRight - 32f)
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), warning,
+                    Vector2.Zero, ModContent.ProjectileType<TribulationWarningLineProjectile>(),
+                    BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 3, 18), 1.2f, Main.myPlayer);
+            Vector2 array = origin + new Vector2(sign * DiveArrayOffset, 0f);
+            if (finalPhase && array.X >= 48f && array.X <= worldRight - 48f)
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), array,
                     Vector2.Zero, ModContent.ProjectileType<BossArrayFieldProjectile>(),
                     BossStatRules.HostileProjectileDamage(nameof(ThunderMarshJiao), 4, 18), 1.2f, Main.myPlayer);
         }
