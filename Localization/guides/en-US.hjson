@@ -12,6 +12,7 @@ Mods: {
 					ArtificialArenaFinish: "You carry enough {0} blocks. Place {1} more to finish the site."
 					ArtificialArenaPartial: "Group at least {1} {0} blocks together and stand near the center to activate this biome. You carry {2}. Craft {3} more batches of {4}."
 					ArtificialArenaCarried: "You carry enough {0} blocks to build this biome from scratch. Group at least {1} together and stand near the center."
+					ArtificialArenaBlocksFromCursor: "Put the {0} blocks on your cursor into your inventory, then place the remaining {1} together and stand near the center."
 					ArtificialArenaMaterials: "Total materials for these batches: {0}."
 					ArtificialArenaInventory: "Materials still needed for these batches (carried/required): {0}."
 					ArtificialArenaNeedsStation: "You have the materials for {1}. Move near {0} to craft the remaining blocks."

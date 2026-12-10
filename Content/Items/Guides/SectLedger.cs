@@ -826,6 +826,8 @@ public class SectLedger : ModItem
             return siteProgress + "\n" + (nearby > 0
                 ? Guidance("ArtificialArenaFinish").Format(name, needed)
                 : Guidance("ArtificialArenaCarried").Format(name, tiles));
+        if (player != null && HasLocalItemOnCursor(player, block) && Main.mouseItem.stack >= needed - carried)
+            return siteProgress + "\n" + Guidance("ArtificialArenaBlocksFromCursor").Format(name, needed);
 
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
         if (found == null) return "";
