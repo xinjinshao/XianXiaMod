@@ -131,12 +131,15 @@ public partial class GardenWarden
                     NPC.ai[0] == Briars ? "Mods.XianXia.GardenBattle.Briars" : "Mods.XianXia.GardenBattle.Dash"));
         }
     }
+    // Hostile projectiles receive their difficulty multiplier when they hit a player.
+    private static int SeedAndBriarDamage => Math.Max(8, BossStatRules.Get(nameof(GardenWarden)).Damage / 3);
+
     private void FireSeeds(Player target)
     {
         Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
         for (int i = -1; i <= 1; i++)
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, aim.RotatedBy(i * 0.21f) * 7.5f,
-                ModContent.ProjectileType<BossSpiritBoltProjectile>(), Math.Max(8, NPC.damage / 3), 1f, Main.myPlayer);
+                ModContent.ProjectileType<BossSpiritBoltProjectile>(), SeedAndBriarDamage, 1f, Main.myPlayer);
     }
     private void BeginBriars(Player target)
     {
@@ -148,7 +151,7 @@ public partial class GardenWarden
         for (int pair = 1; pair <= pairs; pair++)
             for (int sign = -1; sign <= 1; sign += 2)
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), anchor + new Vector2(sign * pair * 112f, 0), Vector2.Zero,
-                    ModContent.ProjectileType<GardenBriarPatch>(), Math.Max(8, NPC.damage / 3), 0f, Main.myPlayer,
+                    ModContent.ProjectileType<GardenBriarPatch>(), SeedAndBriarDamage, 0f, Main.myPlayer,
                     NPC.whoAmI, HazardSession);
         Enter(Briars);
     }

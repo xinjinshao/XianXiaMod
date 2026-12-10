@@ -17,6 +17,15 @@ foreach(var phase in new[]{(life:2800,wait:180,pairs:1),(life:1400,wait:140,pair
  Check(Projectile.Spawned.Where(p=>p.Type==2).Select(p=>p.Position).SequenceEqual(original),"Locked briars never follow moving target");
  Tick(boss,50);Check(boss.NPC.ai[0]==(phase.life==600?3:0),"Only final phase combines recovery with warned dash");
 }
+foreach (int contact in new[] { 28, 56, 84 })
+{
+    var scaledWarden = Setup();
+    scaledWarden.NPC.damage = contact;
+    scaledWarden.NPC.ai[1] = 179;
+    scaledWarden.AI();
+    Check(Projectile.Spawned.Count == 5 && Projectile.Spawned.All(shot => shot.Damage == 9)
+        && scaledWarden.NPC.damage == contact, "Contact scaling is kept out of seed and briar spawn damage");
+}
 var warden=Setup(600);warden.NPC.ai[1]=109;warden.AI();Tick(warden,110);Check(warden.NPC.ai[0]==3,"Final combo enters dash warning");Vector2 lockedAim=new(warden.NPC.ai[2],warden.NPC.ai[3]);Check(Math.Abs((lockedAim-warden.NPC.Center).Length()-384f)<.001f,"Warning extends through full dash travel plus boss radius");int slot=0;
 Check(!warden.CanHitPlayer(Main.player[0],ref slot),"Dash warning never deals contact damage");Main.player[0].Center=new Vector2(-500,0);Tick(warden,35);Check(warden.NPC.ai[0]==3,"Full thirty-six-tick warning is preserved");warden.AI();
 Check(warden.NPC.ai[0]==4&&Math.Abs(warden.NPC.velocity.Length()-14)<.001f&&warden.NPC.ai[2]==lockedAim.X&&warden.NPC.velocity.X>0,"Dash uses locked point, not the player's new position");

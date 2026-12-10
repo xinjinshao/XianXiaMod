@@ -219,6 +219,17 @@ public partial class SummonAuditSystem
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
             actor.Center = garden.Center + new Vector2(300, 0); distant.Center = garden.Center + new Vector2(400, 0); garden.target = 0;
             var gardenAI = (global::XianXia.Content.NPCs.Bosses.GardenWarden)garden.ModNPC; gardenAI.AI(); int oldHazardSession = gardenAI.HazardSession;
+            var existingShots = Main.projectile.Where(shot => shot.active).ToHashSet();
+            int gardenContact = garden.damage;
+            garden.ai[1] = 179;
+            gardenAI.AI();
+            Projectile[] gardenShots = Main.projectile.Where(shot => shot.active && !existingShots.Contains(shot)).ToArray();
+            ownedProjectiles.AddRange(gardenShots);
+            int seedType = ModContent.ProjectileType<BossSpiritBoltProjectile>(), briarType = ModContent.ProjectileType<GardenBriarPatch>();
+            check(gardenShots.Count(shot => shot.type == seedType && shot.damage == 9) == 3
+                && gardenShots.Count(shot => shot.type == briarType && shot.damage == 9) == 2
+                && garden.damage == gardenContact,
+                "native garden seeds and briars keep baseline launch damage independently of contact damage");
             actor.Center = new Vector2(float.NaN, 0); gardenAI.AI();
             check(gardenAI.BattleTarget == 1 && gardenAI.HazardSession > 0 && gardenAI.HazardSession != oldHazardSession,
                 "native garden warden safely selects valid peer and replaces prior hazard identity");
