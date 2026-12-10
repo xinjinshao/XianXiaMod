@@ -477,7 +477,7 @@ public partial class SummonAuditSystem
         CultivationTownNPC resident, Player visitor)
     {
         var before = (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
-            NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast);
+            NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast, Main.npcChatText);
         var replies = new[] { new AuditOutputSocket(true), new AuditOutputSocket(true) };
         var outgoing = new AuditOutputSocket(true);
         using var header = resident.Mod.GetPacket();
@@ -515,6 +515,15 @@ public partial class SummonAuditSystem
                 "winning commission response is addressed only to its requester");
             var awarded = Main.item.Where(item => item.active)
                 .Select(item => (item.whoAmI, item.type, item.stack, item.playerIndexTheItemIsReservedFor)).ToArray();
+            var waitingPlayer = Main.player[otherPeer];
+            waitingPlayer.active = false;
+            try
+            {
+                using var disconnected = new BinaryReader(new MemoryStream(requests[otherPeer]));
+                resident.Mod.HandlePacket(disconnected, otherPeer);
+                check(!replies[otherPeer].Sent.Any(IsReply), "pending commission request from an inactive visitor receives no server response");
+            }
+            finally { waitingPlayer.active = true; }
             using (var second = new BinaryReader(new MemoryStream(requests[otherPeer]))) resident.Mod.HandlePacket(second, otherPeer);
             check(replies[winner].Sent.Count(IsReply) == 1 && replies[otherPeer].Sent.Count(IsReply) == 1
                 && Main.item.Where(item => item.active)
@@ -531,12 +540,32 @@ public partial class SummonAuditSystem
             }
             string receipt = ReadReceipt(winner);
             check(ReadReceipt(otherPeer) != receipt, "second visitor does not receive the success receipt");
+            const string conversationText = "New visit";
+            var original = Main.player[winner];
+            try
+            {
+                var replacement = new Player { whoAmI = winner, active = true, statLife = 100, Center = original.Center };
+                Main.player[winner] = replacement;
+                using (var stale = new BinaryReader(new MemoryStream(requests[winner]))) resident.Mod.HandlePacket(stale, winner);
+                check(replies[winner].Sent.Count(IsReply) == 1,
+                    "old visitor request is ignored when the replacement slot has no open conversation");
+
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = winner;
+                replacement.SetTalkNPC(resident.NPC.whoAmI, false);
+                Main.npcChatText = conversationText;
+                using var late = new BinaryReader(new MemoryStream(replies[winner].Sent.Single(IsReply)[offset..]));
+                resident.Mod.HandlePacket(late, 256);
+                check(Main.npcChatText == conversationText,
+                    "old commission reply cannot overwrite the replacement visitor's new conversation with the same resident");
+            }
+            finally { Main.player[winner] = original; }
             return (winner, receipt);
         }
         finally
         {
             (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
-                NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast) = before;
+                NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast, Main.npcChatText) = before;
         }
     }
 
