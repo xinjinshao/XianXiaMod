@@ -12,6 +12,7 @@ public partial class TribulationCloudAvatar
     private bool chargeDashing, chargeFrame;
     private int chargeTarget = -1;
     private Player chargePlayer;
+    private Vector2 chargeWarningOrigin;
     internal bool UpdateCloudCharge(Player target, bool finalPhase)
     {
         chargeDashing = false;
@@ -29,7 +30,8 @@ public partial class TribulationCloudAvatar
             return true;
         }
         if (NPC.ai[1] < 0f && Main.netMode != NetmodeID.MultiplayerClient && chargeTarget >= 0
-            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer))) {
+            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer)
+                || (NPC.ai[1] >= -ChargeWarningTicks - 1f && NPC.Center != chargeWarningOrigin))) {
             NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
             NPC.velocity = Vector2.Zero;
             chargeTarget = -1;
@@ -43,6 +45,7 @@ public partial class TribulationCloudAvatar
             if (++NPC.ai[1] < 210f) return false;
             chargeTarget = NPC.target;
             chargePlayer = target;
+            chargeWarningOrigin = NPC.Center;
             NPC.ai[1] = -1f;
             NPC.ai[3] = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;
@@ -69,8 +72,8 @@ public partial class TribulationCloudAvatar
         return true;
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>
-        global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(NPC) && target.active && !target.dead
-        && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
+        global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(NPC) && target is { active: true, dead: false }
+        && float.IsFinite(Vector2.DistanceSquared(target.Center, Vector2.Zero))
         && float.IsFinite(NPC.ai[1]) && NPC.ai[1] == System.MathF.Truncate(NPC.ai[1]) && NPC.ai[1] <= 210f
         && NPC.ai[1] >= -(ChargeWarningTicks + ChargeDashTicks + ChargeRecoveryTicks)
         && ((!chargeFrame && NPC.ai[1] >= 0f) || (chargeDashing && float.IsFinite(NPC.ai[3])))
@@ -79,7 +82,7 @@ public partial class TribulationCloudAvatar
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
     {
         if (Main.dedServ || NPC.ai[1] >= 0f || NPC.ai[1] < -ChargeWarningTicks
-            || !float.IsFinite(NPC.ai[1]) || !float.IsFinite(NPC.ai[3])
+            || !float.IsFinite(NPC.ai[1]) || NPC.ai[1] != System.MathF.Truncate(NPC.ai[1]) || !float.IsFinite(NPC.ai[3])
             || !float.IsFinite(NPC.Center.X) || !float.IsFinite(NPC.Center.Y)) return true;
         Vector2 direction = new Vector2(1f, 0f).RotatedBy(NPC.ai[3]);
         Vector2 side = direction.RotatedBy(MathHelper.PiOver2);

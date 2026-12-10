@@ -313,6 +313,26 @@ public partial class SummonAuditSystem
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
                 foreach (Projectile shot in shots)
                     shot.active = false;
+                if (boss.ModNPC is TribulationCloudAvatar cloud)
+                {
+                    int cooldownSlot = 0;
+                    boss.ai[1] = 209f;
+                    cloud.UpdateCloudCharge(actor, finalPhase: true);
+                    for (int frame = 1; frame < TribulationCloudAvatar.ChargeWarningTicks; frame++)
+                        cloud.UpdateCloudCharge(actor, finalPhase: true);
+                    check(boss.ai[1] == -TribulationCloudAvatar.ChargeWarningTicks - 1f
+                        && !cloud.CanHitPlayer(actor, ref cooldownSlot), "native cloud is harmless at the last warning frame");
+                    boss.Center += new Vector2(0f, -48f);
+                    boss.netUpdate = false;
+                    check(cloud.UpdateCloudCharge(actor, finalPhase: true) && boss.ai.All(value => value == 0f)
+                        && boss.velocity == Vector2.Zero && boss.netUpdate && !cloud.CanHitPlayer(actor, ref cooldownSlot),
+                        "native cloud relocation at release cancels the charge without contact damage");
+                    check(!cloud.UpdateCloudCharge(actor, finalPhase: true) && boss.ai[1] == 1f,
+                        "native cloud relocation starts a full fresh cooldown");
+                    check(!cloud.CanHitPlayer(null, ref cooldownSlot)
+                        && !cloud.CanHitPlayer(new Player { active = true, Center = new Vector2(float.MaxValue, 0f) }, ref cooldownSlot),
+                        "native cloud rejects missing and overflowing victims before wall collision");
+                }
                 if (boss.ModNPC is MoonboneImmortal moon)
                 {
                     boss.ai[2] = 225;
