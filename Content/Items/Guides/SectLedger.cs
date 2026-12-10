@@ -862,6 +862,15 @@ public class SectLedger : ModItem
                 int tile = workBench ? TileID.WorkBenches : TileID.DemonAltar;
                 string station = GuidanceValue(workBench ? "WorkBench" : "DemonAltar");
                 string readiness = player.adjTile[tile] ? "ReadyToCraftAtStation" : "ArtificialArenaNeedsStation";
+                if (workBench && !player.adjTile[tile])
+                {
+                    if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
+                        readiness = "TalismanPlaceWorkbench";
+                    else if (HasLocalItemOnCursor(player, ItemID.WorkBench))
+                        readiness = "PlaceWorkbenchFromCursor";
+                    if (readiness != "ArtificialArenaNeedsStation")
+                        station = Lang.GetItemNameValue(ItemID.WorkBench);
+                }
                 inventory = "\n" + Guidance(readiness).Format(station, name);
             }
         }

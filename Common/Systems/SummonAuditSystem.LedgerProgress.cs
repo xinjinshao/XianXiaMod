@@ -614,6 +614,32 @@ public partial class SummonAuditSystem
                     string funded = SectLedger.ArenaRecipeGuidance(summon, builder);
                     check(funded.Contains(needsStation) && !funded.Contains(shortage) && !funded.Contains(readyAtStation),
                         "native arena guidance recommends going to the station once the exact remaining materials are carried");
+                    string workbenchItem = Lang.GetItemNameValue(ItemID.WorkBench);
+                    string placeBench = ledger.GetLocalization("Guidance.TalismanPlaceWorkbench").Format(workbenchItem, blockName);
+                    string placeCursorBench = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(workbenchItem, blockName);
+                    var oldWorkbenchContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                    Item priorWorkbenchSlot = builder.inventory[8];
+                    try
+                    {
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                        Main.myPlayer = builder.whoAmI;
+                        Main.mouseItem = new Item(ItemID.WorkBench);
+                        check(SectLedger.ArenaRecipeGuidance(summon, builder).Contains(placeCursorBench),
+                            "native arena guide suggests placing the workbench after putting it in the hotbar");
+                        builder.inventory[8] = new Item(ItemID.WorkBench);
+                        string portable = SectLedger.ArenaRecipeGuidance(summon, builder);
+                        check(portable.Contains(placeBench) && !portable.Contains(placeCursorBench) && !portable.Contains(needsStation),
+                            "native arena guide prioritizes the workbench already in inventory");
+                        builder.adjTile[TileID.WorkBenches] = true;
+                        string placed = SectLedger.ArenaRecipeGuidance(summon, builder);
+                        check(placed.Contains(readyAtStation) && !placed.Contains(placeBench) && !placed.Contains(placeCursorBench),
+                            "native arena guide prioritizes an adjacent bench over portable copies");
+                    }
+                    finally
+                    {
+                        builder.inventory[8] = priorWorkbenchSlot;
+                        (Main.netMode, Main.myPlayer, Main.mouseItem) = oldWorkbenchContext;
+                    }
                     builder.adjTile[TileID.WorkBenches] = true;
                     string atStation = SectLedger.ArenaRecipeGuidance(summon, builder);
                     check(atStation.Contains(readyAtStation) && !atStation.Contains(needsStation)
