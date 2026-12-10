@@ -960,6 +960,15 @@ public partial class SummonAuditSystem
                     world.LoadWorldData(chosenWorld);
                     check(!SectLedger.GetPreparation(actor).Contains(mismatch),
                         $"native {route} accessory in an extra slot clears the warning in its completed world");
+                    check(SectLedger.RouteRewardGuidance(route, actor).Length == 0,
+                        $"native {route} guide skips crafting an accessory already in an extra functional slot");
+                    extraSlot.Enabled = false;
+                    check(SectLedger.RouteRewardGuidance(route, actor).Length == 0,
+                        $"native {route} guide recognizes an owned accessory stored in a disabled extra slot");
+                    extraSlot.FunctionalItem = previousFunctional;
+                    extraSlot.VanityItem = restored;
+                    check(SectLedger.RouteRewardGuidance(route, actor).Length == 0,
+                        $"native {route} guide recognizes an owned accessory stored in an extra vanity slot");
                 }
                 finally
                 {
@@ -968,6 +977,8 @@ public partial class SummonAuditSystem
                     extraSlot.VanityItem = previousExtraVanity;
                 }
             }
+            check(SectLedger.RouteRewardGuidance(route, actor).Contains(restored.Name),
+                $"native {route} guide resumes crafting advice when the extra slots no longer hold the reward");
             actor.armor[3] = restored;
             var unchosen = new TagCompound { ["chosenRoute"] = 0 };
             world.LoadWorldData(unchosen);

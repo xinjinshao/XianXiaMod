@@ -542,6 +542,18 @@ public class SectLedger : ModItem
         return guidance + RouteAltarRecipeGuidance(player, altar, altarName);
     }
 
+    private static bool HasSlottedRouteReward(Player player, int reward)
+    {
+        bool Matches(Item item) => !item.IsAir && item.type == reward;
+
+        if (player.armor.Any(Matches))
+            return true;
+
+        using var playerContext = new Main.CurrentPlayerOverride(player);
+        return ModContent.GetContent<ModAccessorySlot>()
+            .Any(slot => Matches(slot.FunctionalItem) || Matches(slot.VanityItem));
+    }
+
     internal static string RouteRewardGuidance(DownedBossSystem.EndgameRoute route, Player player)
     {
         if (player == null || route != DownedBossSystem.ChosenRoute)
@@ -554,7 +566,7 @@ public class SectLedger : ModItem
             DownedBossSystem.EndgameRoute.AcceptStarAbyss => ModContent.ItemType<StarAbyssPact>(),
             _ => 0
         };
-        if (reward == 0 || CarriedCount(player, reward, 1) > 0 || player.armor.Any(item => item.type == reward && !item.IsAir))
+        if (reward == 0 || CarriedCount(player, reward, 1) > 0 || HasSlottedRouteReward(player, reward))
             return "";
         if (HasLocalItemOnCursor(player, reward))
             return "\n" + Guidance("RouteRewardFromCursor").Format(Main.mouseItem.Name);
