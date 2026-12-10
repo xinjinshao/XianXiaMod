@@ -133,7 +133,10 @@ public class SectLedger : ModItem
         {
             string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
             if (!player.adjTile[TileID.WorkBenches])
-                return materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, Lang.GetItemNameValue(talisman));
+            {
+                string hint = CarriedCount(player, ItemID.WorkBench, 1) > 0 ? "TalismanPlaceWorkbench" : "TalismanNeedsWorkbench";
+                return materials + "\n" + Guidance(hint).Format(workbench, Lang.GetItemNameValue(talisman));
+            }
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
         }

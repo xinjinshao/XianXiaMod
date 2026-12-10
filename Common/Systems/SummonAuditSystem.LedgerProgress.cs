@@ -762,10 +762,22 @@ public partial class SummonAuditSystem
             && !ready.Contains(fishing) && !ready.Contains(pole) && !ready.Contains(bait) && !ready.Contains(construction)
             && !ready.Contains(open),
             "native beginner ledger directs a fully stocked player without a Work Bench to the station");
+        var priorMouseSlot = beginner.inventory[58];
+        var carriedWorkbench = new Item(ItemID.WorkBench);
+        beginner.inventory[58] = carriedWorkbench;
+        check(SectLedger.GetPreparation(beginner) == ready,
+            "native beginner ledger excludes a workbench held in the mouse inventory slot");
+        beginner.inventory[58] = priorMouseSlot;
+        beginner.inventory[4] = carriedWorkbench;
+        string placeWorkbench = ledger.GetLocalization("Guidance.TalismanPlaceWorkbench").Format(workbench, talismanName);
+        check(SectLedger.GetPreparation(beginner) == ready.Replace(needsWorkbench, placeWorkbench, StringComparison.Ordinal)
+            && !placeWorkbench.StartsWith("Mods.XianXia.", StringComparison.Ordinal) && carriedWorkbench.stack == 1,
+            "native beginner ledger directs a stocked player to place a carried workbench without moving it");
         beginner.adjTile[TileID.WorkBenches] = true;
         string atWorkbench = SectLedger.GetPreparation(beginner);
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
-        check(recipe.HasTile(TileID.WorkBenches) && atWorkbench.Contains(readyAtWorkbench) && !atWorkbench.Contains(needsWorkbench),
+        check(recipe.HasTile(TileID.WorkBenches) && atWorkbench.Contains(readyAtWorkbench)
+            && !atWorkbench.Contains(needsWorkbench) && !atWorkbench.Contains(placeWorkbench),
             "native beginner ledger reports readiness at the registered talisman crafting station");
         beginner.inventory[2] = new Item(talisman);
         string carried = SectLedger.GetPreparation(beginner);
