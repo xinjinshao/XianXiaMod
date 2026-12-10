@@ -612,7 +612,23 @@ public partial class SummonAuditSystem : ModSystem
             foreach(bool finalSlamPhase in new[]{false,true}) {
                 int slamParentIndex=NPC.NewNPC(new EntitySource_Misc("XianXiaFurnaceSlamAudit"),x,y+48,ModContent.NPCType<BlackFurnaceIronGolem>());Check(slamParentIndex>=0&&slamParentIndex<Main.maxNPCs,"registered slam furnace created");NPC slamParent=Main.npc[slamParentIndex];owned.Add(slamParent);slamParent.target=0;slamParent.life=slamParent.lifeMax/(finalSlamPhase?4:2);slamParent.ai[2]=(finalSlamPhase?150:210)-1;var slamBoss=(BlackFurnaceIronGolem)slamParent.ModNPC;var beforeSlamNpcs=Main.npc.Where(npc=>npc.active).ToHashSet();var beforeSlamShots=Main.projectile.Where(projectile=>projectile.active).ToHashSet();float slamLockedY=Main.player[0].Center.Y;
                 void TickSlam(){try{slamBoss.AI();}finally{owned.AddRange(Main.npc.Where(npc=>npc.active&&!beforeSlamNpcs.Contains(npc)&&!owned.Contains(npc)));ownedProjectiles.AddRange(Main.projectile.Where(projectile=>projectile.active&&!previousProjectiles.Contains(projectile)&&!ownedProjectiles.Contains(projectile)));}}
-                for(int slamFrame=1;slamFrame<=105;slamFrame++){TickSlam();Check(slamParent.velocity==Vector2.Zero&&!slamBoss.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered slam exact harmless boss warning/recovery");Check(Main.projectile.Count(projectile=>projectile.active&&!beforeSlamShots.Contains(projectile))==(slamFrame<=60?0:1),"registered slam wave only after full sixty warning frames");Check(Main.npc.Count(npc=>npc.active&&!beforeSlamNpcs.Contains(npc))==(slamFrame<=60?0:2),"registered slam bounded adds only at release");}
+                Vector2 slamStartingCenter = slamParent.Center;
+                for (int slamFrame = 1; slamFrame <= BlackFurnaceIronGolem.SlamWarningTicks + BlackFurnaceIronGolem.SlamRecoveryTicks; slamFrame++)
+                {
+                    bool releasing = slamFrame == BlackFurnaceIronGolem.SlamWarningTicks + 1;
+                    if (releasing) slamParent.Center += new Vector2(48f, 0f);
+                    TickSlam();
+                    if (releasing) slamParent.Center = slamStartingCenter;
+                    bool warning = slamFrame <= BlackFurnaceIronGolem.SlamWarningTicks;
+                    Check(slamParent.velocity == Vector2.Zero && !slamBoss.CanHitPlayer(Main.player[0], ref cooldownSlot),
+                        "registered slam exact harmless boss warning/recovery");
+                    Check(Main.projectile.Count(projectile => projectile.active && !beforeSlamShots.Contains(projectile)) == (warning ? 0 : 1),
+                        "registered slam wave only after full sixty warning frames");
+                    Check(Main.npc.Count(npc => npc.active && !beforeSlamNpcs.Contains(npc)) == (warning ? 0 : 2),
+                        "registered slam bounded adds only at release");
+                }
+                Check(Main.projectile.Single(projectile => projectile.active && !beforeSlamShots.Contains(projectile)).Center.X == slamStartingCenter.X,
+                    "registered slam wave uses the warned horizontal coordinate despite boss displacement at release");
                 Projectile slamWave=Main.projectile.Single(projectile=>projectile.active&&!beforeSlamShots.Contains(projectile));Check(slamWave.ModProjectile is global::XianXia.Content.Projectiles.FurnaceSlamWaveProjectile&&slamWave.width==32&&slamWave.height==32&&slamWave.timeLeft==30&&slamWave.Center.Y==slamLockedY,"registered slam geometry lifetime and locked elevation");slamWave.Update(slamWave.whoAmI);Check(slamWave.active&&slamWave.timeLeft==29,"registered native slam projectile update preserves live wave");using(var slamWire=new MemoryStream()){slamWave.ModProjectile.SendExtraAI(new BinaryWriter(slamWire));Check(slamWire.Length==27,"registered slam wave existing source packet");}
                 var slamVictim=Main.player[0];bool oldSlamStone=Main.tileSolid[TileID.Stone];var oldSlamText=Main.combatText;int oldSlamNetMode=Main.netMode,oldSlamLocal=Main.myPlayer,oldSlamOwner=slamWave.owner;Vector2 oldSlamPlayerCenter=slamVictim.Center,oldSlamPlayerVelocity=slamVictim.velocity;int oldSlamLife=slamVictim.statLife,oldSlamMaxLife=slamVictim.statLifeMax2,oldSlamImmuneTime=slamVictim.immuneTime;bool oldSlamImmune=slamVictim.immune;int[] oldSlamCooldowns=(int[])slamVictim.hurtCooldowns.Clone();
                 bool slamWallRestored=true;var slamWallSnapshot=new List<(int X,int Y,bool HasTile,ushort Type,bool Actuated,Terraria.ID.SlopeType Slope,bool Half)>();

@@ -777,6 +777,35 @@ foreach(int retargetFrame in new[]{-10,-70})foreach(bool replaceSlamPlayer in ne
  Check(slamBoss.UpdateFurnaceSlam(Main.player[slamBoss.NPC.target],true,false)&&slamBoss.NPC.ai[2]==0&&slamBoss.NPC.velocity==Vector2.Zero,"slam target switch cancels pending action");
 }
 var slamDraw=ShardSetup();slamDraw.NPC.ai[2]=-10;Main.dedServ=false;var slamBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"slam warning outlines exact wave rectangle");Main.dedServ=true;slamDraw.PreDraw(slamBatch,new(10,20),default);Check(slamBatch.Calls==4,"dedicated skips slam graphics");
+foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server })
+{
+    var furnace = ShardSetup();
+    Main.netMode = mode;
+    Projectile.Positions.Clear();
+    furnace.NPC.ai[2] = 209f;
+    Vector2 origin = new(furnace.NPC.Center.X, Main.player[0].Center.Y);
+    furnace.UpdateFurnaceSlam(Main.player[0], true, false);
+    furnace.NPC.Center += new Vector2(64f, 32f);
+    Main.player[0].Center += new Vector2(0f, 96f);
+    var preview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+    Main.dedServ = false;
+    Vector2 screen = new(10f, 20f);
+    Main.netMode = NetmodeID.MultiplayerClient;
+    furnace.PreDraw(preview, screen, default);
+    Check(preview.Calls == 4 && preview.Draws[0].Position == origin - new Vector2(140f, 16f) - screen
+        && preview.Draws[0].Scale == new Vector2(280f, 2f), "Slam draws the locked rectangle from the synchronized coordinates");
+    Main.netMode = mode;
+    furnace.NPC.ai[2] = -BlackFurnaceIronGolem.SlamWarningTicks - 1f;
+    furnace.UpdateFurnaceSlam(Main.player[0], true, false);
+    Check(Projectile.Positions.SequenceEqual(new[] { origin }), "Slam wave releases at its original location despite boss and target movement");
+}
+var badSlamOrigin = ShardSetup();
+int badSlamContact = 0;
+Projectile.Positions.Clear();
+badSlamOrigin.NPC.ai[0] = float.MaxValue;
+badSlamOrigin.NPC.ai[2] = -BlackFurnaceIronGolem.SlamWarningTicks - 1f;
+Check(badSlamOrigin.UpdateFurnaceSlam(Main.player[0], true, false) && Projectile.Positions.Count == 0
+    && !badSlamOrigin.CanHitPlayer(Main.player[0], ref badSlamContact), "Overflowing locked slam coordinates cannot release or damage");
 foreach(int malformedSlamMode in new[]{0,1,2})foreach(float badSlamClock in new[]{float.NaN,float.PositiveInfinity,-106f,271f,.5f}){
  var malformedSlam=ShardSetup();Main.netMode=malformedSlamMode;malformedSlam.NPC.ai[2]=badSlamClock;int malformedCooldown=0;Check(malformedSlam.UpdateFurnaceSlam(Main.player[0],true,false)&&malformedSlam.NPC.velocity==Vector2.Zero&&!malformedSlam.CanHitPlayer(Main.player[0],ref malformedCooldown),"malformed slam state harmless and stationary");
 }

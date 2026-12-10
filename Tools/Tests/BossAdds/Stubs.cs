@@ -62,4 +62,4 @@ namespace XianXia.Content.NPCs.Bosses{public partial class ThunderMarshJiao:Terr
 
 namespace XianXia.Content.Projectiles{public class TribulationWarningLineProjectile{}}
 
-namespace XianXia.Content.Projectiles{public class FurnaceSlamWaveProjectile{}}
+namespace XianXia.Content.Projectiles{public class FurnaceSlamWaveProjectile{public const int WaveWidth=280,WaveHeight=32;}}
