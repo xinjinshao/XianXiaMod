@@ -2013,6 +2013,18 @@ foreach(float scale in new[]{.75f,.8f,.85f}) {
  button.Width.Set(24,0);button.Recalculate();Check(button.Text=="","No available text width does not force an overflowing ellipsis");
  button.IsMouseHovering=true;button.DrawMeasurementOnly();Check(Game.hoverItemName=="Changed confirmation route","Truncated button retains full hover label");
 }
+var deferredSkillLabel = new XianXia.Common.UI.ResponsiveTextButton("", .75f);
+deferredSkillLabel.Width.Set(300, 0);
+deferredSkillLabel.Recalculate();
+Check(deferredSkillLabel.Text == "", "Skill button may initialize before localization is available");
+deferredSkillLabel.SetFullText("符弩贯射");
+Check(deferredSkillLabel.Text == "符弩贯射", "First resolved skill label replaces the empty startup label");
+deferredSkillLabel.SetFullText("Rune Shot");
+deferredSkillLabel.IsMouseHovering = true;
+deferredSkillLabel.DrawMeasurementOnly();
+Check(deferredSkillLabel.Text == "Rune Shot" && Game.hoverItemName == "Rune Shot"
+    && Math.Abs(deferredSkillLabel.EffectiveTextScale - .75f) < .001f,
+    "Changing skill label language updates both the visible and hover labels at the original scale");
 foreach(int pixels in new[]{320,480,720,1080,1920})foreach(float scale in new[]{.75f,1f,1.5f,2f})foreach(int maximum in new[]{410,680}) {
  float extent=CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);Check(extent>0&&extent<=maximum&&extent<=pixels/scale-20+.001f,"World route shell fits scaled viewport without a forced overflowing minimum");
 }

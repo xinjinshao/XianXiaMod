@@ -26,7 +26,8 @@ public class ArtifactSkillUIState : UIState
     private Vector2 configuredPosition, dragOffset;
     private Vector2? sessionPosition;
     private UIText status;
-    private readonly List<(UITextPanel<string> Button, ArtifactSkill Skill)> skillButtons = new();
+    private GameCulture buttonCulture;
+    private readonly List<(ResponsiveTextButton Button, ArtifactSkill Skill, string LabelKey)> skillButtons = new();
     private string Text(string key, params object[] args) => Language.GetTextValue("Mods.XianXia.Skills." + key, args);
     public override void OnInitialize()
     {
@@ -57,10 +58,10 @@ public class ArtifactSkillUIState : UIState
     }
     private void AddButton(string key,float left,ArtifactSkill skill,float top=28)
     {
-        var button = new ResponsiveTextButton(Text(key),0.75f);
+        var button = new ResponsiveTextButton("",0.75f);
         button.Left.Set(0, left / 276); button.Top.Set(top - HeaderHeight,0);
         button.Width.Set(-4, 1f / 3); button.Height.Set(ButtonHeight,0);
-        skillButtons.Add((button, skill));
+        skillButtons.Add((button, skill, key));
         button.OnLeftClick += (e, _) => {
             if (!CultivationPanelFocus.HudDragActive && viewport.ContainsPoint(e.MousePosition))
                 ArtifactInputPlayer.RequestPanelSkill(Main.LocalPlayer, skill);
@@ -108,6 +109,13 @@ public class ArtifactSkillUIState : UIState
     public override void Update(GameTime gameTime)
     {
         if (Main.gameMenu || Main.dedServ || !Main.LocalPlayer.active || Main.LocalPlayer.dead) return;
+        if (buttonCulture != Language.ActiveCulture)
+        {
+            // The UI state is initialized before the mod's localization is loaded.
+            foreach (var entry in skillButtons)
+                entry.Button.SetFullText(Text(entry.LabelKey));
+            buttonCulture = Language.ActiveCulture;
+        }
         var config = Terraria.ModLoader.ModContent.GetInstance<XianXiaClientConfig>();
         float scale = float.IsFinite(Main.UIScale) && Main.UIScale > 0 ? Main.UIScale : 1f;
         Vector2 mouse = Main.MouseScreen / scale;
