@@ -40,6 +40,7 @@ Mods: {
 					TalismanFishingPoleFromCursor: "Your {0} is on the cursor. Put it in your hotbar and select it to fish."
 					TalismanFishingBait: "For bait, buy a {0} from the {1} (base price: {3} silver) and catch a {2}."
 					TalismanFishingCatchBait: "Use your {0} to catch a {1} for bait."
+					TalismanFishingNetFromInventory: "Move your {0} to the hotbar, then use it to catch a {1} for bait."
 					SummonMaterials: "Materials in your inventory for one {0}: {1}."
 					SummonMaterialsAtStation: "You have the materials for {0} and are near the required station ({1})."
 					SummonMaterialsNeedStation: "You have the materials for {0}. Find a {1} to craft it."

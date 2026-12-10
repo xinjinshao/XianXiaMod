@@ -769,11 +769,11 @@ public partial class SummonAuditSystem
         check(SectLedger.GetPreparation(beginner) == empty.Replace("\n" + bait, "", StringComparison.Ordinal),
             "native ledger accepts different carried bait and still explains how to obtain a pole");
         beginner.inventory[56] = new Item(ItemID.BugNet);
-        string catchBait = ledger.GetLocalization("Guidance.TalismanFishingCatchBait").Format(
+        string catchBait = ledger.GetLocalization("Guidance.TalismanFishingNetFromInventory").Format(
             Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Worm));
         check(SectLedger.GetPreparation(beginner) == empty.Replace(bait, catchBait, StringComparison.Ordinal)
             && !catchBait.Contains("Mods.XianXia."),
-            "native ledger replaces the purchase and price with a catch hint for a carried bug net");
+            "native ledger replaces the purchase with a hotbar transfer hint for a carried bug net");
         beginner.inventory[58] = beginner.inventory[56];
         beginner.inventory[56] = new Item();
         check(SectLedger.GetPreparation(beginner) == empty, "native ledger ignores a bug net on the cursor");
@@ -1055,11 +1055,24 @@ public partial class SummonAuditSystem
             beginner.inventory[0].TurnToAir();
             foreach (int netType in new[] { ItemID.GoldenBugNet, ItemID.FireproofBugNet })
             {
-                Main.mouseItem = new Item(netType);
+                var packedNet = new Item(netType);
+                beginner.inventory[10] = packedNet;
+                string packedHint = ledger.GetLocalization("Guidance.TalismanFishingNetFromInventory").Format(packedNet.Name, wormName);
+                check(SectLedger.GetPreparation(beginner).Contains(packedHint) && beginner.inventory[10] == packedNet
+                    && !packedHint.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+                    $"native packed net guidance names catching tool {netType} outside the hotbar");
+                beginner.inventory[9] = new Item(ItemID.BugNet);
+                string hotbarPreparation = SectLedger.GetPreparation(beginner);
+                check(hotbarPreparation.Contains(catchBait) && !hotbarPreparation.Contains(packedHint),
+                    $"native ready hotbar net takes precedence over packed catching tool {netType}");
+                beginner.inventory[9].TurnToAir();
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 10);
                 string upgradedName = Main.mouseItem.Name;
                 string moveUpgraded = ledger.GetLocalization("Guidance.TalismanFishingNetFromCursor").Format(upgradedName, wormName);
                 string catchUpgraded = ledger.GetLocalization("Guidance.TalismanFishingCatchBait").Format(upgradedName, wormName);
-                check(SectLedger.GetPreparation(beginner).Contains(moveUpgraded),
+                check(beginner.inventory[10].IsAir && Main.mouseItem.type == netType
+                    && SectLedger.GetPreparation(beginner).Contains(moveUpgraded),
                     $"native cursor guidance names catching tool {netType}");
                 Main.mouseLeft = Main.mouseLeftRelease = true;
                 Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);

@@ -168,9 +168,11 @@ public class SectLedger : ModItem
             else
             {
                 string worm = Lang.GetNPCNameValue(NPCID.Worm);
-                Item net = player.inventory.Take(58).FirstOrDefault(item => !item.IsAir && ItemID.Sets.CatchingTool[item.type]);
-                fishing += "\n" + (net != null
-                    ? Guidance("TalismanFishingCatchBait").Format(net.Name, worm)
+                int netSlot = System.Array.FindIndex(player.inventory, 0, 58,
+                    item => !item.IsAir && ItemID.Sets.CatchingTool[item.type]);
+                fishing += "\n" + (netSlot >= 0
+                    ? Guidance(netSlot < 10 ? "TalismanFishingCatchBait" : "TalismanFishingNetFromInventory")
+                        .Format(player.inventory[netSlot].Name, worm)
                     : local && !Main.mouseItem.IsAir && ItemID.Sets.CatchingTool[Main.mouseItem.type]
                         ? Guidance("TalismanFishingNetFromCursor").Format(Main.mouseItem.Name, worm)
                         : Guidance("TalismanFishingBait").Format(Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), worm,
