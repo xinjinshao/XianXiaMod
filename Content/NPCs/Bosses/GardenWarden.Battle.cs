@@ -95,7 +95,7 @@ public partial class GardenWarden
                 if (server && NPC.ai[1] >= RecoveryTicks)
                 {
                     if (!FinalPhase) { Enter(Chase); break; }
-                    Vector2 aim = target.Center + target.velocity * 8f - NPC.Center;
+                    Vector2 aim = BossTargeting.PredictPosition(target, 8f, 160f) - NPC.Center;
                     Vector2 locked = NPC.Center + aim.SafeNormalize(Vector2.UnitY) * DashLineLength;
                     NPC.velocity = Vector2.Zero;
                     dashWarningOrigin = NPC.Center;

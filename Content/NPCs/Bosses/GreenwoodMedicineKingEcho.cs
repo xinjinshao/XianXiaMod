@@ -203,7 +203,7 @@ public partial class GreenwoodMedicineKingEcho : ModNPC
 
             int fDmg = BossStatRules.HostileProjectileDamage(nameof(GreenwoodMedicineKingEcho), 4, 18);
 
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center + target.velocity * 16f, Vector2.Zero,
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), BossTargeting.PredictPosition(target, 16f, 320f), Vector2.Zero,
 
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), fDmg, 1.2f, Main.myPlayer);
 

@@ -30,6 +30,26 @@ var warden=Setup(600);warden.NPC.ai[1]=109;warden.AI();Tick(warden,110);Check(wa
 Check(!warden.CanHitPlayer(Main.player[0],ref slot),"Dash warning never deals contact damage");Main.player[0].Center=new Vector2(-500,0);Tick(warden,35);Check(warden.NPC.ai[0]==3,"Full thirty-six-tick warning is preserved");warden.AI();
 Check(warden.NPC.ai[0]==4&&Math.Abs(warden.NPC.velocity.Length()-14)<.001f&&warden.NPC.ai[2]==lockedAim.X&&warden.NPC.velocity.X>0,"Dash uses locked point, not the player's new position");
 Check(warden.CanHitPlayer(Main.player[0],ref slot),"Only released dash has contact damage");Tick(warden,24);Check(warden.NPC.ai[0]==5&&!warden.CanHitPlayer(Main.player[0],ref slot),"Dash ends after twenty-four ticks with harmless recovery");Tick(warden,50);Check(warden.NPC.ai[0]==0,"Recovery returns to chase");
+foreach (var (motion, lead) in new[] {
+    (new Vector2(0f, 5f), new Vector2(0f, 40f)),
+    (new Vector2(0f, 200f), new Vector2(0f, 160f)),
+    (new Vector2(0f, 3e18f), Vector2.Zero) })
+{
+    warden = Setup(600);
+    Player target = Main.player[0];
+    target.velocity = motion;
+    warden.NPC.ai[0] = 2f;
+    warden.NPC.ai[1] = GardenWarden.RecoveryTicks - 1;
+    warden.AI();
+    Vector2 expected = (target.Center + lead - warden.NPC.Center).SafeNormalize(Vector2.UnitY);
+    Vector2 warned = new Vector2(warden.NPC.ai[2], warden.NPC.ai[3]) - warden.NPC.Center;
+    Check(warden.NPC.ai[0] == 3f && Vector2.DistanceSquared(warned, expected * GardenWarden.DashLineLength) < 0.001f,
+        "Garden dash warning aims along the ordinary, capped, or overflow-safe prediction");
+    target.velocity = Vector2.Zero;
+    Tick(warden, GardenWarden.DashWarningTicks);
+    Check(warden.NPC.ai[0] == 4f && Vector2.DistanceSquared(warden.NPC.velocity, expected * 14f) < 0.001f,
+        "Garden dash uses the same warned prediction after the player's velocity changes");
+}
 foreach (int warningAge in new[] { 0, GardenWarden.DashWarningTicks - 1 })
 {
     warden = Setup(600);

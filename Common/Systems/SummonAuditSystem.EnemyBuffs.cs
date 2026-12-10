@@ -313,7 +313,13 @@ public partial class SummonAuditSystem
                     boss.ai[0] = 149;
                     if (boss.ModNPC is BlackFurnaceIronGolem or TribulationCloudAvatar or GreenwoodMedicineKingEcho)
                         boss.ai[2] = 269;
-                    boss.ModNPC.AI();
+                    Vector2 savedVelocity = actor.velocity;
+                    try
+                    {
+                        if (boss.ModNPC is GreenwoodMedicineKingEcho) actor.velocity = new Vector2(100f, 75f);
+                        boss.ModNPC.AI();
+                    }
+                    finally { actor.velocity = savedVelocity; }
                 }
                 var shots = Main.projectile.Where(shot => shot.active && !priorShots.Contains(shot)).ToArray();
                 ownedProjectiles.AddRange(shots);
@@ -321,6 +327,13 @@ public partial class SummonAuditSystem
                 check(shots.Length >= minimumShots
                     && shots.All(shot => shot.damage == (shot.type == boltType ? boltDamage : patternDamage)),
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
+                if (boss.ModNPC is GreenwoodMedicineKingEcho)
+                {
+                    var fields = shots.Where(shot => shot.ModProjectile is BossArrayFieldProjectile).ToArray();
+                    check(fields.Length == 1 && Vector2.DistanceSquared(fields[0].Center, actor.Center + new Vector2(256f, 192f)) < 0.01f
+                        && fields[0].ModProjectile.CanDamage() == false,
+                        "native Medicine King caps field prediction without shortening its warning");
+                }
                 foreach (Projectile shot in shots)
                     shot.active = false;
                 void AuditChargeSnapshot(int warningTicks, int dashTicks, Action update)
@@ -466,7 +479,15 @@ public partial class SummonAuditSystem
             garden.life = garden.lifeMax / 5;
             garden.ai[0] = 2f;
             garden.ai[1] = GardenWarden.RecoveryTicks - 1;
-            gardenAI.AI();
+            Vector2 gardenActorVelocity = actor.velocity;
+            try
+            {
+                actor.velocity = new Vector2(0f, 3e18f);
+                gardenAI.AI();
+            }
+            finally { actor.velocity = gardenActorVelocity; }
+            check(garden.ai[0] == 3f && Math.Abs(garden.ai[2] - garden.Center.X - GardenWarden.DashLineLength) < 0.01f
+                && garden.ai[3] == garden.Center.Y, "native Garden Warden aims toward the target after prediction overflow");
             garden.ai[1] = global::XianXia.Content.NPCs.Bosses.GardenWarden.DashWarningTicks - 1;
             garden.ai[2] = float.NaN;
             garden.ai[3] = garden.Center.Y;
