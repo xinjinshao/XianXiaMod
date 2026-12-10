@@ -17,6 +17,7 @@ namespace XianXia.Content.NPCs.Enemies;
 public partial class CelestialPuppet : ModNPC
 
 {
+    private const int BaseDamage = 88;
     private Player windupTarget;
 
     public override void SetStaticDefaults()
@@ -45,7 +46,7 @@ public partial class CelestialPuppet : ModNPC
 
         NPC.lifeMax = 1350;
 
-        NPC.damage = 88;
+        NPC.damage = BaseDamage;
 
         NPC.defense = 46;
 
@@ -111,7 +112,7 @@ public partial class CelestialPuppet : ModNPC
                 Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7f;
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, aim,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
-                    Math.Max(1, NPC.damage / 3), 0.5f);
+                    BaseDamage / 3, 0.5f);
                 break;
             case 2:
                 NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 10f;

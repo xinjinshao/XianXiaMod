@@ -9,6 +9,7 @@ void Tick(int count){for(int i=0;i<count;i++)enemy.PostAI();}
 Tick(129);Check(!enemy.NPC.netUpdate&&Projectile.Spawns==0,"No early attack");
 Tick(1);Check(enemy.NPC.velocity.X==7&&enemy.NPC.localAI[1]==1&&Projectile.Spawns==0,"First attack is horizontal dash");
 Tick(130);Check(enemy.NPC.velocity.Y==-8&&Projectile.Spawns==1&&enemy.NPC.localAI[1]==2,"Second attack jumps and fires once");
+Check(Projectile.LastDamage == 29, "Puppet normal contact damage supplies a 29-damage bolt baseline.");
 Tick(130);Check(enemy.NPC.velocity.X==10&&enemy.NPC.velocity.Y==0&&enemy.NPC.localAI[1]==0,"Third attack aims charge and wraps phase");
 Tick(130);Check(enemy.NPC.velocity.X==7&&Projectile.Spawns==1,"Next cycle begins with dash");
 Main.netMode=NetmodeID.MultiplayerClient;float timer=enemy.NPC.localAI[0];Tick(390);Check(enemy.NPC.localAI[0]==timer&&Projectile.Spawns==1,"Client cannot execute attacks or advance authoritative cycle");
@@ -44,8 +45,12 @@ Check(enemy.NPC.target == 0 && enemy.NPC.localAI[0] == 1 && enemy.NPC.localAI[1]
     && Projectile.Spawns == 2, "A living replacement target does not inherit a ready puppet attack.");
 Tick(128);
 Check(Projectile.Spawns == 2 && enemy.NPC.localAI[0] == 129, "Puppet waits the full windup for its replacement target.");
+enemy.NPC.damage = 264;
+enemy.NPC.defDamage = 264;
 Tick(1);
 Check(Projectile.Spawns == 3 && enemy.NPC.localAI[1] == 2, "The replacement windup preserves the jumping shot phase.");
+Check(Projectile.LastDamage == 29 && enemy.NPC.damage == 264,
+    "Scaled contact damage does not also scale the hostile bolt at launch.");
 Main.player[1].dead = false;
 Console.WriteLine($"Actual CelestialPuppet PostAI regression passed: {checks} assertions; mocked native movement/network boundary.");
 
