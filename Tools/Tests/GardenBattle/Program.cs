@@ -8,14 +8,31 @@ GardenWarden Setup(int life=2800){Main.netMode=NetmodeID.Server;Main.dedServ=tru
 GardenBriarPatch Patch(GardenWarden boss){var patch=new GardenBriarPatch();patch.SetDefaults();patch.Projectile.ai[0]=boss.NPC.whoAmI;patch.Projectile.ai[1]=boss.HazardSession;return patch;}
 void Tick(GardenWarden boss,int ticks){for(int i=0;i<ticks;i++)boss.AI();}
 foreach(var phase in new[]{(life:2800,wait:180,pairs:1),(life:1400,wait:140,pairs:1),(life:600,wait:110,pairs:2)}){
- var boss=Setup(phase.life);Check(boss.HazardSession>0&&boss.BattleTarget==0,"Server initializes a fresh synchronized source session");boss.NPC.ai[1]=phase.wait-1;boss.AI();
+ var boss=Setup(phase.life);Check(boss.HazardSession>0&&boss.BattleTarget==0,"Server initializes a fresh synchronized source session");Main.player[0].Center=new Vector2(300,100);boss.NPC.ai[1]=phase.wait-1;boss.AI();
  var strips=Projectile.Spawned.Where(p=>p.Type==2).ToArray();Check(boss.NPC.ai[0]==1&&strips.Length==phase.pairs*2,"Stage-specific chase starts bounded briars");
  Check(strips.All(p=>p.Source==0&&p.Session==boss.HazardSession&&p.Damage==9),"Briars carry source identity and server damage");
  Check(strips.All(p=>Math.Abs(p.Position.X-boss.NPC.ai[2])>=112),"Every phase retains the central safe lane");
- Check(strips.All(p=>p.Position.Y==-4),"Briar height anchors to target feet at cast time");
+ Check(strips.All(p=>p.Position.Y==96),"Briar height anchors to target feet at cast time");
  var original=strips.Select(p=>p.Position).ToArray();Main.player[0].Center=new Vector2(800,50);Tick(boss,59);Check(boss.NPC.ai[0]==1,"Cast recovery cannot start early");boss.AI();Check(boss.NPC.ai[0]==2,"Sixty-tick cast ends in recovery");
  Check(Projectile.Spawned.Where(p=>p.Type==2).Select(p=>p.Position).SequenceEqual(original),"Locked briars never follow moving target");
  Tick(boss,50);Check(boss.NPC.ai[0]==(phase.life==600?3:0),"Only final phase combines recovery with warned dash");
+}
+foreach (int sign in new[] { -1, 1 })
+foreach (int life in new[] { 2800, 600 })
+{
+    var boss = Setup(life);
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Player actor = Main.player[0];
+    actor.Center = sign < 0 ? new Vector2(40f, 8f) : world - new Vector2(40f, 8f);
+    boss.NPC.Center = actor.Center - new Vector2(sign * 64f, sign * 64f);
+    boss.NPC.ai[1] = life == 600 ? 109f : 179f;
+    boss.AI();
+    var edgeBriars = Projectile.Spawned.Where(shot => shot.Type == 2).ToArray();
+    float expectedY = sign < 0 ? 40f : world.Y - 40f;
+    float[] expectedOffsets = life == 600 ? new[] { -sign * 112f, -sign * 224f } : new[] { -sign * 112f };
+    Check(edgeBriars.Select(shot => shot.Position.X - actor.Center.X).SequenceEqual(expectedOffsets)
+        && edgeBriars.All(shot => shot.Position.Y == expectedY && shot.Session == boss.HazardSession),
+        "Corner briars retain only their inward offsets, keep their original session, and fit vertically");
 }
 foreach (int contact in new[] { 28, 56, 84 })
 {

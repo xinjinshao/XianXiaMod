@@ -571,6 +571,44 @@ public partial class SummonAuditSystem
                 && gardenShots.Count(shot => shot.type == briarType && shot.damage == 9) == 2
                 && garden.damage == gardenContact,
                 "native garden seeds and briars keep baseline launch damage independently of contact damage");
+            Vector2 priorGardenCenter = garden.Center, priorActorCenter = actor.Center;
+            Vector2 priorActorVelocity = actor.velocity;
+            try
+            {
+                Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+                garden.life = garden.lifeMax / 5;
+                actor.velocity = Vector2.Zero;
+                foreach (int side in new[] { -1, 1 })
+                {
+                    actor.Center = side < 0 ? new Vector2(40f, 8f) : world - new Vector2(40f, 8f);
+                    garden.Center = actor.Center - new Vector2(side * 64f, side * 64f);
+                    garden.ai[0] = 0f;
+                    garden.ai[1] = 109f;
+                    var beforeBriars = Main.projectile.Where(shot => shot.active).ToHashSet();
+                    gardenAI.AI();
+                    var briars = Main.projectile.Where(shot => shot.active && !beforeBriars.Contains(shot)).ToArray();
+                    ownedProjectiles.AddRange(briars);
+                    float expectedY = side < 0 ? 40f : world.Y - 40f;
+                    check(briars.Length == 2 && briars.All(shot => shot.type == briarType && shot.Center.Y == expectedY)
+                        && briars.Select(shot => -side * (shot.Center.X - actor.Center.X)).OrderBy(offset => offset)
+                            .SequenceEqual(new[] { 112f, 224f }),
+                        "native garden corner keeps inward briars and clears the central refuge");
+                    foreach (Projectile briar in briars)
+                    {
+                        briar.Update(briar.whoAmI);
+                        check(briar.active && briar.timeLeft == GardenBriarPatch.Lifetime - 1 && briar.ModProjectile.CanDamage() == false,
+                            "native garden edge briar survives its first harmless warning frame");
+                        briar.active = false;
+                    }
+                }
+            }
+            finally
+            {
+                garden.Center = priorGardenCenter;
+                actor.Center = priorActorCenter;
+                actor.velocity = priorActorVelocity;
+                garden.life = gardenLife;
+            }
             actor.Center = new Vector2(float.NaN, 0); gardenAI.AI();
             check(gardenAI.BattleTarget == 1 && gardenAI.HazardSession > 0 && gardenAI.HazardSession != oldHazardSession,
                 "native garden warden safely selects valid peer and replaces prior hazard identity");

@@ -12,12 +12,13 @@ public class GardenBriarPatch : ModProjectile
 {
     public override string Texture => "XianXia/Content/Projectiles/GreenwoodArrayField";
     public const int Lifetime = 150, WarningTicks = 45, FadeTicks = 15;
+    internal const int PatchWidth = 80, PatchHeight = 48;
     private bool invalidState;
     private bool ValidGeometry() => float.IsFinite(Projectile.Center.X) && float.IsFinite(Projectile.Center.Y)
         && float.IsFinite(Projectile.position.X) && float.IsFinite(Projectile.position.Y);
     public override void SetDefaults()
     {
-        Projectile.width = 80; Projectile.height = 48;
+        Projectile.width = PatchWidth; Projectile.height = PatchHeight;
         Projectile.hostile = true; Projectile.friendly = false;
         Projectile.penetrate = -1; Projectile.timeLeft = Lifetime;
         Projectile.tileCollide = false; Projectile.ignoreWater = true; Projectile.netImportant = true;

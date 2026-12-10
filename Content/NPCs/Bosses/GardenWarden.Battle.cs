@@ -149,13 +149,21 @@ public partial class GardenWarden
         // Locked at cast time; two strips leave a 144-pixel central lane. The final
         // phase adds outer strips without filling that lane or following the player.
         Vector2 anchor = target.Bottom + new Vector2(Math.Clamp(target.velocity.X * 8f, -96f, 96f), -24f);
+        const float marginX = GardenBriarPatch.PatchWidth / 2f + 16f;
+        const float marginY = GardenBriarPatch.PatchHeight / 2f + 16f;
+        float right = Main.maxTilesX * 16f - marginX, bottom = Main.maxTilesY * 16f - marginY;
+        if (bottom < marginY) { Enter(Recovery); return; }
+        anchor.Y = Math.Clamp(anchor.Y, marginY, bottom);
         NPC.ai[2] = anchor.X; NPC.ai[3] = anchor.Y;
         int pairs = FinalPhase ? 2 : 1;
         for (int pair = 1; pair <= pairs; pair++)
-            for (int sign = -1; sign <= 1; sign += 2)
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), anchor + new Vector2(sign * pair * 112f, 0), Vector2.Zero,
+            for (int sign = -1; sign <= 1; sign += 2) {
+                Vector2 center = anchor + new Vector2(sign * pair * 112f, 0f);
+                if (center.X < marginX || center.X > right) continue;
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), center, Vector2.Zero,
                     ModContent.ProjectileType<GardenBriarPatch>(), SeedAndBriarDamage, 0f, Main.myPlayer,
                     NPC.whoAmI, HazardSession);
+            }
         Enter(Briars);
     }
     private bool TryGetDashDirection(out Vector2 direction)
