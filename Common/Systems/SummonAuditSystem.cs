@@ -485,13 +485,39 @@ public partial class SummonAuditSystem : ModSystem
             }
             Player compressionVictim=Main.player[0];Vector2 previousCompressionCenter=compressionVictim.Center,previousCompressionVelocity=compressionVictim.velocity;int previousCompressionLife=compressionVictim.statLife,previousCompressionMax=compressionVictim.statLifeMax2,previousCompressionMode=Main.netMode,previousCompressionOwner=archiveCompression.owner,previousLocalPlayer=Main.myPlayer,previousCompressionImmuneTime=compressionVictim.immuneTime;bool previousCompressionImmune=compressionVictim.immune;var previousCompressionCooldowns=(int[])compressionVictim.hurtCooldowns.Clone();
             var previousCompressionCombatText=Main.combatText;
+            var previousCompressionWorld = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand);
+            var previousCompressionDefense = (compressionVictim.statDefense, compressionVictim.endurance);
             try {
                 // Saturate the text pool: damage runs through the real engine without requiring server-side fonts.
                 Main.combatText=Enumerable.Range(0,100).Select(_=>new CombatText{active=true}).ToArray();
                 Main.netMode=NetmodeID.SinglePlayer;Main.myPlayer=0;archiveCompression.owner=0;compressionVictim.statLife=compressionVictim.statLifeMax2=10000;compressionVictim.velocity=Vector2.Zero;compressionVictim.immune=false;compressionVictim.immuneTime=0;Array.Clear(compressionVictim.hurtCooldowns);
                 compressionVictim.Center=archiveCompression.Center;archiveCompression.Damage();Check(compressionVictim.statLife==10000,"native projectile damage leaves compression center unharmed");
                 compressionVictim.Center=archiveCompression.Center+new Vector2(600,0);archiveCompression.Damage();Check(compressionVictim.statLife<10000,"native projectile damage hits outside compression despite small anchor hitbox");
-            } finally {Main.combatText=previousCompressionCombatText;Main.netMode=previousCompressionMode;Main.myPlayer=previousLocalPlayer;archiveCompression.owner=previousCompressionOwner;compressionVictim.Center=previousCompressionCenter;compressionVictim.velocity=previousCompressionVelocity;compressionVictim.statLife=previousCompressionLife;compressionVictim.statLifeMax2=previousCompressionMax;compressionVictim.immune=previousCompressionImmune;compressionVictim.immuneTime=previousCompressionImmuneTime;previousCompressionCooldowns.CopyTo(compressionVictim.hurtCooldowns,0);}
+                Main.getGoodWorld = Main.zenithWorld = false;
+                compressionVictim.statDefense = Player.DefenseStat.Default;
+                compressionVictim.endurance = 0f;
+                int[] losses = new int[3];
+                for (int difficulty = 0; difficulty < losses.Length; difficulty++)
+                {
+                    Main.GameMode = difficulty;
+                    Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+                    compressionVictim.statLife = 10000;
+                    compressionVictim.Center = archiveCompression.Center + new Vector2(600, 0);
+                    compressionVictim.velocity = Vector2.Zero;
+                    compressionVictim.immune = false;
+                    compressionVictim.immuneTime = 0;
+                    Array.Clear(compressionVictim.hurtCooldowns);
+                    archiveCompression.Damage();
+                    losses[difficulty] = 10000 - compressionVictim.statLife;
+                }
+                Check(losses[0] > 0 && Math.Abs(losses[1] - 2 * losses[0]) <= 3
+                    && Math.Abs(losses[2] - 3 * losses[0]) <= 4 && archiveCompression.damage == 73,
+                    $"native compression keeps the same launch value and scales actual health loss once: {string.Join("/", losses)}");
+            } finally {
+                (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.rand) = previousCompressionWorld;
+                (compressionVictim.statDefense, compressionVictim.endurance) = previousCompressionDefense;
+                Main.combatText=previousCompressionCombatText;Main.netMode=previousCompressionMode;Main.myPlayer=previousLocalPlayer;archiveCompression.owner=previousCompressionOwner;compressionVictim.Center=previousCompressionCenter;compressionVictim.velocity=previousCompressionVelocity;compressionVictim.statLife=previousCompressionLife;compressionVictim.statLifeMax2=previousCompressionMax;compressionVictim.immune=previousCompressionImmune;compressionVictim.immuneTime=previousCompressionImmuneTime;previousCompressionCooldowns.CopyTo(compressionVictim.hurtCooldowns,0);
+            }
             Player previousCompressionGuest=Main.player[1];
             try {
                 Main.player[1]=new Player{whoAmI=1,active=true,dead=false,statLife=100,statLifeMax2=100};Main.player[1].Center=archiveCompression.Center+new Vector2(600,0);
