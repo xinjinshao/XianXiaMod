@@ -151,6 +151,30 @@ public partial class SummonAuditSystem
                     var preferred = StarAbyssBridgeSystem.PreferConnectedSite(fallback, search, new StructureMap());
                     check(preferred == area && Main.tile[area.Right, landing - 2].HasTile,
                         "native bridge prefers a nearby connected site without carving during the search");
+
+                    void OpenDrop()
+                    {
+                        for (int x = area.Right + 8; x < area.Right + 12; x++)
+                        for (int y = landing; y < landing + 4; y++)
+                        {
+                            Tile cell = Main.tile[x, y];
+                            cell.HasTile = false;
+                        }
+                    }
+
+                    OpenDrop();
+                    Tile wet = Main.tile[area.Right + 8, landing + 2];
+                    wet.LiquidAmount = 1;
+                    check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var wetPath)
+                        && wetPath.Width == 0 && wet.LiquidAmount == 1,
+                        "native star bridge leaves a wet descent untouched");
+                    ResetCave();
+                    OpenDrop();
+                    check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var dryPath)
+                        && dryPath.Width == 8 && WorldGenerationAccess.HasPathClearance(dryPath)
+                        && WorldGenerationAccess.GetDryExitDrop(dryPath.Right, landing, 1, StarAbyssBridgeSystem.MaximumExitDrop) == 4,
+                        "native star bridge connects to a dry four-tile drop with solid landing support");
+                    ResetCave();
                 }
                 var connectedMap = new StructureMap();
                 var expected = new Rectangle(left ? area.Left - 8 : area.Right, landing - 4, 8, 5);

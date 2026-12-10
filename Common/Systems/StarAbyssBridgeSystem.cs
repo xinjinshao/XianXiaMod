@@ -14,6 +14,7 @@ public class StarAbyssBridgeSystem : ModSystem
 {
     internal const int Width = 45, Height = 27, BridgeRow = 15, MembraneOffset = 21;
     internal const int LowerLandingRow = 25, SupplyChestOffset = 15;
+    internal const int MaximumExitDrop = 8;
     private const int ConnectorLimit = 24;
     internal readonly List<Rectangle> Bridges = new();
     internal readonly Dictionary<Rectangle, Rectangle> Connectors = new();
@@ -150,7 +151,7 @@ public class StarAbyssBridgeSystem : ModSystem
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + LowerLandingRow, 3,
-            ConnectorLimit, structures, allowed);
+            ConnectorLimit, structures, allowed, MaximumExitDrop);
         if (preview)
         {
             reason = "candidate";

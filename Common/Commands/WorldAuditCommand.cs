@@ -274,7 +274,9 @@ public class WorldAuditCommand : ModCommand
                 int exitX = path.Right == area.Left ? path.Left - 1 : path.Right;
                 connector = new { path.X, path.Y, path.Width, path.Height, Supported = supported, Dry = pathDry,
                     Clear = WorldGenerationAccess.HasPathClearance(path),
-                    OpenCavityExit = WorldGenerationAccess.HasDryCavity(exitX, floor - 2, area, path) };
+                    OpenCavityExit = WorldGenerationAccess.HasDryCavity(exitX, floor - 2, area, path),
+                    ExitDrop = WorldGenerationAccess.GetDryExitDrop(exitX, floor, path.Right == area.Left ? -1 : 1,
+                        StarAbyssBridgeSystem.MaximumExitDrop) };
             }
             bridgeReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CrystalTiles = crystals,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
                 Connector = connector,

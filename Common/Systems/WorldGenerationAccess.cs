@@ -27,7 +27,7 @@ internal static class WorldGenerationAccess
     }
 
     internal static Rectangle FindDrySideConnector(Rectangle area, int floor, int minimumWidth, int maximumWidth,
-        StructureMap structures, bool[] allowed)
+        StructureMap structures, bool[] allowed, int maximumExitDrop = 0)
     {
         for (int width = minimumWidth; width <= maximumWidth; width++)
         foreach (bool left in new[] { true, false })
@@ -38,14 +38,20 @@ internal static class WorldGenerationAccess
                 continue;
 
             var path = new Rectangle(left ? exit + 1 : entrance, floor - 4, width, 5);
-            Tile support = Main.tile[exit, floor];
-            if (!support.HasTile || !Main.tileSolid[support.TileType] || Main.tileSolidTop[support.TileType]
-                || support.IsActuated || support.IsHalfBlock || support.Slope != SlopeType.Solid || support.LiquidAmount > 0)
+            int outward = left ? -1 : 1;
+            int exitDrop = GetDryExitDrop(exit, floor, outward, maximumExitDrop);
+            if (exitDrop < 0)
                 continue;
 
             bool safe = structures.CanPlace(path, allowed, 2);
             for (int y = floor - 4; y < floor && safe; y++)
-                safe = !Main.tile[exit, y].HasTile && Main.tile[exit, y].LiquidAmount == 0;
+            {
+                Tile opening = Main.tile[exit, y];
+                Tile adjacent = Main.tile[exit + outward, y];
+                safe = !opening.HasTile && opening.LiquidAmount == 0
+                    && (exitDrop == 0 || !adjacent.HasTile && adjacent.LiquidAmount == 0
+                        && !WorldGenerationProtection.HasInfrastructure(adjacent));
+            }
             for (int x = path.Left - 2; x < path.Right + 2 && safe; x++)
             for (int y = path.Top - 2; y < path.Bottom + 2 && safe; y++)
             {
@@ -57,6 +63,28 @@ internal static class WorldGenerationAccess
                 return path;
         }
         return default;
+    }
+
+    internal static int GetDryExitDrop(int exit, int floor, int outward, int maximumDrop)
+    {
+        if (!WorldGen.InWorld(exit, floor + maximumDrop, 12))
+            return -1;
+
+        for (int drop = 0; drop <= maximumDrop; drop++)
+        {
+            Tile tile = Main.tile[exit, floor + drop];
+            if (tile.LiquidAmount > 0)
+                return -1;
+            if (tile.HasTile)
+                return Main.tileSolid[tile.TileType] && !Main.tileSolidTop[tile.TileType]
+                    && !tile.IsActuated && !tile.IsHalfBlock && tile.Slope == SlopeType.Solid ? drop : -1;
+
+            Tile adjacent = Main.tile[exit + outward, floor + drop];
+            if (adjacent.HasTile || adjacent.LiquidAmount > 0 || WorldGenerationProtection.HasInfrastructure(tile)
+                || WorldGenerationProtection.HasInfrastructure(adjacent))
+                return -1;
+        }
+        return -1;
     }
 
     internal static void BuildSideApproach(Rectangle path, int supportType)
