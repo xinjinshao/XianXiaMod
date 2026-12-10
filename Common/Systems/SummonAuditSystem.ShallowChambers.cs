@@ -34,7 +34,16 @@ public partial class SummonAuditSystem
             for (int i = 0; i < mosses; i++) { Tile tile = Main.tile[area.X + i % 29,area.Bottom - 1 - i / 29]; tile.TileType = (ushort)moss; }
             for (int i = 0; i < ores; i++) { Tile tile = Main.tile[area.X + i % 29,area.Y + 3 + i / 29]; tile.TileType = (ushort)ore; }
         }
-        int OreCount() { int result = 0; for (int x = area.Left; x < area.Right; x++) for (int y = area.Top; y < area.Bottom; y++) if (Main.tile[x,y].HasTile && Main.tile[x,y].TileType == ore) result++; return result; }
+        int OreCount(Rectangle? bounds = null)
+        {
+            Rectangle footprint = bounds ?? area;
+            int result = 0;
+            for (int x = footprint.Left; x < footprint.Right; x++)
+            for (int y = footprint.Top; y < footprint.Bottom; y++)
+                if (Main.tile[x, y].HasTile && Main.tile[x, y].TileType == ore)
+                    result++;
+            return result;
+        }
         try {
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true; system.ClearWorld();
             Reset(0); check(!ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()),"native shallow chamber never invents ore in a moss-only vein");
@@ -130,9 +139,9 @@ public partial class SummonAuditSystem
                 "native one-ore source exposes exactly one ore cell without minting others");
             Reset(64); check(ShallowSpiritChamberSystem.TryBuild(area,new StructureMap()) && OreCount() == 64 && ShallowSpiritChamberSystem.OreSeamIntact(area),
                 "native maximum-capacity source preserves all sixty-four ore cells");
-            void OpenNaturalCave()
+            void OpenNaturalCave(int floorOffset = 0)
             {
-                int floor = area.Top + ShallowSpiritChamberSystem.FloorRow;
+                int floor = area.Top + ShallowSpiritChamberSystem.FloorRow + floorOffset;
                 for (int x = area.Right + 6; x < area.Right + 19; x++)
                 for (int y = floor - 7; y < floor; y++)
                 {
@@ -155,6 +164,21 @@ public partial class SummonAuditSystem
                 && !ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false)
                 && externalOre.HasTile && externalOre.TileType == ore && OreCount() == 12,
                 "native shallow chamber preserves external ore and leaves an obstructed cave route untouched");
+            Reset();
+            var search = new Rectangle(area.X, area.Y, area.Width, area.Height + 2);
+            var siteMap = new StructureMap();
+            check(ShallowSpiritChamberSystem.FindSite(search, siteMap) == area,
+                "native shallow chamber retains its first safe site when every candidate is closed");
+            OpenNaturalCave(floorOffset: 2);
+            var expectedSite = new Rectangle(area.X, area.Y + 2, area.Width, area.Height);
+            Rectangle site = ShallowSpiritChamberSystem.FindSite(search, siteMap);
+            check(site == expectedSite && Main.tile[area.Right, area.Top + 11].HasTile
+                && OreCount() == 12 && siteMap.CanPlace(site, 2),
+                "native shallow chamber prefers a connected candidate without modifying the tiles or reservations");
+            check(ShallowSpiritChamberSystem.TryBuild(site, siteMap)
+                && ShallowSpiritChamberSystem.HasClearEntranceSweep(site, left: false)
+                && OreCount(site) == 12,
+                "native preferred shallow chamber builds its dry entrance and preserves ore");
             tag["shallowSpiritChambers"] = new List<TagCompound> {
                 new() { ["x"] = area.X, ["y"] = area.Y }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
