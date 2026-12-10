@@ -51,17 +51,17 @@ public class EndgameRouteFrameTile : MasterBossMonumentTile
         var route = DownedBossSystem.ChosenRoute;
         string name = Language.GetTextValue(EndgameRouteTransactions.NameKey(route));
         Main.NewText(Language.GetTextValue("Mods.XianXia.RouteGuide.Current", name), 220, 210, 120);
-        string detail = InteractionDetail(Main.LocalPlayer, route);
-        if (detail.Length != 0)
-            Main.NewText(detail, 220, 210, 120);
+        foreach (string line in InteractionDetail(Main.LocalPlayer, route).Split('\n', System.StringSplitOptions.RemoveEmptyEntries))
+            Main.NewText(line, 220, 210, 120);
         return true;
     }
 
     internal static string InteractionDetail(Player player, DownedBossSystem.EndgameRoute route)
     {
+        Player viewer = player is { active: true, dead: false } ? player : null;
         if (route != DownedBossSystem.EndgameRoute.None)
             return Language.GetTextValue(EndgameRouteTransactions.NameKey(route) + "Description")
-                + SectLedger.RouteRewardGuidance(route, player is { active: true } ? player : null);
-        return player is { active: true } ? HeavenDaoRouteHint.CurrentPreparation(player) : "";
+                + SectLedger.RouteRewardGuidance(route, viewer);
+        return viewer != null ? HeavenDaoRouteHint.CurrentPreparation(viewer) : "";
     }
 }

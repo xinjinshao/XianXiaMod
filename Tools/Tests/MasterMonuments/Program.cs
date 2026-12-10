@@ -44,8 +44,17 @@ Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1] == "Current
  "Uncommitted frame emits the current preparation after the world status");
 XianXia.Common.Systems.DownedBossSystem.ChosenRoute = XianXia.Common.Systems.DownedBossSystem.EndgameRoute.RebuildHeaven;
 Main.Chat.Clear();
-Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1].EndsWith("\nCurrent reward recipe"),
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 3 && Main.Chat[1].Contains("RebuildHeavenDescription")
+    && Main.Chat[2] == "Current reward recipe",
  "Committed frame emits the recipe after the world ending description");
+Main.LocalPlayer.dead = true;
+Main.Chat.Clear();
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 2 && Main.Chat[1].Contains("RebuildHeavenDescription"),
+ "Dead viewer sees the committed world description without personal recipe advice");
+XianXia.Common.Systems.DownedBossSystem.ChosenRoute = XianXia.Common.Systems.DownedBossSystem.EndgameRoute.None;
+Main.Chat.Clear();
+Check(frame.RightClick(0, 0) && Main.Chat.Count == 1, "Dead viewer sees only the uncommitted world status");
+Main.LocalPlayer.dead = false;
 Main.dedServ=true;Main.Chat.Clear();Check(frame.RightClick(0,0)&&Main.Chat.Count==0,"Dedicated server produces no chat");Main.dedServ=false;
 Console.WriteLine($"Master monument actual-hook regression passed: {assertions} assertions; mocked engine registration boundary.");
 class TestItem:MasterBossMonument { protected override int MonumentTile=>7; }

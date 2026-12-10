@@ -2185,6 +2185,16 @@ public partial class SummonAuditSystem
                 check(HeavenDaoRouteHint.CurrentPreparation(actor) == crafting.TrimStart('\n')
                     && HeavenDaoRouteHint.CurrentPreparation(null).Length == 0,
                     $"native portable guide switches to the same {route} accessory guidance as the frame for the viewer");
+                actor.dead = true;
+                try
+                {
+                    check(FrameDetail() == description,
+                        $"native frame keeps the public {route} description but omits a dead player's recipe guidance");
+                }
+                finally
+                {
+                    actor.dead = false;
+                }
                 actor.armor[3] = new Item(reward);
                 check(FrameDetail() == description, $"native frame hides {route} crafting guidance once its reward is equipped");
                 check(HeavenDaoRouteHint.CurrentPreparation(actor).Length == 0,
