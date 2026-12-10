@@ -223,6 +223,18 @@ using(var stream=new MemoryStream()){echo.NPC.localAI[2]=30;echo.SendExtraAI(new
 Console.WriteLine($"Enemy regression complete total: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var hawk=new ThunderPatternHawk();hawk.SetDefaults();dust=Dust.Calls;
+int hawkContactSlot = -1;
+foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+{
+    Main.netMode = mode;
+    Collision.LineBlocked = true;
+    Check(!hawk.CanHitPlayer(Main.player[0], ref hawkContactSlot) && hawkContactSlot == -1,
+        "Hawk cannot apply contact damage through a wall in either network role.");
+    Collision.LineBlocked = false;
+    Check(hawk.CanHitPlayer(Main.player[0], ref hawkContactSlot) && hawkContactSlot == -1,
+        "Hawk preserves ordinary unobstructed contact without changing the cooldown slot.");
+}
+Main.netMode = NetmodeID.Server;
 hawk.NPC.localAI[0] = 139;
 Collision.LineBlocked = true;
 hawk.PostAI();

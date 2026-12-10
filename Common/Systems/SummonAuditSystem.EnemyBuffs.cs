@@ -921,6 +921,7 @@ public partial class SummonAuditSystem
                         Main.player[targetSlot] = original;
                     }
                     AuditNativeHawkDive(check, actor, enemy.whoAmI);
+                    AuditOrdinaryEnemyContact(check, enemy, wallX, PlaceWall, RestoreWall);
                 }
                 finally
                 {

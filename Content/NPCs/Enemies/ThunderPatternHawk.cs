@@ -162,6 +162,9 @@ public class ThunderPatternHawk : ModNPC
         NPC.netUpdate = true;
     }
 
+    public override bool CanHitPlayer(Player target, ref int cooldownSlot)
+        => Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
+
     private void SetDiveWarning(int remaining)
     {
         if ((remaining > 0) != (diveWarning > 0)) NPC.netUpdate = true;
