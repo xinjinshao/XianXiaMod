@@ -342,7 +342,16 @@ public partial class SummonAuditSystem
             Item pearl = Main.item.Single(item => item.active && !existing.Contains(item) && item.type == ModContent.ItemType<SpiritTidePearl>());
             AuditEarnedSpiritTidePearl(check, pearl);
             int rewards=Main.item.Count(i => i.active && !existing.Contains(i));
-            NPC after=Spawn(types[0],new EntitySource_SpawnNPC()); after.GetGlobalNPC<SpiritTideEnemies>().OnKill(after); after.active=false;
+            var heldState = held.GetGlobalNPC<SpiritTideEnemies>();
+            int contactSlot = 0;
+            check(held.active && !heldState.CanHitPlayer(held, Main.player[0], ref contactSlot)
+                && !heldState.PreAI(held) && !held.active && held.damage == 0
+                && Main.item.Count(i => i.active && !existing.Contains(i)) == rewards,
+                "native completion retires a living tide enemy without contact damage or additional loot");
+            NPC after=Spawn(types[0],new EntitySource_SpawnNPC());
+            var afterState = after.GetGlobalNPC<SpiritTideEnemies>();
+            check(afterState.PreAI(after) && after.active, "native ordinary post-completion spawn is not retired");
+            afterState.OnKill(after); after.active=false;
             check(!SpiritTideSystem.Active && SpiritTideSystem.Kills==0 && Main.item.Count(i => i.active && !existing.Contains(i))==rewards,"native post-completion spawns cannot advance or duplicate event reward");
             Main.player[0].GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().cultivationStage=global::XianXia.Common.Players.CultivationStage.Foundation;
             Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false; Main.invasionType=0;

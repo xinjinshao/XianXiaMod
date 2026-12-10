@@ -96,6 +96,25 @@ public class SpiritTideEnemies : GlobalNPC
     {
         if(tideEnemy) { tideEnemy=false;if(tideRun==SpiritTideSystem.RunId)SpiritTideSystem.RegisterKill(npc); }
     }
+
+    private bool TideEnded => tideEnemy && (!SpiritTideSystem.Active || Main.dayTime
+        || (Main.netMode != NetmodeID.MultiplayerClient && tideRun != SpiritTideSystem.RunId));
+
+    public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) => !TideEnded;
+
+    public override bool PreAI(NPC npc)
+    {
+        if (!TideEnded)
+            return true;
+        if (Main.netMode != NetmodeID.MultiplayerClient && npc.active)
+        {
+            npc.damage = 0;
+            npc.active = false;
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+        }
+        return false;
+    }
     public override void SendExtraAI(NPC npc,BitWriter bitWriter,BinaryWriter writer)
     {
         writer.Write(tideEnemy);

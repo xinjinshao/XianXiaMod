@@ -264,6 +264,10 @@ for (int kill = 0; kill < 17; kill++) Kill();
 var oldNpc = new NPC();
 var oldHook = new SpiritTideEnemies();
 oldHook.OnSpawn(oldNpc, new EntitySource_SpawnNPC());
+int contactSlot = 0;
+Main.slimeRain = true;
+Check(oldHook.PreAI(oldNpc) && oldNpc.active, "Temporary event pauses do not retire living tide enemies.");
+Main.slimeRain = false;
 int messagesBeforeDawn = ChatHelper.Messages;
 int dropsBeforeDawn = Item.Drops.Count;
 Main.dayTime = true;
@@ -273,6 +277,16 @@ Check(!SpiritTideSystem.Active && SpiritTideSystem.Wave == 0 && SpiritTideSystem
  && Item.Drops.Count == dropsBeforeDawn, "Dawn resets unfinished progress without awarding loot.");
 Check(ChatHelper.Messages == messagesBeforeDawn + 1 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.DawnEnded"
  && ChatHelper.LastArgs.SequenceEqual(new object[] {2,5,18}), "Dawn announces the exact interrupted wave and progress once.");
+Main.netMode = NetmodeID.MultiplayerClient;
+Check(!oldHook.PreAI(oldNpc) && oldNpc.active && !oldHook.CanHitPlayer(oldNpc, Main.player[0], ref contactSlot),
+    "Observers stop retired enemies without taking over their removal.");
+Main.netMode = NetmodeID.Server;
+int syncsBeforeRetirement = NetMessage.Sent;
+Check(!oldHook.PreAI(oldNpc) && !oldNpc.active && oldNpc.damage == 0
+    && NetMessage.Sent == syncsBeforeRetirement + 1 && NetMessage.LastType == MessageID.SyncNPC,
+    "The authority retires a leftover tide enemy and synchronizes it once.");
+Check(!oldHook.PreAI(oldNpc) && NetMessage.Sent == syncsBeforeRetirement + 1 && Item.Drops.Count == dropsBeforeDawn,
+    "Revisiting a retired tide enemy does not send a duplicate or award loot.");
 Main.dayTime = false;
 system.PostUpdateWorld();
 oldHook.OnKill(oldNpc);
