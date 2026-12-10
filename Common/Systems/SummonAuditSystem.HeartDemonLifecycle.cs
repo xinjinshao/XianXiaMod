@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -41,6 +42,7 @@ public partial class SummonAuditSystem
                     "native live heart demon contact and released projectile exclude town NPCs");
             }
             finally { caster.Center = oldCasterCenter; }
+            if (invalid == 0) AuditHeartDemonRangedHealthLoss(check, npc, caster, observer);
             switch(invalid) {
                 case 0: state.tribulationTimer=0; break;
                 case 1: caster.dead=true; break;
@@ -66,6 +68,55 @@ public partial class SummonAuditSystem
             foreach(var shot in Main.projectile.Where(p=>p.active&&!shots.Contains(p))){shot.damage=0;shot.active=false;}
             foreach(var item in Main.item.Where(i=>i.active&&!items.Contains(i)))item.active=false;
             Main.combatText=combatText;Main.npc[slot]=original;for(int i=0;i<2;i++)Main.player[i]=players[i];Main.netMode=mode;Main.myPlayer=local;Main.rand=random;kills.CopyTo(NPC.killCount,0);
+        }
+    }
+
+    private static void AuditHeartDemonRangedHealthLoss(Action<bool, string> check, NPC heart, Player caster, Player observer)
+    {
+        var before = (heart.Center, heart.velocity, heart.target, caster.Center, observer.Center, Main.rand);
+        var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+        Projectile[] Created() => Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
+        try
+        {
+            Vector2 start = new(Main.maxTilesX * 8, 200f);
+            heart.Center = start;
+            caster.Center = start + new Vector2(160f, 0f);
+            observer.Center = start - new Vector2(48f, 0f);
+            heart.target = observer.whoAmI;
+            heart.velocity = Vector2.Zero;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+            int windup = heart.ModNPC is Content.NPCs.Enemies.TribulationCloudling ? 150 : 135;
+            for (int frame = 1; frame < windup; frame++) heart.ModNPC.PostAI();
+            check(Created().Length == 0, "native heart ranged attack retains its full windup with a nearer observer");
+            heart.ModNPC.PostAI();
+            var opening = Created();
+            check(opening.Length == 1, "native heart ranged attack creates exactly one initial entity");
+            Projectile attack = opening.Single();
+            if (attack.ModProjectile is TribulationWarningLineProjectile)
+            {
+                check(attack.Center == caster.Center && attack.ModProjectile.CanDamage() == false,
+                    "native cloudling heart marks the caster and starts with a harmless warning");
+                for (int frame = 1; frame < TribulationWarningLineProjectile.Lifetime; frame++)
+                    attack.Update(attack.whoAmI);
+                check(attack.active && attack.timeLeft == 1 && Created().Length == 1,
+                    "native cloudling heart warning lasts before releasing a strike");
+                attack.Update(attack.whoAmI);
+                var strikes = Created();
+                check(strikes.Length == 1 && strikes[0].ModProjectile is TribulationLightningProjectile
+                    && strikes[0].Center.X == caster.Center.X, "native cloudling heart releases lightning in the caster's column");
+                attack = strikes.Single();
+            }
+            else
+            {
+                check(attack.ModProjectile is BossSpiritBoltProjectile && attack.velocity.X > 0f && attack.velocity.Y == 0f,
+                    "native eclipse heart fires toward the caster rather than the nearer observer");
+            }
+            AuditPersonalHazardHealthLoss(check, attack, caster);
+        }
+        finally
+        {
+            foreach (Projectile projectile in Created()) projectile.active = false;
+            (heart.Center, heart.velocity, heart.target, caster.Center, observer.Center, Main.rand) = before;
         }
     }
 }
