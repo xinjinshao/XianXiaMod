@@ -45,8 +45,7 @@ public class SpiritualEnergyUIState : UIState
     public override void Update(GameTime gameTime)
     {
         base.Update(gameTime);
-        if (Main.dedServ || !CultivationPanelFocus.CanInteractWithMaterialPanel(Main.LocalPlayer)
-            || CultivationPanelFocus.MaterialPanelOpen
+        if (!CultivationPanelFocus.CanInteractWithEnergyBar(Main.LocalPlayer)
             || !Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().discoveredSpiritualEnergy) { CancelDrag(); return; }
         Vector2 position = Position();
         Vector2 mouse = Main.MouseScreen / Math.Max(0.01f, Main.UIScale);
@@ -103,7 +102,8 @@ public class SpiritualEnergyUIState : UIState
             0.8f
         );
         Vector2 mouse = Main.MouseScreen / Main.UIScale;
-        if (new Rectangle((int)position.X, (int)position.Y, frame.Width, frame.Height).Contains(mouse.ToPoint()))
+        if (CultivationPanelFocus.CanInteractWithEnergyBar(player)
+            && new Rectangle((int)position.X, (int)position.Y, frame.Width, frame.Height).Contains(mouse.ToPoint()))
         {
             player.mouseInterface = true;
             Main.instance.MouseText(CultivationStatusText.Summary(modPlayer) + "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"));

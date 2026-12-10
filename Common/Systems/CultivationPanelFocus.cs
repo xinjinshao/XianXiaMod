@@ -26,6 +26,10 @@ public static class CultivationPanelFocus
         !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && Main.mouseItem is { IsAir: true }
         && player is { active: true, dead: false, noItems: false, CCed: false };
 
+    internal static bool CanInteractWithEnergyBar(Player player) =>
+        !Main.dedServ && activeHudDrag != HudDragTarget.SkillPanel
+        && CanInteractWithMaterialPanel(player) && !MaterialPanelOpen;
+
     internal static object[] BindingArguments(string device, string unbound, params IReadOnlyList<string>[] bindings)
     {
         var arguments = new object[bindings.Length + 1];

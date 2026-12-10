@@ -2288,10 +2288,16 @@ foreach(int mode in new[]{0,1})foreach(int focus in new[]{1,2,3,4,8}) {
  Check(input.SelectedPanelSkill==ArtifactSkill.SwordBurst,"Combat selection exists before a material panel or HUD drag takes focus");
  InscriptionUISystem.OpenState=(focus&1)!=0;EndgameRouteUISystem.OpenState=(focus&2)!=0;
  Game.playerInventory=CultivationPanelFocus.MaterialPanelOpen;
+    Check(CultivationPanelFocus.CanInteractWithEnergyBar(actor) == !Game.playerInventory,
+        "Energy bar hover and drag yield while either material panel is open");
  var draggedHud = focus == 4 ? CultivationPanelFocus.HudDragTarget.SkillPanel
      : focus == 8 ? CultivationPanelFocus.HudDragTarget.EnergyBar : CultivationPanelFocus.HudDragTarget.None;
  if (draggedHud != CultivationPanelFocus.HudDragTarget.None)
+ {
      Check(CultivationPanelFocus.TryBeginHudDrag(draggedHud), "The tested HUD acquires drag focus");
+     Check(CultivationPanelFocus.CanInteractWithEnergyBar(actor) == (draggedHud == CultivationPanelFocus.HudDragTarget.EnergyBar),
+         "Energy bar keeps its own drag but yields interaction to an overlapping skill panel drag");
+ }
  var snapshot=actor.State.CaptureSnapshot();int before=ModPacket.Sent.Count;
  ArtifactKeybindSystem.WardSkillKey.JustPressed=ArtifactKeybindSystem.ArtifactSkillKey.JustPressed=ArtifactKeybindSystem.PanelCastKey.JustPressed=true;
  input.ProcessTriggers(new Terraria.GameInput.TriggersSet());
@@ -2299,6 +2305,7 @@ foreach(int mode in new[]{0,1})foreach(int focus in new[]{1,2,3,4,8}) {
  Check((CultivationPanelFocus.MaterialPanelOpen||CultivationPanelFocus.HudDragActive)&&input.SelectedPanelSkill==null&&actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before&&!Game.projectile.Any(p=>p.active),"Material panel or HUD drag focus suppresses all combat input without casting spending or transmitting");
  CultivationPanelFocus.EndHudDrag(draggedHud);
  InscriptionUISystem.OpenState=EndgameRouteUISystem.OpenState=false;Game.playerInventory=false;foreach(var key in KeybindLoader.Keys.Values)key.JustPressed=false;ArtifactKeybindSystem.WardSkillKey.JustPressed=true;input.ProcessTriggers(new Terraria.GameInput.TriggersSet());
+ Check(CultivationPanelFocus.CanInteractWithEnergyBar(actor), "Closing the material panel restores energy bar interaction");
  Check(!CultivationPanelFocus.MaterialPanelOpen&&!CultivationPanelFocus.HudDragActive&&(mode==0?actor.State.spiritualEnergy==82&&actor.State.wardGuardTimer==180:actor.State.CaptureSnapshot()==snapshot&&ModPacket.Sent.Count==before+1&&ModPacket.Sent.Last().Data[1]==3),"Releasing UI focus restores normal direct ward authority or client request path");
 }
 Check(ArtifactKeybindSystem.RouteNextKey!=null&&ArtifactKeybindSystem.RoutePreviousKey!=null&&ArtifactKeybindSystem.RouteConfirmKey!=null&&ArtifactKeybindSystem.RouteCancelKey!=null&&ArtifactKeybindSystem.RouteScrollUpKey!=null&&ArtifactKeybindSystem.RouteScrollDownKey!=null,"All six route browsing and text reading bindings register independently");
