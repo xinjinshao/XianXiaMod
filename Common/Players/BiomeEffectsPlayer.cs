@@ -53,14 +53,15 @@ public class BiomeEffectsPlayer : ModPlayer
                 if (global::XianXia.Common.Systems.AmbientLightningSystem.TryStartStrike(Player.Center))
                 {
                     Vector2 strikePos = Player.Center + new Vector2(Main.rand.NextFloat(-200f, 200f), -300f);
-                    Projectile.NewProjectile(
-                        new EntitySource_Misc("XianXiaAmbientLightning"),
-                        strikePos,
-                        Vector2.Zero,
-                        ModContent.ProjectileType<Content.Projectiles.TribulationWarningLineProjectile>(),
-                        30,
-                        0f,
-                        Player.whoAmI);
+                    if (Content.Projectiles.TribulationWarningLineProjectile.TryFitMarker(strikePos, out Vector2 marker))
+                        Projectile.NewProjectile(
+                            new EntitySource_Misc("XianXiaAmbientLightning"),
+                            marker,
+                            Vector2.Zero,
+                            ModContent.ProjectileType<Content.Projectiles.TribulationWarningLineProjectile>(),
+                            30,
+                            0f,
+                            Player.whoAmI);
                 }
             }
         }

@@ -104,8 +104,13 @@ namespace Terraria
         public Microsoft.Xna.Framework.Rectangle Hitbox => new((int)position.X,(int)position.Y,width,height);
         public object GetSource_FromAI() => null;
         public static int Spawns;
+        public static Microsoft.Xna.Framework.Vector2 LastSpawnCenter;
         public static void NewProjectile(object source, Microsoft.Xna.Framework.Vector2 position, Microsoft.Xna.Framework.Vector2 velocity,
-            int type, int damage, float knockback, int owner) => Spawns++;
+            int type, int damage, float knockback, int owner)
+        {
+            LastSpawnCenter = position;
+            Spawns++;
+        }
     }
     public static class Dust
     {
@@ -149,7 +154,7 @@ namespace XianXia.Content.Biomes
     public class ThunderMarshCloudsBiome { }
     public class MoonboneAbyssBiome { }
 }
-namespace XianXia.Content.Projectiles { public class TribulationWarningLineProjectile { } }
+namespace XianXia.Content.Projectiles { public partial class TribulationWarningLineProjectile { } }
 namespace Terraria.DataStructures { public interface IEntitySource { } public class EntitySource_Parent : IEntitySource { public object Entity; } }
 
 namespace XianXia.Content.Tiles { public class SwordTabletTile {} public class SingingThunderStoneTile {} public class RiftMembraneTile {} }

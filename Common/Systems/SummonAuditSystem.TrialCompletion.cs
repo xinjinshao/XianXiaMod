@@ -36,11 +36,29 @@ public partial class SummonAuditSystem
                     XianXiaPlayer.TribulationKind.HeavenTablet=>Math.Max(60,200-intensity*15),
                     XianXiaPlayer.TribulationKind.DaoSevering=>Math.Max(70,280-intensity*20),
                     _=>Math.Max(38,110-intensity*8)};
-                state.tribulationTimer=interval+1;update.Invoke(state,null);
+                var previousCenter = actor.Center;
+                bool topWarning = state.tribulationKind is XianXiaPlayer.TribulationKind.Minor or XianXiaPlayer.TribulationKind.HeavenTablet;
+                if (topWarning) actor.Center = new Microsoft.Xna.Framework.Vector2(previousCenter.X, 32f);
+                try { state.tribulationTimer=interval+1;update.Invoke(state,null); }
+                finally { actor.Center = previousCenter; }
                 check(state.tribulationTimer==interval&&state.TribulationSession==session&&(freeShots.Any(i=>Main.projectile[i].active)||freeNpcs.Any(i=>Main.npc[i].active)),"native positive trial interval still creates real hazards before terminal tick");
-                foreach(int i in freeShots.Where(i=>Main.projectile[i].active&&Main.projectile[i].ModProjectile is TribulationWarningLineProjectile).ToArray()) {
-                    Main.projectile[i].timeLeft=0;Main.projectile[i].Kill();
+                var warningSlots = freeShots.Where(i => Main.projectile[i].active && Main.projectile[i].ModProjectile is TribulationWarningLineProjectile).ToArray();
+                if (topWarning)
+                    check(warningSlots.Length == 1 && Main.projectile[warningSlots[0]].Center.Y == 24f,
+                        "native personal trial fits its warning above a top-edge player");
+                foreach (int i in warningSlots)
+                {
+                    Projectile warning = Main.projectile[i];
+                    for (int tick = 1; tick < TribulationWarningLineProjectile.Lifetime; tick++)
+                        warning.Update(i);
+                    check(warning.active && warning.timeLeft == 1 && warning.ModProjectile.CanDamage() == false,
+                        "native personal edge warning stays alive and harmless until its final update");
+                    warning.Update(i);
                 }
+                if (topWarning)
+                    check(freeShots.Count(i => Main.projectile[i].active
+                        && Main.projectile[i].ModProjectile is TribulationLightningProjectile && Main.projectile[i].Center.Y == 48f) == 1,
+                        "native personal edge warning releases one strike at the safe top altitude");
                 foreach(int i in freeShots.Where(i=>Main.projectile[i].active)) {
                     var shot=Main.projectile[i];if(shot.ModProjectile is BossArrayFieldProjectile)shot.timeLeft=50;
                     check(shot.ModProjectile.CanDamage()==true,"native earlier trial hazards have a genuinely damaging positive control before completion");

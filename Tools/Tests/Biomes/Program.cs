@@ -46,6 +46,8 @@ var effects1 = new BiomeEffectsPlayer { Player = first, thunderCloudTimer = 419 
 var effects2 = new BiomeEffectsPlayer { Player = second, thunderCloudTimer = 419 };
 effects1.PostUpdate(); effects2.PostUpdate();
 Check(Projectile.Spawns == 1, "Nearby players produce one shared server lightning event, despite server myPlayer=255.");
+Check(Projectile.LastSpawnCenter.Y == 24f && Projectile.LastSpawnCenter.X >= 48f,
+    "Ambient warning preserves its full marker when its random offset crosses a world edge.");
 second.Center = new(1500,100);
 effects2.thunderCloudTimer = 419; effects2.PostUpdate();
 Check(Projectile.Spawns == 2, "Distant groups retain independent environmental strikes.");
