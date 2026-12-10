@@ -94,7 +94,41 @@ using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,Syst
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=true;marker.AI();Check(marker.Projectile.active&&marker.CanDamage()==false,"Client suppresses invalid hazard harm without authoritative kill");
 warden=Setup(600);warden.NPC.ai[0]=3;warden.NPC.ai[1]=35;Main.netMode=NetmodeID.MultiplayerClient;warden.AI();Check(warden.NPC.ai[0]==3&&Projectile.Spawned.Count==0,"Client cannot transition attacks or spawn hazards");
 Color color=default;var graphics=new Microsoft.Xna.Framework.Graphics.SpriteBatch();warden.PreDraw(graphics,Vector2.Zero,color);Check(graphics.Calls==0&&Lighting.Calls==0&&CombatText.Calls==0,"Dedicated server avoids all rendering");
-Main.dedServ=false;warden.PreDraw(graphics,Vector2.Zero,color);Check(graphics.Calls==1,"Client draws locked dash line");warden=Setup();marker=Patch(warden);Main.dedServ=false;Main.spriteBatch=new();marker.Projectile.timeLeft=150;marker.PreDraw(ref color);Check(Main.spriteBatch.Calls==4,"Warning border draws exact rectangle without active fill");marker.Projectile.timeLeft=100;marker.PreDraw(ref color);Check(Main.spriteBatch.Calls==9,"Active strip adds translucent fill inside border");
+Main.dedServ = false;
+warden.NPC.ai[2] = warden.NPC.Center.X + GardenWarden.DashLineLength;
+warden.NPC.ai[3] = warden.NPC.Center.Y;
+warden.PreDraw(graphics, Vector2.Zero, color);
+Check(graphics.Calls == 1 && graphics.LastScale.X == GardenWarden.DashLineLength && graphics.LastScale.Y == 96f,
+    "Horizontal dash warning covers the full projected hitbox height");
+warden.NPC.ai[3] = warden.NPC.Center.Y + GardenWarden.DashLineLength;
+warden.PreDraw(graphics, Vector2.Zero, color);
+Check(graphics.Calls == 2 && Math.Abs(graphics.LastScale.Y - 96f * MathF.Sqrt(2f)) < 0.01f,
+    "Diagonal warning covers both projected hitbox axes");
+foreach (float offset in new[] { 0f, float.NaN, float.MaxValue })
+{
+    warden = Setup(600);
+    warden.NPC.ai[0] = 3;
+    warden.NPC.ai[1] = 35;
+    warden.NPC.ai[2] = warden.NPC.Center.X + offset;
+    warden.NPC.ai[3] = warden.NPC.Center.Y;
+    Main.dedServ = false;
+    warden.PreDraw(graphics, Vector2.Zero, color);
+    Check(graphics.Calls == 2, "Invalid dash direction cannot draw a warning");
+    warden.AI();
+    Check(warden.NPC.ai[0] == 5 && warden.NPC.velocity.LengthSquared() == 0f
+        && !warden.CanHitPlayer(Main.player[0], ref slot), "Invalid dash direction recovers without contact damage");
+}
+warden = Setup();
+Check(warden.CanHitPlayer(Main.player[1], ref slot), "Valid secondary victim can take chase contact damage");
+Main.player[1].dead = true;
+Check(!warden.CanHitPlayer(Main.player[1], ref slot), "Dead secondary victim cannot take contact damage");
+Main.player[1].dead = false;
+Main.player[1].active = false;
+Check(!warden.CanHitPlayer(Main.player[1], ref slot), "Inactive secondary victim cannot take contact damage");
+Main.player[1].active = true;
+Main.player[1].Center = new Vector2(float.MaxValue, 0f);
+Check(!warden.CanHitPlayer(Main.player[1], ref slot), "Overflowing secondary victim cannot reach wall collision");
+warden=Setup();marker=Patch(warden);Main.dedServ=false;Main.spriteBatch=new();marker.Projectile.timeLeft=150;marker.PreDraw(ref color);Check(Main.spriteBatch.Calls==4,"Warning border draws exact rectangle without active fill");marker.Projectile.timeLeft=100;marker.PreDraw(ref color);Check(Main.spriteBatch.Calls==9,"Active strip adds translucent fill inside border");
 
 warden=Setup();marker=Patch(warden);Check(marker.Projectile.netImportant,"Briar snapshots participate in native late join");
 marker.Projectile.timeLeft=105;marker.AI();Check(marker.Projectile.netUpdate,"Activation resynchronizes phase timer");marker.Projectile.netUpdate=false;marker.Projectile.timeLeft=15;marker.AI();Check(marker.Projectile.netUpdate,"Harmless fade resynchronizes timer");

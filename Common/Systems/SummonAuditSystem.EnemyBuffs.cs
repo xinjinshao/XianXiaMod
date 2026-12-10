@@ -282,6 +282,20 @@ public partial class SummonAuditSystem
             NPC garden = Main.npc[gardenIndex]; owned.Add(garden);
             actor.Center = garden.Center + new Vector2(300, 0); distant.Center = garden.Center + new Vector2(400, 0); garden.target = 0;
             var gardenAI = (global::XianXia.Content.NPCs.Bosses.GardenWarden)garden.ModNPC; gardenAI.AI(); int oldHazardSession = gardenAI.HazardSession;
+            int gardenCooldown = 0;
+            var invalidVictim = new Player { active = true, dead = true, Center = garden.Center };
+            check(!gardenAI.CanHitPlayer(invalidVictim, ref gardenCooldown), "native garden chase rejects dead secondary victim");
+            invalidVictim.dead = false;
+            invalidVictim.Center = new Vector2(float.MaxValue, 0f);
+            check(!gardenAI.CanHitPlayer(invalidVictim, ref gardenCooldown), "native garden chase rejects overflowing secondary victim");
+            garden.ai[0] = 3;
+            garden.ai[1] = global::XianXia.Content.NPCs.Bosses.GardenWarden.DashWarningTicks - 1;
+            garden.ai[2] = float.NaN;
+            garden.ai[3] = garden.Center.Y;
+            gardenAI.AI();
+            check(garden.ai[0] == 5 && garden.velocity == Vector2.Zero && !gardenAI.CanHitPlayer(actor, ref gardenCooldown),
+                "native garden invalid warning enters harmless recovery without movement");
+            garden.ai[0] = 0;
             var existingShots = Main.projectile.Where(shot => shot.active).ToHashSet();
             int gardenContact = garden.damage;
             garden.ai[1] = 179;

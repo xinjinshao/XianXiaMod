@@ -104,7 +104,8 @@ public partial class GardenWarden
                 NPC.velocity = Vector2.Zero;
                 if (server && NPC.ai[1] >= DashWarningTicks)
                 {
-                    NPC.velocity = (new Vector2(NPC.ai[2], NPC.ai[3]) - NPC.Center).SafeNormalize(Vector2.UnitY) * 14f;
+                    if (!TryGetDashDirection(out Vector2 direction)) { Enter(DashRecovery); break; }
+                    NPC.velocity = direction * 14f;
                     Enter(Dash);
                 }
                 break;
@@ -154,17 +155,27 @@ public partial class GardenWarden
                     NPC.whoAmI, HazardSession);
         Enter(Briars);
     }
+    private bool TryGetDashDirection(out Vector2 direction)
+    {
+        Vector2 delta = new Vector2(NPC.ai[2], NPC.ai[3]) - NPC.Center;
+        float lengthSquared = delta.LengthSquared();
+        direction = Vector2.Zero;
+        if (!float.IsFinite(lengthSquared) || lengthSquared <= 0f) return false;
+        direction = delta.SafeNormalize(Vector2.Zero);
+        return true;
+    }
+
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => HasLivingBattleTarget
         && (NPC.ai[0] == Chase || NPC.ai[0] == Dash)
+        && target is { active: true, dead: false } && float.IsFinite(target.Center.LengthSquared())
         && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
     {
-        if (Main.dedServ || NPC.ai[0] != DashWarning) return true;
-        Vector2 delta = new Vector2(NPC.ai[2], NPC.ai[3]) - NPC.Center;
-        if (!Finite(delta)) return true;
+        if (Main.dedServ || NPC.ai[0] != DashWarning || !TryGetDashDirection(out Vector2 direction)) return true;
+        float width = Math.Abs(direction.Y) * NPC.width + Math.Abs(direction.X) * NPC.height;
         spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos, null,
-            Color.LightGreen * 0.75f, delta.ToRotation(), Vector2.Zero,
-            new Vector2(Math.Min(DashLineLength, delta.Length()), 3f), SpriteEffects.None, 0f);
+            Color.LightGreen * 0.35f, direction.ToRotation(), new Vector2(0f, 0.5f),
+            new Vector2(DashLineLength, width), SpriteEffects.None, 0f);
         return true;
     }
 }
