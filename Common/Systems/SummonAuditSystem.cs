@@ -909,7 +909,11 @@ public partial class SummonAuditSystem : ModSystem
                     lightning.active = false;
                     obstructed = true;
                 }
-                foreach(Projectile zone in jiaoZones)zone.active=false;foreach(NPC segment in jiaoSegments)segment.active=false;jiaoNpc.active=false;Main.player[0].position.X-=64;
+                foreach (Projectile zone in jiaoZones)
+                    zone.active = false;
+                if (jiaoStage == 2)
+                    AuditJiaoFlankWorldEdges(Check, jiao, Main.player[0], TickJiao);
+                foreach(NPC segment in jiaoSegments)segment.active=false;jiaoNpc.active=false;Main.player[0].position.X-=64;
             }
             // Run actual registered item/skill updates after the existing boss scenarios.
             Player wheelActor = Main.player[0];

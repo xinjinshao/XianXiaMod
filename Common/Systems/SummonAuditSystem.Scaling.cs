@@ -1,11 +1,14 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -189,6 +192,45 @@ public partial class SummonAuditSystem
             previousCooldowns.CopyTo(victim.hurtCooldowns, 0);
             previousBuffTypes.CopyTo(victim.buffType, 0);
             previousBuffTimes.CopyTo(victim.buffTime, 0);
+        }
+    }
+
+    private static void AuditJiaoFlankWorldEdges(Action<bool, string> check, ThunderMarshJiao jiao,
+        Player target, Action tickJiao)
+    {
+        const int warningFitsAt = 192, arrayFitsAt = 304;
+        int right = Main.maxTilesX * 16;
+        Vector2 targetCenter = target.Center;
+        Vector2 bossCenter = jiao.NPC.Center;
+        try
+        {
+            foreach (int direction in new[] { -1, 1 })
+            foreach (int distance in new[] { warningFitsAt - 1, warningFitsAt, arrayFitsAt - 1, arrayFitsAt })
+            {
+                float center = direction < 0 ? distance : right - distance;
+                target.Center = new Vector2(center, targetCenter.Y);
+                jiao.NPC.Center = target.Center - new Vector2(0f, 96f);
+                jiao.NPC.ai[1] = 149f;
+                var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+                tickJiao();
+                Projectile[] zones = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
+                var warnings = zones.Where(zone => zone.ModProjectile is TribulationWarningLineProjectile).ToArray();
+                var arrays = zones.Where(zone => zone.ModProjectile is BossArrayFieldProjectile).ToArray();
+                check(warnings.Length == (distance >= warningFitsAt ? 2 : 1)
+                    && arrays.Length == (distance >= arrayFitsAt ? 2 : 1) && zones.Length == warnings.Length + arrays.Length,
+                    $"native jiao spawns only usable flank zones {distance} pixels from edge {direction}");
+                check(zones.All(zone => zone.Hitbox.Left >= 0 && zone.Hitbox.Right <= right && zone.Center.Y == target.Center.Y)
+                    && warnings.Any(zone => zone.Center.X == center - direction * 160f)
+                    && arrays.Any(zone => zone.Center.X == center - direction * 256f),
+                    "native jiao keeps registered hitboxes inside the map and preserves inward flank spacing");
+                foreach (Projectile zone in zones)
+                    zone.active = false;
+            }
+        }
+        finally
+        {
+            target.Center = targetCenter;
+            jiao.NPC.Center = bossCenter;
         }
     }
 
