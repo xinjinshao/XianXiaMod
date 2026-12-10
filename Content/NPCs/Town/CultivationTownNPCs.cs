@@ -451,15 +451,16 @@ public class TribulationObserver : CultivationTownNPC
 
     public override string GetChat()
     {
-        var cultivation = LocalCultivation;
-        if (cultivation.tribulationTimer > 0)
+        if (Main.LocalPlayer is { active: true, dead: false } viewer)
         {
-            return ServiceChat(nameof(TribulationObserver), "Active");
-        }
+            var cultivation = viewer.GetModPlayer<XianXiaPlayer>();
+            if (cultivation.tribulationTimer > 0)
+                return ServiceChat(nameof(TribulationObserver), "Active");
 
-        if (cultivation.CanRetryTribulation())
-            return ServiceChat(nameof(TribulationObserver), "Retry",
-                Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName"));
+            if (cultivation.CanRetryTribulation())
+                return ServiceChat(nameof(TribulationObserver), "Retry",
+                    Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName"));
+        }
 
         if (TryRouteChat(nameof(TribulationObserver), out string routeChat)) return routeChat;
 

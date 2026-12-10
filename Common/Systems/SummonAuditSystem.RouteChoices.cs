@@ -498,9 +498,23 @@ public partial class SummonAuditSystem
                                     state.tribulationTimer = 60;
                                     check(npc.GetChat().StartsWith(Language.GetTextValue(prefix + "Active"), StringComparison.Ordinal),
                                         $"native observer prioritizes an active trial over world dialogue: {language}/{route}");
+                                    Main.LocalPlayer.dead = true;
+                                    CheckObserverPublicDialogue();
+                                    state.tribulationTimer = previousTimer;
+                                    CheckObserverPublicDialogue();
+
+                                    void CheckObserverPublicDialogue()
+                                    {
+                                        string publicChat = npc.GetChat();
+                                        check(!publicChat.StartsWith(Language.GetTextValue(prefix + "Active"), StringComparison.Ordinal)
+                                            && !publicChat.StartsWith(Language.GetTextValue(prefix + "Retry", token), StringComparison.Ordinal)
+                                            && (route == 0 || publicChat.StartsWith(localizedEndings[route - 1], StringComparison.Ordinal)),
+                                            $"native observer uses public dialogue during death despite pending trial state: {language}/{route}");
+                                    }
                                 }
                                 finally
                                 {
+                                    Main.LocalPlayer.dead = false;
                                     state.tribulationTimer = previousTimer;
                                 }
                             }
