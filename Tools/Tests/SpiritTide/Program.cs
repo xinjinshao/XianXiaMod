@@ -4,6 +4,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.DataStructures;
 using Terraria.Chat;
+using Terraria.GameContent.Events;
 using XianXia.Common.Systems;
 int count=0;void Check(bool ok,string message){count++;if(!ok)throw new Exception(message);}
 var system=ModContent.GetInstance<SpiritTideSystem>();
@@ -24,6 +25,12 @@ Start();
 Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls,
     "Slime Rain prevents the eligible dusk roll.");
 Main.slimeRain = false;
+DD2Event.Ongoing = true;
+Start();
+Check(!SpiritTideSystem.Active && Main.rand.Calls == duskRolls
+    && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.ConflictingEvent"),
+    "The Old One's Army prevents the dusk roll and appears as a conflict in the ledger.");
+DD2Event.Ongoing = false;
 Start();Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==1,"Eligible dusk starts three-wave event");
 Check(Main.rand.Calls == duskRolls + 1, "An eligible player after an uninitialized slot still allows exactly one dusk roll.");
 Main.player = originalPlayers;
@@ -117,7 +124,16 @@ system.PostUpdateWorld();
 Kill();
 Check(ChatHelper.Messages == beforePauseMessages + 1 && SpiritTideSystem.Kills == 0
     && SpawnPressure(Main.player[0]) == (600, 5), "A continuing Slime Rain keeps the tide paused after a blood moon clears.");
+DD2Event.Ongoing = true;
 Main.slimeRain = false;
+system.PostUpdateWorld();
+var armyPool = new Dictionary<int, float> { [0] = 1f, [900] = 0.25f };
+hook.EditSpawnPool(armyPool, new NPCSpawnInfo());
+Kill();
+Check(SpiritTideSystem.Active && SpiritTideSystem.Kills == 0 && SpawnPressure(Main.player[0]) == (600, 5)
+    && armyPool.Count == 2 && armyPool[900] == 0.25f && ChatHelper.Messages == beforePauseMessages + 1,
+    "The Old One's Army keeps progress paused without replacing spawns or reannouncing the pause.");
+DD2Event.Ongoing = false;
 system.PostUpdateWorld();
 system.PostUpdateWorld();
 Check(ChatHelper.Messages == beforePauseMessages + 2 && ChatHelper.LastKey == "Mods.XianXia.SpiritTide.Resumed",

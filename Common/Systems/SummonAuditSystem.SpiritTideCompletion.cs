@@ -5,6 +5,7 @@ using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent.NetModules;
+using Terraria.GameContent.Events;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -26,6 +27,7 @@ public partial class SummonAuditSystem
         NPC original = Main.npc[slot]; int mode=Main.netMode,local=Main.myPlayer; bool day=Main.dayTime, hard=Main.hardMode;
         int heldSlot=Enumerable.Range(0,Main.maxNPCs).First(i => i!=slot && !Main.npc[i].active); NPC heldOriginal=Main.npc[heldSlot];
         Player originalPlayer=Main.player[0]; bool blood=Main.bloodMoon,pumpkin=Main.pumpkinMoon,snow=Main.snowMoon,slimeRain=Main.slimeRain; int invasion=Main.invasionType;
+        bool armyOngoing = DD2Event.Ongoing;
         var bosses=Main.npc.Where(n => n.active && n.boss).ToArray();
         var random=Main.rand; var clients=(RemoteClient[])Netplay.Clients.Clone(); var existing=Main.item.Where(i => i.active).ToHashSet();
         bool[] oldBroadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
@@ -90,6 +92,7 @@ public partial class SummonAuditSystem
             Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.dayTime=false; Main.hardMode=true; Main.rand=new Terraria.Utilities.UnifiedRandom(313);
             Main.bloodMoon = Main.pumpkinMoon = Main.snowMoon = false;
             Main.slimeRain = false;
+            DD2Event.Ongoing = false;
             Main.invasionType = 0;
             Main.player[0] = new Player { whoAmI = 0, active = true, statLife = 100 };
             foreach (var boss in bosses) boss.active = false;
@@ -201,7 +204,19 @@ public partial class SummonAuditSystem
                         && rainPool.Count == 2 && rainPool[NPCID.BlueSlime] == 0.5f
                         && rainSpawn.lifeMax == baselineDuringPause.lifeMax && SpiritTideSystem.Kills == 1,
                         "native Slime Rain keeps the tide paused and leaves natural spawning and kill progress alone");
+                    DD2Event.Ongoing = true;
                     Main.slimeRain = false;
+                    system.PostUpdateWorld();
+                    var armyPool = new System.Collections.Generic.Dictionary<int, float> { [0] = 1f, [NPCID.BlueSlime] = 0.5f };
+                    tideEnemies.EditSpawnPool(armyPool, new NPCSpawnInfo { Player = surface, SpawnTileY = (int)Main.worldSurface - 1 });
+                    NPC armySpawn = Spawn(types[0], new EntitySource_SpawnNPC());
+                    armySpawn.GetGlobalNPC<SpiritTideEnemies>().OnKill(armySpawn);
+                    armySpawn.active = false;
+                    check(DD2Event.Ongoing && !SpiritTideSystem.CanProgress && NativeSpawnPressure(surface) == (600, 5)
+                        && armyPool.Count == 2 && armyPool[NPCID.BlueSlime] == 0.5f
+                        && armySpawn.lifeMax == baselineDuringPause.lifeMax && SpiritTideSystem.Kills == 1,
+                        "native Old One's Army keeps spawn rates, enemy stats, and tide progress paused after Slime Rain");
+                    DD2Event.Ongoing = false;
                     system.PostUpdateWorld();
                     check(SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1 && SpiritTideSystem.RunId == firstRun,
                         "native event resumes without resetting after the conflict clears");
@@ -468,6 +483,7 @@ public partial class SummonAuditSystem
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
             Main.bloodMoon=blood;Main.pumpkinMoon=pumpkin;Main.snowMoon=snow;Main.slimeRain=slimeRain;Main.invasionType=invasion;
+            DD2Event.Ongoing = armyOngoing;
             clients.CopyTo(Netplay.Clients,0); Main.netMode=mode;Main.myPlayer=local;Main.dayTime=day;Main.hardMode=hard;Main.rand=random;
             for (int i = 0; i < oldBroadcast.Length; i++) NetMessage.buffer[i].broadcast = oldBroadcast[i];
             foreach(var field in fields) field.Field.SetValue(null,field.Value);
