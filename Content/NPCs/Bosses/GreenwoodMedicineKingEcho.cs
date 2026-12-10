@@ -15,6 +15,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -203,17 +204,16 @@ public partial class GreenwoodMedicineKingEcho : ModNPC
 
             int fDmg = BossStatRules.HostileProjectileDamage(nameof(GreenwoodMedicineKingEcho), 4, 18);
 
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), BossTargeting.PredictPosition(target, 16f, 320f), Vector2.Zero,
+            Vector2 predicted = BossTargeting.PredictPosition(target, 16f, 320f);
+            if (BossArrayFieldProjectile.TryFitCenter(predicted, out Vector2 fieldCenter))
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), fieldCenter, Vector2.Zero,
+                    ModContent.ProjectileType<BossArrayFieldProjectile>(), fDmg, 1.2f, Main.myPlayer);
 
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), fDmg, 1.2f, Main.myPlayer);
+            if (finalPhase && BossArrayFieldProjectile.TryFitCenter(target.Center + new Vector2(0f, -80f), out Vector2 upperCenter)
+                && upperCenter != fieldCenter) {
 
-            if (finalPhase) {
-
-                Vector2 up = new Vector2(0, -1);
-
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), target.Center + up * 80f, Vector2.Zero,
-
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), fDmg, 1.2f, Main.myPlayer);
+                Projectile.NewProjectile(NPC.GetSource_FromAI(), upperCenter, Vector2.Zero,
+                    ModContent.ProjectileType<BossArrayFieldProjectile>(), fDmg, 1.2f, Main.myPlayer);
 
             }
 

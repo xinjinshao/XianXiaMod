@@ -461,6 +461,25 @@ public partial class SummonAuditSystem
                 {
                     AuditDisplacedRing(120, () => star.UpdateStarRing(actor, phaseTwo: true, finalPhase: true));
                     AuditRingField(180, AbyssalStarWomb.RingWarningTicks, () => star.UpdateStarRing(actor, phaseTwo: true, finalPhase: false));
+                    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+                    foreach (Vector2 outside in new[] { new Vector2(-100f, -100f), new Vector2(world.X + 100f, -100f),
+                        new Vector2(-100f, world.Y + 100f), world + new Vector2(100f) })
+                    {
+                        check(BossArrayFieldProjectile.TryFitCenter(outside, out Vector2 fieldCenter),
+                            "native array placement fits inside each corner");
+                        int fieldIndex = Projectile.NewProjectile(boss.GetSource_FromAI(), fieldCenter,
+                            Vector2.Zero, ModContent.ProjectileType<BossArrayFieldProjectile>(), 18, 0f, Main.myPlayer);
+                        check(fieldIndex >= 0 && fieldIndex < Main.maxProjectiles, "native edge array fixture is allocated");
+                        Projectile field = Main.projectile[fieldIndex];
+                        ownedProjectiles.Add(field);
+                        field.Update(fieldIndex);
+                        check(field.active && field.timeLeft == BossArrayFieldProjectile.Lifetime - 1 && field.Center == fieldCenter
+                            && field.Hitbox.Left >= 16 && field.Hitbox.Right <= world.X - 16
+                            && field.Hitbox.Top >= 16 && field.Hitbox.Bottom <= world.Y - 16
+                            && field.ModProjectile.CanDamage() == false,
+                            "native edge array survives its first warning frame with the full body inside");
+                        field.active = false;
+                    }
                 }
                 boss.active = false;
             }

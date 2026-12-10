@@ -17,8 +17,8 @@ public partial class BossArrayFieldProjectile : ModProjectile
 
     public override void SetDefaults()
     {
-        Projectile.width = 96;
-        Projectile.height = 96;
+        Projectile.width = FieldSize;
+        Projectile.height = FieldSize;
         Projectile.hostile = true;
         Projectile.friendly = false;
         Projectile.penetrate = -1;

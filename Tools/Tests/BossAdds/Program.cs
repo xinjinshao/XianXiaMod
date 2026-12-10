@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;using Terraria;using Terraria.ID;using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Projectiles;
 byte[] CorePayload(byte[] prefix){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);writer.Write(prefix);writer.Write(1L);writer.Write((byte)3);writer.Write((short)0);writer.Write((byte)15);for(int index=0;index<4;index++)writer.Write((short)-1);return stream.ToArray();}
 int checks=0;void Check(bool value,string message){checks++;if(!value)throw new Exception(message);}
 BlackFurnaceIronGolem Setup(int count=0){XianXia.Common.Systems.DownedBossSystem.ChosenRoute=0;Main.netMode=NetmodeID.Server;Main.player=[new(){Center=new(100,0)},new(){Center=new(200,0)}];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i}).ToArray();Main.rand=new();NPC.Calls=0;NPC.FailureResult=int.MinValue;Projectile.FailureResult=int.MinValue;var boss=new BlackFurnaceIronGolem();boss.NPC=Main.npc[0];boss.NPC.active=true;boss.NPC.type=9;for(int index=1;index<=count;index++){Main.npc[index].active=true;Main.npc[index].type=7;}return boss;}
@@ -76,6 +77,41 @@ foreach (int elapsed in new[] { 2, BlackFurnaceIronGolem.ChargeWarningTicks + 1 
         "Displaced furnace restarts full cooldown");
 }
 var contactBoss=Setup();int slot=0;contactBoss.NPC.ai[1]=179;for(int frame=1;frame<=104;frame++){contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot)==(frame>40&&frame<=64),"furnace contact matches exact charge frame "+frame);}contactBoss.UpdateFurnaceCharge(Main.player[0],true);Check(contactBoss.CanHitPlayer(Main.player[0],ref slot),"normal contact returns after full recovery");Collision.Blocked=true;Check(!contactBoss.CanHitPlayer(Main.player[0],ref slot),"furnace wall blocks contact");Collision.Blocked=false;Main.player[1].Center=new(float.NaN,0);Check(!contactBoss.CanHitPlayer(Main.player[1],ref slot),"furnace cannot hit nonfinite secondary player");
+foreach (bool moonRing in new[] { true, false })
+foreach (int sign in new[] { -1, 1 })
+{
+    Setup();
+    Projectile.Shots.Clear();
+    Projectile.Positions.Clear();
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Player actor = Main.player[0];
+    actor.Center = sign < 0 ? new Vector2(48f, 48f) : world - new Vector2(48f, 48f);
+    actor.velocity = new Vector2(40f, 40f) * sign;
+    Main.npc[0].Center = actor.Center - new Vector2(30f, 0f);
+    if (moonRing)
+    {
+        var moon = new MoonboneImmortal { NPC = Main.npc[0] };
+        moon.NPC.ai[2] = 165f;
+        for (int tick = 0; tick < MoonboneImmortal.RingWarningTicks; tick++)
+            moon.UpdateMoonRing(actor, true, false);
+    }
+    else
+    {
+        var star = new AbyssalStarWomb { NPC = Main.npc[0] };
+        star.ReleaseCompressionField(actor, 18);
+    }
+    Vector2 expected = sign < 0 ? new Vector2(64f, 64f) : world - new Vector2(64f, 64f);
+    var fieldPositions = Projectile.Shots.Zip(Projectile.Positions).Where(shot => shot.First.Type == 2).Select(shot => shot.Second);
+    Check(fieldPositions.SequenceEqual(new[] { expected }), "Predicted array stays within the inset world corner");
+}
+Check(!BossArrayFieldProjectile.TryFitCenter(new Vector2(float.NaN, 80f), out _), "Array placement rejects a nonfinite center");
+int savedWorldWidth = Main.maxTilesX;
+try
+{
+    Main.maxTilesX = 7;
+    Check(!BossArrayFieldProjectile.TryFitCenter(new Vector2(80f, 80f), out _), "Array placement rejects a world too small for its inset");
+}
+finally { Main.maxTilesX = savedWorldWidth; }
 foreach (bool useMoon in new[] { true, false })
 foreach (var (velocity, expectedOffset) in new[] {
     (new Vector2(2f, 3f), new Vector2(36f, 54f)),
@@ -86,6 +122,7 @@ foreach (var (velocity, expectedOffset) in new[] {
     Projectile.Shots.Clear();
     Projectile.Positions.Clear();
     var target = Main.player[0];
+    target.Center = new(100f, 100f);
     target.velocity = velocity;
     if (useMoon)
     {
@@ -260,9 +297,9 @@ var fractionalWarningBatch = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
 waitingCloud.PreDraw(fractionalWarningBatch, default, default);
 Check(fractionalWarningBatch.Calls == 0, "Cloud client does not draw malformed fractional warnings");
 foreach(int mode in new[]{0,2}) {
- Setup();Main.netMode=mode;Projectile.Shots.Clear();Projectile.Positions.Clear();var womb=new AbyssalStarWomb{NPC=Main.npc[0]};Main.player[0].velocity=new(2,3);
+ Setup();Main.netMode=mode;Projectile.Shots.Clear();Projectile.Positions.Clear();var womb=new AbyssalStarWomb{NPC=Main.npc[0]};Main.player[0].Center=new(100,100);Main.player[0].velocity=new(2,3);
  for(int pattern=1;pattern<=20;pattern++){womb.ReleaseCompressionField(Main.player[0],18);Check(Projectile.Shots.Count==(pattern+1)/2,"Compression alternates eligible encounter patterns without world clock");Check(womb.NPC.ai[3]==0&&womb.NPC.netUpdate,"Compression leaves ring direction untouched");}
- Check(Projectile.Positions.All(p=>p==new Vector2(136,54)),"Compression predicts target eighteen ticks ahead");
+ Check(Projectile.Positions.All(p=>p==new Vector2(136,154)),"Compression predicts target eighteen ticks ahead");
  foreach(float angle in new[]{0f,1f,-1f,0.5f}){var directedWomb=new AbyssalStarWomb{NPC=Main.npc[0]};directedWomb.NPC.ai[3]=angle;int before=Projectile.Shots.Count;directedWomb.ReleaseCompressionField(Main.player[0],18);Check(directedWomb.NPC.ai[3]==angle&&Projectile.Shots.Count==before+1,"Compression does not overwrite ring warning angle");}
  foreach(float badVelocity in new[]{float.NaN,float.PositiveInfinity,float.MaxValue}){womb=new AbyssalStarWomb{NPC=Main.npc[0]};womb.NPC.ai[3]=0;Main.player[0].velocity=new(badVelocity,0);int before=Projectile.Shots.Count;womb.ReleaseCompressionField(Main.player[0],18);Check(float.IsFinite(badVelocity)?Projectile.Shots.Count==before+1&&Projectile.Positions.Last()==Main.player[0].Center:Projectile.Shots.Count==before&&womb.NPC.ai[3]==0,"Compression rejects invalid target velocity and bounds finite prediction overflow");}
 }

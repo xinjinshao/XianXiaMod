@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -19,9 +20,10 @@ public partial class AbyssalStarWomb
         compressionNext = !compressionNext;
         NPC.netUpdate = true;
         if (!release) return;
-        Vector2 position = BossTargeting.PredictPosition(target, 18f, 320f);
+        Vector2 predicted = BossTargeting.PredictPosition(target, 18f, 320f);
+        if (!BossArrayFieldProjectile.TryFitCenter(predicted, out Vector2 position)) return;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), position, Vector2.Zero,
-            ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(),
+            ModContent.ProjectileType<BossArrayFieldProjectile>(),
             System.Math.Max(1, damage), 1.2f, Main.myPlayer);
     }
 }

@@ -1,5 +1,6 @@
 using System;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -91,9 +92,9 @@ public partial class MoonboneImmortal
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(), ringDmg, 1.4f, Main.myPlayer);
         }
-        if (phaseTwo)
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), BossTargeting.PredictPosition(target, 18f, 320f), Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), ringDmg, 1.2f, Main.myPlayer);
+        if (phaseTwo && BossArrayFieldProjectile.TryFitCenter(BossTargeting.PredictPosition(target, 18f, 320f), out Vector2 fieldCenter))
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), fieldCenter, Vector2.Zero,
+                ModContent.ProjectileType<BossArrayFieldProjectile>(), ringDmg, 1.2f, Main.myPlayer);
     }
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>
         global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(NPC) && ValidRingState()
