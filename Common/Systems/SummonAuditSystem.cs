@@ -220,6 +220,42 @@ public partial class SummonAuditSystem : ModSystem
                 Check(tabletIndex >= 0 && tabletIndex < Main.maxNPCs, $"registered tablet phase {phase}");
                 NPC tabletNpc = Main.npc[tabletIndex]; owned.Add(tabletNpc); tabletNpc.target = 0;
                 var tablet = (HeavenTabletGuardian)tabletNpc.ModNPC;
+                if (phase == 0)
+                {
+                    using var wire = new MemoryStream();
+                    using var writer = new BinaryWriter(wire);
+                    using var reader = new BinaryReader(wire);
+                    tablet.SendExtraAI(writer);
+                    byte[] ordinaryState = wire.ToArray();
+                    Vector2 playerCenter = Main.player[0].Center;
+                    int oldMode = Main.netMode;
+                    try
+                    {
+                        Main.player[0].Center = tabletNpc.Center;
+                        Main.netMode = NetmodeID.MultiplayerClient;
+                        Check(tablet.CanHitPlayer(Main.player[0], ref cooldownSlot), "native tablet ordinary client contact before seal packet");
+                        foreach (byte state in new byte[] { 1, 3 })
+                        {
+                            // Preserve the registered payload and change only the seal phase and its timer.
+                            wire.Position = sizeof(byte) + sizeof(long);
+                            writer.Write(state);
+                            writer.Write((short)1);
+                            wire.Position = 0;
+                            tablet.ReceiveExtraAI(reader);
+                            Check(!tablet.CanHitPlayer(Main.player[0], ref cooldownSlot),
+                                $"native tablet seal phase {state} suppresses contact before the next AI update");
+                        }
+                    }
+                    finally
+                    {
+                        Main.netMode = oldMode;
+                        Main.player[0].Center = playerCenter;
+                        wire.Position = 0;
+                        writer.Write(ordinaryState);
+                        wire.Position = 0;
+                        tablet.ReceiveExtraAI(reader);
+                    }
+                }
                 tabletNpc.life = phase == 0 ? tabletNpc.lifeMax : tabletNpc.lifeMax / (phase == 1 ? 2 : 4);
                 int interval = phase == 0 ? 300 : phase == 1 ? 240 : 180;
                 tabletNpc.ai[2] = interval - HeavenTabletGuardian.JudgmentWarningTicks;

@@ -80,7 +80,7 @@ public partial class HeavenTabletGuardian
     public override void ReceiveExtraAI(BinaryReader reader) => ReadTabletState(reader);
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => BossTargeting.HasLivingTarget(NPC)
-        && ValidJudgmentState() && !sealFrame && !judgmentFrame && NPC.ai[1] == 0 && NPC.ai[2] >= 0
+        && ValidJudgmentState() && !SealPausesContact && !sealFrame && !judgmentFrame && NPC.ai[1] == 0 && NPC.ai[2] >= 0
         && target.active && !target.dead && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
 

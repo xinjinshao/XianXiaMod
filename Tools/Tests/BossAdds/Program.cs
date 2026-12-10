@@ -453,6 +453,17 @@ foreach(int loss in new[]{0,1,2}) {
 var timedTablet=SealArena();for(int frame=0;frame<45;frame++)timedTablet.UpdateTabletSeals(Main.player[0],true,false);for(int elapsed=1;elapsed<=1800;elapsed++){timedTablet.UpdateTabletSeals(Main.player[0],true,false);Check(timedTablet.NPC.dontTakeDamage==(elapsed<1800)&&timedTablet.NPC.immortal==(elapsed<1800),"Seal shield hard timeout at 1800 authority frames");}
 var cancelledTablet=SealArena();cancelledTablet.UpdateTabletSeals(Main.player[0],true,false);Main.player[0]=new(){Center=new(1200,1000)};cancelledTablet.UpdateTabletSeals(Main.player[0],true,false);Check(NPC.Calls==0&&!cancelledTablet.NPC.dontTakeDamage,"Seal warning target replacement cancels before immunity");
 var deferredTablet=SealArena();deferredTablet.NPC.ai[1]=30;Check(!deferredTablet.UpdateTabletSeals(Main.player[0],true,false)&&NPC.Calls==0,"Seal ritual never interrupts existing judgment");var skippedTablet=SealArena();Check(!skippedTablet.UpdateTabletSeals(Main.player[0],true,true),"Direct jump to final phase does not force second-phase shield");
+foreach (var (state, timer, expectedContact) in new[] { (0, 0, true), (1, 44, false), (2, 1800, true), (3, 45, false), (3, 0, true) })
+{
+    var receiver = SealArena();
+    Main.netMode = NetmodeID.MultiplayerClient;
+    int contactSlot = 0;
+    Check(receiver.CanHitPlayer(Main.player[0], ref contactSlot), "Fresh tablet receiver has ordinary contact before sync");
+    short[] indexedSeals = [1, 2, 3, 4];
+    receiver.ReceiveExtraAI(new BinaryReader(new MemoryStream(TabletWire(1, (byte)state, (short)timer, 0, indexedSeals))));
+    Check(receiver.CanHitPlayer(Main.player[0], ref contactSlot) == expectedContact,
+        "Tablet accepts the synchronized seal contact policy before running AI");
+}
 var packetTablet=SealArena();var completePacket=SealPacket(packetTablet);for(int length=0;length<21;length++){bool rejected=false;try{packetTablet.ReceiveExtraAI(new BinaryReader(new MemoryStream(completePacket[..length])));}catch(EndOfStreamException){rejected=true;}Check(rejected&&SealPacket(packetTablet).SequenceEqual(completePacket),"Every truncated parent packet preserves judgment and seal state atomically");}
 foreach(short[] slots in new[]{new short[]{1,1,3,4},new short[]{0,2,3,4},new short[]{1,2,3,20},new short[]{-1,2,3,4}}){packetTablet.ReceiveExtraAI(new BinaryReader(new MemoryStream(TabletWire(1,2,1800,0,slots))));Check(!packetTablet.NPC.dontTakeDamage&&!packetTablet.NPC.immortal,"Malformed shield slots cannot enable invulnerability");}
 Main.netMode=1;packetTablet.ReceiveExtraAI(new BinaryReader(new MemoryStream(TabletWire(1,1,44))));var waitingPacket=SealPacket(packetTablet);for(int frame=0;frame<120;frame++)packetTablet.UpdateTabletSeals(Main.player[0],true,false);Check(SealPacket(packetTablet).SequenceEqual(waitingPacket)&&!packetTablet.NPC.dontTakeDamage,"Client seal warning never advances or creates immunity");Main.dedServ=false;var sealPreview=new Microsoft.Xna.Framework.Graphics.SpriteBatch();packetTablet.PreDraw(sealPreview,Vector2.Zero,default);Check(sealPreview.Calls==5,"Seal ritual previews four bodies and progress bar");Main.dedServ=true;

@@ -23,6 +23,7 @@ public partial class HeavenTabletGuardian
     private readonly HeavenTabletSealNPC[] sealEntities = new HeavenTabletSealNPC[4];
     private Player sealPlayer;
     private bool sealFrame;
+    private bool SealPausesContact => sealState == 1 || (sealState == 3 && sealTimer > 0);
     internal long SealSession {
         get {
             if (sealSession == 0 && Main.netMode != NetmodeID.MultiplayerClient)
@@ -67,7 +68,7 @@ public partial class HeavenTabletGuardian
         sealFrame = false;
         if (Main.netMode == NetmodeID.MultiplayerClient) {
             NPC.dontTakeDamage = NPC.immortal = sealState == 2;
-            sealFrame = sealState == 1 || (sealState == 3 && sealTimer > 0);
+            sealFrame = SealPausesContact;
             if (sealFrame) NPC.velocity = Vector2.Zero;
             return sealFrame;
         }
