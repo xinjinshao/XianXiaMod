@@ -65,6 +65,18 @@ public partial class SummonAuditSystem
                     NetMessage.SendData(MessageID.SyncProjectile, peer, number: shot);
                 byte[][] ranged = outputs.Select(output => output.Sent.Last(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
                 Projectile authorityShot = Main.projectile[shot];
+                byte[][] warningSpawn = null, warningRemoval = null;
+                Projectile warning = null;
+                if (stage == 3 && invalid == 0)
+                {
+                    int warningSlot = Projectile.NewProjectile(authority.GetSource_FromAI(), authority.Center, Vector2.Zero,
+                        ModContent.ProjectileType<TribulationWarningLineProjectile>(), 20, 0f, Main.maxPlayers);
+                    warning = Main.projectile[warningSlot];
+                    warning.timeLeft = 1;
+                    for (int peer = 0; peer < 2; peer++)
+                        NetMessage.SendData(MessageID.SyncProjectile, peer, number: warningSlot);
+                    warningSpawn = outputs.Select(output => output.Sent.Last(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
+                }
                 foreach(var output in outputs)output.Sent.Clear();
                 if(invalid==0)state.tribulationTimer=0;
                 else if(invalid==1)actor.dead=true;
@@ -74,6 +86,15 @@ public partial class SummonAuditSystem
                 check(cancelled[0].SequenceEqual(cancelled[1]),"native heart cancellation broadcasts identical removal packet to owner and observer sockets");
                 NPCLoader.PreAI(authority);
                 check(outputs.All(o=>o.Sent.Count(p=>p.Length>2&&p[2]==MessageID.SyncNPC)==1),"native repeated heart cleanup emits exactly one removal per receiver");
+                if (warning != null)
+                {
+                    warning.Update(warning.whoAmI);
+                    check(!warning.active && Main.projectile.Count(projectile => projectile.active) == 1,
+                        "native final-frame heart warning expires without producing another projectile on the server");
+                    warningRemoval = outputs.Select(output => output.Sent.Single(packet => packet[2] == MessageID.KillProjectile)).ToArray();
+                    check(warningRemoval[0].SequenceEqual(warningRemoval[1]), "native server sends the same warning removal to both clients");
+                    foreach (var output in outputs) output.Sent.RemoveAll(packet => packet[2] == MessageID.SyncProjectile);
+                }
                 authorityShot.netUpdate = false;
                 authorityShot.ModProjectile.AI();
                 check(authorityShot.active && authorityShot.netUpdate && authorityShot.timeLeft == 6
@@ -100,6 +121,17 @@ public partial class SummonAuditSystem
                     if (peer == 0)
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient, expectCasterDamage: false);
                     check(replica.TryReceiveTribulationEpoch(0,session)&&NPCLoader.CanHitPlayer(npc,receiver,ref cooldown)&&NPCLoader.PreAI(npc),"official heart receiver resumes valid damage after matching epoch arrives");
+                    if (warningSpawn != null)
+                    {
+                        Decode(warningSpawn[peer], MessageID.SyncProjectile);
+                        Projectile marker = Main.projectile.Single(p => p.active && p.ModProjectile is TribulationWarningLineProjectile);
+                        check(marker.timeLeft == 1 && marker.ModProjectile.CanDamage() == false,
+                            "decoded final-frame heart warning remains harmless before server removal arrives");
+                        Decode(warningRemoval[peer], MessageID.KillProjectile);
+                        Decode(warningRemoval[peer], MessageID.KillProjectile);
+                        check(!marker.active && Main.projectile.Where(projectile => projectile.active).SequenceEqual(new[] { rangedReplica }),
+                            "both native clients remove the warning idempotently without releasing or removing another attack");
+                    }
                     receiver.Center = rangedReplica.Center;
                     check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
                         && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
