@@ -1,0 +1,785 @@
+{
+  "Engine": "tModLoader v2026.10.3.1",
+  "CodeCommit": "ce2710f26939da029456650fb6bf2a9d9bfe1ea7",
+  "FreshRun": "world-ea5a59640b0f43d69de269b3e103b746",
+  "ReloadRun": "world-3d60a8d26a6f450589ceafa3b2eef9af",
+  "AllAuditFieldsMatchAfterReload": true,
+  "Audit": {
+    "Width": 8400,
+    "Height": 2400,
+    "Surface": 649,
+    "Objects": [
+      {
+        "Name": "SwordTabletTile",
+        "Height": 3,
+        "Cells": 24,
+        "Origins": 4,
+        "Complete": 4,
+        "Supported": 4
+      },
+      {
+        "Name": "SingingThunderStoneTile",
+        "Height": 2,
+        "Cells": 12,
+        "Origins": 3,
+        "Complete": 3,
+        "Supported": 3
+      },
+      {
+        "Name": "RiftMembraneTile",
+        "Height": 2,
+        "Cells": 12,
+        "Origins": 3,
+        "Complete": 3,
+        "Supported": 3
+      },
+      {
+        "Name": "BrokenHeavenTabletTile",
+        "Height": 4,
+        "Cells": 16,
+        "Origins": 2,
+        "Complete": 2,
+        "Supported": 2
+      },
+      {
+        "Name": "ArchiveLightPillarTile",
+        "Height": 6,
+        "Cells": 24,
+        "Origins": 2,
+        "Complete": 2,
+        "Supported": 2
+      }
+    ],
+    "ShallowSpiritChambers": [
+      {
+        "X": 4444,
+        "Y": 875,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 22,
+        "MossTiles": 97,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "OreSeamIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      },
+      {
+        "X": 3795,
+        "Y": 912,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 9,
+        "MossTiles": 110,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "OreSeamIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      },
+      {
+        "X": 390,
+        "Y": 738,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 17,
+        "MossTiles": 102,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "OreSeamIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": false,
+        "LeftSweepClear": false,
+        "RightSweepClear": false
+      }
+    ],
+    "MoonboneTerraces": [
+      {
+        "X": 7984,
+        "Y": 2046,
+        "Width": 47,
+        "Height": 23,
+        "BiomeActive": true,
+        "BoneTiles": 324,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "Connector": null,
+        "SupplyChest": [
+          {
+            "type": 2350,
+            "stack": 2
+          },
+          {
+            "type": 282,
+            "stack": 12
+          },
+          {
+            "type": 965,
+            "stack": 30
+          }
+        ]
+      },
+      {
+        "X": 7379,
+        "Y": 1995,
+        "Width": 47,
+        "Height": 23,
+        "BiomeActive": true,
+        "BoneTiles": 324,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "Connector": null,
+        "SupplyChest": [
+          {
+            "type": 2350,
+            "stack": 2
+          },
+          {
+            "type": 282,
+            "stack": 12
+          },
+          {
+            "type": 965,
+            "stack": 30
+          }
+        ]
+      }
+    ],
+    "StarAbyssBridges": [
+      {
+        "X": 6834,
+        "Y": 1956,
+        "Width": 45,
+        "Height": 27,
+        "BiomeActive": true,
+        "CrystalTiles": 252,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "Connector": {
+          "X": 6879,
+          "Y": 1977,
+          "Width": 7,
+          "Height": 5,
+          "Supported": true,
+          "Dry": true,
+          "Clear": true,
+          "OpenCavityExit": true,
+          "ExitDrop": 6,
+          "RopeIntact": true
+        },
+        "SupplyChestPresent": true,
+        "Rope": 40,
+        "Glowsticks": 20,
+        "RecallPotions": 1,
+        "MembraneIntact": true
+      },
+      {
+        "X": 5133,
+        "Y": 2014,
+        "Width": 45,
+        "Height": 27,
+        "BiomeActive": true,
+        "CrystalTiles": 252,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "Connector": {
+          "X": 5115,
+          "Y": 2035,
+          "Width": 18,
+          "Height": 5,
+          "Supported": true,
+          "Dry": true,
+          "Clear": true,
+          "OpenCavityExit": true,
+          "ExitDrop": 0,
+          "RopeIntact": false
+        },
+        "SupplyChestPresent": true,
+        "Rope": 40,
+        "Glowsticks": 20,
+        "RecallPotions": 1,
+        "MembraneIntact": true
+      }
+    ],
+    "FallenHeavenCourts": [
+      {
+        "X": 6414,
+        "Y": 1934,
+        "Width": 49,
+        "Height": 23,
+        "BiomeActive": true,
+        "JadeTiles": 247,
+        "ShellIntact": true,
+        "InteriorClear": true,
+        "EntrancesOpen": true,
+        "Dry": true,
+        "SupplyChestPresent": true,
+        "HunterPotions": 2,
+        "Torches": 20,
+        "RecallPotions": 2,
+        "TabletIntact": true,
+        "PillarIntact": true
+      },
+      {
+        "X": 3034,
+        "Y": 1913,
+        "Width": 49,
+        "Height": 23,
+        "BiomeActive": true,
+        "JadeTiles": 247,
+        "ShellIntact": true,
+        "InteriorClear": true,
+        "EntrancesOpen": true,
+        "Dry": true,
+        "SupplyChestPresent": true,
+        "HunterPotions": 2,
+        "Torches": 20,
+        "RecallPotions": 2,
+        "TabletIntact": true,
+        "PillarIntact": true
+      }
+    ],
+    "ThunderCloudShrines": [
+      {
+        "X": 3401,
+        "Y": 162,
+        "Width": 51,
+        "Height": 13,
+        "BiomeActive": true,
+        "CloudTiles": 153,
+        "PlatformIntact": true,
+        "AirspaceClear": true,
+        "Dry": true,
+        "SupplyChestPresent": true,
+        "FeatherfallPotions": 2,
+        "RecallPotions": 2,
+        "Rope": 30,
+        "StoneIntact": true
+      },
+      {
+        "X": 4418,
+        "Y": 391,
+        "Width": 51,
+        "Height": 13,
+        "BiomeActive": true,
+        "CloudTiles": 153,
+        "PlatformIntact": true,
+        "AirspaceClear": true,
+        "Dry": true,
+        "SupplyChestPresent": true,
+        "FeatherfallPotions": 2,
+        "RecallPotions": 2,
+        "Rope": 30,
+        "StoneIntact": true
+      },
+      {
+        "X": 3976,
+        "Y": 233,
+        "Width": 51,
+        "Height": 13,
+        "BiomeActive": true,
+        "CloudTiles": 153,
+        "PlatformIntact": true,
+        "AirspaceClear": true,
+        "Dry": true,
+        "SupplyChestPresent": true,
+        "FeatherfallPotions": 2,
+        "RecallPotions": 2,
+        "Rope": 30,
+        "StoneIntact": true
+      }
+    ],
+    "FurnaceWorkshops": [
+      {
+        "X": 5919,
+        "Y": 1408,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": false
+      },
+      {
+        "X": 1899,
+        "Y": 1737,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": true,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      },
+      {
+        "X": 7355,
+        "Y": 1101,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": false
+      }
+    ],
+    "FurnaceWorkshopPaths": [
+      {
+        "X": 5954,
+        "Y": 1416,
+        "Width": 34,
+        "Height": 6,
+        "InteriorClear": true,
+        "ShellIntact": true,
+        "Dry": true,
+        "OpenWorkshopEntrance": true,
+        "OpenCavityExit": true,
+        "PathSweepClear": true
+      },
+      {
+        "X": 1934,
+        "Y": 1745,
+        "Width": 34,
+        "Height": 6,
+        "InteriorClear": true,
+        "ShellIntact": true,
+        "Dry": true,
+        "OpenWorkshopEntrance": true,
+        "OpenCavityExit": true,
+        "PathSweepClear": true
+      },
+      {
+        "X": 7390,
+        "Y": 1109,
+        "Width": 23,
+        "Height": 6,
+        "InteriorClear": true,
+        "ShellIntact": true,
+        "Dry": true,
+        "OpenWorkshopEntrance": true,
+        "OpenCavityExit": true,
+        "PathSweepClear": true
+      }
+    ],
+    "SectRuinHalls": [
+      {
+        "X": 7443,
+        "Y": 877,
+        "Width": 41,
+        "Height": 19,
+        "Bricks": 278,
+        "BlockedInterior": 0,
+        "EntrancesOpen": true,
+        "Dry": true,
+        "SwordTablets": 2,
+        "SupplyChests": [
+          {
+            "x": 7462,
+            "y": 891,
+            "Intact": true,
+            "Items": [
+              {
+                "Name": "LowGradeSpiritStone",
+                "Stack": 10
+              },
+              {
+                "Name": "ArtifactBlankShard",
+                "Stack": 2
+              },
+              {
+                "Name": "RecallPotion",
+                "Stack": 2
+              },
+              {
+                "Name": "Torch",
+                "Stack": 10
+              }
+            ]
+          }
+        ],
+        "BiomeActive": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": true,
+        "LeftSweepClear": true,
+        "RightSweepClear": true
+      },
+      {
+        "X": 5112,
+        "Y": 1732,
+        "Width": 41,
+        "Height": 19,
+        "Bricks": 278,
+        "BlockedInterior": 0,
+        "EntrancesOpen": true,
+        "Dry": true,
+        "SwordTablets": 2,
+        "SupplyChests": [
+          {
+            "x": 5131,
+            "y": 1746,
+            "Intact": true,
+            "Items": [
+              {
+                "Name": "LowGradeSpiritStone",
+                "Stack": 6
+              },
+              {
+                "Name": "ArtifactBlankShard",
+                "Stack": 4
+              },
+              {
+                "Name": "RecallPotion",
+                "Stack": 2
+              },
+              {
+                "Name": "Torch",
+                "Stack": 10
+              }
+            ]
+          }
+        ],
+        "BiomeActive": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      }
+    ],
+    "SectRuinPaths": [
+      {
+        "X": 7436,
+        "Y": 887,
+        "Width": 7,
+        "Height": 7,
+        "InteriorClear": true,
+        "ShellIntact": true,
+        "Dry": true,
+        "AttachedHall": true,
+        "OpenHallEntrance": true,
+        "OpenCavityExit": true,
+        "PathSweepClear": true
+      },
+      {
+        "X": 5102,
+        "Y": 1742,
+        "Width": 10,
+        "Height": 7,
+        "InteriorClear": true,
+        "ShellIntact": true,
+        "Dry": true,
+        "AttachedHall": true,
+        "OpenHallEntrance": true,
+        "OpenCavityExit": true,
+        "PathSweepClear": true
+      }
+    ],
+    "GreenwoodGardens": [
+      {
+        "X": 5645,
+        "Y": 592,
+        "Width": 31,
+        "Height": 13,
+        "SoilTiles": 124,
+        "Crops": 6,
+        "CropFrames": [
+          0,
+          18,
+          36,
+          0,
+          18,
+          36
+        ],
+        "BiomeActive": true,
+        "BedIntact": true,
+        "WalkwayClear": true,
+        "Dry": true,
+        "ShelterIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      },
+      {
+        "X": 5481,
+        "Y": 656,
+        "Width": 31,
+        "Height": 13,
+        "SoilTiles": 124,
+        "Crops": 6,
+        "CropFrames": [
+          0,
+          18,
+          36,
+          0,
+          18,
+          36
+        ],
+        "BiomeActive": true,
+        "BedIntact": true,
+        "WalkwayClear": true,
+        "Dry": true,
+        "ShelterIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      }
+    ],
+    "ChestsWithSpiritStones": 22,
+    "ChestSpiritStoneTotal": 131,
+    "GoldChestSupplies": [
+      {
+        "X": 7710,
+        "Y": 1893,
+        "Slots": [
+          5
+        ],
+        "Stacks": [
+          5
+        ]
+      },
+      {
+        "X": 329,
+        "Y": 1707,
+        "Slots": [
+          6
+        ],
+        "Stacks": [
+          5
+        ]
+      },
+      {
+        "X": 8042,
+        "Y": 2134,
+        "Slots": [
+          6
+        ],
+        "Stacks": [
+          8
+        ]
+      },
+      {
+        "X": 2387,
+        "Y": 1270,
+        "Slots": [
+          8
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 6026,
+        "Y": 946,
+        "Slots": [
+          8
+        ],
+        "Stacks": [
+          7
+        ]
+      },
+      {
+        "X": 894,
+        "Y": 1866,
+        "Slots": [
+          7
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 3496,
+        "Y": 2010,
+        "Slots": [
+          6
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 6322,
+        "Y": 1498,
+        "Slots": [
+          7
+        ],
+        "Stacks": [
+          6
+        ]
+      },
+      {
+        "X": 7862,
+        "Y": 1457,
+        "Slots": [
+          5
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 1333,
+        "Y": 1682,
+        "Slots": [
+          8
+        ],
+        "Stacks": [
+          5
+        ]
+      },
+      {
+        "X": 6550,
+        "Y": 917,
+        "Slots": [
+          6
+        ],
+        "Stacks": [
+          7
+        ]
+      },
+      {
+        "X": 7987,
+        "Y": 1195,
+        "Slots": [
+          6
+        ],
+        "Stacks": [
+          6
+        ]
+      },
+      {
+        "X": 2599,
+        "Y": 2039,
+        "Slots": [
+          5
+        ],
+        "Stacks": [
+          8
+        ]
+      },
+      {
+        "X": 2516,
+        "Y": 1862,
+        "Slots": [
+          5
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 5261,
+        "Y": 1939,
+        "Slots": [
+          5
+        ],
+        "Stacks": [
+          8
+        ]
+      },
+      {
+        "X": 6004,
+        "Y": 2107,
+        "Slots": [
+          3
+        ],
+        "Stacks": [
+          6
+        ]
+      },
+      {
+        "X": 4970,
+        "Y": 853,
+        "Slots": [
+          7
+        ],
+        "Stacks": [
+          5
+        ]
+      },
+      {
+        "X": 2679,
+        "Y": 1347,
+        "Slots": [
+          4
+        ],
+        "Stacks": [
+          7
+        ]
+      },
+      {
+        "X": 2817,
+        "Y": 1446,
+        "Slots": [
+          7
+        ],
+        "Stacks": [
+          4
+        ]
+      },
+      {
+        "X": 6597,
+        "Y": 1466,
+        "Slots": [
+          7
+        ],
+        "Stacks": [
+          8
+        ]
+      }
+    ],
+    "ModTiles": 42416,
+    "ModWalls": 4602,
+    "WorldDifficulty": 2,
+    "WorldSeed": "20261007",
+    "DrunkWorld": false,
+    "GoodWorld": false,
+    "NotTheBeesWorld": false,
+    "RemixWorld": false,
+    "DontStarveWorld": false,
+    "NoTrapsWorld": false,
+    "TenthAnniversaryWorld": false,
+    "ZenithWorld": false,
+    "WorldGenerationEnabled": true
+  }
+}
