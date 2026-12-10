@@ -1,5 +1,6 @@
 using System.Runtime.CompilerServices;
 using Terraria;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 
@@ -9,6 +10,8 @@ internal static class CommissionRequests
     {
         public uint Id;
         public short Npc;
+        public NPC Resident;
+        public CultivationTownNPC Service;
     }
 
     private static readonly ConditionalWeakTable<Player, Pending> Requests = new();
@@ -29,6 +32,8 @@ internal static class CommissionRequests
             var pending = Requests.GetValue(player, static _ => new Pending());
             pending.Id = sequence;
             pending.Npc = npc;
+            pending.Resident = GetResident(npc);
+            pending.Service = pending.Resident?.ModNPC as CultivationTownNPC;
             return sequence;
         }
     }
@@ -37,10 +42,18 @@ internal static class CommissionRequests
     {
         lock (Requests)
         {
-            return Requests.TryGetValue(player, out var pending) && pending.Id == id && pending.Npc == npc
-                && Requests.Remove(player);
+            if (!Requests.TryGetValue(player, out var pending) || pending.Id != id || pending.Npc != npc)
+                return false;
+
+            Requests.Remove(player);
+            NPC resident = GetResident(npc);
+            return pending.Service != null && ReferenceEquals(pending.Resident, resident)
+                && ReferenceEquals(pending.Service, resident?.ModNPC);
         }
     }
+
+    private static NPC GetResident(short slot) => Main.npc is { } residents && slot >= 0
+        && slot < Main.maxNPCs && slot < residents.Length ? residents[slot] : null;
 
     internal static void Cancel(Player player)
     {
