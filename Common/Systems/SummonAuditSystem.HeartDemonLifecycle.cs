@@ -192,6 +192,24 @@ public partial class SummonAuditSystem
                 AuditPersonalHazardHealthLoss(check, attack, caster, expectCasterDamage: false);
             }
             finally { state.tribulationTimer = timer; }
+
+            if (attack.ModProjectile is TribulationLightningProjectile)
+            {
+                for (int frame = 0; frame < windup; frame++) heart.ModNPC.PostAI();
+                Projectile pending = Created().Single(projectile => projectile.ModProjectile is TribulationWarningLineProjectile);
+                for (int frame = 1; frame < TribulationWarningLineProjectile.Lifetime; frame++)
+                    pending.Update(pending.whoAmI);
+                check(pending.active && pending.timeLeft == 1 && Created().ToHashSet().SetEquals(new[] { attack, pending }),
+                    "native second cloudling warning reaches its final frame with no premature strike");
+                try
+                {
+                    state.tribulationTimer = 0;
+                    pending.Update(pending.whoAmI);
+                    check(!pending.active, "native cloudling warning expires when its trial ends on the final frame");
+                    check(Created().SequenceEqual(new[] { attack }), "native expired cloudling warning does not release a strike after its trial ends");
+                }
+                finally { state.tribulationTimer = timer; }
+            }
         }
         finally
         {
