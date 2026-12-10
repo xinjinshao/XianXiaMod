@@ -12,6 +12,7 @@ using Terraria.Utilities;
 using XianXia.Common.Players;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Consumables;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
@@ -205,6 +206,25 @@ public partial class SummonAuditSystem
             DeliverSummon(actor, incenseSlot);
             check(actor.inventory[incenseSlot].IsAir && Main.npc.Count(npc => npc.active && npc.type == bossType) == 1,
                 "native crafted incense summons one first wyrm and is consumed by the server");
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string summonName = Lang.GetItemNameValue(incenseType);
+            string activeReason = Language.GetTextValue("Mods.XianXia.Progression.BossAlreadyPresent");
+            string activeGuide = SectLedger.GetNextGuidance(actor);
+            check(activeGuide.Contains(activeReason) && activeGuide.Contains(Lang.GetNPCNameValue(bossType))
+                && !activeGuide.Contains(summonName),
+                "native ledger prioritizes fighting the summoned wyrm over crafting another incense");
+            actor.inventory[incenseSlot] = new Item(incenseType);
+            try
+            {
+                string carriedHint = ledger.GetLocalization("Guidance.CarriedSummon").Format(summonName);
+                check(SectLedger.GetNextGuidance(actor) == activeGuide && !activeGuide.Contains(carriedHint)
+                    && actor.inventory[incenseSlot].stack == 1,
+                    "native ledger keeps the fight objective when a spare incense is carried");
+            }
+            finally
+            {
+                actor.inventory[incenseSlot] = new Item();
+            }
 
             var other = new Player { whoAmI = otherSlot, active = true, statLife = 100, selectedItem = 0 };
             other.Center = actor.Center;

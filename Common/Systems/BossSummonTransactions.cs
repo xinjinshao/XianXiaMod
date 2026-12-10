@@ -23,9 +23,13 @@ public static class BossSummonTransactions
             Main.NewText(reason.ToString(), 255, 210, 120);
     }
 
-    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon)
+    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon) =>
+        PreviewEligibilityFailure(player, summon, out _);
+
+    internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon, out bool encounterActive)
     {
-        if (NPC.AnyNPCs(summon.BossType))
+        encounterActive = NPC.AnyNPCs(summon.BossType);
+        if (encounterActive)
             return NetworkText.FromKey(ProgressionPrefix + DuplicateFailure);
         if (!CheckEligibility(player, () => summon.CanUseItem(player), out var reason))
             return reason;

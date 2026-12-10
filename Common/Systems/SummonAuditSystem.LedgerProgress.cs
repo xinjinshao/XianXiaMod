@@ -265,15 +265,15 @@ public partial class SummonAuditSystem
             });
             DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = true;
             Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
-            string guidance = SectLedger.GetNextGuidance(actor);
-            check(guidance.Contains("[i:XianXia/SummonGardenBrokenKey]") && !guidance.Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresHardmode")),
-                "native advanced player in a fresh world is guided to available early boss before Hardmode");
             int gardenType = ModContent.NPCType<GardenWarden>();
             var activeWardens = Main.npc.Select((npc, slot) => (npc, slot))
                 .Where(entry => entry.npc.active && entry.npc.type == gardenType).ToArray();
             try {
                 foreach (var (_, slot) in activeWardens) Main.npc[slot] = new NPC { active = false };
                 string missingBoss = SectLedger.GetNextGuidance(actor);
+                check(missingBoss.Contains("[i:XianXia/SummonGardenBrokenKey]")
+                    && !missingBoss.Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresHardmode")),
+                    "native advanced player in a fresh world is guided to available early boss before Hardmode");
                 check(missingBoss.Contains(Language.GetTextValue("Mods.XianXia.Progression.BossPrerequisiteRequired",
                     Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()))),
                     "native ledger shows the current summon prerequisite alongside its recipe: " + missingBoss);
@@ -604,11 +604,15 @@ public partial class SummonAuditSystem
                     string carried = SectLedger.GetNextGuidance(actor);
                     string use = ledger.GetLocalization("Guidance.CarriedSummon").Format(Lang.GetItemNameValue(summonType));
                     string recipe = SectLedger.RecipeGuidance(summonType, actor).Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
-                    var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, (CultivationBossSummonItem)carriedSummon.ModItem);
-                    check(current.Contains(recipe) && !current.Contains(use) && carried.Contains(use) && !carried.Contains(recipe)
+                    var failure = BossSummonTransactions.PreviewEligibilityFailure(actor,
+                        (CultivationBossSummonItem)carriedSummon.ModItem, out bool encounterActive);
+                    bool rightObjective = encounterActive
+                        ? carried == current && !current.Contains(recipe) && !current.Contains(use)
+                        : current.Contains(recipe) && !current.Contains(use) && carried.Contains(use) && !carried.Contains(recipe);
+                    check(rightObjective
                         && (failure == null || carried.Contains(failure.ToString()))
                         && carriedSummon.stack == 1 && snapshot == actor.GetModPlayer<XianXiaPlayer>().CaptureSnapshot(),
-                        "native localized ledger replaces the summon crafting recipe with a carried-item hint and retains summon gates");
+                        "native localized ledger matches the current battle or shows the applicable crafting and carried-item hints");
                     actor.inventory[0] = previous;
                     DownedBossSystem.DownedBosses.Add(target.Item1);
                     if (target.Item1 == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;

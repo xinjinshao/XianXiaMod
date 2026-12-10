@@ -379,7 +379,7 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedSpiritVeinWyrm)
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("SpiritVeinWyrm")}" + SummonGuidance<SpiritVeinIncense>(player));
+            return WithCommission(player, SummonGuidance<SpiritVeinIncense>(player, reputation, "SpiritVeinWyrm"));
         }
 
         if (cultivation.cultivationStage < CultivationStage.QiCondensation)
@@ -389,17 +389,17 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("garden_warden"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("GardenWarden")}" + SummonGuidance<SummonGardenBrokenKey>(player));
+            return WithCommission(player, SummonGuidance<SummonGardenBrokenKey>(player, reputation, "GardenWarden"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("black_furnace_iron_golem"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("BlackFurnace")}" + SummonGuidance<SummonOldFurnaceEmber>(player));
+            return WithCommission(player, SummonGuidance<SummonOldFurnaceEmber>(player, reputation, "BlackFurnace"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("TribulationCloud")}" + SummonGuidance<SummonThunderCallingJade>(player));
+            return WithCommission(player, SummonGuidance<SummonThunderCallingJade>(player, reputation, "TribulationCloud"));
         }
 
         if (cultivation.cultivationStage < CultivationStage.Foundation)
@@ -412,12 +412,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("thunder_marsh_jiao"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("ThunderJiao")}" + SummonGuidance<SummonThunderCallingJadeThunderMarshJiao>(player));
+            return WithCommission(player, SummonGuidance<SummonThunderCallingJadeThunderMarshJiao>(player, reputation, "ThunderJiao"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("abyssal_star_womb"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("StarWomb")}" + SummonGuidance<SummonStarAbyssMembrane>(player));
+            return WithCommission(player, SummonGuidance<SummonStarAbyssMembrane>(player, reputation, "StarWomb"));
         }
 
         if (cultivation.cultivationStage < CultivationStage.GoldenCore)
@@ -432,12 +432,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("formless_sword_soul"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("SwordSoul")}" + SummonGuidance<SummonSectTrialToken>(player));
+            return WithCommission(player, SummonGuidance<SummonSectTrialToken>(player, reputation, "SwordSoul"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("greenwood_medicine_king_echo"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("MedicineKing")}" + SummonGuidance<SummonSectTrialTokenGreenwoodMedicineKingEcho>(player));
+            return WithCommission(player, SummonGuidance<SummonSectTrialTokenGreenwoodMedicineKingEcho>(player, reputation, "MedicineKing"));
         }
 
         if (cultivation.cultivationStage < CultivationStage.NascentSoul)
@@ -452,12 +452,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("HeavenTablet")}" + SummonGuidance<SummonHeavenTabletRubbing>(player));
+            return WithCommission(player, SummonGuidance<SummonHeavenTabletRubbing>(player, reputation, "HeavenTablet"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("BrokenInspector")}" + SummonGuidance<SummonHeavenTabletRubbingBrokenHeavenInspector>(player));
+            return WithCommission(player, SummonGuidance<SummonHeavenTabletRubbingBrokenHeavenInspector>(player, reputation, "BrokenInspector"));
         }
 
         if (cultivation.cultivationStage < CultivationStage.SpiritSevering)
@@ -475,12 +475,12 @@ public class SectLedger : ModItem
 
         if (!DownedBossSystem.DownedBosses.Contains("moonbone_immortal"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("MoonboneImmortal")}" + SummonGuidance<SummonMoonboneRitualTalisman>(player));
+            return WithCommission(player, SummonGuidance<SummonMoonboneRitualTalisman>(player, reputation, "MoonboneImmortal"));
         }
 
         if (!DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"))
         {
-            return WithCommission(player, $"{reputation} {GuidanceValue("OldHeavenCore")}" + SummonGuidance<SummonMoonboneRitualTalismanOldHeavenDaoCore>(player));
+            return WithCommission(player, SummonGuidance<SummonMoonboneRitualTalismanOldHeavenDaoCore>(player, reputation, "OldHeavenCore"));
         }
 
         string objective = GuidanceValue(cultivation.cultivationStage < CultivationStage.DaoSevering ? "DaoSevering" : "Endgame");
@@ -640,11 +640,14 @@ public class SectLedger : ModItem
             + FormatRecipe(furnace, out _, stationOverride: (TileID.MythrilAnvil, Language.GetTextValue("Mods.XianXia.RecipeGroups.HardmodeAnvil")));
     }
 
-    private static string SummonGuidance<T>(Player player) where T : CultivationBossSummonItem
+    private static string SummonGuidance<T>(Player player, string reputation, string objective) where T : CultivationBossSummonItem
     {
         var summon = ModContent.GetInstance<T>();
-        var failure = BossSummonTransactions.PreviewEligibilityFailure(player, summon);
-        string requirement = failure == null ? "" : "\n" + failure;
+        var failure = BossSummonTransactions.PreviewEligibilityFailure(player, summon, out bool encounterActive);
+        if (encounterActive)
+            return $"{reputation} {Lang.GetNPCNameValue(summon.BossType)}\n{failure}";
+
+        string requirement = $"{reputation} {GuidanceValue(objective)}" + (failure == null ? "" : "\n" + failure);
         if (CarriedCount(player, summon.Type, 1) == 0)
             return requirement + RecipeGuidance(summon.Type, player);
         return requirement + "\n" + Guidance("CarriedSummon").Format(Lang.GetItemNameValue(summon.Type))
