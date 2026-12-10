@@ -238,7 +238,7 @@ public partial class SummonAuditSystem
         check(saved.All(c => { Tile t = Main.tile[c.X,c.Y]; return t.HasTile == c.Has && t.TileType == c.Type && t.TileFrameX == c.FX && t.TileFrameY == c.FY && t.LiquidAmount == c.Liquid && t.Slope == c.Slope && t.IsHalfBlock == c.Half && t.IsActuated == c.Actuated; }),"native monument fixture restores all patched tile fields");
     }
 
-    private static void AuditLampCircuit(Action<bool, string> check, AbyssalStarWombLampTile lamp, int left, int bottom)
+    private static void AuditLampCircuit(Action<bool, string> check, AbyssalStarWombLampTile lamp, int left, int bottom, bool saveArchive = false)
     {
         var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
         try
@@ -274,7 +274,61 @@ public partial class SummonAuditSystem
                 lamp.ModifyLight(left + 1, bottom - 1, ref r, ref g, ref b);
                 check(complete && (state == 0 ? b > r && r > 0 : r == 0 && g == 0 && b == 0),
                     $"native single circuit pulse toggles the lamp once despite crossing three cells: frame offset {state}");
+                if (saveArchive && state == 32)
+                    SaveAuditWorldArchive(check, System.IO.Path.Combine(Main.SavePath, "XianXia", "LampWorld"), "DarkLamp");
             }
+        }
+        finally
+        {
+            foreach (var cell in saved)
+                cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
+        }
+    }
+
+    private static void AuditLampWorld(Action<bool, string> check)
+    {
+        int x = Main.maxTilesX / 2, bottom = 12;
+        var lamp = ModContent.GetInstance<AbyssalStarWombLampTile>();
+        if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_LAMP_ARCHIVE") != "1")
+        {
+            bool HasState(int state) => Enumerable.Range(0, 2).All(dx => Enumerable.Range(0, 3).All(dy =>
+            {
+                Tile tile = Main.tile[x + dx, bottom - 2 + dy];
+                return tile.HasTile && tile.TileType == lamp.Type && tile.TileFrameX == state + dx * 16 && tile.TileFrameY == dy * 16;
+            }));
+            check(HasState(32) && Main.tile[x - 1, bottom].RedWire && Main.tile[x, bottom].RedWire
+                && Main.tile[x + 1, bottom].RedWire && Main.tile[x + 1, bottom - 1].RedWire,
+                "fresh server restores six dark lamp frames and the four red wire cells");
+            float r = 0, g = 0, b = 0;
+            lamp.ModifyLight(x, bottom, ref r, ref g, ref b);
+            check(r == 0 && g == 0 && b == 0, "fresh server restores the lamp without violet emission");
+            Wiring.TripWire(x - 1, bottom, 1, 1);
+            lamp.ModifyLight(x, bottom, ref r, ref g, ref b);
+            check(HasState(0) && b > r && r > 0, "fresh server lights all six cells through the restored circuit");
+            Wiring.TripWire(x - 1, bottom, 1, 1);
+            check(HasState(32), "fresh server can turn the restored lamp off again");
+            return;
+        }
+
+        var saved = new List<(int X, int Y, AuditTileSnapshot Snapshot)>();
+        try
+        {
+            for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -3; dy <= 1; dy++)
+            {
+                Tile tile = Main.tile[x + dx, bottom + dy];
+                saved.Add((x + dx, bottom + dy, AuditTileSnapshot.Capture(tile)));
+                tile.ClearEverything();
+                if (dy == 1 && dx is 0 or 1)
+                {
+                    tile.HasTile = true;
+                    tile.TileType = TileID.Stone;
+                }
+            }
+            WorldGen.PlaceObject(x, bottom, lamp.Type);
+            check(Main.tile[x, bottom].HasTile && Main.tile[x, bottom].TileType == lamp.Type,
+                "native lamp archive starts with a placed registered fixture");
+            AuditLampCircuit(check, lamp, x, bottom, saveArchive: true);
         }
         finally
         {

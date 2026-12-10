@@ -340,11 +340,12 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
-                                           "gold-chest", "route-world", "town-world", "tide-world", "frame-world"), default="full")
+                                           "gold-chest", "route-world", "town-world", "tide-world", "frame-world", "lamp-world"), default="full")
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
     parser.add_argument("--save-frame-archive", action="store_true")
+    parser.add_argument("--save-lamp-archive", action="store_true")
     frame_state = parser.add_mutually_exclusive_group()
     frame_state.add_argument("--save-removed-frame-archive", action="store_true")
     frame_state.add_argument("--expect-frame-removed", action="store_true")
@@ -369,6 +370,10 @@ def main():
         parser.error("--save-frame-archive requires --scope full and --vanilla-world")
     if args.scope == "frame-world" and not args.world:
         parser.error("--scope frame-world requires --world")
+    if args.scope == "lamp-world" and not args.world:
+        parser.error("--scope lamp-world requires --world")
+    if args.save_lamp_archive and args.scope != "lamp-world":
+        parser.error("--save-lamp-archive requires --scope lamp-world")
     if (args.save_removed_frame_archive or args.expect_frame_removed) and args.scope != "frame-world":
         parser.error("frame removal options require --scope frame-world")
     if args.expect_tide_pending and args.scope != "tide-world":
@@ -475,6 +480,7 @@ def main():
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
+    environment["XIANXIA_AUDIT_LAMP_ARCHIVE"] = "1" if args.save_lamp_archive else "0"
     environment["XIANXIA_AUDIT_REMOVE_FRAME_ARCHIVE"] = "1" if args.save_removed_frame_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_FRAME_REMOVED"] = "1" if args.expect_frame_removed else "0"
     environment["XIANXIA_AUDIT_EXPECT_TIDE_PENDING"] = "1" if args.expect_tide_pending else "0"
