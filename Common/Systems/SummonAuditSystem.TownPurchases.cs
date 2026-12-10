@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.GameContent.Personalities;
@@ -271,8 +272,17 @@ public partial class SummonAuditSystem
     private static void AuditTownServiceChat(ModNPC npc, Action<bool, string> check)
     {
         var previousCulture = Language.ActiveCulture;
+        string previousName = npc.NPC.GivenName;
+        var previousRandom = Main.rand;
+        const BindingFlags nameLookup = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static;
+        var nameRoll = typeof(NPC).GetMethod("getNewNPCName", nameLookup, null, new[] { typeof(int) }, null)
+            ?? typeof(NPC).GetMethod("getNewNPCName", nameLookup, null, Type.EmptyTypes, null);
+        check(nameRoll?.ReturnType == typeof(string), "native town name selection entry point is available");
         try
         {
+            // A resident's given name comes from its stored NPC data, not the current candidate list.
+            npc.NPC.GivenName = "Existing Resident";
+            Main.rand = new Terraria.Utilities.UnifiedRandom(321);
             foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 var culture = GameCulture.FromCultureName(language);
@@ -283,6 +293,12 @@ public partial class SummonAuditSystem
                             ? name.All(character => character is >= '\u4E00' and <= '\u9FFF')
                             : name.All(char.IsAsciiLetter))),
                     $"native town NPC offers three localized spawn names: {npc.Name}/{language}");
+                object[] rollArguments = nameRoll.GetParameters().Length == 0 ? null : new object[] { npc.Type };
+                var rolled = Enumerable.Range(0, 48).Select(_ =>
+                    (string)nameRoll.Invoke(nameRoll.IsStatic ? null : npc.NPC, rollArguments)).ToHashSet();
+                check(rolled.SetEquals(spawnNames), $"native town name selection uses every localized candidate: {npc.Name}/{language}");
+                check(npc.NPC.GivenOrTypeName == "Existing Resident",
+                    $"native town resident keeps its existing given name after changing language: {npc.Name}/{language}");
                 string shopButton = "", commissionButton = "";
                 npc.SetChatButtons(ref shopButton, ref commissionButton);
                 string serviceKey = $"Mods.XianXia.TownGuidance.Services.{npc.Name}";
@@ -307,6 +323,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            npc.NPC.GivenName = previousName;
+            Main.rand = previousRandom;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
     }
