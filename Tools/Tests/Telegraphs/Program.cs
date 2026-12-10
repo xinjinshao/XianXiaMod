@@ -16,7 +16,36 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     marker.OnKill(0);
     Check(Projectile.Spawned == count + 1 && Projectile.LastSpawnPosition.X == 200
         && Projectile.LastSpawnPosition.Y == spawnY, "Warning release stays inside the world and preserves its column");
+
+    var preview = new TribulationWarningLineProjectile();
+    preview.SetDefaults();
+    preview.Projectile.Center = new(200, warningY);
+    using var warningWire = new MemoryStream();
+    preview.SendExtraAI(new BinaryWriter(warningWire));
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.screenPosition = new(20, 30);
+    Main.spriteBatch.Boxes.Clear();
+    var warningTint = default(Microsoft.Xna.Framework.Color);
+    preview.PreDraw(ref warningTint);
+    Check(Main.spriteBatch.Boxes.Count == 0, "A client missing warning source metadata does not draw the approach column");
+    warningWire.Position = 0;
+    preview.ReceiveExtraAI(new BinaryReader(warningWire));
+    int top = (int)spawnY - 32 - 30;
+    int height = (int)(warningY - spawnY) + 64;
+    Check(preview.PreDraw(ref warningTint) && Main.spriteBatch.Boxes.Single() == new Microsoft.Xna.Framework.Rectangle(171, top, 18, height),
+        "Warning shows the strike width and the approach from the actual spawn altitude");
+    Main.dedServ = true;
+    preview.PreDraw(ref warningTint);
+    Main.dedServ = false;
+    preview.Projectile.timeLeft = 0;
+    preview.PreDraw(ref warningTint);
+    preview.Projectile.timeLeft = TribulationWarningLineProjectile.Lifetime;
+    preview.Projectile.Center = new(float.NaN, warningY);
+    preview.PreDraw(ref warningTint);
+    Check(Main.spriteBatch.Boxes.Count == 1, "Dedicated, expired, and malformed lightning warnings add no column");
 }
+Main.netMode = NetmodeID.Server;
+Main.screenPosition = default;
 using(var initialWire=new MemoryStream()){field.SendExtraAI(new BinaryWriter(initialWire));initialWire.Position=0;field.ReceiveExtraAI(new BinaryReader(initialWire));}
 var victim=new Player();
 for(int left=0;left<=120;left++) {

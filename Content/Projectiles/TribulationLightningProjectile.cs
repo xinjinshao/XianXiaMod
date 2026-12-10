@@ -14,6 +14,7 @@ public class TribulationLightningProjectile : ModProjectile
 
     public const int Lifetime = 120;
     public const int CancellationFade = 6;
+    internal const int StrikeWidth = 18, StrikeHeight = 64;
     private readonly HostileSourceBinding sourceBinding = new();
     private bool invalidAge, invalidGeometry;
     public override void OnSpawn(IEntitySource source) => sourceBinding.Capture(source);
@@ -28,8 +29,8 @@ public class TribulationLightningProjectile : ModProjectile
 
     public override void SetDefaults()
     {
-        Projectile.width = 18;
-        Projectile.height = 64;
+        Projectile.width = StrikeWidth;
+        Projectile.height = StrikeHeight;
         Projectile.hostile = true;
         Projectile.friendly = false;
         Projectile.penetrate = 1;

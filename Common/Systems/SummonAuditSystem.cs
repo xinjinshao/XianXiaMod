@@ -994,6 +994,9 @@ public partial class SummonAuditSystem : ModSystem
                     ownedProjectiles.Add(lightning);
                     Check(lightning.damage == 19 && lightning.penetrate == 1 && lightning.ModProjectile.CanDamage() == true,
                         "native jiao warning releases one live strike with the baseline launch damage");
+                    Check(lightning.width == 18 && lightning.height == 64 && lightning.Center.X == strikePoint.X
+                        && lightning.Center.Y == Math.Max(48f, strikePoint.Y - 540f),
+                        "native jiao lightning begins inside the warned approach column at the clamped altitude");
                     AuditJiaoLightningFlight(Check, lightning, Main.player[0], strikePoint, obstructed);
                     lightning.active = false;
                     obstructed = true;
