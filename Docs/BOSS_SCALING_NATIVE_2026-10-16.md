@@ -1,5 +1,11 @@
 # Boss 原生难度与人数数值记录
 
+## 实战计时记录
+
+启动 tModLoader 单人客户端或专服之前，在启动进程的 PowerShell 中设置 `$env:XIANXIA_RECORD_BOSS_FIGHTS = '1'`。每次实际击败本模组 Boss 后，权威进程的日志会添加一行 `BossFightTiming` 和对应 JSON。其他客户端无需开启。
+
+记录包括难度、特殊种子、生成时在线人数、击败时有原生参与记录的人数、生成生命、生成接触伤害，以及从生成到击败的世界更新帧数。生成到首次命中的等待也包含在帧数内。保留原始帧数可避免把暂停、掉帧或服务端变慢误读成战斗数值差异。测试 1、2、4 人时应同时核对在线人数和参与人数。
+
 日期：2026-10-16，第217轮。官方 tModLoader v2026.08.3.0，隔离普通小世界，无其它模组；实际注册 NPC.SetDefaults，NPCSpawnParams.playerCountForMultiplayerDifficultyOverride 指定人数，依次设置 Main.GameMode=0/1/2。每格生命按1/2/4人列出，伤害为接触基础伤害。
 
 | Boss | 模式 | 生命（1 / 2 / 4人） | 接触伤害 | 防御 |

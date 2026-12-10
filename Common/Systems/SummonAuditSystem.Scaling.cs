@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace XianXia.Common.Systems;
@@ -92,5 +93,37 @@ public partial class SummonAuditSystem
             schema = 2, referenceDamage, rows, specialSeedRows,
             limitations = "Registered NPC.SetDefaults with native player-count override. Standard rows use CalculateHitInfo for a fixed noncritical hit, with no strikes applied. Reference hit counts are life divided by opening-state damage, rounded up. They omit combat AI, phase changes, uptime, and live players. Extra rows use the loaded special seed and difficulty."
         }, new JsonSerializerOptions { WriteIndented = true }));
+        AuditBossFightTiming(check);
+    }
+
+    private static void AuditBossFightTiming(Action<bool, string> check)
+    {
+        int previousMode = Main.netMode;
+        var boss = new NPC();
+        boss.SetDefaults(ModContent.NPCType<Content.NPCs.Bosses.GardenWarden>());
+        var timing = boss.GetGlobalNPC<BossFightTiming>();
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            timing.Begin(boss, 10);
+            Main.netMode = NetmodeID.Server;
+            check(timing.Complete(boss, 20) == null, "native boss timing ignores client-only spawns");
+            int life = boss.lifeMax, damage = boss.damage;
+            timing.Begin(boss, uint.MaxValue - 29);
+            boss.playerInteraction[0] = boss.playerInteraction[2] = true;
+            boss.damage = 0;
+            var sample = timing.Complete(boss, 30);
+            check(sample is { Boss: "GardenWarden", ElapsedTicks: 60, CreditedParticipants: 2 }
+                && sample.Value.SpawnLife == life && sample.Value.SpawnContactDamage == damage,
+                "native timing retains spawn stats, counts credited slots and handles tick wraparound");
+            check(timing.Complete(boss, 31) == null, "native timing reports each defeat at most once");
+            timing.Begin(boss, 50);
+            timing.SetDefaults(boss);
+            check(timing.Complete(boss, 60) == null, "native timing discards an unfinished attempt when the NPC is reset");
+        }
+        finally
+        {
+            Main.netMode = previousMode;
+        }
     }
 }
