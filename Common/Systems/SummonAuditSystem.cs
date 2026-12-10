@@ -463,6 +463,41 @@ public partial class SummonAuditSystem : ModSystem
                     }
                     foreach (Projectile beam in decreeBeams) beam.active = false;
                 }
+                if (phase == 2)
+                {
+                    Vector2 savedInspector = inspectorNpc.Center, savedTarget = Main.player[0].Center;
+                    try
+                    {
+                        Main.player[0].Center = new Vector2(8f, 8f);
+                        inspectorNpc.Center = new Vector2(100f, 100f);
+                        for (int law = 0; law < 2; law++)
+                        {
+                            var existing = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            inspectorNpc.ai[2] = 120f;
+                            inspector.UpdateInspectorDecree(Main.player[0], phaseTwo: false, finalPhase: true);
+                            inspectorNpc.Center += new Vector2(16f, 0f);
+                            for (int frame = 1; frame < BrokenHeavenInspector.DecreeWarningTicks; frame++)
+                                inspector.UpdateInspectorDecree(Main.player[0], phaseTwo: false, finalPhase: true);
+                            var edgeBeams = Main.projectile.Where(shot => shot.active && !existing.Contains(shot)).ToArray();
+                            ownedProjectiles.AddRange(edgeBeams);
+                            Check(edgeBeams.Length == 1 && edgeBeams[0].type == decreeType
+                                && edgeBeams[0].Center == new Vector2(law == 0 ? 32f : 120f, 32f),
+                                "native inspector edge decree releases one advertised beam and no displaced verdict blade");
+                            Projectile centerBeam = edgeBeams[0];
+                            centerBeam.Update(centerBeam.whoAmI);
+                            Check(centerBeam.active && centerBeam.timeLeft == 29,
+                                "native inspector clamped beam anchor survives its first update");
+                            centerBeam.active = false;
+                            for (int frame = 0; frame < BrokenHeavenInspector.DecreeRecoveryTicks; frame++)
+                                inspector.UpdateInspectorDecree(Main.player[0], phaseTwo: false, finalPhase: true);
+                        }
+                    }
+                    finally
+                    {
+                        inspectorNpc.Center = savedInspector;
+                        Main.player[0].Center = savedTarget;
+                    }
+                }
                 var puppets = Main.npc.Where(npc => npc.active && !beforeInspectorNpcs.Contains(npc)).ToArray();
                 Check(puppets.Length == (phase == 0 ? 0 : 2), "registered puppet quota remains two across both decrees");
                 foreach (NPC puppet in puppets) {

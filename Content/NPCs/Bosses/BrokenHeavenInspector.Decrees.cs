@@ -8,6 +8,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -18,9 +19,14 @@ public partial class BrokenHeavenInspector
     private static readonly float[] LeaveDecreeColumns = { 0f };
     private bool decreeFrame, nextReturnDecree;
     private bool decreePuppets, decreeBlade;
+    private Vector2 decreeBladeOrigin;
     private int decreeTarget = -1, announcedDecree, puppetSummonsCreated;
     private Player decreePlayer;
+    private const float AnchorMargin = InspectorDecreeBeamProjectile.AnchorSize / 2f + 16f;
     private Vector2 DecreeColumnCenter(float offset) => new(NPC.ai[0] + offset, NPC.ai[3]);
+    private static bool FitsDecreeAnchor(Vector2 center) => center.X >= AnchorMargin
+        && center.X <= Main.maxTilesX * 16f - AnchorMargin
+        && center.Y >= AnchorMargin && center.Y <= Main.maxTilesY * 16f - AnchorMargin;
     private bool ValidDecreeState() => float.IsFinite(NPC.ai[1]) && MathF.Abs(NPC.ai[1]) <= DecreeWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && float.IsFinite(NPC.ai[2])
         && NPC.ai[2] >= -DecreeRecoveryTicks && NPC.ai[2] <= 300 && NPC.ai[2] == MathF.Truncate(NPC.ai[2])
@@ -65,27 +71,39 @@ public partial class BrokenHeavenInspector
         }
         decreeFrame = true; NPC.velocity = Vector2.Zero;
         if (NPC.ai[1] == 0 && Main.netMode != NetmodeID.MultiplayerClient) {
+            float right = Main.maxTilesX * 16f - AnchorMargin, bottom = Main.maxTilesY * 16f - AnchorMargin;
+            if (right < AnchorMargin || bottom < AnchorMargin) { CancelDecree(); return true; }
             decreeTarget = NPC.target; decreePlayer = target;
-            NPC.ai[0] = MathF.Floor(target.Center.X); NPC.ai[3] = MathF.Floor(target.Center.Y);
+            float x = MathF.Floor(target.Center.X);
+            NPC.ai[0] = nextReturnDecree ? x : Math.Clamp(x, AnchorMargin, right);
+            NPC.ai[3] = Math.Clamp(MathF.Floor(target.Center.Y), AnchorMargin, bottom);
             NPC.ai[1] = nextReturnDecree ? -DecreeWarningTicks : DecreeWarningTicks;
             decreePuppets = phaseTwo && puppetSummonsCreated < PuppetSummonQuota;
-            decreeBlade = finalPhase;
+            decreeBladeOrigin = NPC.Center;
+            decreeBlade = finalPhase && FitsDecreeAnchor(decreeBladeOrigin);
             NPC.netUpdate = true;
         }
         if (NPC.ai[1] == 0) return true; // Client waits for the authoritative signed countdown.
         bool returnToCenter = NPC.ai[1] < 0;
         AnnounceDecree(returnToCenter);
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
+        if (decreeBlade && NPC.Center != decreeBladeOrigin) {
+            decreeBlade = false;
+            NPC.netUpdate = true;
+        }
         NPC.ai[1] += returnToCenter ? 1 : -1;
         if (NPC.ai[1] != 0) {
             if (NPC.ai[1] % 15 == 0) NPC.netUpdate = true;
             return true;
         }
-        foreach (float offset in returnToCenter ? ReturnDecreeColumns : LeaveDecreeColumns)
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), DecreeColumnCenter(offset), Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorDecreeBeamProjectile>(),
+        foreach (float offset in returnToCenter ? ReturnDecreeColumns : LeaveDecreeColumns) {
+            Vector2 center = DecreeColumnCenter(offset);
+            if (!FitsDecreeAnchor(center)) continue;
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), center, Vector2.Zero,
+                ModContent.ProjectileType<InspectorDecreeBeamProjectile>(),
                 BossStatRules.HostileProjectileDamage(nameof(BrokenHeavenInspector), 3, 18), 1.2f, Main.myPlayer);
-        if (decreeBlade)
+        }
+        if (decreeBlade && FitsDecreeAnchor(NPC.Center))
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorVerdictBladeProjectile>(),
                 BossStatRules.HostileProjectileDamage(nameof(BrokenHeavenInspector), 3, 18), 1.2f, Main.myPlayer);
@@ -138,18 +156,23 @@ public partial class BrokenHeavenInspector
     {
         if (Main.dedServ || !ValidDecreeState() || NPC.ai[1] == 0) return true;
         var pixel = TextureAssets.MagicPixel.Value;
-        if (decreeBlade)
+        if (decreeBlade && FitsDecreeAnchor(NPC.Center)
+            && (Main.netMode == NetmodeID.MultiplayerClient || NPC.Center == decreeBladeOrigin))
             spriteBatch.Draw(pixel, NPC.Center - screenPos + new Vector2(-80, -24), null, Color.OrangeRed * 0.4f,
                 0, Vector2.Zero, new Vector2(160, 48), SpriteEffects.None, 0);
         if (decreePuppets)
             spriteBatch.Draw(pixel, NPC.Center - screenPos + new Vector2(-104, -108), null, Color.Cyan * 0.3f,
                 0, Vector2.Zero, new Vector2(208, 48), SpriteEffects.None, 0);
-        foreach (float offset in NPC.ai[1] < 0 ? ReturnDecreeColumns : LeaveDecreeColumns)
-            spriteBatch.Draw(pixel, DecreeColumnCenter(offset) - new Vector2(32f, 240f) - screenPos, null,
-                Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(64, 480), SpriteEffects.None, 0);
+        const float width = InspectorDecreeBeamProjectile.ColumnWidth, height = InspectorDecreeBeamProjectile.ColumnHeight;
+        foreach (float offset in NPC.ai[1] < 0 ? ReturnDecreeColumns : LeaveDecreeColumns) {
+            Vector2 center = DecreeColumnCenter(offset);
+            if (!FitsDecreeAnchor(center)) continue;
+            spriteBatch.Draw(pixel, center - new Vector2(width / 2f, height / 2f) - screenPos, null,
+                Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(width, height), SpriteEffects.None, 0);
+        }
         foreach (float side in new[] { -1f, 1f })
-            spriteBatch.Draw(pixel, new Vector2(NPC.ai[0] + side * 64, NPC.ai[3] - 240) - screenPos, null,
-                Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, 480), SpriteEffects.None, 0);
+            spriteBatch.Draw(pixel, new Vector2(NPC.ai[0] + side * 64, NPC.ai[3] - height / 2f) - screenPos, null,
+                Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, height), SpriteEffects.None, 0);
         spriteBatch.Draw(pixel, NPC.Center - screenPos + new Vector2(-50, -NPC.height / 2f - 12), null,
             Color.OrangeRed * 0.8f, 0, Vector2.Zero,
             new Vector2(100 * (DecreeWarningTicks - MathF.Abs(NPC.ai[1])) / DecreeWarningTicks, 5), SpriteEffects.None, 0);

@@ -43,7 +43,7 @@ namespace XianXia.Content.NPCs.Enemies{public class HeavenTabletSealNPC:Terraria
 
 namespace XianXia.Content.NPCs.Bosses{public partial class BrokenHeavenInspector:Terraria.ModLoader.ModNPC{}}
 namespace XianXia.Content.NPCs.Enemies{public class CelestialPuppet{}}
-namespace XianXia.Content.Projectiles{public class InspectorDecreeBeamProjectile{}}
+namespace XianXia.Content.Projectiles{public class InspectorDecreeBeamProjectile{public const int ColumnWidth=64,ColumnHeight=480,AnchorSize=32;}}
 namespace Terraria{public static class CombatText{public static int Calls;public static string LastText;public static void NewText(object box,Microsoft.Xna.Framework.Color color,string text){Calls++;LastText=text;}}}
 namespace Terraria.Localization{public static class Language{public static string GetTextValue(string key)=>key;}}
 

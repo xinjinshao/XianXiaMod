@@ -605,9 +605,39 @@ foreach(int capacity in new[]{0,1}){Setup();var inspector=new BrokenHeavenInspec
 foreach(bool objectChange in new[]{false,true}){Setup();Projectile.Shots.Clear();var inspector=new BrokenHeavenInspector{NPC=Main.npc[0]};inspector.NPC.ai[2]=240;inspector.UpdateInspectorDecree(Main.player[0],false,false);if(objectChange)Main.player[0]=new();else inspector.NPC.target=1;inspector.UpdateInspectorDecree(Main.player[inspector.NPC.target],false,false);Check(inspector.NPC.ai.All(v=>v==0)&&inspector.NPC.netUpdate&&Projectile.Shots.Count==0,"Inspector target replacement cancels old law and full interval restarts");}
 Setup();Projectile.Shots.Clear();var transitionedInspector=new BrokenHeavenInspector{NPC=Main.npc[0]};transitionedInspector.NPC.Center=new(1000,1000);transitionedInspector.NPC.ai[2]=240;transitionedInspector.UpdateInspectorDecree(Main.player[0],false,false);for(int frame=1;frame<60;frame++)transitionedInspector.UpdateInspectorDecree(Main.player[0],true,true);Check(NPC.Calls==0,"Inspector phase transition cannot spawn puppets without birth preview");
 foreach(float invalidClock in new[]{float.NaN,float.PositiveInfinity,-61f,61f,0.5f})foreach(int mode in new[]{0,1,2}){Setup();Main.netMode=mode;var inspector=new BrokenHeavenInspector{NPC=Main.npc[0]};inspector.NPC.ai[1]=invalidClock;int lawCooldown=0;Check(inspector.UpdateInspectorDecree(Main.player[0],false,false)&&!inspector.CanHitPlayer(Main.player[0],ref lawCooldown),"Inspector malformed law is harmless");Check(inspector.NPC.netUpdate==(mode!=1),"Inspector malformed clock resets only on authority");}
-Setup();Main.netMode=1;Main.dedServ=false;CombatText.Calls=0;var remoteInspector=new BrokenHeavenInspector{NPC=Main.npc[0]};remoteInspector.NPC.ai[1]=30;remoteInspector.NPC.ai[2]=240;for(int frame=0;frame<60;frame++)remoteInspector.UpdateInspectorDecree(Main.player[0],false,false);Check(remoteInspector.NPC.ai[1]==30&&CombatText.Calls==1&&CombatText.LastText.EndsWith("LeaveCenter"),"Inspector client does not advance warning and announces once");var lawPreview=new Microsoft.Xna.Framework.Graphics.SpriteBatch();remoteInspector.PreDraw(lawPreview,Vector2.Zero,default);Check(lawPreview.Calls==4,"Inspector leave decree renders center hazard, safe edges and progress");remoteInspector.NPC.ai[1]=-30;remoteInspector.UpdateInspectorDecree(Main.player[0],false,false);Check(CombatText.Calls==2&&CombatText.LastText.EndsWith("ReturnToCenter"),"Inspector alternate law announces different instruction");lawPreview=new();remoteInspector.PreDraw(lawPreview,Vector2.Zero,default);Check(lawPreview.Calls==5,"Inspector return decree renders twin hazards");Main.dedServ=true;
+Setup();Main.netMode=1;Main.dedServ=false;CombatText.Calls=0;var remoteInspector=new BrokenHeavenInspector{NPC=Main.npc[0]};remoteInspector.NPC.ai[0]=1000;remoteInspector.NPC.ai[3]=1000;remoteInspector.NPC.ai[1]=30;remoteInspector.NPC.ai[2]=240;for(int frame=0;frame<60;frame++)remoteInspector.UpdateInspectorDecree(Main.player[0],false,false);Check(remoteInspector.NPC.ai[1]==30&&CombatText.Calls==1&&CombatText.LastText.EndsWith("LeaveCenter"),"Inspector client does not advance warning and announces once");var lawPreview=new Microsoft.Xna.Framework.Graphics.SpriteBatch();remoteInspector.PreDraw(lawPreview,Vector2.Zero,default);Check(lawPreview.Calls==4,"Inspector leave decree renders center hazard, safe edges and progress");remoteInspector.NPC.ai[1]=-30;remoteInspector.UpdateInspectorDecree(Main.player[0],false,false);Check(CombatText.Calls==2&&CombatText.LastText.EndsWith("ReturnToCenter"),"Inspector alternate law announces different instruction");lawPreview=new();remoteInspector.PreDraw(lawPreview,Vector2.Zero,default);Check(lawPreview.Calls==5,"Inspector return decree renders twin hazards");Main.dedServ=true;
 using(var packet=new MemoryStream()){remoteInspector.SendExtraAI(new BinaryWriter(packet));bool rejected=false;try{remoteInspector.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[]{1})));}catch(EndOfStreamException){rejected=true;}using var after=new MemoryStream();remoteInspector.SendExtraAI(new BinaryWriter(after));Check(rejected&&packet.ToArray().SequenceEqual(after.ToArray()),"Inspector truncated quota/preview packet preserves both fields");}
 
+foreach (int sign in new[] { -1, 1 })
+{
+    Setup();
+    Main.dedServ = false;
+    var edgeInspector = new BrokenHeavenInspector { NPC = Main.npc[0] };
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Player actor = Main.player[0];
+    actor.Center = sign < 0 ? new Vector2(8f, 8f) : world - new Vector2(8f, 8f);
+    edgeInspector.NPC.Center = actor.Center + new Vector2(-sign * 64f, -sign * 64f);
+    foreach (bool returning in new[] { false, true })
+    {
+        Projectile.Positions.Clear();
+        edgeInspector.NPC.ai[2] = 120f;
+        edgeInspector.UpdateInspectorDecree(actor, false, true);
+        var preview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+        edgeInspector.PreDraw(preview, Vector2.Zero, default);
+        Vector2 expected = returning ? actor.Center + new Vector2(-sign * 112f, -sign * 24f)
+            : sign < 0 ? new Vector2(32f, 32f) : world - new Vector2(32f, 32f);
+        Check(preview.Draws.Where(draw => draw.Scale == new Vector2(64f, 480f))
+            .Select(draw => draw.Position + new Vector2(32f, 240f)).SequenceEqual(new[] { expected }),
+            "Inspector previews the playable center or inward flank at the world edge");
+        edgeInspector.NPC.Center += new Vector2(-sign * 16f, 0f);
+        for (int frame = 1; frame < BrokenHeavenInspector.DecreeWarningTicks; frame++)
+            edgeInspector.UpdateInspectorDecree(actor, false, true);
+        Check(Projectile.Positions.SequenceEqual(new[] { expected }),
+            "Inspector releases the previewed edge beam and cancels the displaced blade");
+        for (int frame = 0; frame < BrokenHeavenInspector.DecreeRecoveryTicks; frame++)
+            edgeInspector.UpdateInspectorDecree(actor, false, true);
+    }
+}
 foreach(bool finalAtStart in new[]{false,true}) {
  Setup();var bladeInspector=new BrokenHeavenInspector{NPC=Main.npc[0]};bladeInspector.NPC.Center=new(1000,1000);bladeInspector.NPC.ai[2]=240;
  Projectile.Shots.Clear();Projectile.Positions.Clear();bladeInspector.UpdateInspectorDecree(Main.player[0],true,finalAtStart);
