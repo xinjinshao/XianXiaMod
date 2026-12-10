@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Terraria;
@@ -30,6 +31,7 @@ public partial class SummonAuditSystem
 
             Main.rand=new Terraria.Utilities.UnifiedRandom(319);
             var mod=ModContent.GetInstance<global::XianXia.XianXia>();
+            AuditTownNameTransport(check, npcSlot);
             var sellers=new[]{("HerbSectApprentice","AlchemyCauldron"),("WanderingArtificer","ArtifactForge"),("TribulationObserver","TribulationGauge"),("ArchiveScrollSpirit","SectLedger"),("FallenHeavenMessenger","HeavenDaoFragment"),
                 ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual"),
                 ("HerbSectApprentice","FoundationPill"),("FallenHeavenMessenger","EndgameRouteFrame")};
@@ -266,6 +268,61 @@ public partial class SummonAuditSystem
             if (!wasDefeated) DownedBossSystem.DownedBosses.Remove(boss);
             else DownedBossSystem.DownedBosses.Add(boss);
             Main.myPlayer = local;
+        }
+    }
+
+    private static void AuditTownNameTransport(Action<bool, string> check, int slot)
+    {
+        const int NpcNameMessage = 56; // Vanilla NPC name packet has no public MessageID constant in this engine build.
+        var before = (Main.netMode, Main.myPlayer, Main.npc[slot], Netplay.Clients[0], Netplay.Connection,
+            NetMessage.buffer[0].broadcast, Language.ActiveCulture);
+        var output = new AuditOutputSocket(true);
+        var english = GameCulture.FromCultureName(GameCulture.CultureName.English);
+        var chinese = GameCulture.FromCultureName(GameCulture.CultureName.Chinese);
+        try
+        {
+            Netplay.Clients[0] = new RemoteClient { Id = 0, State = 10, IsActive = true, Socket = output };
+            NetMessage.buffer[0].broadcast = true;
+            foreach (int type in new[] { ModContent.NPCType<HerbSectApprentice>(), ModContent.NPCType<WanderingArtificer>(),
+                ModContent.NPCType<TribulationObserver>(), ModContent.NPCType<ArchiveScrollSpirit>(), ModContent.NPCType<FallenHeavenMessenger>() })
+            foreach (var (authorityCulture, receiverCulture) in new[] { (english, chinese), (chinese, english) })
+            {
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = Main.maxPlayers;
+                LanguageManager.Instance.SetLanguage(authorityCulture);
+                var authority = new NPC { whoAmI = slot };
+                authority.SetDefaults(type);
+                authority.active = true;
+                Main.npc[slot] = authority;
+                string chosen = authority.ModNPC.SetNPCNameList()[0];
+                authority.GivenName = chosen;
+                output.Sent.Clear();
+                NetMessage.SendData(NpcNameMessage, remoteClient: 0, number: slot);
+                byte[] packet = output.Sent.Single(bytes => bytes.Length > 2 && bytes[2] == NpcNameMessage);
+
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = 0;
+                Netplay.Connection = new RemoteServer { Socket = new AuditOutputSocket(true) };
+                LanguageManager.Instance.SetLanguage(receiverCulture);
+                var replica = new NPC { whoAmI = slot };
+                replica.SetDefaults(type);
+                replica.active = true;
+                Main.npc[slot] = replica;
+                check(!replica.ModNPC.SetNPCNameList().Contains(chosen),
+                    "native town name receiver has a candidate list in a different language");
+                byte[] payload = packet[2..];
+                using var reader = new BinaryReader(new MemoryStream(payload));
+                var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                buffer.GetData(0, payload.Length, out int kind);
+                check(kind == NpcNameMessage && replica.GivenOrTypeName == chosen,
+                    "native NPC name packet preserves the name chosen by the differently localized server");
+            }
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.npc[slot], Netplay.Clients[0], Netplay.Connection,
+                NetMessage.buffer[0].broadcast, _) = before;
+            LanguageManager.Instance.SetLanguage(before.ActiveCulture);
         }
     }
 
