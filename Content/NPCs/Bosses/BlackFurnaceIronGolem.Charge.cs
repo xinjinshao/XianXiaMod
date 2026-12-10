@@ -28,6 +28,7 @@ public partial class BlackFurnaceIronGolem
 
     private int chargeTarget = -1;
     private Player chargePlayer;
+    private Vector2 chargeWarningOrigin;
     internal void ClearFurnaceExposure()
     {
         armorExposed = false; exposureAnnounced = false;
@@ -52,7 +53,8 @@ public partial class BlackFurnaceIronGolem
             return true;
         }
         if (NPC.ai[1] < 0f && Main.netMode != NetmodeID.MultiplayerClient && chargeTarget >= 0
-            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer))) {
+            && (NPC.target != chargeTarget || !ReferenceEquals(target, chargePlayer)
+                || (NPC.ai[1] >= -ChargeWarningTicks - 1f && NPC.Center != chargeWarningOrigin))) {
             NPC.ai[0] = NPC.ai[1] = NPC.ai[2] = NPC.ai[3] = 0f;
             NPC.velocity = Vector2.Zero;
             chargeTarget = -1;
@@ -67,6 +69,7 @@ public partial class BlackFurnaceIronGolem
             if (++NPC.ai[1] < 180f) return false;
             chargeTarget = NPC.target;
             chargePlayer = target;
+            chargeWarningOrigin = NPC.Center;
             NPC.ai[1] = -1f;
             NPC.ai[3] = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;

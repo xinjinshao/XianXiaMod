@@ -20,6 +20,7 @@ public partial class GardenWarden
     public const int MaximumSession = 0x00ffffff; // Exactly representable in projectile float AI.
     private static int nextSession;
     private Player battleTargetPlayer;
+    private Vector2 dashWarningOrigin;
     public int HazardSession { get; private set; }
     public int BattleTarget { get; private set; } = -1;
     public bool HasLivingBattleTarget => HazardSession > 0 && NPC.active && NPC.life > 0
@@ -97,11 +98,13 @@ public partial class GardenWarden
                     Vector2 aim = target.Center + target.velocity * 8f - NPC.Center;
                     Vector2 locked = NPC.Center + aim.SafeNormalize(Vector2.UnitY) * DashLineLength;
                     NPC.velocity = Vector2.Zero;
+                    dashWarningOrigin = NPC.Center;
                     NPC.ai[2] = locked.X; NPC.ai[3] = locked.Y; Enter(DashWarning);
                 }
                 break;
             case DashWarning:
                 NPC.velocity = Vector2.Zero;
+                if (server && NPC.Center != dashWarningOrigin) { Enter(DashRecovery); break; }
                 if (server && NPC.ai[1] >= DashWarningTicks)
                 {
                     if (!TryGetDashDirection(out Vector2 direction)) { Enter(DashRecovery); break; }

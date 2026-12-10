@@ -21,6 +21,8 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
     private const int DashTicks = 42, FinalDashTicks = 54;
     private const float DashAcceleration = 0.11f, DashSpeedMultiplier = 1.5f;
     private Player dashTarget;
+    private Vector2 dashWarningOrigin;
+    private bool dashCancelledThisFrame;
     internal override bool IsWormHead => true;
     internal const float SegmentSpacing = 34f;
 
@@ -61,13 +63,14 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
     private bool HasValidDashState => NPC.ai[1] is >= -DashWarningTicks and <= FinalDashTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && (NPC.ai[1] == 0f || float.IsFinite(NPC.ai[3]));
 
-    internal override bool ContactEnabled => HasValidDashState && NPC.ai[1] >= 0f
+    internal override bool ContactEnabled => !dashCancelledThisFrame && HasValidDashState && NPC.ai[1] >= 0f
         && (NPC.ai[1] == 0f || Main.netMode == NetmodeID.MultiplayerClient
             || (dashTarget != null && Main.player is { } players && NPC.target >= 0 && NPC.target < players.Length
                 && ReferenceEquals(dashTarget, players[NPC.target])));
 
     public override void AI()
     {
+        dashCancelledThisFrame = false;
         if (!BossTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             NPC.velocity = new Vector2(0f, -2f);
@@ -89,8 +92,10 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         SpawnSplitMinions(phaseTwo);
 
         bool authority = Main.netMode != NetmodeID.MultiplayerClient;
-        if (!HasValidDashState || (authority && NPC.ai[1] != 0f && !ReferenceEquals(dashTarget, target)))
+        if (!HasValidDashState || (authority && NPC.ai[1] != 0f
+            && (!ReferenceEquals(dashTarget, target) || (NPC.ai[1] < 0f && NPC.Center != dashWarningOrigin))))
         {
+            dashCancelledThisFrame = true;
             NPC.velocity = Vector2.Zero;
             if (authority)
             {
@@ -106,6 +111,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
             NPC.ai[0] = 0f;
             NPC.ai[1] = -DashWarningTicks;
             dashTarget = target;
+            dashWarningOrigin = NPC.Center;
             NPC.ai[3] = toTarget.SafeNormalize(Vector2.UnitY).ToRotation();
             NPC.netUpdate = true;
             NPC.velocity = Vector2.Zero;

@@ -288,8 +288,18 @@ public partial class SummonAuditSystem
                     }
                     finally { Main.netMode = NetmodeID.Server; }
                     wyrm.AI();
-                    check(boss.ai[1] == 0f && boss.velocity == Vector2.Zero && boss.netUpdate,
+                    check(boss.ai[1] == 0f && boss.velocity == Vector2.Zero && boss.netUpdate && !wyrm.ContactEnabled,
                         "native wyrm authority clears malformed warning without launching");
+                    boss.ai[0] = 239f;
+                    wyrm.AI();
+                    boss.ai[1] = -1f;
+                    boss.Center += new Vector2(0f, -48f);
+                    boss.netUpdate = false;
+                    wyrm.AI();
+                    check(boss.ai[1] == 0f && boss.velocity == Vector2.Zero && boss.netUpdate && !wyrm.ContactEnabled,
+                        "native wyrm displaced at release suppresses contact along the entire chain");
+                    wyrm.AI();
+                    check(wyrm.ContactEnabled && boss.ai[0] == 1f, "native wyrm resumes ordinary pursuit on the next frame");
                 }
                 else if (boss.ModNPC is ThunderMarshJiao jiao)
                 {
@@ -313,6 +323,19 @@ public partial class SummonAuditSystem
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
                 foreach (Projectile shot in shots)
                     shot.active = false;
+                if (boss.ModNPC is BlackFurnaceIronGolem furnace)
+                {
+                    int cooldownSlot = 0;
+                    boss.ai[1] = 179f;
+                    furnace.UpdateFurnaceCharge(actor, finalPhase: true);
+                    boss.ai[1] = -BlackFurnaceIronGolem.ChargeWarningTicks - 1f;
+                    boss.Center += new Vector2(0f, -48f);
+                    boss.netUpdate = false;
+                    check(furnace.UpdateFurnaceCharge(actor, finalPhase: true) && boss.ai[1] == 0f
+                        && boss.velocity == Vector2.Zero && boss.netUpdate && !furnace.ArmorExposed
+                        && !furnace.CanHitPlayer(actor, ref cooldownSlot),
+                        "native furnace displaced at release cancels without contact or armor exposure");
+                }
                 if (boss.ModNPC is TribulationCloudAvatar cloud)
                 {
                     int cooldownSlot = 0;
@@ -358,13 +381,28 @@ public partial class SummonAuditSystem
             invalidVictim.dead = false;
             invalidVictim.Center = new Vector2(float.MaxValue, 0f);
             check(!gardenAI.CanHitPlayer(invalidVictim, ref gardenCooldown), "native garden chase rejects overflowing secondary victim");
-            garden.ai[0] = 3;
+            int gardenLife = garden.life;
+            garden.life = garden.lifeMax / 5;
+            garden.ai[0] = 2f;
+            garden.ai[1] = GardenWarden.RecoveryTicks - 1;
+            gardenAI.AI();
             garden.ai[1] = global::XianXia.Content.NPCs.Bosses.GardenWarden.DashWarningTicks - 1;
             garden.ai[2] = float.NaN;
             garden.ai[3] = garden.Center.Y;
             gardenAI.AI();
             check(garden.ai[0] == 5 && garden.velocity == Vector2.Zero && !gardenAI.CanHitPlayer(actor, ref gardenCooldown),
                 "native garden invalid warning enters harmless recovery without movement");
+            garden.ai[0] = 2f;
+            garden.ai[1] = GardenWarden.RecoveryTicks - 1;
+            gardenAI.AI();
+            garden.ai[1] = GardenWarden.DashWarningTicks - 1;
+            Vector2 gardenWarningCenter = garden.Center;
+            garden.Center += new Vector2(0f, -48f);
+            gardenAI.AI();
+            check(garden.ai[0] == 5f && garden.velocity == Vector2.Zero && !gardenAI.CanHitPlayer(actor, ref gardenCooldown),
+                "native garden displacement at release enters harmless recovery");
+            garden.Center = gardenWarningCenter;
+            garden.life = gardenLife;
             garden.ai[0] = 0;
             var existingShots = Main.projectile.Where(shot => shot.active).ToHashSet();
             int gardenContact = garden.damage;

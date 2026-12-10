@@ -30,6 +30,19 @@ var warden=Setup(600);warden.NPC.ai[1]=109;warden.AI();Tick(warden,110);Check(wa
 Check(!warden.CanHitPlayer(Main.player[0],ref slot),"Dash warning never deals contact damage");Main.player[0].Center=new Vector2(-500,0);Tick(warden,35);Check(warden.NPC.ai[0]==3,"Full thirty-six-tick warning is preserved");warden.AI();
 Check(warden.NPC.ai[0]==4&&Math.Abs(warden.NPC.velocity.Length()-14)<.001f&&warden.NPC.ai[2]==lockedAim.X&&warden.NPC.velocity.X>0,"Dash uses locked point, not the player's new position");
 Check(warden.CanHitPlayer(Main.player[0],ref slot),"Only released dash has contact damage");Tick(warden,24);Check(warden.NPC.ai[0]==5&&!warden.CanHitPlayer(Main.player[0],ref slot),"Dash ends after twenty-four ticks with harmless recovery");Tick(warden,50);Check(warden.NPC.ai[0]==0,"Recovery returns to chase");
+foreach (int warningAge in new[] { 0, GardenWarden.DashWarningTicks - 1 })
+{
+    warden = Setup(600);
+    warden.NPC.ai[0] = 2f;
+    warden.NPC.ai[1] = GardenWarden.RecoveryTicks - 1;
+    warden.AI();
+    warden.NPC.ai[1] = warningAge;
+    warden.NPC.Center += new Vector2(0f, 48f);
+    warden.NPC.netUpdate = false;
+    warden.AI();
+    Check(warden.NPC.ai[0] == 5f && warden.NPC.velocity == Vector2.Zero && warden.NPC.netUpdate
+        && !warden.CanHitPlayer(Main.player[0], ref slot), "Relocated Garden Warden recovers without releasing the displaced dash");
+}
 var stationaryWarning = Setup(600);
 stationaryWarning.NPC.ai[0] = 2;
 stationaryWarning.NPC.ai[1] = GardenWarden.RecoveryTicks - 1;
