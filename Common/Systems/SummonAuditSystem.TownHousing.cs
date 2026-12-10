@@ -234,6 +234,8 @@ public partial class SummonAuditSystem
                 AuditTownHousingReload(check, resident, rival.type, center, floor);
                 if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_TOWN_ARCHIVES") == "1")
                 {
+                    string previousName = resident.GivenName;
+                    resident.GivenName = resident.ModNPC.SetNPCNameList()[0];
                     rival.active = false;
                     try
                     {
@@ -242,6 +244,7 @@ public partial class SummonAuditSystem
                     finally
                     {
                         rival.active = true;
+                        resident.GivenName = previousName;
                     }
                 }
                 WorldGen.kickOut(residentSlot);
@@ -338,6 +341,10 @@ public partial class SummonAuditSystem
         int floor = TownHousingTop + TownHousingHeight - 1;
         NPC resident = Main.npc.SingleOrDefault(npc => npc.active && npc.ModNPC is CultivationTownNPC && npc.ModNPC.Name == name);
         check(resident != null && !resident.homeless, $"fresh server restores housed {name} from the world files");
+        string expectedName = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_RESIDENT_NAME");
+        if (!string.IsNullOrEmpty(expectedName))
+            check(resident.GivenOrTypeName == expectedName,
+                $"fresh server restores the saved given name {expectedName} for {name}");
         check(Math.Abs(resident.homeTileX - center) < TownHousingWidth / 2
             && resident.homeTileY > TownHousingTop && resident.homeTileY <= floor,
             $"fresh server restores the housing anchor inside the room for {name}");

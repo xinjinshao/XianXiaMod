@@ -354,6 +354,7 @@ def main():
     tide_state.add_argument("--expect-tide-settled", action="store_true")
     parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
     parser.add_argument("--expect-resident", choices=TOWN_RESIDENTS)
+    parser.add_argument("--expect-resident-name", help="For town-world, require this exact saved given name")
     parser.add_argument("--route-character", action="append", type=Path, default=[],
                         help="For route-world, load three equipped .plr/.tplr pairs, one per route")
     args = parser.parse_args()
@@ -384,6 +385,8 @@ def main():
         parser.error("--scope route-world requires --world and --expect-route")
     if (args.scope == "town-world") != bool(args.expect_resident) or (args.expect_resident and not args.world):
         parser.error("--scope town-world requires --world and --expect-resident")
+    if args.expect_resident_name is not None and (args.scope != "town-world" or not args.expect_resident_name.strip()):
+        parser.error("--expect-resident-name requires --scope town-world and a nonempty name")
     if args.route_character and (args.scope != "route-world" or len(args.route_character) != len(ENDGAME_ROUTES)):
         parser.error("--route-character requires --scope route-world and exactly three character files")
     if args.require_foundation_archives and args.scope != "full":
@@ -478,6 +481,7 @@ def main():
     environment["XIANXIA_AUDIT_ROUTE_ARCHIVES"] = "1" if args.save_route_archives else "0"
     environment["XIANXIA_AUDIT_TOWN_ARCHIVES"] = "1" if args.save_town_archives else "0"
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
+    environment["XIANXIA_AUDIT_EXPECT_RESIDENT_NAME"] = args.expect_resident_name or ""
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
     environment["XIANXIA_AUDIT_LAMP_ARCHIVE"] = "1" if args.save_lamp_archive else "0"
