@@ -205,6 +205,8 @@ public partial class SummonAuditSystem
     {
         int slot = Enumerable.Range(0, Main.maxProjectiles).First(i => !Main.projectile[i].active);
         Projectile savedProjectile = Main.projectile[slot];
+        int townSlot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        NPC savedNpc = Main.npc[townSlot];
         Player savedSpectator = Main.player[1];
         var spectator = new Player { whoAmI = 1, active = true, Center = hazard.Center };
         var previousPlayer = (caster.statDefense, caster.endurance, caster.statLife, caster.statLifeMax2,
@@ -234,10 +236,17 @@ public partial class SummonAuditSystem
             Prepare(caster);
             Main.myPlayer = hazard.owner = spectator.whoAmI;
             hazard.penetrate = -1;
-            var townNpc = new NPC { active = true, friendly = true, townNPC = true, Center = hazard.Center };
+            var townNpc = new NPC { whoAmI = townSlot };
+            townNpc.SetDefaults(NPCID.Guide);
+            townNpc.active = true;
+            townNpc.Center = hazard.Center;
+            Main.npc[townSlot] = townNpc;
+            int townHealth = townNpc.life;
             check(hazard.ModProjectile.CanHitNPC(townNpc) == false,
                 "native personal projectile explicitly excludes co-located town NPCs from collision damage");
             hazard.Damage();
+            check(townNpc.active && townNpc.life == townHealth,
+                "native personal projectile leaves the overlapping Guide at full health");
             check(spectator.statLife == 10000 && !spectator.HasBuff(debuff),
                 "native personal hazard does not harm or debuff the local spectator at the attack center");
             Main.projectile[slot] = new Projectile { whoAmI = slot };
@@ -246,8 +255,12 @@ public partial class SummonAuditSystem
             check(controlIndex == slot, "native spectator damage control occupies the tracked free projectile slot");
             Projectile control = Main.projectile[controlIndex];
             control.timeLeft = hazard.timeLeft;
+            control.penetrate = -1;
             check(control.ModProjectile.CanHitNPC(townNpc) == null, "native unbound projectile delegates NPC collision to the engine");
             control.Damage();
+            check(townNpc.active && townNpc.life < townHealth,
+                "native same-type unbound projectile can damage the Guide in the same space");
+            townNpc.active = false;
             check(spectator.statLife < 10000 && spectator.HasBuff(debuff),
                 "native same-type unbound damage control can hurt the local spectator");
             Main.myPlayer = hazard.owner = caster.whoAmI;
@@ -258,6 +271,7 @@ public partial class SummonAuditSystem
         finally
         {
             Main.projectile[slot] = savedProjectile;
+            Main.npc[townSlot] = savedNpc;
             Main.player[1] = savedSpectator;
             (caster.statDefense, caster.endurance, caster.statLife, caster.statLifeMax2,
                 caster.Center, caster.velocity, caster.immune, caster.immuneTime) = previousPlayer;
