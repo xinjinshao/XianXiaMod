@@ -718,13 +718,40 @@ restoredRing.NPC.ai[1] = 1;
 restoredRing.UpdateCoreModule(Main.player[0], false, false);
 Check(Projectile.Shots.Count == 9 && restoredRing.NPC.ai[2] == -OldHeavenDaoCore.ModuleRecoveryTicks,
     "Core synchronized warning snapshot without an authority target binding still completes in the audit");
-Setup();var coreWire=new OldHeavenDaoCore{NPC=Main.npc[0]};coreWire.NPC.ai[2]=210;coreWire.UpdateCoreModule(Main.player[0],false,false);
+Setup();var coreWire=new OldHeavenDaoCore{NPC=Main.npc[0]};Main.player[0].Center=new(500,500);coreWire.NPC.ai[2]=210;coreWire.UpdateCoreModule(Main.player[0],false,false);
 using(var fullCore=new MemoryStream()) {coreWire.SendExtraAI(new BinaryWriter(fullCore));for(int coreLength=0;coreLength<25;coreLength++){try{coreWire.ReceiveExtraAI(new BinaryReader(new MemoryStream(fullCore.ToArray()[..coreLength])));throw new Exception("truncated core packet accepted");}catch(EndOfStreamException){}using var afterCore=new MemoryStream();coreWire.SendExtraAI(new BinaryWriter(afterCore));Check(fullCore.ToArray().SequenceEqual(afterCore.ToArray()),"Core complete metadata read atomic");}}
 Main.netMode=1;Projectile.Shots.Clear();float coreClientClock=coreWire.NPC.ai[1];for(int coreFrame=0;coreFrame<100;coreFrame++)coreWire.UpdateCoreModule(Main.player[0],false,false);Check(coreWire.NPC.ai[1]==coreClientClock&&Projectile.Shots.Count==0,"Core client waits without advancing or casting");
 Main.dedServ=false;var coreDraw=new Microsoft.Xna.Framework.Graphics.SpriteBatch();coreWire.PreDraw(coreDraw,Vector2.Zero,default);Check(coreDraw.Calls==5,"Core columns preview hazards safe corridor and bar");Main.dedServ=true;
 foreach(float badCoreClock in new[]{float.NaN,float.PositiveInfinity,-1f,61f,0.5f})foreach(int badCoreMode in new[]{0,1,2}) {Setup();Main.netMode=badCoreMode;var core=new OldHeavenDaoCore{NPC=Main.npc[0]};core.NPC.ai[1]=badCoreClock;int coreCooldown=0;Check(core.UpdateCoreModule(Main.player[0],false,false)&&!core.CanHitPlayer(Main.player[0],ref coreCooldown),"Core corrupt module clock harmless");Check(core.NPC.netUpdate==(badCoreMode!=1),"Core corrupt clock repairs only authority");}
 
-Setup();var phaseLockedCore=new OldHeavenDaoCore{NPC=Main.npc[0]};phaseLockedCore.NPC.ai[2]=210;Projectile.Shots.Clear();phaseLockedCore.UpdateCoreModule(Main.player[0],false,false);for(int coreFrame=1;coreFrame<60;coreFrame++)phaseLockedCore.UpdateCoreModule(Main.player[0],true,true);Check(Projectile.Shots.Count==2,"Core phase transition retains warned column density");
+Setup();var phaseLockedCore=new OldHeavenDaoCore{NPC=Main.npc[0]};Main.player[0].Center=new(500,500);phaseLockedCore.NPC.ai[2]=210;Projectile.Shots.Clear();phaseLockedCore.UpdateCoreModule(Main.player[0],false,false);for(int coreFrame=1;coreFrame<60;coreFrame++)phaseLockedCore.UpdateCoreModule(Main.player[0],true,true);Check(Projectile.Shots.Count==2,"Core phase transition retains warned column density");
+foreach (int sign in new[] { -1, 1 })
+foreach (byte module in new byte[] { 0, 1, 2 })
+{
+    Setup();
+    Main.dedServ = false;
+    XianXia.Common.Systems.DownedBossSystem.ChosenRoute = (XianXia.Common.Systems.DownedBossSystem.EndgameRoute)2;
+    Projectile.Positions.Clear();
+    var edgeCore = new OldHeavenDaoCore { NPC = Main.npc[0] };
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Player actor = Main.player[0];
+    actor.Center = sign < 0 ? new Vector2(8f, 8f) : world - new Vector2(8f, 8f);
+    edgeCore.NPC.Center = actor.Center + new Vector2(-sign * 64f, -sign * 64f);
+    edgeCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[] { 0, module, 1, 0, 0 }))));
+    edgeCore.NPC.ai[2] = 90f;
+    edgeCore.UpdateCoreModule(actor, true, true);
+    var preview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+    edgeCore.PreDraw(preview, Vector2.Zero, default);
+    Vector2 size = module == 0 ? new(32f, 480f) : module == 1 ? new(480f, 32f) : new(96f, 96f);
+    var centers = preview.Draws.Where(draw => draw.Scale == size).Select(draw => draw.Position + size * 0.5f).ToArray();
+    Vector2[] expected = module == 0
+        ? new[] { 112f, 176f, 240f }.Select(offset => actor.Center - new Vector2(sign * offset, sign * 24f)).ToArray()
+        : new[] { actor.Center - (module == 1 ? new Vector2(sign * 24f, sign * 96f) : new Vector2(sign * 56f, sign * 56f)) };
+    Check(centers.SequenceEqual(expected), "Core edge preview keeps inward attacks at their advertised positions");
+    for (int tick = 1; tick < OldHeavenDaoCore.ModuleWarningTicks; tick++)
+        edgeCore.UpdateCoreModule(actor, true, true);
+    Check(Projectile.Positions.SequenceEqual(centers), "Core edge release matches the module preview");
+}
 Setup();Main.netMode=1;var invalidRemoteCore=new OldHeavenDaoCore{NPC=Main.npc[0]};invalidRemoteCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[]{255,255,0,255,255}))));int invalidCoreCooldown=0;Check(invalidRemoteCore.UpdateCoreModule(Main.player[0],false,false)&&!invalidRemoteCore.CanHitPlayer(Main.player[0],ref invalidCoreCooldown),"Core malformed metadata stays harmless on client");
 invalidRemoteCore.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[]{0,0,1,0,0}))));Check(!invalidRemoteCore.UpdateCoreModule(Main.player[0],false,false),"Core valid later packet restores idle client");
 Main.netMode=0;Collision.Blocked=true;Check(!invalidRemoteCore.CanHitPlayer(Main.player[0],ref invalidCoreCooldown),"Core idle contact respects walls");Collision.Blocked=false;

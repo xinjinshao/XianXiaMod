@@ -52,7 +52,7 @@ namespace XianXia.Content.Projectiles{public class InspectorVerdictBladeProjecti
 namespace XianXia.Content.NPCs.Bosses{public partial class OldHeavenDaoCore:Terraria.ModLoader.ModNPC{}}
 
 namespace XianXia.Common.Systems{public static class DownedBossSystem{public enum EndgameRoute{None,RebuildHeaven,SeverHeaven,AcceptStarAbyss}public static EndgameRoute ChosenRoute;}}
-namespace XianXia.Content.Projectiles{public class CoreSeveranceBladeProjectile{}}
+namespace XianXia.Content.Projectiles{public class CoreSeveranceBladeProjectile{public const int BladeWidth=480,BladeHeight=32,AnchorSize=32;}}
 
 namespace XianXia.Content.NPCs.Enemies{public class CoreArchiveLockNPC:Terraria.ModLoader.ModNPC{public short BoundSlot;public long BoundSession;public byte Index;public bool MatchesParent(XianXia.Content.NPCs.Bosses.OldHeavenDaoCore parent,int expected)=>Index==expected&&BoundSlot==parent.NPC.whoAmI&&BoundSession==parent.ArchiveSession;}}
 

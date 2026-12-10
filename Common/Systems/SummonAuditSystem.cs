@@ -590,6 +590,45 @@ public partial class SummonAuditSystem : ModSystem
                     foreach (Projectile coreProjectile in coreProjectiles) { coreProjectile.ModProjectile.AI(); Check(coreProjectile.ModProjectile.CanDamage() == false, "registered core source loss cancels module projectiles"); coreProjectile.active = false; }
                     coreNpc.active = true;
                 }
+                if (corePhase == 2)
+                {
+                    Vector2 savedCore = coreNpc.Center, savedTarget = Main.player[0].Center;
+                    try
+                    {
+                        coreNpc.Center = new Vector2(100f, 100f);
+                        Main.player[0].Center = new Vector2(8f, 8f);
+                        for (byte module = 0; module < 3; module++)
+                        {
+                            core.ReceiveExtraAI(new BinaryReader(new MemoryStream(CorePayload(new byte[] { 0, module, 1, 0, 1 }))));
+                            coreNpc.ai[1] = 0f;
+                            coreNpc.ai[2] = 90f;
+                            var prior = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            for (int frame = 0; frame < OldHeavenDaoCore.ModuleWarningTicks; frame++)
+                                core.UpdateCoreModule(Main.player[0], phaseTwo: true, finalPhase: true);
+                            var edgeHazards = Main.projectile.Where(shot => shot.active && !prior.Contains(shot)).ToArray();
+                            ownedProjectiles.AddRange(edgeHazards);
+                            Vector2[] expected = module == 0
+                                ? new[] { new Vector2(120f, 32f), new Vector2(184f, 32f), new Vector2(248f, 32f) }
+                                : new[] { module == 1 ? new Vector2(32f, 104f) : new Vector2(64f, 64f) };
+                            Check(edgeHazards.Select(hazard => hazard.Center).OrderBy(center => center.X).SequenceEqual(expected),
+                                "native core edge module releases only the in-world positions");
+                            foreach (Projectile hazard in edgeHazards)
+                            {
+                                int previousLifetime = hazard.timeLeft;
+                                hazard.Update(hazard.whoAmI);
+                                Check(hazard.active && hazard.timeLeft == previousLifetime - 1
+                                    && hazard.ModProjectile.CanDamage() == (module != 2),
+                                    "native core edge hazard survives its first update with the correct damage phase");
+                                hazard.active = false;
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        coreNpc.Center = savedCore;
+                        Main.player[0].Center = savedTarget;
+                    }
+                }
                 coreNpc.active = false;
             }
             for (byte testedCoreRoute = 1; testedCoreRoute <= 3; testedCoreRoute++) for (byte testedCoreDensity = 2; testedCoreDensity <= 3; testedCoreDensity++) {

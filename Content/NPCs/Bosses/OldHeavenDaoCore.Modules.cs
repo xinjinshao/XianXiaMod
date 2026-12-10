@@ -8,6 +8,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Localization;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -20,6 +21,7 @@ public partial class OldHeavenDaoCore
     private Vector2 ringWarningOrigin;
     private bool moduleFrame, invalidModulePacket;
     private bool IsRingModule => currentModule == 1 && moduleRoute != 2;
+    private bool IsSeveranceModule => currentModule == 1 && moduleRoute == 2;
     private bool ValidModuleState() => !invalidModulePacket && currentModule <= 2 && nextModule <= 2
         && moduleDensity >= 1 && moduleDensity <= 3 && moduleRoute <= 3 && routeCycle <= 2 && float.IsFinite(NPC.ai[1])
         && NPC.ai[1] >= 0 && NPC.ai[1] <= ModuleWarningTicks && NPC.ai[1] == MathF.Truncate(NPC.ai[1])
@@ -65,11 +67,7 @@ public partial class OldHeavenDaoCore
             moduleRoute = phaseTwo && currentModule == 1 ? CaptureModuleRoute() : (byte)0;
             moduleTarget = NPC.target; modulePlayer = target;
             if (IsRingModule) ringWarningOrigin = NPC.Center;
-            NPC.ai[0] = target.Center.X; NPC.ai[3] = target.Center.Y;
-            if (currentModule == 0 || (currentModule == 1 && moduleRoute == 2)) {
-                NPC.ai[0] = MathF.Floor(NPC.ai[0]);
-                NPC.ai[3] = MathF.Floor(NPC.ai[3]);
-            }
+            if (!TryLockModulePoint(target.Center)) { CancelModule(); return true; }
             NPC.ai[1] = ModuleWarningTicks; NPC.netUpdate = true;
         }
         if (NPC.ai[1] != 0 && currentModule == 1 && moduleRoute != 0 && announcedRoute != moduleRoute) {
@@ -98,6 +96,28 @@ public partial class OldHeavenDaoCore
     private bool InRingGap(float angle) => Math.Min(angle, MathHelper.TwoPi - angle) <= RingGapHalfAngle + 0.0001f
         || (moduleRoute == 3 && MathF.Abs(angle - MathHelper.TwoPi / 2) <= RingGapHalfAngle + 0.0001f);
     private Vector2 LockedModulePoint => new(NPC.ai[0], NPC.ai[3]);
+    private static bool FitsBeamAnchor(Vector2 center, int anchorSize)
+    {
+        float margin = anchorSize / 2f + 16f;
+        return center.X >= margin && center.X <= Main.maxTilesX * 16f - margin
+            && center.Y >= margin && center.Y <= Main.maxTilesY * 16f - margin;
+    }
+    private bool TryLockModulePoint(Vector2 point)
+    {
+        if (currentModule == 0 || IsSeveranceModule) {
+            float margin = (IsSeveranceModule ? CoreSeveranceBladeProjectile.AnchorSize : TabletJudgmentBeamProjectile.AnchorSize) / 2f + 16f;
+            float right = Main.maxTilesX * 16f - margin, bottom = Main.maxTilesY * 16f - margin;
+            if (right < margin || bottom < margin) return false;
+            float x = MathF.Floor(point.X), y = MathF.Floor(point.Y);
+            // Only adjust along the length of the hazard. Do not narrow the central safe lane.
+            point = IsSeveranceModule ? new(Math.Clamp(x, margin, right), y) : new(x, Math.Clamp(y, margin, bottom));
+        } else if (currentModule == 2 && !BossArrayFieldProjectile.TryFitCenter(point, out point)) {
+            return false;
+        }
+        NPC.ai[0] = point.X; NPC.ai[3] = point.Y;
+        return true;
+    }
+    private bool HasFittedModuleField => BossArrayFieldProjectile.TryFitCenter(LockedModulePoint, out Vector2 center) && center == LockedModulePoint;
     private Vector2 ModuleColumnCenter(int row, float side) => LockedModulePoint + new Vector2(side * (112 + row * 64), 0);
     private Vector2 SeveranceBladeCenter(float side) => LockedModulePoint + new Vector2(0, side * 96);
     private float RingDirection => (LockedModulePoint - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
@@ -105,13 +125,19 @@ public partial class OldHeavenDaoCore
     {
         int damage = BossStatRules.HostileProjectileDamage(nameof(OldHeavenDaoCore), 3, 18);
         if (currentModule == 0) {
-            for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f })
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), ModuleColumnCenter(row, side), Vector2.Zero,
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(), damage, 1.2f, Main.myPlayer);
-        } else if (currentModule == 1 && moduleRoute == 2) {
-            foreach (float side in new[] { -1f, 1f })
-                Projectile.NewProjectile(NPC.GetSource_FromAI(), SeveranceBladeCenter(side), Vector2.Zero,
-                    ModContent.ProjectileType<global::XianXia.Content.Projectiles.CoreSeveranceBladeProjectile>(), damage, 1.4f, Main.myPlayer);
+            for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f }) {
+                Vector2 center = ModuleColumnCenter(row, side);
+                if (FitsBeamAnchor(center, TabletJudgmentBeamProjectile.AnchorSize))
+                    Projectile.NewProjectile(NPC.GetSource_FromAI(), center, Vector2.Zero,
+                        ModContent.ProjectileType<TabletJudgmentBeamProjectile>(), damage, 1.2f, Main.myPlayer);
+            }
+        } else if (IsSeveranceModule) {
+            foreach (float side in new[] { -1f, 1f }) {
+                Vector2 center = SeveranceBladeCenter(side);
+                if (FitsBeamAnchor(center, CoreSeveranceBladeProjectile.AnchorSize))
+                    Projectile.NewProjectile(NPC.GetSource_FromAI(), center, Vector2.Zero,
+                        ModContent.ProjectileType<CoreSeveranceBladeProjectile>(), damage, 1.4f, Main.myPlayer);
+            }
         } else if (currentModule == 1) {
             int spokes = 8 + moduleDensity * 4;
             // The captured route chooses wider refuge or two opposing gaps.
@@ -122,9 +148,9 @@ public partial class OldHeavenDaoCore
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
                     ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(), damage, 1.4f, Main.myPlayer);
             }
-        } else {
+        } else if (HasFittedModuleField) {
             Projectile.NewProjectile(NPC.GetSource_FromAI(), LockedModulePoint, Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>(), damage, 1.2f, Main.myPlayer);
+                ModContent.ProjectileType<BossArrayFieldProjectile>(), damage, 1.2f, Main.myPlayer);
         }
     }
     public override void SendExtraAI(BinaryWriter writer) { writer.Write(currentModule); writer.Write(nextModule); writer.Write(moduleDensity); writer.Write(moduleRoute); writer.Write(routeCycle); WriteArchiveState(writer); }
@@ -139,16 +165,24 @@ public partial class OldHeavenDaoCore
         if (Main.dedServ || !ValidModuleState() || NPC.ai[1] == 0) return true;
         var pixel = TextureAssets.MagicPixel.Value;
         if (currentModule == 0) {
-            for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f })
-                spriteBatch.Draw(pixel, ModuleColumnCenter(row, side) - new Vector2(16f, 240f) - screenPos, null,
-                    Color.Cyan * 0.3f, 0, Vector2.Zero, new Vector2(32, 480), SpriteEffects.None, 0);
+            Vector2 size = new(TabletJudgmentBeamProjectile.ColumnWidth, TabletJudgmentBeamProjectile.ColumnHeight);
+            for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f }) {
+                Vector2 center = ModuleColumnCenter(row, side);
+                if (FitsBeamAnchor(center, TabletJudgmentBeamProjectile.AnchorSize))
+                    spriteBatch.Draw(pixel, center - size * 0.5f - screenPos, null,
+                        Color.Cyan * 0.3f, 0, Vector2.Zero, size, SpriteEffects.None, 0);
+            }
             foreach (float side in new[] { -1f, 1f })
                 spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(side * 80, -240), null,
                     Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, 480), SpriteEffects.None, 0);
-        } else if (currentModule == 1 && moduleRoute == 2) {
-            foreach (float side in new[] { -1f, 1f })
-                spriteBatch.Draw(pixel, SeveranceBladeCenter(side) - new Vector2(240f, 16f) - screenPos, null,
-                    Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(480, 32), SpriteEffects.None, 0);
+        } else if (IsSeveranceModule) {
+            Vector2 size = new(CoreSeveranceBladeProjectile.BladeWidth, CoreSeveranceBladeProjectile.BladeHeight);
+            foreach (float side in new[] { -1f, 1f }) {
+                Vector2 center = SeveranceBladeCenter(side);
+                if (FitsBeamAnchor(center, CoreSeveranceBladeProjectile.AnchorSize))
+                    spriteBatch.Draw(pixel, center - size * 0.5f - screenPos, null,
+                        Color.OrangeRed * 0.3f, 0, Vector2.Zero, size, SpriteEffects.None, 0);
+            }
             foreach (float side in new[] { -1f, 1f })
                 spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(-240, side * 64), null,
                     Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(480, 2), SpriteEffects.None, 0);
@@ -159,9 +193,10 @@ public partial class OldHeavenDaoCore
             if (moduleRoute == 3) foreach (float side in new[] { -1f, 1f })
                 spriteBatch.Draw(pixel, NPC.Center - screenPos, null, Color.LightGreen * 0.8f,
                     RingDirection + MathHelper.TwoPi / 2 + side * RingGapHalfAngle, Vector2.Zero, new Vector2(240, 3), SpriteEffects.None, 0);
-        } else {
-            spriteBatch.Draw(pixel, LockedModulePoint - screenPos + new Vector2(-48, -48), null,
-                Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(96, 96), SpriteEffects.None, 0);
+        } else if (HasFittedModuleField) {
+            const float fieldSize = BossArrayFieldProjectile.FieldSize;
+            spriteBatch.Draw(pixel, LockedModulePoint - screenPos - new Vector2(fieldSize / 2f, fieldSize / 2f), null,
+                Color.OrangeRed * 0.3f, 0, Vector2.Zero, new Vector2(fieldSize, fieldSize), SpriteEffects.None, 0);
         }
         spriteBatch.Draw(pixel, NPC.Center - screenPos + new Vector2(-50, -NPC.height / 2f - 12), null,
             Color.Cyan * 0.8f, 0, Vector2.Zero, new Vector2(100 * (ModuleWarningTicks - NPC.ai[1]) / ModuleWarningTicks, 5), SpriteEffects.None, 0);

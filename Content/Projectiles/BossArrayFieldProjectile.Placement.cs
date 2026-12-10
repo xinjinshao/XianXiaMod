@@ -6,7 +6,7 @@ namespace XianXia.Content.Projectiles;
 
 public partial class BossArrayFieldProjectile
 {
-    private const int FieldSize = 96;
+    internal const int FieldSize = 96;
 
     internal static bool TryFitCenter(Vector2 desired, out Vector2 center)
     {
