@@ -720,7 +720,13 @@ public partial class SummonAuditSystem
             .FirstOrDefault(group => group.ValidItems.Contains(rodWood.type));
         string PoleMaterials(int count) => ledger.GetLocalization("Guidance.TalismanFishingPoleMaterials").Format(
             rodWoodGroup?.GetText() ?? Lang.GetItemNameValue(rodWood.type), count, rodWood.stack);
-        string poleGuidance = pole + "\n" + PoleMaterials(0);
+        var handRecipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled
+            && candidate.createItem.type == ItemID.WorkBench && candidate.HasIngredient(ItemID.Wood) && candidate.requiredTile.Count == 0);
+        Item wood = handRecipe.requiredItem.Single();
+        string woodName = handRecipe.ProcessGroupsForText(wood.type, out string woodGroup) ? woodGroup : Lang.GetItemNameValue(wood.type);
+        string craftBench = ledger.GetLocalization("Guidance.TalismanCraftWorkbench").Format(
+            Lang.GetItemNameValue(ItemID.WorkBench), $"{woodName} ×{wood.stack}");
+        string poleGuidance = pole + "\n" + PoleMaterials(0) + "\n" + craftBench;
         string bait = ledger.GetLocalization("Guidance.TalismanFishingBait").Format(
             Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), Lang.GetNPCNameValue(NPCID.Worm), 25);
         check(empty.Contains(poleGuidance) && empty.Contains(bait) && !poleGuidance.Contains("Mods.XianXia.") && !bait.Contains("Mods.XianXia."),
@@ -741,6 +747,16 @@ public partial class SummonAuditSystem
         beginner.adjTile[TileID.WorkBenches] = false;
         check(SectLedger.GetPreparation(beginner).Contains(PoleMaterials(rodWood.stack)),
             "native exact wood away from a workbench retains the station instruction");
+        var fishingBench = new Item(ItemID.WorkBench);
+        beginner.inventory[6] = fishingBench;
+        string placeFishingBench = ledger.GetLocalization("Guidance.FishingPolePlaceWorkbench").Format(
+            Lang.GetItemNameValue(ItemID.WorkBench), Lang.GetItemNameValue(ItemID.WoodFishingPole));
+        string placeAndFish = SectLedger.GetPreparation(beginner);
+        check(placeAndFish.Contains(placeFishingBench + "\n" + PoleMaterials(rodWood.stack))
+            && !placeAndFish.Contains(craftBench) && !placeFishingBench.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+            && beginner.inventory[6] == fishingBench && fishingBench.stack == 1,
+            "native fishing preparation tells a player to place the carried workbench and preserves rod material progress");
+        beginner.inventory[6].TurnToAir();
         beginner.inventory[4].TurnToAir();
         beginner.inventory[5].TurnToAir();
         beginner.inventory[58] = new Item(ItemID.WoodFishingPole);
@@ -784,11 +800,6 @@ public partial class SummonAuditSystem
         string workbench = Lang.GetItemNameValue(ItemID.WorkBench), talismanName = Lang.GetItemNameValue(talisman);
         string needsWorkbench = ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(workbench, talismanName);
         string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(workbench, talismanName);
-        var handRecipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled
-            && candidate.createItem.type == ItemID.WorkBench && candidate.HasIngredient(ItemID.Wood) && candidate.requiredTile.Count == 0);
-        Item wood = handRecipe.requiredItem.Single();
-        string woodName = handRecipe.ProcessGroupsForText(wood.type, out string woodGroup) ? woodGroup : Lang.GetItemNameValue(wood.type);
-        string craftBench = ledger.GetLocalization("Guidance.TalismanCraftWorkbench").Format(workbench, $"{woodName} ×{wood.stack}");
         check(ready.Contains(craftBench) && !craftBench.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
             "native beginner ledger lists the registered hand-crafted workbench materials in both languages");
         check(ready.Contains(Materials(3, 2)) && ready.Contains(needsWorkbench) && !ready.Contains(readyAtWorkbench)
