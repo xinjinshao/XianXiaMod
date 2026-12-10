@@ -1,0 +1,235 @@
+{
+  "Engine": "tModLoader v2026.10.3.1",
+  "CodeCommit": "bed6457c8b491cddf0f9871d9deebf4a2ebcaad8",
+  "DisabledRun": "summons-1baaa00914c54766b0c5dd7d042c6fb3",
+  "LegacyRun": "summons-46572fd85cb548fc9b30baf4f2bf3ba6",
+  "LegacyFixture": "Standalone1206.wld",
+  "DisabledRunPassed": true,
+  "DisabledRunChecks": 140632,
+  "LegacyRunPassed": true,
+  "LegacyRunChecks": 140558,
+  "LegacyWorldDifficulty": 0,
+  "StarterChecks": [
+    "native starter habitat recipe spends the stone and star and yields one full activation batch",
+    "native starter fishing habitat stays inactive one crafted block below its threshold"
+  ],
+  "generated": {
+    "Width": 8400,
+    "Height": 2400,
+    "Surface": 649,
+    "Objects": [
+      {
+        "Name": "SwordTabletTile",
+        "Height": 3,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "SingingThunderStoneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "RiftMembraneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "BrokenHeavenTabletTile",
+        "Height": 4,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "ArchiveLightPillarTile",
+        "Height": 6,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      }
+    ],
+    "ShallowSpiritChambers": [],
+    "MoonboneTerraces": [],
+    "StarAbyssBridges": [],
+    "FallenHeavenCourts": [],
+    "ThunderCloudShrines": [],
+    "FurnaceWorkshops": [],
+    "FurnaceWorkshopPaths": [],
+    "SectRuinHalls": [],
+    "SectRuinPaths": [],
+    "GreenwoodGardens": [],
+    "ChestsWithSpiritStones": 0,
+    "ChestSpiritStoneTotal": 0,
+    "GoldChestSupplies": [],
+    "ModTiles": 0,
+    "ModWalls": 0,
+    "WorldDifficulty": 2,
+    "WorldSeed": "20261007",
+    "DrunkWorld": false,
+    "GoodWorld": false,
+    "NotTheBeesWorld": false,
+    "RemixWorld": false,
+    "DontStarveWorld": false,
+    "NoTrapsWorld": false,
+    "TenthAnniversaryWorld": false,
+    "ZenithWorld": false,
+    "WorldGenerationEnabled": false
+  },
+  "reloaded": {
+    "Width": 8400,
+    "Height": 2400,
+    "Surface": 649,
+    "Objects": [
+      {
+        "Name": "SwordTabletTile",
+        "Height": 3,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "SingingThunderStoneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "RiftMembraneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "BrokenHeavenTabletTile",
+        "Height": 4,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "ArchiveLightPillarTile",
+        "Height": 6,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      }
+    ],
+    "ShallowSpiritChambers": [],
+    "MoonboneTerraces": [],
+    "StarAbyssBridges": [],
+    "FallenHeavenCourts": [],
+    "ThunderCloudShrines": [],
+    "FurnaceWorkshops": [],
+    "FurnaceWorkshopPaths": [],
+    "SectRuinHalls": [],
+    "SectRuinPaths": [],
+    "GreenwoodGardens": [],
+    "ChestsWithSpiritStones": 0,
+    "ChestSpiritStoneTotal": 0,
+    "GoldChestSupplies": [],
+    "ModTiles": 0,
+    "ModWalls": 0,
+    "WorldDifficulty": 2,
+    "WorldSeed": "20261007",
+    "DrunkWorld": false,
+    "GoodWorld": false,
+    "NotTheBeesWorld": false,
+    "RemixWorld": false,
+    "DontStarveWorld": false,
+    "NoTrapsWorld": false,
+    "TenthAnniversaryWorld": false,
+    "ZenithWorld": false,
+    "WorldGenerationEnabled": false
+  },
+  "reenabled": {
+    "Width": 8400,
+    "Height": 2400,
+    "Surface": 649,
+    "Objects": [
+      {
+        "Name": "SwordTabletTile",
+        "Height": 3,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "SingingThunderStoneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "RiftMembraneTile",
+        "Height": 2,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "BrokenHeavenTabletTile",
+        "Height": 4,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      },
+      {
+        "Name": "ArchiveLightPillarTile",
+        "Height": 6,
+        "Cells": 0,
+        "Origins": 0,
+        "Complete": 0,
+        "Supported": 0
+      }
+    ],
+    "ShallowSpiritChambers": [],
+    "MoonboneTerraces": [],
+    "StarAbyssBridges": [],
+    "FallenHeavenCourts": [],
+    "ThunderCloudShrines": [],
+    "FurnaceWorkshops": [],
+    "FurnaceWorkshopPaths": [],
+    "SectRuinHalls": [],
+    "SectRuinPaths": [],
+    "GreenwoodGardens": [],
+    "ChestsWithSpiritStones": 0,
+    "ChestSpiritStoneTotal": 0,
+    "GoldChestSupplies": [],
+    "ModTiles": 0,
+    "ModWalls": 0,
+    "WorldDifficulty": 2,
+    "WorldSeed": "20261007",
+    "DrunkWorld": false,
+    "GoodWorld": false,
+    "NotTheBeesWorld": false,
+    "RemixWorld": false,
+    "DontStarveWorld": false,
+    "NoTrapsWorld": false,
+    "TenthAnniversaryWorld": false,
+    "ZenithWorld": false,
+    "WorldGenerationEnabled": true
+  }
+}
