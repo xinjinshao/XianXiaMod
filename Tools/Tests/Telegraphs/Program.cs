@@ -178,11 +178,35 @@ foreach(int mode in new[]{0,1,2}) {
  Check(beam.CanHitPlayer(new Player()),"Tablet beam accepts valid player");parent.active=false;beam.AI();Check(beam.CanDamage()==false,"Tablet beam source loss immediately harmless");Check(beam.Projectile.timeLeft==(mode==1?30:6),"Tablet beam authority fades invalid source; client waits");
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))beam.SendExtraAI(writer);Check(packet.Length==27,"Tablet beam retains shared source and age wire format");
 }
-foreach(int reason in new[]{0,1,2,3}) {
- Main.netMode=0;var beam=new TabletJudgmentBeamProjectile();beam.SetDefaults();if(reason==0)beam.Projectile.Center=new(float.NaN,0);else if(reason==1)beam.Projectile.velocity=new(1,0);else if(reason==2)beam.Projectile.width=33;else beam.Projectile.timeLeft=31;
+foreach(int reason in new[]{0,1,2,3,4}) {
+ Main.netMode=0;var beam=new TabletJudgmentBeamProjectile();beam.SetDefaults();if(reason==0)beam.Projectile.Center=new(float.NaN,0);else if(reason==1)beam.Projectile.velocity=new(1,0);else if(reason==2)beam.Projectile.width=33;else if(reason==3)beam.Projectile.timeLeft=31;else beam.Projectile.Center=new(float.MaxValue,0);
  Check(!beam.CanHitPlayer(new Player()),"Tablet beam malformed state blocks contact before AI");beam.AI();beam.Projectile.Center=new(100,100);beam.Projectile.velocity=Microsoft.Xna.Framework.Vector2.Zero;beam.Projectile.width=32;beam.Projectile.timeLeft=30;Check(beam.CanDamage()==false,"Tablet beam malformed state cannot revive after correction");
 }
 Main.netMode=0;Main.dedServ=false;Main.screenPosition=new(20,30);Main.spriteBatch.Boxes.Clear();var visibleBeam=new TabletJudgmentBeamProjectile();visibleBeam.SetDefaults();visibleBeam.Projectile.Center=new(100,300);var beamTint=default(Microsoft.Xna.Framework.Color);Check(!visibleBeam.PreDraw(ref beamTint)&&Main.spriteBatch.Boxes.Single()==new Microsoft.Xna.Framework.Rectangle(64,30,32,480),"Tablet beam draws its actual damage body with camera offset");Main.dedServ=true;visibleBeam.PreDraw(ref beamTint);Check(Main.spriteBatch.Boxes.Count==1,"Tablet beam dedicated server skips graphics");
+foreach (var (testedBeam, width, height) in new (XianXia.Common.Projectiles.HostileJudgmentBeamProjectile, int, int)[] {
+    (new TabletJudgmentBeamProjectile(), 32, 480), (new InspectorDecreeBeamProjectile(), 64, 480),
+    (new InspectorVerdictBladeProjectile(), 160, 48), (new CoreSeveranceBladeProjectile(), 480, 32),
+    (new FurnaceSlamWaveProjectile(), 280, 32) })
+{
+    Main.dedServ = false;
+    testedBeam.SetDefaults();
+    testedBeam.Projectile.Center = new(200.75f, 300.25f);
+    Main.screenPosition = new(201.25f, 290.5f);
+    Main.spriteBatch.Boxes.Clear();
+    testedBeam.PreDraw(ref beamTint);
+    Check(Main.spriteBatch.Boxes.Count == 1
+        && Main.spriteBatch.LastPosition == new Microsoft.Xna.Framework.Vector2(-0.5f - width / 2f, 9.75f - height / 2f)
+        && Main.spriteBatch.LastScale == new Microsoft.Xna.Framework.Vector2(width, height),
+        "Beam drawing preserves its fractional collision center across the screen edge");
+    int left = 200 - width / 2;
+    Check(testedBeam.Colliding(default, new(left, 300, 1, 1)) == true
+        && testedBeam.Colliding(default, new(left - 1, 300, 1, 1)) == false,
+        "Beam fractional collision includes only the overlapping boundary pixel");
+    Main.screenPosition = new(float.NaN, 0f);
+    testedBeam.PreDraw(ref beamTint);
+    Check(Main.spriteBatch.Boxes.Count == 1, "Beam skips invalid camera coordinates");
+}
+Main.dedServ = true;
 
 foreach(int mode in new[]{0,1,2}){Main.netMode=mode;Main.player=[new(),new()];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i,active=false}).ToArray();var parent=Main.npc[3];parent.active=true;PrimeIdentity(parent);int savedIdentityMode=Main.netMode;Main.netMode=0;parent.Identity.GetIdentity(parent);Main.netMode=savedIdentityMode;var beam=new InspectorDecreeBeamProjectile();beam.SetDefaults();beam.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(parent));Check(beam.Projectile.width==32&&beam.Projectile.height==32&&beam.Projectile.timeLeft==30,"Inspector distinct decree beam size and lifetime");Check(beam.CanDamage()==true,"Inspector living source permits damage");parent.active=false;beam.AI();Check(beam.CanDamage()==false,"Inspector source loss immediately blocks damage");using var packet=new MemoryStream();beam.SendExtraAI(new BinaryWriter(packet));Check(packet.Length==27,"Inspector reuses shared source/age packet");}
 Main.netMode=0;Main.dedServ=false;Main.spriteBatch.Boxes.Clear();Main.screenPosition=new(20,30);var decreeBeam=new InspectorDecreeBeamProjectile();decreeBeam.SetDefaults();decreeBeam.Projectile.Center=new(100,300);var decreeTint=default(Microsoft.Xna.Framework.Color);decreeBeam.PreDraw(ref decreeTint);Check(Main.spriteBatch.Boxes.Single()==new Microsoft.Xna.Framework.Rectangle(48,30,64,480),"Inspector beam drawing matches wider damage body");Main.dedServ=true;

@@ -5,7 +5,23 @@ namespace Terraria.ModLoader{public class ModProjectile{public Terraria.Projecti
 namespace XianXia.Content.Buffs{public class SpiritualPressureDisorderBuff{}}
 
 
-namespace Microsoft.Xna.Framework.Graphics { public class SpriteBatch{public List<Microsoft.Xna.Framework.Rectangle> Boxes=new();public void Draw(object texture,Microsoft.Xna.Framework.Rectangle box,Microsoft.Xna.Framework.Color color)=>Boxes.Add(box);} }
+namespace Microsoft.Xna.Framework.Graphics
+{
+    public enum SpriteEffects { None }
+    public class SpriteBatch
+    {
+        public List<Microsoft.Xna.Framework.Rectangle> Boxes = new();
+        public Microsoft.Xna.Framework.Vector2 LastPosition, LastScale;
+        public void Draw(object texture, Microsoft.Xna.Framework.Rectangle box, Microsoft.Xna.Framework.Color color) => Boxes.Add(box);
+        public void Draw(object texture, Microsoft.Xna.Framework.Vector2 pos, object source, Microsoft.Xna.Framework.Color color,
+            float angle, Microsoft.Xna.Framework.Vector2 origin, Microsoft.Xna.Framework.Vector2 scale, SpriteEffects effects, float depth)
+        {
+            LastPosition = pos;
+            LastScale = scale;
+            Boxes.Add(new((int)pos.X, (int)pos.Y, (int)scale.X, (int)scale.Y));
+        }
+    }
+}
 namespace Terraria.GameContent {public static class TextureAssets{public static Asset MagicPixel=new();public class Asset{public object Value=>new();}}}
 
 namespace Terraria{public partial class NPC{public Terraria.DataStructures.IEntitySource GetSource_FromAI()=>new Terraria.DataStructures.EntitySource_Parent(this);public bool active=true,netUpdate;public int life=100,target,whoAmI,type=9;public Microsoft.Xna.Framework.Vector2 Center,velocity;public Terraria.ModLoader.ModNPC ModNPC=new();}}

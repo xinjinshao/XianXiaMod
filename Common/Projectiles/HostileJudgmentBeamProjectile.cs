@@ -1,10 +1,10 @@
 using System.IO;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ModLoader;
-using XianXia.Common.Projectiles;
 
 namespace XianXia.Common.Projectiles;
 
@@ -18,7 +18,7 @@ public abstract class HostileJudgmentBeamProjectile : ModProjectile
     public const int Lifetime = 30, CancellationFade = 6;
     private readonly HostileSourceBinding sourceBinding = new();
     private bool invalidState;
-    private bool ValidGeometry() => float.IsFinite(Projectile.Center.X) && float.IsFinite(Projectile.Center.Y)
+    private bool ValidGeometry() => float.IsFinite(Projectile.Center.LengthSquared())
         && Projectile.velocity == Vector2.Zero && Projectile.width == PhysicalWidth && Projectile.height == PhysicalHeight;
     public override void SetDefaults()
     {
@@ -54,9 +54,11 @@ public abstract class HostileJudgmentBeamProjectile : ModProjectile
     {
         if (Main.dedServ || !ValidGeometry() || Projectile.timeLeft <= 0) return false;
         float opacity = CanDamage() == true ? 0.85f : 0.15f;
-        var rectangle = new Rectangle((int)(Projectile.Center.X - Main.screenPosition.X) - BeamWidth / 2,
-            (int)(Projectile.Center.Y - Main.screenPosition.Y) - BeamHeight / 2, BeamWidth, BeamHeight);
-        Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, rectangle, BeamColor * opacity);
+        Vector2 size = new(BeamWidth, BeamHeight);
+        Vector2 topLeft = Projectile.Center - Main.screenPosition - size * 0.5f;
+        if (!float.IsFinite(topLeft.LengthSquared())) return false;
+        Main.spriteBatch.Draw(TextureAssets.MagicPixel.Value, topLeft, null, BeamColor * opacity,
+            0f, Vector2.Zero, size, SpriteEffects.None, 0f);
         return false;
     }
 }
