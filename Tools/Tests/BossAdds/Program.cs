@@ -613,6 +613,22 @@ foreach (var (distance, outerOffsets) in new[] { (191, new int[0]), (192, new[] 
  Check(Projectile.Positions.Select(position => position.X).OrderBy(x => x).SequenceEqual(expected),
     "jiao skips only the off-map flank zones and preserves exact-fit and inward positions");
 }
+foreach (bool bottomEdge in new[] { false, true })
+foreach (var (distance, expectedCount) in new[] { (7, 0), (8, 2), (47, 2), (48, 4) })
+{
+ Setup();
+ Projectile.Positions.Clear();
+ float centerY = bottomEdge ? Main.maxTilesY * 16f - distance : distance;
+ Main.npc[0].Center = new(400, centerY);
+ Main.player[0].Center = new(400, centerY);
+ var edgeJiao = new ThunderMarshJiao { NPC = Main.npc[0] };
+ edgeJiao.NPC.ai[1] = 149;
+ edgeJiao.UpdateJiaoCharge(Main.player[0], 150);
+ edgeJiao.SpawnDiveThunderZones(Main.player[0], true, true);
+ Check(Projectile.Positions.Count == expectedCount && Projectile.Positions.All(position => position.Y == centerY)
+    && Projectile.Positions.Count(position => MathF.Abs(position.X - 400) == 160) == Math.Min(expectedCount, 2),
+    "jiao skips vertically clipped flank hazards without shifting the remaining warning lines");
+}
 foreach(int failure in new[]{-1,Main.maxProjectiles,int.MaxValue}) {
  Setup();Main.player[0].Center=new(400,100);Projectile.Positions.Clear();Projectile.FailureResult=failure;var failJiao=new ThunderMarshJiao{NPC=Main.npc[0]};failJiao.NPC.ai[1]=149;failJiao.UpdateJiaoCharge(Main.player[0],150);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);failJiao.SpawnDiveThunderZones(Main.player[0],true,true);Check(Projectile.Positions.Count==4,"jiao failed capacity never retries event");
 }
