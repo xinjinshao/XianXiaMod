@@ -158,7 +158,7 @@ public class SectLedger : ModItem
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         if (!player.inventory.Take(58).Any(item => item.fishingPole > 0 && item.stack > 0))
-            fishing += FishingPolePreparation(player);
+            fishing += FishingPolePreparation(player, local);
         if (!player.inventory.Take(58).Any(item => item.bait > 0 && item.stack > 0))
         {
             string worm = Lang.GetNPCNameValue(NPCID.Worm);
@@ -173,8 +173,10 @@ public class SectLedger : ModItem
         return materials + chest + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
     }
 
-    private static string FishingPolePreparation(Player player)
+    private static string FishingPolePreparation(Player player, bool local)
     {
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.fishingPole > 0)
+            return "\n" + Guidance("TalismanFishingPoleFromCursor").Format(Main.mouseItem.Name);
         const int pole = ItemID.WoodFishingPole;
         string name = Lang.GetItemNameValue(pole), bench = Lang.GetItemNameValue(ItemID.WorkBench);
         string hint = "\n" + Guidance("TalismanFishingPole").Format(name, bench);
@@ -189,7 +191,10 @@ public class SectLedger : ModItem
         int carried = System.Math.Min(wood.stack, player.inventory.Take(58).Where(item => !item.IsAir
             && (item.type == wood.type || group?.ValidItems.Contains(item.type) == true)).Sum(item => item.stack));
         if (carried == wood.stack && player.adjTile[TileID.WorkBenches])
-            return "\n" + Guidance("ReadyToCraftAtStation").Format(bench, name);
+        {
+            string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
+            return "\n" + Guidance(instruction).Format(bench, name);
+        }
         return hint + "\n" + Guidance("TalismanFishingPoleMaterials").Format(group?.GetText() ?? Lang.GetItemNameValue(wood.type), carried, wood.stack);
     }
 

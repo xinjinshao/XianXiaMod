@@ -31,6 +31,7 @@ Mods: {
 					TalismanOpenCarriedCrate: "打开背包中的{0}，即可获得制作第一张引气符所需的材料。"
 					TalismanFishingPole: "没有钓竿时，可在{1}用木材制作{0}。"
 					TalismanFishingPoleMaterials: "制作钓竿的背包材料：{0} {1}/{2}。"
+					TalismanFishingPoleFromCursor: "{0}在鼠标光标上。将它放入快捷栏，选中后钓鱼。"
 					TalismanFishingBait: "没有鱼饵时，可向{1}购买{0}（基础价格为{3}银币），捕捉{2}作鱼饵。"
 					TalismanFishingCatchBait: "使用背包中的{0}捕捉{1}作鱼饵。"
 					SummonMaterials: "备齐一份{0}所需的背包材料：{1}。"

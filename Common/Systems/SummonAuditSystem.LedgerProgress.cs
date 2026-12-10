@@ -1000,6 +1000,32 @@ public partial class SummonAuditSystem
             }
             WorldGen.PlaceObject(x, y, TileID.WorkBenches);
             beginner.AdjTiles();
+            int poleType = ItemID.WoodFishingPole;
+            Recipe poleRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                && recipe.createItem.type == poleType && recipe.HasTile(TileID.WorkBenches));
+            beginner.inventory[0] = poleRecipe.requiredItem.Single().Clone();
+            string bench = Lang.GetItemNameValue(ItemID.WorkBench), pole = Lang.GetItemNameValue(poleType);
+            string rodBlocked = ledger.GetLocalization("Guidance.ClearCursorAtWorkbench").Format(bench, pole);
+            string rodReady = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(bench, pole);
+            var blocker = new Item(ItemID.StoneBlock);
+            Main.mouseItem = blocker;
+            check(SectLedger.GetPreparation(beginner).Contains(rodBlocked) && Main.mouseItem == blocker,
+                "native starter rod prompt names the occupied cursor without moving its item");
+            Main.mouseItem = new Item();
+            Recipe.FindRecipes();
+            check(SectLedger.GetPreparation(beginner).Contains(rodReady)
+                && Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(poleRecipe.RecipeIndex),
+                "native starter rod prompt becomes ready after clearing the cursor at the placed workbench");
+            Main.CraftItem(poleRecipe);
+            string rodTransfer = ledger.GetLocalization("Guidance.TalismanFishingPoleFromCursor").Format(Main.mouseItem.Name);
+            check(Main.mouseItem.type == poleType && beginner.inventory[0].IsAir
+                && !rodTransfer.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
+                && SectLedger.GetPreparation(beginner).Contains(rodTransfer),
+                "native freshly crafted rod displays the localized transfer prompt");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+            check(Main.mouseItem.IsAir && beginner.inventory[0].type == poleType && !SectLedger.GetPreparation(beginner).Contains(rodTransfer),
+                "native transferring the rod to the hotbar ends the cursor prompt");
             beginner.inventory[0] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiDrawingTalisman.SpiritStoneCost);
             beginner.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
             int talisman = ModContent.ItemType<QiDrawingTalisman>();
