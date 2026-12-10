@@ -7,6 +7,7 @@ using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -17,8 +18,12 @@ public partial class HeavenTabletGuardian
     private int judgmentTarget = -1;
     private Player judgmentPlayer;
     private byte judgmentRows = 1;
+    private const float AnchorMargin = TabletJudgmentBeamProjectile.AnchorSize / 2f + 16f;
     private Vector2 JudgmentColumnCenter(int row, float side) =>
         new(NPC.ai[0] + side * (112 + row * 64), NPC.ai[3]);
+    private static bool FitsJudgmentAnchor(Vector2 center) => center.X >= AnchorMargin
+        && center.X <= Main.maxTilesX * 16f - AnchorMargin
+        && center.Y >= AnchorMargin && center.Y <= Main.maxTilesY * 16f - AnchorMargin;
     private bool ValidJudgmentState() => judgmentRows >= 1 && judgmentRows <= 3
         && float.IsFinite(NPC.ai[1]) && NPC.ai[1] >= 0 && NPC.ai[1] <= JudgmentWarningTicks
         && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && float.IsFinite(NPC.ai[2])
@@ -56,10 +61,11 @@ public partial class HeavenTabletGuardian
         judgmentFrame = true; NPC.velocity = Vector2.Zero;
         if (Main.netMode == NetmodeID.MultiplayerClient) return true;
         if (NPC.ai[1] == 0) {
+            float bottom = Main.maxTilesY * 16f - AnchorMargin;
+            if (bottom < AnchorMargin) { CancelJudgment(); return true; }
             judgmentTarget = NPC.target; judgmentPlayer = target;
-            // The beam renderer uses whole-pixel centers; lock the warning to that same grid.
             NPC.ai[0] = MathF.Floor(target.Center.X);
-            NPC.ai[3] = MathF.Floor(target.Center.Y);
+            NPC.ai[3] = Math.Clamp(MathF.Floor(target.Center.Y), AnchorMargin, bottom);
             judgmentRows = (byte)(finalPhase ? 3 : phaseTwo ? 2 : 1);
             NPC.ai[1] = JudgmentWarningTicks; NPC.netUpdate = true;
         }
@@ -68,10 +74,13 @@ public partial class HeavenTabletGuardian
             return true;
         }
         // Lock both geometry and density at the start of the warning, even across phase changes.
-        for (int row = 0; row < judgmentRows; row++) foreach (float side in new[] { -1f, 1f })
-            Projectile.NewProjectile(NPC.GetSource_FromAI(), JudgmentColumnCenter(row, side),
-                Vector2.Zero, ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(),
+        for (int row = 0; row < judgmentRows; row++) foreach (float side in new[] { -1f, 1f }) {
+            Vector2 center = JudgmentColumnCenter(row, side);
+            if (!FitsJudgmentAnchor(center)) continue;
+            Projectile.NewProjectile(NPC.GetSource_FromAI(), center,
+                Vector2.Zero, ModContent.ProjectileType<TabletJudgmentBeamProjectile>(),
                 BossStatRules.HostileProjectileDamage(nameof(HeavenTabletGuardian), 3, 18), 1.2f, Main.myPlayer);
+        }
         NPC.ai[2] = -JudgmentRecoveryTicks; NPC.netUpdate = true;
         return true;
     }
@@ -89,12 +98,15 @@ public partial class HeavenTabletGuardian
         DrawSealWarning(spriteBatch, screenPos);
         if (Main.dedServ || !ValidJudgmentState() || NPC.ai[1] <= 0) return true;
         var pixel = TextureAssets.MagicPixel.Value;
+        const float width = TabletJudgmentBeamProjectile.ColumnWidth, height = TabletJudgmentBeamProjectile.ColumnHeight;
         foreach (float side in new[] { -1f, 1f }) {
-            Vector2 edge = new Vector2(NPC.ai[0] + side * 80, NPC.ai[3] - 240) - screenPos;
-            spriteBatch.Draw(pixel, edge, null, Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, 480), SpriteEffects.None, 0);
+            Vector2 edge = new Vector2(NPC.ai[0] + side * 80, NPC.ai[3] - height / 2f) - screenPos;
+            spriteBatch.Draw(pixel, edge, null, Color.LightGreen * 0.8f, 0, Vector2.Zero, new Vector2(2, height), SpriteEffects.None, 0);
             for (int row = 0; row < judgmentRows; row++) {
-                Vector2 start = JudgmentColumnCenter(row, side) - new Vector2(16f, 240f) - screenPos;
-                spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.3f, 0, Vector2.Zero, new Vector2(32, 480), SpriteEffects.None, 0);
+                Vector2 center = JudgmentColumnCenter(row, side);
+                if (!FitsJudgmentAnchor(center)) continue;
+                Vector2 start = center - new Vector2(width / 2f, height / 2f) - screenPos;
+                spriteBatch.Draw(pixel, start, null, Color.Cyan * 0.3f, 0, Vector2.Zero, new Vector2(width, height), SpriteEffects.None, 0);
             }
         }
         Vector2 bar = NPC.Center - screenPos + new Vector2(-50, -NPC.height / 2f - 12);

@@ -488,7 +488,7 @@ foreach(bool changedSlot in new[]{false,true}) {
  if(changedSlot)tablet.NPC.target=1;else Main.player[0]=new();tablet.UpdateTabletJudgment(Main.player[tablet.NPC.target],false,false);
  Check(tablet.NPC.ai.All(v=>v==0)&&tablet.NPC.netUpdate&&Projectile.Shots.Count==0,"Tablet target replacement cancels warning and restarts full interval");
 }
-Setup();Projectile.Shots.Clear();var phaseLockedTablet=new HeavenTabletGuardian{NPC=Main.npc[0]};phaseLockedTablet.NPC.ai[2]=240;phaseLockedTablet.UpdateTabletJudgment(Main.player[0],false,false);
+Setup();Projectile.Shots.Clear();var phaseLockedTablet=new HeavenTabletGuardian{NPC=Main.npc[0]};Main.player[0].Center=new(500,500);phaseLockedTablet.NPC.ai[2]=240;phaseLockedTablet.UpdateTabletJudgment(Main.player[0],false,false);
 for(int frame=1;frame<60;frame++)phaseLockedTablet.UpdateTabletJudgment(Main.player[0],true,true);
 Check(Projectile.Shots.Count==2,"Tablet phase transition never adds unpreviewed columns");
 foreach(float badClock in new[]{float.NaN,float.PositiveInfinity,-1f,61f,0.5f})foreach(int mode in new[]{0,1,2}) {
@@ -500,10 +500,36 @@ foreach(byte badRows in new byte[]{0,4,255}) {
  Setup();var tablet=new HeavenTabletGuardian{NPC=Main.npc[0]};tablet.ReceiveExtraAI(new BinaryReader(new MemoryStream(TabletWire(badRows))));int tabletCooldown=0;
  Check(!tablet.CanHitPlayer(Main.player[0],ref tabletCooldown),"Tablet malformed density packet cannot allow contact");
 }
-Setup();Main.netMode=1;Projectile.Shots.Clear();var waitingTablet=new HeavenTabletGuardian{NPC=Main.npc[0]};waitingTablet.NPC.ai[1]=30;waitingTablet.NPC.ai[2]=240;
+Setup();Main.netMode=1;Projectile.Shots.Clear();var waitingTablet=new HeavenTabletGuardian{NPC=Main.npc[0]};waitingTablet.NPC.ai[0]=1000;waitingTablet.NPC.ai[3]=1000;waitingTablet.NPC.ai[1]=30;waitingTablet.NPC.ai[2]=240;
 for(int frame=0;frame<120;frame++)waitingTablet.UpdateTabletJudgment(Main.player[0],false,false);
 Check(waitingTablet.NPC.ai[1]==30&&Projectile.Shots.Count==0,"Tablet client never advances countdown or creates beams");
 Main.dedServ=false;var tabletBatch=new Microsoft.Xna.Framework.Graphics.SpriteBatch();waitingTablet.PreDraw(tabletBatch,Vector2.Zero,default);Check(tabletBatch.Calls==5,"Tablet draws two safe edges, two columns and read bar");Main.dedServ=true;waitingTablet.PreDraw(tabletBatch,Vector2.Zero,default);Check(tabletBatch.Calls==5,"Tablet dedicated server skips rendering");
+foreach (int side in new[] { -1, 1 })
+foreach (int distance in new[] { 143, 144 })
+{
+    Setup();
+    Main.dedServ = false;
+    Projectile.Positions.Clear();
+    var edgeTablet = new HeavenTabletGuardian { NPC = Main.npc[0] };
+    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+    Player actor = Main.player[0];
+    actor.Center = side < 0 ? new Vector2(distance, 8f) : world - new Vector2(distance, 8f);
+    edgeTablet.NPC.ai[2] = 120;
+    edgeTablet.UpdateTabletJudgment(actor, true, true);
+    var edgePreview = new Microsoft.Xna.Framework.Graphics.SpriteBatch();
+    edgeTablet.PreDraw(edgePreview, default, default);
+    var previewedColumns = edgePreview.Draws.Where(draw => draw.Scale == new Vector2(32f, 480f))
+        .Select(draw => draw.Position + new Vector2(16f, 240f)).OrderBy(center => center.X).ToArray();
+    actor.Center += new Vector2(0f, side * 80f);
+    for (int tick = 1; tick < HeavenTabletGuardian.JudgmentWarningTicks; tick++)
+        edgeTablet.UpdateTabletJudgment(actor, true, true);
+    float expectedY = side < 0 ? 32f : world.Y - 32f;
+    Check(previewedColumns.Length == (distance == 144 ? 4 : 3) && previewedColumns.All(center => center.Y == expectedY
+        && center.X >= 32f && center.X <= world.X - 32f),
+        "Tablet preview skips only unavailable horizontal anchors and clamps vertical centers");
+    Check(Projectile.Positions.OrderBy(center => center.X).SequenceEqual(previewedColumns),
+        "Tablet edge release matches each previewed column despite target movement");
+}
 
 foreach(byte density in new byte[]{1,2,3}) {
  Setup();Main.netMode=1;Main.dedServ=false;var replicaTablet=new HeavenTabletGuardian{NPC=Main.npc[0]};replicaTablet.NPC.ai[1]=30;replicaTablet.NPC.ai[0]=1000;replicaTablet.NPC.ai[3]=1200;replicaTablet.ReceiveExtraAI(new BinaryReader(new MemoryStream(TabletWire(density))));

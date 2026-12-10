@@ -357,6 +357,45 @@ public partial class SummonAuditSystem : ModSystem
                 }
                 TickTablet();
                 Check(tablet.CanHitPlayer(Main.player[0], ref cooldownSlot), $"tablet {phase} contact resumes next frame");
+                if (phase == 2)
+                {
+                    Vector2 savedTabletCenter = tabletNpc.Center, savedTargetCenter = Main.player[0].Center;
+                    Vector2 world = new(Main.maxTilesX * 16f, Main.maxTilesY * 16f);
+                    try
+                    {
+                        foreach (int side in new[] { -1, 1 })
+                        {
+                            float xCenter = side < 0 ? 144f : world.X - 144f;
+                            float yCenter = side < 0 ? 8f : world.Y - 8f;
+                            tabletNpc.Center = Main.player[0].Center = new Vector2(xCenter, yCenter);
+                            var existing = Main.projectile.Where(shot => shot.active).ToHashSet();
+                            tabletNpc.ai[2] = 120f;
+                            for (int frame = 0; frame < HeavenTabletGuardian.JudgmentWarningTicks; frame++)
+                                tablet.UpdateTabletJudgment(Main.player[0], phaseTwo: true, finalPhase: true);
+                            var edgeBeams = Main.projectile.Where(shot => shot.active && !existing.Contains(shot)).ToArray();
+                            ownedProjectiles.AddRange(edgeBeams);
+                            Check(edgeBeams.Length == 4 && edgeBeams.All(beam => beam.type == beamType
+                                && beam.Center.Y == (side < 0 ? 32f : world.Y - 32f)
+                                && MathF.Abs(beam.Center.X - xCenter) >= 112f
+                                && beam.Hitbox.Left >= 16 && beam.Hitbox.Right <= world.X - 16),
+                                "native tablet keeps only warned edge anchors outside the central lane");
+                            foreach (Projectile beam in edgeBeams)
+                            {
+                                beam.Update(beam.whoAmI);
+                                Check(beam.active && beam.timeLeft == 29 && beam.ModProjectile.CanDamage() == true,
+                                    "native tablet edge beam survives its first update");
+                                beam.active = false;
+                            }
+                            for (int frame = 0; frame < HeavenTabletGuardian.JudgmentRecoveryTicks; frame++)
+                                tablet.UpdateTabletJudgment(Main.player[0], phaseTwo: true, finalPhase: true);
+                        }
+                    }
+                    finally
+                    {
+                        tabletNpc.Center = savedTabletCenter;
+                        Main.player[0].Center = savedTargetCenter;
+                    }
+                }
                 tabletNpc.active = false;
                 foreach (Projectile beam in beams) {
                     beam.ModProjectile.AI();

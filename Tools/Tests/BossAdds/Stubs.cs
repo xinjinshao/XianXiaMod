@@ -35,7 +35,7 @@ namespace XianXia.Content.NPCs.Bosses{public partial class GreenwoodMedicineKing
 namespace XianXia.Content.NPCs.Enemies{public class HerbGardenVineSpirit{}}
 
 namespace XianXia.Content.NPCs.Bosses{public partial class HeavenTabletGuardian:Terraria.ModLoader.ModNPC{}}
-namespace XianXia.Content.Projectiles{public class TabletJudgmentBeamProjectile{}}
+namespace XianXia.Content.Projectiles{public class TabletJudgmentBeamProjectile{public const int ColumnWidth=32,ColumnHeight=480,AnchorSize=32;}}
 
 namespace Terraria{public static class NetMessage{public static int Calls;public static void SendData(int id,int number){Calls++;}}}
 namespace Terraria.ID{public static class MessageID{public const int SyncNPC=23;}}
