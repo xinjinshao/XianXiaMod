@@ -64,7 +64,7 @@ public partial class SummonAuditSystem
                 for (int peer = 0; peer < 2; peer++)
                     NetMessage.SendData(MessageID.SyncProjectile, peer, number: shot);
                 byte[][] ranged = outputs.Select(output => output.Sent.Last(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
-                Main.projectile[shot].active = false;
+                Projectile authorityShot = Main.projectile[shot];
                 foreach(var output in outputs)output.Sent.Clear();
                 if(invalid==0)state.tribulationTimer=0;
                 else if(invalid==1)actor.dead=true;
@@ -74,6 +74,15 @@ public partial class SummonAuditSystem
                 check(cancelled[0].SequenceEqual(cancelled[1]),"native heart cancellation broadcasts identical removal packet to owner and observer sockets");
                 NPCLoader.PreAI(authority);
                 check(outputs.All(o=>o.Sent.Count(p=>p.Length>2&&p[2]==MessageID.SyncNPC)==1),"native repeated heart cleanup emits exactly one removal per receiver");
+                authorityShot.netUpdate = false;
+                authorityShot.ModProjectile.AI();
+                check(authorityShot.active && authorityShot.netUpdate && authorityShot.timeLeft == 6
+                    && authorityShot.ModProjectile.CanDamage() == false,
+                    "native orphaned heart projectile marks its harmless six-tick fade for synchronization");
+                for (int peer = 0; peer < 2; peer++)
+                    NetMessage.SendData(MessageID.SyncProjectile, peer, number: shot);
+                byte[][] rangedCancellation = outputs.Select(output => output.Sent.Single(packet => packet[2] == MessageID.SyncProjectile)).ToArray();
+                authorityShot.active = false;
                 for(int peer=0;peer<2;peer++) {
                     Main.netMode=NetmodeID.MultiplayerClient;Main.myPlayer=peer;Netplay.Connection=new RemoteServer();
                     Array.Clear(NpcEncounterIdentitySystem.ClientLastSeen);Array.Clear(TribulationEpochSystem.ClientLastSeen);
@@ -94,6 +103,22 @@ public partial class SummonAuditSystem
                     check(rangedReplica.ModProjectile.CanDamage() == true && rangedReplica.ModProjectile.CanHitPlayer(receiver)
                         && !rangedReplica.ModProjectile.CanHitPlayer(observer), "decoded ranged attack can only hit the caster after both source records arrive");
                     AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: peer == 0);
+                    Decode(rangedCancellation[peer], MessageID.SyncProjectile);
+                    check(npc.active && rangedReplica.active && rangedReplica.timeLeft == 6 && rangedReplica.ModProjectile.CanDamage() == false,
+                        "decoded heart projectile cancellation becomes harmless while the matching heart is still active locally");
+                    Decode(ranged[peer], MessageID.SyncProjectile);
+                    check(rangedReplica.ModProjectile.CanDamage() == false,
+                        "replaying the original SyncProjectile cannot restore damage after cancellation");
+                    rangedReplica.ModProjectile.AI();
+                    check(rangedReplica.timeLeft == 6 && rangedReplica.velocity == Vector2.Zero,
+                        "decoded cancelled heart projectile restores its short stationary fade after a stale update");
+                    AuditDecodedHeartProjectileDamage(check, rangedReplica, peer == 0 ? receiver : observer, expectDamage: false);
+                    // Use a fresh replica for the independent NPC and epoch invalidation checks.
+                    rangedReplica.active = false;
+                    Decode(ranged[peer], MessageID.SyncProjectile);
+                    rangedReplica = Main.projectile.Single(p => p.active && p.type == projectileType);
+                    check(rangedReplica.ModProjectile.CanDamage() == true,
+                        "fresh projectile replica can damage before testing independent source invalidation");
                     if (peer == 0)
                     {
                         AuditHeartDemonContactHealthLoss(check, npc, receiver, observer, NetmodeID.MultiplayerClient);
