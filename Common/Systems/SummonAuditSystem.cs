@@ -396,6 +396,17 @@ public partial class SummonAuditSystem : ModSystem
                     puppet.ModNPC.SendExtraAI(new BinaryWriter(puppetPacket));
                     Check(puppetPacket.Length == 13 && BitConverter.ToInt64(puppetPacket.ToArray(), 3) == inspector.SummonSession, "registered puppet source session packet");
                 }
+                if (phase == 1)
+                {
+                    AuditCelestialPuppetBolt(Check, puppets.First(), Main.player[0], ownedProjectiles, "summoned");
+                    int naturalSlot = NPC.NewNPC(new EntitySource_Misc("XianXiaPuppetBoltAudit"), x, y, ModContent.NPCType<CelestialPuppet>());
+                    Check(naturalSlot >= 0 && naturalSlot < Main.maxNPCs, "registered natural puppet for bolt damage");
+                    NPC naturalPuppet = Main.npc[naturalSlot];
+                    owned.Add(naturalPuppet);
+                    naturalPuppet.target = 0;
+                    AuditCelestialPuppetBolt(Check, naturalPuppet, Main.player[0], ownedProjectiles, "natural");
+                    naturalPuppet.active = false;
+                }
                 inspectorNpc.active = false;
                 foreach (NPC puppet in puppets)
                     Check(!puppet.ModNPC.PreAI() && !puppet.active && puppet.damage == 0, "registered puppet source loss despawns without death rewards");

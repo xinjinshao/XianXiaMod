@@ -195,6 +195,45 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditCelestialPuppetBolt(Action<bool, string> check, NPC puppet, Player target,
+        List<Projectile> ownedProjectiles, string origin)
+    {
+        Vector2 originalCenter = puppet.Center;
+        int originalDamage = puppet.damage;
+        var corridor = new List<(int X, int Y, AuditTileSnapshot Tile)>();
+        try
+        {
+            puppet.damage = 264;
+            puppet.Center = target.Center - new Vector2(32f, 0f);
+            int tileX = (int)target.Center.X / 16;
+            int tileY = (int)target.Center.Y / 16;
+            for (int x = tileX - 5; x <= tileX + 3; x++)
+            for (int y = tileY - 4; y <= tileY + 4; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                corridor.Add((x, y, AuditTileSnapshot.Capture(tile)));
+                tile.ClearEverything();
+            }
+            var existing = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+            for (int frame = 0; frame < 260; frame++)
+                puppet.ModNPC.PostAI();
+            Projectile[] shots = Main.projectile.Where(projectile => projectile.active && !existing.Contains(projectile)).ToArray();
+            ownedProjectiles.AddRange(shots);
+            check(shots.Length == 1 && shots[0].ModProjectile is BossSpiritBoltProjectile && shots[0].damage == 29
+                && puppet.damage == 264, $"native {origin} puppet launches one baseline bolt without changing contact damage");
+            Projectile bolt = shots.Single();
+            AuditHostileProjectileHealthLoss(check, bolt, target, bolt.Center, 29, $"{origin} celestial puppet bolt");
+            bolt.active = false;
+        }
+        finally
+        {
+            puppet.Center = originalCenter;
+            puppet.damage = originalDamage;
+            foreach (var (x, y, tile) in corridor)
+                tile.Restore(Main.tile[x, y]);
+        }
+    }
+
     private static void AuditJiaoFlankWorldEdges(Action<bool, string> check, ThunderMarshJiao jiao,
         Player target, Action tickJiao)
     {
