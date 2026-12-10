@@ -1,4 +1,5 @@
 using System;
+using XianXia.Common.Systems;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -78,7 +79,7 @@ public partial class MoonboneImmortal
     {
         int spokes = LockedRingSpokes;
         bool phaseTwo = spokes >= 8, finalPhase = spokes == 12;
-        int ringDmg = Math.Max(18, NPC.damage / 4);
+        int ringDmg = BossStatRules.HostileProjectileDamage(nameof(MoonboneImmortal), 4, 18);
         if (phaseTwo) SpawnMoonAdds();
 
         // Leave the locked direction empty; adjacent spokes bound the escape opening.

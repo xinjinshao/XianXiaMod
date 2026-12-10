@@ -104,7 +104,7 @@ public partial class OldHeavenDaoCore
             if (!CreateArchives()) { FinishArchives(); return true; }
             archiveState = 2; archiveTimer = ArchiveShieldTicks;
             int compressionSlot = Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, Vector2.Zero,
-                ModContent.ProjectileType<global::XianXia.Content.Projectiles.CoreArchiveCompressionProjectile>(), Math.Max(18, NPC.damage / 3), 0, Main.myPlayer);
+                ModContent.ProjectileType<global::XianXia.Content.Projectiles.CoreArchiveCompressionProjectile>(), BossStatRules.HostileProjectileDamage(nameof(OldHeavenDaoCore), 3, 18), 0, Main.myPlayer);
             if (compressionSlot < 0 || compressionSlot >= Main.maxProjectiles) { FinishArchives(); return true; }
             NPC.dontTakeDamage = NPC.immortal = true; NPC.netUpdate = true;
             return true;

@@ -71,7 +71,7 @@ public partial class HeavenTabletGuardian
         for (int row = 0; row < judgmentRows; row++) foreach (float side in new[] { -1f, 1f })
             Projectile.NewProjectile(NPC.GetSource_FromAI(), JudgmentColumnCenter(row, side),
                 Vector2.Zero, ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>(),
-                Math.Max(18, NPC.damage / 3), 1.2f, Main.myPlayer);
+                BossStatRules.HostileProjectileDamage(nameof(HeavenTabletGuardian), 3, 18), 1.2f, Main.myPlayer);
         NPC.ai[2] = -JudgmentRecoveryTicks; NPC.netUpdate = true;
         return true;
     }

@@ -103,7 +103,7 @@ public partial class OldHeavenDaoCore
     private float RingDirection => (LockedModulePoint - NPC.Center).SafeNormalize(Vector2.UnitY).ToRotation();
     private void ReleaseCoreModule()
     {
-        int damage = Math.Max(18, NPC.damage / 3);
+        int damage = BossStatRules.HostileProjectileDamage(nameof(OldHeavenDaoCore), 3, 18);
         if (currentModule == 0) {
             for (int row = 0; row < moduleDensity; row++) foreach (float side in new[] { -1f, 1f })
                 Projectile.NewProjectile(NPC.GetSource_FromAI(), ModuleColumnCenter(row, side), Vector2.Zero,

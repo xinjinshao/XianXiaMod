@@ -299,6 +299,7 @@ public partial class SummonAuditSystem : ModSystem
                 }
                 var beams = Main.projectile.Where(projectile => projectile.active && !priorBeams.Contains(projectile)).ToArray();
                 foreach (Projectile beam in beams) {
+                    Check(beam.damage == 27, "native tablet judgment uses baseline launch damage");
                     Check(beam.width == 32 && beam.height == 32 && beam.timeLeft == 30 && beam.netImportant,
                         "registered judgment beam body/lifetime/late join");
                     Check(beam.Center.Y == Main.player[0].Center.Y && MathF.Abs(beam.Center.X - Main.player[0].Center.X) >= 112
@@ -355,6 +356,7 @@ public partial class SummonAuditSystem : ModSystem
                             $"native decree {phase}/{law} exact release/no overlap {frame}");
                     }
                     var decreeBeams = Main.projectile.Where(projectile => projectile.active && !priorDecreeBeams.Contains(projectile)).ToArray();
+                    Check(decreeBeams.All(projectile => projectile.damage == 30), "native inspector decree and blade use baseline launch damage");
                     var bladeProjectiles = decreeBeams.Where(beam => beam.type != decreeType).ToArray();
                     Check(bladeProjectiles.Length == (phase == 2 ? 1 : 0) && bladeProjectiles.All(blade => blade.width == 32 && blade.height == 32 && blade.Center == inspectorNpc.Center && blade.ModProjectile.CanDamage() == true), "registered final-phase close blade body and location");
                     foreach (Projectile blade in bladeProjectiles) blade.active = false;
@@ -416,6 +418,7 @@ public partial class SummonAuditSystem : ModSystem
                     int expectedCore = coreModule == 0 ? 2 * (corePhase + 1) : coreModule == 1 ? new[] { 9, 11, 15 }[corePhase] : 1;
                     int expectedCoreType = coreModule == 0 ? ModContent.ProjectileType<global::XianXia.Content.Projectiles.TabletJudgmentBeamProjectile>() : coreModule == 1 ? ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>() : ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossArrayFieldProjectile>();
                     Check(coreProjectiles.Length == expectedCore && coreProjectiles.All(projectile => projectile.type == expectedCoreType), "registered core module sequence and phase density");
+                    Check(coreProjectiles.All(projectile => projectile.damage == 73), "native core module uses baseline launch damage");
                     if (coreModule == 0) Check(coreProjectiles.All(projectile => projectile.width == 32 && projectile.height == 32 && projectile.Center.Y == coreLock.Y && MathF.Abs(projectile.Center.X - coreLock.X) >= 112), "registered core safe central column corridor");
                     if (coreModule == 1) {
                         float gapDirection = (coreLock - coreNpc.Center).SafeNormalize(Vector2.UnitY).ToRotation();
@@ -470,6 +473,7 @@ public partial class SummonAuditSystem : ModSystem
                 Check(Main.projectile.Count(projectile=>projectile.active&&!beforeArchiveProjectiles.Contains(projectile))==(archiveFrame==60?1:0),"registered archive warning compression only after locks, no stacked spell");
             }
             var archiveCompression=Main.projectile.Single(projectile=>projectile.active&&!beforeArchiveProjectiles.Contains(projectile));
+            Check(archiveCompression.damage == 73, "native archive compression uses baseline launch damage");
             Check(archiveCompression.ModProjectile is global::XianXia.Content.Projectiles.CoreArchiveCompressionProjectile&&archiveCompression.ModProjectile.CanDamage()==false,"registered compression begins with its own harmless warning");
             archiveCompression.Update(archiveCompression.whoAmI);Check(archiveCompression.active,"registered compression survives a native projectile tick near upper world boundary");
             var typedCompression=(global::XianXia.Content.Projectiles.CoreArchiveCompressionProjectile)archiveCompression.ModProjectile;

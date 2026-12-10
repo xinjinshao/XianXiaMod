@@ -160,7 +160,7 @@ public partial class OldHeavenDaoCore : ModNPC
 
             Vector2 aim = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
 
-            int damage = Math.Max(18, NPC.damage / 3);
+            int damage = BossStatRules.HostileProjectileDamage(nameof(OldHeavenDaoCore), 3, 18);
 
             for (int i = -1; i <= 1; i++)
 

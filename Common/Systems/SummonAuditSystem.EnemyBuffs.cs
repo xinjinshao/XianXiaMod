@@ -222,7 +222,11 @@ public partial class SummonAuditSystem
                 (ModContent.NPCType<ThunderMarshJiao>(), 19, 19, 4),
                 (ModContent.NPCType<AbyssalStarWomb>(), 18, 18, 3),
                 (ModContent.NPCType<FormlessSwordSoul>(), 24, 18, 3),
-                (ModContent.NPCType<GreenwoodMedicineKingEcho>(), 22, 18, 4) })
+                (ModContent.NPCType<GreenwoodMedicineKingEcho>(), 22, 18, 4),
+                (ModContent.NPCType<HeavenTabletGuardian>(), 27, 27, 3),
+                (ModContent.NPCType<BrokenHeavenInspector>(), 30, 30, 3),
+                (ModContent.NPCType<MoonboneImmortal>(), 60, 45, 3),
+                (ModContent.NPCType<OldHeavenDaoCore>(), 73, 73, 3) })
             {
                 int bossSlot = NPC.NewNPC(new EntitySource_Misc("EarlyBossProjectileAudit"), Main.maxTilesX * 8, 200, bossType);
                 check(bossSlot < Main.maxNPCs, "native early boss attack audit allocates its source");
@@ -247,7 +251,7 @@ public partial class SummonAuditSystem
                 else
                 {
                     boss.ai[0] = 149;
-                    if (boss.ModNPC is not (AbyssalStarWomb or FormlessSwordSoul))
+                    if (boss.ModNPC is BlackFurnaceIronGolem or TribulationCloudAvatar or GreenwoodMedicineKingEcho)
                         boss.ai[2] = 269;
                     boss.ModNPC.AI();
                 }
@@ -259,6 +263,18 @@ public partial class SummonAuditSystem
                     $"native {boss.ModNPC.Name} uses its normal projectile launch damage in world mode {Main.GameMode}");
                 foreach (Projectile shot in shots)
                     shot.active = false;
+                if (boss.ModNPC is MoonboneImmortal moon)
+                {
+                    boss.ai[2] = 225;
+                    for (int frame = 0; frame < 45; frame++)
+                        moon.UpdateMoonRing(actor, phaseTwo: false, finalPhase: false);
+                    var ring = Main.projectile.Where(shot => shot.active && !priorShots.Contains(shot)).ToArray();
+                    ownedProjectiles.AddRange(ring);
+                    check(ring.Length == 5 && ring.All(shot => shot.type == boltType && shot.damage == patternDamage),
+                        "native Moonbone ring launches five bolts at baseline ring damage");
+                    foreach (Projectile shot in ring)
+                        shot.active = false;
+                }
                 boss.active = false;
             }
             int gardenIndex = NPC.NewNPC(new EntitySource_Misc("XianXiaGardenRetargetAudit"), Main.maxTilesX * 8, 200, ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.GardenWarden>());

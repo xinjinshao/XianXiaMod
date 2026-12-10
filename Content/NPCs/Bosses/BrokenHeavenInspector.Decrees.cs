@@ -84,11 +84,11 @@ public partial class BrokenHeavenInspector
         foreach (float offset in returnToCenter ? ReturnDecreeColumns : LeaveDecreeColumns)
             Projectile.NewProjectile(NPC.GetSource_FromAI(), DecreeColumnCenter(offset), Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorDecreeBeamProjectile>(),
-                Math.Max(18, NPC.damage / 3), 1.2f, Main.myPlayer);
+                BossStatRules.HostileProjectileDamage(nameof(BrokenHeavenInspector), 3, 18), 1.2f, Main.myPlayer);
         if (decreeBlade)
             Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.InspectorVerdictBladeProjectile>(),
-                Math.Max(18, NPC.damage / 3), 1.2f, Main.myPlayer);
+                BossStatRules.HostileProjectileDamage(nameof(BrokenHeavenInspector), 3, 18), 1.2f, Main.myPlayer);
         if (decreePuppets) SpawnInspectorPuppets();
         nextReturnDecree = !nextReturnDecree; NPC.ai[2] = -DecreeRecoveryTicks; NPC.netUpdate = true;
         return true;
