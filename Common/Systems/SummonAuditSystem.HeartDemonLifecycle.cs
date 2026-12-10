@@ -182,6 +182,16 @@ public partial class SummonAuditSystem
                     "native eclipse heart fires toward the caster rather than the nearer observer");
             }
             AuditPersonalHazardHealthLoss(check, attack, caster);
+            var state = caster.GetModPlayer<XianXiaPlayer>();
+            int timer = state.tribulationTimer;
+            try
+            {
+                state.tribulationTimer = 0;
+                check(attack.active && attack.ModProjectile.CanDamage() == false,
+                    "native heart ranged attack is harmless immediately when the trial ends, before its next update");
+                AuditPersonalHazardHealthLoss(check, attack, caster, expectCasterDamage: false);
+            }
+            finally { state.tribulationTimer = timer; }
         }
         finally
         {

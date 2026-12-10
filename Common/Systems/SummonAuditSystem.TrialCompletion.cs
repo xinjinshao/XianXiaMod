@@ -201,7 +201,8 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.player[0],original)&&freeNpcs.Select(i=>Main.npc[i]).SequenceEqual(oldNpcs)&&freeShots.Select(i=>Main.projectile[i]).SequenceEqual(oldShots),"native trial terminal audit restores all borrowed entity slots");
     }
 
-    private static void AuditPersonalHazardHealthLoss(Action<bool, string> check, Projectile hazard, Player caster)
+    private static void AuditPersonalHazardHealthLoss(Action<bool, string> check, Projectile hazard, Player caster,
+        bool expectCasterDamage = true)
     {
         int slot = Enumerable.Range(0, Main.maxProjectiles).First(i => !Main.projectile[i].active);
         Projectile savedProjectile = Main.projectile[slot];
@@ -265,8 +266,12 @@ public partial class SummonAuditSystem
                 "native same-type unbound damage control can hurt the local spectator");
             Main.myPlayer = hazard.owner = caster.whoAmI;
             hazard.Damage();
-            check(caster.statLife < 10000 && caster.HasBuff(debuff),
-                "native bound hazard still damages and debuffs its co-located caster");
+            if (expectCasterDamage)
+                check(caster.statLife < 10000 && caster.HasBuff(debuff),
+                    "native bound hazard still damages and debuffs its co-located caster");
+            else
+                check(caster.statLife == 10000 && !caster.HasBuff(debuff),
+                    "native remnant hazard cannot damage or debuff its co-located caster after the trial ends");
         }
         finally
         {
