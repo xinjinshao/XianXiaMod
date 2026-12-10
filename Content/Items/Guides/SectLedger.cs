@@ -652,7 +652,9 @@ public class SectLedger : ModItem
         bool onCursor = !carried && HasLocalItemOnCursor(player, summon.Type);
         if (!carried && !onCursor)
             return requirement + RecipeGuidance(summon.Type, player);
-        return requirement + "\n" + Guidance(onCursor ? "SummonFromCursor" : "CarriedSummon").Format(Lang.GetItemNameValue(summon.Type))
+        string hint = onCursor ? "SummonFromCursor"
+            : player.inventory.Take(10).Any(item => !item.IsAir && item.type == summon.Type) ? "CarriedSummon" : "MoveCarriedSummon";
+        return requirement + "\n" + Guidance(hint).Format(Lang.GetItemNameValue(summon.Type))
             + (failure == null ? "" : ArenaRecipeGuidance(summon.Type, player));
     }
 

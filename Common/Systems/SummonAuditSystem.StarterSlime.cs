@@ -181,8 +181,11 @@ public partial class SummonAuditSystem
             string summonName = Lang.GetItemNameValue(incenseType);
             string cursorHint = ledger.GetLocalization("Guidance.SummonFromCursor").Format(summonName);
             string carriedHint = ledger.GetLocalization("Guidance.CarriedSummon").Format(summonName);
+            string moveHint = ledger.GetLocalization("Guidance.MoveCarriedSummon").Format(summonName);
             var previousContext = (Main.netMode, Main.myPlayer, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem);
             Item savedIncense = actor.inventory[incenseSlot];
+            const int lastHotbarSlot = 9, firstBagSlot = 10;
+            Item previousHotbar = actor.inventory[lastHotbarSlot], previousBag = actor.inventory[firstBagSlot];
             try
             {
                 Main.netMode = NetmodeID.SinglePlayer;
@@ -201,13 +204,26 @@ public partial class SummonAuditSystem
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.mouseLeft = Main.mouseLeftRelease = true;
                 Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, incenseSlot);
-                check(SectLedger.GetNextGuidance(actor).Contains(carriedHint) && Main.mouseItem.IsAir
+                check(SectLedger.GetNextGuidance(actor).Contains(incenseSlot < firstBagSlot ? carriedHint : moveHint) && Main.mouseItem.IsAir
                     && actor.inventory[incenseSlot] == savedIncense,
                     "native inventory transfer restores the normal carried summon action");
+                actor.inventory[incenseSlot] = new Item();
+                actor.inventory[lastHotbarSlot] = new Item();
+                actor.inventory[firstBagSlot] = savedIncense;
+                string bagGuide = SectLedger.GetNextGuidance(actor);
+                check(bagGuide.Contains(moveHint) && !bagGuide.Contains(carriedHint) && actor.inventory[firstBagSlot] == savedIncense,
+                    "native ledger asks for a hotbar transfer when the incense is in the first backpack slot");
+                actor.inventory[lastHotbarSlot] = savedIncense;
+                actor.inventory[firstBagSlot] = new Item(incenseType);
+                string hotbarGuide = SectLedger.GetNextGuidance(actor);
+                check(hotbarGuide.Contains(carriedHint) && !hotbarGuide.Contains(moveHint),
+                    "native ledger recognizes ready incense in the last hotbar slot even with a spare in the backpack");
             }
             finally
             {
                 (Main.netMode, Main.myPlayer, Main.mouseLeft, Main.mouseLeftRelease, Main.mouseItem) = previousContext;
+                actor.inventory[lastHotbarSlot] = previousHotbar;
+                actor.inventory[firstBagSlot] = previousBag;
                 actor.inventory[incenseSlot] = savedIncense;
             }
 

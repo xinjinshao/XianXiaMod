@@ -82,6 +82,7 @@ Mods: {
 					ClearCursorAtAlchemyStation: "你已靠近{0}。炼丹前，请先放下鼠标光标上的物品。"
 					ReadyToCraftAtStation: "你已备齐{1}的材料。靠近{0}时，打开制作栏制作。"
 					CarriedSummon: "背包中已有{0}。满足召唤条件后，在快捷栏选中并使用。"
+					MoveCarriedSummon: "将{0}从背包移到快捷栏。满足召唤条件后，选中并使用。"
 					SummonFromCursor: "将鼠标光标上的{0}放入快捷栏。满足召唤条件后，选中并使用。"
 					RetryWithCarriedToken: "当前境界的天劫尚未完成。在快捷栏选中已有的{0}并使用，即可重试。"
 					SpiritVeinWyrm: 在浅层灵脉击败敌怪，收集制作灵脉香的材料。可在任意地点使用灵脉香召唤{0}。
