@@ -1011,6 +1011,23 @@ public partial class SummonAuditSystem
             }
             WorldGen.PlaceObject(x, y, TileID.WorkBenches);
             beginner.AdjTiles();
+            int veinCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
+            string veinCrateName = Lang.GetItemNameValue(veinCrate);
+            string moveCrate = ledger.GetLocalization("Guidance.TalismanOpenCrateFromCursor").Format(veinCrateName);
+            string openCrate = ledger.GetLocalization("Guidance.TalismanOpenCarriedCrate").Format(veinCrateName);
+            var crateOnCursor = new Item(veinCrate);
+            Main.mouseItem = crateOnCursor;
+            string cursorPreparation = SectLedger.GetPreparation(beginner);
+            check(cursorPreparation.Contains(moveCrate) && !cursorPreparation.Contains(openCrate)
+                && !moveCrate.StartsWith("Mods.XianXia.", StringComparison.Ordinal) && Main.mouseItem == crateOnCursor,
+                "native beginner ledger guides an untouched cursor crate into the inventory");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+            string carriedPreparation = SectLedger.GetPreparation(beginner);
+            check(Main.mouseItem.IsAir && beginner.inventory[0].type == veinCrate && beginner.inventory[0].stack == 1
+                && carriedPreparation.Contains(openCrate) && !carriedPreparation.Contains(moveCrate),
+                "native moving the crate into inventory switches the ledger to its opening hint");
+            beginner.inventory[0].TurnToAir();
             int poleType = ItemID.WoodFishingPole;
             Recipe poleRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
                 && recipe.createItem.type == poleType && recipe.HasTile(TileID.WorkBenches));

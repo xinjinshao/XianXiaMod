@@ -149,6 +149,8 @@ public class SectLedger : ModItem
         string crateName = Lang.GetItemNameValue(crate);
         if (CarriedCount(player, crate, 1) > 0)
             return materials + "\n" + Guidance("TalismanOpenCarriedCrate").Format(crateName);
+        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == crate)
+            return materials + "\n" + Guidance("TalismanOpenCrateFromCursor").Format(crateName);
 
         bool inVeins = player.InModBiome<ShallowSpiritVeinsBiome>();
         string fishingKey = inVeins
