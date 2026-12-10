@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -302,11 +303,7 @@ public partial class SummonAuditSystem
             float r = 0, g = 0, b = 0;
             lamp.ModifyLight(x, bottom, ref r, ref g, ref b);
             check(r == 0 && g == 0 && b == 0, "fresh server restores the lamp without violet emission");
-            Wiring.TripWire(x - 1, bottom, 1, 1);
-            lamp.ModifyLight(x, bottom, ref r, ref g, ref b);
-            check(HasState(0) && b > r && r > 0, "fresh server lights all six cells through the restored circuit");
-            Wiring.TripWire(x - 1, bottom, 1, 1);
-            check(HasState(32), "fresh server can turn the restored lamp off again");
+            AuditLampPackets(check, lamp, x, bottom, HasState);
             return;
         }
 
@@ -335,6 +332,74 @@ public partial class SummonAuditSystem
             foreach (var cell in saved)
                 cell.Snapshot.Restore(Main.tile[cell.X, cell.Y]);
         }
+    }
+
+    private static void AuditLampPackets(Action<bool, string> check, AbyssalStarWombLampTile lamp, int x, int bottom, Func<int, bool> hasState)
+    {
+        int mode = Main.netMode, local = Main.myPlayer;
+        var clients = Netplay.Clients.Take(2).ToArray();
+        var connection = Netplay.Connection;
+        bool[] broadcast = NetMessage.buffer.Take(2).Select(buffer => buffer.broadcast).ToArray();
+        AuditOutputSocket[] outputs = [new(true), new(true)];
+        var region = (from dx in Enumerable.Range(-2, 5)
+                      from dy in Enumerable.Range(-3, 5)
+                      select (X: x + dx, Y: bottom + dy)).ToArray();
+        AuditTileSnapshot[] Capture() => region.Select(cell => AuditTileSnapshot.Capture(Main.tile[cell.X, cell.Y])).ToArray();
+        void Restore(AuditTileSnapshot[] snapshot)
+        {
+            for (int index = 0; index < region.Length; index++)
+                snapshot[index].Restore(Main.tile[region[index].X, region[index].Y]);
+        }
+        var original = Capture();
+        try
+        {
+            for (int peer = 0; peer < outputs.Length; peer++)
+            {
+                Netplay.Clients[peer] = new RemoteClient { Id = peer, Socket = outputs[peer], State = 10, IsActive = true };
+                Netplay.Clients[peer].TileSections[x / 200, bottom / 150] = true;
+                NetMessage.buffer[peer].broadcast = true;
+            }
+            foreach (int state in new[] { 0, 32 })
+            {
+                Main.netMode = NetmodeID.Server;
+                Main.myPlayer = Main.maxPlayers;
+                var before = Capture();
+                foreach (var output in outputs) output.Sent.Clear();
+                Wiring.TripWire(x - 1, bottom, 1, 1);
+                check(hasState(state), $"fresh server toggles the restored wired lamp to frame offset {state}");
+                var authoritative = Capture();
+                for (int peer = 0; peer < outputs.Length; peer++)
+                {
+                    var packets = outputs[peer].Sent.Where(packet => packet.Length > 2 && packet[2] == MessageID.TileSquare).ToArray();
+                    check(packets.Length == 1, $"native restored lamp sends one tile square per pulse to receiver {peer}");
+                    Restore(before);
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Main.myPlayer = peer;
+                    Netplay.Connection = new RemoteServer { State = 10 };
+                    byte[] payload = packets[0][2..];
+                    using var reader = new BinaryReader(new MemoryStream(payload));
+                    var buffer = new MessageBuffer { whoAmI = 256, readBuffer = payload, reader = reader };
+                    buffer.GetData(0, payload.Length, out int kind);
+                    float r = 0, g = 0, b = 0;
+                    lamp.ModifyLight(x + 1, bottom - 1, ref r, ref g, ref b);
+                    check(kind == MessageID.TileSquare && hasState(state)
+                        && (state == 0 ? b > r && r > 0 : r == 0 && g == 0 && b == 0),
+                        $"official tile decoder applies all six frames and updates lamp emission for receiver {peer}: offset {state}");
+                }
+                Restore(authoritative);
+            }
+        }
+        finally
+        {
+            Restore(original);
+            clients.CopyTo(Netplay.Clients, 0);
+            Netplay.Connection = connection;
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            for (int peer = 0; peer < broadcast.Length; peer++)
+                NetMessage.buffer[peer].broadcast = broadcast[peer];
+        }
+        check(original.SequenceEqual(Capture()), "native lamp packet audit restores the loaded tile state");
     }
 
     private static void AuditRouteFrameInteraction(Action<bool, string> check, EndgameRouteFrameTile frame, int item, int x, int y)
