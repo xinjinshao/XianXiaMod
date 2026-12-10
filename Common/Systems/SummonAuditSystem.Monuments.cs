@@ -184,10 +184,24 @@ public partial class SummonAuditSystem
                     WorldGen.PlaceObject(x, y, type);
                     check(Complete(type), $"native monument is complete before support removal: {name}/{side}");
                     if (name == "AbyssalStarWombLamp" && side == 0) {
+                        var lamp = (AbyssalStarWombLampTile)mod.Find<ModTile>(name + "Tile");
                         float red = 0, green = 0, blue = 0;
-                        mod.Find<ModTile>(name + "Tile").ModifyLight(x, y, ref red, ref green, ref blue);
+                        lamp.ModifyLight(x, y, ref red, ref green, ref blue);
                         check(Main.tileLighted[type] && red > 0 && green > 0 && blue > red,
                             "native star womb lamp registers and emits purple light");
+                        lamp.HitWire(x + 1, y);
+                        lamp.ModifyLight(x, y, ref red, ref green, ref blue);
+                        int frameX = 0, frameY = 0;
+                        lamp.AnimateIndividualTile(type, x + 1, y, ref frameX, ref frameY);
+                        check(red == 0f && green == 0f && blue == 0f && frameX == -32
+                            && Enumerable.Range(0, 2).All(dx => Enumerable.Range(0, 3).All(dy =>
+                                Main.tile[x + dx, y - 2 + dy].TileFrameX == 32 + dx * 16)),
+                            "native lamp wire input turns all cells off and preserves their sprite offsets");
+                        lamp.HitWire(x, y - 2);
+                        lamp.ModifyLight(x, y, ref red, ref green, ref blue);
+                        check(Complete(type) && blue > red && red > 0f,
+                            "native lamp wire input through another cell restores default frames and violet light");
+                        lamp.HitWire(x, y);
                     }
                     if (name == "EndgameRouteFrame" && side == 0)
                         AuditRouteFrameInteraction(check, (EndgameRouteFrameTile)mod.Find<ModTile>(name + "Tile"), item, x, y);

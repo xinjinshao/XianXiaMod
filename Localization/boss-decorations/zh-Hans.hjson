@@ -17,7 +17,7 @@
       },
       "BossDecorations": {
         "PlaceableTooltip": "可放置为2×3装饰物件，拆除返还",
-        "LampTooltip": "放置后发出紫色光芒"
+        "LampTooltip": "放置后发出紫色光芒，可接入电线开关。"
       }
     }
   }

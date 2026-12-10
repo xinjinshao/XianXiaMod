@@ -17,7 +17,7 @@
       },
       "BossDecorations": {
         "PlaceableTooltip": "Placeable 2x3 decoration; recovered when mined",
-        "LampTooltip": "Emits violet light when placed"
+        "LampTooltip": "Emits violet light when placed. Connect to a wire to toggle it."
       }
     }
   }
