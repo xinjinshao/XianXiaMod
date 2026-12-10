@@ -168,12 +168,12 @@ public class SectLedger : ModItem
             else
             {
                 string worm = Lang.GetNPCNameValue(NPCID.Worm);
-                string net = Lang.GetItemNameValue(ItemID.BugNet);
-                fishing += "\n" + (CarriedCount(player, ItemID.BugNet, 1) > 0
-                    ? Guidance("TalismanFishingCatchBait").Format(net, worm)
-                    : local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.BugNet
-                        ? Guidance("TalismanFishingNetFromCursor").Format(net, worm)
-                        : Guidance("TalismanFishingBait").Format(net, Lang.GetNPCNameValue(NPCID.Merchant), worm,
+                Item net = player.inventory.Take(58).FirstOrDefault(item => !item.IsAir && ItemID.Sets.CatchingTool[item.type]);
+                fishing += "\n" + (net != null
+                    ? Guidance("TalismanFishingCatchBait").Format(net.Name, worm)
+                    : local && !Main.mouseItem.IsAir && ItemID.Sets.CatchingTool[Main.mouseItem.type]
+                        ? Guidance("TalismanFishingNetFromCursor").Format(Main.mouseItem.Name, worm)
+                        : Guidance("TalismanFishingBait").Format(Lang.GetItemNameValue(ItemID.BugNet), Lang.GetNPCNameValue(NPCID.Merchant), worm,
                             ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
             }
         }

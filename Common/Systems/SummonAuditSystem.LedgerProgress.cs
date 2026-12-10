@@ -1053,6 +1053,22 @@ public partial class SummonAuditSystem
                 "native moving bait into inventory clears the bait preparation hint");
             beginner.inventory[1].TurnToAir();
             beginner.inventory[0].TurnToAir();
+            foreach (int netType in new[] { ItemID.GoldenBugNet, ItemID.FireproofBugNet })
+            {
+                Main.mouseItem = new Item(netType);
+                string upgradedName = Main.mouseItem.Name;
+                string moveUpgraded = ledger.GetLocalization("Guidance.TalismanFishingNetFromCursor").Format(upgradedName, wormName);
+                string catchUpgraded = ledger.GetLocalization("Guidance.TalismanFishingCatchBait").Format(upgradedName, wormName);
+                check(SectLedger.GetPreparation(beginner).Contains(moveUpgraded),
+                    $"native cursor guidance names catching tool {netType}");
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                Terraria.UI.ItemSlot.LeftClick(beginner.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, 0);
+                string upgradedPreparation = SectLedger.GetPreparation(beginner);
+                check(Main.mouseItem.IsAir && beginner.inventory[0].type == netType
+                    && upgradedPreparation.Contains(catchUpgraded) && !upgradedPreparation.Contains(moveUpgraded),
+                    $"native carried guidance names catching tool {netType} after transfer");
+                beginner.inventory[0].TurnToAir();
+            }
             int veinCrate = ModContent.ItemType<SpiritVeinFishingCrate>();
             string veinCrateName = Lang.GetItemNameValue(veinCrate);
             string moveCrate = ledger.GetLocalization("Guidance.TalismanOpenCrateFromCursor").Format(veinCrateName);
