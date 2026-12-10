@@ -19,6 +19,12 @@ public partial class SummonAuditSystem
         string[] essenceNames = ["EssenceofEleum", "EssenceofHavoc", "EssenceofSunlight"];
         bool calamityLoaded = ModLoader.TryGetMod("CalamityMod", out var calamity);
         int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
+        var sourceLines = new System.Collections.Generic.List<TooltipLine>();
+        new Item(stoneType).ModItem.ModifyTooltips(sourceLines);
+        string crateName = Lang.GetItemNameValue(ModContent.ItemType<global::XianXia.Content.Items.Fishing.SpiritVeinFishingCrate>());
+        check(sourceLines.Count(line => line.Name == "SpiritVeinFishingSource"
+            && line.Text.Contains(crateName) && !line.Text.Contains("Mods.XianXia.") && !line.Text.Contains("{0}")) == 1,
+            "native spirit stone names the registered fishing crate through the localized source tooltip");
         if (!ModContent.GetInstance<XianXiaConfig>().EnableSoftCompatibilityHooks || !calamityLoaded) {
             check(CalamityRecipeSystem.RegisteredRecipeCount == 0, "native standalone or disabled compatibility has no registered Calamity bridge recipes");
             var stone = new Item(stoneType);

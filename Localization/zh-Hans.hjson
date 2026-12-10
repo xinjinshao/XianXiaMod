@@ -3,7 +3,8 @@ Mods: {
 		Items: {
 			LowGradeSpiritStone: {
 				DisplayName: 下品灵石
-				Tooltip: 灵脉凝成的低阶灵石，部分新世界地下金箱也有补给。拾取或携带后会发现灵气。
+				Tooltip: 可在浅层灵脉中开采。若创建世界时开启修行世界生成，部分地下金箱也会提供补给。拾取或携带后会发现灵气。
+				FishingSource: "也可开启{0}获得。天然或人工浅层灵脉均可钓到该匣。"
 			}
 
 			SpiritGel: {

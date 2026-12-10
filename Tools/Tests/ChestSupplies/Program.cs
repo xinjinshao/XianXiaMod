@@ -55,8 +55,11 @@ Console.WriteLine($"Including safe pickup awareness: {checks} checks.");
 var sourceStone=new XianXia.Content.Items.Materials.LowGradeSpiritStone();sourceStone.Item.type=900;sourceStone.Item.stack=4;
 var sourceLines=new List<Terraria.ModLoader.TooltipLine>();
 XianXia.Common.Systems.CalamityRecipeSystem.SourceHint="";sourceStone.ModifyTooltips(sourceLines);
-Check(sourceLines.Count==0,"Spirit stone has no optional-source line when no integration recipes exist");
+Check(sourceLines.Count==1 && sourceLines[0].Text=="Mods.XianXia.Items.LowGradeSpiritStone.FishingSource: registered item 900",
+    "Spirit stone always advertises the registered fishing crate without an unavailable compatibility source");
+sourceLines.Clear();
 XianXia.Common.Systems.CalamityRecipeSystem.SourceHint="localized registered recipe source";sourceStone.ModifyTooltips(sourceLines);
-Check(sourceLines.Count==1&&sourceLines[0].Text==XianXia.Common.Systems.CalamityRecipeSystem.SourceHint,"Actual spirit stone tooltip displays only the registry's source hint");
+Check(sourceLines.Count==2&&sourceLines[1].Text==XianXia.Common.Systems.CalamityRecipeSystem.SourceHint,
+    "Optional source is displayed alongside the native fishing source");
 Check(sourceStone.Item.type==900&&sourceStone.Item.stack==4,"Reading source hint does not consume or replace the stone");
 Console.WriteLine($"Including optional source tooltip: {checks} checks.");

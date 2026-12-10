@@ -20,3 +20,6 @@ namespace Terraria.Utilities {public class UnifiedRandom {
 }}
 
 namespace XianXia.Common.Systems {public static class CalamityRecipeSystem {public static string SourceHint="";public static string GetSourceHint()=>SourceHint;}}
+namespace Terraria {public static class Lang {public static string GetItemNameValue(int type)=>$"registered item {type}";}}
+namespace Terraria.Localization {public static class Language {public static string GetTextValue(string key, object argument)=>$"{key}: {argument}";}}
+namespace XianXia.Content.Items.Fishing {public class SpiritVeinFishingCrate {}}

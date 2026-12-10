@@ -3,7 +3,8 @@ Mods: {
 		Items: {
 			LowGradeSpiritStone: {
 				DisplayName: Low-Grade Spirit Stone
-				Tooltip: Found in shallow veins and some underground gold chests in new worlds. Picking it up or carrying it awakens spiritual energy awareness.
+				Tooltip: Found in shallow veins and in some underground gold chests when cultivation world generation is enabled during world creation. Picking it up or carrying it awakens spiritual energy awareness.
+				FishingSource: "Also found in the {0}, caught in natural or player-built Shallow Spirit Veins."
 			}
 
 			SpiritGel: {

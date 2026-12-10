@@ -1,7 +1,9 @@
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Fishing;
 
 namespace XianXia.Content.Items.Materials;
 
@@ -9,6 +11,9 @@ public class LowGradeSpiritStone : ModItem
 {
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
     {
+        string crateName = Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>());
+        tooltips.Add(new TooltipLine(Mod, "SpiritVeinFishingSource",
+            Language.GetTextValue("Mods.XianXia.Items.LowGradeSpiritStone.FishingSource", crateName)));
         string hint = global::XianXia.Common.Systems.CalamityRecipeSystem.GetSourceHint();
         if (hint.Length > 0) tooltips.Add(new TooltipLine(Mod, "CalamitySource", hint));
     }
