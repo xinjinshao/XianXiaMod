@@ -417,9 +417,24 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
-            world.LoadWorldData(new TagCompound());
             for (int i = 0; i < items.Length; i++) Main.item[i] = new Item { whoAmI = i };
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+
+            string restoredTotal = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_EXPECT_TOWN_CLAIM_REPUTATION");
+            if (!string.IsNullOrEmpty(restoredTotal))
+            {
+                check(int.TryParse(restoredTotal, out int restoredReputation) && DownedBossSystem.SectReputation == restoredReputation
+                    && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
+                    && DownedBossSystem.DownedBosses.SetEquals(new[] { quest.Boss }),
+                    "cold server restores the exact boss, commission receipt and reputation from the world file");
+                resident.ClaimCommissionOnServer(visitor);
+                check(!Main.item.Any(item => item.active) && DownedBossSystem.SectReputation == restoredReputation
+                    && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
+                    "cold server does not grant rewards or reputation on replay of its saved commission");
+                return;
+            }
+
+            world.LoadWorldData(new TagCompound());
 
             string blocked = resident.ClaimCommissionOnServer(visitor).ToString();
             check(blocked.Contains(Language.GetTextValue(CultivationBossNames.DisplayKey(quest.Boss)), StringComparison.Ordinal)
@@ -445,6 +460,8 @@ public partial class SummonAuditSystem
             check(Main.item.Where(item => item.active).SequenceEqual(rewards)
                 && DownedBossSystem.SectReputation == expectedReputation && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
                 "fresh resident does not add any reward or reputation on repeat claim");
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_TOWN_CLAIM") == "1")
+                SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TownClaims"), resident.Name);
         }
         finally
         {
