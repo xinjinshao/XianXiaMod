@@ -272,6 +272,31 @@ public partial class SummonAuditSystem
                 check(SectLedger.RecipeGuidance(summon, fisher).Contains(carriedHint) == (crate.ProgressionTier == 0),
                     "native ledger only recommends opening a carried crate if the current world allows it");
                 fisher.inventory[1] = new Item();
+                var cursorContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                try
+                {
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    Main.myPlayer = fisher.whoAmI;
+                    Main.mouseItem = new Item(crate.Type);
+                    string cursorHint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialCursorCrate",
+                        Lang.GetItemNameValue(crate.BiomeMaterialType), Lang.GetItemNameValue(crate.Type));
+                    string lockedHint = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SummonMaterialLockedCursorCrate",
+                        Lang.GetItemNameValue(crate.BiomeMaterialType), Lang.GetItemNameValue(crate.Type), crate.OpeningStatusText());
+                    string beforeUnlock = SectLedger.RecipeGuidance(summon, fisher);
+                    check(!beforeUnlock.Contains(hint) && !beforeUnlock.Contains(carriedHint)
+                        && beforeUnlock.Contains(crate.ProgressionTier == 0 ? cursorHint : lockedHint),
+                        "native summon guide distinguishes openable and locked crates on the local cursor");
+                    Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
+                    check(SectLedger.RecipeGuidance(summon, fisher).Contains(cursorHint) && Main.mouseItem.stack == 1,
+                        "native summon guide switches to the cursor transfer instruction after the crate unlocks");
+                    Main.netMode = NetmodeID.Server;
+                    check(!SectLedger.RecipeGuidance(summon, fisher).Contains(cursorHint),
+                        "native summon guide ignores the local cursor on the server");
+                }
+                finally
+                {
+                    (Main.netMode, Main.myPlayer, Main.mouseItem) = cursorContext;
+                }
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = true;
                 check(SectLedger.RecipeGuidance(summon, fisher).Contains(hint),
                     "native ledger names the registered fishing alternative and exact catch biome once unlocked");

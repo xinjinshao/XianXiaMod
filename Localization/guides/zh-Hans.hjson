@@ -60,6 +60,8 @@ Mods: {
 					SummonMaterialCrate: "也可在{2}钓取并开启{1}，获得{0}。"
 					SummonMaterialCarriedCrate: "开启背包中的{1}可获得{0}。"
 					SummonMaterialLockedCrate: "背包中的{1}含有{0}，但尚未解锁。{2}"
+					SummonMaterialCursorCrate: "将光标上的{1}放入背包，再打开它获得{0}。"
+					SummonMaterialLockedCursorCrate: "光标上的{1}含有{0}，但尚未解锁。{2}"
 					GreenwoodRootSource: "缺少{0}时，可在青木药园击败{1}获取。"
 					FurnaceSlagSource: "缺少{0}时，可在沉炉矿脉击败{1}或{2}获取。"
 					StarCrystalSource: "缺少{0}时，可在星渊裂隙挖掘天然晶块，或在困难模式下于当地击败{1}。"

@@ -726,7 +726,7 @@ public class SectLedger : ModItem
                     int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
                     if (CarriedCount(player, crate, 1) > 0)
                         result += "\n" + Guidance("SpiritGelOpenCrate").Format(Lang.GetItemNameValue(crate), Lang.GetItemNameValue(group.Key));
-                    else
+                    else if (!HasLocalItemOnCursor(player, crate))
                         result += "\n" + Guidance(Main.notTheBeesWorld ? "SpiritGelHoneyFishingSource" : "SpiritGelFishingSource").Format(
                             Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
                 }
@@ -763,14 +763,17 @@ public class SectLedger : ModItem
                 string materialName = Lang.GetItemNameValue(material);
                 string crateName = Lang.GetItemNameValue(crate.Type);
                 bool carried = CarriedCount(player, crate.Type, 1) > 0;
+                bool onCursor = !carried && HasLocalItemOnCursor(player, crate.Type);
                 if (!crate.CanRightClick())
                 {
-                    if (carried)
-                        result += "\n" + Guidance("SummonMaterialLockedCrate").Format(materialName, crateName, crate.OpeningStatusText());
+                    if (carried || onCursor)
+                        result += "\n" + Guidance(onCursor ? "SummonMaterialLockedCursorCrate" : "SummonMaterialLockedCrate")
+                            .Format(materialName, crateName, crate.OpeningStatusText());
                     continue;
                 }
                 result += "\n" + (carried
                     ? Guidance("SummonMaterialCarriedCrate").Format(materialName, crateName)
+                    : onCursor ? Guidance("SummonMaterialCursorCrate").Format(materialName, crateName)
                     : Guidance("SummonMaterialCrate").Format(materialName, crateName, biome.DisplayName.Value));
             }
             int trialToken = ModContent.ItemType<SectTrialToken>();
