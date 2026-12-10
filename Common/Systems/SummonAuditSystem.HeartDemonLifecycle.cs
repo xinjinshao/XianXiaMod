@@ -42,7 +42,11 @@ public partial class SummonAuditSystem
                     "native live heart demon contact and released projectile exclude town NPCs");
             }
             finally { caster.Center = oldCasterCenter; }
-            if (invalid == 0) AuditHeartDemonRangedHealthLoss(check, npc, caster, observer);
+            if (invalid == 0)
+            {
+                AuditHeartDemonContactHealthLoss(check, npc, caster, observer);
+                AuditHeartDemonRangedHealthLoss(check, npc, caster, observer);
+            }
             switch(invalid) {
                 case 0: state.tribulationTimer=0; break;
                 case 1: caster.dead=true; break;
@@ -68,6 +72,66 @@ public partial class SummonAuditSystem
             foreach(var shot in Main.projectile.Where(p=>p.active&&!shots.Contains(p))){shot.damage=0;shot.active=false;}
             foreach(var item in Main.item.Where(i=>i.active&&!items.Contains(i)))item.active=false;
             Main.combatText=combatText;Main.npc[slot]=original;for(int i=0;i<2;i++)Main.player[i]=players[i];Main.netMode=mode;Main.myPlayer=local;Main.rand=random;kills.CopyTo(NPC.killCount,0);
+        }
+    }
+
+    private static void AuditHeartDemonContactHealthLoss(Action<bool, string> check, NPC heart, Player caster, Player observer)
+    {
+        var contact = typeof(Player).GetMethod("Update_NPCCollision", BindingFlags.Instance | BindingFlags.NonPublic
+            | BindingFlags.Public, null, Type.EmptyTypes, null);
+        check(contact != null, "native player NPC collision entry point is available");
+        var before = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc);
+        var players = new[] { caster, observer };
+        var previousPlayers = players.Select(player => (player.Center, player.velocity, player.statLife, player.statLifeMax2,
+            player.statDefense, player.endurance, player.immune, player.immuneTime,
+            (int[])player.hurtCooldowns.Clone(), (int[])player.buffType.Clone(), (int[])player.buffTime.Clone())).ToArray();
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            Main.npc = Main.npc.Select(_ => new NPC()).ToArray();
+            Main.npc[heart.whoAmI] = heart;
+            foreach (Player player in players)
+            {
+                player.Center = heart.Center;
+                player.statLife = player.statLifeMax2 = 10000;
+                player.statDefense = Player.DefenseStat.Default;
+                player.endurance = 0f;
+                player.immune = false;
+                player.immuneTime = 0;
+                Array.Clear(player.hurtCooldowns);
+            }
+            Main.myPlayer = observer.whoAmI;
+            contact.Invoke(observer, null);
+            check(observer.statLife == 10000, "native heart contact leaves the overlapping local observer unharmed");
+
+            var natural = new NPC { whoAmI = heart.whoAmI };
+            natural.SetDefaults(heart.type);
+            natural.active = true;
+            natural.damage = heart.damage;
+            natural.Center = heart.Center;
+            Main.npc[heart.whoAmI] = natural;
+            contact.Invoke(observer, null);
+            check(observer.statLife < 10000, "native ordinary enemy of the same type can damage the same observer on contact");
+
+            Main.npc[heart.whoAmI] = heart;
+            Main.myPlayer = caster.whoAmI;
+            contact.Invoke(caster, null);
+            check(caster.statLife < 10000, "native heart contact still damages its overlapping trial owner");
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, Main.npc) = before;
+            for (int i = 0; i < players.Length; i++)
+            {
+                Player player = players[i];
+                (player.Center, player.velocity, player.statLife, player.statLifeMax2, player.statDefense,
+                    player.endurance, player.immune, player.immuneTime, var cooldowns, var buffs, var buffTimes) = previousPlayers[i];
+                cooldowns.CopyTo(player.hurtCooldowns, 0);
+                buffs.CopyTo(player.buffType, 0);
+                buffTimes.CopyTo(player.buffTime, 0);
+            }
         }
     }
 
