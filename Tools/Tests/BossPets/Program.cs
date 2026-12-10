@@ -16,7 +16,27 @@ foreach(int kind in new[]{0,1})foreach(int mode in new[]{0,1,2})foreach(int bad 
  Main.netMode=mode;Main.myPlayer=0;Main.player[0]=new Player{whoAmI=0,Buff=true};ModProjectile checkedPet=kind==0?new SmallTabletPetProjectile():new BlackFurnaceIronGolemPetProjectile();checkedPet.SetDefaults();checkedPet.Projectile.owner=0;checkedPet.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());var checkedEntity=checkedPet.Projectile;
  switch(bad){case 0:checkedEntity.owner=-1;break;case 1:Main.player[0]=null!;break;case 2:Main.player[0].dead=true;break;case 3:Main.player[0].active=false;break;case 4:checkedEntity.Center=new(float.NaN,0);break;case 5:checkedEntity.velocity=new(float.PositiveInfinity,0);break;case 6:checkedEntity.width=25;break;case 7:checkedEntity.timeLeft=181;break;case 8:checkedEntity.rotation=float.NaN;break;}
  checkedPet.AI();Check(checkedPet.CanDamage()==false,"Malformed or waiting pet remains harmless");
- if(mode==1&&bad>=1&&bad<=3)Check(checkedEntity.active&&checkedEntity.timeLeft==180,"Client missing living owner waits without renewing pet lease");
+ if(mode==1&&bad>=1&&bad<=3)Check(checkedEntity.active&&checkedEntity.hide&&checkedEntity.velocity==Vector2.Zero&&checkedEntity.timeLeft==180,"Client missing living owner waits hidden without renewing pet lease");
  else Check(!checkedEntity.friendly&&checkedEntity.hide&&checkedEntity.timeLeft<=6,"Invalid pet geometry or authority owner clears safely");
 }
 Console.WriteLine($"Boss pet invalid state matrix: {assertions} assertions.");
+
+foreach (var entry in pets)
+{
+    Main.netMode = 1;
+    Main.myPlayer = 1;
+    var owner = new Player { whoAmI = 0 };
+    Main.player[0] = owner;
+    ModProjectile pet = entry.Pet is SmallTabletPetProjectile ? new SmallTabletPetProjectile() : new BlackFurnaceIronGolemPetProjectile();
+    pet.SetDefaults();
+    pet.Projectile.owner = 0;
+    pet.Projectile.velocity = new Vector2(3, 0);
+    pet.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
+    pet.AI();
+    Check(pet.Projectile.active && pet.Projectile.hide && pet.Projectile.velocity == Vector2.Zero && pet.Projectile.timeLeft == 180,
+        "Remote pet hides without cancelling or renewing when its buff is missing");
+    owner.Buff = true;
+    pet.AI();
+    Check(!pet.Projectile.hide && pet.Projectile.timeLeft == 2, "Remote pet becomes visible once the owner's buff arrives");
+}
+Console.WriteLine($"Boss pet deferred visibility: {assertions} assertions.");

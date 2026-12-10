@@ -80,9 +80,21 @@ public partial class SummonAuditSystem {
             foreach (var entry in entries) {
                 var p = Spawn(entry,NetmodeID.SinglePlayer); var actor = Main.player[0]; p.Center = actor.Center + new Vector2(3000,0); p.ModProjectile.AI();
                 check(p.Center == actor.Center + new Vector2(-48 * actor.direction,-56) && p.velocity == Vector2.Zero && p.netUpdate,"native owner pet teleport retains original idle offset");
-                Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 1; actor.ClearBuff(entry.Item2); p.ModProjectile.AI(); check(p.active && p.timeLeft == 2,"native observing pet waits for missing buff");
-                actor.AddBuff(entry.Item2,18000); p.ModProjectile.AI(); check(p.active && p.timeLeft == 2,"native delayed buff preserves uncancelled pet");
+                Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 1;
+                actor.active = false;
+                p.velocity = Vector2.UnitX;
+                p.ModProjectile.AI();
+                check(p.active && p.hide && p.velocity == Vector2.Zero && p.timeLeft == 2,
+                    "native observing pet hides and stops while owner data is unavailable");
+                actor.active = true;
+                actor.ClearBuff(entry.Item2);
+                p.ModProjectile.AI();
+                check(p.active && p.hide && p.timeLeft == 2,"native observing pet remains hidden while waiting for a missing buff");
+                actor.AddBuff(entry.Item2,18000); p.ModProjectile.AI(); check(p.active && !p.hide && p.timeLeft == 2,"native delayed buff reveals the uncancelled pet");
                 p.ModProjectile.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 1 }))); p.ModProjectile.AI(); check(p.hide && !p.friendly && p.timeLeft <= 6,"native received pet cancellation stops movement and display");
+                p.ModProjectile.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
+                p.ModProjectile.AI();
+                check(p.hide && p.velocity == Vector2.Zero, "native stale update cannot reveal a cancelled pet despite a valid owner and buff");
             }
         } finally { Clear(); Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; Main.combatText = text; clients.CopyTo(Netplay.Clients,0); }
     }

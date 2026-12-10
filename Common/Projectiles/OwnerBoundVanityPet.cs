@@ -31,14 +31,28 @@ public abstract class OwnerBoundVanityPet : ModProjectile {
         if (!ValidSlot || Main.player[Projectile.owner] == null) { Projectile.active = false; return; }
         if (Main.netMode != NetmodeID.MultiplayerClient && Projectile.active) Projectile.Kill();
     }
+    private void WaitForOwner()
+    {
+        Projectile.hide = true;
+        Projectile.velocity = Vector2.Zero;
+    }
+
     public override void AI() {
         if (cancelled || !ValidGeometry || !ValidSlot) { Cancel(); return; }
         Player owner = Main.player[Projectile.owner];
         if (owner == null || !owner.active || owner.dead || !Finite(owner.Center) || !Finite(owner.velocity) || !ownerBinding.Matches(Projectile,owner)) {
-            if (Main.netMode != NetmodeID.MultiplayerClient) Cancel(); return;
+            if (Main.netMode == NetmodeID.MultiplayerClient) WaitForOwner();
+            else Cancel();
+            return;
         }
-        if (owner.HasBuff(PetBuff)) Projectile.timeLeft = 2;
-        else { if (Main.myPlayer == Projectile.owner) Cancel(); return; }
+        if (!owner.HasBuff(PetBuff))
+        {
+            if (Main.myPlayer == Projectile.owner) Cancel();
+            else if (Main.netMode == NetmodeID.MultiplayerClient) WaitForOwner();
+            return;
+        }
+        Projectile.hide = false;
+        Projectile.timeLeft = 2;
         Vector2 idle = owner.Center + new Vector2(-48 * owner.direction,-56), delta = idle - Projectile.Center;
         if (!Finite(idle) || !Finite(delta)) { Cancel(); return; }
         if (delta.LengthSquared() > 1600f * 1600f && Main.myPlayer == Projectile.owner) {
