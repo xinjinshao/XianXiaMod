@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using XianXia.Common.Systems;
@@ -268,7 +269,24 @@ hawk.PostAI();
 Main.player[0].Center = new(100, 0);
 Check(hawk.NPC.velocity.X == 15 && hawk.NPC.localAI[1] == 1 && hawk.NPC.netUpdate && CopyHawkWarning() == 0,
     "Server launches along the locked warning even when the same target dodges to the other side.");
-for(int i=0;i<30;i++)hawk.PostAI();Check(Math.Abs(hawk.NPC.velocity.X-4.5f)<0.001f&&hawk.NPC.localAI[1]==0&&Dust.Calls==dust,"Server exits dive after 30 ticks without particles");
+Main.netMode = NetmodeID.MultiplayerClient;
+hawkObserver.NPC.velocity = new(-3, 2);
+hawkObserver.PostAI();
+Check(hawkObserver.NPC.velocity == new Vector2(15, 0) && hawkObserver.NPC.localAI[1] == 0,
+    "A synchronized observer keeps the flight direction without starting an authoritative dive.");
+hawkObserver.NPC.collideX = true;
+hawkObserver.NPC.velocity = Vector2.Zero;
+hawkObserver.PostAI();
+Check(hawkObserver.NPC.velocity == Vector2.Zero, "Observer stops flight prediction after tile contact.");
+Main.netMode = NetmodeID.Server;
+for (int i = 0; i < 29; i++)
+{
+    hawk.NPC.velocity = new(-3, 2);
+    hawk.PostAI();
+    Check(hawk.NPC.velocity == new Vector2(15, 0), "Ordinary flight steering cannot bend the active dive.");
+}
+hawk.PostAI();
+Check(Math.Abs(hawk.NPC.velocity.X-4.5f)<0.001f&&hawk.NPC.localAI[1]==0&&Dust.Calls==dust,"Server exits dive after 30 ticks without particles");
 hawk.NPC.localAI[0] = 139;
 hawk.PostAI();
 Check(hawk.NPC.localAI[1] == 0, "A timer without a locked warning cannot start an untelegraphed dive.");
@@ -283,6 +301,13 @@ hawk.NPC.netUpdate = false;
 hawk.PostAI();
 Check(Math.Abs(hawk.NPC.velocity.X - 4.5f) < 0.001f && !hawk.NPC.netUpdate, "Continued obstruction does not repeatedly apply dive braking.");
 Collision.LineBlocked = false;
+hawk.NPC.localAI[0] = 109;
+for (int frame = 0; frame < 31; frame++) hawk.PostAI();
+hawk.NPC.collideY = true;
+hawk.PostAI();
+Check(hawk.NPC.localAI[1] == 0 && Math.Abs(hawk.NPC.velocity.X - 4.5f) < 0.001f,
+    "Authority terminates the locked dive at tile contact even with a visible target.");
+hawk.NPC.collideY = false;
 hawk.NPC.localAI[0]=109;for(int frame=0;frame<31;frame++)hawk.PostAI();Main.player[0].dead=true;hawk.NPC.netUpdate=false;hawk.PostAI();Check(hawk.NPC.localAI[0]==0&&hawk.NPC.localAI[1]==0&&hawk.NPC.netUpdate,"Losing target brakes and clears dive");
 Main.player[0].dead = false;
 Main.player[0].Center = new(100, 0);

@@ -881,6 +881,10 @@ public partial class SummonAuditSystem
                     actor.Center = targetCenter;
                     check(enemy.localAI[1] == 1 && Math.Abs(enemy.velocity.X - 15f) < 0.001f,
                         "native hawk launches along its warning on the scheduled frame even if its target changes sides");
+                    enemy.velocity = new Vector2(-3, 2);
+                    enemy.ModNPC.PostAI();
+                    check(enemy.velocity == new Vector2(15, 0) && enemy.localAI[1] == 1,
+                        "native hawk flight restores the locked direction after ordinary steering changes its velocity");
 
                     PlaceWall();
                     enemy.netUpdate = false;
@@ -1208,7 +1212,7 @@ public partial class SummonAuditSystem
                     "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
                 if (authority.ModNPC is ThunderPatternHawk && expected > 0)
                 {
-                    phase.Position = 1;
+                    phase.Position = 2;
                     using var warning = new BinaryReader(phase);
                     var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
