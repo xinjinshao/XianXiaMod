@@ -56,9 +56,10 @@ public class SectLedger : ModItem
                 return true;
             }
             Main.NewText(CultivationStatusText.Summary(player.GetModPlayer<XianXiaPlayer>()), 120, 245, 220);
-            Main.NewText(GetPreparation(player), 120, 245, 220);
             Main.NewText(GetNextGuidance(player), 120, 245, 220);
             Main.NewText(SpiritTideSystem.GetGuidance(player), 120, 245, 220);
+            foreach (string line in GetPreparation(player).Split('\n', System.StringSplitOptions.RemoveEmptyEntries))
+                Main.NewText(line, 120, 245, 220);
         }
 
         return true;

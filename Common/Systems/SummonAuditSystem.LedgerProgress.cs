@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -651,6 +652,7 @@ public partial class SummonAuditSystem
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
+                ExportLedgerClientCharacters(check);
                 AuditPlacedAlchemyStationGuidance(check, ledger);
                 AuditSpiritCoreTooltip(check);
                 AuditCarriedLateBreakthroughItems(check, ledger);
@@ -830,6 +832,34 @@ public partial class SummonAuditSystem
             && !carried.Contains(fishing) && !carried.Contains(construction) && state.CaptureSnapshot() == before
             && beginner.inventory[0].stack == 1 && beginner.inventory[1].stack == 5 && beginner.inventory[2].stack == 1,
             "native beginner ledger recommends using a carried talisman without consuming items or altering progression");
+    }
+
+    private static void ExportLedgerClientCharacters(Action<bool, string> check)
+    {
+        string directory = Path.Combine(Main.SavePath, "XianXia", "LedgerClientCharacters");
+        Directory.CreateDirectory(directory);
+        int ledgerType = ModContent.ItemType<SectLedger>();
+        foreach (var (name, stage) in new[]
+        {
+            ("Ledger Condensation", CultivationStage.QiAwakening),
+            ("Ledger Foundation", CultivationStage.QiCondensation)
+        })
+        {
+            var character = new Player { name = name, statLifeMax = 100, statLife = 100 };
+            character.inventory[0] = new Item(ledgerType);
+            var state = character.GetModPlayer<XianXiaPlayer>();
+            state.discoveredSpiritualEnergy = true;
+            state.cultivationStage = stage;
+            string path = Path.Combine(directory, name + ".plr");
+            WriteCultivationPlayerFiles(character, path);
+            Player restored = Player.LoadPlayer(path, false).Player;
+            var restoredState = restored.GetModPlayer<XianXiaPlayer>();
+            check(restored.name == name && restored.inventory[0].type == ledgerType && restored.inventory[0].stack == 1
+                && restoredState.cultivationStage == stage && restoredState.discoveredSpiritualEnergy
+                && restored.inventory.Skip(1).All(item => item.IsAir)
+                && SectLedger.GetPreparation(restored) == SectLedger.GetPreparation(character),
+                $"native client ledger fixture round-trips its stage, hotbar ledger, and missing-material preparation: {name}");
+        }
     }
 
     private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
