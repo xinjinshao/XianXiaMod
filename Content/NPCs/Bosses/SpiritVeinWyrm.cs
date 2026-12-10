@@ -18,6 +18,8 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
 {
     private const int BodySegments = 7;
     internal const int DashWarningTicks = 30;
+    private const int DashTicks = 42, FinalDashTicks = 54;
+    private const float DashAcceleration = 0.11f, DashSpeedMultiplier = 1.5f;
     private Player dashTarget;
     internal override bool IsWormHead => true;
     internal const float SegmentSpacing = 34f;
@@ -56,8 +58,13 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         Music = MusicID.Boss1;
     }
 
-    public override bool CanHitPlayer(Player target, ref int cooldownSlot) =>
-        base.CanHitPlayer(target, ref cooldownSlot);
+    private bool HasValidDashState => NPC.ai[1] is >= -DashWarningTicks and <= FinalDashTicks
+        && NPC.ai[1] == MathF.Truncate(NPC.ai[1]) && (NPC.ai[1] == 0f || float.IsFinite(NPC.ai[3]));
+
+    internal override bool ContactEnabled => HasValidDashState && NPC.ai[1] >= 0f
+        && (NPC.ai[1] == 0f || Main.netMode == NetmodeID.MultiplayerClient
+            || (dashTarget != null && Main.player is { } players && NPC.target >= 0 && NPC.target < players.Length
+                && ReferenceEquals(dashTarget, players[NPC.target])));
 
     public override void AI()
     {
@@ -82,12 +89,15 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         SpawnSplitMinions(phaseTwo);
 
         bool authority = Main.netMode != NetmodeID.MultiplayerClient;
-        if (authority && NPC.ai[1] != 0f && dashTarget != null && !ReferenceEquals(dashTarget, target))
+        if (!HasValidDashState || (authority && NPC.ai[1] != 0f && !ReferenceEquals(dashTarget, target)))
         {
-            NPC.ai[0] = NPC.ai[1] = NPC.ai[3] = 0f;
-            dashTarget = null;
             NPC.velocity = Vector2.Zero;
-            NPC.netUpdate = true;
+            if (authority)
+            {
+                NPC.ai[0] = NPC.ai[1] = NPC.ai[3] = 0f;
+                dashTarget = null;
+                NPC.netUpdate = true;
+            }
             return;
         }
         Vector2 toTarget = target.Center - NPC.Center;
@@ -105,15 +115,15 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         {
             NPC.velocity = Vector2.Zero;
             if (!authority || ++NPC.ai[1] < 0f) return;
-            NPC.ai[1] = finalPhase ? 54f : 42f;
+            NPC.ai[1] = finalPhase ? FinalDashTicks : DashTicks;
             NPC.netUpdate = true;
         }
 
         bool dashing = NPC.ai[1] > 0f;
-        float baseSpeed = finalPhase ? 6.8f : phaseTwo ? 5.9f : 4.8f;
+        float baseSpeed = PhaseSpeed(phaseTwo, finalPhase);
         if (dashing)
         {
-            baseSpeed *= 1.5f;
+            baseSpeed *= DashSpeedMultiplier;
         }
 
         Vector2 aim = dashing ? new Vector2(1f, 0f).RotatedBy(NPC.ai[3]) : toTarget.SafeNormalize(Vector2.UnitY);
@@ -123,7 +133,7 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
             aim = (toTarget + wave).SafeNormalize(Vector2.UnitY);
         }
 
-        NPC.velocity = Vector2.Lerp(NPC.velocity, aim * baseSpeed, dashing ? 0.11f : 0.045f);
+        NPC.velocity = Vector2.Lerp(NPC.velocity, aim * baseSpeed, dashing ? DashAcceleration : 0.045f);
         NPC.rotation = NPC.velocity.ToRotation();
 
         if (dashing)
@@ -138,11 +148,29 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
         if (!Main.dedServ) Lighting.AddLight(NPC.Center, 0.05f, 0.28f, 0.2f);
     }
 
+    private static float PhaseSpeed(bool phaseTwo, bool finalPhase) => finalPhase ? 6.8f : phaseTwo ? 5.9f : 4.8f;
+
+    internal Vector2 DashWarningSize()
+    {
+        bool finalPhase = NPC.life < NPC.lifeMax / 4;
+        int ticks = finalPhase ? FinalDashTicks : DashTicks;
+        float speed = PhaseSpeed(NPC.life < NPC.lifeMax / 2, finalPhase) * DashSpeedMultiplier;
+        float distance = 0f, velocity = 0f;
+        for (int tick = 0; tick < ticks; tick++)
+        {
+            velocity = MathHelper.Lerp(velocity, speed, DashAcceleration);
+            distance += velocity;
+        }
+        float x = Math.Abs(MathF.Cos(NPC.ai[3])), y = Math.Abs(MathF.Sin(NPC.ai[3]));
+        return new Vector2(distance + (x * NPC.width + y * NPC.height) * 0.5f,
+            y * NPC.width + x * NPC.height);
+    }
+
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
     {
-        if (!Main.dedServ && NPC.ai[1] is < 0f and >= -DashWarningTicks && float.IsFinite(NPC.ai[3]))
-            spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos, null, Color.OrangeRed * 0.75f,
-                NPC.ai[3], new Vector2(0f, 0.5f), new Vector2(180f, 5f), SpriteEffects.None, 0f);
+        if (!Main.dedServ && NPC.ai[1] < 0f && HasValidDashState)
+            spriteBatch.Draw(TextureAssets.MagicPixel.Value, NPC.Center - screenPos, null, Color.OrangeRed * 0.35f,
+                NPC.ai[3], new Vector2(0f, 0.5f), DashWarningSize(), SpriteEffects.None, 0f);
         return true;
     }
 

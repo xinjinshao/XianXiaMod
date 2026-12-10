@@ -240,6 +240,56 @@ public partial class SummonAuditSystem
                     boss.ai[2] = 179;
                     typeof(SpiritVeinWyrm).GetMethod("FireSpiritBolts", BindingFlags.Instance | BindingFlags.NonPublic)!
                         .Invoke(wyrm, new object[] { actor, false, false });
+                    boss.localAI[3] = 1f;
+                    int fullLife = boss.life;
+                    Vector2 start = boss.Center;
+                    foreach (var (life, interval, duration) in new[] {
+                        (boss.lifeMax, 240, 42), (boss.lifeMax / 3, 210, 42), (boss.lifeMax / 5, 180, 54) })
+                    {
+                        boss.life = life;
+                        boss.Center = start;
+                        actor.Center = start + new Vector2(300f, 0f);
+                        boss.ai[0] = interval - 1;
+                        wyrm.AI();
+                        check(boss.ai[1] == -SpiritVeinWyrm.DashWarningTicks && boss.velocity == Vector2.Zero
+                            && !wyrm.ContactEnabled, "native wyrm starts a harmless full warning");
+                        Vector2 warningSize = wyrm.DashWarningSize();
+                        boss.ai[3] = MathHelper.PiOver4;
+                        check(Math.Abs(wyrm.DashWarningSize().Y - boss.width * MathF.Sqrt(2f)) < 0.01f,
+                            "native wyrm diagonal warning projects both hitbox axes");
+                        boss.ai[3] = 0f;
+                        actor.Center = start - new Vector2(300f, 0f);
+                        for (int tick = 0; tick < SpiritVeinWyrm.DashWarningTicks - 1; tick++)
+                            wyrm.AI();
+                        check(boss.ai[1] == -1f && !wyrm.ContactEnabled, "native wyrm remains harmless through the last warning frame");
+                        for (int tick = 0; tick < duration; tick++)
+                        {
+                            wyrm.AI();
+                            if (tick == 0)
+                                check(wyrm.ContactEnabled && boss.velocity.X > 0f, "native wyrm releases in the locked direction with contact enabled");
+                            boss.Center += boss.velocity;
+                        }
+                        check(boss.ai[1] == 0f && warningSize.Y == boss.height
+                            && Math.Abs(warningSize.X - (boss.Center.X - start.X + boss.width * 0.5f)) < 0.2f,
+                            "native wyrm warning matches the full horizontal dash and leading hitbox");
+                    }
+                    boss.life = fullLife;
+                    boss.Center = start;
+                    actor.Center = start + new Vector2(300f, 0f);
+                    boss.ai[0] = 239f;
+                    wyrm.AI();
+                    boss.ai[3] = float.NaN;
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    try
+                    {
+                        wyrm.AI();
+                        check(!wyrm.ContactEnabled && boss.ai[1] < 0f && boss.velocity == Vector2.Zero,
+                            "native wyrm client remains harmless while awaiting malformed warning correction");
+                    }
+                    finally { Main.netMode = NetmodeID.Server; }
+                    wyrm.AI();
+                    check(boss.ai[1] == 0f && boss.velocity == Vector2.Zero && boss.netUpdate,
+                        "native wyrm authority clears malformed warning without launching");
                 }
                 else if (boss.ModNPC is ThunderMarshJiao jiao)
                 {
