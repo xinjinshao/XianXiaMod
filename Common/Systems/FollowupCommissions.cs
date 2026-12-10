@@ -95,8 +95,8 @@ public static class FollowupCommissions
             response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RewardsBusy", missingSlots); return false;
         }
         if (!DownedBossSystem.TryClaimCommission(entry.Id, entry.Reputation)) return false;
-        foreach (var reward in entry.Rewards) CommissionRewards.Spawn(player, npc, reward.Type, reward.Stack);
-        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(entry.Rewards));
+        NetworkText delivery = CommissionRewards.Deliver(player, npc, entry.Rewards);
+        response = NetworkText.FromKey(key + "Claimed", entry.Reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(entry.Rewards), delivery);
         return true;
     }
 }

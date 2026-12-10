@@ -367,12 +367,8 @@ public abstract class CultivationTownNPC : ModNPC
             return false;
         }
 
-        foreach ((int type, int stack) in rewards)
-        {
-            CommissionRewards.Spawn(player, NPC, type, stack);
-        }
-
-        CommissionText(textKey, reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(rewards));
+        NetworkText delivery = CommissionRewards.Deliver(player, NPC, rewards);
+        CommissionText(textKey, reputation, DownedBossSystem.SectReputation, CommissionRewards.Describe(rewards), delivery);
         return true;
     }
 }

@@ -176,8 +176,22 @@ public partial class SummonAuditSystem
                         $"native {q.Npc} previews the initial rewards in both locked and ready dialogue without claiming");
                 }
                 if (netMode == NetmodeID.SinglePlayer) Main.myPlayer = actor.whoAmI;
+                bool oneSlot = capacity == 1 && netMode == NetmodeID.SinglePlayer && fullInventory;
+                if (oneSlot)
+                {
+                    actor.inventory[0].TurnToAir();
+                    actor.GetModPlayer<CommissionRewardPlayer>().Queue(new Item(ItemID.DirtBlock));
+                }
                 var response=town.ClaimCommissionOnServer(actor);
                 int first=Type(q.Item5),second=Type(q.Item7);
+                if (oneSlot)
+                {
+                    var queue = actor.GetModPlayer<CommissionRewardPlayer>().PendingRewards;
+                    check(queue.Count == 2 && queue[0].type == ItemID.DirtBlock && queue[1].type == second
+                        && actor.inventory[0].type == first
+                        && response.ToString().EndsWith(Language.GetTextValue("Mods.XianXia.NPCs.Commission.Queued", 1), StringComparison.Ordinal),
+                        $"native receipt counts only newly queued stacks when one reward fits: {q.Id}");
+                }
                 if (capacity == 0 && netMode == NetmodeID.SinglePlayer)
                 {
                     check(DownedBossSystem.ClaimedCommissions.Contains(q.Id)
@@ -187,6 +201,12 @@ public partial class SummonAuditSystem
                 }
                 if (capacity == 2 && netMode == NetmodeID.SinglePlayer)
                 {
+                    string notice = fullInventory
+                        ? Language.GetTextValue("Mods.XianXia.NPCs.Commission.Queued", 2)
+                        : Language.GetTextValue("Mods.XianXia.NPCs.Commission.Delivered");
+                    check(response.ToString().EndsWith(notice, StringComparison.Ordinal) && !notice.Contains("Mods.XianXia.")
+                        && !response.ToString().Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.Dropped")),
+                        $"native local receipt describes inventory or queued stacks for this claim: {q.Id}/{fullInventory}");
                     var delivered = (First: actor.inventory.Take(58).Where(item => item.type == first).Sum(item => item.stack),
                         Second: actor.inventory.Take(58).Where(item => item.type == second).Sum(item => item.stack));
                     check(delivered == (fullInventory ? (0, 0) : (q.Stack1, q.Stack2)),
@@ -210,7 +230,7 @@ public partial class SummonAuditSystem
                 {
                     string rewards = $"{Lang.GetItemNameValue(first)} ×{q.Stack1}, {Lang.GetItemNameValue(second)} ×{q.Stack2}";
                     string expected = Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{q.Npc}.Claimed",
-                        q.Reputation, reputation + q.Reputation, rewards);
+                        q.Reputation, reputation + q.Reputation, rewards, Language.GetTextValue("Mods.XianXia.NPCs.Commission.Delivered"));
                     check(response.ToString() == expected && expected.Contains(rewards)
                         && !town.GetChat().Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.ReadyForClaim"))
                         && CultivationTownNPC.InitialCommissionLedgerGuidance(actor).Length == 0,

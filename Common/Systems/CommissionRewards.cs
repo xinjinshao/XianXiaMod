@@ -33,16 +33,29 @@ public static class CommissionRewards
             if (Main.item[i] != null && !Main.item[i].active && Main.timeItemSlotCannotBeReusedFor[i] == 0) available++;
         return stacks - available;
     }
-    public static void Spawn(Player player, NPC npc, int type, int stack)
+    internal static NetworkText Deliver(Player player, NPC npc, (int Type, int Stack)[] rewards)
     {
-        if (Main.netMode != NetmodeID.Server)
+        const string prefix = "Mods.XianXia.NPCs.Commission.";
+        int queued = 0;
+        foreach (var reward in rewards)
         {
             if (UsesCharacterQueue(player))
             {
-                Item overflow = player.GetItem(player.whoAmI, new Item(type, stack), GetItemSettings.InventoryEntityToPlayerInventorySettings);
-                if (!overflow.IsAir) player.GetModPlayer<CommissionRewardPlayer>().Queue(overflow);
-                return;
+                Item overflow = player.GetItem(player.whoAmI, new Item(reward.Type, reward.Stack), GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                if (overflow.IsAir) continue;
+                player.GetModPlayer<CommissionRewardPlayer>().Queue(overflow);
+                queued++;
             }
+            else Spawn(player, npc, reward.Type, reward.Stack);
+        }
+        if (!UsesCharacterQueue(player)) return NetworkText.FromKey(prefix + "Dropped");
+        return queued == 0 ? NetworkText.FromKey(prefix + "Delivered") : NetworkText.FromKey(prefix + "Queued", queued);
+    }
+
+    private static void Spawn(Player player, NPC npc, int type, int stack)
+    {
+        if (Main.netMode != NetmodeID.Server)
+        {
             player.QuickSpawnItem(npc.GetSource_FromThis(), type, stack);
             return;
         }

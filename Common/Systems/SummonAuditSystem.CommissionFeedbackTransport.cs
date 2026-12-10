@@ -264,7 +264,7 @@ public partial class SummonAuditSystem
             owner.Sent.Clear();
             bystander.Sent.Clear();
             Request(0);
-            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, eligibleReputation + rewardReputation, Preview()).ToString()
+            check(Reply(owner) == NetworkText.FromKey(quest + "Claimed", rewardReputation, eligibleReputation + rewardReputation, Preview(), NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Dropped")).ToString()
                 && !bystander.Sent.Any(IsReply),
                 "native winning commission packet returns a formatted acknowledgement only to its claimant");
             var claimCulture = Language.ActiveCulture;
@@ -274,7 +274,7 @@ public partial class SummonAuditSystem
                 {
                     LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                     check(Reply(owner) == Language.GetTextValue(quest + "Claimed", rewardReputation,
-                        eligibleReputation + rewardReputation, Preview()), $"native claim acknowledgement localizes item names on the {culture} receiver");
+                        eligibleReputation + rewardReputation, Preview(), NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Dropped")), $"native claim acknowledgement localizes item names on the {culture} receiver");
                 }
             }
             finally
@@ -377,7 +377,7 @@ public partial class SummonAuditSystem
                     LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                     string rewardNames = string.Join(", ", initialDrops.Select(item => $"{Lang.GetItemNameValue(item.type)} ×{item.stack}"));
                     check(Reply(reconnected[1]) == Language.GetTextValue("Mods.XianXia.NPCs.Commission.ArchiveScrollSpirit.Claimed",
-                        16, initialReputation + 16, rewardNames), $"native initial receipt matches the issued stacks in {culture}");
+                        16, initialReputation + 16, rewardNames, NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Dropped")), $"native initial receipt matches the issued stacks in {culture}");
                 }
             }
             finally

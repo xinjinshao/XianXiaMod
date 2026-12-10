@@ -14,31 +14,31 @@
           "Locked": "Follow-up \"Garden Renewal\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Garden Renewal\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Garden Renewal\" has already been claimed by a cultivator in this world.",
-          "Claimed": "You completed \"Garden Renewal\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. Pick up any dropped rewards before leaving the world."
+          "Claimed": "You completed \"Garden Renewal\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. {3}"
         },
         "WanderingArtificer": {
           "Locked": "Follow-up \"Reforge the Old Sword\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Reforge the Old Sword\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Reforge the Old Sword\" has already been claimed by a cultivator in this world.",
-          "Claimed": "You completed \"Reforge the Old Sword\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. Pick up any dropped rewards before leaving the world."
+          "Claimed": "You completed \"Reforge the Old Sword\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. {3}"
         },
         "TribulationObserver": {
           "Locked": "Follow-up \"Rewrite the Trial Laws\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Rewrite the Trial Laws\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Rewrite the Trial Laws\" has already been claimed by a cultivator in this world.",
-          "Claimed": "You completed \"Rewrite the Trial Laws\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. Pick up any dropped rewards before leaving the world."
+          "Claimed": "You completed \"Rewrite the Trial Laws\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. {3}"
         },
         "ArchiveScrollSpirit": {
           "Locked": "Follow-up \"Archive the Moonbone\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Archive the Moonbone\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Archive the Moonbone\" has already been claimed by a cultivator in this world.",
-          "Claimed": "You completed \"Archive the Moonbone\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. Pick up any dropped rewards before leaving the world."
+          "Claimed": "You completed \"Archive the Moonbone\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. {3}"
         },
         "FallenHeavenMessenger": {
           "Locked": "Follow-up \"Witness the Ending\": rewards include {0} and {1} shared reputation; no material cost.",
           "Ready": "Follow-up \"Witness the Ending\" is ready! Click Commission to receive {0} and {1} shared reputation. Once per world.",
           "Completed": "Follow-up \"Witness the Ending\" has already been claimed by a cultivator in this world.",
-          "Claimed": "You completed \"Witness the Ending\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. Pick up any dropped rewards before leaving the world."
+          "Claimed": "You completed \"Witness the Ending\". Rewards: {2}. Shared sect reputation +{0}, world total {1}. {3}"
         }
       }
     }

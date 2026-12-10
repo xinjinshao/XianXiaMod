@@ -568,6 +568,9 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: Spirit Vein Segment
 
 			Commission: {
+				Dropped: Pick up any dropped rewards before leaving the world.
+				Delivered: Rewards added to your inventory.
+				Queued: Stored reward stacks from this claim: {0}. They will enter your inventory automatically when space opens up.
 				LedgerInitialReady: "Talk to {0} and select Commission. {1}"
 				ReadyForClaim: "The first commission is ready. Click Commission to claim it."
 				InitialRewards: "Commission rewards are {0} and {1} shared reputation. Once per world."
@@ -579,27 +582,27 @@ Mods: {
 
 				HerbSectApprentice: {
 					Locked: The old garden trouble still stands. Defeat {0}, then I can release the herb sect's share.
-					Claimed: The garden roots are recorded. Sect reputation +{0}; current reputation {1}. Rewards: {2}. Pick up any dropped rewards before leaving the world.
+					Claimed: The garden roots are recorded. Sect reputation +{0}; current reputation {1}. Rewards: {2}. {3}
 				}
 
 				WanderingArtificer: {
 					Locked: The black furnace is still ringing. Defeat {0} before I hand over its lower-forge materials.
-					Claimed: The furnace debt is settled. Sect reputation +{0}; current reputation {1}. Rewards: {2}. Pick up any dropped rewards before leaving the world.
+					Claimed: The furnace debt is settled. Sect reputation +{0}; current reputation {1}. Rewards: {2}. {3}
 				}
 
 				TribulationObserver: {
 					Locked: "{0} has not fallen, so the lightning debt is not written yet. Walk the thunder clouds first."
-					Claimed: The lightning debt is recorded. Sect reputation +{0}; current reputation {1}. Rewards: {2}. Pick up any dropped rewards before leaving the world.
+					Claimed: The lightning debt is recorded. Sect reputation +{0}; current reputation {1}. Rewards: {2}. {3}
 				}
 
 				ArchiveScrollSpirit: {
 					Locked: "{0} still guards the old scrolls. The archive will not open before the trial is passed."
-					Claimed: The old scrolls accept your sword marks. Sect reputation +{0}; current reputation {1}. Rewards: {2}. Pick up any dropped rewards before leaving the world.
+					Claimed: The old scrolls accept your sword marks. Sect reputation +{0}; current reputation {1}. Rewards: {2}. {3}
 				}
 
 				FallenHeavenMessenger: {
 					Locked: "{0} has not stepped aside. Make the old court hear your name first."
-					Claimed: The tablet debt is sealed. Sect reputation +{0}; current reputation {1}. Rewards: {2}. Pick up any dropped rewards before leaving the world.
+					Claimed: The tablet debt is sealed. Sect reputation +{0}; current reputation {1}. Rewards: {2}. {3}
 				}
 			}
 

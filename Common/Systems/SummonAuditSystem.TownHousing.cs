@@ -451,7 +451,7 @@ public partial class SummonAuditSystem
             string summary = CommissionRewards.Describe(new[] { (first, quest.Stack1), (second, quest.Stack2) }).ToString();
             int expectedReputation = reputation + quest.Reputation;
             check(receipt == Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{resident.Name}.Claimed",
-                    quest.Reputation, expectedReputation, summary), "fresh resident returns the localized receipt for the actual reward");
+                    quest.Reputation, expectedReputation, summary, Language.GetTextValue("Mods.XianXia.NPCs.Commission.Dropped")), "fresh resident returns the localized receipt for the actual reward");
             check(DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
                 && DownedBossSystem.SectReputation == expectedReputation, "fresh resident records the commission and exact reputation gain");
             check(rewards.Length == 2 && rewards.All(item => item.playerIndexTheItemIsReservedFor == winner)
