@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -162,6 +163,11 @@ public partial class SummonAuditSystem
                     }
                     finally { actor.Center = savedPosition; }
                 }
+                Projectile sampleField = fields.FirstOrDefault();
+                Projectile sampleStrike = freeShots.Select(i => Main.projectile[i]).FirstOrDefault(shot => shot.active
+                    && shot.ModProjectile is TribulationLightningProjectile);
+                if (sampleField != null) AuditPersonalHazardHealthLoss(check, sampleField, actor);
+                if (sampleStrike != null) AuditPersonalHazardHealthLoss(check, sampleStrike, actor);
                 foreach(int i in freeNpcs.Where(i=>Main.npc[i].active)) {
                     Main.npc[i].target=0;int cooldown=0;check(NPCLoader.CanHitPlayer(Main.npc[i],actor,ref cooldown),"native earlier heart NPC remains damaging before trial completion");
                 }
@@ -193,5 +199,68 @@ public partial class SummonAuditSystem
             Main.player[0]=original;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
         }
         check(ReferenceEquals(Main.player[0],original)&&freeNpcs.Select(i=>Main.npc[i]).SequenceEqual(oldNpcs)&&freeShots.Select(i=>Main.projectile[i]).SequenceEqual(oldShots),"native trial terminal audit restores all borrowed entity slots");
+    }
+
+    private static void AuditPersonalHazardHealthLoss(Action<bool, string> check, Projectile hazard, Player caster)
+    {
+        int slot = Enumerable.Range(0, Main.maxProjectiles).First(i => !Main.projectile[i].active);
+        Projectile savedProjectile = Main.projectile[slot];
+        Player savedSpectator = Main.player[1];
+        var spectator = new Player { whoAmI = 1, active = true, Center = hazard.Center };
+        var previousPlayer = (caster.statDefense, caster.endurance, caster.statLife, caster.statLifeMax2,
+            caster.Center, caster.velocity, caster.immune, caster.immuneTime);
+        var engine = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, hazard.owner, hazard.penetrate);
+        int[] previousCooldowns = (int[])caster.hurtCooldowns.Clone();
+        int[] previousBuffs = (int[])caster.buffType.Clone(), previousBuffTimes = (int[])caster.buffTime.Clone();
+        int debuff = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
+        void Prepare(Player player)
+        {
+            player.Center = hazard.Center;
+            player.velocity = Vector2.Zero;
+            player.statDefense = Player.DefenseStat.Default;
+            player.endurance = 0f;
+            player.statLife = player.statLifeMax2 = 10000;
+            player.immune = false;
+            player.immuneTime = 0;
+            Array.Clear(player.hurtCooldowns);
+        }
+        try
+        {
+            Main.player[1] = spectator;
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            Prepare(spectator);
+            Prepare(caster);
+            Main.myPlayer = hazard.owner = spectator.whoAmI;
+            hazard.penetrate = -1;
+            hazard.Damage();
+            check(spectator.statLife == 10000 && !spectator.HasBuff(debuff),
+                "native personal hazard does not harm or debuff the local spectator at the attack center");
+            Main.projectile[slot] = new Projectile { whoAmI = slot };
+            int controlIndex = Projectile.NewProjectile(new EntitySource_Misc("XianXiaSpectatorDamageControl"),
+                hazard.Center, Vector2.Zero, hazard.type, hazard.damage, 0f, spectator.whoAmI);
+            check(controlIndex == slot, "native spectator damage control occupies the tracked free projectile slot");
+            Projectile control = Main.projectile[controlIndex];
+            control.timeLeft = hazard.timeLeft;
+            control.Damage();
+            check(spectator.statLife < 10000 && spectator.HasBuff(debuff),
+                "native same-type unbound damage control can hurt the local spectator");
+            Main.myPlayer = hazard.owner = caster.whoAmI;
+            hazard.Damage();
+            check(caster.statLife < 10000 && caster.HasBuff(debuff),
+                "native bound hazard still damages and debuffs its co-located caster");
+        }
+        finally
+        {
+            Main.projectile[slot] = savedProjectile;
+            Main.player[1] = savedSpectator;
+            (caster.statDefense, caster.endurance, caster.statLife, caster.statLifeMax2,
+                caster.Center, caster.velocity, caster.immune, caster.immuneTime) = previousPlayer;
+            (Main.netMode, Main.myPlayer, Main.rand, Main.combatText, hazard.owner, hazard.penetrate) = engine;
+            previousCooldowns.CopyTo(caster.hurtCooldowns, 0);
+            previousBuffs.CopyTo(caster.buffType, 0);
+            previousBuffTimes.CopyTo(caster.buffTime, 0);
+        }
     }
 }
