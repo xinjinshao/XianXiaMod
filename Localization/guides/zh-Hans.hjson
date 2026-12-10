@@ -23,6 +23,7 @@ Mods: {
 					TalismanMaterials: "制作一张引气符的背包材料：{0} {1}/{2}，{3} {4}/{5}。"
 					TalismanNeedsWorkbench: "你已备齐{1}的材料。请前往{0}制作。"
 					TalismanPlaceWorkbench: "你已备齐{1}的材料。放下背包中的{0}，靠近它即可制作。"
+					TalismanCraftWorkbench: "可直接用{1}徒手制作{0}。"
 					ClearCursorAtWorkbench: "你已靠近{0}。制作{1}前，请先放下鼠标光标上的物品。"
 					MoveBreakthroughItemFromCursor: "{0}在鼠标光标上。将它放入快捷栏，满足突破条件后选中并使用。"
 					TalismanFishingSource: "在{1}的水中钓鱼，有机会获得{0}，开匣可得这两种材料。旧世界也可使用人工生态。"

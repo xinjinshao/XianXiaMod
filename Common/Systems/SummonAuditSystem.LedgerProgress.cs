@@ -758,6 +758,13 @@ public partial class SummonAuditSystem
         string workbench = Lang.GetItemNameValue(ItemID.WorkBench), talismanName = Lang.GetItemNameValue(talisman);
         string needsWorkbench = ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(workbench, talismanName);
         string readyAtWorkbench = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(workbench, talismanName);
+        var handRecipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled
+            && candidate.createItem.type == ItemID.WorkBench && candidate.HasIngredient(ItemID.Wood) && candidate.requiredTile.Count == 0);
+        Item wood = handRecipe.requiredItem.Single();
+        string woodName = handRecipe.ProcessGroupsForText(wood.type, out string woodGroup) ? woodGroup : Lang.GetItemNameValue(wood.type);
+        string craftBench = ledger.GetLocalization("Guidance.TalismanCraftWorkbench").Format(workbench, $"{woodName} ×{wood.stack}");
+        check(ready.Contains(craftBench) && !craftBench.StartsWith("Mods.XianXia.", StringComparison.Ordinal),
+            "native beginner ledger lists the registered hand-crafted workbench materials in both languages");
         check(ready.Contains(Materials(3, 2)) && ready.Contains(needsWorkbench) && !ready.Contains(readyAtWorkbench)
             && !ready.Contains(fishing) && !ready.Contains(pole) && !ready.Contains(bait) && !ready.Contains(construction)
             && !ready.Contains(open),
@@ -770,14 +777,14 @@ public partial class SummonAuditSystem
         beginner.inventory[58] = priorMouseSlot;
         beginner.inventory[4] = carriedWorkbench;
         string placeWorkbench = ledger.GetLocalization("Guidance.TalismanPlaceWorkbench").Format(workbench, talismanName);
-        check(SectLedger.GetPreparation(beginner) == ready.Replace(needsWorkbench, placeWorkbench, StringComparison.Ordinal)
+        check(SectLedger.GetPreparation(beginner) == ready.Replace(needsWorkbench + "\n" + craftBench, placeWorkbench, StringComparison.Ordinal)
             && !placeWorkbench.StartsWith("Mods.XianXia.", StringComparison.Ordinal) && carriedWorkbench.stack == 1,
             "native beginner ledger directs a stocked player to place a carried workbench without moving it");
         beginner.adjTile[TileID.WorkBenches] = true;
         string atWorkbench = SectLedger.GetPreparation(beginner);
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == talisman);
         check(recipe.HasTile(TileID.WorkBenches) && atWorkbench.Contains(readyAtWorkbench)
-            && !atWorkbench.Contains(needsWorkbench) && !atWorkbench.Contains(placeWorkbench),
+            && !atWorkbench.Contains(needsWorkbench) && !atWorkbench.Contains(placeWorkbench) && !atWorkbench.Contains(craftBench),
             "native beginner ledger reports readiness at the registered talisman crafting station");
         beginner.inventory[2] = new Item(talisman);
         string carried = SectLedger.GetPreparation(beginner);

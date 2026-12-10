@@ -134,8 +134,16 @@ public class SectLedger : ModItem
             string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
             if (!player.adjTile[TileID.WorkBenches])
             {
-                string hint = CarriedCount(player, ItemID.WorkBench, 1) > 0 ? "TalismanPlaceWorkbench" : "TalismanNeedsWorkbench";
-                return materials + "\n" + Guidance(hint).Format(workbench, Lang.GetItemNameValue(talisman));
+                string talismanName = Lang.GetItemNameValue(talisman);
+                if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
+                    return materials + "\n" + Guidance("TalismanPlaceWorkbench").Format(workbench, talismanName);
+
+                string preparation = materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, talismanName);
+                Recipe benchRecipe = Main.recipe.Take(Recipe.numRecipes).FirstOrDefault(recipe => !recipe.Disabled
+                    && recipe.createItem.type == ItemID.WorkBench && recipe.HasIngredient(ItemID.Wood)
+                    && recipe.requiredTile.Count == 0 && recipe.Conditions.Count == 0);
+                return benchRecipe == null ? preparation : preparation + "\n" + Guidance("TalismanCraftWorkbench").Format(
+                    workbench, string.Join(", ", benchRecipe.requiredItem.Select(item => FormatIngredient(benchRecipe, item, 1))));
             }
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
