@@ -436,19 +436,28 @@ public partial class SummonAuditSystem
                     "cold server does not grant rewards or reputation on replay of its saved commission");
                 CommissionRecovery.Handle(visitor, resident, visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken());
                 check(!Main.item.Any(item => item.active), "same player slot without the saved credential cannot recover drops");
-                var token = Enumerable.Repeat((byte)73, 32).ToArray();
+                string path = Path.Combine(Main.SavePath, "XianXia", "TownClaimInput", "Claimant.plr");
+                Player claimant = Player.LoadPlayer(path, false).Player;
+                const int peer = 2;
+                claimant.whoAmI = peer;
+                claimant.active = true;
+                claimant.Center = resident.NPC.Center;
+                claimant.SetTalkNPC(resident.NPC.whoAmI, false);
+                check(!claimant.GetModPlayer<CommissionRewardPlayer>().WorldToken().SequenceEqual(
+                    visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken()), "loaded and unrelated characters have distinct credentials");
                 Array.Fill(Main.timeItemSlotCannotBeReusedFor, 10);
-                CommissionRecovery.Handle(visitor, resident, token);
-                check(!Main.item.Any(item => item.active), "blocked recovery preserves both pending stacks");
+                string busy = AuditRecoveryClick(check, resident, claimant);
+                check(!Main.item.Any(item => item.active) && busy == Language.GetTextValue("Mods.XianXia.NPCs.Commission.RecoveryBusy", 2),
+                    "blocked recovery preserves both pending stacks and reports the exact deficit");
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
-                string recovered = CommissionRecovery.Handle(visitor, resident, token).ToString();
+                string recovered = AuditRecoveryClick(check, resident, claimant);
                 var restored = Main.item.Where(item => item.active).ToArray();
-                check(restored.Length == 2 && restored.All(item => item.playerIndexTheItemIsReservedFor == visitor.whoAmI)
+                check(restored.Length == 2 && restored.All(item => item.playerIndexTheItemIsReservedFor == peer)
                     && restored.Any(item => item.type == first && item.stack == quest.Stack1)
                     && restored.Any(item => item.type == second && item.stack == quest.Stack2)
                     && recovered.Contains(Lang.GetItemNameValue(first)) && recovered.Contains(Lang.GetItemNameValue(second)),
                     "original credential recovers both exact reserved stacks with localized names");
-                CommissionRecovery.Handle(visitor, resident, token);
+                AuditRecoveryClick(check, resident, claimant);
                 check(Main.item.Where(item => item.active).SequenceEqual(restored)
                     && DownedBossSystem.SectReputation == restoredReputation && DownedBossSystem.ClaimedCommissions.Count == 1,
                     "replaying recovery cannot duplicate drops or reputation");
@@ -549,9 +558,14 @@ public partial class SummonAuditSystem
             int winner = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese) ? 1 : 0;
             int otherPeer = 1 - winner;
             check(!requests[0][7..].SequenceEqual(requests[1][7..]), "different characters send distinct recovery credentials");
-            // Only the isolated archive fixture uses a reproducible credential across processes.
             if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_TOWN_CLAIM") == "1")
-                Array.Fill(requests[winner], (byte)73, 7, 32);
+            {
+                string folder = Path.Combine(Main.SavePath, "XianXia", "TownClaims");
+                Directory.CreateDirectory(folder);
+                WriteCultivationPlayerFiles(Main.player[winner], Path.Combine(folder, resident.Name + ".plr"));
+                check(requests[winner][7..].SequenceEqual(Main.player[winner].GetModPlayer<CommissionRewardPlayer>().WorldToken()),
+                    "native winning packet uses the archived character's world credential");
+            }
             using (var first = new BinaryReader(new MemoryStream(requests[winner]))) resident.Mod.HandlePacket(first, winner);
             check(replies[winner].Sent.Count(IsReply) == 1 && !replies[otherPeer].Sent.Any(IsReply),
                 "winning commission response is addressed only to its requester");
@@ -608,6 +622,50 @@ public partial class SummonAuditSystem
         {
             (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
                 NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast, Main.npcChatText) = before;
+        }
+    }
+
+    private static string AuditRecoveryClick(Action<bool, string> check, CultivationTownNPC resident, Player claimant)
+    {
+        int peer = claimant.whoAmI;
+        var before = (Main.netMode, Main.myPlayer, Main.player[peer], Netplay.Connection, Netplay.Clients[peer],
+            NetMessage.buffer[peer].broadcast, Main.npcChatText);
+        using var header = resident.Mod.GetPacket();
+        int offset = (int)header.BaseStream.Position;
+        byte kind = ((MemoryStream)header.BaseStream).ToArray()[2];
+        var outbound = new AuditOutputSocket(true);
+        var inbound = new AuditOutputSocket(true);
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Main.player[peer] = claimant;
+            Netplay.Connection = new RemoteServer { Socket = outbound };
+            string shop = null;
+            resident.OnChatButtonClicked(false, ref shop);
+            byte[] request = outbound.Sent.Single()[offset..];
+            check(request.Length == 39 && request[0] == 18, "reloaded claimant sends a credentialed request from a different slot");
+
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Netplay.Clients[peer] = new RemoteClient { Id = peer, State = 10, IsActive = true, Socket = inbound };
+            NetMessage.buffer[peer].broadcast = true;
+            using var reader = new BinaryReader(new MemoryStream(request));
+            resident.Mod.HandlePacket(reader, peer);
+            byte[] packet = inbound.Sent.Single(p => p.Length > offset && p[2] == kind && p[offset] == 2);
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Main.npcChatText = "";
+            using var reply = new BinaryReader(new MemoryStream(packet[offset..]));
+            resident.Mod.HandlePacket(reply, 256);
+            check(Main.npcChatText.Length > 0 && !Main.npcChatText.Contains("Mods.XianXia."),
+                "the actual correlated reply updates the reloaded claimant's conversation");
+            return Main.npcChatText;
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.player[peer], Netplay.Connection, Netplay.Clients[peer],
+                NetMessage.buffer[peer].broadcast, Main.npcChatText) = before;
         }
     }
 

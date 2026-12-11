@@ -452,6 +452,15 @@ def main():
         shutil.copy2(source, world)
     if companion:
         shutil.copy2(companion, world.with_suffix(".twld"))
+    if args.expect_town_claim_reputation is not None:
+        directory = save / "XianXia" / "TownClaimInput"
+        directory.mkdir(parents=True)
+        for suffix in (".plr", ".tplr"):
+            path = source.with_suffix(suffix)
+            if not path.is_file() or not path.stat().st_size:
+                parser.error("Town claim reload requires matching claimant .plr and .tplr files beside the world")
+            original_hashes[path] = hashlib.sha256(path.read_bytes()).hexdigest()
+            shutil.copy2(path, directory / ("Claimant" + suffix))
     for index, character in enumerate(args.route_character):
         character = character.resolve(strict=True)
         pair = (character, character.with_suffix(".tplr"))
