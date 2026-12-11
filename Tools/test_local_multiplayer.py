@@ -82,13 +82,15 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
-def verify_warning_pixels(pixel, x, y, zoom):
+def verify_warning_pixels(pixel, x, y, zoom, *, edge_view=False):
     from statistics import median
 
     # Compare cyan contrast across both edges, above the player's head and below the HUD.
     def contrast(column):
         samples = []
-        for row in range(y - 90 * zoom, y - 35 * zoom):
+        rows = (range(y - 28 * zoom, y - 2 * zoom) if edge_view
+                else range(y - 90 * zoom, y - 35 * zoom))
+        for row in rows:
             red, green, blue = pixel((column, row))[:3]
             samples.append((green + blue) / 2 - red)
         return median(samples)
@@ -108,6 +110,18 @@ def verify_warning_pixels(pixel, x, y, zoom):
     width = edges[1] - edges[0] - 1
     if abs(width - 18 * zoom) > 1:
         raise RuntimeError(f"Incorrect warning width {width} at zoom {zoom}")
+    if edge_view:
+        def row_contrast(row):
+            def cyan(col):
+                red, green, blue = pixel((col, row))[:3]
+                return (green + blue) / 2 - red
+            return median(cyan(col) for col in range(x - 6 * zoom, x + 6 * zoom))
+
+        top = y - 32 * zoom
+        delta, start = max((row_contrast(i) - row_contrast(i - 1), i)
+                           for i in range(top - 4 * zoom, top + 4 * zoom + 1))
+        if delta < 20 or abs(start - top) > zoom:
+            raise RuntimeError(f"Incorrect warning top at {start}, expected {top}, contrast {delta}")
     return width
 
 
@@ -124,6 +138,16 @@ def verify_warning_frame(root, name):
             raise RuntimeError(f"Warning sample outside frame on {name}")
         width = verify_warning_pixels(frame.getpixel, x, y, zoom)
         print(f"{name}: {zoom}x warning at x={x}, width={width}px", flush=True)
+
+
+    edge_x, below = re.findall(rf"Loopback edge frame {name} x=(\d+) below=(\d+)", log)[0]
+    if int(edge_x) != x or int(below) != 540 * zoom:
+        raise RuntimeError(f"Incorrect offscreen placement on {name}")
+    with Image.open(root / name / "edge.png") as edge:
+        if edge.size != frame.size:
+            raise RuntimeError("Viewport changed during warning capture")
+        verify_warning_pixels(edge.getpixel, x, edge.height, zoom, edge_view=True)
+        print(f"{name}: verified bottom {32 * zoom}px of warning", flush=True)
 
 
 def verify_ambient(logs, roof=False):

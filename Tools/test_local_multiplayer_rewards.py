@@ -14,6 +14,16 @@ class RewardTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     verify_warning_pixels(sample(center, half), 200, 300, zoom)
 
+    def test_offscreen_warning(self):
+        for zoom in (1, 2):
+            def sample(height):
+                return lambda p: ((0, 89, 89) if 200 - 9 * zoom <= p[0] < 200 + 9 * zoom
+                                  and p[1] >= 720 - height * zoom else (0, 0, 0))
+            self.assertEqual(verify_warning_pixels(sample(32), 200, 720, zoom, edge_view=True), 18 * zoom)
+            for height in (0, 29, 35, 100):
+                with self.assertRaises(RuntimeError):
+                    verify_warning_pixels(sample(height), 200, 720, zoom, edge_view=True)
+
     def test_ambient_warning_and_strike(self):
         logs = {role: (f"Loopback ambient warning {role} id=0 owner=0 x=300.5 life=35\n"
                        f"Loopback ambient bolt {role} id=1 delay=35\n"

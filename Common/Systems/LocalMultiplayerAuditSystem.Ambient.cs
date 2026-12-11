@@ -17,7 +17,18 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool roof;
     private float roofGap;
 
-    private bool captureWarning, capturedWarning;
+    private bool captureWarning, capturedWarning, capturedEdge;
+    private float markerY;
+
+    private bool EdgeView => captureWarning && capturedWarning && !capturedEdge && role != null
+        && phase == Phase.Ambient && warningId >= 0 && boltId < 0 && wormTicks - warningTick >= 20;
+
+    public override void ModifyScreenPosition()
+    {
+        if (!EdgeView) return;
+        float zoom = role == "Reader0" ? 1f : 2f;
+        Main.screenPosition.Y = markerY - Main.screenHeight * 0.5f * (1f + 1f / zoom) - 540f;
+    }
 
     public override void ModifyTransformMatrix(ref Terraria.Graphics.SpriteViewMatrix transform)
     {
@@ -27,7 +38,10 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     public override void PostDrawInterface(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch)
     {
-        if (!captureWarning || capturedWarning || role == null || phase != Phase.Ambient
+        bool edge = EdgeView;
+        // Give scene layers time to redraw after the camera jump.
+        if (edge && wormTicks - warningTick < 26) return;
+        if (!captureWarning || (capturedWarning && !edge) || role == null || phase != Phase.Ambient
             || warningId < 0 || boltId >= 0 || wormTicks - warningTick < 12 || wormTicks - warningTick > 30) return;
         var device = spriteBatch.GraphicsDevice;
         int width = device.PresentationParameters.BackBufferWidth;
@@ -36,8 +50,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         device.GetBackBufferData(pixels);
         using var frame = new Microsoft.Xna.Framework.Graphics.Texture2D(device, width, height);
         frame.SetData(pixels);
-        using var output = System.IO.File.Create(System.IO.Path.Combine(Main.SavePath, "warning.png"));
+        using var output = System.IO.File.Create(System.IO.Path.Combine(Main.SavePath, edge ? "edge.png" : "warning.png"));
         frame.SaveAsPng(output, width, height);
+        if (edge)
+        {
+            capturedEdge = true;
+            var marker = Vector2.Transform(new Vector2(strikeX, markerY) - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
+            Report($"Loopback edge frame {role} x={(int)marker.X} below={(int)(marker.Y - height)}");
+            return;
+        }
         capturedWarning = true;
         var point = Vector2.Transform(Main.LocalPlayer.Center - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
         float zoom = Main.GameViewMatrix.Zoom.X;
@@ -57,7 +78,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             roof = System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "roof.enabled"));
             captureWarning = !server && System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "visual.enabled"));
-            capturedWarning = false;
+            capturedWarning = capturedEdge = false;
             biomeTick = 0;
             roofGap = float.PositiveInfinity;
             if (server)
@@ -109,6 +130,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 warningId = warning.identity;
                 warningTick = wormTicks;
                 strikeX = warning.Center.X;
+                markerY = warning.Center.Y;
                 Report($"Loopback ambient warning {role} id={warningId} owner={warning.owner} x={strikeX:F1} life={warning.timeLeft}");
             }
         }
