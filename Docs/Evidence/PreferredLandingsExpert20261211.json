@@ -1,0 +1,56 @@
+{
+  "WorldSeed": "20261211",
+  "WorldDifficulty": 1,
+  "Width": 4200,
+  "Height": 1200,
+  "SectRuinPaths": [
+    {
+      "X": 3498,
+      "Y": 463,
+      "Width": 32,
+      "Height": 7,
+      "InteriorClear": true,
+      "ShellIntact": true,
+      "Dry": true,
+      "AttachedHall": true,
+      "OpenHallEntrance": true,
+      "OpenCavityExit": true,
+      "PathSweepClear": true,
+      "CavityToCenterClear": true,
+      "CavityToCenterWalkable": true
+    },
+    {
+      "X": 2145,
+      "Y": 799,
+      "Width": 22,
+      "Height": 7,
+      "InteriorClear": true,
+      "ShellIntact": true,
+      "Dry": true,
+      "AttachedHall": true,
+      "OpenHallEntrance": true,
+      "OpenCavityExit": true,
+      "PathSweepClear": true,
+      "CavityToCenterClear": true,
+      "CavityToCenterWalkable": true
+    }
+  ],
+  "FurnaceWorkshopPaths": [
+    {
+      "X": 3584,
+      "Y": 769,
+      "Width": 5,
+      "Height": 6,
+      "InteriorClear": true,
+      "ShellIntact": true,
+      "Dry": true,
+      "OpenWorkshopEntrance": true,
+      "OpenCavityExit": true,
+      "PathSweepClear": true,
+      "CavityToCenterClear": true,
+      "CavityToCenterWalkable": false
+    }
+  ],
+  "Run": "summons-b741c84facf645689586a13d4e790d95",
+  "ReloadIdentical": true
+}

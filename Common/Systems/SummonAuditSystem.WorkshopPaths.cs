@@ -28,6 +28,18 @@ public partial class SummonAuditSystem {
             for(int x = room.Right + 5; x < room.Right + 10; x++)for(int y = floor - 4; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
             check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path refuses a tiny closed cavity");
             for(int x = room.Right + 10; x < room.Right + 22; x++)for(int y = floor - 10; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
+            Tile lip = Main.tile[room.Right + 10, floor];
+            lip.HasTile = false;
+            try {
+                var longer = FurnaceWorkshopPathSystem.FindPath(room, map);
+                check(longer.Width == 11 && !lip.HasTile && WorldGenerationAccess.HasLevelLanding(longer, room),
+                    "native workshop skips the shortest unsupported exit without changing terrain");
+                for (int x = room.Right + 11; x < room.Right + 22; x++) { Tile t = Main.tile[x, floor]; t.HasTile = false; }
+                check(FurnaceWorkshopPathSystem.FindPath(room, map).Width == 10,
+                    "native workshop retains shortest safe tunnel when no level landing exists");
+            } finally {
+                for (int x = room.Right + 10; x < room.Right + 22; x++) { Tile t = Main.tile[x, floor]; t.HasTile = true; }
+            }
             config.EnableWorldGeneration=false;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native disabled generation never excavates workshop path");config.EnableWorldGeneration=true;
             Main.netMode=NetmodeID.MultiplayerClient;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native client never excavates workshop path");Main.netMode=NetmodeID.Server;
             Tile obstacle=Main.tile[room.Right+2,floor-2];obstacle.RedWire=true;try{check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path preserves wired route");}finally{obstacle.RedWire=false;}

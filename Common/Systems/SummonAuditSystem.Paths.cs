@@ -57,6 +57,13 @@ public partial class SummonAuditSystem
             check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _),
                 "native cavity minimum excludes the proposed tunnel footprint");
             Reset(); Cavity(-1,10,16,10); Cavity(1,6,16,10);
+            Tile lip = Main.tile[hall.Right + 5, floor];
+            lip.HasTile = false;
+            try {
+                check(SectRuinPathSystem.TryFindConnection(hall, new StructureMap(), out var supported, out _)
+                    && supported.Left == hall.Right && supported.Width == 6 && !lip.HasTile,
+                    "native ruin extends past an unsupported mouth to the nearest level landing without excavation");
+            } finally { lip.HasTile = true; }
             config.EnableWorldGeneration = false; check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native disabled generation skips paths");
             config.EnableWorldGeneration = true; Main.netMode = NetmodeID.MultiplayerClient;
             check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _), "native client does not excavate paths"); Main.netMode = NetmodeID.Server;

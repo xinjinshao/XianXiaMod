@@ -57,7 +57,7 @@ public class SectRuinHallSystem : ModSystem
     {
         const int ConnectedSiteProbeLimit = 128;
         int probes = 0;
-        Rectangle fallback = default;
+        Rectangle fallback = default, connected = default;
         var allowed = NaturalTiles();
         for (int y = region.Top; y <= region.Bottom - Height; y += 3)
             for (int x = region.Left; x <= region.Right - Width; x += 3) {
@@ -67,10 +67,14 @@ public class SectRuinHallSystem : ModSystem
                     continue;
                 }
                 if (fallback.Width == 0) fallback = candidate;
-                if (SectRuinPathSystem.TryFindConnection(candidate,structures,out _,out _)) return candidate;
-                if (++probes == ConnectedSiteProbeLimit) return fallback;
+                if (SectRuinPathSystem.TryFindConnection(candidate, structures, out var path, out _))
+                {
+                    if (WorldGenerationAccess.HasLevelLanding(path, candidate)) return candidate;
+                    if (connected.IsEmpty) connected = candidate;
+                }
+                if (++probes == ConnectedSiteProbeLimit) return connected.IsEmpty ? fallback : connected;
             }
-        return fallback;
+        return connected.IsEmpty ? fallback : connected;
     }
     // Called only for newly generated halls; occupied/looted chest positions are never refilled.
     internal static int TryPlaceSupplyChest(Rectangle area, Terraria.Utilities.UnifiedRandom random)

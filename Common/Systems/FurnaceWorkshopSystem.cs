@@ -27,19 +27,23 @@ public class FurnaceWorkshopSystem : ModSystem {
             if (Workshops.Count == 3) break;
             var region = Rectangle.Intersect(new Rectangle(source.X - 40,source.Y - 20,source.Width + 80,source.Height + 40),
                 new Rectangle(12,(int)Main.rockLayer,Main.maxTilesX - 24,Main.maxTilesY - 260 - (int)Main.rockLayer));
-            Rectangle fallback = default;
+            Rectangle fallback = default, connected = default;
             Rectangle selected = default;
-            for (int y = region.Top; y <= region.Bottom - Height && selected.IsEmpty; y += 3)
+            // Preserve the original sampling order, then try the skipped cave floor heights.
+            for (int offset = 0; offset < 3 && selected.IsEmpty; offset++)
+            for (int y = region.Top + offset; y <= region.Bottom - Height && selected.IsEmpty; y += 3)
             for (int x = region.Left; x <= region.Right - Width && selected.IsEmpty; x += 3)
             {
                 var area = new Rectangle(x, y, Width, Height);
                 if (!CanBuild(area, GenVars.structures)) continue;
                 if (fallback.IsEmpty) fallback = area;
-                if (!FurnaceWorkshopPathSystem.FindPath(area, GenVars.structures).IsEmpty)
-                    selected = area;
+                var approach = FurnaceWorkshopPathSystem.FindPath(area, GenVars.structures);
+                if (approach.IsEmpty) continue;
+                if (connected.IsEmpty) connected = area;
+                if (WorldGenerationAccess.HasLevelLanding(approach, area)) selected = area;
             }
 
-            if (selected.IsEmpty) selected = fallback;
+            if (selected.IsEmpty) selected = connected.IsEmpty ? fallback : connected;
             if (selected.IsEmpty || !TryBuild(selected, GenVars.structures, registerProtection: false)) continue;
             Workshops.Add(selected);
             if (FurnaceWorkshopPathSystem.TryConnect(selected, GenVars.structures, out Rectangle path))

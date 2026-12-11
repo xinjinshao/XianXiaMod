@@ -31,7 +31,7 @@ public class FurnaceWorkshopPathSystem : ModSystem
             || hall.Width != FurnaceWorkshopSystem.Width || hall.Height != FurnaceWorkshopSystem.Height
             || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return default;
         int floor = hall.Bottom - 4; var allowed = SectRuinHallSystem.NaturalTiles(); allowed[ModContent.TileType<SectRuinBrickTile>()] = false; allowed[ModContent.TileType<FurnaceSlagTile>()] = true;
-        Rectangle best = default;
+        Rectangle best = default, fallback = default;
         foreach (int direction in new[] { -1, 1 }) {
             int open = 0;
             for (int length = 1; length <= Limit; length++) {
@@ -43,11 +43,16 @@ public class FurnaceWorkshopPathSystem : ModSystem
                 if (open < 5) continue;
                 var candidate = new Rectangle(direction < 0 ? x : hall.Right, floor - 5, length, Height);
                 if (!HasOpenExit(candidate,hall) || !Safe(candidate, structures, allowed)) continue;
+                if (!WorldGenerationAccess.HasLevelLanding(candidate, hall))
+                {
+                    if (fallback.IsEmpty || candidate.Width < fallback.Width) fallback = candidate;
+                    continue;
+                }
                 if (best.Width == 0 || candidate.Width < best.Width) best = candidate;
                 break;
             }
         }
-        return best;
+        return best.IsEmpty ? fallback : best;
     }
 
     internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)

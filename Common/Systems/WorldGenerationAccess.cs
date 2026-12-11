@@ -18,6 +18,23 @@ internal static class WorldGenerationAccess
     internal static bool CanWalkToCenter(Rectangle area, int floor, bool left)
         => CanWalkHorizontally((left ? area.Left - 1 : area.Right + 1) * 16, area.Center.X * 16, floor);
 
+    internal static bool HasLevelLanding(Rectangle path, Rectangle room)
+    {
+        bool left = path.Right == room.Left;
+        int edge = left ? path.Left - 1 : path.Right;
+        int outward = left ? -1 : 1;
+        int floor = path.Bottom - 1;
+        if (!WorldGen.InWorld(edge + outward, floor - 3, 12)
+            || GetDryExitDrop(edge, floor, outward, 0) != 0) return false;
+        // The trailing four pixels of the player extend into the second cave column.
+        for (int y = floor - 3; y < floor; y++)
+        {
+            Tile tile = Main.tile[edge + outward, y];
+            if (tile.HasTile || tile.LiquidAmount > 0) return false;
+        }
+        return true;
+    }
+
     internal static bool HasCavityToCenterClearance(Rectangle path, Rectangle room, bool requireFooting = false)
     {
         bool left = path.Right == room.Left;

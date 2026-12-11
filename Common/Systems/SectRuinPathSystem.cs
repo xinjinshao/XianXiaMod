@@ -53,7 +53,7 @@ public class SectRuinPathSystem : ModSystem
             || hall.Width != SectRuinHallSystem.Width || hall.Height != SectRuinHallSystem.Height
             || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return false;
         int floor = hall.Bottom - 3; var allowed = SectRuinHallSystem.NaturalTiles();
-        Rectangle best = default;
+        Rectangle best = default, fallback = default;
         failure = ConnectionFailure.NoDryCave;
         foreach (int direction in new[] { -1, 1 }) {
             for (int length = 5; length <= Limit; length++) {
@@ -66,10 +66,16 @@ public class SectRuinPathSystem : ModSystem
                     failure = ConnectionFailure.UnsafeApproach;
                     continue;
                 }
+                if (!WorldGenerationAccess.HasLevelLanding(candidate, hall))
+                {
+                    if (fallback.IsEmpty || candidate.Width < fallback.Width) fallback = candidate;
+                    continue;
+                }
                 if (best.Width == 0 || candidate.Width < best.Width) best = candidate;
                 break;
             }
         }
+        if (best.IsEmpty) best = fallback;
         if (best.Width == 0) return false;
         path = best;
         failure = ConnectionFailure.None;
