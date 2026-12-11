@@ -112,6 +112,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             starRopeReturning = starRopeReturnAttached = false;
             starRopeVisitingChest = starRopeChestVisited = false;
             starRopeExitDirection = 0;
+            thunderDescending = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "tide.enabled")))
@@ -249,7 +250,9 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         }
         if (phase == Phase.MoonboneWalk)
         {
-            if (File.Exists(Path.Combine(Main.SavePath, "star-rope.enabled")))
+            if (File.Exists(Path.Combine(Main.SavePath, "thunder-shrine-land.enabled")))
+                CheckThunderLanding(server);
+            else if (File.Exists(Path.Combine(Main.SavePath, "star-rope.enabled")))
                 CheckStarRope(server);
             else
                 CheckMoonboneWalk(server);

@@ -1,7 +1,7 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 from test_local_multiplayer import verify_cave_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
-from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope
+from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope, verify_thunder_landing
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
@@ -29,6 +29,16 @@ class RewardTests(unittest.TestCase):
         for role, log in logs.items():
             with self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, role: log + "\n" + log})
+
+    def test_thunder_landing(self):
+        logs = {"server": "Loopback Thunder shrine server descent=112",
+                "Reader0": "Loopback Thunder shrine Reader0 landed distance=112 ticks=42",
+                "Reader1": "Loopback Thunder shrine Reader1 landed distance=111 ticks=41"}
+        verify_thunder_landing(logs)
+        for invalid in ("", logs["Reader1"].replace("distance=111", "distance=108"),
+                        logs["Reader1"].replace("ticks=41", "ticks=181")):
+            with self.assertRaises(RuntimeError):
+                verify_thunder_landing({**logs, "Reader1": invalid})
 
     def test_star_rope(self):
         logs = {"server": "Loopback Star rope server drop=6",

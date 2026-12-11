@@ -284,6 +284,16 @@ def verify_star_rope(logs, chest=False):
             raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
 
 
+def verify_thunder_landing(logs):
+    descents = re.findall(r"Loopback Thunder shrine server descent=(\d+)", logs["server"])
+    if descents != ["112"]:
+        raise RuntimeError(f"Invalid Thunder shrine descent: {descents}")
+    for name in ("Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback Thunder shrine {name} landed distance=(\d+) ticks=(\d+)", logs[name])
+        if len(rows) != 1 or not 109 <= int(rows[0][0]) <= 115 or not 10 <= int(rows[0][1]) <= 180:
+            raise RuntimeError(f"Invalid Thunder shrine landing on {name}: {rows}")
+
+
 def verify_cave_walk(logs, structure="moonbone", court_number=None):
     if court_number is not None:
         selection = re.findall(r"Loopback heaven court selected=(\d+) at=\d+,\d+", logs["server"])
@@ -688,7 +698,8 @@ def run(engine, dotnet, package, readers, world):
         if len(court_options) != 1 or number not in ("1", "2"):
             raise ValueError("Use one --heaven-court-walk option with court number 1 or 2")
         court_number = int(number)
-    cave_walk = star_rope or cave_chest or court_walk or "--moonbone-walk" in sys.argv
+    thunder_land = "--thunder-shrine-land" in sys.argv
+    cave_walk = thunder_land or star_rope or cave_chest or court_walk or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -728,6 +739,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if cave_walk:
             (save / "moonbone-walk.enabled").touch()
+            if thunder_land:
+                (save / "thunder-shrine-land.enabled").touch()
             if court_walk:
                 (save / "heaven-court-walk.enabled").write_text(str(court_number), encoding="ascii")
             if court_chest:
@@ -932,6 +945,13 @@ def run(engine, dotnet, package, readers, world):
             verify_star_rope({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                               for name in log_names}, chest=star_chest)
             print("Verified native Star Abyss passage round trip on both clients", flush=True)
+            return
+        if thunder_land:
+            for name in clients:
+                wait_for(name, f"Loopback Thunder shrine {name} landed")
+            verify_thunder_landing({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                                    for name in ("server", "Reader0", "Reader1")})
+            print("Verified native Thunder shrine landing on both clients", flush=True)
             return
         if cave_walk:
             structure = "heaven court" if court_walk else "moonbone"
@@ -1367,4 +1387,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
