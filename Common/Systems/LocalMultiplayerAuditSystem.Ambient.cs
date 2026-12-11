@@ -13,7 +13,9 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int warningId, boltId, warningTick, boltTick, startLife;
     private float strikeX;
-    private int lightningLoss;
+    private int lightningLoss, biomeTick;
+    private bool roof;
+    private float roofGap;
 
     private void CheckAmbient(bool server)
     {
@@ -26,11 +28,17 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && wormTicks == 0 && !System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "start-ambient.enabled"))) return;
         if (++wormTicks == 1)
         {
+            roof = System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "roof.enabled"));
+            biomeTick = 0;
+            roofGap = float.PositiveInfinity;
             if (server)
             {
                 for (int i = x - 18; i <= x + 24; i++)
                     for (int j = y - 58; j <= y + 5; j++)
                         Main.tile[i, j].ClearEverything();
+                if (roof)
+                    for (int i = x - 18; i <= x + 24; i++)
+                        Main.tile[i, y - 8].ResetToType(Terraria.ID.TileID.Stone);
                 NetMessage.SendTileSquare(-1, x - 18, y - 58, 43, 64);
                 // Build the shared biome only in the disposable world, below the strike path.
                 for (int i = x - 6; i < x + 6; i++)
@@ -94,6 +102,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         bool inBiome = server ? Main.player.Take(2).All(p => p.InModBiome<ThunderMarshCloudsBiome>())
             : Main.LocalPlayer.InModBiome<ThunderMarshCloudsBiome>();
+        if (inBiome && biomeTick == 0) biomeTick = wormTicks;
         if (inBiome && ++stable == 30) Report($"Loopback ambient biome {role}");
         if (bolts.Length == 1)
         {
@@ -103,6 +112,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 FailWipe($"invalid bolt {bolt.identity} warning={warningId} damage={bolt.damage} x={bolt.Center.X} valid={bolt.ModProjectile.CanDamage()} elapsed={wormTicks-warningTick}");
                 return;
+            }
+            if (roof)
+            {
+                roofGap = (y - 8) * 16 - bolt.Bottom.Y;
+                if (roofGap < 0 || !WorldGen.SolidTile((int)(strikeX / 16), y - 8))
+                {
+                    FailWipe($"ambient missing or crossed roof gap={roofGap}");
+                    return;
+                }
             }
             if (boltId < 0)
             {
@@ -114,7 +132,17 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (boltId >= 0 && wormTicks - boltTick == 100)
         {
             int loss = server ? 0 : lightningLoss;
-            if (stable < 30 || (role == "Reader1" ? loss <= 0 : loss != 0))
+            if (roof)
+            {
+                if (bolts.Length != 0 || roofGap > (server ? 18 : 54)
+                    || !server && Main.LocalPlayer.HasBuff<global::XianXia.Content.Buffs.SpiritualPressureDisorderBuff>())
+                {
+                    FailWipe($"ambient roof interception failed gap={roofGap}");
+                    return;
+                }
+                Report($"Loopback ambient roof {role} gap={System.Math.Ceiling(roofGap)}");
+            }
+            if (stable < 30 || (!roof && role == "Reader1" ? loss <= 0 : loss != 0))
             {
                 FailWipe($"ambient biome={stable} loss={loss}");
                 return;
@@ -122,6 +150,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback ambient complete {role} loss={loss}");
             role = null;
         }
-        else if (wormTicks > 1000) FailWipe($"ambient timeout biome={stable} warning={warningId} bolt={boltId}");
+        else if (boltId < 0 && (biomeTick == 0 ? wormTicks > 3600 : wormTicks - biomeTick > 600))
+            FailWipe($"ambient timeout biome={stable} warning={warningId} bolt={boltId}");
     }
 }

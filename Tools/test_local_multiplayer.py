@@ -82,7 +82,7 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
-def verify_ambient(logs):
+def verify_ambient(logs, roof=False):
     strikes = set()
     for name in ("server", "Reader0", "Reader1"):
         log = logs[name]
@@ -94,7 +94,11 @@ def verify_ambient(logs):
             raise RuntimeError(f"Invalid warning duration on {name}: {warning}, {bolt}")
         if name == "server" and int(bolt[1]) != int(warning[3]):
             raise RuntimeError("Server released lightning before warning expiry")
-        if (int(loss) > 0) != (name == "Reader1"):
+        if roof:
+            gaps = re.findall(rf"Loopback ambient roof {name} gap=(\d+)\b", log)
+            if len(gaps) != 1 or int(gaps[0]) > (18 if name == "server" else 54):
+                raise RuntimeError(f"Invalid roof interception on {name}: {gaps}")
+        if (int(loss) > 0) != (not roof and name == "Reader1"):
             raise RuntimeError(f"Unexpected damage on {name}")
     if len(strikes) != 1:
         raise RuntimeError(f"Inconsistent ambient strike {strikes}")
@@ -183,7 +187,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    ambient = "--ambient" in sys.argv
+    roof = "--ambient-roof" in sys.argv
+    ambient = roof or "--ambient" in sys.argv
     late_trial = "--late-trial" in sys.argv
     progression = "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
@@ -204,6 +209,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if ambient:
             (save / "ambient.enabled").touch()
+            if roof:
+                (save / "roof.enabled").touch()
         elif late_trial:
             (save / "late-trial.enabled").touch()
         elif progression:
@@ -300,8 +307,8 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 wait_for(name, f"Loopback ambient complete {name} loss=")
             verify_ambient({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                            for name in roles})
-            print("Verified shared ambient lightning and localized damage", flush=True)
+                            for name in roles}, roof)
+            print("Verified ambient roof interception" if roof else "Verified shared ambient lightning and localized damage", flush=True)
             return
         if late_trial:
             guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
@@ -506,4 +513,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof")))

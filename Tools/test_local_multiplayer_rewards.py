@@ -11,6 +11,15 @@ class RewardTests(unittest.TestCase):
                        f"Loopback ambient complete {role} loss={80 if role == 'Reader1' else 0}")
                 for role in ("server", "Reader0", "Reader1")}
         verify_ambient(logs)
+        covered = {role: log.replace("loss=80", "loss=0") +
+                   f"\nLoopback ambient roof {role} gap={18 if role == 'server' else 54}"
+                   for role, log in logs.items()}
+        verify_ambient(covered, roof=True)
+        for role, old, new in (("server", "gap=18", "gap=19"), ("Reader0", "gap=54", "gap=55"),
+                               ("Reader1", "gap=54", "gap=-1"), ("Reader1", "loss=0", "loss=1"),
+                               ("Reader0", "roof", "missing")):
+            with self.assertRaises(RuntimeError):
+                verify_ambient({**covered, role: covered[role].replace(old, new)}, roof=True)
         for role, old, new in (("Reader0", "loss=0", "loss=10"), ("Reader1", "loss=80", "loss=0"),
                                ("Reader1", "300.5", "301.5"), ("server", "delay=35", "delay=34"),
                                ("Reader0", "id=1", "id=2"), ("Reader1", "life=35", "life=0")):
