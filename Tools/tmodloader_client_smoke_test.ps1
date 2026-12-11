@@ -156,7 +156,8 @@ try {
                         $log.Contains("XianXia cultivation probe restored ") -and
                         $log.Contains("XianXia cloud probe equipment cycle passed") -and
                         $log.Contains("XianXia cloud jump passed solo and stacked") -and
-                        $log.Contains("XianXia wing flights passed 120 and 180")
+                        $log.Contains("XianXia wing flights passed 120 and 180") -and
+                        $log.Contains("XianXia pets passed use repeat switch cancel")
                 }
             }
         }

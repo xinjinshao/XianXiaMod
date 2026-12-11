@@ -18,6 +18,9 @@ public sealed class ClientSaveAuditSystem : ModSystem
     private CultivationSnapshot? restored;
     private int ticks;
     private int jumpFrame;
+    private int petFrame;
+    private int petSlot;
+    private Item golem, tablet;
     private int flightLimit;
     private int flightFrames;
     private bool flying;
@@ -28,9 +31,15 @@ public sealed class ClientSaveAuditSystem : ModSystem
 
     internal void SetProbeControls(Player player)
     {
-        if (phase != "read" || (jumpFrame == 0 && !flying) || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
+        if (phase != "read" || (jumpFrame == 0 && !flying && petFrame == 0) || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
             || player != Main.LocalPlayer || player.name != "Reader0" || Main.worldName != "SummonProbe"
             || Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave) return;
+        if (petFrame > 0)
+        {
+            player.selectedItem = petSlot;
+            player.controlUseItem = petFrame is 3 or 63 or 123;
+            return;
+        }
         player.controlJump = flying || jumpFrame is 1 or 7 or 13;
     }
 
@@ -42,6 +51,7 @@ public sealed class ClientSaveAuditSystem : ModSystem
 
     public override void OnWorldLoad()
     {
+        petFrame = 0;
         jumpFrame = cloudStarts = 0;
         stacked = false;
         flying = false;
@@ -193,6 +203,59 @@ public sealed class ClientSaveAuditSystem : ModSystem
         return false;
     }
 
+    private bool CheckPets(Player player)
+    {
+        if (petFrame == 0)
+        {
+            petSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
+            if (petSlot < 0) return PetError("no free hotbar slot");
+            golem = new Item(ModContent.ItemType<BlackFurnaceIronGolemPet>());
+            tablet = new Item(ModContent.ItemType<SmallTabletPet>());
+            player.inventory[petSlot] = golem;
+            petFrame = 1;
+            return false;
+        }
+
+        int frame = petFrame++;
+        if (frame is 4 or 64 or 124)
+        {
+            if (player.itemAnimation <= 0 || player.HeldItem != (frame < 120 ? golem : tablet))
+                return PetError($"use failed: slot={player.selectedItem}, animation={player.itemAnimation}, release={player.releaseUseItem}");
+            Mod.Logger.Info($"XianXia pet use {frame}: animation={player.itemAnimation}");
+        }
+        int golems = 0, tablets = 0;
+        foreach (Projectile pet in Main.ActiveProjectiles)
+        {
+            if (pet.owner != player.whoAmI || (pet.type != golem.shoot && pet.type != tablet.shoot)) continue;
+            if (pet.type == golem.shoot) golems++;
+            else tablets++;
+            if (pet.damage != 0 || pet.hostile || pet.hide || !float.IsFinite(pet.Center.X + pet.Center.Y))
+                return PetError("invalid pet");
+        }
+        bool hasGolem = player.HasBuff(golem.buffType), hasTablet = player.HasBuff(tablet.buffType);
+        // Allow item animations to apply their buffs, then require stable single ownership.
+        bool expectGolem = frame <= 120;
+        bool expectTablet = frame > 120 && frame <= 180;
+        bool settled = frame is >= 40 and <= 120 or >= 160 and <= 180 or >= 183;
+        if (player.dead || golems + tablets > 1 || (hasGolem && hasTablet)
+            || (settled && (hasGolem != expectGolem || hasTablet != expectTablet
+                || golems != (expectGolem ? 1 : 0) || tablets != (expectTablet ? 1 : 0))))
+            return PetError($"golem={hasGolem}/{golems}, tablet={hasTablet}/{tablets}");
+        if (frame == 120) player.inventory[petSlot] = tablet;
+        if (frame == 180) player.ClearBuff(tablet.buffType);
+        if (frame < 200) return false;
+        petFrame = 0;
+        Mod.Logger.Info("XianXia pets passed use repeat switch cancel");
+        return true;
+    }
+
+    private bool PetError(string reason)
+    {
+        phase = null;
+        Mod.Logger.Error($"Pet probe frame {petFrame}: {reason}");
+        return false;
+    }
+
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
@@ -210,7 +273,8 @@ public sealed class ClientSaveAuditSystem : ModSystem
                 return;
             }
             if (flightLimit == 0 && !CheckJump(player)) return;
-            if (!CheckFlight(player)) return;
+            if (petFrame == 0 && !CheckFlight(player)) return;
+            if (!CheckPets(player)) return;
         }
         phase = null;
         var reader = player.GetModPlayer<ClassPathReader>();
@@ -250,6 +314,13 @@ public sealed class ClientJumpAuditPlayer : ModPlayer
 {
     public override void SetControls() =>
         ModContent.GetInstance<ClientSaveAuditSystem>().SetProbeControls(Player);
+
+    public override bool PreItemCheck()
+    {
+        if (Player.whoAmI == Main.myPlayer && Main.netMode == NetmodeID.SinglePlayer)
+            ModContent.GetInstance<ClientSaveAuditSystem>().SetProbeControls(Player);
+        return true;
+    }
 
     public override void OnExtraJumpStarted(ExtraJump jump, ref bool playSound)
     {
