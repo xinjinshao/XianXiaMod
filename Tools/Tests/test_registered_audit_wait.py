@@ -149,6 +149,32 @@ class AuditWaitTests(unittest.TestCase):
                 terrace["Connector"] = dict(connector, **{field: value})
                 world.verify_moonbone_terraces(report)
 
+    def test_thunder_shrine_exterior_landing_gate(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=4200, Height=1200, Surface=250, ModTiles=400, ModWalls=80, GoldChestSupplies=[],
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
+                          dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
+                               Cells=count * height * 2)
+                          for name, (height, count) in world.EXPECTED.items()
+                      ])
+        shrine = dict(X=100, Y=100, Width=51, Height=13, CloudTiles=153, PlatformIntact=True,
+                      AirspaceClear=True, StoneIntact=True, Dry=True, BiomeActive=True)
+        report["ThunderCloudShrines"] = [shrine]
+        runner.validate_generated_world(report, 1)
+        with self.assertRaisesRegex(ValueError, "exterior landing"):
+            runner.validate_generated_world(report, 1, require_thunder_landing=True)
+        shrine["ExteriorLandingColumns"] = [101, 149]
+        runner.validate_reload(report, report, 1, require_thunder_landing=True)
+        blocked = {**shrine, "X": 200, "ExteriorLandingColumns": []}
+        with self.assertRaisesRegex(ValueError, "exterior landing"):
+            runner.validate_reload(report, {**report, "ThunderCloudShrines": [shrine, blocked]}, 1,
+                                   require_thunder_landing=True)
+        for columns in ([100], [150], [True], [101, 101], [149, 101]):
+            with self.subTest(columns=columns), self.assertRaises(AssertionError):
+                world.verify_thunder_shrines({**report, "ThunderCloudShrines": [
+                    {**shrine, "ExteriorLandingColumns": columns}]})
+
     def test_heaven_court_connector_geometry(self):
         import verify_saved_world_audit as world
         court = dict(X=100, Y=100, Width=49, Height=23, JadeTiles=247, ShellIntact=True,

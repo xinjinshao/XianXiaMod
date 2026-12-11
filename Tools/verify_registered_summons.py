@@ -215,7 +215,7 @@ SPECIAL_WORLD_FLAGS = (
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
                              require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None, expected_difficulty=None,
-                             expected_seed=None):
+                             expected_seed=None, require_thunder_landing=False):
     if expected_difficulty is not None:
         validate_world_difficulty(report, expected_difficulty, field="WorldDifficulty")
     if expected_seed is not None and report.get("WorldSeed") != expected_seed:
@@ -282,6 +282,10 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
                 raise ValueError(f"Expected no mod-generated content: {field}")
         if supplies or any(counts.values()):
             raise ValueError("Expected no mod-generated supplies or registered structures")
+    if require_thunder_landing:
+        shrines = report.get("ThunderCloudShrines", [])
+        if not shrines or any(not shrine.get("ExteriorLandingColumns") for shrine in shrines):
+            raise ValueError("Every Thunder shrine must offer an exterior landing column")
     for name in require_walkable:
         if name in ("MoonboneTerraces", "FallenHeavenCourts"):
             if not any((site.get("Connector") or {}).get("CaveToLandingWalkable") is True
@@ -314,9 +318,9 @@ def describe_gold_chest_budget(supplies):
 
 
 def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None,
-                    expected_difficulty=None, expected_seed=None):
+                    expected_difficulty=None, expected_seed=None, require_thunder_landing=False):
     validate_generated_world(reloaded, size, require_greenwood_approach=require_greenwood_approach,
-                             require_walkable=require_walkable,
+                             require_walkable=require_walkable, require_thunder_landing=require_thunder_landing,
                              empty_world_generation_setting=empty_world_generation_setting,
                              expected_difficulty=expected_difficulty, expected_seed=expected_seed)
     for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
@@ -390,6 +394,8 @@ def main():
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-greenwood-approach", action="store_true",
                         help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
+    parser.add_argument("--require-thunder-landing", action="store_true",
+                        help="Require a clear exterior landing column on every generated Thunder shrine before and after reload")
     parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES | {"GreenwoodGardens", "ShallowSpiritChambers", "MoonboneTerraces", "FallenHeavenCourts"}), default=[],
                         help="Require a supported route for each selected cave path type or terrace, and access to every selected garden or shallow chamber on generation and reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
@@ -488,6 +494,8 @@ def main():
         parser.error("--require-moonbone-connector requires --generate-world")
     if args.require_greenwood_approach and not args.generate_world:
         parser.error("--require-greenwood-approach requires --generate-world")
+    if args.require_thunder_landing and not args.generate_world:
+        parser.error("--require-thunder-landing requires --generate-world")
     if args.require_walkable and not args.generate_world:
         parser.error("--require-walkable requires --generate-world")
     if args.require_structure and not args.generate_world:
@@ -495,7 +503,8 @@ def main():
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
     if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies
-                                      or args.require_moonbone_connector or args.require_greenwood_approach or args.require_walkable):
+                                      or args.require_moonbone_connector or args.require_greenwood_approach or args.require_walkable
+                                      or args.require_thunder_landing):
         parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
@@ -691,6 +700,7 @@ def main():
                                           require_moonbone_connector=args.require_moonbone_connector,
                                           require_greenwood_approach=args.require_greenwood_approach,
                                           require_walkable=args.require_walkable,
+                                          require_thunder_landing=args.require_thunder_landing,
                                           empty_world_generation_setting=empty_world_generation_setting,
                                           expected_difficulty=expected_difficulty, expected_seed=args.seed)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
@@ -705,6 +715,7 @@ def main():
         validate_reload(generated, reloaded, args.world_size or 1,
                         require_greenwood_approach=args.require_greenwood_approach,
                         require_walkable=args.require_walkable,
+                        require_thunder_landing=args.require_thunder_landing,
                         empty_world_generation_setting=empty_world_generation_setting, expected_difficulty=expected_difficulty,
                         expected_seed=args.seed)
         validate_special_world(reloaded, args.require_special_world)

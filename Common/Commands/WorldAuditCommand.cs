@@ -238,7 +238,10 @@ public class WorldAuditCommand : ModCommand
                     || (chestIndex >= 0 && tile.TileType == TileID.Containers && x >= chestX && x < chestX + 2 && y >= floor - 2);
             }
             bool biomeActive = IsBiomeActiveAt<ThunderMarshCloudsBiome>(new Point(area.Center.X, floor - 3));
+            int[] landingColumns = Enumerable.Range(area.Left + 1, area.Width - 2)
+                .Where(x => ThunderCloudShrineSystem.HasExteriorLandingClearance(area, x)).ToArray();
             shrineReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,CloudTiles = clouds,PlatformIntact = platform,AirspaceClear = clear,Dry = dry,
+                ExteriorLandingColumns = landingColumns,
                 SupplyChestPresent = chestIndex >= 0,
                 FeatherfallPotions = supplies.Where(item => item?.type == ItemID.FeatherfallPotion).Sum(item => item.stack),
                 RecallPotions = supplies.Where(item => item?.type == ItemID.RecallPotion).Sum(item => item.stack),

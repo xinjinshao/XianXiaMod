@@ -100,6 +100,11 @@ def verify_thunder_shrines(report):
     shrines = report.get("ThunderCloudShrines")
     assert isinstance(shrines, list) and 0 < len(shrines) <= 3, "No saved thunder cloud shrines"
     for shrine in shrines:
+        if "ExteriorLandingColumns" in shrine:
+            columns = shrine["ExteriorLandingColumns"]
+            assert isinstance(columns, list) and all(type(x) is int for x in columns), shrine
+            assert columns == sorted(set(columns)), shrine
+            assert all(shrine["X"] < x < shrine["X"] + shrine["Width"] - 1 for x in columns), shrine
         assert (shrine["Width"], shrine["Height"], shrine["CloudTiles"]) == (51, 13, 153)
         assert all(shrine.get(flag) is True for flag in ("PlatformIntact", "AirspaceClear", "Dry", "StoneIntact")), shrine
         assert shrine.get("BiomeActive") is True, f"Biome inactive at shrine: {shrine}"
