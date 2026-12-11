@@ -72,7 +72,7 @@ public class SpiritTideEnemies : GlobalNPC
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.IsLiving(info.Player)
-            || info.PlayerInTown || info.PlayerSafe || info.Water || info.Sky || info.SpawnTileY > Main.worldSurface
+            || info.PlayerInTown || info.PlayerSafe || info.Water || info.Sky || info.SpawnTileY < 0 || info.SpawnTileY > Main.worldSurface
             || SpiritTideSystem.LocationBlocker(info.Player) != null || !SpiritTideSystem.CanProgress)
             return;
         pool.Clear();pool[Slime]=1f;pool[Worm]=SpiritTideSystem.Wave>=2?1f:.4f;pool[Bat]=SpiritTideSystem.Wave>=3?1.4f:.5f;

@@ -95,6 +95,10 @@ var belowSurface = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
 hook.EditSpawnPool(belowSurface, new NPCSpawnInfo { SpawnTileY = (int)Main.worldSurface + 1 });
 Check(belowSurface.Count == 2 && belowSurface[0] == 1 && belowSurface[900] == 0.25f,
     "A surface player does not replace the ordinary pool for an underground spawn tile");
+var aboveWorld = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
+hook.EditSpawnPool(aboveWorld, new NPCSpawnInfo { SpawnTileY = -1 });
+Check(aboveWorld.Count == 2 && aboveWorld[0] == 1 && aboveWorld[900] == 0.25f,
+    "Invalid negative spawn tiles preserve the ordinary pool.");
 var surfaceEdge = new Dictionary<int, float> { [0] = 1 };
 hook.EditSpawnPool(surfaceEdge, new NPCSpawnInfo { SpawnTileY = (int)Main.worldSurface });
 Check(surfaceEdge.Count == 3 && !surfaceEdge.ContainsKey(0),
