@@ -6,6 +6,8 @@ using Terraria.ID;
 using Terraria.IO;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Systems;
 
@@ -107,22 +109,27 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber }
 
-    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(ChestSite site)
+    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(ChestSite site, bool lootedMine)
     {
         if (site == ChestSite.ShallowChamber)
         {
             var system = ModContent.GetInstance<ShallowSpiritChamberSystem>();
             foreach (var chamber in system.Chambers)
             {
-                if (!ShallowSpiritChamberSystem.OreSeamIntact(chamber)) continue;
+                if (!lootedMine && !ShallowSpiritChamberSystem.OreSeamIntact(chamber)) continue;
                 system.Spans.TryGetValue(chamber, out int span);
+                int x = chamber.Left + ShallowSpiritChamberSystem.SupplyChestOffset;
+                int y = chamber.Top + ShallowSpiritChamberSystem.FloorRow - 2;
+                if (lootedMine)
+                {
+                    if (ShallowMineIsSpent(x, y)) yield return (x, y, 0, 0);
+                    continue;
+                }
                 foreach (bool left in new[] { true, false })
                 {
                     if (!system.CanWalkFromCave(chamber, left)) continue;
-                    int x = chamber.Left + ShallowSpiritChamberSystem.SupplyChestOffset;
                     int edge = left ? chamber.Left + System.Math.Min(0, span) : chamber.Right + System.Math.Max(0, span);
-                    yield return (x, chamber.Top + ShallowSpiritChamberSystem.FloorRow - 2,
-                        edge * 16 + (left ? -10 : 10), (x + (left ? -2 : 3)) * 16);
+                    yield return (x, y, edge * 16 + (left ? -10 : 10), (x + (left ? -2 : 3)) * 16);
                 }
             }
             yield break;
@@ -177,6 +184,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
+        bool mine = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-mine.enabled"));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
@@ -185,13 +193,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (reload)
             {
                 string savedTarget = File.ReadAllText(target);
-                foreach (var (x, y, _, _) in ChestSites(site))
+                foreach (var (x, y, _, _) in ChestSites(site, lootedMine: mine))
                 {
                     if (savedTarget != $"{x},{y}") continue;
                     int index = Chest.FindChest(x, y);
                     if (index >= 0 && Main.chest[index].item.All(item => item.IsAir))
                     {
                         Report($"{log} server reloaded empty");
+                        if (mine) Report($"{log} server reloaded mined cell");
                         role = null;
                         return;
                     }
@@ -201,10 +210,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (!bossReady)
             {
-                foreach (var (x, y, start, stop) in ChestSites(site))
+                foreach (var (x, y, start, stop) in ChestSites(site, lootedMine: false))
                 {
                     int index = Chest.FindChest(x, y);
                     if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
+                    if (mine && (!HasShallowOre(x - 6, y + 2) || !HasShallowOre(x - 2, y + 2))) continue;
                     moonboneChestIndex = index;
                     if (walkToChest)
                     {
@@ -234,6 +244,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 && !Main.player.Any(player => player.active && player.chest == moonboneChestIndex))
             {
                 var file = Main.ActiveWorldFileData;
+                Chest savedChest = Main.chest[moonboneChestIndex];
+                if (mine && !ShallowMineIsSpent(savedChest.x, savedChest.y)) return;
                 if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
                 { FailWipe($"unexpected {structure} audit world path"); return; }
                 WorldFile.SaveWorld(false);
@@ -253,6 +265,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         local.noFallDmg = true;
         if (local.dead)
         { FailWipe($"player died before opening {structure} chest: {role}"); return; }
+        if (shallowMining)
+        {
+            CheckShallowMining(local, chestX, chestY, log);
+            return;
+        }
         if (walkToChest && !moonboneChestReached)
         {
             WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
@@ -300,20 +317,68 @@ public sealed partial class LocalMultiplayerAuditSystem
             string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
             Report($"{log} {role} collected {string.Join('/', supplies.Select(supply => supply.Stack))}");
+            if (mine)
+            {
+                shallowMining = true;
+                shallowMineStoneBefore = CountShallowStones(local);
+                wormTicks = 0;
+            }
         }
         else
         {
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe($"second client reopened a stocked {structure} chest"); return; }
             Report($"{log} {role} opened empty");
+            if (mine && reload)
+            {
+                if (!ShallowMineIsSpent(chestX, chestY))
+                { FailWipe("client received restored ore or lost adjacent ore after restart"); return; }
+                Report($"{log} {role} confirmed mined cell after restart");
+            }
         }
         local.chest = -1;
         NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
-        role = null;
+        if (!shallowMining) role = null;
     }
 
     private int moonboneChestIndex;
     private bool moonboneChestWalking, moonboneChestReached;
+    private bool shallowMining;
+    private int shallowMineStoneBefore;
+
+    private static bool HasShallowOre(int x, int y) =>
+        Main.tile[x, y].HasTile && Main.tile[x, y].TileType == ModContent.TileType<SpiritOreTile>();
+
+    private static bool ShallowMineIsSpent(int chestX, int chestY) =>
+        !Main.tile[chestX - 6, chestY + 2].HasTile && HasShallowOre(chestX - 2, chestY + 2);
+
+    private static int CountShallowStones(Player player) =>
+        player.inventory.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
+
+    private void CheckShallowMining(Player player, int chestX, int chestY, string log)
+    {
+        int x = chestX - 6, y = chestY + 2;
+        bool orePresent = HasShallowOre(x, y);
+        float target = x * 16 + (orePresent ? 24 : 8);
+        player.velocity.X = System.Math.Clamp((target - player.Center.X) * 0.3f, -2.5f, 2.5f);
+        if (++wormTicks > 600)
+        {
+            int stone = ModContent.ItemType<LowGradeSpiritStone>();
+            var drops = Main.item.Where(item => item.active && item.type == stone)
+                .Select(item => item.Center).ToArray();
+            FailWipe($"shallow chamber mining or pickup timed out: ore={orePresent} player={player.Center} stones={string.Join(' ', drops)}");
+            return;
+        }
+        if (System.Math.Abs(player.Center.X - target) > 3) return;
+        if (orePresent && wormTicks % 12 == 0)
+            player.PickTile(x, y, new Item(ItemID.CopperPickaxe).pick);
+        int received = CountShallowStones(player) - shallowMineStoneBefore;
+        if (received == 0) return;
+        if (received != 1 || !ShallowMineIsSpent(chestX, chestY))
+        { FailWipe($"unexpected shallow mining result stones={received}"); return; }
+        Report($"{log} {role} mined and picked up 1 stone");
+        role = null;
+    }
 
     private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend)
     {
