@@ -43,6 +43,7 @@ Mods: {
 					PlaceWorkbenchFromCursor: "Your {0} is on the cursor. Put it in your hotbar and place it as your crafting station for {1}."
 					TalismanCraftWorkbench: "You can craft a {0} by hand from {1}."
 					WorkbenchMaterials: "Work bench materials: {0} {1}/{2}."
+					PoleWoodAfterWorkbench: "Fishing pole materials after setting aside wood for the work bench: {0} {1}/{2}."
 					ClearCursorAtWorkbench: "You are near a {0}. Put away the item on your cursor before crafting {1}."
 					MoveBreakthroughItemFromCursor: "Your {0} is on the cursor. Put it in your hotbar and use it when the breakthrough requirements are met."
 					TalismanFishingSource: "For both materials, fish in water in {1} for a chance to catch a {0}. Artificial biomes also work in older worlds."

@@ -917,8 +917,12 @@ public partial class SummonAuditSystem
         check(SectLedger.GetPreparation(beginner) == empty.Replace(poleGuidance, readyPole, StringComparison.Ordinal),
             "native exact wood at a workbench gives the rod crafting prompt and preserves the bait hint");
         beginner.adjTile[TileID.WorkBenches] = false;
-        check(SectLedger.GetPreparation(beginner).Contains(PoleMaterials(rodWood.stack)),
-            "native exact wood away from a workbench retains the station instruction");
+        string AfterBench(int amount) => ledger.GetLocalization("Guidance.PoleWoodAfterWorkbench").Format(
+            rodWoodGroup?.GetText() ?? rodWood.Name, amount, rodWood.stack);
+        string withoutBench = SectLedger.GetPreparation(beginner);
+        check(withoutBench.Contains(AfterBench(alternateWood == rodWood.type ? 0 : 1))
+            && !withoutBench.Contains(PoleMaterials(rodWood.stack)),
+            "native pole guidance reserves only the selected bench wood across mixed stacks");
         var fishingBench = new Item(ItemID.WorkBench);
         beginner.inventory[6] = fishingBench;
         string placeFishingBench = ledger.GetLocalization("Guidance.FishingPolePlaceWorkbench").Format(
@@ -1297,8 +1301,26 @@ public partial class SummonAuditSystem
                 Main.mouseItem = new Item();
                 beginner.inventory[2] = new Item();
             }
+            Recipe starterPole = Main.recipe.Take(Recipe.numRecipes).Single(r => !r.Disabled
+                && r.createItem.type == ItemID.WoodFishingPole && r.HasTile(TileID.WorkBenches));
+            Item poleInput = starterPole.requiredItem.Single();
+            string poleMaterial = starterPole.ProcessGroupsForText(poleInput.type, out string groupName) ? groupName : poleInput.Name;
+            string Remaining(int amount) => ledger.GetLocalization("Guidance.PoleWoodAfterWorkbench").Format(
+                poleMaterial, amount, poleInput.stack);
             beginner.inventory[0] = benchRecipe.requiredItem.Single().Clone();
+            check(SectLedger.GetPreparation(beginner).Contains(Remaining(0)) && !Remaining(0).Contains("Mods.XianXia."),
+                "native bench-only supply leaves zero wood for the starter pole");
+            beginner.inventory[3] = new Item(ItemID.Wood, poleInput.stack - 1);
+            check(SectLedger.GetPreparation(beginner).Contains(Remaining(poleInput.stack - 1)),
+                "native combined workbench and pole budget shows the last missing wood");
+            beginner.inventory[3].stack++;
+            check(SectLedger.GetPreparation(beginner).Contains(Remaining(poleInput.stack)),
+                "native combined workbench and pole budget reaches the exact requirement");
             Main.CraftItem(benchRecipe);
+            check(beginner.inventory[3].stack == poleInput.stack && beginner.inventory[0].IsAir
+                && !SectLedger.GetPreparation(beginner).Contains(Remaining(poleInput.stack)),
+                "native bench crafting leaves the advised pole wood and cursor bench releases the reservation");
+            beginner.inventory[3].TurnToAir();
             Item craftedBench = Main.mouseItem;
             string benchDisplay = Lang.GetItemNameValue(ItemID.WorkBench);
             string poleDisplay = Lang.GetItemNameValue(ItemID.WoodFishingPole);

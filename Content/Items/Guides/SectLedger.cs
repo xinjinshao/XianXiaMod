@@ -185,7 +185,7 @@ public class SectLedger : ModItem
                 if (placement.Length > 0) return materials + placement;
 
                 string preparation = materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, talismanName);
-                return preparation + WorkbenchRecipeGuidance(player);
+                return preparation + WorkbenchRecipeGuidance(player, null, out _);
             }
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
@@ -255,8 +255,9 @@ public class SectLedger : ModItem
         Item wood = recipe.requiredItem[0];
         var group = recipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
             .FirstOrDefault(candidate => candidate.ValidItems.Contains(wood.type));
-        int carried = System.Math.Min(wood.stack, player.inventory.Take(58).Where(item => !item.IsAir
-            && (item.type == wood.type || group?.ValidItems.Contains(item.type) == true)).Sum(item => item.stack));
+        bool PoleWood(int type) => type == wood.type || group?.ValidItems.Contains(type) == true;
+        int available = player.inventory.Take(58).Where(item => !item.IsAir && PoleWood(item.type)).Sum(item => item.stack);
+        int carried = System.Math.Min(wood.stack, available);
         if (carried == wood.stack && player.adjTile[TileID.WorkBenches])
         {
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
@@ -265,11 +266,16 @@ public class SectLedger : ModItem
         string progress = "\n" + Guidance("TalismanFishingPoleMaterials").Format(group?.GetText() ?? Lang.GetItemNameValue(wood.type), carried, wood.stack);
         if (player.adjTile[TileID.WorkBenches]) return hint + progress;
         string placement = WorkbenchPlacementGuidance(player, name, "FishingPolePlaceWorkbench");
-        return placement.Length > 0 ? placement + progress : hint + progress + WorkbenchRecipeGuidance(player);
+        if (placement.Length > 0) return placement + progress;
+        string crafting = WorkbenchRecipeGuidance(player, PoleWood, out int reserved);
+        if (reserved == 0) return hint + progress + crafting;
+        return hint + crafting + "\n" + Guidance("PoleWoodAfterWorkbench").Format(
+            group?.GetText() ?? wood.Name, System.Math.Min(wood.stack, available - reserved), wood.stack);
     }
 
-    private static string WorkbenchRecipeGuidance(Player player)
+    private static string WorkbenchRecipeGuidance(Player player, System.Func<int, bool> poleWood, out int reserved)
     {
+        reserved = 0;
         var woods = RecipeGroup.recipeGroups[RecipeGroupID.Wood].ValidItems;
         Recipe best = null;
         int bestCount = 0;
@@ -281,13 +287,15 @@ public class SectLedger : ModItem
                 continue;
             Item wood = recipe.requiredItem[0];
             if (!woods.Contains(wood.type)) continue;
-            int count = 0;
+            int count = 0, overlap = 0;
             foreach (Item item in player.inventory.Take(58))
             {
                 if (item.IsAir || (item.type != wood.type && !recipe.acceptedGroups.Any(id =>
                     RecipeGroup.recipeGroups[id].ValidItems.Contains(wood.type)
                     && RecipeGroup.recipeGroups[id].ValidItems.Contains(item.type)))) continue;
-                count += System.Math.Min(item.stack, wood.stack - count);
+                int used = System.Math.Min(item.stack, wood.stack - count);
+                count += used;
+                if (poleWood?.Invoke(item.type) == true) overlap += used;
                 if (count == wood.stack) break;
             }
             if (count == 0 && recipe.createItem.type != ItemID.WorkBench) continue;
@@ -295,6 +303,7 @@ public class SectLedger : ModItem
             if (count == 0 && bestCount > 0) continue;
             best = recipe;
             bestCount = count;
+            reserved = overlap;
             if (count == wood.stack) break;
         }
         if (best == null) return "";
