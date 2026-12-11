@@ -154,6 +154,13 @@ class RewardTests(unittest.TestCase):
         garden = {role: log.replace("Heaven court", "Greenwood garden").replace("2/20/2", "2/2/2")
                   for role, log in court.items()}
         verify_moonbone_chest(garden, walk=True, structure="Greenwood garden")
+        brewed = "Loopback Greenwood garden chest Reader0 brewed 2 regeneration potions at bottle station"
+        verify_moonbone_chest({**garden, "Reader0": garden["Reader0"] + "\n" + brewed},
+                              walk=True, structure="Greenwood garden", brew=True)
+        for wrong in ("", brewed.replace("2 regeneration", "3 regeneration")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**garden, "Reader0": garden["Reader0"] + "\n" + wrong},
+                                      walk=True, structure="Greenwood garden", brew=True)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**garden, "Reader0": garden["Reader0"].replace("2/2/2", "2/2/1")},
                                   walk=True, structure="Greenwood garden")

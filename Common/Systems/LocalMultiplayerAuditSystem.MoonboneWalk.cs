@@ -295,6 +295,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         local.noFallDmg = true;
         if (local.dead)
         { FailWipe($"player died before opening {structure} chest: {role}"); return; }
+        if (greenwoodBrewing)
+        {
+            BrewGreenwoodSupplies(local, chestX, chestY, log);
+            return;
+        }
         if (shallowMining)
         {
             if (contend)
@@ -350,6 +355,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
             Report($"{log} {role} collected {string.Join('/', supplies.Select(supply => supply.Stack))}");
+            if (site == ChestSite.GreenwoodGarden && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-brew.enabled")))
+            {
+                greenwoodBrewing = true;
+                wormTicks = 0;
+            }
             if (mine)
             {
                 shallowMining = true;
@@ -382,7 +392,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             shallowMineStoneBefore = CountShallowStones(local);
             wormTicks = 0;
         }
-        if (!shallowMining)
+        if (!shallowMining && !greenwoodBrewing)
         {
             if (mine && !reload)
             {
@@ -396,11 +406,55 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private int moonboneChestIndex;
+    private bool greenwoodBrewing;
     private bool moonboneChestWalking, moonboneChestReached;
     private bool shallowMining;
     private bool shallowMineReady, shallowMineStruck;
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
+
+    private void BrewGreenwoodSupplies(Player player, int chestX, int chestY, string log)
+    {
+        int destination = (chestX + 5) * 16;
+        if (++wormTicks > 240 || System.Math.Abs(player.Bottom.Y - (chestY + 2) * 16) > 6)
+        { FailWipe($"Greenwood brewer could not reach the bottle station: {player.Center}"); return; }
+        if (player.Center.X < destination)
+        {
+            player.velocity.X = 2.5f;
+            return;
+        }
+        player.velocity.X = 0;
+        player.AdjTiles();
+
+        Recipe Available()
+        {
+            Recipe.FindRecipes();
+            return Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                .FirstOrDefault(recipe => recipe.createItem.type == ItemID.RegenerationPotion);
+        }
+
+        int Count(int type) => player.inventory.Where(item => item.type == type).Sum(item => item.stack);
+        int slot = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
+        if (slot < 0 || !player.adjTile[TileID.Bottles] || !Main.mouseItem.IsAir
+            || Count(ItemID.RegenerationPotion) != 0 || GreenwoodChestSupplies.Any(supply => Count(supply.Type) != supply.Stack))
+        { FailWipe("Greenwood brewing requires the bottle station and exactly the collected ingredients"); return; }
+        for (int batch = 1; batch <= 2; batch++)
+        {
+            Recipe recipe = Available();
+            if (recipe == null) { FailWipe($"Greenwood regeneration recipe unavailable for batch {batch}"); return; }
+            Main.CraftItem(recipe);
+            if (Main.mouseItem.type != ItemID.RegenerationPotion || Main.mouseItem.stack != 1
+                || GreenwoodChestSupplies.Any(supply => Count(supply.Type) != supply.Stack - batch))
+            { FailWipe($"Greenwood brewing produced an unexpected result for batch {batch}"); return; }
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
+            if (!Main.mouseItem.IsAir || Count(ItemID.RegenerationPotion) != batch)
+            { FailWipe($"Greenwood potion failed to enter inventory for batch {batch}"); return; }
+        }
+        if (Available() != null) { FailWipe("Greenwood supplied an unexpected third batch"); return; }
+        Report($"{log} {role} brewed 2 regeneration potions at bottle station");
+        role = null;
+    }
 
     private static bool HasShallowOre(int x, int y) =>
         Main.tile[x, y].HasTile && Main.tile[x, y].TileType == ModContent.TileType<SpiritOreTile>();
