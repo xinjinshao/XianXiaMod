@@ -103,9 +103,13 @@ public partial class SummonAuditSystem
             }
             if (!ward) foreach (int netMode in new[] { NetmodeID.SinglePlayer,NetmodeID.Server }) foreach (var damageClass in new[] { expectedClass }) {
                 var actor = Fixture(netMode); Vector2 corridor = Vector2.Zero; bool found = false;
-                for (int offset = 2000; offset <= 6000; offset += 800) {
-                    Vector2 candidate = actor.Center + new Vector2(offset,0); var bounds = new Rectangle((int)candidate.X - expectedSize.Width / 2,(int)candidate.Y - expectedSize.Height / 2,900,arrow ? 1700 : Math.Max(80,expectedSize.Height));
-                    if (bounds.Right >= Main.maxTilesX * 16 - 200 || Collision.SolidCollision(new Vector2(bounds.X,bounds.Y),bounds.Width,bounds.Height)
+                foreach (int vertical in new[] { 0, -160, 160, 320 })
+                for (int offset = 2000; offset <= 6000 && !found; offset += 800)
+                foreach (int horizontal in new[] { offset, -offset }) {
+                    Vector2 candidate = actor.Center + new Vector2(horizontal,vertical); var bounds = new Rectangle((int)candidate.X - expectedSize.Width / 2,(int)candidate.Y - expectedSize.Height / 2,900,arrow ? 1700 : Math.Max(80,expectedSize.Height));
+                    if (bounds.Left < 200 || bounds.Top < 200 || bounds.Right >= Main.maxTilesX * 16 - 200
+                        || bounds.Bottom >= Main.maxTilesY * 16 - 200
+                        || Collision.SolidCollision(new Vector2(bounds.X,bounds.Y),bounds.Width,bounds.Height)
                         || Main.npc.Any(npc => npc != null && npc.active && npc.Hitbox.Intersects(bounds))) continue;
                     corridor = candidate; found = true; break;
                 }
