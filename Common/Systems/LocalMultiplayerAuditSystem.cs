@@ -104,6 +104,19 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             || !File.Exists(Path.Combine(root, "loopback.enabled"))
             || Directory.GetParent(root)?.Name.StartsWith("dual-", StringComparison.Ordinal) != true) return;
         role = Path.GetFileName(root);
+        string expectedMods = Path.Combine(root, "extra-mods.txt");
+        if (File.Exists(expectedMods))
+        {
+            foreach (string name in File.ReadAllLines(expectedMods))
+            {
+                if (!ModLoader.TryGetMod(name, out var instance))
+                {
+                    FailWipe($"requested loopback mod {name} did not load");
+                    return;
+                }
+                Report($"Loopback optional mod {name} version={instance.Version}");
+            }
+        }
         if (File.Exists(Path.Combine(root, "moonbone-walk.enabled")))
         {
             phase = Phase.MoonboneWalk;

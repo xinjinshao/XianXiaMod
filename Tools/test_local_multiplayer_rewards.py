@@ -1,12 +1,21 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 from test_local_multiplayer import verify_cave_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
-from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope, verify_thunder_landing
+from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope, verify_thunder_landing, verify_loopback_mods
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_optional_loopback_mods(self):
+        calamity = "Loopback optional mod CalamityMod version=2.2.4"
+        music = "Loopback optional mod CalamityModMusic version=2.0.5"
+        expected = ("CalamityMod", "CalamityModMusic")
+        verify_loopback_mods("\n".join((calamity, music)), expected)
+        for lines in ((calamity,), (calamity, calamity), (calamity, music, music)):
+            with self.assertRaises(RuntimeError):
+                verify_loopback_mods("\n".join(lines), expected)
+
     def test_skill_denials(self):
         logs = {"server": "Loopback denial complete server count=0"}
         for owner, reasons in enumerate((("NeedArtifact", "NeedSpiritSevering"), ("NeedWard", "NeedTribulation"))):

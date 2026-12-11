@@ -10,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from verify_registered_summons import extra_mods
 
 
 # Independent bounds include repeated rolls of the same material and optional extra shards.
@@ -736,7 +737,14 @@ def verify_rewards(log, role, boss):
         raise RuntimeError(f"{role}: unexpected rewards {snapshots[0]}")
 
 
+def verify_loopback_mods(log, expected):
+    loaded = re.findall(r"Loopback optional mod (\w+) version=([^\r\n]+)", log)
+    if len(loaded) != len(expected) or {name for name, _ in loaded} != set(expected):
+        raise RuntimeError(f"Incorrect optional mods in loopback world: {loaded}")
+
+
 def run(engine, dotnet, package, readers, world):
+    dependencies = extra_mods([arg.removeprefix("--extra-mod=") for arg in sys.argv if arg.startswith("--extra-mod=")])
     if world.name != "SummonProbe.wld":
         raise ValueError("Expected SummonProbe.wld fixture")
     for file in (engine / "tModLoader.dll", dotnet, package, world, world.with_suffix(".twld"),
@@ -817,7 +825,11 @@ def run(engine, dotnet, package, readers, world):
         mods = save / "Mods"
         mods.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(package, mods / "XianXia.tmod")
-        (mods / "enabled.json").write_text('["XianXia"]')
+        for name, dependency in dependencies.items():
+            shutil.copyfile(dependency, mods / (name + ".tmod"))
+        (mods / "enabled.json").write_text(json.dumps(["XianXia", *dependencies]))
+        if dependencies:
+            (save / "extra-mods.txt").write_text("\n".join(dependencies), encoding="ascii")
         (save / "config.json").write_text(json.dumps(dict(
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
@@ -938,6 +950,8 @@ def run(engine, dotnet, package, readers, world):
             if "/ERROR]" in log or "/FATAL]" in log or "Loopback failure:" in log:
                 raise RuntimeError("runtime error in " + role)
             if text in log:
+                if dependencies and text.startswith("Loopback"):
+                    verify_loopback_mods(log, dependencies)
                 return
             time.sleep(0.5)
         raise TimeoutError(text)
@@ -1554,4 +1568,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
