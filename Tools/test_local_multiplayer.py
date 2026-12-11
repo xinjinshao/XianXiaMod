@@ -245,7 +245,7 @@ def verify_paid_skills(logs):
 
 def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
-    if natural_kills != ([str(i) for i in range(1, 55)] if natural else []):
+    if natural_kills != ([str(i) for i in range(1, 85)] if natural else []):
         raise RuntimeError("Unexpected natural Spirit Tide kill evidence")
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
@@ -678,8 +678,8 @@ def run(engine, dotnet, package, readers, world):
         processes.append(proc)
         return proc
 
-    def wait_for(role, text):
-        deadline = time.monotonic() + 100
+    def wait_for(role, text, timeout=100):
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if any(proc.poll() is not None for proc in processes):
                 raise RuntimeError("process exited before " + text)
@@ -751,7 +751,7 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     (root / name / f"tide-{step}.enabled").touch()
                 for name in roles:
-                    wait_for(name, f"Loopback tide {name} step={step} ")
+                    wait_for(name, f"Loopback tide {name} step={step} ", timeout=180 if tide_natural and step == 8 else 100)
             for name in roles:
                 (root / name / f"tide-{10 if tide_natural else 9}.enabled").touch()
             for name in roles:

@@ -117,7 +117,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         var tide = ModContent.GetInstance<SpiritTideSystem>();
         int rewardStep = natural ? 9 : 8;
         int pickupStep = rewardStep + 1;
-        if (++wormTicks > (natural || tideStep == pickupStep ? 4800 : 900))
+        int timeoutTicks = natural && tideStep == 8 ? 9000 : natural || tideStep == pickupStep ? 4800 : 900;
+        if (++wormTicks > timeoutTicks)
         {
             string drops = tideStep == pickupStep
                 ? string.Join(",", tideRewardSlots.Select(slot => $"{slot}/{Main.item[slot].active}/{Main.item[slot].type}/{Main.item[slot].Center.Y}"))
@@ -184,8 +185,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.WorldData);
             }
             int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
-            if (natural && tideStep is 1 or 4 or 5) count = 0;
-            if (natural && tideStep == 8) count = SpiritTideSystem.KillTarget(1) + SpiritTideSystem.KillTarget(2);
+            if (natural && tideStep is 1 or 4 or 5 or 8) count = 0;
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
@@ -215,13 +215,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         int firstWave = SpiritTideSystem.KillTarget(1);
+        int firstTwoWaves = firstWave + SpiritTideSystem.KillTarget(2);
+        int fullTide = firstTwoWaves + SpiritTideSystem.KillTarget(3);
         int naturalTarget = tideStep switch
         {
             1 => 5,
             4 => firstWave,
-            5 => firstWave + SpiritTideSystem.KillTarget(2),
-            8 when natural => 53,
-            9 when natural => 54,
+            5 => firstTwoWaves,
+            8 when natural => firstTwoWaves + fullTide - 1,
+            9 when natural => firstTwoWaves + fullTide,
             _ => 0
         };
         if (server && natural && tideNaturalKills < naturalTarget && wormTicks % 120 == 1)

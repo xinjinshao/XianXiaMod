@@ -41,7 +41,7 @@ class RewardTests(unittest.TestCase):
             logs[role] = "\n".join(lines)
             logs[role] += f"\nLoopback tide natural spawn {role}"
             logs[role] += "\n" + f"Loopback tide pickup {role} collector=1,5,2,20 observer=0,0,0,0 slots=2,4,5,7"
-        natural_kills = "".join(f"\nLoopback tide natural kill server count={i}" for i in range(1, 55))
+        natural_kills = "".join(f"\nLoopback tide natural kill server count={i}" for i in range(1, 85))
         logs["server"] += natural_kills
         natural_logs = {}
         for role, content in logs.items():
@@ -50,7 +50,7 @@ class RewardTests(unittest.TestCase):
             natural_logs[role] = content.replace(final, before + "\n" + final.replace("step=8", "step=9"))
         verify_tide(natural_logs, natural=True)
         with self.assertRaises(RuntimeError):
-            verify_tide({**natural_logs, "server": natural_logs["server"].replace("count=54", "count=53")}, natural=True)
+            verify_tide({**natural_logs, "server": natural_logs["server"].replace("count=84", "count=83")}, natural=True)
         verify_tide({role: text.replace(f"\nLoopback tide natural spawn {role}", "").replace(natural_kills, "") for role, text in logs.items()})
         for old, new in (("paused=True", "paused=False"), ("natural spawn", "missing spawn"), ("kills=5", "kills=6"),
                          ("step=6 wave=0", "step=6 wave=3"), ("step=7", "missing"),
