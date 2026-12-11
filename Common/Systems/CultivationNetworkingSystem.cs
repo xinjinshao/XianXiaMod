@@ -60,6 +60,9 @@ public class CultivationNetworkingSystem : ModSystem
             // the server's empty snapshot arrives.
             pending.Remove(slot);
             TribulationEpochSystem.DeactivateReplica(slot);
+            // Vanilla can retain the inactive Player object. Clear its installed
+            // replica as well as pending data, without resetting packet ordering.
+            TryApply(slot, default);
         }
         return false;
     }

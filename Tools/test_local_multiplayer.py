@@ -15,7 +15,7 @@ def run(engine, dotnet, package, readers, world):
     if world.name != "SummonProbe.wld":
         raise ValueError("Expected SummonProbe.wld fixture")
     for file in (engine / "tModLoader.dll", dotnet, package, world, world.with_suffix(".twld"),
-                 *(readers / f"Reader{i}.{ext}" for i in range(2) for ext in ("plr", "tplr"))):
+                 *(readers / f"Reader{i}.{ext}" for i in range(3) for ext in ("plr", "tplr"))):
         if not file.is_file():
             raise FileNotFoundError(file)
     Path(".tml-test").mkdir(exist_ok=True)
@@ -44,6 +44,7 @@ def run(engine, dotnet, package, readers, world):
                 stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 env=dict(os.environ, FNA3D_FORCE_DRIVER="OpenGL", SDL_AUDIODRIVER="dummy"))
         processes.append(proc)
+        return proc
 
     def wait_for(role, text):
         deadline = time.monotonic() + 100
@@ -51,7 +52,7 @@ def run(engine, dotnet, package, readers, world):
             if any(proc.poll() is not None for proc in processes):
                 raise RuntimeError("process exited before " + text)
             log = (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
-            if "/ERROR]" in log or "/FATAL]" in log:
+            if "/ERROR]" in log or "/FATAL]" in log or "Loopback failure:" in log:
                 raise RuntimeError("runtime error in " + role)
             if text in log:
                 return
@@ -70,13 +71,27 @@ def run(engine, dotnet, package, readers, world):
         wait_for("server", "Server started")
         for name in ("Reader0", "Reader1"):
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
-            launch(name, ["-join", "127.0.0.1", "-player", player])
+            joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             wait_for("server", "Loopback seeded " + name)
         for role in ("server", "Reader0", "Reader1"):
             wait_for(role, f"Loopback verified {role} Reader0=4/8 Reader1=5/24")
-        print("Two clients and server verified cultivation snapshots", flush=True)
+        # Simulate a hard disconnect without a client save or graceful leave.
+        departed = joined
+        departed.kill()
+        departed.wait(timeout=10)
+        departed.stdin.close()
+        processes.remove(departed)
+        for role in ("server", "Reader0"):
+            wait_for(role, f"Loopback released {role} slot=1")
+        player = fixture(readers / "Reader2.plr", root / "Reader2" / "Players", ".tplr")
+        launch("Reader2", ["-join", "127.0.0.1", "-player", player])
+        wait_for("server", "Loopback clean import Reader2 slot=1")
+        wait_for("Reader2", "Entering world with player: Reader2, IsCloud=False")
+        for role in ("server", "Reader0", "Reader2"):
+            wait_for(role, f"Loopback reused {role} Reader0=4/8 Reader2=6/56")
+        print("Verified late join, abrupt disconnect and clean slot reuse", flush=True)
     finally:
         for marker in root.glob("*/loopback.enabled"):
             marker.unlink(missing_ok=True)

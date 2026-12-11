@@ -2708,6 +2708,16 @@ Check(Game.player[0].State.spiritualEnergy==0 && CultivationNetworkingSystem.Cli
     "Vanilla deactivation discards a queued cultivation snapshot while retaining replay protection");
 FullState(256,4,0,activeEpochState,22);
 Check(Game.player[0].State.Snapshot==activeEpochState,"A fresh snapshot still reaches the reused slot");
+using (var departedReader = new BinaryReader(new MemoryStream(new byte[]{0,0}))) {
+ var data = departedReader;
+ sessions.HijackGetData(ref activityKind, ref data, Game.maxPlayers+1);
+ Check(Game.player[0].State.Snapshot == default && CultivationNetworkingSystem.ClientSnapshots[0] == 22,
+    "An installed remote snapshot clears immediately when its occupant disconnects");
+}
+FullState(256,4,0,activeEpochState,22);
+Check(Game.player[0].State.Snapshot == default,"Replaying the departed snapshot cannot restore the stale stage");
+FullState(256,4,0,activeEpochState,23);
+Check(Game.player[0].State.Snapshot == activeEpochState,"A new occupant accepts a newer snapshot after release");
 epochSystem.PostUpdatePlayers();EpochPacket(256,109);
 Check(Game.player[0].State.TribulationSession==0,"Deactivation cancels pending epoch and blocks its replay");
 Game.player[0].ModPlayersReady=false;EpochPacket(256,110);epochSystem.OnWorldUnload();
