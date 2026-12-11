@@ -7,7 +7,9 @@ param(
     [string]$DotNetPath = "dotnet",
     [string]$SaveDir = (Join-Path $PSScriptRoot "../.tml-test"),
     [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90,
-    [version]$ExpectedVersion
+    [version]$ExpectedVersion,
+    [string]$PlayerPath,
+    [string]$WorldPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,6 +42,22 @@ if (!$Baseline) {
     }
 }
 [IO.Directory]::CreateDirectory($mods) | Out-Null
+if ($PlayerPath -or $WorldPath) {
+    if (!$PlayerPath -or !$WorldPath -or !$ExpectedVersion -or $Baseline) {
+        throw "World entry requires PlayerPath, WorldPath and ExpectedVersion with a package."
+    }
+    # Only copies of the selected fixture and its mod data are visible to -skipselect.
+    foreach ($file in @(@($PlayerPath, "Players", ".plr"), @($WorldPath, "Worlds", ".wld"))) {
+        $path, $folder, $extension = $file
+        if ([IO.Path]::GetExtension($path) -ne $extension) { throw "Expected a $extension fixture" }
+        $destination = Join-Path $runRoot $folder
+        [IO.Directory]::CreateDirectory($destination) | Out-Null
+        Copy-Item -LiteralPath $path -Destination $destination
+        Copy-Item -LiteralPath ([IO.Path]::ChangeExtension($path, ".t" + $extension.Substring(1))) -Destination $destination
+    }
+    $playerName = [IO.Path]::GetFileNameWithoutExtension($PlayerPath)
+    $worldName = [IO.Path]::GetFileNameWithoutExtension($WorldPath)
+}
 $enabled = '[]'
 if (!$Baseline) {
     Copy-Item -LiteralPath $package -Destination (Join-Path $mods "XianXia.tmod")
@@ -72,7 +90,9 @@ function Read-ClientLog([string]$Path) {
 }
 
 $arguments = @("tModLoader.dll", "-nosteam", "-tmlsavedirectory", ('"' + $runRoot + '"'), "-modpath", ('"' + $mods + '"'))
+if ($WorldPath) { $arguments += "-skipselect" }
 $client = Start-Process -FilePath $dotnetExe -ArgumentList $arguments -WorkingDirectory $engine -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
+$enteredAt = $null
 $timer = [Diagnostics.Stopwatch]::StartNew()
 try {
     do {
@@ -111,6 +131,17 @@ try {
         if ($Baseline -and $log -match "Adding Content: (?!(?:tModLoader|ModLoader \(tModLoader\))(?:\s|$))") {
             throw "The baseline unexpectedly loaded a mod. See isolated logs in $runRoot"
         }
+        if ($WorldPath -and $loaded) {
+            $world = "Loading World: $worldName, IsCloud=False,"
+            $player = "Entering world with player: $playerName, IsCloud=False,"
+            $start = $log.IndexOf($world, [StringComparison]::Ordinal)
+            $entered = $start -ge 0 -and $log.IndexOf($player, $start, [StringComparison]::Ordinal) -gt $start
+            if (($log + (Read-ClientLog $stderr)) -match '/(ERROR|FATAL)\]|Unhandled exception') {
+                throw "Client runtime error during world entry. See $runRoot"
+            }
+            if ($entered -and $null -eq $enteredAt) { $enteredAt = $timer.Elapsed.TotalSeconds }
+            $loaded = $entered -and !$client.HasExited -and ($timer.Elapsed.TotalSeconds - $enteredAt -ge 5)
+        }
     } while (!$failed -and !$loaded -and !$client.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)
 
     if ($failed) {
@@ -121,6 +152,8 @@ try {
     }
     if (!$loaded) {
         $lastMilestone = switch -Regex ($log) {
+            "Entering world with player:" { "checking world entry"; break }
+            "Loading World:" { "loading world"; break }
             "Adding Recipes" { "adding recipes"; break }
             "Finalizing Content:" { "finalizing mod content"; break }
             "Adding Content:" { "adding mod content"; break }
@@ -131,6 +164,7 @@ try {
         }
         throw "Client load did not complete within $LoadWaitSeconds seconds (last observed milestone: $lastMilestone). See isolated logs in $runRoot"
     }
+    if ($WorldPath) { Write-Output "World entry passed for $playerName in $worldName ($Language)." }
     if ($Baseline) {
         Write-Output "tModLoader client baseline passed with no XianXia package."
     } elseif ($BossChecklistPackagePath) {

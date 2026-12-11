@@ -38,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17,18,19,20,21) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -60,6 +60,16 @@ function Start-Process {
         } else {
             $messages += "Boss Checklist registered 11/12 XianXia bosses."
         }
+    }
+    if ($fixture.Launches -ge 18) {
+        if ($ArgumentList -notcontains "-skipselect") { throw "Missing world entry flag" }
+        foreach ($file in "Players/Reader.plr", "Players/Reader.tplr", "Worlds/Probe.wld", "Worlds/Probe.twld") {
+            if (!(Test-Path -LiteralPath (Join-Path $run $file))) { throw "Missing isolated fixture $file" }
+        }
+        $messages += "Loading World: Probe, IsCloud=False, Width: 4200"
+        if ($fixture.Launches -ne 19) { $messages += "Entering world with player: Reader, IsCloud=False, Width: 4200" }
+        if ($fixture.Launches -eq 20) { $messages += "[Main Thread/ERROR] [tML]: fixture error" }
+        if ($fixture.Launches -eq 21) { $messages[-1] = "Entering world with player: ReaderExtra, IsCloud=False, Width: 4200" }
     }
     if ($fixture.Launches -eq 15) { $messages = $messages -replace 'v0[.]1[.]5', 'v0.1.6' }
     if ($fixture.Launches -eq 17) { $messages[1] = "完成最后步骤：XianXia" }
@@ -145,7 +155,24 @@ try {
         }
         if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Version check leaked its client process" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 17) { throw "Runs shared a save directory" }
+    foreach ($file in "Reader.plr", "Reader.tplr", "Probe.wld", "Probe.twld") {
+        Set-Content -LiteralPath (Join-Path $root $file) -Value "fixture"
+    }
+    $entry = @{ PlayerPath = (Join-Path $root "Reader.plr"); WorldPath = (Join-Path $root "Probe.wld"); ExpectedVersion = "0.1.5"; Language = "zh-Hans" }
+    $options.LoadWaitSeconds = 9
+    $output = & $tool @options @entry
+    if (!($output -match "World entry passed")) { throw "Missing world entry evidence" }
+    $options.LoadWaitSeconds = 1
+    foreach ($expected in "loading world", "runtime error", "checking world entry") {
+        try {
+            & $tool @options @entry | Out-Null
+            throw "Invalid world entry accepted"
+        } catch {
+            if (!$_.Exception.Message.Contains($expected)) { throw }
+        }
+        if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "World entry check leaked its client process" }
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 21) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {
