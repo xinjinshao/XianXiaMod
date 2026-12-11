@@ -39,6 +39,7 @@ public class SpiritVeinWorldGenSystem : ModSystem
         int patches = Main.maxTilesX / 220;
         for (int i = 0; i < patches; i++)
         {
+            progress.Set((double)i / patches);
             int x = WorldGen.genRand.Next(120, Main.maxTilesX - 120);
             int y = WorldGen.genRand.Next((int)Main.worldSurface, (int)Main.rockLayer);
             int radiusX = WorldGen.genRand.Next(10, 24);
@@ -47,6 +48,7 @@ public class SpiritVeinWorldGenSystem : ModSystem
             if (PaintVein(x,y,radiusX,radiusY,GenVars.structures) > 0)
                 Regions.Add(new Rectangle(x - radiusX,y - radiusY,radiusX * 2 + 1,radiusY * 2 + 1));
         }
+        progress.Set(1d);
     }
 
     internal static int PaintVein(int x,int y,int radiusX,int radiusY,StructureMap structures)

@@ -24,10 +24,22 @@ Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
 }), "Without a vein pass, biome paint follows ore and object placement still follows cleanup");
 var veins = new SpiritVeinWorldGenSystem();
 var veinProgress = new Terraria.GameContent.Generation.GenerationProgress();
-typeof(SpiritVeinWorldGenSystem).GetMethod("GenerateShallowSpiritVeins", BindingFlags.NonPublic | BindingFlags.Instance)
-    .Invoke(veins, new object[] { veinProgress, new Terraria.IO.GameConfiguration() });
+var generateVeins = typeof(SpiritVeinWorldGenSystem).GetMethod("GenerateShallowSpiritVeins", BindingFlags.NonPublic | BindingFlags.Instance);
+generateVeins.Invoke(veins, new object[] { veinProgress, new Terraria.IO.GameConfiguration() });
 Check(veinProgress.Message == "Mods.XianXia.WorldGeneration.ShallowSpiritVeins",
     "Shallow vein generation reads progress text through localization.");
+Check(veinProgress.Updates.Select(update => update.Value).SequenceEqual(new[] { 1d }),
+    "A world with zero patch attempts still completes the generation pass.");
+var patchProgress = new Terraria.GameContent.Generation.GenerationProgress();
+int worldWidth = Main.maxTilesX;
+try
+{
+    Main.maxTilesX = 660;
+    generateVeins.Invoke(veins, new object[] { patchProgress, new Terraria.IO.GameConfiguration() });
+}
+finally { Main.maxTilesX = worldWidth; }
+Check(veins.Regions.Count == 0 && patchProgress.Updates.Select(update => update.Value).SequenceEqual(new[] { 0d, 1d / 3, 2d / 3, 1d }),
+    "Progress counts attempted patches even when none falls inside the available tile fixture.");
 var structureProgress = new Terraria.GameContent.Generation.GenerationProgress();
 type.GetMethod("PlaceCultivationObjects", BindingFlags.NonPublic | BindingFlags.Instance)
     .Invoke(new GeneratedBiomeWorldGenSystem(), new object[] { structureProgress, new Terraria.IO.GameConfiguration() });
