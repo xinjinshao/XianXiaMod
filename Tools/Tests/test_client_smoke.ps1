@@ -38,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10 -or $fixture.Launches -in (12..35)) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10 -or $fixture.Launches -in (12..37)) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -71,7 +71,7 @@ function Start-Process {
         if ($fixture.Launches -eq 20) { $messages += "[Main Thread/ERROR] [tML]: fixture error" }
         if ($fixture.Launches -eq 21) { $messages[-1] = "Entering world with player: ReaderExtra, IsCloud=False, Width: 4200" }
     }
-    if ($fixture.Launches -in (22..35)) {
+    if ($fixture.Launches -in (22..37)) {
         $phase = if ($fixture.Launches % 2 -eq 0) { "write" } else { "read" }
         if ($ArgumentList[-1] -ne $phase -or $ArgumentList[-2] -ne "-xianxia-save-probe" -or
             !(Test-Path -LiteralPath (Join-Path $run "save-probe.enabled"))) { throw "Incorrect save probe launch" }
@@ -83,6 +83,7 @@ function Start-Process {
         } else {
             if ($run -ne $fixture.Run) { throw "Reload used a different directory" }
             $messages += "XianXia save probe restored 1,True"
+            if ($fixture.Launches -ne 37) { $messages += "XianXia decorations restored and recovered once: 17" }
             if ($fixture.Launches -ne 35) { $messages += "XianXia masks and robe appearance restored" }
             if ($fixture.Launches -ne 33) { $messages += "XianXia pets passed use repeat switch cancel" }
             if ($fixture.Launches -ne 31) { $messages += "XianXia wing flights passed 120 and 180" }
@@ -214,14 +215,15 @@ try {
         @{ Launch = 29; Proof = "jump" },
         @{ Launch = 31; Proof = "flight" },
         @{ Launch = 33; Proof = "pets" },
-        @{ Launch = 35; Proof = "vanity" }
+        @{ Launch = 35; Proof = "vanity" },
+        @{ Launch = 37; Proof = "decorations" }
     )) {
         $missingEvidence = $false
         try { & $tool @options @entry -SaveRoundTrip | Out-Null }
         catch { $missingEvidence = $_.Exception.Message -like "Client load did not complete within *" }
         if (!$missingEvidence -or $fixture.Launches -ne $case.Launch) { throw "Missing $($case.Proof) proof accepted" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 28) { throw "Runs shared a save directory" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 29) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

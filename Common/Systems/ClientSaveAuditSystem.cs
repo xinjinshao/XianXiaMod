@@ -9,7 +9,7 @@ using XianXia.Content.Items.HandGenerated;
 namespace XianXia.Common.Systems;
 
 // Opt-in round trip on the smoke runner's disposable local copies only.
-public sealed class ClientSaveAuditSystem : ModSystem
+public sealed partial class ClientSaveAuditSystem : ModSystem
 {
     private static readonly CultivationSnapshot Sample = new(
         Energy: 83, Stage: 4, Discovered: true, Pressure: 23, Timer: 480, Intensity: 3,
@@ -309,6 +309,11 @@ public sealed class ClientSaveAuditSystem : ModSystem
         bool write = phase == "write";
         if (Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave
             || Main.LocalPlayer.name != "Reader0" || Main.worldName != "SummonProbe") return;
+        if (ticks == 60 && !CheckDecorations(write))
+        {
+            phase = null;
+            return;
+        }
         Player player = Main.LocalPlayer;
         if (!write)
         {

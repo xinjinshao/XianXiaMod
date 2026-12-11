@@ -158,7 +158,8 @@ try {
                         $log.Contains("XianXia cloud jump passed solo and stacked") -and
                         $log.Contains("XianXia wing flights passed 120 and 180") -and
                         $log.Contains("XianXia pets passed use repeat switch cancel") -and
-                        $log.Contains("XianXia masks and robe appearance restored")
+                        $log.Contains("XianXia masks and robe appearance restored") -and
+                        $log.Contains("XianXia decorations restored and recovered once: ")
                 }
             }
         }
