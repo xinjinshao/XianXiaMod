@@ -477,6 +477,16 @@ class AuditWaitTests(unittest.TestCase):
                     LeftApproachOpen=True, RightApproachOpen=True, LeftSweepClear=False, RightSweepClear=False)
         with_workshop = dict(report, FurnaceWorkshopPaths=[workshop], FurnaceWorkshops=[room])
         self.assertEqual(runner.validate_generated_world(with_workshop, 2)["FurnaceWorkshopPaths"], 1)
+        kit = [dict(Name="IronOre", stack=9), dict(Name="Wood", stack=10), dict(Name="RecallPotion", stack=1)]
+        stocked = dict(with_workshop, FurnaceWorkshops=[dict(room, WorkshopSupplies=kit)])
+        runner.validate_reload(stocked, stocked, 2)
+        for items in (None, [], kit[:2], kit + kit[:1], [dict(kit[0], stack=8), *kit[1:]],
+                      [dict(kit[0], Name="IronBar"), *kit[1:]], [*kit[:2], dict(kit[2], stack=True)]):
+            invalid = dict(with_workshop, FurnaceWorkshops=[dict(room, WorkshopSupplies=items)])
+            with self.assertRaisesRegex(ValueError, "Invalid workshop supplies"):
+                runner.validate_generated_world(invalid, 2)
+            with self.assertRaisesRegex(ValueError, "Invalid workshop supplies"):
+                runner.validate_reload(stocked, invalid, 2)
         with self.assertRaisesRegex(AssertionError, "obstructed entrance approach"):
             runner.validate_generated_world(dict(with_workshop, FurnaceWorkshops=[dict(room, RightApproachOpen=False)]), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: FurnaceWorkshops"):

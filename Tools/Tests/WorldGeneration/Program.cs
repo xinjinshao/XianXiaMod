@@ -3,6 +3,7 @@ int assertions=0;void Check(bool ok,string msg){assertions++;if(!ok)throw new Ex
 var type=typeof(GeneratedBiomeWorldGenSystem);var place=type.GetMethod("PlaceObjects",BindingFlags.NonPublic|BindingFlags.Instance);var paint=type.GetMethod("PaintEllipse",BindingFlags.NonPublic|BindingFlags.Static);List<Rectangle> regions=[new(12,12,20,20)];
 Main.ActiveWorldFileData.Seed = 20261218;
 new GeneratedBiomeWorldGenSystem().PostWorldGen();
+Check(FurnaceWorkshopSystem.Attempts == 1, "Each registered workshop gets one supply chest attempt");
 Check(ShallowSpiritChamberSystem.Attempts.SequenceEqual(new[] { 12, 48 }),
     "A failed mining chest does not skip the next registered chamber");
 Check(SpiritChestSuppliesSystem.LastWorldSeed == Main.ActiveWorldFileData.Seed, "Post-generation chest supplies receive the world seed");

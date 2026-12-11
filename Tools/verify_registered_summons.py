@@ -259,19 +259,17 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     if require_moonbone_connector and not any(entry.get("Connector") for entry in report["MoonboneTerraces"]):
         raise ValueError("Required Moonbone terrace connector did not generate")
     # Only fresh worlds (and their immediate reload) must still contain the original supplies.
-    mining_kit = [{"Name": "Torch", "stack": 12}, {"Name": "Rope", "stack": 25}, {"Name": "MiningPotion", "stack": 1}]
-    for chamber in report["ShallowSpiritChambers"]:
-        if "MiningSupplies" not in chamber:
-            continue  # Older packages generated unstocked chambers.
-        supplies = chamber["MiningSupplies"]
-        if supplies != mining_kit or any(type(item["stack"]) is not int for item in supplies):
-            raise ValueError(f"Invalid mining supplies at ({chamber['X']}, {chamber['Y']})")
-    for garden in report["GreenwoodGardens"]:
-        if "BrewingSupplies" not in garden:
-            continue  # Historical reports predate the garden chest.
-        expected = [{"Name": name, "stack": 2} for name in ("BottledWater", "Daybloom", "Mushroom")]
-        if garden["BrewingSupplies"] != expected or any(type(item["stack"]) is not int for item in garden["BrewingSupplies"]):
-            raise ValueError(f"Invalid Greenwood brewing supplies at ({garden['X']}, {garden['Y']})")
+    for registry, field, label, contents in (
+            ("ShallowSpiritChambers", "MiningSupplies", "mining", (("Torch", 12), ("Rope", 25), ("MiningPotion", 1))),
+            ("GreenwoodGardens", "BrewingSupplies", "Greenwood brewing", (("BottledWater", 2), ("Daybloom", 2), ("Mushroom", 2))),
+            ("FurnaceWorkshops", "WorkshopSupplies", "workshop", (("IronOre", 9), ("Wood", 10), ("RecallPotion", 1)))):
+        expected = [{"Name": name, "stack": stack} for name, stack in contents]
+        for entry in report[registry]:
+            if field not in entry:
+                continue  # Historical reports predate the corresponding chest.
+            items = entry[field]
+            if items != expected or any(type(item["stack"]) is not int for item in items):
+                raise ValueError(f"Invalid {label} supplies at ({entry['X']}, {entry['Y']})")
     if require_greenwood_approach and not any(
             garden.get("LeftSweepClear") is True or garden.get("RightSweepClear") is True
             for garden in report["GreenwoodGardens"]):

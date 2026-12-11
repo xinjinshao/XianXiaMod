@@ -9,7 +9,7 @@ using XianXia.Content.Tiles;
 namespace XianXia.Common.Systems;
 // New-world exploration space; persisted bounds are descriptive and never refill or repair terrain.
 public class FurnaceWorkshopSystem : ModSystem {
-    internal const int Width = 35, Height = 17;
+    internal const int Width = 35, Height = 17, SupplyChestOffset = 16;
     internal readonly List<Rectangle> Workshops = new();
     public override void ClearWorld() => Workshops.Clear();
     public override void SaveWorldData(TagCompound tag) => tag["furnaceWorkshops"] = Workshops.ConvertAll(r => new TagCompound { ["x"] = r.X, ["y"] = r.Y });
@@ -52,6 +52,23 @@ public class FurnaceWorkshopSystem : ModSystem {
         }
         Mod.Logger.Info($"Furnace workshops: {Workshops.Count}/{regions.Count} safely placed.");
     }
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12
+            || !StationsIntact(area)) return -1;
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Bottom - 4,
+            ModContent.TileType<FurnaceSlagTile>());
+        if (index < 0) return -1;
+
+        Item[] items = Main.chest[index].item;
+        items[0] = new Item(ItemID.IronOre, 9);
+        items[1] = new Item(ItemID.Wood, 10);
+        items[2] = new Item(ItemID.RecallPotion);
+        return index;
+    }
+
     internal static bool StationsIntact(Rectangle area) {
         int floor = area.Bottom - 4;
         for (int dx = 0; dx < 3; dx++) for (int dy = 0; dy < 2; dy++) {

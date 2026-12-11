@@ -1,0 +1,122 @@
+[
+  {
+    "Run": "summons-2eb26c82ca7a4d80b074dd33c32596b5",
+    "WorldSeed": 20261211,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 1,
+    "Checks": 143071,
+    "ChangedFieldsSince1945": [
+      "FurnaceWorkshops"
+    ],
+    "Workshops": [
+      {
+        "X": 3549,
+        "Y": 761,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "WorkshopSupplies": [
+          {
+            "Name": "IronOre",
+            "stack": 9
+          },
+          {
+            "Name": "Wood",
+            "stack": 10
+          },
+          {
+            "Name": "RecallPotion",
+            "stack": 1
+          }
+        ],
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      }
+    ]
+  },
+  {
+    "Run": "summons-0518768a439c41e18456092fcb10c95a",
+    "WorldSeed": 20261213,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 2,
+    "Checks": 143043,
+    "ChangedFieldsSince1945": [
+      "FurnaceWorkshops"
+    ],
+    "Workshops": [
+      {
+        "X": 5876,
+        "Y": 1216,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "WorkshopSupplies": [
+          {
+            "Name": "IronOre",
+            "stack": 9
+          },
+          {
+            "Name": "Wood",
+            "stack": 10
+          },
+          {
+            "Name": "RecallPotion",
+            "stack": 1
+          }
+        ],
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      },
+      {
+        "X": 116,
+        "Y": 900,
+        "Width": 35,
+        "Height": 17,
+        "SlagTiles": 238,
+        "FurnaceCells": 6,
+        "AnvilCells": 2,
+        "BlockedInterior": 0,
+        "ShellIntact": true,
+        "Dry": true,
+        "StationsIntact": true,
+        "BiomeActive": true,
+        "WorkshopSupplies": [
+          {
+            "Name": "IronOre",
+            "stack": 9
+          },
+          {
+            "Name": "Wood",
+            "stack": 10
+          },
+          {
+            "Name": "RecallPotion",
+            "stack": 1
+          }
+        ],
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      }
+    ]
+  }
+]

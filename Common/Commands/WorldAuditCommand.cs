@@ -176,16 +176,27 @@ public class WorldAuditCommand : ModCommand
         }
         var workshopReports = new List<object>();
         foreach (var room in ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops) {
+            const int chestX = FurnaceWorkshopSystem.SupplyChestOffset, chestY = FurnaceWorkshopSystem.Height - 6;
+            int chestIndex = Chest.FindChest(room.Left + chestX, room.Top + chestY);
+            bool chestIntact = chestIndex >= 0;
             int slag = 0, furnaces = 0, anvils = 0, blocked = 0; bool dry = true, shell = true;
             for (int x = 0; x < room.Width; x++) for (int y = 0; y < room.Height; y++) {
                 Tile tile = Main.tile[room.X + x,room.Y + y]; dry &= tile.LiquidAmount == 0;
                 bool expected = global::XianXia.Common.Systems.FurnaceWorkshopSystem.IsSlag(x,y);
                 bool isSlag = tile.HasTile && tile.TileType == ModContent.TileType<FurnaceSlagTile>();
                 if (isSlag) slag++; if (expected) shell &= isSlag && tile.Slope == 0 && !tile.IsHalfBlock;
+                else if (chestIndex >= 0 && x >= chestX && x < chestX + 2 && y >= chestY && y < chestY + 2) {
+                    bool valid = tile.HasTile && tile.TileType == TileID.Containers
+                        && tile.TileFrameX == (x - chestX) * 18 && tile.TileFrameY == (y - chestY) * 18;
+                    chestIntact &= valid;
+                    if (!valid) blocked++;
+                }
                 else if (tile.HasTile) { if (tile.TileType == TileID.Furnaces) furnaces++; else if (tile.TileType == TileID.Anvils) anvils++; else blocked++; }
             }
             bool biomeActive = IsBiomeActiveAt<SunkenFurnaceVeinBiome>(room.Center);
             workshopReports.Add(new { room.X,room.Y,room.Width,room.Height,SlagTiles = slag,FurnaceCells = furnaces,AnvilCells = anvils,BlockedInterior = blocked,ShellIntact = shell,Dry = dry,StationsIntact = global::XianXia.Common.Systems.FurnaceWorkshopSystem.StationsIntact(room), BiomeActive = biomeActive,
+                WorkshopSupplies = chestIntact ? Main.chest[chestIndex].item.Where(item => item != null && !item.IsAir)
+                    .Select(item => new { Name = item.ModItem?.Name ?? ItemID.Search.GetName(item.type), item.stack }).ToArray() : null,
                 LeftApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: true),
                 RightApproachOpen = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasOpenEntranceApproach(room, left: false),
                 LeftSweepClear = global::XianXia.Common.Systems.FurnaceWorkshopSystem.HasClearEntranceSweep(room, left: true),

@@ -24,6 +24,8 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
             ModContent.GetInstance<GreenwoodGardenSystem>().FinishGeneration(greenwood);
             foreach (Rectangle chamber in ModContent.GetInstance<ShallowSpiritChamberSystem>().Chambers)
                 ShallowSpiritChamberSystem.TryPlaceSupplyChest(chamber);
+            foreach (Rectangle workshop in ModContent.GetInstance<FurnaceWorkshopSystem>().Workshops)
+                FurnaceWorkshopSystem.TryPlaceSupplyChest(workshop);
         }
     }
 
