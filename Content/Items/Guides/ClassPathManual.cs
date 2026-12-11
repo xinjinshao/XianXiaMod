@@ -32,10 +32,20 @@ public class ClassPathManual : ModItem
         return Text("Selection", Text("Path" + reader.Selected), Text("Path" + reader.Next));
     }
 
+    internal static string CandidateHint(Player player)
+    {
+        int stage = CurrentStage();
+        int type = Candidate(stage, player.GetModPlayer<ClassPathReader>().Selected);
+        return Text("WorldCandidate", Text("Stage" + stage), Lang.GetItemNameValue(type));
+    }
+
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         if (!Main.dedServ && Main.LocalPlayer is { active: true } player)
+        {
             tooltips.Add(new TooltipLine(Mod, "SelectedPath", SelectionHint(player)));
+            tooltips.Add(new TooltipLine(Mod, "WorldCandidate", CandidateHint(player)));
+        }
     }
 
     public override bool? UseItem(Player player)

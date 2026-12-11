@@ -8,6 +8,7 @@
         }
       }
       ClassPaths: {
+        WorldCandidate: "本世界 · {0} · 候选装备：{1}"
         Selection: "当前职业：{0}。右键切换至{1}。"
         WeaponRealm: "使用这件武器需要达到{0}。"
         WeaponEnergy: "当前灵气为 {0}，这件武器每次使用需要 {1} 点灵气。"

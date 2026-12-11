@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using MonoMod.RuntimeDetour;
 using Microsoft.Xna.Framework;
 using Terraria.DataStructures;
@@ -117,6 +118,59 @@ public partial class SummonAuditSystem
             Main.getGoodWorld = previousGoodWorld;
             Main.GameMode = previousMode;
             LanguageManager.Instance.SetLanguage(previousCulture);
+        }
+    }
+
+    private static void AuditClassWorld(Action<bool, string> check)
+    {
+        string requested = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_CLASS_STAGE");
+        string directory = Path.Combine(Main.SavePath, "XianXia", "ClassReaders");
+        string FileFor(int path) => Path.Combine(directory, $"Reader{path}.plr");
+        if (string.IsNullOrEmpty(requested))
+        {
+            Directory.CreateDirectory(directory);
+            for (int path = 0; path < 4; path++)
+            {
+                var player = new Player { active = true, name = $"Reader{path}" };
+                player.inventory[0] = new Item(ModContent.ItemType<ClassPathManual>());
+                for (int i = 0; i < path; i++) player.GetModPlayer<ClassPathReader>().Read(true);
+                WriteCultivationPlayerFiles(player, FileFor(path));
+                check(File.Exists(FileFor(path)) && File.Exists(Path.ChangeExtension(FileFor(path), ".tplr")),
+                    $"saved class reader pair {path}");
+            }
+            var previous = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, DownedBossSystem.DownedSpiritVeinWyrm);
+            try
+            {
+                for (int stage = 0; stage < 6; stage++)
+                {
+                    DownedBossSystem.DownedSpiritVeinWyrm = stage >= 1;
+                    Main.hardMode = stage >= 2;
+                    NPC.downedPlantBoss = stage >= 3;
+                    NPC.downedGolemBoss = stage >= 4;
+                    NPC.downedMoonlord = stage >= 5;
+                    SaveAuditWorldArchive(check, directory, $"Stage{stage}");
+                }
+            }
+            finally
+            {
+                (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, DownedBossSystem.DownedSpiritVeinWyrm) = previous;
+            }
+            return;
+        }
+        check(int.TryParse(requested, out int expected) && ClassPathManual.CurrentStage() == expected,
+            $"cold world restores class stage {requested}");
+        for (int path = 0; path < 4; path++)
+        {
+            var file = Player.LoadPlayer(FileFor(path), false);
+            Player actor = file.Player;
+            check(file.customDataFail == null && actor.name == $"Reader{path}" && actor.inventory[0].ModItem is ClassPathManual
+                && actor.GetModPlayer<ClassPathReader>().Selected == path, $"cold visitor retains class {path} and manual");
+            string stage = Language.GetTextValue("Mods.XianXia.ClassPaths.Stage" + expected);
+            string candidate = Lang.GetItemNameValue(ClassPathManual.Candidate(expected, path));
+            string hint = ClassPathManual.CandidateHint(actor);
+            string header = ClassPathManual.ChatLines(actor, ClassPathManual.CurrentStage(), actor.GetModPlayer<ClassPathReader>().Read(false)).First();
+            check(hint.Contains(stage) && hint.Contains(candidate) && !hint.Contains("Mods.XianXia.")
+                && header.Contains(stage) && header.Contains(candidate), $"cold visitor {path} sees {candidate} in {stage}");
         }
     }
 

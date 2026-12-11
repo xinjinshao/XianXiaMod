@@ -339,8 +339,10 @@ def main():
                         help="Require an engine world flag when loading a save or generating and reloading a world; repeat to require several flags")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
-    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "garden-harvest",
+    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "class-world", "garden-harvest",
                                            "gold-chest", "route-world", "town-world", "tide-world", "frame-world", "lamp-world"), default="full")
+    parser.add_argument("--expect-class-stage", type=int, choices=range(6),
+                        help="With class-world, reload the four saved readers beside an archived stage world")
     parser.add_argument("--save-route-archives", action="store_true")
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
@@ -363,6 +365,10 @@ def main():
     parser.add_argument("--route-character", action="append", type=Path, default=[],
                         help="For route-world, load three equipped .plr/.tplr pairs, one per route")
     args = parser.parse_args()
+    if args.scope == "class-world" and not args.world:
+        parser.error("--scope class-world requires --world")
+    if args.expect_class_stage is not None and args.scope != "class-world":
+        parser.error("--expect-class-stage requires --scope class-world")
     if args.save_route_archives and not ((args.scope == "full" and (args.vanilla_world or args.world))
                                          or (args.scope == "class-paths" and args.world)):
         parser.error("--save-route-archives requires full with an existing world or class-paths with a modded special world")
@@ -465,6 +471,16 @@ def main():
                 parser.error("Town claim reload requires matching claimant .plr and .tplr files beside the world")
             original_hashes[path] = hashlib.sha256(path.read_bytes()).hexdigest()
             shutil.copy2(path, directory / ("Claimant" + suffix))
+    if args.expect_class_stage is not None:
+        directory = save / "XianXia" / "ClassReaders"
+        directory.mkdir(parents=True)
+        for index in range(4):
+            for suffix in (".plr", ".tplr"):
+                path = source.parent / f"Reader{index}{suffix}"
+                if not path.is_file() or not path.stat().st_size:
+                    parser.error(f"Missing class reader file: {path}")
+                original_hashes[path] = hashlib.sha256(path.read_bytes()).hexdigest()
+                shutil.copy2(path, directory / path.name)
     for index, character in enumerate(args.route_character):
         character = character.resolve(strict=True)
         pair = (character, character.with_suffix(".tplr"))
@@ -496,6 +512,7 @@ def main():
     environment = os.environ.copy()
     environment["XIANXIA_AUDIT_SUMMONS"] = "1"
     environment["XIANXIA_AUDIT_SCOPE"] = args.scope
+    environment["XIANXIA_AUDIT_CLASS_STAGE"] = "" if args.expect_class_stage is None else str(args.expect_class_stage)
     environment["XIANXIA_AUDIT_GENERATED_WORLD"] = "1" if args.generate_world else "0"
     environment["XIANXIA_AUDIT_RELOADED_WORLD"] = "0"
     environment["XIANXIA_AUDIT_ROUTE_ARCHIVES"] = "1" if args.save_route_archives else "0"
