@@ -440,9 +440,17 @@ public class SectLedger : ModItem
         }
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
+        int CursorCount(int type) => HasLocalItemOnCursor(player, type) ? Main.mouseItem.stack : 0;
+        int Missing(int type, int required) => required - CarriedCount(player, type, required);
+        string CursorHint(int type, int required)
+        {
+            int count = System.Math.Min(Missing(type, required), CursorCount(type));
+            return count > 0 && cursorIngredient.Length == 0
+                ? "\n" + Guidance("PillCursorSupply").Format(Lang.GetItemNameValue(type), count) : "";
+        }
         string IngredientSource(int type, int required)
         {
-            if (CarriedCount(player, type, required) >= required)
+            if (Missing(type, required) <= CursorCount(type))
                 return "";
             var sources = ModContent.GetInstance<MaterialDropSources>();
             string material = Lang.GetItemNameValue(type);
@@ -463,7 +471,8 @@ public class SectLedger : ModItem
         if (target == CultivationStage.QiCondensation)
             return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
-                + cursorIngredient + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
+                + cursorIngredient + CursorHint(root, QiCondensingPill.GreenwoodRootCost)
+                + CursorHint(stone, QiCondensingPill.SpiritStoneCost) + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         int StationCost(int type) => stationRecipe?.requiredItem.FirstOrDefault(i => i.type == type)?.stack ?? 0;
         int roots = FoundationPill.GreenwoodRootCost + StationCost(root);
@@ -482,13 +491,15 @@ public class SectLedger : ModItem
                     regular.requiredItem.First(item => item.type == stone).stack, Lang.GetItemNameValue(stone), Lang.GetItemNameValue(core));
         }
         string coreSource = "";
-        if (CarriedCount(player, core, 1) == 0
-            && CarriedCount(player, stone, stones) < stones
+        bool needsCoreOption = Missing(stone, stones) > CursorCount(stone);
+        if (needsCoreOption && Missing(core, 1) > CursorCount(core)
             && ClassPathManual.BossMaterialGuidance(player, core) is string hint)
             coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance(stationRecipe == null ? "PillMaterials" : "PillWithStation").Format(name, shared + ", " + Ingredient(stone, stones))
             + "\n" + Guidance(stationRecipe == null ? "PillAlternativeMaterials" : "CorePillWithStation").Format(shared + ", " + Ingredient(stone, alternativeStones)
-                + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient + coreSource
+                + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient
+            + CursorHint(root, roots) + CursorHint(slag, FoundationPill.FurnaceSlagCost) + CursorHint(stone, stones)
+            + (needsCoreOption ? CursorHint(core, 1) : "") + coreSource
             + IngredientSource(root, roots) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 

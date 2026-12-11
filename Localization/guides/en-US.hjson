@@ -92,6 +92,7 @@ Mods: {
 					HeavenFragmentSource: "Mine fallen jade in the Fallen Heaven Palace for {0}, or hunt {1} there after defeating Golem."
 					MoonboneSource: "Mine Moonbone blocks in the Moonbone Abyss for {0}, or hunt {1} there after defeating Moon Lord."
 					TrialTokenSources: "Buy a missing {0} from the {1}. Provide vacant housing when a player reaches {2} or holds a {0}. After Plantera, {3} and {4} can also drop it in the Ten Thousand Sects Ruins."
+					PillCursorSupply: "Move the {0} on your cursor into your inventory to cover {1} of the missing units."
 					PillMaterials: "Materials in your inventory for one {0}: {1}."
 					PillAlternativeMaterials: "Spirit Core recipe materials in your inventory: {0}."
 					StationInventory: "Materials on hand for {0}: {1}."

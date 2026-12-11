@@ -1231,6 +1231,41 @@ public partial class SummonAuditSystem
         {
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
+            string Supply(int type, int count) => ledger.GetLocalization("Guidance.PillCursorSupply")
+                .Format(Lang.GetItemNameValue(type), count);
+            Main.mouseItem = new Item(root, 7);
+            string partialRoots = SectLedger.GetPreparation(actor);
+            check(partialRoots.Contains(Supply(root, 7)) && partialRoots.Contains(rootFishing),
+                "native partial cursor roots retain the cauldron shortfall");
+            Main.mouseItem.stack = 8;
+            string exactRoots = SectLedger.GetPreparation(actor);
+            check(exactRoots.Contains(Supply(root, 8)) && !exactRoots.Contains(rootFishing)
+                && !rootDrops.Any(hint => exactRoots.Contains(hint)) && exactRoots.Contains(slagFishing),
+                "native roots on cursor cover both cauldron and pill without obscuring slag");
+            state.cultivationStage = CultivationStage.QiAwakening;
+            string exactPill = SectLedger.GetPreparation(actor);
+            check(exactPill.Contains(Supply(root, 1)) && !exactPill.Contains(rootFishing)
+                && Main.mouseItem.stack == 8 && actor.inventory[2].stack == 2,
+                "native condensation caps cursor credit at one missing root without transferring it");
+            state.cultivationStage = CultivationStage.QiCondensation;
+            Main.mouseItem = new Item(slag, FoundationPill.FurnaceSlagCost);
+            string exactSlag = SectLedger.GetPreparation(actor);
+            check(exactSlag.Contains(Supply(slag, FoundationPill.FurnaceSlagCost)) && !exactSlag.Contains(slagFishing)
+                && exactSlag.Contains(rootFishing), "native cursor slag covers only the slag shortage");
+            var savedCore = actor.inventory[3];
+            actor.inventory[3] = new Item();
+            string bossHint = ClassPathManual.BossMaterialGuidance(actor, coreType);
+            Main.mouseItem = new Item(stone, 10);
+            check(SectLedger.GetPreparation(actor).Contains(bossHint), "native partial cursor stones retain core alternative");
+            Main.mouseItem.stack++;
+            string completeStones = SectLedger.GetPreparation(actor);
+            check(completeStones.Contains(Supply(stone, 11)) && !completeStones.Contains(bossHint),
+                "native regular recipe funded by cursor stones needs no boss source");
+            Main.mouseItem = new Item(coreType);
+            string heldCore = SectLedger.GetPreparation(actor);
+            check(heldCore.Contains(Supply(coreType, 1)) && !heldCore.Contains(bossHint),
+                "native cursor core supersedes boss farming");
+            actor.inventory[3] = savedCore;
             Main.mouseItem = new Item(rootCrate);
             string cursorHint = ledger.GetLocalization("Guidance.SummonMaterialCursorCrate")
                 .Format(Lang.GetItemNameValue(root), Lang.GetItemNameValue(rootCrate));
