@@ -41,6 +41,15 @@ public partial class SummonAuditSystem {
             check(shape&&FurnaceWorkshopPathSystem.HasOpenExit(path,room),"native path has four-cell walk space and real cave remains connected outside tunnel");
             check(FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room),"native workshop path retains an open dry inner doorway");
             check(WorldGenerationAccess.HasPathClearance(path), "native workshop path passes a full player-sized sweep");
+            check(WorldGenerationAccess.HasCavityToCenterClearance(path, room),
+                "native workshop sweep crosses the cavity boundary and passes the anvil");
+            Tile trailingEdge = Main.tile[path.Right + 1, floor - 2];
+            trailingEdge.HasTile = true;
+            try {
+                check(WorldGenerationAccess.HasPathClearance(path)
+                    && !WorldGenerationAccess.HasCavityToCenterClearance(path, room),
+                    "native tunnel alone misses the trailing edge of a player entering from the cavity");
+            } finally { trailingEdge.HasTile = false; }
             Tile doorway = Main.tile[room.Right - 2,floor - 4];
             doorway.HasTile = true;
             try { check(!FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room) && FurnaceWorkshopPathSystem.HasOpenExit(path,room),

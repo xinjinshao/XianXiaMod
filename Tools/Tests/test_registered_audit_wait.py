@@ -336,6 +336,14 @@ class AuditWaitTests(unittest.TestCase):
                     LeftApproachOpen=True, RightApproachOpen=True, LeftSweepClear=False, RightSweepClear=False)
         positive = dict(report, SectRuinPaths=[path], SectRuinHalls=[hall])
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
+        connected = dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=True)])
+        runner.validate_reload(connected, connected, 2)
+        with self.assertRaisesRegex(AssertionError, "Invalid cavity-to-center"):
+            runner.validate_generated_world(dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=1)]), 2)
+        with self.assertRaisesRegex(AssertionError, "Blocked connector"):
+            runner.validate_generated_world(dict(positive, SectRuinPaths=[dict(path, PathSweepClear=False, CavityToCenterClear=True)]), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):
+            runner.validate_reload(connected, positive, 2)
         with self.assertRaisesRegex(AssertionError, "Invalid or missing connector sweep"):
             runner.validate_generated_world(dict(positive, SectRuinPaths=[dict(path, PathSweepClear=1)]), 2)
         with self.assertRaisesRegex(ValueError, "changed after reload: SectRuinPaths"):

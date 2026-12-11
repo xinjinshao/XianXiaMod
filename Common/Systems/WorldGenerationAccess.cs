@@ -16,11 +16,23 @@ internal static class WorldGenerationAccess
 
     // Workstations can support a landing without blocking a player walking past them.
     internal static bool CanWalkToCenter(Rectangle area, int floor, bool left)
+        => CanWalkHorizontally((left ? area.Left - 1 : area.Right + 1) * 16, area.Center.X * 16, floor);
+
+    internal static bool HasCavityToCenterClearance(Rectangle path, Rectangle room)
     {
-        const int width = 20, height = 42;
-        int start = (left ? area.Left - 1 : area.Right + 1) * 16;
-        int end = area.Center.X * 16;
-        int direction = left ? 1 : -1;
+        bool left = path.Right == room.Left;
+        if ((!left && path.Left != room.Right) || path.Top != room.Bottom - 9
+            || path.Height is not (6 or 7) || path.Width < 5 || room.Width <= 0) return false;
+        // The entire player hitbox starts outside the tunnel, including its trailing edge.
+        int start = left ? path.Left * 16 - PlayerWidth / 2 : path.Right * 16 + PlayerWidth / 2;
+        return CanWalkHorizontally(start, room.Center.X * 16, path.Bottom - 1);
+    }
+
+    private const int PlayerWidth = 20;
+    private static bool CanWalkHorizontally(int start, int end, int floor)
+    {
+        const int width = PlayerWidth, height = 42;
+        int direction = start < end ? 1 : -1;
         var step = new Vector2(direction, 0);
         for (int x = start; ; x += direction)
         {

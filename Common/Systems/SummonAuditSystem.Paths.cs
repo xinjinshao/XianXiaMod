@@ -85,6 +85,8 @@ public partial class SummonAuditSystem
             }
             check(geometry, "native connector has flat floor roof and five clear interior rows");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed right connector still reaches an existing cave outside its footprint");
+            check(WorldGenerationAccess.HasCavityToCenterClearance(path, hall),
+                "native right sect connector admits a player from the cave to the hall center");
             check(SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native right connector has a clear dry hall doorway");
             check(WorldGenerationAccess.HasPathClearance(path), "native right connector passes a full player-sized sweep");
             Tile pathObstacle = Main.tile[path.Center.X, path.Bottom - 2];
@@ -133,6 +135,8 @@ public partial class SummonAuditSystem
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out path) && path.Right == hall.Left && path.Width == 9
                 && Main.tile[hall.Right,floor - 3].TileType == TileID.Containers, "native blocked short approach falls back to safe other-side cave without touching object");
             check(SectRuinPathSystem.HasOpenExit(path,hall), "native completed left connector retains a cave beyond its endpoint");
+            check(WorldGenerationAccess.HasCavityToCenterClearance(path, hall),
+                "native left sect connector admits a player from the cave to the hall center");
             check(SectRuinPathSystem.HasOpenHallEntrance(path,hall), "native left connector has a clear dry hall doorway");
         } finally {
             foreach (var cell in saved) {
