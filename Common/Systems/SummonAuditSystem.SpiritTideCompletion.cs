@@ -388,6 +388,13 @@ public partial class SummonAuditSystem
                             {
                                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                                 string guidance = SpiritTideSystem.GetGuidance(surface);
+                                string tactic = Language.GetTextValue("Mods.XianXia.SpiritTide.Tactic" + wave);
+                                string remaining = Language.GetTextValue("Mods.XianXia.SpiritTide.Remaining",
+                                    target, 55 - kill);
+                                check(!tactic.StartsWith("Mods.") && !remaining.StartsWith("Mods.")
+                                    && guidance.Contains(tactic) && guidance.Contains(remaining)
+                                    && !system.HudText(surface).Contains(tactic),
+                                    $"native ledger resolves wave {wave} tactics and remaining kills in {culture}");
                                 int[] reinforcementTypes = { ModContent.NPCType<IronShardSpirit>(), ModContent.NPCType<MiasmaFlowerMoth>(), hawkType };
                                 string[] names = reinforcementTypes.Where(chosen.Contains).Select(Lang.GetNPCNameValue).ToArray();
                                 string separator = culture == GameCulture.CultureName.English ? ", " : "、";

@@ -487,7 +487,14 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   Check(text.Contains(shard) == (wave >= 2) && text.Contains(moth) == (wave == 3) && text.Contains(hawk) == (wave == 3),
    "The localized guide shows only the current wave's reinforcement names.");
   Check(!system.HudText().Contains(shard), "Reinforcements do not take space in the progress HUD.");
+  string remaining = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Remaining",
+      wave == 1 ? 7 : wave == 2 ? 13 : 19, wave == 1 ? 49 : wave == 2 ? 37 : 19);
+  string tactic = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Tactic" + wave);
+  Check(text.Contains(remaining) && text.Contains(tactic) && !idle.Contains(tactic) && !system.HudText().Contains(tactic),
+      "Only the active ledger describes remaining kills and this wave's tactic.");
   Main.bloodMoon = true;
+  Check(SpiritTideSystem.GetGuidance().Contains(remaining) && !SpiritTideSystem.GetGuidance().Contains(tactic),
+      "Pausing keeps the remaining count but hides combat instructions.");
   Check(!SpiritTideSystem.GetGuidance().Contains(shard), "A paused tide hides active reinforcement guidance.");
   Main.bloodMoon = false;
   Check(ExportWorld().SequenceEqual(beforeGuide)&&Item.Drops.Count==loot&&SpiritTideSystem.RunId==run,"Reading event guide cannot start advance or reward an event");

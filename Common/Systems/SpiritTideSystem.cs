@@ -78,9 +78,19 @@ public class SpiritTideSystem : ModSystem
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
         if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
-        return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
-            foundation, StartChance,
-            KillTarget(1), KillTarget(2), KillTarget(3)) + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide",
+        if (Active && !Main.dayTime)
+        {
+            int remaining = RequiredKills - Kills;
+            int total = remaining;
+            for (int next = Wave + 1; next <= 3; next++) total += KillTarget(next);
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Remaining", remaining, total);
+            if (canProgress)
+                status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Tactic" + Wave);
+        }
+        else
+            status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Guide",
+                foundation, StartChance, KillTarget(1), KillTarget(2), KillTarget(3));
+        return status + "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.RewardGuide",
                 string.Join(Language.GetTextValue("Mods.XianXia.SpiritTide.RewardSeparator"),
                     CompletionRewards().Select(reward => $"{Lang.GetItemNameValue(reward.Type)} ×{reward.Stack}")));
     }
