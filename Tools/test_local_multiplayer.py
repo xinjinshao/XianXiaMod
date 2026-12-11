@@ -142,7 +142,7 @@ def run(engine, dotnet, package, readers, world):
             wait_for(role, f"Loopback reused {role} Reader0=4/8 Reader2=6/56")
         disconnect(replacement, "Return")
         (root / "Reader1" / "return.enabled").touch()
-        launch("Reader1", ["-join", "127.0.0.1", "-player", saved], "return")
+        returning = launch("Reader1", ["-join", "127.0.0.1", "-player", saved], "return")
         wait_for("return", "Entering world with player: Reader1, IsCloud=False")
         for role in ("server", "Reader0", "Reader1"):
             wait_for("return" if role == "Reader1" else role,
@@ -171,7 +171,31 @@ def run(engine, dotnet, package, readers, world):
                 (root / role / f"{boss}-finish.enabled").touch()
                 wait_for(log, f"Loopback {boss} final inventory {role} rewards=")
                 verify_rewards((root / (log + ".log")).read_text(encoding="utf8", errors="replace"), role, boss)
-        wait_for("return", "Loopback overflow restored Reader1")
+        wait_for("return", "Loopback overflow saved Reader1 totals=")
+        wait_for("return", "Loopback delivered totals=")
+
+        def totals(log, event):
+            data = (root / (log + ".log")).read_text(encoding="utf8", errors="replace")
+            values = re.findall(re.escape("Loopback " + event + " totals=") + r"([0-9,]+)", data)
+            if len(values) != 1:
+                raise RuntimeError(f"Expected one {event} report in {log}")
+            return tuple(map(int, values[0].split(",")))
+
+        expected = totals("return", "delivered")
+        if expected == totals("return", "overflow saved Reader1"):
+            raise RuntimeError("No delayed rewards to recover")
+        (root / "Reader1" / "reload.enabled").touch()
+        for log in ("recover", "drained"):
+            returning.kill()
+            returning.wait(timeout=10)
+            returning.stdin.close()
+            processes.remove(returning)
+            returning = launch("Reader1", ["-join", "127.0.0.1", "-player", saved], log)
+            wait_for(log, "Entering world with player: Reader1, IsCloud=False")
+            wait_for(log, "Loopback reload complete totals=")
+            actual = totals(log, "reload complete")
+            if actual != expected:
+                raise RuntimeError(f"{log}: expected {expected}, received {actual}")
         print("Verified both rematches, individual bag rewards and full inventory recovery", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):

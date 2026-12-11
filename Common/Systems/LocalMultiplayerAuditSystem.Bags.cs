@@ -36,6 +36,35 @@ public sealed partial class LocalMultiplayerAuditSystem
         bagBaseline = RewardCounts();
     }
 
+    private bool SaveBagCharacter()
+    {
+        var file = Main.ActivePlayerFileData;
+        if (file.IsCloudSave || file.Player != Main.LocalPlayer || role != "Reader1"
+            || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Players", "Reader1.plr")))
+        {
+            FailWipe("unexpected overflow save path");
+            return false;
+        }
+        Player.SavePlayer(file);
+        return true;
+    }
+
+    private void CheckReload()
+    {
+        if (Main.LocalPlayer.dead || Main.LocalPlayer.HasItem(RematchBag))
+        {
+            FailWipe("dead or bag restored");
+            return;
+        }
+        if (++wormTicks < 130) return;
+        var tag = new TagCompound();
+        Main.LocalPlayer.GetModPlayer<BossBagRewardPlayer>().SaveData(tag);
+        if (tag.ContainsKey("pendingBossBagRewards")) { FailWipe("undelivered after reload"); return; }
+        if (!SaveBagCharacter()) return;
+        Report($"Loopback reload complete totals={string.Join(",", RewardCounts())}");
+        role = null;
+    }
+
     private void CheckBags()
     {
         var inventory = Main.LocalPlayer.inventory;
@@ -74,8 +103,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 var save = new TagCompound();
                 rewards.SaveData(save);
                 if (!save.ContainsKey("pendingBossBagRewards")) { FailWipe("missing overflow"); return; }
-                rewards.LoadData(save);
-                Report($"Loopback overflow restored {role}");
+                if (!SaveBagCharacter()) return;
+                Report($"Loopback overflow saved {role} totals={string.Join(",", RewardCounts())}");
             }
             matched = true;
             return;
@@ -100,6 +129,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (stable >= (jiao ? 125 : 30) && File.Exists(Path.Combine(Main.SavePath, $"{Encounter}-finish.enabled")))
         {
             Report($"Loopback {Encounter} final inventory {role} rewards={string.Join(",", delta)}");
+            if (jiao && role == "Reader1")
+                Report($"Loopback delivered totals={string.Join(",", RewardCounts())}");
             NextRematch();
         }
     }
