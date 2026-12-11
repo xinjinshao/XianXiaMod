@@ -26,6 +26,7 @@ public partial class SummonAuditSystem
         int slot = Enumerable.Range(0,Main.maxNPCs).First(i => !Main.npc[i].active);
         NPC original = Main.npc[slot]; int mode=Main.netMode,local=Main.myPlayer; bool day=Main.dayTime, hard=Main.hardMode;
         int heldSlot=Enumerable.Range(0,Main.maxNPCs).First(i => i!=slot && !Main.npc[i].active); NPC heldOriginal=Main.npc[heldSlot];
+        var previousShots = Main.projectile;
         Player originalPlayer=Main.player[0]; bool blood=Main.bloodMoon,pumpkin=Main.pumpkinMoon,snow=Main.snowMoon,slimeRain=Main.slimeRain; int invasion=Main.invasionType;
         bool armyOngoing = DD2Event.Ongoing;
         var bosses=Main.npc.Where(n => n.active && n.boss).ToArray();
@@ -274,14 +275,23 @@ public partial class SummonAuditSystem
                         Projectile bolt = null;
                         if (attacker.ModNPC is TalismanBat)
                         {
-                            bolt = new Projectile();
-                            bolt.SetDefaults(ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>());
-                            bolt.Center = attacker.Center;
-                            bolt.velocity = Microsoft.Xna.Framework.Vector2.UnitX * 5f;
-                            bolt.ModProjectile.OnSpawn(attacker.GetSource_FromAI());
-                            check(bolt.ModProjectile.CanDamage() == true, "native active tide bat permits an in-flight bolt");
-                            bolt.active = true;
-                            bolt.damage = 18;
+                            Main.projectile = previousShots.Select(_ => new Projectile()).ToArray();
+                            Main.player[0].Center += Microsoft.Xna.Framework.Vector2.UnitX * 64;
+                            int seed = Enumerable.Range(0, 100).First(i => new Terraria.Utilities.UnifiedRandom(i).NextFloat() < 0.15f);
+                            var oldRandom = Main.rand;
+                            try
+                            {
+                                Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                                for (int tick = 1; tick < windup; tick++) TickAttack();
+                                check(timer[0] == 119 && !Main.projectile.Any(p => p.active),
+                                    "native tide bat waits 119 frames before firing");
+                                TickAttack();
+                            }
+                            finally { Main.rand = oldRandom; }
+                            bolt = Main.projectile.Single(p => p.active);
+                            check(bolt.ModProjectile is global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile
+                                && bolt.damage == 4 && bolt.velocity.X == 5 && bolt.ModProjectile.CanDamage() == true,
+                                "native tide bat fires one valid bolt on frame 120 without wave scaling");
                             AuditHostileProjectileHealthLoss(check, bolt, Main.player[0], bolt.Center, bolt.damage, "active tide bat bolt");
                             AuditTideBoltReplica(check, bolt);
                         }
@@ -293,6 +303,7 @@ public partial class SummonAuditSystem
                             if (bolt != null)
                             {
                                 check(bolt.ModProjectile.CanDamage() == false, "native tide pause blocks bolt before AI");
+                                AuditPausedBoltCollision(check, bolt, Main.player[0], "before AI");
                                 bolt.netUpdate = false;
                                 bolt.ModProjectile.AI();
                                 check(bolt.netUpdate && bolt.timeLeft == 6 && bolt.velocity == Microsoft.Xna.Framework.Vector2.Zero,
@@ -308,7 +319,16 @@ public partial class SummonAuditSystem
                         TickAttack();
                         check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
                         if (bolt != null)
-                            check(bolt.ModProjectile.CanDamage() == false, "native tide resume cannot revive a retired bolt");
+                        {
+                            AuditPausedBoltCollision(check, bolt, Main.player[0], "after resume");
+                            for (int frame = 1; frame <= 6; frame++)
+                            {
+                                bolt.Update(bolt.whoAmI);
+                                check(bolt.active == (frame < 6) && bolt.ModProjectile.CanDamage() == false,
+                                    $"native tide bat bolt remains harmless through retirement frame {frame}");
+                            }
+                            Main.projectile = previousShots;
+                        }
                         Main.player[0].position = savedPosition;
                         attacker.active = false;
                     }
@@ -571,6 +591,7 @@ public partial class SummonAuditSystem
             AuditTideExactRewardCapacity(check, system, savedX, savedY);
         } finally {
             foreach(var item in Main.item.Where(i => i.active && !existing.Contains(i))) item.active=false;
+            Main.projectile = previousShots;
             Main.npc[slot]=original; Main.npc[heldSlot]=heldOriginal; Main.player[0]=originalPlayer; foreach(var boss in bosses) boss.active=true;
             Main.bloodMoon=blood;Main.pumpkinMoon=pumpkin;Main.snowMoon=snow;Main.slimeRain=slimeRain;Main.invasionType=invasion;
             DD2Event.Ongoing = armyOngoing;
@@ -580,6 +601,24 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditPausedBoltCollision(Action<bool, string> check, Projectile bolt, Player victim, string phase)
+    {
+        var context = (Main.netMode, Main.myPlayer, bolt.owner, victim.Center, Main.combatText);
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = bolt.owner = victim.whoAmI;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            victim.Center = bolt.Center;
+            int life = victim.statLife;
+            check(!victim.immune && victim.hurtCooldowns.All(t => t <= 0) && bolt.Hitbox.Intersects(victim.Hitbox),
+                $"native tide bat bolt overlaps vulnerable player {phase}");
+            bolt.Damage();
+            check(victim.statLife == life && bolt.active, $"native tide bat bolt deals no damage {phase}");
+        }
+        finally { (Main.netMode, Main.myPlayer, bolt.owner, victim.Center, Main.combatText) = context; }
     }
 
     private static void AuditTideBoltReplica(Action<bool, string> check, Projectile bolt)
