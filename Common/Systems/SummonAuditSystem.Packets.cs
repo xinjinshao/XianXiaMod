@@ -96,11 +96,20 @@ public partial class SummonAuditSystem
             check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 40, "native newer delivery with unchanged resource revision applies");
             foreach (int shape in Enumerable.Range(0, 4)) {
                 Main.player = shape == 0 ? null : shape == 1 ? Array.Empty<Player>() : new Player[] { shape == 2 ? null : unready };
-                Deliver(4, 256, writer => { writer.Write((byte)0); initial.Write(writer); });
+                Deliver(4, 256, writer => { writer.Write((byte)0); (initial with { Energy = 10 + shape }).Write(writer); writer.Write(5L + shape); });
+                sessions.PostUpdatePlayers();
                 Deliver(13, 256, writer => { writer.Write((byte)0); writer.Write((byte)0); writer.Write(1UL); writer.Write(new byte[64]); });
                 check(true, "native unready recipient skips state and inventory packets without indexing missing mod-player arrays");
             }
-            Main.netMode = NetmodeID.Server; Main.player = new Player[] { recipient };
+            Main.player = new Player[] { recipient };
+            sessions.PostUpdatePlayers();
+            check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 13,
+                "native client restores the newest valid snapshot once the player component is installed");
+            recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy = 15;
+            sessions.PostUpdatePlayers();
+            check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 15,
+                "native deferred snapshot does not overwrite subsequent state on the next tick");
+            Main.netMode = NetmodeID.Server;
             foreach (var table in new NPC[][] { null, Array.Empty<NPC>(), new NPC[] { null } }) {
                 Main.npc = table; Deliver(1, 0, writer => writer.Write((short)0));
                 check(true, "native commission dispatch skips missing NPC table or slot");

@@ -20,17 +20,43 @@ public class CultivationNetworkingSystem : ModSystem
         packet.Write(System.Threading.Interlocked.Increment(ref nextSnapshot));
         packet.Send(toWho, fromWho);
     }
-    internal static bool AcceptSnapshot(int slot, long order)
+    private static readonly System.Collections.Generic.Dictionary<int, CultivationSnapshot> pending = new();
+
+    internal static void ReceiveSnapshot(int slot, long order, CultivationSnapshot snapshot)
     {
-        if ((uint)slot >= ClientSnapshots.Length || order <= ClientSnapshots[slot]) return false;
+        if ((uint)slot >= ClientSnapshots.Length || order <= ClientSnapshots[slot]) return;
         ClientSnapshots[slot] = order;
+        pending.Remove(slot);
+        // A release advances the slot order but must never clear a future occupant.
+        if (!TryApply(slot, snapshot) && snapshot != default)
+            pending[slot] = snapshot;
+    }
+
+    private static bool TryApply(int slot, CultivationSnapshot snapshot)
+    {
+        if (Main.player == null || slot >= Main.player.Length || Main.player[slot] is not Player player
+            || !player.TryGetModPlayer<XianXiaPlayer>(out var target)) return false;
+        target.NotifySnapshot(snapshot);
+        target.ApplySnapshot(snapshot);
         return true;
     }
-    public override void ClearWorld() => System.Array.Clear(ClientSnapshots);
+
+    public override void ClearWorld()
+    {
+        System.Array.Clear(ClientSnapshots);
+        pending.Clear();
+    }
     public override void OnWorldUnload() => ClearWorld();
 
     public override void PostUpdatePlayers()
     {
+        if (Main.netMode == NetmodeID.MultiplayerClient && pending.Count > 0)
+        {
+            for (int i = 0; i < ClientSnapshots.Length && pending.Count > 0; i++)
+                if (pending.TryGetValue(i, out var snapshot) && TryApply(i, snapshot))
+                    pending.Remove(i);
+            return;
+        }
         if (Main.netMode != NetmodeID.Server || Main.player == null) return;
         for (int i = 0; i < System.Math.Min(Main.maxPlayers, Main.player.Length); i++)
         {
