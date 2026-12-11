@@ -25,6 +25,44 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_crate_sale_paths_and_cli(self):
+        data = fixture()
+        self.assertIsNone(audit.analyze(data)["crate_sales"])
+        data.update(engineVersion="test", modVersion="test", shimmer=[],
+                    fishingCrates=[{"id": 2, "rewards": [{"id": 1, "min": 2, "max": 5}]}])
+        data["recipes"][0]["decraft"] = {"disabled": True, "conditions": [], "customReturns": []}
+        for scenario in data["prices"]:
+            scenario["items"][1]["selling"] = 10
+        rows = audit.analyze(data)["crate_sales"]
+        self.assertEqual(len(rows), 9)
+        self.assertTrue(all(r["cost"] == r["high"] == 100 and not r["candidate"] for r in rows))
+        data["prices"][1]["items"][0]["selling"] = 21
+        result = audit.analyze(data)
+        self.assertEqual(sum(r["candidate"] for r in result["crate_sales"]), 3)
+        self.assertIn("可能盈利", audit.report(data, result))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "snapshot.json"
+            for value, expected in [(21, 1), (20, 0)]:
+                data["prices"][1]["items"][0]["selling"] = value
+                path.write_text(json.dumps(data), encoding="utf-8")
+                run = subprocess.run([sys.executable, audit.__file__, str(path), "--check"], capture_output=True)
+                self.assertEqual(run.returncode, expected, run.stderr)
+                self.assertIn(b"Fishing crate sales:", run.stdout)
+        data["recipes"].clear()
+        self.assertTrue(all(r["cost"] is None for r in audit.analyze(data)["crate_sales"]))
+        data["shimmer"] = [{"input": 1, "output": 2}]
+        data["fishingCrates"][0]["rewards"][0].update(min=6, max=7)
+        result = audit.analyze(data)
+        self.assertIn("保底盈利", audit.report(data, result))
+        self.assertTrue(all(r["candidate"] and "shimmer" in r["route"] for r in result["crate_sales"]))
+        data["fishingCrates"][0]["rewards"][0]["min"] = 8
+        with self.assertRaisesRegex(ValueError, "crate registration"):
+            audit.analyze(data)
+        data["items"][1]["name"] = "XianXia/ExampleFishingCrate"
+        data["fishingCrates"] = []
+        with self.assertRaisesRegex(ValueError, "Missing fishing crate"):
+            audit.analyze(data)
+
     def test_mixed_prices_detect_profit_hidden_in_same_price_checks(self):
         data = fixture()
         data.update(engineVersion="test", modVersion="test", shimmer=[])

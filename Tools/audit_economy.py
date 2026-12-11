@@ -46,6 +46,38 @@ def sale_candidates(mod_items: dict, costs: dict, prices: dict, routes: dict) ->
     ]
 
 
+def crate_sales(snapshot, scenarios, items):
+    if "fishingCrates" not in snapshot:
+        return None
+    rows = []
+    seen = set()
+    for crate in snapshot["fishingCrates"]:
+        key, rewards = crate["id"], crate["rewards"]
+        if key not in items or key in seen or not rewards or any(
+                r["id"] not in items or type(r["min"]) is not int or type(r["max"]) is not int
+                or not 0 < r["min"] <= r["max"] for r in rewards):
+            raise ValueError("Invalid fishing crate registration")
+        seen.add(key)
+        # A shop or recipe can also supply the input of a direct shimmer transform.
+        inputs = [key] + [edge["input"] for edge in snapshot.get("shimmer") or [] if edge["output"] == key]
+        for buy in scenarios:
+            source = min((i for i in inputs if i in buy["costs"]), key=buy["costs"].get, default=None)
+            cost = buy["costs"].get(source)
+            route = buy["routes"].get(source, "")
+            if source is not None and source != key:
+                route += " -> shimmer " + items[source]["name"]
+            for sell in scenarios:
+                low, high = (sum(sell["prices"][r["id"]]["selling"] * r[bound] for r in rewards)
+                             for bound in ("min", "max"))
+                rows.append(dict(name=items[key]["name"], pair=f"{buy['name']} -> {sell['name']}",
+                                 cost=cost, route=route, low=low, high=high,
+                                 candidate=cost is not None and high > cost))
+    if any(i not in seen and item["name"].startswith("XianXia/") and item["name"].endswith("FishingCrate")
+           for i, item in items.items()):
+        raise ValueError("Missing fishing crate registration")
+    return rows
+
+
 def analyze(snapshot: dict) -> dict:
     if snapshot.get("schema") != 1:
         raise ValueError("Unsupported economy snapshot schema")
@@ -173,6 +205,7 @@ def analyze(snapshot: dict) -> dict:
     return {"items": items, "mod_items": mod_items, "mod_recipes": mod_recipes,
         "mod_shops": mod_shops, "scenarios": scenarios, "mixed_sales": mixed_sales,
         "usage": usage, "shimmer": shimmer, "shimmer_sales": shimmer_sales, "decraft": decraft,
+        "crate_sales": crate_sales(snapshot, scenarios, items),
         "decraft_scenarios": None if decraft is None else [
             {"name": scenario["name"], "candidates": decraft_sale_candidates(decraft, scenario, items)}
             for scenario in scenarios]}
@@ -263,6 +296,18 @@ def report(snapshot: dict, result: dict) -> str:
             conditions = ", ".join(registration["conditions"]) or "无"
             lines.append(f"| {recipe['id']} | {source} ×{recipe['quantity']} | {materials or '无'} | {disabled} | {conditions} |")
         lines.append("此表列出注册候选；实际配方选择、阶段条件和返还数量仍待实测。")
+    lines.extend(["", "## 修行匣开匣卖回", ""])
+    if result["crate_sales"] is None:
+        lines.append("旧快照缺少修行匣奖励数据，未检查。")
+    else:
+        lines.append("按注册数量范围计算铜币收益。检查商店、购料制作及其后一次直接微光转化。最高收益超过成本即列为候选，不代表平均盈利。")
+        lines.extend(["", "| 匣子 | 买入 → 卖出 | 成本 | 材料卖价 | 判定 | 路径 |", "|---|---|---:|---:|---|---|"])
+        for row in result["crate_sales"]:
+            cost = row["cost"]
+            label = ("缺少购买路径" if cost is None else "保底盈利" if row["low"] > cost
+                     else "可能盈利" if row["candidate"] else "无正收益")
+            lines.append(f"| {row['name']} | {row['pair']} | {cost if cost is not None else '—'} | "
+                         f"{row['low']}–{row['high']} | {label} | {row['route']} |")
     return '\n'.join(lines) + '\n'
 
 
@@ -302,7 +347,12 @@ def main() -> int:
             for candidate in scenario["candidates"]:
                 print(f"  {candidate['source']} -> {candidate['target']}: "
                       f"cost {float(candidate['cost']):.2f}, sell {candidate['sell']}")
-    return int(args.check and (result["decraft_scenarios"] is None or result["shimmer_sales"] is None or any(
+    crates = result["crate_sales"]
+    flagged = [row for row in crates or [] if row["candidate"]]
+    print("No crate data in snapshot" if crates is None else f"Fishing crate sales: {len(flagged)} candidates across {len(crates)} comparisons")
+    for row in flagged:
+        print(f"  {row['name']} {row['pair']}: cost {row['cost']}, proceeds {row['low']}-{row['high']}, {row['route']}")
+    return int(args.check and (bool(flagged) or result["decraft_scenarios"] is None or result["shimmer_sales"] is None or any(
         scenario["candidates"] for scenario in result["scenarios"] + result["decraft_scenarios"] + result["shimmer_sales"]) or any(
         scenario["candidates"] or scenario["decraft_candidates"] for scenario in result["mixed_sales"])))
 

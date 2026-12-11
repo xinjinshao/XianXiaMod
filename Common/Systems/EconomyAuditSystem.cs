@@ -1,4 +1,5 @@
 using System;
+using XianXia.Common.Items;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
@@ -67,11 +68,19 @@ public class EconomyAuditSystem : ModSystem
                     return new { id = pair.Key, buying, selling = selling <= 0 ? 0 : Math.Max(1, selling / 5) };
                 }).ToArray() };
         }).ToArray();
+        var fishingCrates = Mod.GetContent<CultivationFishingCrate>().Select(crate => new {
+            id = crate.Type, rewards = new[] {
+                new { id = ModContent.ItemType<global::XianXia.Content.Items.Materials.LowGradeSpiritStone>(),
+                    min = CultivationFishingCrate.StoneMin, max = CultivationFishingCrate.StoneMax },
+                new { id = crate.BiomeMaterialType, min = CultivationFishingCrate.MaterialMin,
+                    max = CultivationFishingCrate.MaterialMax }
+            }
+        }).ToArray();
         string directory = Path.Combine(Main.SavePath, "XianXia");
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "economy-audit.json"), JsonSerializer.Serialize(new {
             schema = 1, modVersion = Mod.Version.ToString(), engineVersion = BuildInfo.tMLVersion.ToString(),
-            items, recipes, shops, prices, shimmer,
+            items, recipes, shops, prices, shimmer, fishingCrates,
             limitations = "Registrations only. Conditions and ModifyActiveShop callbacks are not evaluated; Direct shimmer and recipe decraft registrations are listed; no shimmer execution, drops, harvesting, player inventory or actual transactions are simulated."
         }, new JsonSerializerOptions { WriteIndented = true }));
         Mod.Logger.Info($"Economy audit exported {items.Length} items, {recipes.Length} recipes and {shops.Length} shops.");
