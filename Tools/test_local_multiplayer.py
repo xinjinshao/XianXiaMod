@@ -216,6 +216,16 @@ def verify_array_exit(logs):
     names = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate"]
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
+        recoveries = re.findall(rf"Loopback recovered {role} step=(\d+) owner=(\d+) frozen=(\d+) elapsed=(\d+)", logs[role])
+        if len(recoveries) != 3:
+            raise RuntimeError(f"Missing array respawns on {role}")
+        if role == "server":
+            authoritative = [int(row[2]) for row in recoveries]
+        for i, (step, owner, frozen, elapsed) in enumerate(recoveries):
+            if (int(step) != i or int(owner) != i % 2 or not 0 < int(frozen) < 480
+                    or int(elapsed) <= 0 or abs(int(frozen) - authoritative[i]) > 35
+                    or abs(int(elapsed) - int(frozen)) > (1 if role == "server" else 35)):
+                raise RuntimeError(f"Invalid array respawn on {role}: {recoveries[i]}")
         rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+),(\d+) cost=(\d+) array=True", logs[role])
         exits = re.findall(rf"Loopback departure {role} step=(\d+) owner=(\d+) disconnect=(True|False) delta=(-?\d+) survivor=(\d+)", logs[role])
         if [r[1] for r in rows] != names or len(exits) != (3 if role == "Reader1" else 4):
@@ -600,6 +610,9 @@ def run(engine, dotnet, package, readers, world):
                         (root / f"Reader{step % 2}" / f"death-{step}.enabled").touch()
                     for name in roles[:2] if step == 3 else roles:
                         wait_for(name, f"Loopback departure {name} step={step} ")
+                    if step < 3:
+                        for name in roles:
+                            wait_for(name, f"Loopback recovered {name} step={step} ")
             logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                     for name in roles}
             if array_exit:

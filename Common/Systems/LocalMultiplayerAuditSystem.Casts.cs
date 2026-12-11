@@ -66,6 +66,54 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool arrayExit, arrayHandoff, watchingExit, exitRequested;
     private int BaseRevision(Player actor) => arrayHandoff && actor.whoAmI == 1 ? 0 : castStep;
     private int exitType, exitTick, clearedTick;
+    private int frozenCooldown, aliveTicks;
+    private bool retryReceived;
+
+    private void CheckArrayRevival(bool server)
+    {
+        int owner = castStep % 2;
+        var actor = Main.player[owner];
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        if (!actor.active || state.ResourceRevision != castStep + 1 ||
+            Main.projectile.Any(p => p.active && p.owner == owner && p.type == exitType))
+        { FailWipe($"array changed during respawn step={castStep}"); return; }
+        if (actor.dead)
+        {
+            if (aliveTicks != 0) FailWipe($"unexpected second death step={castStep} alive={aliveTicks}");
+            else if (server && state.arrayDeploymentCooldown != frozenCooldown)
+                FailWipe($"array death cooldown step={castStep} frozen={frozenCooldown} now={state.arrayDeploymentCooldown}");
+            return;
+        }
+        ++aliveTicks;
+        if (!server && Main.myPlayer == owner && aliveTicks == 30)
+        {
+            var held = actor.HeldItem;
+            if (held.type != castItems[castStep].Type || state.arrayDeploymentCooldown <= 0 || held.ModItem.CanUseItem(actor))
+            { FailWipe($"array respawn gate step={castStep}"); return; }
+            held.ModItem.Shoot(actor, null, actor.Center, Vector2.UnitX, held.shoot, held.damage, held.knockBack);
+        }
+        if (server && state.WeaponShotCooldown > 0) retryReceived = true;
+        if (aliveTicks > 520) { FailWipe($"array respawn timeout step={castStep}"); return; }
+        if (state.arrayDeploymentCooldown != 0) return;
+        if (server && (!retryReceived || System.Math.Abs(aliveTicks - frozenCooldown) > 1))
+        { FailWipe($"array respawn recovery step={castStep} frozen={frozenCooldown} elapsed={aliveTicks} retry={retryReceived}"); return; }
+        Report($"Loopback recovered {role} step={castStep} owner={owner} frozen={frozenCooldown} elapsed={aliveTicks}");
+        frozenCooldown = 0;
+        ++castStep;
+    }
+
+    private static void HoldArrayParticipant(bool server)
+    {
+        if (!server && !Main.LocalPlayer.dead)
+        {
+            var local = Main.LocalPlayer;
+            local.Center = new Vector2((Main.spawnTileX + Main.myPlayer * 5) * 16, (Main.spawnTileY - 24) * 16);
+            local.velocity = Vector2.Zero;
+            local.fallStart = Main.spawnTileY - 24;
+            local.immune = true;
+            local.immuneTime = 2;
+        }
+    }
 
     private void CheckArrayExit(bool server)
     {
@@ -77,15 +125,6 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             exitRequested = true;
             actor.KillMe(PlayerDeathReason.ByCustomReason(Terraria.Localization.NetworkText.FromLiteral("Loopback array")), 9999, 0);
-        }
-        if (!server && !Main.LocalPlayer.dead)
-        {
-            var local = Main.LocalPlayer;
-            local.Center = new Vector2((Main.spawnTileX + Main.myPlayer * 5) * 16, (Main.spawnTileY - 24) * 16);
-            local.velocity = Vector2.Zero;
-            local.fallStart = Main.spawnTileY - 24;
-            local.immune = true;
-            local.immuneTime = 2;
         }
         ++stable;
         if ((disconnect ? !actor.active : actor.active && actor.dead) && exitTick == 0) exitTick = stable;
@@ -112,6 +151,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report($"Loopback departure {role} step={castStep} owner={owner} disconnect={disconnect} delta={clearedTick-exitTick} survivor={castIds[other]}");
         watchingExit = matched = false;
         stable = wormTicks = 0;
+        if (!disconnect)
+        {
+            frozenCooldown = actor.GetModPlayer<XianXiaPlayer>().arrayDeploymentCooldown;
+            aliveTicks = 0;
+            retryReceived = false;
+            if (!actor.dead || frozenCooldown is <= 0 or >= 480) FailWipe($"missing frozen cooldown step={castStep}");
+            return;
+        }
         if (arrayHandoff) castWarmup = 0;
         if (++castStep == castItems.Length) role = null;
     }
@@ -211,7 +258,9 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckCasts(bool server)
     {
+        if (watchingExit || frozenCooldown != 0) HoldArrayParticipant(server);
         if (watchingExit) { CheckArrayExit(server); return; }
+        if (frozenCooldown != 0) { CheckArrayRevival(server); return; }
         if (Main.player.Take(2).Any(p => !p.active || p.dead ||
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!server)

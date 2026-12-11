@@ -105,7 +105,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "casts.enabled")))
         {
             phase = Phase.Casts;
-            castStep = castWarmup = 0;
+            castStep = castWarmup = frozenCooldown = 0;
             arrayCycles = File.Exists(Path.Combine(root, "arrays.enabled"));
             arrayExit = File.Exists(Path.Combine(root, "array-exit.enabled"));
             arrayHandoff = File.Exists(Path.Combine(root, "array-handoff.enabled"));
