@@ -47,12 +47,24 @@ public partial class SummonAuditSystem
             var sessions = new CultivationNetworkingSystem(); sessions.PostUpdatePlayers();
             check(joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized && !joining.GetModPlayer<XianXiaPlayer>().NetworkWasActive,
                 "native pre-active server tick preserves imported character");
-            joining.active = true; sessions.PostUpdatePlayers(); joining.active = false; sessions.PostUpdatePlayers();
+            joining.active = true; sessions.PostUpdatePlayers();
+            var inscription = joining.GetModPlayer<InscriptionPlayer>();
+            inscription.LastAcceptedRouteRequest = 42;
+            check(inscription.BeginTransaction() && inscription.TryReportRouteLocked(),
+                "native active slot starts an inscription transaction and route reply cooldown");
+            sessions.PostUpdatePlayers();
+            check(!inscription.BeginTransaction() && !inscription.TryReportRouteLocked()
+                && inscription.LastAcceptedRouteRequest == 42, "native active tick preserves transaction state");
+            joining.active = false; sessions.PostUpdatePlayers();
             check(!joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized && !joining.GetModPlayer<XianXiaPlayer>().NetworkWasActive,
                 "native disconnected slot releases its active network session");
             Deliver(3, 0, writer => { writer.Write((byte)0); initial.Write(writer); });
             check(joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized,
                 "native same-player object can re-import after inactive session cleanup");
+            joining.active = true; sessions.PostUpdatePlayers();
+            check(inscription.LastAcceptedRouteRequest == 0 && inscription.TransactionCooldown == 0
+                && inscription.BeginTransaction() && inscription.TryReportRouteLocked(),
+                "native reconnect on the same player object starts with fresh inscription and route state");
             Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 0;
             var recipient = new Player { whoAmI = 0, active = true }; Main.player = new Player[] { recipient };
             recipient.GetModPlayer<XianXiaPlayer>().ApplySnapshot(initial);

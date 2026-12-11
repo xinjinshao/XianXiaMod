@@ -21,7 +21,9 @@ public class InscriptionPlayer : ModPlayer
 
     public int TransactionCooldown { get; private set; }
     internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
-    public override void Initialize()
+    public override void Initialize() => ResetSession();
+
+    internal void ResetSession()
     {
         accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0;
         routeUnavailableReplyCooldown = routeLockedReplyCooldown = routeMaterialReplyCooldown = routeRequirementReplyCooldown = 0;

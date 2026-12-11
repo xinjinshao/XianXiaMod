@@ -2068,7 +2068,23 @@ foreach(int mode in new[]{0,1,2})foreach(int shape in Enumerable.Range(0,5)) {
 Game.netMode=NetmodeID.Server;var joiningTickPlayer=new Terraria.Player{active=false,whoAmI=0};Game.player=new Terraria.Player[]{joiningTickPlayer};
 joiningTickPlayer.State.TryInitializeNetwork(initial);sessions.PostUpdatePlayers();
 Check(joiningTickPlayer.State.NetworkInitialized&&!joiningTickPlayer.State.NetworkWasActive,"Short-table joining import survives pre-active server tick");
-joiningTickPlayer.active=true;sessions.PostUpdatePlayers();joiningTickPlayer.active=false;sessions.PostUpdatePlayers();
+var slotTransactions = joiningTickPlayer.GetModPlayer<InscriptionPlayer>();
+slotTransactions.LastAcceptedRouteRequest = 71;
+Check(slotTransactions.BeginTransaction() && slotTransactions.TryReportRouteCooldown()
+    && slotTransactions.TryReportRouteUnavailable() && slotTransactions.TryReportRouteLocked()
+    && slotTransactions.TryReportRouteMaterialChanged() && slotTransactions.TryReportRouteRequirement(),
+    "Prime every transaction and route reply throttle before slot reuse");
+sessions.PostUpdatePlayers();
+joiningTickPlayer.active=true;sessions.PostUpdatePlayers();
+Check(slotTransactions.LastAcceptedRouteRequest == 71 && !slotTransactions.BeginTransaction()
+    && !slotTransactions.TryReportRouteLocked(), "Joining and active ticks preserve route throttles");
+joiningTickPlayer.active=false;sessions.PostUpdatePlayers();
+Check(slotTransactions.LastAcceptedRouteRequest == 0 && slotTransactions.BeginTransaction()
+    && slotTransactions.TryReportRouteCooldown() && slotTransactions.TryReportRouteUnavailable()
+    && slotTransactions.TryReportRouteLocked() && slotTransactions.TryReportRouteMaterialChanged()
+    && slotTransactions.TryReportRouteRequirement(), "Disconnected slot releases transaction and reply throttles");
+sessions.PostUpdatePlayers();
+Check(!slotTransactions.BeginTransaction(), "A second inactive tick does not reset a new session again");
 Check(!joiningTickPlayer.State.NetworkInitialized&&!joiningTickPlayer.State.NetworkWasActive,"Short-table disconnect still clears a previously active session");
 Check(joiningTickPlayer.State.ActiveSessionRetirements == 1, "The networking update retires the initialized trial before resetting a disconnected slot");
 

@@ -18,6 +18,8 @@ public class CultivationNetworkingSystem : ModSystem
             else if (state.NetworkWasActive)
             {
                 CommissionRequests.ResetServerSession(player);
+                if (player.TryGetModPlayer<InscriptionPlayer>(out var inscription))
+                    inscription.ResetSession();
                 state.RetireDisconnectedTribulationEpoch();
                 state.ResetNetworkSession();
             }
