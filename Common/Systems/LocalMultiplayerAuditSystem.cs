@@ -312,7 +312,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             if (!CheckChain(server, !old.active)) return;
             if (old.active) return;
             var previous = old.GetModPlayer<XianXiaPlayer>();
-            if (server ? previous.NetworkInitialized : previous.CaptureSnapshot() != default) return;
+            if ((server && previous.NetworkInitialized) || previous.CaptureSnapshot() != default) return;
             if (server)
             {
                 foreach (NPC npc in Main.ActiveNPCs)
@@ -343,7 +343,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
                 if (index == 2)
                 {
                     if (imported.Stage != 0 || imported.ClearedStages != 0 || imported.Timer != 0
-                        || imported.WardTimer != 0 || imported.SkillCooldown != 0)
+                        || imported.WardTimer != 0 || imported.SkillCooldown != 0 || imported.ArrayCooldown != 0
+                        || imported.Weakness != 0 || imported.Revision != 0)
                     {
                         Report($"Loopback failure: stale replacement {imported}");
                         role = null;
@@ -354,6 +355,9 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
                 state.ApplySnapshot(imported with
                 {
                     Stage = stage, Discovered = true, Energy = 83 + index,
+                    SkillCooldown = (ushort)(index == 1 ? 1200 : 0), ArrayCooldown = (ushort)(index == 1 ? 480 : 0),
+                    Weakness = (ushort)(index == 1 ? 3600 : 0), WardTimer = (ushort)(index == 1 ? 180 : 0),
+                    Revision = index == 1 ? 17u : 0u,
                     Timer = 0, Intensity = 0, TrialStage = 0, Kind = 0, ClearedStages = mask
                 });
                 state.SyncPlayer(-1, -1, false);
@@ -386,7 +390,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
                     role = null;
                     return;
                 }
+                var savedState = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+                if (savedState.WardTimer == 0 || savedState.Revision != 17)
+                { FailWipe("missing pre-disconnect ward or revision"); return; }
                 Player.SavePlayer(file);
+                Report($"Loopback session saved skill={savedState.SkillCooldown} array={savedState.ArrayCooldown} weakness={savedState.Weakness} ward={savedState.WardTimer} revision={savedState.Revision}");
                 Report("Loopback saved Reader1");
             }
             Report($"Loopback verified {role} Reader0=4/8 Reader1=5/24");
@@ -394,11 +402,16 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         }
         else if (phase == Phase.Replacement)
         {
+            if (Main.player[1].GetModPlayer<XianXiaPlayer>().CaptureSnapshot() is not
+                { SkillCooldown: 0, ArrayCooldown: 0, Weakness: 0, WardTimer: 0, Revision: 0 })
+            { FailWipe("replacement inherited timers"); return; }
             Report($"Loopback reused {role} Reader0=4/8 Reader2=6/56");
             phase = Phase.Vacating;
         }
         else
         {
+            var restored = Main.player[1].GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+            Report($"Loopback session restored {role} skill={restored.SkillCooldown} array={restored.ArrayCooldown} weakness={restored.Weakness} ward={restored.WardTimer} revision={restored.Revision}");
             Report($"Loopback returned {role} Reader0=4/8 Reader1=5/24");
             phase = Phase.Wipe;
             wormTicks = matching = 0;

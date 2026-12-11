@@ -198,6 +198,34 @@ def verify_skill_denials(logs):
             raise RuntimeError(f"Unexpected skill feedback on {role}: {rows}")
 
 
+def verify_session_reload(logs):
+    pattern = r" skill=(\d+) array=(\d+) weakness=(\d+) ward=(\d+) revision=(\d+)"
+
+    def timers(log, event):
+        rows = re.findall("Loopback session " + event + pattern, logs[log])
+        if len(rows) != 1:
+            raise RuntimeError(f"Missing or repeated session report on {log}")
+        return tuple(map(int, rows[0]))
+
+    saved = timers("Reader1", "saved")
+    if not (0 < saved[3] <= 180 and saved[4] == 17 and
+            all(limit - 180 <= n <= limit for n, limit in zip(saved, (1200, 480, 3600)))):
+        raise RuntimeError(f"Unexpected saved timers: {saved}")
+    for role in ("server", "Reader0", "Reader1"):
+        current = timers("return" if role == "Reader1" else role, "restored " + role)
+        # The server reports after 30 stable ticks. An observer may still be waiting
+        # for worm cleanup. Weakness is server-only, refreshed every 30 ticks,
+        # whereas the two cooldowns also tick locally between snapshots.
+        skill, array, weakness = (a - b for a, b in zip(saved[:3], current[:3]))
+        if role == "server":
+            valid = all(29 <= delta <= 31 for delta in (skill, array, weakness))
+        else:
+            valid = (skill >= 0 and weakness >= 0 and 0 <= skill - weakness <= 31
+                     and abs(array - min(skill, saved[1])) <= 2 and current[0] > 0)
+        if current[3:] != (0, 0) or not valid:
+            raise RuntimeError(f"Unexpected restored timers on {role}: {current} from {saved}")
+
+
 def verify_paid_skills(logs):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
@@ -1014,6 +1042,11 @@ def run(engine, dotnet, package, readers, world):
         for role in ("server", "Reader0", "Reader1"):
             wait_for("return" if role == "Reader1" else role,
                      f"Loopback returned {role} Reader0=4/8 Reader1=5/24")
+        verify_session_reload({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                               for name in ("server", "Reader0", "Reader1", "return")})
+        if "--sessions" in sys.argv:
+            print("Verified disconnect, slot replacement and saved cooldown recovery", flush=True)
+            return
         for role in ("server", "Reader0", "Reader1"):
             wait_for("return" if role == "Reader1" else role, f"Loopback wipe ready {role} children=")
         for role in ("Reader0", "Reader1"):
@@ -1081,4 +1114,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

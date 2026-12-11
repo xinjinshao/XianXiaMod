@@ -1,6 +1,6 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
+from test_local_multiplayer import verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
@@ -29,6 +29,25 @@ class RewardTests(unittest.TestCase):
         for role, log in logs.items():
             with self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, role: log + "\n" + log})
+
+    def test_session_reload(self):
+        logs = {"Reader1": "Loopback session saved skill=1170 array=450 weakness=3570 ward=150 revision=17"}
+        for name in ("server", "Reader0", "Reader1"):
+            logs["return" if name == "Reader1" else name] = (
+                f"Loopback session restored {name} skill=1140 array=420 weakness=3540 ward=0 revision=0")
+        verify_session_reload(logs)
+        delayed = logs["Reader0"].replace("1140 array=420 weakness=3540", "851 array=132 weakness=3270")
+        verify_session_reload({**logs, "Reader0": delayed})
+        for role, old, new in (("server", "1140", "1171"), ("Reader0", "420", "0"),
+                               ("Reader0", "1140", "1100"), ("server", "420", "400"),
+                               ("return", "3540", "0"), ("return", "ward=0", "ward=1"),
+                               ("server", "revision=0", "revision=17"), ("Reader1", "ward=150", "ward=0")):
+            with self.subTest(role=role, new=new), self.assertRaises(RuntimeError):
+                verify_session_reload({**logs, role: logs[role].replace(old, new)})
+        for role in logs:
+            for invalid in ("", logs[role] * 2):
+                with self.assertRaises(RuntimeError):
+                    verify_session_reload({**logs, role: invalid})
 
     def test_paid_skills(self):
         logs = {role: f"Loopback paid {role} ids=0,1,2,0,1,2"
