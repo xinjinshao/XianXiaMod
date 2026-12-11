@@ -1,0 +1,85 @@
+using System.IO;
+using System.Linq;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.Localization;
+using Terraria.ModLoader;
+using XianXia.Common.Players;
+using XianXia.Content.Items.Accessories;
+using XianXia.Content.NPCs.Enemies;
+
+namespace XianXia.Common.Systems;
+
+public sealed partial class LocalMultiplayerAuditSystem
+{
+    private int tideStep;
+    private static readonly (int Wave, int Kills)[] TideSteps =
+        { (1,0), (1,5), (1,5), (1,5), (2,0), (3,0), (0,0), (1,0), (0,0) };
+
+    private void CheckTide(bool server)
+    {
+        if (!server)
+        {
+            Main.LocalPlayer.immune = true;
+            Main.LocalPlayer.immuneTime = 2;
+        }
+        if (Main.player.Take(2).Any(p => !p.active || p.dead ||
+            server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
+        if (!File.Exists(Path.Combine(Main.SavePath, $"tide-{tideStep}.enabled"))) return;
+        var tide = ModContent.GetInstance<SpiritTideSystem>();
+        if (++wormTicks > 900)
+        { FailWipe($"tide timeout {tideStep} wave={SpiritTideSystem.Wave} kills={SpiritTideSystem.Kills} day={Main.dayTime} blood={Main.bloodMoon}"); return; }
+        if (server && wormTicks == 1)
+        {
+            if (tideStep == 0)
+            {
+                Main.hardMode = true;
+                SetCommissionStage((int)CultivationStage.Foundation);
+            }
+            if (tideStep is 2 or 3 or 6)
+            {
+                Main.bloodMoon = tideStep == 2;
+                Main.dayTime = tideStep == 6;
+                Main.time = 1000;
+                NetMessage.SendData(MessageID.WorldData);
+            }
+            int count = tideStep switch { 1 => 5, 2 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
+            for (int i = 0; i < count; i++)
+            {
+                int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
+                    ModContent.NPCType<WanderingSpiritSlime>());
+                if (slot >= Main.maxNPCs) { FailWipe("tide spawn failed"); return; }
+                var npc = Main.npc[slot];
+                var hook = npc.GetGlobalNPC<SpiritTideEnemies>();
+                hook.OnKill(npc);
+                hook.OnKill(npc);
+                npc.active = false;
+            }
+        }
+        // Advance the clock through dusk, leaving the actual random roll to the event.
+        if (server && tideStep is 0 or 7 && !SpiritTideSystem.Active)
+        {
+            Main.dayTime = wormTicks % 2 == 1;
+            Main.time = 1000;
+            return;
+        }
+        var (wave, kills) = TideSteps[tideStep];
+        string hud = tide.HudText();
+        string prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", wave, kills, SpiritTideSystem.KillTarget(wave));
+        if (tideStep == 2) prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", prefix);
+        int pearls = 0;
+        foreach (var item in Main.ActiveItems)
+            if (item.type == ModContent.ItemType<SpiritTidePearl>()) pearls += item.stack;
+        bool valid = SpiritTideSystem.Active == (wave > 0) && SpiritTideSystem.Wave == wave &&
+            SpiritTideSystem.Kills == kills && Main.dayTime == (tideStep == 6) && Main.bloodMoon == (tideStep == 2) &&
+            SpiritTideSystem.CanProgress == (wave > 0 && tideStep != 2) &&
+            (wave == 0 ? hud == null : hud != null && hud.StartsWith(prefix + "\n", System.StringComparison.Ordinal)) &&
+            pearls == (tideStep == 8 ? 1 : 0);
+        stable = valid ? stable + 1 : 0;
+        if (stable < 35) return;
+        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls}");
+        stable = wormTicks = 0;
+        if (++tideStep == TideSteps.Length) role = null;
+    }
+}

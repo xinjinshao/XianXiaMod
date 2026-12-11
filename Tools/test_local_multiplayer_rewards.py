@@ -1,6 +1,6 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
+from test_local_multiplayer import verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
@@ -29,6 +29,24 @@ class RewardTests(unittest.TestCase):
         for role, log in logs.items():
             with self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, role: log + "\n" + log})
+
+    def test_tide(self):
+        logs = {}
+        for role in ("server", "Reader0", "Reader1"):
+            lines = []
+            for step, wave in enumerate((1, 1, 1, 1, 2, 3, 0, 1, 0)):
+                kills = 5 if step in (1, 2, 3) else 0
+                lines.append(f"Loopback tide {role} step={step} wave={wave} kills={kills} "
+                             f"paused={step == 2} pearls={int(step == 8)}")
+            logs[role] = "\n".join(lines)
+        verify_tide(logs)
+        for old, new in (("paused=True", "paused=False"), ("kills=5", "kills=6"),
+                         ("step=6 wave=0", "step=6 wave=3"), ("step=7", "missing"),
+                         ("pearls=1", "pearls=2"), ("pearls=0", "pearls=1")):
+            with self.subTest(new=new), self.assertRaises(RuntimeError):
+                verify_tide({**logs, "Reader0": logs["Reader0"].replace(old, new)})
+        with self.assertRaises(RuntimeError):
+            verify_tide({**logs, "server": logs["server"] * 2})
 
     def test_session_reload(self):
         logs = {"Reader1": "Loopback session saved skill=1170 array=450 weakness=3570 ward=150 revision=17"}

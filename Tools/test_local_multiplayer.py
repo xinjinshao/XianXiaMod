@@ -243,6 +243,16 @@ def verify_paid_skills(logs):
                 raise RuntimeError(f"Unexpected skill payment on {role}: {paid}")
 
 
+def verify_tide(logs):
+    stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback tide {role} step=(\d+) wave=(\d+) kills=(\d+) paused=(True|False) pearls=(\d+)", logs[role])
+        expected = [(str(i), str(wave), str(kills), str(i == 2), str(int(i == 8)))
+                    for i, (wave, kills) in enumerate(stages)]
+        if rows != expected:
+            raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
+
+
 def verify_ammo(logs):
     baseline = None
     owners = set()
@@ -554,6 +564,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    tide = "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
     partial_recovery = "--commission-partial" in sys.argv
     recovery = partial_recovery or "--commission-recovery" in sys.argv
@@ -589,7 +600,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if ammo:
+        if tide:
+            (save / "tide.enabled").touch()
+        elif ammo:
             (save / "ammo.enabled").touch()
         elif commissions:
             (save / "commissions.enabled").touch()
@@ -711,8 +724,19 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide:
                 wait_for("server", "Loopback seeded " + name)
+        if tide:
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(9):
+                for name in roles:
+                    (root / name / f"tide-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback tide {name} step={step} ")
+            verify_tide({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                         for name in roles})
+            print("Verified Spirit Tide start, pause, waves, dawn, restart and pearl", flush=True)
+            return
         if ammo:
             roles = ("server", "Reader0", "Reader1")
             for step in range(4):
@@ -1124,4 +1148,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
