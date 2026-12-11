@@ -55,7 +55,7 @@ namespace Terraria
     public class RandomStub { public float Roll = 0.9f; public int BoolCalls; public bool NextBool(int denominator){BoolCalls++;return Roll<1f/denominator;} public float NextFloat() => Roll; public float NextFloat(float min,float max)=>min+(max-min)*Roll; }
     public class Player
     {
-        public bool active = true, dead, noItems, CCed;
+        public bool active = true, dead, ghost, noItems, CCed;
         public int talkNPC = -1;
         public int selectedItem, whoAmI, direction = 1;
         public int altFunctionUse,statLife=100,statLifeMax2=100,team;

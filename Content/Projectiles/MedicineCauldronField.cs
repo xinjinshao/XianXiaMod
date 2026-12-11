@@ -84,7 +84,7 @@ public class MedicineSpiritBolt : ModProjectile
         get {
             if (!ValidGeometry || Main.player == null || Projectile.owner < 0 || Projectile.owner >= Main.maxPlayers || Projectile.owner >= Main.player.Length) return null;
             Player owner = Main.player[Projectile.owner];
-            return owner != null && owner.active && !owner.dead && Finite(owner.Center) && Finite(owner.velocity) && ownerBinding.Matches(Projectile,owner) ? owner : null;
+            return owner != null && owner.active && !owner.dead && !owner.ghost && Finite(owner.Center) && Finite(owner.velocity) && ownerBinding.Matches(Projectile,owner) ? owner : null;
         }
     }
     public override bool? CanDamage() => cancelled || LivingOwner == null ? false : null;

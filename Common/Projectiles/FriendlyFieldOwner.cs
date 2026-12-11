@@ -14,7 +14,7 @@ internal static class FriendlyFieldOwner
     {
         if (!HasValidState(projectile, lifetime) || projectile.owner < 0 || Main.player == null || projectile.owner >= Main.maxPlayers || projectile.owner >= Main.player.Length) return null;
         Player owner = Main.player[projectile.owner];
-        if (owner == null || !owner.active || owner.dead || !Finite(owner.Center) || !binding.Matches(projectile,owner)) return null;
+        if (owner == null || !owner.active || owner.dead || owner.ghost || !Finite(owner.Center) || !binding.Matches(projectile,owner)) return null;
         float distance = Vector2.DistanceSquared(owner.Center, projectile.Center);
         return float.IsFinite(distance) && distance <= 1600f * 1600f ? owner : null;
     }

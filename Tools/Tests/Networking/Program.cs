@@ -1580,7 +1580,7 @@ foreach(int mode in new[]{NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient,Net
  Check(Terraria.NetMessage.Routed.Count==beforeMessages+(mode==NetmodeID.Server&&expected>0?1:0),"A successful server heal sends one packet and other cases send none");
  if(mode==NetmodeID.Server&&expected>0) Check(Terraria.NetMessage.Routed.Last()==(Terraria.ID.MessageID.SpiritHeal,-1,-1,0,(float)expected),"Healing broadcasts exact increment to owner and observers without excluded clients");
 }
-foreach(Action<Terraria.Player> invalid in new Action<Terraria.Player>[] {p=>p.active=false,p=>p.dead=true,p=>p.statLife=0,p=>p.statLifeMax2=-1,p=>p.statLifeMax2=int.MinValue,p=>p.statLife=105,p=>p.whoAmI=-1,p=>p.whoAmI=Game.maxPlayers,p=>Game.player[0]=new Terraria.Player()}) {
+foreach(Action<Terraria.Player> invalid in new Action<Terraria.Player>[] {p=>p.active=false,p=>p.dead=true,p=>p.ghost=true,p=>p.statLife=0,p=>p.statLifeMax2=-1,p=>p.statLifeMax2=int.MinValue,p=>p.statLife=105,p=>p.whoAmI=-1,p=>p.whoAmI=Game.maxPlayers,p=>Game.player[0]=new Terraria.Player()}) {
  Game.netMode=NetmodeID.Server;var patient=new Terraria.Player{whoAmI=0,active=true,statLife=50,statLifeMax2=100};Game.player[0]=patient;invalid(patient);int oldLife=patient.statLife;int messages=Terraria.NetMessage.Routed.Count;
  Check(AuthoritativeHealing.Apply(patient,20)==0&&patient.statLife==oldLife&&Terraria.NetMessage.Routed.Count==messages,"Dead inactive invalid-slot or replaced-player healing is refused without packet");
 }
@@ -1622,17 +1622,40 @@ Game.npc[0].active=true;Game.npc[0].Center=new(float.NaN,0);Game.npc[1].active=t
 var finiteTargetField=new XianXia.Content.Projectiles.MedicineCauldronField{Mod=mod};finiteTargetField.SetDefaults();finiteTargetField.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(Game.player[0]));finiteTargetField.Projectile.ai[0]=59;finiteTargetField.AI();
 Check(Game.projectile.Count(p=>p.active)==2&&Game.projectile.Where(p=>p.active).All(p=>float.IsFinite(p.velocity.X)&&float.IsFinite(p.velocity.Y)),"Medicine wave skips invalid target and uses valid finite neighbor");
 foreach(var shot in Game.projectile)shot.active=false;Game.npc[0]=null;finiteTargetField.Projectile.ai[0]=59;finiteTargetField.AI();Check(Game.projectile.Count(p=>p.active)==2,"Medicine wave skips null NPC slot and retains eligible neighbor");
+foreach(int mode in new[]{0,1,2})
+foreach(var field in new Terraria.ModLoader.ModProjectile[]{new XianXia.Content.Projectiles.GreenwoodArrayField(),
+ new XianXia.Content.Projectiles.ThunderTalismanArray(),new XianXia.Content.Projectiles.MedicineCauldronField()}) {
+ SetupSkill("GreenwoodArrayPlate"); Game.netMode=mode;
+ var source=Game.player[0]; field.Mod=mod; field.SetDefaults(); field.Projectile.active=true;
+ field.Projectile.owner=0; field.Projectile.Center=source.Center;
+ field.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(source));
+ source.ghost=true;
+ Check(field.CanDamage()==false,"Ghost field cannot damage before AI");
+ if(field is XianXia.Content.Projectiles.MedicineCauldronField pot) Check(!pot.CanBloom(source),"Ghost cannot trigger bloom");
+ field.AI();
+ Check(field.Projectile.active==(mode==NetmodeID.MultiplayerClient),"Ghost field awaits server cleanup only on client");
+ source.ghost=false;
+}
+SetupSkill("GreenwoodArrayPlate");
+Game.projectile[0]=CreatePulseField(Game.player[0]);
+Game.player[0].ghost=true;
+Check(ArtifactSkillTransactions.UnavailableReason(Game.player[0],ArtifactSkill.ArrayPulse)=="Mods.XianXia.Skills.Unavailable","Ghost cannot preview a ready pulse");
+Skill(ArtifactSkill.ArrayPulse);
+Check(Game.player[0].State.spiritualEnergy==100 && Game.player[0].State.skillRequestCooldown==0
+ && Game.player[0].State.activeSkillCooldown==0,"Ghost request spends neither energy nor cooldown");
+Game.player[0].ghost=false;
 foreach(int invalidPulse in Enumerable.Range(0,8)) {
  SetupSkill("GreenwoodArrayPlate");var casterPulse=Game.player[0];casterPulse.statLife=50;var pulseField=CreatePulseField(casterPulse);Game.projectile[0]=pulseField;
  switch(invalidPulse){case 0:pulseField.timeLeft=0;break;case 1:pulseField.timeLeft=301;break;case 2:pulseField.velocity=new(float.NaN,0);break;case 3:pulseField.Center=new(float.NaN,0);break;case 4:pulseField.ModProjectile=null;break;case 5:pulseField.active=false;break;case 6:pulseField.Center=casterPulse.Center+new Microsoft.Xna.Framework.Vector2(161,0);break;case 7:Game.netMode=1;pulseField.velocity=new(float.NaN,0);pulseField.ModProjectile.AI();pulseField.velocity=default;Game.netMode=2;break;}
  Skill(ArtifactSkill.ArrayPulse);
  Check(casterPulse.State.spiritualEnergy==100&&casterPulse.State.activeSkillCooldown==0&&casterPulse.statLife==50,"Pulse refuses expired damaged distant or cancelled field before cost and healing");
 }
-foreach(int invalidPatient in new[]{0,1,2,3,4}) {
+foreach(int invalidPatient in new[]{0,1,2,3,4,5}) {
  SetupSkill("GreenwoodArrayPlate");var casterPulse=Game.player[0];casterPulse.statLife=100;Game.projectile[0]=CreatePulseField(casterPulse);
  foreach(var person in Game.player)if(person!=null)person.statLife=person.statLifeMax2;
  var patientPulse=new Terraria.Player{whoAmI=1,active=true,statLife=50,statLifeMax2=100};Game.player[1]=patientPulse;
  switch (invalidPatient) {
+  case 5: patientPulse.ghost=true; break;
   case 0: patientPulse.statLife=0; break;
   case 1: patientPulse.Center=new(float.NaN,0); break;
   case 2: patientPulse.Center=new(float.PositiveInfinity,0); break;
@@ -2224,14 +2247,14 @@ foreach(int mode in new[]{0,2})foreach(bool melee in new[]{false,true}){
 {var bolt=SharedBoltFixture(0,false);var target=new Terraria.NPC{active=true,life=100};Check(bolt.CanHitNPC(target)==null,"Healthy shared lightning permits native contact");Terraria.Collision.Visible=false;Check(bolt.CanHitNPC(target)==false,"Shared lightning contact refuses blocked wall path");Terraria.Collision.Visible=true;Check(bolt.CanHitNPC(null)==false,"Shared lightning contact refuses absent NPC");}
 // Medicine spirits have an independent flight lifetime, owner lease and sticky one-byte cancellation.
 XianXia.Content.Projectiles.MedicineSpiritBolt MedicineBoltFixture(int mode){SetupSkill();Game.netMode=mode;Game.dedServ=true;Terraria.Collision.Visible=true;var bolt=new XianXia.Content.Projectiles.MedicineSpiritBolt();bolt.SetDefaults();bolt.Projectile.owner=0;bolt.Projectile.active=true;bolt.Projectile.Center=Game.player[0].Center;bolt.Projectile.velocity=new(10,0);bolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(Game.player[0]));return bolt;}
-foreach(int mode in new[]{0,1,2})foreach(int failure in Enumerable.Range(0,13)){
+foreach(int mode in new[]{0,1,2})foreach(int failure in Enumerable.Range(0,14)){
  var bolt=MedicineBoltFixture(mode);var owner=Game.player[0];var players=Game.player;var p=bolt.Projectile;
  Check(bolt.CanDamage()==null,"Fresh medicine spirit retains active damage");
- switch(failure){case 0:owner.dead=true;break;case 1:owner.active=false;break;case 2:p.owner=-1;break;case 3:Game.player=null;break;case 4:p.Center=new(float.NaN,0);break;case 5:p.velocity=new(float.PositiveInfinity,0);break;case 6:p.Center=new(1e30f,0);break;case 7:p.velocity=new(1e30f,0);break;case 8:p.rotation=float.NaN;break;case 9:p.timeLeft=0;break;case 10:p.timeLeft=91;break;case 11:p.width=17;break;case 12:p.height=17;break;}
- Check(bolt.CanDamage()==false,"Bad medicine spirit owner geometry or lifetime is harmless before AI");Terraria.Lighting.Calls=0;bolt.AI();bool cancelled=mode!=1||failure>=4;
+ switch(failure){case 0:owner.dead=true;break;case 1:owner.active=false;break;case 2:p.owner=-1;break;case 3:Game.player=null;break;case 4:p.Center=new(float.NaN,0);break;case 5:p.velocity=new(float.PositiveInfinity,0);break;case 6:p.Center=new(1e30f,0);break;case 7:p.velocity=new(1e30f,0);break;case 8:p.rotation=float.NaN;break;case 9:p.timeLeft=0;break;case 10:p.timeLeft=91;break;case 11:p.width=17;break;case 12:p.height=17;break;case 13:owner.ghost=true;break;}
+ Check(bolt.CanDamage()==false,"Bad medicine spirit owner geometry or lifetime is harmless before AI");Terraria.Lighting.Calls=0;bolt.AI();bool cancelled=mode!=1||failure is >=4 and <13;
  using(var bytes=new MemoryStream()){bolt.SendExtraAI(new BinaryWriter(bytes));Check(bytes.ToArray().SequenceEqual(new byte[]{(byte)(cancelled?1:0)}),"Medicine cancellation uses one byte and preserves client owner waiting");}
  Check(Terraria.Lighting.Calls==0&&(!cancelled||!p.friendly&&p.timeLeft<=6&&p.velocity.LengthSquared()==0&&float.IsFinite(p.Center.LengthSquared())&&float.IsFinite(p.rotation)),"Bad medicine spirits do no lighting and authority cleanup has finite bounded geometry");
- Game.player=players;owner.dead=false;owner.active=true;p.owner=0;p.Center=owner.Center;p.velocity=new(10,0);p.width=p.height=16;p.timeLeft=90;p.rotation=0;bolt.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[]{0})));
+ Game.player=players;owner.ghost=false;owner.dead=false;owner.active=true;p.owner=0;p.Center=owner.Center;p.velocity=new(10,0);p.width=p.height=16;p.timeLeft=90;p.rotation=0;bolt.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[]{0})));
  Check((bolt.CanDamage()==false)==cancelled,"Old flags and restored owner cannot revive cancelled medicine spirit");
 }
 foreach(int mode in new[]{0,2}){

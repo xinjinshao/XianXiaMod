@@ -6,7 +6,7 @@ namespace XianXia.Common.Systems;
 
 public static class AuthoritativeHealing
 {
-    internal static bool CanReceive(Player target) => target != null && target.active && !target.dead
+    internal static bool CanReceive(Player target) => target != null && target.active && !target.dead && !target.ghost
         && target.statLife > 0 && target.statLife < target.statLifeMax2
         && target.whoAmI >= 0 && target.whoAmI < Main.maxPlayers
         && ReferenceEquals(Main.player[target.whoAmI], target);

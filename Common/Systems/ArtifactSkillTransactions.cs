@@ -65,7 +65,7 @@ public static class ArtifactSkillTransactions
     private static string EvaluateReadiness(Player player, ArtifactSkill skill, out List<Player> healTargets)
     {
         healTargets = null;
-        if (!ArtifactSkillRules.IsValid(skill) || player == null || !player.active || player.dead || player.noItems || player.CCed)
+        if (!ArtifactSkillRules.IsValid(skill) || player == null || !player.active || player.dead || player.ghost || player.noItems || player.CCed)
             return "Mods.XianXia.Skills.Unavailable";
         Item item = player.HeldItem;
         bool eligible = skill == ArtifactSkill.WardGuard ? HasWard(player) || HasAwakenedWardSeal(player)
@@ -95,7 +95,7 @@ public static class ArtifactSkillTransactions
     }
     public static void HandleRequest(Player player, ArtifactSkill skill, int slot, int type, Vector2 aim)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !ArtifactSkillRules.IsValid(skill) || !player.active || player.dead
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ArtifactSkillRules.IsValid(skill) || player == null || !player.active || player.dead || player.ghost
             || player.noItems || player.CCed || !Finite(aim) || slot < 0 || slot >= player.inventory.Length || slot != player.selectedItem) return;
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
         if (Main.netMode == NetmodeID.Server && !state.NetworkInitialized) return;
