@@ -35,7 +35,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -58,6 +58,9 @@ function Start-Process {
             $messages += "Boss Checklist registered 11/12 XianXia bosses."
         }
     }
+    if ($fixture.Launches -eq 12) { $expectedLanguage = "en-US" }
+    if ($fixture.Launches -eq 14) { $messages = @("Device Created", "Finding Mods...") }
+    if ($fixture.Launches -ne 13) { $messages = @("[Main Thread/INFO] [tML]: Language: $expectedLanguage") + $messages }
     if ($fixture.Launches -eq 1 -or $fixture.Launches -eq 5) {
         Set-Content -LiteralPath $nativeLog -Value (@("Launch Parameters: -tmlsavedirectory $run") + $messages)
         $messages = @("Starting tModLoader client")
@@ -117,7 +120,16 @@ try {
     } catch {
         if (!$_.Exception.Message.Contains("baseline unexpectedly loaded a mod")) { throw }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 11) { throw "Runs shared a save directory" }
+    foreach ($expected in "Expected zh-Hans, observed en-US", "did not report its language", "last observed milestone: finding mods") {
+        try {
+            & $tool @options -Language zh-Hans | Out-Null
+            throw "Unexpected client success"
+        } catch {
+            if (!$_.Exception.Message.Contains($expected)) { throw }
+        }
+        if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Language check leaked its client process" }
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 14) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

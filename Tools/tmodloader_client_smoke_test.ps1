@@ -74,6 +74,14 @@ try {
         $failed = ($log + (Read-ClientLog $stderr)) -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia"
         $loaded = $log -match "Adding Recipes" -and $log -match "Mod Load Completed" -and (
             $Baseline -or ($log -match "Adding Content: XianXia\b" -and $log -match "Finalizing Content: XianXia\b"))
+        if ($loaded -and !$failed) {
+            $languages = [regex]::Matches($log, '(?m)(?:^|\[tML\]: )Language: ([\w-]+)\s*$')
+            if (!$languages.Count) { throw "Client did not report its language. See isolated logs in $runRoot" }
+            foreach ($entry in $languages) {
+                $actual = $entry.Groups[1].Value
+                if ($actual -ne $Language) { throw "Client language mismatch. Expected $Language, observed $actual. See isolated logs in $runRoot" }
+            }
+        }
         if ($BossChecklistPackagePath -and $loaded) {
             if ($log -notmatch "Adding Content: Boss ?Checklist\b" -or $log -notmatch "Boss Checklist registered 12/12 XianXia bosses\.") {
                 throw "Boss Checklist did not register all twelve XianXia bosses. See isolated logs in $runRoot"
@@ -95,6 +103,7 @@ try {
             "Adding Recipes" { "adding recipes"; break }
             "Finalizing Content:" { "finalizing mod content"; break }
             "Adding Content:" { "adding mod content"; break }
+            "Finding Mods" { "finding mods"; break }
             "Device Created" { "graphics device created"; break }
             "Starting tModLoader client" { "client process started"; break }
             default { "no startup milestone recorded" }
