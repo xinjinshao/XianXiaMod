@@ -106,8 +106,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Casts;
             castStep = 0;
+            arrayCycles = File.Exists(Path.Combine(root, "arrays.enabled"));
             castItems = Mod.GetContent<ModItem>().OfType<global::XianXia.Common.Items.CultivationWeaponItem>()
+                .Where(item => !arrayCycles || item.DeploysArray)
                 .OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
+            if (arrayCycles) castItems = castItems.Concat(castItems).ToArray();
             return;
         }
         if (File.Exists(Path.Combine(root, "summons.enabled")))

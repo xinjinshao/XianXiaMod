@@ -5,6 +5,20 @@ from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, veri
 
 
 class RewardTests(unittest.TestCase):
+    def test_array_cycles(self):
+        items = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate"] * 2
+        logs = {}
+        for role in ("server", "Reader0", "Reader1"):
+            logs[role] = "\n".join(
+                f"Loopback field {role} step={i} lifetime={life},{life} cooldown=480\n"
+                f"Loopback cast {role} step={i} item={name} ids=1,2 cost={0 if role == 'server' else 13} array=True"
+                for i, (name, life) in enumerate(zip(items, [300, 300, 240] * 2)))
+        verify_casts(logs, arrays=True)
+        for old, new in (("300,300", "298,300"), ("240,240", "240,300"), ("480", "350"),
+                         ("array=True", "array=False"), ("step=5", "step=4"), (items[0], items[1])):
+            with self.assertRaises(RuntimeError):
+                verify_casts({**logs, "server": logs["server"].replace(old, new, 1)}, arrays=True)
+
     def test_concurrent_spirit_casts(self):
         logs = {role: "\n".join(f"Loopback cast {role} step={i} item=Cast{i} ids=2,3 "
                                 f"cost={0 if role == 'server' else 5} array={i < 3}" for i in range(18))

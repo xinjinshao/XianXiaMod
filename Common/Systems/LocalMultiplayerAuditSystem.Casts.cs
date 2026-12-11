@@ -13,7 +13,57 @@ public sealed partial class LocalMultiplayerAuditSystem
     private CultivationWeaponItem[] castItems;
     private int castStep, castCost;
     private readonly int[] castIds = new int[2];
-    private bool castPaid;
+    private bool castPaid, arrayCycles;
+    private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
+    private int retryMask;
+
+    private bool ArrayCycleComplete(bool server, CultivationWeaponItem sample, int active)
+    {
+        int lifetime = sample.Name == "ThunderTalismanArrayPlate" ? 240 : 300;
+        for (int i = 0; i < 2; i++)
+        {
+            if ((active & (1 << i)) != 0)
+            {
+                if (fieldStart[i] == 0) fieldStart[i] = stable;
+                if (fieldEnd[i] != 0) { FailWipe($"array reappeared {sample.Name}"); return false; }
+            }
+            else if (fieldStart[i] != 0 && fieldEnd[i] == 0)
+            {
+                fieldEnd[i] = stable;
+                int elapsed = stable - fieldStart[i];
+                if (System.Math.Abs(elapsed - lifetime) > (server ? 1 : 10))
+                {
+                    FailWipe($"array lifetime {sample.Name} owner={i} ticks={elapsed}");
+                    return false;
+                }
+            }
+        }
+        if (stable == 350 && !server)
+        {
+            var actor = Main.LocalPlayer;
+            var held = actor.HeldItem;
+            var other = new Item(castItems[(castStep + 1) % 3].Type);
+            if (active != 0 || actor.GetModPlayer<XianXiaPlayer>().arrayDeploymentCooldown <= 0
+                || held.ModItem.CanUseItem(actor) || other.ModItem.CanUseItem(actor))
+            {
+                FailWipe($"array cooldown gate {sample.Name}");
+                return false;
+            }
+            // Bypass the client gate to exercise rejection after expiry on the authority.
+            held.ModItem.Shoot(actor, null, actor.Center, Vector2.UnitX, held.shoot, held.damage, held.knockBack);
+        }
+        if (server && stable >= 320)
+            for (int i = 0; i < 2; i++)
+                if (Main.player[i].GetModPlayer<XianXiaPlayer>().WeaponShotCooldown > 0) retryMask |= 1 << i;
+        if (stable < 450 || fieldEnd.Any(t => t == 0) || server && retryMask != 3) return false;
+        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().arrayDeploymentCooldown != 0)) return false;
+        if (server && System.Math.Abs(stable - fieldStart.Max() - 480) > 1)
+        {
+            FailWipe($"array recovery {sample.Name} ticks={stable - fieldStart.Max()}");
+            return false;
+        }
+        return true;
+    }
 
     private void CheckCasts(bool server)
     {
@@ -36,6 +86,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             castIds[0] = castIds[1] = -1;
             castPaid = false;
+            retryMask = 0;
+            System.Array.Clear(fieldStart);
+            System.Array.Clear(fieldEnd);
             if (server)
             {
                 if (castStep == 0)
@@ -48,6 +101,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                     NetMessage.SendData(MessageID.WorldData);
                 }
+                if (!arrayCycles || castStep == 0)
                 foreach (var actor in Main.player.Take(2))
                 {
                     var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -97,9 +151,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             for (int i = 0; i < 2; i++)
                 weapon.Shoot(actor, null, actor.Center, Vector2.UnitX, held.shoot, held.damage, held.knockBack);
         }
+        int active = 0;
         foreach (var shot in Main.ActiveProjectiles)
         {
             if (shot.owner is not (0 or 1) || shot.type != Main.player[shot.owner].HeldItem.shoot) continue;
+            active |= 1 << shot.owner;
             if (castIds[shot.owner] >= 0 && castIds[shot.owner] != shot.identity)
             {
                 FailWipe($"duplicate cast {sample.Name}");
@@ -117,6 +173,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         bool done = castIds.All(id => id >= 0) && (server || castPaid)
             && Main.player.Take(2).All(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision == castStep + 1);
+        if (arrayCycles)
+        {
+            if (stable > 570) { FailWipe($"array timeout {sample.Name} paid={castPaid} retries={retryMask} {CastStatus()}"); return; }
+            if (!ArrayCycleComplete(server, sample, active) || !done) return;
+            Report($"Loopback field {role} step={castStep} lifetime={fieldEnd[0]-fieldStart[0]},{fieldEnd[1]-fieldStart[1]} cooldown={stable-fieldStart.Max()}");
+        }
         if (done && stable >= 45)
         {
             Report($"Loopback cast {role} step={castStep} item={sample.Name} ids={castIds[0]},{castIds[1]} cost={castCost} array={sample.DeploysArray}");
