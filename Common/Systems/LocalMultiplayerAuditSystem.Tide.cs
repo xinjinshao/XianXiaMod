@@ -88,7 +88,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!File.Exists(Path.Combine(Main.SavePath, $"tide-{tideStep}.enabled"))) return;
         bool natural = File.Exists(Path.Combine(Main.SavePath, "tide-natural.enabled"));
-        if (natural && !server && tideStep <= 5)
+        if (natural && !server && tideStep != 10)
         {
             if (wormTicks == 0)
             {
@@ -115,12 +115,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.AddBuff(BuffID.Battle, 120);
         }
         var tide = ModContent.GetInstance<SpiritTideSystem>();
-        if (++wormTicks > (natural && tideStep <= 5 || tideStep == TideSteps.Length ? 3600 : 900))
+        int rewardStep = natural ? 9 : 8;
+        int pickupStep = rewardStep + 1;
+        if (++wormTicks > (natural || tideStep == pickupStep ? 4800 : 900))
         {
-            string drops = tideStep == TideSteps.Length
+            string drops = tideStep == pickupStep
                 ? string.Join(",", tideRewardSlots.Select(slot => $"{slot}/{Main.item[slot].active}/{Main.item[slot].type}/{Main.item[slot].Center.Y}"))
                 : "";
-            if (tideStep == TideSteps.Length)
+            if (tideStep == pickupStep)
             {
                 var types = TideRewardTypes();
                 drops += " inventory=" + string.Join(",", Enumerable.Range(0, 2).SelectMany(player =>
@@ -139,7 +141,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"tide timeout {tideStep} wave={SpiritTideSystem.Wave} kills={SpiritTideSystem.Kills} day={Main.dayTime} blood={Main.bloodMoon} drops={drops}");
             return;
         }
-        if (tideStep == TideSteps.Length)
+        if (tideStep == pickupStep)
         {
             CheckTidePickup(server, TideRewardTypes());
             return;
@@ -183,6 +185,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
             if (natural && tideStep is 1 or 4 or 5) count = 0;
+            if (natural && tideStep == 8) count = SpiritTideSystem.KillTarget(1) + SpiritTideSystem.KillTarget(2);
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
@@ -199,7 +202,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (npc.active) { FailWipe("underground tide enemy survived"); return; }
                     continue;
                 }
-                if (tideStep == 8 && i == count - 1)
+                if (!natural && tideStep == 8 && i == count - 1)
                 {
                     npc.StrikeInstantKill();
                     if (npc.active) { FailWipe("final tide enemy survived"); return; }
@@ -217,6 +220,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             1 => 5,
             4 => firstWave,
             5 => firstWave + SpiritTideSystem.KillTarget(2),
+            8 when natural => 53,
+            9 when natural => 54,
             _ => 0
         };
         if (server && natural && tideNaturalKills < naturalTarget && wormTicks % 120 == 1)
@@ -224,7 +229,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             // Keep ordinary mobs from saturating spawn slots while the test players stay in place.
             foreach (var npc in Main.ActiveNPCs)
             {
-                if (npc.townNPC || npc.boss || HasTideMark(npc) && npc.Center.Y < Main.worldSurface * 16) continue;
+                if (npc.townNPC || npc.boss || HasTideMark(npc) && npc.Center.Y < Main.worldSurface * 16
+                    && (tideStep != rewardStep || npc.ModNPC is TalismanBat)) continue;
                 npc.active = false;
                 NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
             }
@@ -233,12 +239,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             foreach (var npc in Main.ActiveNPCs)
             {
-                if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)) continue;
+                if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)
+                    || tideStep == rewardStep && npc.ModNPC is not TalismanBat) continue;
+                if (tideStep == rewardStep)
+                    npc.Center = new Vector2(Main.spawnTileX * 16, 100);
                 int priorKills = SpiritTideSystem.Kills;
                 int priorWave = SpiritTideSystem.Wave;
                 npc.StrikeInstantKill();
                 bool finalKill = priorKills + 1 == SpiritTideSystem.KillTarget(priorWave);
-                if (npc.active || SpiritTideSystem.Wave != (finalKill ? priorWave + 1 : priorWave) ||
+                if (npc.active || SpiritTideSystem.Wave != (finalKill ? (priorWave == 3 ? 0 : priorWave + 1) : priorWave) ||
                     SpiritTideSystem.Kills != (finalKill ? 0 : priorKills + 1))
                 { FailWipe("natural tide death did not award one kill"); return; }
                 Report($"Loopback tide natural kill {role} count={++tideNaturalKills}");
@@ -252,7 +261,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.time = 1000;
             return;
         }
-        var (wave, kills) = TideSteps[tideStep];
+        var (wave, kills) = natural && tideStep == 8 ? (3, SpiritTideSystem.KillTarget(3) - 1)
+            : tideStep == rewardStep ? (0, 0) : TideSteps[tideStep];
         string hud = tide.HudText();
         string prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", wave, kills, SpiritTideSystem.KillTarget(wave));
         if (tideStep == 2) prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", prefix);
@@ -268,11 +278,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             SpiritTideSystem.Kills == kills && Main.dayTime == (tideStep == 6) && Main.bloodMoon == (tideStep == 2) &&
             SpiritTideSystem.CanProgress == (wave > 0 && tideStep != 2) &&
             (wave == 0 ? hud == null : hud != null && hud.StartsWith(prefix + "\n", System.StringComparison.Ordinal)) &&
-            pearls == (tideStep == 8 ? 1 : 0) &&
-            seeds == (tideStep == 8 ? 5 : 0) && pills == (tideStep == 8 ? 2 : 0);
+            pearls == (tideStep == rewardStep ? 1 : 0) &&
+            seeds == (tideStep == rewardStep ? 5 : 0) && pills == (tideStep == rewardStep ? 2 : 0);
         // The final bat has no ordinary spirit-stone drop. Earlier stages
         // can contain ordinary loot from the underground slime.
-        if (tideStep == 8) valid &= stones == tideStoneBaseline + 20;
+        if (tideStep == rewardStep) valid &= stones == tideStoneBaseline + 20;
         if (natural && valid && tideStep == 0)
         {
             // No test enemy is created before the first stage completes.
@@ -315,22 +325,25 @@ public sealed partial class LocalMultiplayerAuditSystem
             SpiritTideEnemies.InspectSpawn = null;
             Report($"Loopback tide natural spawn {role}");
         }
-        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
-        if (tideStep == 7)
+        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == rewardStep ? stones - tideStoneBaseline : 0)}");
+        if (tideStep == rewardStep - 1)
         {
             tideStoneBaseline = stones;
             tideExistingDrops.Clear();
             foreach (var item in Main.ActiveItems) tideExistingDrops.Add(item.whoAmI);
         }
         stable = wormTicks = 0;
-        if (++tideStep == TideSteps.Length)
+        if (++tideStep == pickupStep)
         {
             int[] types = TideRewardTypes();
             System.Array.Fill(tideRewardSlots, -1);
             foreach (var item in Main.ActiveItems)
             {
                 int index = System.Array.IndexOf(types, item.type);
-                if (index < 0 || tideExistingDrops.Contains(item.whoAmI)) continue;
+                // The natural run kills its final bat high above the world spawn.
+                // Existing ground loot may have been collected and its slot reused.
+                bool rewardArea = System.Math.Abs(item.Center.X - Main.spawnTileX * 16) < 160 && item.Center.Y < 700;
+                if (index < 0 || (natural ? !rewardArea : tideExistingDrops.Contains(item.whoAmI))) continue;
                 if (tideRewardSlots[index] >= 0) { FailWipe("tide reward split across slots"); return; }
                 tideRewardSlots[index] = item.whoAmI;
             }

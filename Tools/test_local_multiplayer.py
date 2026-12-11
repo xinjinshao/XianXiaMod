@@ -245,13 +245,16 @@ def verify_paid_skills(logs):
 
 def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
-    if natural_kills != ([str(i) for i in range(1, 31)] if natural else []):
+    if natural_kills != ([str(i) for i in range(1, 55)] if natural else []):
         raise RuntimeError("Unexpected natural Spirit Tide kill evidence")
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
+    if natural:
+        stages.insert(8, (3, 23))
+    reward_step = len(stages) - 1
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback tide {role} step=(\d+) wave=(\d+) kills=(\d+) paused=(True|False) pearls=(\d+) seeds=(\d+) pills=(\d+) stoneReward=(\d+)", logs[role])
-        expected = [(str(i), str(wave), str(kills), str(i == 2), str(int(i == 8)), str(5 if i == 8 else 0), str(2 if i == 8 else 0), str(20 if i == 8 else 0))
+        expected = [(str(i), str(wave), str(kills), str(i == 2), str(int(i == reward_step)), str(5 if i == reward_step else 0), str(2 if i == reward_step else 0), str(20 if i == reward_step else 0))
                     for i, (wave, kills) in enumerate(stages)]
         if rows != expected:
             raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
@@ -744,13 +747,13 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if tide:
             roles = ("server", "Reader0", "Reader1")
-            for step in range(9):
+            for step in range(10 if tide_natural else 9):
                 for name in roles:
                     (root / name / f"tide-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback tide {name} step={step} ")
             for name in roles:
-                (root / name / "tide-9.enabled").touch()
+                (root / name / f"tide-{10 if tide_natural else 9}.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback tide pickup {name} ")
             verify_tide({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
