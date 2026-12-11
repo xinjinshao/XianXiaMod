@@ -183,15 +183,21 @@ def verify_cast_trace(logs):
 
 def verify_ammo(logs):
     baseline = None
+    owners = set()
     for role in ("server", "Reader0", "Reader1"):
         if role != "server":
-            inputs = re.findall(rf"Loopback input {role} step=(\d+) available=(True|False)", logs[role])
-            if inputs != [("0", "True"), ("1", "True"), ("2", "False")]:
+            inputs = re.findall(rf"Loopback input {role} step=(\d+) available=(True|False) owner=([01])", logs[role])
+            owner = inputs[0][2] if inputs else None
+            if owner is None or owner in owners or inputs != [
+                    (str(step), str(step < 2 + int(owner)), owner) for step in range(4)]:
                 raise RuntimeError(f"Unexpected ammo inputs on {role}: {inputs}")
+            owners.add(owner)
         rows = re.findall(rf"Loopback ammo result {role} step=(\d+) ids=(-?\d+),(-?\d+) wood=(\d+,\d+)", logs[role])
-        if (len(rows) != 3 or [r[0] for r in rows] != list("012") or
-                [r[3] for r in rows] != ["1,1", "0,0", "0,0"] or rows[2][1:3] != ("-1", "-1") or
-                any(int(n) < 0 for row in rows[:2] for n in row[1:3]) or baseline is not None and baseline != rows):
+        if (len(rows) != 4 or [r[0] for r in rows] != list("0123") or
+                [r[3] for r in rows] != ["1,0", "0,0", "0,0", "0,0"] or
+                any((int(n) < 0 if step < 2 + owner else n != "-1")
+                    for step, row in enumerate(rows) for owner, n in enumerate(row[1:3])) or
+                baseline is not None and baseline != rows):
             raise RuntimeError(f"Invalid arrow results on {role}: {rows}")
         baseline = rows
 
@@ -637,7 +643,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if ammo:
             roles = ("server", "Reader0", "Reader1")
-            for step in range(3):
+            for step in range(4):
                 for name in roles:
                     wait_for(name, f"Loopback ammo ready {name} step={step} ok")
                 for name in roles:

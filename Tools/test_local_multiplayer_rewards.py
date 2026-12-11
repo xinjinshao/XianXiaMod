@@ -11,16 +11,20 @@ class RewardTests(unittest.TestCase):
         logs = {}
         for role in ("server", "Reader0", "Reader1"):
             lines = []
-            for step, ids in enumerate(("0,1", "2,3", "-1,-1")):
+            for step, ids in enumerate(("0,1", "2,3", "-1,4", "-1,-1")):
                 if role != "server":
-                    lines.append(f"Loopback input {role} step={step} available={step < 2}")
-                wood = "1,1" if step == 0 else "0,0"
+                    lines.append(f"Loopback input {role} step={step} available={step < 2 + int(role[-1])} owner={role[-1]}")
+                wood = "1,0" if step == 0 else "0,0"
                 lines.append(f"Loopback ammo result {role} step={step} ids={ids} wood={wood}")
             logs[role] = "\n".join(lines)
         verify_ammo(logs)
+        verify_ammo({"server": logs["server"],
+                     "Reader0": logs["Reader1"].replace("Reader1", "Reader0"),
+                     "Reader1": logs["Reader0"].replace("Reader0", "Reader1")})
         first = logs["Reader1"].splitlines()[0]
         for old, new in (("ids=0,1", "ids=-1,1"), ("ids=2,3", "ids=2,4"),
-                         ("ids=-1,-1", "ids=-1,0"), ("wood=1,1", "wood=1,0"),
+                         ("ids=-1,-1", "ids=-1,0"), ("wood=1,0", "wood=0,1"),
+                         ("ids=-1,4", "ids=4,-1"), ("owner=1", "owner=0"),
                          ("result Reader1 step=1", "missing"), ("available=False", "available=True"),
                          (first, first + "\n" + first)):
             with self.subTest(new=new), self.assertRaises(RuntimeError):
