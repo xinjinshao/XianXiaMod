@@ -1,10 +1,27 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import verify_queue, verify_rewards
+from test_local_multiplayer import BAG_RULES, verify_catalog, verify_queue, verify_rewards
 
 
 class RewardTests(unittest.TestCase):
+    def test_catalog_requires_each_bag_and_exclusive_reward(self):
+        for edge in (0, 1):
+            rows = []
+            for bag, (expert, materials) in BAG_RULES.items():
+                bounds = {"LowGradeSpiritStone": (8, 16), expert: (1, 1), **materials}
+                contents = ",".join(f"{item}={limits[edge]}" for item, limits in bounds.items())
+                rows.append(f"Loopback catalog roll Reader0 {bag} {contents}")
+            log = "\n".join(rows)
+            verify_catalog(log, "Reader0")
+            for bad in (log + "\n" + rows[0], log.replace(rows[0], ""),
+                        log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=2"),
+                        log.replace("AbyssSpiritLens=1", "AbyssSpiritLens=1,JiaoStormStride=1"),
+                        log.replace("SilentTabletDecoration=1", "SilentTabletDecoration=0"),
+                        log.replace("Reader0", "Reader1", 1)):
+                with self.assertRaises(RuntimeError):
+                    verify_catalog(bad, "Reader0")
+
     def test_partial_reload_conservation(self):
         def report(stage, pending, carried):
             return f"Loopback queue {stage} pending={pending} carried={carried}\n"

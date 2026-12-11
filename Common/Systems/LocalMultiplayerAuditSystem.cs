@@ -15,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog }
     private Phase phase;
     private int wormTicks, matching, departureTicks;
     private bool matched;
@@ -102,6 +102,13 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             || !File.Exists(Path.Combine(root, "loopback.enabled"))
             || Directory.GetParent(root)?.Name.StartsWith("dual-", StringComparison.Ordinal) != true) return;
         role = Path.GetFileName(root);
+        if (File.Exists(Path.Combine(root, "catalog.enabled")))
+        {
+            phase = Phase.Catalog;
+            catalogIndex = catalogTicks = 0;
+            catalogSnapshot = null;
+            return;
+        }
         if (role == "Reader2") phase = Phase.Replacement;
         if (role == "Reader1" && File.Exists(Path.Combine(root, "return.enabled"))) phase = Phase.Return;
         if (role == "Reader1" && File.Exists(Path.Combine(root, "reload.enabled")))
@@ -127,6 +134,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = Math.Max(2, Main.LocalPlayer.immuneTime);
+        }
+        if (phase == Phase.Catalog)
+        {
+            if (!server) CheckCatalog();
+            return;
         }
         if (phase == Phase.Reload)
         {

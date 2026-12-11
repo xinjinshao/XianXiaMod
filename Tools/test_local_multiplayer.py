@@ -12,6 +12,46 @@ import tempfile
 import time
 
 
+# Independent bounds include repeated rolls of the same material and optional extra shards.
+BAG_RULES = {
+    "AbyssalStarWombBag": ("AbyssSpiritLens", {"StarEclipseCrystal": (24, 44)}),
+    "BlackFurnaceIronGolemBag": ("FurnaceHeatGuard", {"FurnaceSlagIron": (16, 28), "ArtifactBlankShard": (8, 19)}),
+    "BrokenHeavenInspectorBag": ("InspectorQuiverSeal", {"ImperialDecreeItem": (1, 1), "HeavenDaoFragment": (24, 44)}),
+    "FormlessSwordSoulBag": ("FormlessSwordEmblem", {"SectTrialToken": (16, 28), "ArtifactBlankShard": (8, 19)}),
+    "GardenWardenBag": ("GardenLifeCharm", {"GreenwoodRoot": (24, 44)}),
+    "GreenwoodMedicineKingEchoBag": ("MedicineKingLifeSeal", {"MedicineKingWoodHeart": (1, 1),
+                                        "GreenwoodRoot": (16, 28), "SpringReturnPill": (8, 16)}),
+    "HeavenTabletGuardianBag": ("HeavenTabletBulwark", {"HeavenTabletSeal": (1, 1), "HeavenDaoFragment": (24, 44)}),
+    "MoonboneImmortalBag": ("MoonboneSpiritBond", {"StarCalamityCore": (1, 1), "Moonbone": (16, 28),
+                                                   "DaoSeveringDust": (8, 16)}),
+    "OldHeavenDaoCoreBag": ("OldHeavenResonator", {"RouteMaterial": (1, 1), "DaoSeveringDust": (24, 44),
+                                                   "SilentTabletDecoration": (1, 1)}),
+    "SpiritVeinWyrmBag": ("VeinCoilCharm", {"LowGradeSpiritStone": (12, 18), "SpiritGel": (20, 35),
+                                           "LowGradeSpiritCore": (1, 1), "SpiritVeinScale": (12, 18)}),
+    "ThunderMarshJiaoBag": ("JiaoStormStride", {"TribulationCloudDew": (16, 28), "ThunderPatternFeather": (8, 16)}),
+    "TribulationCloudAvatarBag": ("TribulationConductor", {"FoundationSeal": (1, 1), "TribulationCloudDew": (24, 44)}),
+}
+
+
+def verify_catalog(log, role):
+    seen = set()
+    prefix = re.escape(f"Loopback catalog roll {role} ")
+    for bag, contents in re.findall(prefix + r"(\w+) ([\w=,]+)", log):
+        if bag not in BAG_RULES or bag in seen:
+            raise RuntimeError(f"{role}: unexpected or repeated {bag}")
+        seen.add(bag)
+        expert, materials = BAG_RULES[bag]
+        expected = {"LowGradeSpiritStone": (8, 16), expert: (1, 1), **materials}
+        items = dict(entry.split("=") for entry in contents.split(","))
+        for item, (low, high) in expected.items():
+            if not low <= int(items.get(item, 0)) <= high:
+                raise RuntimeError(f"{role} {bag}: expected {low}..{high} {item}, got {contents}")
+        if any(other in items for other, _ in BAG_RULES.values() if other != expert):
+            raise RuntimeError(f"{role} {bag}: foreign expert reward")
+    if seen != BAG_RULES.keys():
+        raise RuntimeError(f"{role}: missing bags {BAG_RULES.keys() - seen}")
+
+
 def verify_queue(log):
     from collections import Counter
 
@@ -75,6 +115,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    catalog = "--catalog" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -86,6 +127,8 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
+        if catalog:
+            (save / "catalog.enabled").touch()
         args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
                 "-modpath", mods, "-port", port, "-pass", password, *extra]
         with (root / ((log_name or role) + ".log")).open("wb") as log:
@@ -154,7 +197,21 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            wait_for("server", "Loopback seeded " + name)
+            if not catalog:
+                wait_for("server", "Loopback seeded " + name)
+        if catalog:
+            peers = ("Reader0", "Reader1")
+            for name in peers:
+                wait_for(name, f"Loopback catalog ready {name}")
+            for name in peers:
+                (root / name / "catalog-open.enabled").touch()
+                wait_for(name, f"Loopback catalog done {name} count=12")
+            for name in peers:
+                (root / name / "catalog-finish.enabled").touch()
+                wait_for(name, f"Loopback catalog isolated {name}")
+                verify_catalog((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
+            print("Verified both clients opening all twelve bags", flush=True)
+            return
         for role in ("server", "Reader0", "Reader1"):
             wait_for(role, f"Loopback verified {role} Reader0=4/8 Reader1=5/24")
         wait_for("Reader1", "Loopback saved Reader1")
@@ -242,4 +299,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:]))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg != "--catalog"))

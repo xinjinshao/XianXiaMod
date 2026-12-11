@@ -112,6 +112,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
+    private static void ClickBag(Item[] inventory, int slot)
+    {
+        var input = (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit);
+        try
+        {
+            Main.mouseRight = Main.mouseRightRelease = true;
+            Main.stackSplit = 0;
+            ItemSlot.RightClick(inventory, ItemSlot.Context.InventoryItem, slot);
+        }
+        finally
+        {
+            (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit) = input;
+        }
+    }
+
     private void CheckBags()
     {
         var inventory = Main.LocalPlayer.inventory;
@@ -127,22 +142,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             // Exercise overflow on one peer without changing the other peer's inventory.
             bool full = jiao && role == "Reader1";
             Item[] original = full ? (Item[])inventory.Clone() : null;
-            var input = (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit);
             try
             {
                 if (full)
                     for (int i = 0; i < 50; i++)
                         if (i != slot) inventory[i] = new Item(ItemID.DirtBlock, 9999);
-                Main.mouseRight = Main.mouseRightRelease = true;
-                Main.stackSplit = 0;
-                ItemSlot.RightClick(inventory, ItemSlot.Context.InventoryItem, slot);
+                ClickBag(inventory, slot);
             }
             finally
             {
                 if (full)
                     for (int i = 0; i < 50; i++)
                         if (i != slot) inventory[i] = original[i];
-                (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit) = input;
             }
             if (full)
             {
