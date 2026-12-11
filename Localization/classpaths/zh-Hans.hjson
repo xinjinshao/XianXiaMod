@@ -18,6 +18,7 @@
         BossMaterialCarriedBag: "打开背包里的{1}可获得{0}。"
         InventoryMissing: "背包还缺：{0}。"
         InventoryComplete: "背包材料已齐，仍需满足制作站和配方条件。"
+        StationDrop: "制作站材料{0}可从以下敌怪获取：{1}"
         StationRecipe: "制作{0}需要在{2}使用{1}。"
         PlaceStation: "你携带了{0}，放置后站在附近即可使用该制作站。"
         Header: "四艺兵录 · {0} · {1}：{2}"

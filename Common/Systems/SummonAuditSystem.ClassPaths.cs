@@ -424,6 +424,28 @@ public partial class SummonAuditSystem
                     && fullChain.Except(nearAltar).First().Contains(furnaceName)
                     && fullChain.Except(nearAltar).Last().Contains(altarName),
                     $"native Four Paths lists the furnace before the altar and stops at nearby stations: {language}");
+                string StationDrop(string material)
+                {
+                    int type = ModLoader.GetMod("XianXia").Find<ModItem>(material).Type;
+                    var source = materialSources.ForItem(type).OrderByDescending(MaterialDropSources.IsUnlocked)
+                        .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).First();
+                    return Language.GetTextValue(prefix + "StationDrop", Lang.GetItemNameValue(type), materialSources.Description(source));
+                }
+                string fragment = StationDrop("HeavenDaoFragment"), dust = StationDrop("DaoSeveringDust");
+                check(fullChain.Single(line => line.Contains(fragment)).Contains(furnaceName)
+                    && fullChain.Single(line => line.Contains(dust)).Contains(altarName)
+                    && !fullChain.Any(line => line.Contains(StationDrop("Moonbone")))
+                    && !nearFurnace.Any(line => line.Contains(fragment)) && nearFurnace.Any(line => line.Contains(dust))
+                    && !nearAltar.Any(line => line.Contains(dust)), "Four Paths shows sources only for missing station steps and avoids shared equipment materials");
+                int fragmentType = ModLoader.GetMod("XianXia").Find<ModItem>("HeavenDaoFragment").Type;
+                crafter.inventory[57] = new Item(fragmentType, 11);
+                check(ClassPathManual.Guidance(crafter, 5, 1).Count(line => line.Contains(fragment)) == 1,
+                    "a one-unit station shortfall keeps its source");
+                crafter.inventory[57].stack++;
+                var supplied = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                check(!supplied.Any(line => line.Contains(fragment)) && supplied.Any(line => line.Contains(dust))
+                    && crafter.inventory[57].stack == 12, "stocking one station ingredient hides only its own source");
+                crafter.inventory[57] = new Item();
                 crafter.inventory[0] = furnace;
                 string furnacePlacement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", furnaceName);
                 string[] carriedFurnace = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
