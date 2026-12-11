@@ -115,6 +115,11 @@ public class GreenwoodGardenSystem : ModSystem
             foreach (Rectangle source in regions)
                 if (TryBuildIn(ShallowFallbackBounds(source), requireExterior: true))
                     break;
+        if (Gardens.Count == 0)
+            foreach (Rectangle source in regions)
+                if (TryBuildIn(ShallowFallbackBounds(source, wider: true), requireExterior: true,
+                    alreadySearched: ShallowFallbackBounds(source), requireLevel: true))
+                    break;
         foreach (Rectangle garden in Gardens)
             TryPlaceSupplyChest(garden);
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
@@ -136,22 +141,23 @@ public class GreenwoodGardenSystem : ModSystem
         return index;
     }
 
-    internal static Rectangle ShallowFallbackBounds(Rectangle source)
+    internal static Rectangle ShallowFallbackBounds(Rectangle source, bool wider = false)
     {
         int localTop = source.Top - 20;
-        int top = System.Math.Max(MinimumSearchY, localTop - ShallowSearchHeight);
+        int top = System.Math.Max(MinimumSearchY, localTop - (wider ? 200 : ShallowSearchHeight));
         if (top >= localTop)
             return Rectangle.Empty;
-        return new Rectangle(source.X - 200, top, source.Width + 400, localTop - top + Height - 1);
+        int side = wider ? 440 : 200;
+        return new Rectangle(source.X - side, top, source.Width + 2 * side, localTop - top + Height - 1);
     }
 
-    private bool TryBuildIn(Rectangle search, bool requireExterior, Rectangle? alreadySearched = null)
+    private bool TryBuildIn(Rectangle search, bool requireExterior, Rectangle? alreadySearched = null, bool requireLevel = false)
     {
         var bounds = new Rectangle(CoastBuffer, MinimumSearchY, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
         Rectangle region = Rectangle.Intersect(search, bounds);
         // Prefer a dry, supported entrance, including floor heights skipped by the original grid.
         // Keep the old dry-only and enclosed fallbacks on their original rows.
-        for (int pass = requireExterior ? 0 : 3; pass <= 3; pass++)
+        for (int pass = requireExterior ? 0 : 3; pass <= (requireLevel ? 2 : 3); pass++)
         for (int y = region.Top + pass % 3; y <= region.Bottom - Height; y += 3)
         for (int x = region.Left; x <= region.Right - Width; x += 3)
         {

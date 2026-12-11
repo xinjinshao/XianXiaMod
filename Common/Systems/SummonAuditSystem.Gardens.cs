@@ -64,6 +64,11 @@ public partial class SummonAuditSystem
         check(GreenwoodGardenSystem.ShallowFallbackBounds(new Rectangle(800, 80, 68, 32)) == Rectangle.Empty
             && GreenwoodGardenSystem.ShallowFallbackBounds(new Rectangle(800, 110, 68, 32)).Top == 60,
             "native garden fallback is bounded by the sky border");
+        var wider = GreenwoodGardenSystem.ShallowFallbackBounds(source, wider: true);
+        check(wider.Contains(shallow) && wider.Left == source.Left - 440 && wider.Top == 180
+            && wider.Bottom == shallow.Bottom
+            && GreenwoodGardenSystem.ShallowFallbackBounds(new Rectangle(800, 110, 68, 32), wider: true).Top == 60,
+            "native wider garden fallback searches new shallow origins without moving below the original band");
         var area = new Rectangle(Main.maxTilesX / 2 + 280,30,GreenwoodGardenSystem.Width,GreenwoodGardenSystem.Height);
         var saved = new List<(int X,int Y,bool Has,ushort Type,short FX,short FY,SlopeType Slope,bool Half)>(); bool dry = true;
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
