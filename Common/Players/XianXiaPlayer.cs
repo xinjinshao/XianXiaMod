@@ -79,10 +79,7 @@ public class XianXiaPlayer : ModPlayer
     {
         tribulationEpoch = new TribulationEpochState();
         IsResourceAuthority = true;
-        tribulationSession = 0;
-        artifactOwnerSession = 0;
-        lastArrayRecoveryTick = null;
-        lastStarAbyssPactTick = null;
+        ResetTransientActions();
         maxSpiritualEnergy = BaseMaxSpiritualEnergy;
         spiritualEnergy = 0;
         spiritPressure = 0;
@@ -94,19 +91,12 @@ public class XianXiaPlayer : ModPlayer
         cultivationStage = CultivationStage.None;
         discoveredSpiritualEnergy = false;
         arrayDeploymentCooldown = 0;
-        activeSkillCooldown = wardGuardTimer = 0;
-        skillRequestCooldown = 0;
+        activeSkillCooldown = 0;
         tribulationKind = TribulationKind.None;
         tribulationAttempts = 0;
-        regenTimer = 0;
         NetworkInitialized = false;
         NetworkWasActive = false;
         ResourceRevision = 0;
-        ApplyingProgressionItem = false;
-        ProgressionItemCooldown = 0;
-        BossSummonCooldown = WeaponShotCooldown = 0;
-        ApplyingWeaponShot = false;
-        ApplyingArtifactAmmo = false;
         tribulationWeakness = 0;
         networkSyncTimer = 0;
         lastSentSnapshot = default;
@@ -741,11 +731,10 @@ public class XianXiaPlayer : ModPlayer
 
     public override void LoadData(TagCompound tag)
     {
-        tribulationEpoch.Reset();
-        tribulationSession = 0;
-        artifactOwnerSession = 0;
-        activeSkillCooldown = Math.Clamp(tag.GetInt("activeSkillCooldown"), 0, 1200);
-        wardGuardTimer = 0; // Temporary protection does not resume after loading.
+        // A save restores persistent timers, never in-flight requests or temporary protection.
+        // Keep the current connection's import guard and resource revision intact.
+        ResetTransientActions();
+        activeSkillCooldown = Math.Clamp(tag.GetInt("activeSkillCooldown"), 0, ArtifactSkillRules.MaximumCooldown);
         tribulationWeakness = Math.Clamp(tag.GetInt("tribulationWeakness"), 0, 10800);
         int savedStage = tag.GetInt("cultivationStage");
         cultivationStage = savedStage >= 0 && savedStage <= 8 ? (CultivationStage)savedStage : CultivationStage.None;
@@ -861,19 +850,25 @@ public class XianXiaPlayer : ModPlayer
 
     public void ResetNetworkSession()
     {
+        ResetTransientActions();
+        NetworkInitialized = NetworkWasActive = false;
+        networkSyncTimer = 0;
+        lastSentSnapshot = default;
+    }
+
+    private void ResetTransientActions()
+    {
         tribulationEpoch.Reset();
         tribulationSession = 0;
         artifactOwnerSession = 0;
-        NetworkInitialized = NetworkWasActive = false;
-        // These clocks belong to the departing occupant, not the imported save.
         lastArrayRecoveryTick = lastStarAbyssPactTick = null;
         regenTimer = skillRequestCooldown = wardGuardTimer = 0;
         ApplyingProgressionItem = false;
-        ProgressionItemCooldown = networkSyncTimer = 0;
+        ProgressionItemCooldown = 0;
         BossSummonCooldown = WeaponShotCooldown = 0;
         ApplyingWeaponShot = false;
         ApplyingArtifactAmmo = false;
-        lastSentSnapshot = default;
+        SummonFailureSink = null;
     }
 
     public void AdvanceResourceRevision() => ResourceRevision++;

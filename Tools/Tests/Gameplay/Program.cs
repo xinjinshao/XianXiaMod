@@ -259,8 +259,40 @@ object skillSave=Tag();type.GetMethod("SaveData").Invoke(player,new[]{skillSave}
 type.GetField("activeSkillCooldown").SetValue(player,0);
 Load(skillSave);
 Check(IntField("activeSkillCooldown")==900 && IntField("wardGuardTimer")==0,"Actual saves retain shared skill cooldown without resuming temporary protection.");
+// Reload into a reused player object without releasing the live network import guard.
+bool initializedBeforeLoad = (bool)type.GetProperty("NetworkInitialized").GetValue(player);
+uint revisionBeforeLoad = (uint)type.GetProperty("ResourceRevision").GetValue(player);
+string[] requestTimers = { "ProgressionItemCooldown", "BossSummonCooldown", "WeaponShotCooldown" };
+string[] applyingFlags = { "ApplyingProgressionItem", "ApplyingWeaponShot", "ApplyingArtifactAmmo" };
+foreach (string key in requestTimers) type.GetProperty(key).SetValue(player, 7);
+foreach (string key in applyingFlags) type.GetProperty(key).SetValue(player, true);
+type.GetField("skillRequestCooldown").SetValue(player, 10);
+type.GetField("wardGuardTimer").SetValue(player, 60);
+var reloadRegen = type.GetField("regenTimer", BindingFlags.NonPublic | BindingFlags.Instance);
+var reloadSink = type.GetProperty("SummonFailureSink", BindingFlags.NonPublic | BindingFlags.Instance);
+Action<object> staleCallback = _ => throw new Exception("Stale summon callback invoked");
+reloadRegen.SetValue(player, 17);
+reloadSink.SetValue(player, staleCallback);
+pactClock.SetValue(player, 400u);
+sessionRecovery.Invoke(player, new object[] { 400UL });
+Load(skillSave);
+Check(IntField("skillRequestCooldown") == 0 && IntField("wardGuardTimer") == 0 && IntField("activeSkillCooldown") == 900,
+    "Reload separates persisted skill cooldown from request throttles and temporary protection.");
+foreach (string key in requestTimers) Check((int)type.GetProperty(key).GetValue(player) == 0, "Reload clears " + key);
+foreach (string key in applyingFlags) Check(!(bool)type.GetProperty(key).GetValue(player), "Reload ends " + key);
+Check((int)reloadRegen.GetValue(player) == 0 && reloadSink.GetValue(player) == null,
+    "Reload drops pending regeneration and the previous summon callback.");
+Check(pactClock.GetValue(player) == null && (bool)sessionRecovery.Invoke(player, new object[] { 401UL })
+    && !(bool)sessionRecovery.Invoke(player, new object[] { 402UL }), "Reload starts independent recovery clocks.");
+Check(initializedBeforeLoad && (bool)type.GetProperty("NetworkInitialized").GetValue(player)
+    && (uint)type.GetProperty("ResourceRevision").GetValue(player) == revisionBeforeLoad
+    && !(bool)type.GetMethod("TryInitializeNetwork").Invoke(player, new[] { snapshot }),
+    "Local save loading cannot reopen the live import gate or rewind its resource revision.");
 object skillSnapshot=type.GetMethod("CaptureSnapshot").Invoke(player,null);
 Check(Convert.ToInt32(snapshotType.GetProperty("SkillCooldown").GetValue(skillSnapshot))==900,"Actual canonical snapshot includes shared skill cooldown.");
+Load(Tag(("activeSkillCooldown",-1), ("arrayDeploymentCooldown",480), ("tribulationWeakness",10800)));
+Check(IntField("activeSkillCooldown")==0 && IntField("arrayDeploymentCooldown")==480 && IntField("tribulationWeakness")==10800,
+    "Invalid skill timer does not erase valid deployment cooldown or weakness.");
 Load(Tag(("activeSkillCooldown",999999)));
 Check(IntField("activeSkillCooldown")==1200,"Actual saved cooldown is bounded.");
 Load(Tag());
