@@ -256,6 +256,18 @@ def verify_moonbone_walk(logs):
             raise RuntimeError(f"Incomplete Moonbone walk on {name}: {rows}")
 
 
+def verify_moonbone_chest(logs):
+    evidence = {
+        "server": "server emptied and released",
+        "Reader0": "Reader0 collected 2/12/30",
+        "Reader1": "Reader1 opened empty",
+    }
+    for name, expected in evidence.items():
+        rows = re.findall(r"Loopback Moonbone chest ([^\r\n]+)", logs[name])
+        if rows != [expected]:
+            raise RuntimeError(f"Invalid Moonbone chest evidence on {name}: {rows}")
+
+
 def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
     if natural_kills != ([str(i) for i in range(1, 85)] if natural else []):
@@ -596,7 +608,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    moonbone_walk = "--moonbone-walk" in sys.argv
+    moonbone_chest = "--moonbone-chest" in sys.argv
+    moonbone_walk = moonbone_chest or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -636,6 +649,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if moonbone_walk:
             (save / "moonbone-walk.enabled").touch()
+            if moonbone_chest:
+                (save / "moonbone-chest.enabled").touch()
         elif tide:
             (save / "tide.enabled").touch()
             if tide_natural:
@@ -757,6 +772,9 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server", f"Loopback difficulty server master={master}")
         clients = {}
         for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
+            if moonbone_chest and name == "Reader1":
+                wait_for("Reader0", "Loopback Moonbone chest Reader0 collected")
+                wait_for("server", "Loopback Moonbone chest server emptied and released")
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             clients[name] = joined
@@ -764,6 +782,12 @@ def run(engine, dotnet, package, readers, world):
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not moonbone_walk:
                 wait_for("server", "Loopback seeded " + name)
+        if moonbone_chest:
+            wait_for("Reader1", "Loopback Moonbone chest Reader1 opened empty")
+            verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                                   for name in ("server", "Reader0", "Reader1")})
+            print("Verified natural Moonbone chest transfer and empty reopen", flush=True)
+            return
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):
                 wait_for(name, f"Loopback moonbone walk {name} leg=out ")
@@ -1197,4 +1221,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--moonbone-chest", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

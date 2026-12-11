@@ -2,7 +2,9 @@ using System.IO;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.UI;
 
 namespace XianXia.Common.Systems;
 
@@ -10,6 +12,11 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private void CheckMoonboneWalk(bool server)
     {
+        if (File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        {
+            CheckMoonboneChest(server);
+            return;
+        }
         string marker = Path.Combine(Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName, "moonbone-target.txt");
         if (server)
         {
@@ -68,4 +75,103 @@ public sealed partial class LocalMultiplayerAuditSystem
         // The regular Terraria update moves the player and resolves collisions.
         player.velocity.X = direction * 2.5f;
     }
+
+    private static readonly (int Type, int Stack)[] MoonboneChestSupplies =
+        [(ItemID.RecallPotion, 2), (ItemID.Glowstick, 12), (ItemID.Rope, 30)];
+
+    private void CheckMoonboneChest(bool server)
+    {
+        string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
+        string target = Path.Combine(root, "moonbone-chest.txt");
+        if (server)
+        {
+            var system = ModContent.GetInstance<MoonboneTerraceSystem>();
+            if (!bossReady)
+            {
+                foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
+                {
+                    int x = terrace.Left + MoonboneTerraceSystem.SupplyChestOffset;
+                    int y = terrace.Top + MoonboneTerraceSystem.FloorRow - 2;
+                    int index = Chest.FindChest(x, y);
+                    if (index < 0 || !HasMoonboneChestSupplies(Main.chest[index])) continue;
+                    moonboneChestIndex = index;
+                    File.WriteAllText(target + ".tmp", $"{x},{y}");
+                    File.Move(target + ".tmp", target, true);
+                    bossReady = true;
+                    break;
+                }
+                if (!bossReady) FailWipe("no stocked natural Moonbone chest on a connected terrace");
+            }
+            else if (Main.chest[moonboneChestIndex].item.All(item => item.IsAir)
+                && !Main.player.Any(player => player.active && player.chest == moonboneChestIndex))
+            {
+                Report("Loopback Moonbone chest server emptied and released");
+                role = null;
+            }
+            return;
+        }
+
+        var local = Main.LocalPlayer;
+        if (!local.active || !File.Exists(target)) return;
+        string[] coordinates = File.ReadAllText(target).Split(',');
+        if (coordinates.Length != 2 || !int.TryParse(coordinates[0], out int chestX)
+            || !int.TryParse(coordinates[1], out int chestY)) return;
+        local.immune = true;
+        local.immuneTime = 2;
+        if (local.dead)
+        { FailWipe($"player died before opening Moonbone chest: {role}"); return; }
+        if (local.chest < 0)
+        {
+            local.Center = new Vector2(chestX * 16 - 12, (chestY + 2) * 16 - local.height / 2f);
+            local.velocity = Vector2.Zero;
+            local.fallStart = (int)(local.position.Y / 16);
+            if (++wormTicks % 30 == 0)
+            {
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+                if (Main.tile[chestX, chestY].HasTile)
+                    NetMessage.SendData(MessageID.RequestChestOpen, number: chestX, number2: chestY);
+            }
+            if (wormTicks > 600) FailWipe($"Moonbone chest open timed out for {role}");
+            return;
+        }
+
+        int opened = local.chest;
+        Chest chest = Main.chest[opened];
+        if (chest == null || chest.x != chestX || chest.y != chestY)
+        { FailWipe($"unexpected Moonbone chest for {role}"); return; }
+        if (role == "Reader0")
+        {
+            if (!HasMoonboneChestSupplies(chest) || !Main.mouseItem.IsAir)
+            { FailWipe("first client did not receive the natural Moonbone chest inventory"); return; }
+            for (int slot = 0; slot < MoonboneChestSupplies.Length; slot++)
+            {
+                int destination = System.Array.FindIndex(local.inventory, 0, 50, item => item.IsAir);
+                if (destination < 0) { FailWipe("no free inventory space for Moonbone supplies"); return; }
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ChestItem, slot);
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                ItemSlot.LeftClick(local.inventory, ItemSlot.Context.InventoryItem, destination);
+                Item supply = local.inventory[destination];
+                if (!chest.item[slot].IsAir || !Main.mouseItem.IsAir
+                    || (supply.type, supply.stack) != MoonboneChestSupplies[slot])
+                { FailWipe($"Moonbone chest supply transfer failed at slot {slot}"); return; }
+            }
+            Report("Loopback Moonbone chest Reader0 collected 2/12/30");
+        }
+        else
+        {
+            if (chest.item.Any(item => !item.IsAir))
+            { FailWipe("second client reopened a stocked Moonbone chest"); return; }
+            Report("Loopback Moonbone chest Reader1 opened empty");
+        }
+        local.chest = -1;
+        NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
+        role = null;
+    }
+
+    private int moonboneChestIndex;
+
+    private static bool HasMoonboneChestSupplies(Chest chest) =>
+        chest.item.Take(MoonboneChestSupplies.Length).Select(item => (item.type, item.stack))
+            .SequenceEqual(MoonboneChestSupplies) && chest.item.Skip(MoonboneChestSupplies.Length).All(item => item.IsAir);
 }

@@ -1,7 +1,7 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 from test_local_multiplayer import verify_moonbone_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
-from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
+from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
@@ -43,6 +43,18 @@ class RewardTests(unittest.TestCase):
                     "leg=out distance=202 ticks=110", "leg=out " + change)})
         with self.assertRaises(RuntimeError):
             verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
+
+    def test_moonbone_chest(self):
+        logs = {"server": "Loopback Moonbone chest server emptied and released",
+                "Reader0": "Loopback Moonbone chest Reader0 collected 2/12/30",
+                "Reader1": "Loopback Moonbone chest Reader1 opened empty"}
+        verify_moonbone_chest(logs)
+        for role, line in logs.items():
+            for invalid in ("", line + "\n" + line):
+                with self.subTest(role=role, invalid=invalid), self.assertRaises(RuntimeError):
+                    verify_moonbone_chest({**logs, role: invalid})
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**logs, "Reader0": logs["Reader0"].replace("2/12/30", "2/12/29")})
 
     def test_tide(self):
         logs = {}
