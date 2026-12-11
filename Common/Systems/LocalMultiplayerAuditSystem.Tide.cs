@@ -112,12 +112,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             Main.LocalPlayer.Center = new Vector2(tideSurfaceSite.X * 16 + 8, tideSurfaceSite.Y * 16 - 32);
             Main.LocalPlayer.velocity = Vector2.Zero;
-            Main.LocalPlayer.AddBuff(BuffID.Battle, 120);
+            if (Main.LocalPlayer.HasBuff(BuffID.Battle))
+            { FailWipe("natural tide fixture has a Battle Potion buff"); return; }
         }
         var tide = ModContent.GetInstance<SpiritTideSystem>();
         int rewardStep = natural ? 9 : 8;
         int pickupStep = rewardStep + 1;
-        int timeoutTicks = natural && tideStep == 8 ? 9000 : natural || tideStep == pickupStep ? 4800 : 900;
+        int timeoutTicks = natural && tideStep == 8 ? 14400 : natural || tideStep == pickupStep ? 7200 : 900;
         if (++wormTicks > timeoutTicks)
         {
             string drops = tideStep == pickupStep
@@ -328,6 +329,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback tide natural spawn {role}");
         }
         Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == rewardStep ? stones - tideStoneBaseline : 0)}");
+        if (natural && server && tideStep == rewardStep - 1)
+            Report($"Loopback tide full run ticks={wormTicks} kills={fullTide - 1}");
         if (tideStep == rewardStep - 1)
         {
             tideStoneBaseline = stones;

@@ -247,6 +247,9 @@ def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
     if natural_kills != ([str(i) for i in range(1, 85)] if natural else []):
         raise RuntimeError("Unexpected natural Spirit Tide kill evidence")
+    durations = re.findall(r"Loopback tide full run ticks=(\d+) kills=53", logs["server"])
+    if (natural and (len(durations) != 1 or not 0 < int(durations[0]) <= 14400)) or (not natural and durations):
+        raise RuntimeError(f"Invalid unboosted Spirit Tide run duration: {durations}")
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
     if natural:
@@ -751,7 +754,7 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     (root / name / f"tide-{step}.enabled").touch()
                 for name in roles:
-                    wait_for(name, f"Loopback tide {name} step={step} ", timeout=180 if tide_natural and step == 8 else 100)
+                    wait_for(name, f"Loopback tide {name} step={step} ", timeout=(250 if step == 8 else 135) if tide_natural else 100)
             for name in roles:
                 (root / name / f"tide-{10 if tide_natural else 9}.enabled").touch()
             for name in roles:
