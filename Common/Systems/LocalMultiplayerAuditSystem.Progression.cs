@@ -10,13 +10,28 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int progressionStep, cooldownSeen;
+    private bool awaitingTrial;
+    private static readonly (string Boss, int Kind, int Duration)[] Trials =
+    {
+        ("TribulationCloudAvatar", 1, 1560),
+        ("AbyssalStarWomb", 1, 1800),
+        ("FormlessSwordSoul", 2, 2520),
+        ("HeavenTabletGuardian", 3, 3300),
+        ("BrokenHeavenInspector", 4, 4440),
+        ("OldHeavenDaoCore", 4, 4680)
+    };
     private static readonly (string Item, int Stage, int Stack)[][] Steps =
     {
         new[] { ("QiDrawingTalisman", 1, 1), ("QiCondensingPill", 0, 2) },
         new[] { ("QiCondensingPill", 2, 1), ("QiDrawingTalisman", 1, 1) },
         new[] { ("FoundationPill", 2, 2), ("QiCondensingPill", 2, 1) },
         new[] { ("QiCondensingPill", 2, 2), ("FoundationPill", 2, 2) },
-        new[] { ("FoundationPill", 3, 1), ("FoundationPill", 3, 1) }
+        new[] { ("FoundationPill", 3, 1), ("FoundationPill", 3, 1) },
+        new[] { ("StarEclipseCrystal", 4, 1), ("StarEclipseCrystal", 4, 1) },
+        new[] { ("OldHeavenDaoScroll", 5, 1), ("OldHeavenDaoScroll", 5, 1) },
+        new[] { ("HeavenDaoFragment", 6, 1), ("HeavenDaoFragment", 6, 1) },
+        new[] { ("Moonbone", 7, 1), ("Moonbone", 7, 1) },
+        new[] { ("DaoSeveringDust", 8, 1), ("DaoSeveringDust", 8, 1) }
     };
 
     private void CheckProgression(bool server)
@@ -40,38 +55,52 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
         }
-        if (progressionStep == Steps.Length)
+        var step = Steps[progressionStep];
+        int stage = step[0].Stage;
+        var trialSpec = progressionStep >= 4 ? Trials[progressionStep - 4] : default;
+        if (awaitingTrial)
         {
+            int mask = (1 << (stage + 1)) - 8;
             bool cleared = Main.player.Take(2).All(p =>
-                p.GetModPlayer<XianXiaPlayer>().CaptureSnapshot() is
-                    { Stage: 3, Timer: 0, TrialStage: 0, Kind: 0, ClearedStages: 8 }
-                && p.inventory[0].ModItem?.Name == "FoundationPill" && p.inventory[0].stack == 1);
+            {
+                var snapshot = p.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+                return snapshot.Stage == stage && snapshot.Timer == 0 && snapshot.TrialStage == 0
+                    && snapshot.Kind == 0 && snapshot.Intensity == 0 && snapshot.ClearedStages == mask
+                    && snapshot.Comprehension == stage - 2 && snapshot.Attempts == 0
+                    && p.inventory[0].ModItem?.Name == step[0].Item && p.inventory[0].stack == 1;
+            });
             matching = cleared ? matching + 1 : 0;
             if (matching == 45)
             {
-                Report($"Loopback progression cleared {role} masks=8,8");
-                role = null;
+                Report($"Loopback progression cleared {role} stage={stage} masks={mask},{mask} ticks={wormTicks}");
+                if (++progressionStep == Steps.Length) role = null;
+                credited = awaitingTrial = false;
+                matching = wormTicks = 0;
             }
-            else if (++wormTicks > 2100) FailWipe("minor trials did not clear");
+            else if (++wormTicks > trialSpec.Duration + 480) FailWipe($"trial {stage} did not clear");
             return;
         }
-        if (progressionStep == 4 && !credited)
+        if (progressionStep >= 4 && !credited)
         {
             if (server)
             {
+                // Stage only vanilla prerequisites in the disposable world. Mod flags come from OnKill.
+                if (stage == 4) Main.hardMode = true;
+                if (stage == 5) NPC.downedPlantBoss = true;
+                if (stage == 6) NPC.downedGolemBoss = true;
+                if (stage == 7) NPC.downedMoonlord = true;
                 Player target = Main.player[0];
                 int slot = NPC.NewNPC(target.GetSource_Misc("ProgressionGate"), (int)target.Center.X + 450,
-                    (int)target.Center.Y, Mod.Find<ModNPC>("TribulationCloudAvatar").Type, Target: 0);
+                    (int)target.Center.Y, Mod.Find<ModNPC>(trialSpec.Boss).Type, Target: 0);
                 if (slot >= Main.maxNPCs) { FailWipe("trial boss spawn"); return; }
                 NPC boss = Main.npc[slot];
                 boss.StrikeNPC(new NPC.HitInfo { Damage = boss.life + 100, HitDirection = 1 }, noPlayerInteraction: true);
                 if (boss.active) { FailWipe("trial boss survived"); return; }
             }
-            if (!DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar")) return;
+            if (!DownedBossSystem.DownedBosses.Contains(CultivationRules.GetRequiredBoss((CultivationStage)stage))) return;
             credited = true;
-            Report($"Loopback progression gate {role}");
+            Report($"Loopback progression gate {role} stage={stage}");
         }
-        var step = Steps[progressionStep];
         if (!server && !matched && File.Exists(Path.Combine(Main.SavePath, $"use-{progressionStep}.enabled")))
         {
             Player actor = Main.LocalPlayer;
@@ -107,10 +136,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (server && state.ProgressionItemCooldown > 0) cooldownSeen |= 1 << index;
             var snapshot = state.CaptureSnapshot();
             var spec = step[index];
-            bool trial = spec.Stage == 3
-                ? snapshot is { Timer: > 0 and <= 1560, TrialStage: 3, Kind: 1, Intensity: 2 }
-                : snapshot.Timer == 0;
-            valid &= snapshot.Stage == spec.Stage && trial && snapshot.ClearedStages == 0
+            bool trial = spec.Stage >= 3
+                ? snapshot.Timer > 0 && snapshot.Timer <= trialSpec.Duration && snapshot.TrialStage == spec.Stage
+                    && snapshot.Kind == trialSpec.Kind && snapshot.Intensity == spec.Stage - 1
+                    && snapshot.ClearedStages == (1 << spec.Stage) - 8
+                : snapshot.Timer == 0 && snapshot.ClearedStages == 0;
+            valid &= snapshot.Stage == spec.Stage && trial
                 && player.inventory[0].ModItem?.Name == spec.Item && player.inventory[0].stack == spec.Stack;
         }
         if (server) valid &= cooldownSeen == 3;
@@ -118,7 +149,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (matching == 45)
         {
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
-            progressionStep++;
+            if (progressionStep >= 4) awaitingTrial = true;
+            else progressionStep++;
             matched = false;
             matching = cooldownSeen = wormTicks = 0;
         }

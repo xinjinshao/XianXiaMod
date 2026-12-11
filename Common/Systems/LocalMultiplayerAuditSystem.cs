@@ -106,6 +106,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Progression;
             progressionStep = cooldownSeen = 0;
+            awaitingTrial = false;
             credited = false;
             return;
         }

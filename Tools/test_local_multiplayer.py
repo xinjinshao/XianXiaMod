@@ -82,6 +82,21 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
+def verify_trial_history(log, role):
+    rows = re.findall(re.escape(f"Loopback progression cleared {role} ") +
+                      r"stage=(\d+) masks=(\d+),(\d+) ticks=(\d+)", log)
+    if len(rows) != 6:
+        raise RuntimeError(f"{role}: expected six completed trials")
+    for stage, (row, seconds) in enumerate(zip(rows, (26, 30, 42, 55, 74, 78)), 3):
+        actual, first, second, ticks = map(int, row)
+        mask = (1 << (stage + 1)) - 8
+        if (actual, first, second) != (stage, mask, mask):
+            raise RuntimeError(f"{role}: unexpected trial progression {row}")
+        # Both samples follow a 45-tick stability window. Clients can lag behind server updates.
+        if role == "server" and abs(ticks - seconds * 60) > 45:
+            raise RuntimeError(f"Unexpected trial duration at stage {stage}: {ticks} ticks")
+
+
 def verify_queue(log):
     from collections import Counter
 
@@ -252,18 +267,24 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
                 wait_for(name, f"Loopback progression ready {name}")
-            for step, (stages, stacks) in enumerate((("1,0", "1,2"), ("2,1", "1,1"),
-                                                      ("2,2", "2,1"), ("2,2", "2,2"), ("3,3", "1,1"))):
-                if step == 4:
+            cases = [("1,0", "1,2"), ("2,1", "1,1"), ("2,2", "2,1"), ("2,2", "2,2")]
+            cases.extend((f"{stage},{stage}", "1,1") for stage in range(3, 9))
+            for step, (stages, stacks) in enumerate(cases):
+                stage = step - 1
+                if step >= 4:
                     for name in roles:
-                        wait_for(name, f"Loopback progression gate {name}")
+                        wait_for(name, f"Loopback progression gate {name} stage={stage}")
                 for name in roles[1:]:
                     (root / name / f"use-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback progression {name} step={step} stages={stages} stacks={stacks}")
+                if step >= 4:
+                    mask = (8, 24, 56, 120, 248, 504)[stage - 3]
+                    for name in roles:
+                        wait_for(name, f"Loopback progression cleared {name} stage={stage} masks={mask},{mask} ticks=")
             for name in roles:
-                wait_for(name, f"Loopback progression cleared {name} masks=8,8")
-            print("Verified concurrent breakthroughs, rejected requests and two complete minor trials", flush=True)
+                verify_trial_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
+            print("Verified concurrent breakthroughs, rejected requests and all four trial kinds through Dao Severing", flush=True)
             return
         if bosses:
             roles = ("server", "Reader0", "Reader1")

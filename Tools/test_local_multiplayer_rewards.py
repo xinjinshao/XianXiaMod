@@ -1,10 +1,22 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards
+from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history
 
 
 class RewardTests(unittest.TestCase):
+    def test_trial_progress_and_server_clock(self):
+        log = "\n".join(f"Loopback progression cleared server stage={stage} masks={mask},{mask} ticks={ticks}"
+                        for stage, (mask, ticks) in enumerate(zip((8, 24, 56, 120, 248, 504),
+                                                                  (1560, 1800, 2520, 3300, 4440, 4680)), 3))
+        for ticks in (4395, 4485):
+            verify_trial_history(log.replace("4440", str(ticks)), "server")
+        for bad in (log.replace("4440", "4394"), log.replace("4440", "4486"),
+                    log.replace("504,504", "504,248"), log.replace("stage=6", "stage=7"),
+                    log.split("\n", 1)[1], log + "\n" + log):
+            with self.assertRaises(RuntimeError):
+                verify_trial_history(bad, "server")
+
     def test_master_monument_is_shared(self):
         def reports(role, amounts):
             return "\n".join(f"Loopback monument {role} Boss {attempt} held={held}"
