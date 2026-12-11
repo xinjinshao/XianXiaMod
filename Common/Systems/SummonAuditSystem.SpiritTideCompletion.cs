@@ -533,6 +533,19 @@ public partial class SummonAuditSystem
                 check(valid.GetBool("spiritTideRewardPending") && valid.GetInt("spiritTideRewardX") == pending.GetInt("spiritTideRewardX")
                     && valid.GetInt("spiritTideRewardY") == pending.GetInt("spiritTideRewardY"),
                     "native compressed tide save round trip retains valid reward coordinates");
+                int originalX = pending.GetInt("spiritTideRewardX");
+                int originalY = pending.GetInt("spiritTideRewardY");
+                pending["spiritTideRewardX"] = (long)originalX;
+                pending["spiritTideRewardY"] = (short)originalY;
+                var migrated = ReloadPayout(pending);
+                check(migrated.GetBool("spiritTideRewardPending") && migrated.GetInt("spiritTideRewardX") == originalX
+                    && migrated.GetInt("spiritTideRewardY") == originalY,
+                    "native compressed tide save retains mixed-width reward coordinates");
+                pending["spiritTideRewardX"] = (long)int.MaxValue + 1;
+                var overflow = ReloadPayout(pending);
+                check(overflow.GetBool("spiritTideRewardPending") && overflow.GetInt("spiritTideRewardX") == fallbackX
+                    && overflow.GetInt("spiritTideRewardY") == fallbackY,
+                    "native compressed tide save falls back on integer overflow");
                 pending.Remove("spiritTideRewardX");
                 var missing = ReloadPayout(pending);
                 check(missing.GetBool("spiritTideRewardPending") && missing.GetInt("spiritTideRewardX") == fallbackX
