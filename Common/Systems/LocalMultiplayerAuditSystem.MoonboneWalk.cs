@@ -183,10 +183,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         string log = $"Loopback {structure} chest";
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
-        string miningInventory = Path.Combine(root, "shallow-mining-inventory.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
         bool mine = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-mine.enabled"));
         bool contend = mine && File.Exists(Path.Combine(Main.SavePath, "shallow-mine-contend.enabled"));
+        string miningInventory = Path.Combine(root, contend ? $"shallow-mining-{role}.txt" : "shallow-mining-inventory.txt");
         bool shallowRight = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled"));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
@@ -252,12 +252,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Chest savedChest = Main.chest[moonboneChestIndex];
                 if (contend)
                 {
-                    if (!ShallowMineIsSpent(savedChest.x, savedChest.y)) return;
+                    if (!ShallowMineIsSpent(savedChest.x, savedChest.y)
+                        || !File.Exists(Path.Combine(root, "shallow-mining-Reader0.txt"))
+                        || !File.Exists(Path.Combine(root, "shallow-mining-Reader1.txt"))) return;
                     Report($"{log} server confirmed one mined cell and empty chest");
-                    role = null;
-                    return;
                 }
-                if (mine && (!ShallowMineIsSpent(savedChest.x, savedChest.y) || !File.Exists(miningInventory))) return;
+                else if (mine && (!ShallowMineIsSpent(savedChest.x, savedChest.y) || !File.Exists(miningInventory))) return;
                 if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
                 { FailWipe($"unexpected {structure} audit world path"); return; }
                 WorldFile.SaveWorld(false);
@@ -280,7 +280,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowMining)
         {
             if (contend)
-                CheckShallowMiningContest(local, chestX, chestY, log, root);
+                CheckShallowMiningContest(local, chestX, chestY, log, root, miningInventory);
             else
                 CheckShallowMining(local, chestX, chestY, log, miningInventory);
             return;
@@ -351,7 +351,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"{log} {role} confirmed mined cell after restart");
                 string[] evidence = File.ReadAllText(miningInventory).Split(',');
                 if (evidence.Length != 2 || evidence[0] != role || !int.TryParse(evidence[1], out int expected)
-                    || expected <= 0 || CountShallowStones(local) != expected)
+                    || expected < (contend ? 0 : 1) || CountShallowStones(local) != expected)
                 { FailWipe($"shallow miner did not reload the saved stone inventory: {role}"); return; }
                 Report($"{log} {role} reloaded mining inventory stones={expected}");
             }
@@ -393,7 +393,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static int CountShallowStones(Player player) =>
         player.inventory.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
 
-    private void CheckShallowMiningContest(Player player, int chestX, int chestY, string log, string root)
+    private void CheckShallowMiningContest(Player player, int chestX, int chestY, string log, string root, string miningInventory)
     {
         int x = chestX - 6, y = chestY + 2;
         bool orePresent = HasShallowOre(x, y);
@@ -427,8 +427,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe("adjacent shallow ore changed during the contest"); return; }
         if (++shallowMineSettledTicks < 90) return;
         int received = CountShallowStones(player) - shallowMineStoneBefore;
+        if (received is < 0 or > 1)
+        { FailWipe($"invalid contested mining inventory delta={received}"); return; }
         Report($"{log} {role} contested stones={received}");
-        role = null;
+        SaveShallowMiner(player, CountShallowStones(player), log, miningInventory);
     }
 
     private void CheckShallowMining(Player player, int chestX, int chestY, string log, string miningInventory)
@@ -453,6 +455,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (received != 1 || !ShallowMineIsSpent(chestX, chestY))
         { FailWipe($"unexpected shallow mining result stones={received}"); return; }
         Report($"{log} {role} mined and picked up 1 stone");
+        SaveShallowMiner(player, shallowMineStoneBefore + received, log, miningInventory);
+    }
+
+    private void SaveShallowMiner(Player player, int total, string log, string miningInventory)
+    {
         var file = Main.ActivePlayerFileData;
         string expectedPath = Path.GetFullPath(Path.Combine(Main.SavePath, "Players", role + ".plr"));
         if (file.IsCloudSave || file.Player != player || (role != "Reader0" && role != "Reader1")
@@ -461,7 +468,6 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player.SavePlayer(file);
         if (!File.Exists(expectedPath) || !File.Exists(Path.ChangeExtension(expectedPath, ".tplr")))
         { FailWipe("shallow mining character save files are missing"); return; }
-        int total = shallowMineStoneBefore + received;
         File.WriteAllText(miningInventory + ".tmp", $"{role},{total}");
         File.Move(miningInventory + ".tmp", miningInventory, true);
         Report($"{log} {role} saved mining inventory stones={total}");
