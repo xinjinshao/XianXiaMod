@@ -152,7 +152,8 @@ try {
                 $loaded = if ($phase -eq "write") {
                     Test-Path -LiteralPath (Join-Path $runRoot "save-probe.txt") -PathType Leaf
                 } else {
-                    $log.Contains("XianXia save probe restored $expectedState")
+                    $log.Contains("XianXia save probe restored $expectedState") -and
+                        $log.Contains("XianXia cultivation probe restored ")
                 }
             }
         }
