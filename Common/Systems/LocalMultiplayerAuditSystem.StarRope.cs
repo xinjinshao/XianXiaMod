@@ -23,11 +23,18 @@ public sealed class LoopbackStarRopeInput : ModPlayer
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool starRopeClimbing;
+    private bool starRopeReturning, starRopeReturnAttached;
     private int starRopeExitDirection;
 
     internal void SetStarRopeControls(Player player)
     {
         if (role == null || !starRopeClimbing || Main.worldName != "SummonProbe") return;
+        if (starRopeReturning)
+        {
+            player.controlUp = player.controlJump = player.controlLeft = player.controlRight = false;
+            player.controlDown = true;
+            return;
+        }
         player.controlUp = starRopeExitDirection == 0;
         if (starRopeExitDirection == 0) return;
         player.controlJump = player.pulley || wormTicks <= 1 || player.velocity.Y < 0;
@@ -95,6 +102,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         player.fallStart = (int)(player.position.Y / 16);
+        if (starRopeReturning)
+        {
+            ReturnToStarRopeFloor(player, x, baseY, inward);
+            return;
+        }
         int rise = (int)(baseY - player.Bottom.Y);
         int requiredRise = Math.Max(0, height * 16 - player.height);
         if (starRopeExitDirection == 0 && player.pulley && rise >= requiredRise)
@@ -109,11 +121,29 @@ public sealed partial class LocalMultiplayerAuditSystem
             && Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
         {
             Report($"Loopback Star rope {role} landed ticks={wormTicks}");
+            starRopeReturning = true;
+            wormTicks = 0;
+            return;
+        }
+        if (++wormTicks > 240)
+            FailWipe($"Star Abyss climb or landing stopped rise={rise} attached={player.pulley} center={player.Center}");
+    }
+
+    private void ReturnToStarRopeFloor(Player player, int x, int baseY, int inward)
+    {
+        starRopeReturnAttached |= player.pulley;
+        float target = x * 16 + 8 - inward * 3;
+        if (!player.pulley)
+            player.velocity.X = Math.Clamp((target - player.Center.X) * 0.3f, -2f, 2f);
+        if (Math.Abs(player.Center.X - target) <= 8 && Math.Abs(player.Bottom.Y - baseY) <= 3
+            && Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
+        {
+            Report($"Loopback Star rope {role} returned ticks={wormTicks} attached={starRopeReturnAttached}");
             starRopeClimbing = false;
             role = null;
             return;
         }
         if (++wormTicks > 240)
-            FailWipe($"Star Abyss climb or landing stopped rise={rise} attached={player.pulley} center={player.Center}");
+            FailWipe($"Star Abyss return stopped attached={player.pulley} seen={starRopeReturnAttached} center={player.Center}");
     }
 }

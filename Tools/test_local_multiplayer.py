@@ -259,6 +259,13 @@ def verify_star_rope(logs):
             raise RuntimeError(f"Invalid Star Abyss short drop jump on {name}")
         if len(landings) != 1 or not 1 <= int(landings[0]) <= 240:
             raise RuntimeError(f"Invalid Star Abyss landing on {name}: {landings}")
+        returns = re.findall(rf"Loopback Star rope {name} returned ticks=(\d+) attached=(True|False)", logs[name])
+        if (len(returns) != 1 or not 1 <= int(returns[0][0]) <= 240
+                or (climb and returns[0][1] != "True")):
+            raise RuntimeError(f"Invalid Star Abyss return on {name}: {returns}")
+        phases = re.findall(rf"Loopback Star rope {name} (climbed|jumped|landed|returned) ", logs[name])
+        if phases != ["climbed" if climb else "jumped", "landed", "returned"]:
+            raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
 
 
 def verify_moonbone_walk(logs):
@@ -854,10 +861,10 @@ def run(engine, dotnet, package, readers, world):
             return
         if star_rope:
             for name in clients:
-                wait_for(name, f"Loopback Star rope {name} landed")
+                wait_for(name, f"Loopback Star rope {name} returned")
             verify_star_rope({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                               for name in ("server", "Reader0", "Reader1")})
-            print("Verified native Star Abyss passage access on both clients", flush=True)
+            print("Verified native Star Abyss passage round trip on both clients", flush=True)
             return
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):

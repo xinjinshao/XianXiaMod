@@ -32,12 +32,16 @@ class RewardTests(unittest.TestCase):
 
     def test_star_rope(self):
         logs = {"server": "Loopback Star rope server drop=6",
-                "Reader0": "Loopback Star rope Reader0 climbed rise=55 ticks=21\nLoopback Star rope Reader0 landed ticks=40",
-                "Reader1": "Loopback Star rope Reader1 climbed rise=56 ticks=22\nLoopback Star rope Reader1 landed ticks=41"}
+                "Reader0": "Loopback Star rope Reader0 climbed rise=55 ticks=21\nLoopback Star rope Reader0 landed ticks=40\n"
+                           "Loopback Star rope Reader0 returned ticks=53 attached=True",
+                "Reader1": "Loopback Star rope Reader1 climbed rise=56 ticks=22\nLoopback Star rope Reader1 landed ticks=41\n"
+                           "Loopback Star rope Reader1 returned ticks=54 attached=True"}
         verify_star_rope(logs)
         short = {"server": "Loopback Star rope server drop=2",
-                 "Reader0": "Loopback Star rope Reader0 jumped from short drop\nLoopback Star rope Reader0 landed ticks=35",
-                 "Reader1": "Loopback Star rope Reader1 jumped from short drop\nLoopback Star rope Reader1 landed ticks=36"}
+                 "Reader0": "Loopback Star rope Reader0 jumped from short drop\nLoopback Star rope Reader0 landed ticks=35\n"
+                            "Loopback Star rope Reader0 returned ticks=15 attached=False",
+                 "Reader1": "Loopback Star rope Reader1 jumped from short drop\nLoopback Star rope Reader1 landed ticks=36\n"
+                            "Loopback Star rope Reader1 returned ticks=16 attached=False"}
         verify_star_rope(short)
         with self.assertRaises(RuntimeError):
             verify_star_rope({**short, "Reader1": short["Reader1"].splitlines()[1]})
@@ -45,7 +49,10 @@ class RewardTests(unittest.TestCase):
             verify_star_rope({**short, "server": "Loopback Star rope server drop=0"})
         for invalid in ("", logs["Reader1"].replace("rise=56", "rise=53"),
                         logs["Reader1"].replace("ticks=22", "ticks=1"),
-                        logs["Reader1"].splitlines()[0]):
+                        logs["Reader1"].replace("returned ticks=54", "returned ticks=241"),
+                        logs["Reader1"].replace("attached=True", "attached=False"),
+                        "\n".join(logs["Reader1"].splitlines()[:2]),
+                        "\n".join(reversed(logs["Reader1"].splitlines()))):
             with self.assertRaises(RuntimeError):
                 verify_star_rope({**logs, "Reader1": invalid})
 
