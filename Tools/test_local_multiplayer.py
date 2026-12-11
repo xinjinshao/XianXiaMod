@@ -244,6 +244,8 @@ def verify_paid_skills(logs):
 
 
 def verify_tide(logs, natural=False):
+    if logs["server"].count("Loopback tide natural kill server count=1") != int(natural):
+        raise RuntimeError("Unexpected natural Spirit Tide kill evidence")
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
     for role in ("server", "Reader0", "Reader1"):

@@ -68,6 +68,15 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Wave, int Kills)[] TideSteps =
         { (1,0), (1,5), (1,5), (1,5), (2,0), (3,0), (0,0), (1,0), (0,0) };
 
+    private static bool HasTideMark(NPC npc)
+    {
+        if (npc.ModNPC is not SpiritTideEligibleEnemy) return false;
+        string name = Lang.GetNPCNameValue(npc.type);
+        string enhanced = name;
+        npc.GetGlobalNPC<SpiritTideEnemies>().ModifyTypeName(npc, ref enhanced);
+        return enhanced != name;
+    }
+
     private void CheckTide(bool server)
     {
         if (!server)
@@ -79,7 +88,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!File.Exists(Path.Combine(Main.SavePath, $"tide-{tideStep}.enabled"))) return;
         bool natural = File.Exists(Path.Combine(Main.SavePath, "tide-natural.enabled"));
-        if (natural && !server && tideStep == 0)
+        if (natural && !server && tideStep <= 1)
         {
             if (wormTicks == 0)
             {
@@ -172,6 +181,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.WorldData);
             }
             int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
+            if (natural && tideStep == 1)
+            {
+                NPC target = null;
+                foreach (var npc in Main.ActiveNPCs)
+                {
+                    if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)) continue;
+                    target = npc;
+                    break;
+                }
+                if (target == null) { FailWipe("missing natural tide enemy for kill credit"); return; }
+                int priorKills = SpiritTideSystem.Kills;
+                target.StrikeInstantKill();
+                if (target.active || SpiritTideSystem.Kills != priorKills + 1)
+                { FailWipe("natural tide death did not award one kill"); return; }
+                count--;
+                Report($"Loopback tide natural kill {role} count=1");
+            }
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
@@ -234,11 +260,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             valid = false;
             foreach (var npc in Main.ActiveNPCs)
             {
-                if (npc.ModNPC is not (WanderingSpiritSlime or ShatteredJadeWorm or TalismanBat)) continue;
-                string name = npc.FullName;
-                string enhanced = name;
-                npc.GetGlobalNPC<SpiritTideEnemies>().ModifyTypeName(npc, ref enhanced);
-                if (enhanced != name)
+                if (HasTideMark(npc))
                 {
                     valid = true;
                     break;

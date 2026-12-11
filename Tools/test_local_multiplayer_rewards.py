@@ -41,8 +41,11 @@ class RewardTests(unittest.TestCase):
             logs[role] = "\n".join(lines)
             logs[role] += f"\nLoopback tide natural spawn {role}"
             logs[role] += "\n" + f"Loopback tide pickup {role} collector=1,5,2,20 observer=0,0,0,0 slots=2,4,5,7"
+        logs["server"] += "\nLoopback tide natural kill server count=1"
         verify_tide(logs, natural=True)
-        verify_tide({role: text.replace(f"\nLoopback tide natural spawn {role}", "") for role, text in logs.items()})
+        with self.assertRaises(RuntimeError):
+            verify_tide({**logs, "server": logs["server"].replace("count=1", "count=2")}, natural=True)
+        verify_tide({role: text.replace(f"\nLoopback tide natural spawn {role}", "").replace("\nLoopback tide natural kill server count=1", "") for role, text in logs.items()})
         for old, new in (("paused=True", "paused=False"), ("natural spawn", "missing spawn"), ("kills=5", "kills=6"),
                          ("step=6 wave=0", "step=6 wave=3"), ("step=7", "missing"),
                          ("seeds=5", "seeds=10"), ("pills=2", "pills=0"), ("stoneReward=20", "stoneReward=40"), ("slots=2,4,5,7", "slots=2,4,5,8"), ("slots=2,4,5,7", "slots=2,4,5,5"), ("observer=0,0,0,0", "observer=1,0,0,0"), ("pearls=1", "pearls=2"), ("pearls=0", "pearls=1")):
