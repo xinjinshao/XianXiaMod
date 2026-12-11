@@ -8,6 +8,7 @@ using Terraria.ID;
 using Terraria.IO;
 using Terraria.ModLoader;
 using Terraria.ObjectData;
+using Terraria.Utilities;
 using Terraria.WorldBuilding;
 using XianXia.Content.Tiles;
 
@@ -56,8 +57,12 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
         tasks.Add(new PassLegacy("XianXia Cultivation Objects", PlaceCultivationObjects));
     }
 
+    // Leave the shared random stream untouched before Calamity's later terrain passes.
+    internal static UnifiedRandom TerrainRandom(bool isolate, int seed) => isolate ? new(seed) : WorldGen.genRand;
+
     private void GenerateCultivationBiomes(GenerationProgress progress, GameConfiguration configuration)
     {
+        var random = TerrainRandom(ModCompatibilitySystem.CalamityLoaded, Main.ActiveWorldFileData.Seed ^ 0x3A9F20);
         void Report(string biome, int completed)
         {
             progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationDomains",
@@ -66,19 +71,19 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
         }
 
         Report("GreenwoodHerbGardenBiome", 0);
-        greenwood = GenerateGroundPatches(ModContent.TileType<GreenwoodSoilTile>(), ModContent.TileType<SpiritHerbTile>(), 3, (int)Main.worldSurface - 80, (int)Main.worldSurface + 40, 34, 16);
+        greenwood = GenerateGroundPatches(random, ModContent.TileType<GreenwoodSoilTile>(), ModContent.TileType<SpiritHerbTile>(), 3, (int)Main.worldSurface - 80, (int)Main.worldSurface + 40, 34, 16);
         Report("SunkenFurnaceVeinBiome", 1);
-        furnace = GenerateGroundPatches(ModContent.TileType<FurnaceSlagTile>(), ModContent.TileType<FurnaceSlagTile>(), 3, (int)Main.rockLayer, Main.maxTilesY - 260, 42, 22, ModContent.WallType<BlackFurnaceWall>());
+        furnace = GenerateGroundPatches(random, ModContent.TileType<FurnaceSlagTile>(), ModContent.TileType<FurnaceSlagTile>(), 3, (int)Main.rockLayer, Main.maxTilesY - 260, 42, 22, ModContent.WallType<BlackFurnaceWall>());
         Report("ThunderMarshCloudsBiome", 2);
-        thunder = GenerateCloudFields(ModContent.TileType<ThunderCloudTile>(), 4, 160, (int)Main.worldSurface - 160, 46, 12);
+        thunder = GenerateCloudFields(random, ModContent.TileType<ThunderCloudTile>(), 4, 160, (int)Main.worldSurface - 160, 46, 12);
         Report("StarAbyssRiftBiome", 3);
-        star = GenerateGroundPatches(ModContent.TileType<StarAbyssCrystalTile>(), ModContent.TileType<StarAbyssCrystalTile>(), 3, Main.maxTilesY - 420, Main.maxTilesY - 180, 38, 24);
+        star = GenerateGroundPatches(random, ModContent.TileType<StarAbyssCrystalTile>(), ModContent.TileType<StarAbyssCrystalTile>(), 3, Main.maxTilesY - 420, Main.maxTilesY - 180, 38, 24);
         Report("TenThousandSectsRuinsBiome", 4);
-        sect = GenerateGroundPatches(ModContent.TileType<SectRuinBrickTile>(), ModContent.TileType<SectRuinBrickTile>(), 2, (int)Main.rockLayer - 80, Main.maxTilesY - 360, 50, 18);
+        sect = GenerateGroundPatches(random, ModContent.TileType<SectRuinBrickTile>(), ModContent.TileType<SectRuinBrickTile>(), 2, (int)Main.rockLayer - 80, Main.maxTilesY - 360, 50, 18);
         Report("FallenHeavenPalaceBiome", 5);
-        heaven = GenerateGroundPatches(ModContent.TileType<FallenHeavenJadeTile>(), ModContent.TileType<FallenHeavenJadeTile>(), 2, Main.maxTilesY - 520, Main.maxTilesY - 260, 44, 24);
+        heaven = GenerateGroundPatches(random, ModContent.TileType<FallenHeavenJadeTile>(), ModContent.TileType<FallenHeavenJadeTile>(), 2, Main.maxTilesY - 520, Main.maxTilesY - 260, 44, 24);
         Report("MoonboneAbyssBiome", 6);
-        moonbone = GenerateGroundPatches(ModContent.TileType<MoonboneTile>(), ModContent.TileType<MoonboneTile>(), 2, Main.maxTilesY - 360, Main.maxTilesY - 140, 54, 28);
+        moonbone = GenerateGroundPatches(random, ModContent.TileType<MoonboneTile>(), ModContent.TileType<MoonboneTile>(), 2, Main.maxTilesY - 360, Main.maxTilesY - 140, 54, 28);
         progress.Set(1d);
     }
 
@@ -257,41 +262,42 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
         }
     }
 
-    private static List<Rectangle> GenerateGroundPatches(int primaryTile, int accentTile, int patches, int minY, int maxY, int radiusX, int radiusY, int wallType = -1)
+    private static List<Rectangle> GenerateGroundPatches(UnifiedRandom random, int primaryTile, int accentTile, int patches, int minY, int maxY, int radiusX, int radiusY, int wallType = -1)
     {
         var regions = new List<Rectangle>();
         for (int i = 0; i < patches; i++)
         {
-            int x = WorldGen.genRand.Next(160, Main.maxTilesX - 160);
-            int y = NextWorldY(minY, maxY);
-            int rx = radiusX + WorldGen.genRand.Next(-8, 9);
-            int ry = radiusY + WorldGen.genRand.Next(-4, 5);
-            if (PaintEllipse(x, y, rx, ry, primaryTile, accentTile, wallType) > 0)
+            int x = random.Next(160, Main.maxTilesX - 160);
+            int y = NextWorldY(random, minY, maxY);
+            int rx = radiusX + random.Next(-8, 9);
+            int ry = radiusY + random.Next(-4, 5);
+            if (PaintProtectedEllipse(x, y, rx, ry, primaryTile, accentTile, wallType, GenVars.structures, random) > 0)
                 regions.Add(new Rectangle(x - rx, y - ry, rx * 2 + 1, ry * 2 + 1));
         }
         return regions;
     }
 
-    private static List<Rectangle> GenerateCloudFields(int cloudTile, int patches, int minY, int maxY, int radiusX, int radiusY)
+    private static List<Rectangle> GenerateCloudFields(UnifiedRandom random, int cloudTile, int patches, int minY, int maxY, int radiusX, int radiusY)
     {
         var regions = new List<Rectangle>();
         for (int i = 0; i < patches; i++)
         {
-            int x = WorldGen.genRand.Next(180, Main.maxTilesX - 180);
-            int y = NextWorldY(minY, maxY);
-            if (PaintCloudEllipse(x,y,radiusX,radiusY,cloudTile,GenVars.structures) > 0)
+            int x = random.Next(180, Main.maxTilesX - 180);
+            int y = NextWorldY(random, minY, maxY);
+            if (PaintCloudEllipse(x,y,radiusX,radiusY,cloudTile,GenVars.structures,random) > 0)
                 regions.Add(new Rectangle(x - radiusX, y - radiusY, radiusX * 2 + 1, radiusY * 2 + 1));
         }
         return regions;
     }
 
-    internal static int PaintCloudEllipse(int x, int y, int radiusX, int radiusY, int cloudTile, StructureMap structures)
+    internal static int PaintCloudEllipse(int x, int y, int radiusX, int radiusY, int cloudTile, StructureMap structures, UnifiedRandom random = null)
     {
+        random ??= WorldGen.genRand;
         int painted = 0;
         for (int tx = x - radiusX; tx <= x + radiusX; tx++) for (int ty = y - radiusY; ty <= y + radiusY; ty++) {
             if (!WorldGen.InWorld(tx,ty,10)) continue;
             float nx = (tx - x) / (float)radiusX, ny = (ty - y) / (float)radiusY;
-            if (nx * nx + ny * ny > 1f || !WorldGen.genRand.NextBool(2)) continue;
+            if (nx * nx + ny * ny > 1f || !random.NextBool(2)) continue;
             Tile tile = Main.tile[tx,ty];
             if (tile.HasTile || tile.LiquidAmount > 0 || !WorldGenerationProtection.CanChange(tx,ty,structures)) continue;
             tile.HasTile = true; tile.TileType = (ushort)cloudTile; painted++;
@@ -300,11 +306,9 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
         return painted;
     }
 
-    private static int PaintEllipse(int x, int y, int radiusX, int radiusY, int primaryTile, int accentTile, int wallType) =>
-        PaintProtectedEllipse(x,y,radiusX,radiusY,primaryTile,accentTile,wallType,GenVars.structures);
-
-    internal static int PaintProtectedEllipse(int x, int y, int radiusX, int radiusY, int primaryTile, int accentTile, int wallType, StructureMap structures)
+    internal static int PaintProtectedEllipse(int x, int y, int radiusX, int radiusY, int primaryTile, int accentTile, int wallType, StructureMap structures, UnifiedRandom random = null)
     {
+        random ??= WorldGen.genRand;
         int painted = 0;
         for (int tx = x - radiusX; tx <= x + radiusX; tx++)
         {
@@ -328,7 +332,7 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
                     continue;
                 }
 
-                tile.TileType = WorldGen.genRand.NextBool(5) ? (ushort)accentTile : (ushort)primaryTile;
+                tile.TileType = random.NextBool(5) ? (ushort)accentTile : (ushort)primaryTile;
                 if (wallType >= 0) tile.WallType = (ushort)wallType;
                 painted++;
                 WorldGen.SquareTileFrame(tx, ty);
@@ -351,10 +355,10 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
             || tileType == TileID.Pearlstone;
     }
 
-    private static int NextWorldY(int minY, int maxY)
+    private static int NextWorldY(UnifiedRandom random, int minY, int maxY)
     {
         int lower = Utils.Clamp(Math.Min(minY, maxY), 80, Main.maxTilesY - 200);
         int upper = Utils.Clamp(Math.Max(minY, maxY), lower + 1, Main.maxTilesY - 120);
-        return WorldGen.genRand.Next(lower, upper);
+        return random.Next(lower, upper);
     }
 }
