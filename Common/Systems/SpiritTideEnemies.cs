@@ -87,7 +87,9 @@ public class SpiritTideEnemies : GlobalNPC
             return;
         }
         if(tideSpawnApplied||Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.Active
-            ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
+            || source is not EntitySource_SpawnNPC || npc.SpawnedFromStatue) return;
+        float spawnY = npc.Center.Y;
+        if (!float.IsFinite(spawnY) || spawnY < 0 || spawnY >= Main.worldSurface * 16) return;
         int reinforcementWave = FirstReinforcementWave(npc.type);
         if (npc.type != Slime && npc.type != Worm && npc.type != Bat
             && (reinforcementWave == 0 || SpiritTideSystem.Wave < reinforcementWave)) return;

@@ -237,6 +237,21 @@ foreach(var invalid in new[]{Packet(true,10,0,75,18),Packet(true,10,-1,75,18),Pa
 Import(receiver,received,Packet(true,10,600,75,18,45));Check(received.life==45&&received.lifeMax==600,"Wounded life equal to an old base maximum is not incorrectly healed by boosted metadata");
 Import(receiver,received,replacement);Check(received.life==600&&Export(receiver,received).SequenceEqual(replacement),"Valid complete newer event metadata still applies");
 Import(receiver,received,Packet(false,0,0,0,0));Check(Export(receiver,received).SequenceEqual(new byte[]{0})&&received.lifeMax==600&&received.damage==75&&received.defense==18,"Untagged metadata clears event identity without rewriting combat stats");
+var lastSurfaceSpawn = new NPC { Center = new(0, (float)Main.worldSurface * 16 - 1) };
+var lastSurfaceHook = new SpiritTideEnemies();
+lastSurfaceHook.OnSpawn(lastSurfaceSpawn, new EntitySource_SpawnNPC());
+Check(lastSurfaceSpawn.netUpdate && lastSurfaceSpawn.lifeMax > 40,
+    "A natural spawn just above the surface boundary still receives tide stats.");
+foreach(float y in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfinity, -1f, (float)Main.worldSurface * 16 })
+{
+    var invalidSpawn = new NPC { Center = new(0, y) };
+    var invalidHook = new SpiritTideEnemies();
+    int killsBeforeSpawn = SpiritTideSystem.Kills;
+    invalidHook.OnSpawn(invalidSpawn, new EntitySource_SpawnNPC());
+    invalidHook.OnKill(invalidSpawn);
+    Check(!invalidSpawn.netUpdate && invalidSpawn.lifeMax == 40 && SpiritTideSystem.Kills == killsBeforeSpawn,
+        "Invalid or below-surface positions cannot receive tide stats or credit.");
+}
 int before=SpiritTideSystem.Kills;foreach(var n in new[]{new NPC{SpawnedFromStatue=true},new NPC{Center=new(0,2000)},new NPC{type=99}}){var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);}hook.OnSpawn(new NPC(),new OtherSource());hook.OnKill(new NPC());Check(SpiritTideSystem.Kills==before,"Statues underground unrelated and artificial enemies excluded");
 var reused = new NPC();
 var reusedHook = new SpiritTideEnemies();
