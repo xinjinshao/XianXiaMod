@@ -86,6 +86,14 @@ public partial class SummonAuditSystem
             {
                 cultivation.cultivationStage = stage > CultivationStage.None ? stage - 1 : CultivationStage.None;
                 check(!npc.CanTownNPCSpawn(0), $"native town eligibility starts locked for {npc.Name}");
+                string housing = Content.Items.Guides.SectLedger.CommissionHousing(npc);
+                check(housing.Contains(Lang.GetNPCNameValue(npc.Type)) && !housing.Contains("Mods.") && !housing.Contains("{")
+                    && (stage == CultivationStage.None || housing.Contains(CultivationStatusText.StageName(stage)))
+                    && (item == ItemID.None || housing.Contains(Lang.GetItemNameValue(item)))
+                    && (boss == null || housing.Contains(Lang.GetNPCNameValue(boss == guardian
+                        ? ModContent.NPCType<Content.NPCs.Bosses.HeavenTabletGuardian>()
+                        : ModContent.NPCType<Content.NPCs.Bosses.SpiritVeinWyrm>()))),
+                    $"native housing guide matches both admission paths for {npc.Name}");
                 if (stage > CultivationStage.None)
                 {
                     cultivation.cultivationStage = stage;

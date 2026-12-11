@@ -142,6 +142,9 @@ Mods: {
 					CommissionNoneReady: "No sect commissions are ready to claim."
 					CommissionProgress: "{0}/{1} sect commissions claimed in this world."
 					CommissionLocation: "Collect your reward from {0} ({1})."
+					CommissionStageOrItem: "{0} is away. Keep a suitable house vacant. They can move in once any player reaches {1} or carries {2}."
+					CommissionBossOrItem: "{0} is away. Keep a suitable house vacant. Defeat {1} or have any player carry {2}."
+					CommissionStageOrBoss: "{0} is away. Keep a suitable house vacant. They can move in once any player reaches {1} or {2} has been defeated in this world."
 					CommissionAllClaimed: "All {0} sect commissions in this world have been claimed."
 				}
 			}
