@@ -37,7 +37,7 @@ namespace XianXia.Content.NPCs.Bosses{public class OldHeavenDaoCore:Terraria.Mod
 namespace Terraria{public static class CombatText{public static int Calls;public static string LastText;public static void NewText(Microsoft.Xna.Framework.Rectangle rect,Microsoft.Xna.Framework.Color c,string text){Calls++;LastText=text;}}}
 namespace Terraria.Localization{public static class Language{public static string GetTextValue(string key)=>key;}}
 
-namespace Terraria { public partial class NPC { public XianXia.Common.Systems.NpcEncounterIdentity Identity=new();public XianXia.Common.Systems.HeartDemonStats Heart=new(); public bool TryGetGlobalNPC<T>(out T state) where T:Terraria.ModLoader.GlobalNPC {state=Identity as T ?? Heart as T;return state!=null;} } }
+namespace Terraria { public partial class NPC { public XianXia.Common.Systems.NpcEncounterIdentity Identity=new();public XianXia.Common.Systems.HeartDemonStats Heart=new(); public XianXia.Common.Systems.SpiritTideEnemies Tide=new(); public bool TryGetGlobalNPC<T>(out T state) where T:Terraria.ModLoader.GlobalNPC {state=Identity as T ?? Heart as T ?? Tide as T;return state!=null;} } }
 namespace Terraria.ModLoader.IO {public class BitWriter {} public class BitReader {}}
 namespace Terraria.ModLoader {public class GlobalNPC {public virtual bool InstancePerEntity=>false;public virtual void SetDefaults(Terraria.NPC npc){} public virtual void SendExtraAI(Terraria.NPC npc,IO.BitWriter bits,System.IO.BinaryWriter writer){} public virtual void ReceiveExtraAI(Terraria.NPC npc,IO.BitReader bits,System.IO.BinaryReader reader){}} public class ModSystem {public virtual void ClearWorld(){} public virtual void OnWorldLoad(){} public virtual void OnWorldUnload(){}}}
 
@@ -47,4 +47,4 @@ namespace Terraria.Audio {
 }
 namespace Terraria.ID { public static class SoundID { public static Terraria.Audio.SoundStyle Item15 => new(); } }
 
-namespace XianXia.Common.Systems { public class HeartDemonStats:Terraria.ModLoader.GlobalNPC { public bool IsHeartDemon;public Terraria.Player Caster;public bool IsSourceValid(Terraria.NPC npc)=>true;public bool TryGetLivingOwner(Terraria.NPC npc,out Terraria.Player caster){caster=Caster;return caster!=null&&caster.active&&!caster.dead;} } }
+namespace XianXia.Common.Systems { public class SpiritTideEnemies:Terraria.ModLoader.GlobalNPC {public bool CanAttack=true;} public class HeartDemonStats:Terraria.ModLoader.GlobalNPC { public bool IsHeartDemon;public Terraria.Player Caster;public bool IsSourceValid(Terraria.NPC npc)=>true;public bool TryGetLivingOwner(Terraria.NPC npc,out Terraria.Player caster){caster=Caster;return caster!=null&&caster.active&&!caster.dead;} } }

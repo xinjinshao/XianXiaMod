@@ -271,11 +271,29 @@ public partial class SummonAuditSystem
                         }
                         attacker.target = 0;
                         Main.player[0].Center = attacker.Center;
+                        Projectile bolt = null;
+                        if (attacker.ModNPC is TalismanBat)
+                        {
+                            bolt = new Projectile();
+                            bolt.SetDefaults(ModContent.ProjectileType<global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile>());
+                            bolt.Center = attacker.Center;
+                            bolt.velocity = Microsoft.Xna.Framework.Vector2.UnitX * 5f;
+                            bolt.ModProjectile.OnSpawn(attacker.GetSource_FromAI());
+                            check(bolt.ModProjectile.CanDamage() == true, "native active tide bat permits an in-flight bolt");
+                        }
                         TickAttack();
                         check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} starts charging");
                         Main.bloodMoon = true;
                         try
                         {
+                            if (bolt != null)
+                            {
+                                check(bolt.ModProjectile.CanDamage() == false, "native tide pause blocks bolt before AI");
+                                bolt.netUpdate = false;
+                                bolt.ModProjectile.AI();
+                                check(bolt.netUpdate && bolt.timeLeft == 6 && bolt.velocity == Microsoft.Xna.Framework.Vector2.Zero,
+                                    "native tide pause synchronizes harmless bolt retirement");
+                            }
                             timer[0] = windup - 1;
                             TickAttack();
                             TickAttack();
@@ -285,6 +303,8 @@ public partial class SummonAuditSystem
                         finally { Main.bloodMoon = false; }
                         TickAttack();
                         check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
+                        if (bolt != null)
+                            check(bolt.ModProjectile.CanDamage() == false, "native tide resume cannot revive a retired bolt");
                         Main.player[0].position = savedPosition;
                         attacker.active = false;
                     }

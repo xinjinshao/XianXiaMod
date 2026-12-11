@@ -182,10 +182,19 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  if(mode!=1){var remote=new BossSpiritBoltProjectile();remote.SetDefaults();stream.Position=0;remote.ReceiveExtraAI(new BinaryReader(stream));remote.Projectile.timeLeft=240;Check(remote.CanDamage()==false,"spirit bolt cancelled packet cannot revive");}
 }
 Main.netMode=0;var normalBolt=new BossSpiritBoltProjectile();normalBolt.SetDefaults();Collision.Blocked=false;var spiritBoltVictim=new Player();normalBolt.OnHitPlayer(spiritBoltVictim,default);Check(spiritBoltVictim.Duration==60,"spirit bolt preserves buff duration");Collision.Blocked=true;int boltBuffCount=spiritBoltVictim.BuffCalls;normalBolt.OnHitPlayer(spiritBoltVictim,default);Check(spiritBoltVictim.BuffCalls==boltBuffCount,"spirit bolt wall blocks buff");Collision.Blocked=false;
-foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3}){
+foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  Main.netMode=0;Main.dedServ=true;Main.player=[new(),new()];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i,active=false}).ToArray();var parent=Main.npc[3];parent.active=true;PrimeIdentity(parent);var enemyBolt=new EnemySpiritBoltProjectile();enemyBolt.SetDefaults();enemyBolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(parent));Check(enemyBolt.Projectile.hostile&&!enemyBolt.Projectile.friendly&&enemyBolt.Projectile.timeLeft==180,"enemy bolt preserves hostile metadata");Check(enemyBolt.CanDamage()==true,"enemy bolt living source permits harm");Main.netMode=mode;
- if(reason==0)parent.active=false;else if(reason==1)Main.player[0].dead=true;else if(reason==2)enemyBolt.Projectile.timeLeft=181;else enemyBolt.Projectile.velocity=new(float.NaN,0);
+ if(reason==0)parent.active=false;else if(reason==1)Main.player[0].dead=true;else if(reason==2)enemyBolt.Projectile.timeLeft=181;else if(reason==3)enemyBolt.Projectile.velocity=new(float.NaN,0);
+ else {
+     parent.Tide.CanAttack = false;
+     Check(enemyBolt.CanDamage() == false, "Tide pause blocks in-flight damage before projectile AI.");
+ }
  enemyBolt.AI();Check(enemyBolt.CanDamage()==false,"enemy bolt invalid state cannot damage");Check(enemyBolt.Projectile.velocity==Microsoft.Xna.Framework.Vector2.Zero,"enemy bolt invalid state stops movement");int before=Main.player[1].BuffCalls;enemyBolt.OnHitPlayer(Main.player[1],default);Check(Main.player[1].BuffCalls==before,"early enemy bolt never adds pressure buff");
+ if (reason == 4) {
+     Check(enemyBolt.Projectile.timeLeft == (mode == 1 ? 180 : 6), "Only authority retires the paused bolt.");
+     parent.Tide.CanAttack = true;
+     if (mode != 1) Check(enemyBolt.CanDamage() == false, "Resuming cannot reactivate a cancelled bolt.");
+ }
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))enemyBolt.SendExtraAI(writer);Check(packet.Length==27,"enemy bolt source packet twenty-seven bytes");
 }
 Main.netMode=0;var cleanEnemyBolt=new EnemySpiritBoltProjectile();cleanEnemyBolt.SetDefaults();Collision.Blocked=true;Check(!cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt wall filter");Collision.Blocked=false;Check(cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt valid player hit");
