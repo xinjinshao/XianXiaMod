@@ -315,7 +315,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (walkToChest && !moonboneChestReached)
         {
             WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
-                descend: site == ChestSite.ThunderShrine);
+                descend: site == ChestSite.ThunderShrine,
+                gardenChestX: site == ChestSite.GreenwoodGarden ? chestX : null);
             return;
         }
         if (local.chest < 0)
@@ -569,7 +570,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
-    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend)
+    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend, int? gardenChestX)
     {
         var coordinates = File.ReadAllText(approach).Split(',');
         if (coordinates.Length != 2 || !int.TryParse(coordinates[0], out int start)
@@ -591,9 +592,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             player.position = new Vector2(start - player.width / 2f, floor - player.height);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
-            if (Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
+            // A supported garden landing can block all downward motion as soon as the tiles arrive.
+            bool waitingForTiles = gardenChestX is int x ? !Main.tile[x, chestY].HasTile
+                : Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f;
+            if (waitingForTiles)
             {
-                if (++wormTicks > 600) FailWipe("Moonbone chest approach tiles did not load");
+                if (++wormTicks > 600) FailWipe($"{log} approach tiles did not load at {player.position}");
                 if (wormTicks % 30 == 0) NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
                 return;
             }

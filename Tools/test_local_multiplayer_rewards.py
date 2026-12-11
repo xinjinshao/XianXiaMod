@@ -154,6 +154,9 @@ class RewardTests(unittest.TestCase):
         garden = {role: log.replace("Heaven court", "Greenwood garden").replace("2/20/2", "2/2/2")
                   for role, log in court.items()}
         verify_moonbone_chest(garden, walk=True, structure="Greenwood garden")
+        unwalked = garden["Reader0"].split("\n", 1)[1]
+        with self.assertRaisesRegex(RuntimeError, "Invalid Moonbone chest walk on Reader0"):
+            verify_moonbone_chest({**garden, "Reader0": unwalked}, walk=True, structure="Greenwood garden")
         brewed = "Loopback Greenwood garden chest Reader0 brewed 2 regeneration potions at bottle station"
         saved = "Loopback Greenwood garden chest Reader0 saved brewing inventory"
         reloaded = "Loopback Greenwood garden chest Reader0 reloaded brewing inventory potions=2 ingredients=0"
