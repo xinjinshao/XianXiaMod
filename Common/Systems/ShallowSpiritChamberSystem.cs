@@ -16,16 +16,34 @@ public class ShallowSpiritChamberSystem : ModSystem
     internal const int SupplyChestOffset = 13;
     internal static readonly int[] OreOffsets = { 3,7,11,17,21,25 };
     internal readonly List<Rectangle> Chambers = new();
-    public override void ClearWorld() => Chambers.Clear();
-    public override void SaveWorldData(TagCompound tag) => tag["shallowSpiritChambers"] = Chambers.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
-    public override void LoadWorldData(TagCompound tag)
+    internal const int ConnectorLimit = 16;
+    internal readonly Dictionary<Rectangle, int> Spans = new();
+    public override void ClearWorld()
     {
         Chambers.Clear();
+        Spans.Clear();
+    }
+    public override void SaveWorldData(TagCompound tag) => tag["shallowSpiritChambers"] = Chambers.ConvertAll(area =>
+    {
+        var entry = new TagCompound { ["x"] = area.X, ["y"] = area.Y };
+        if (Spans.TryGetValue(area, out int span)) entry["connectorSpan"] = span;
+        return entry;
+    });
+    public override void LoadWorldData(TagCompound tag)
+    {
+        ClearWorld();
         foreach (TagCompound entry in tag.GetList<TagCompound>("shallowSpiritChambers")) {
             var area = new Rectangle(entry.GetInt("x"),entry.GetInt("y"),Width,Height);
             if (Chambers.Count < 3 && WorldGen.InWorld(area.X,area.Y,12)
                 && area.X <= Main.maxTilesX - Width - 12 && area.Y <= Main.maxTilesY - Height - 12
-                && !Chambers.Exists(other => other.Intersects(area))) Chambers.Add(area);
+                && !Chambers.Exists(other => other.Intersects(area)))
+            {
+                Chambers.Add(area);
+                int span = entry.GetInt("connectorSpan");
+                if (span < -ConnectorLimit || span > ConnectorLimit || System.Math.Abs(span) < 3) continue;
+                int outer = span < 0 ? area.Left + span - 2 : area.Right + span + 1;
+                if (WorldGen.InWorld(outer, area.Top + FloorRow, 12)) Spans[area] = span;
+            }
         }
     }
     internal void Generate(List<Rectangle> regions)
@@ -43,7 +61,7 @@ public class ShallowSpiritChamberSystem : ModSystem
 
     internal void BuildPreferred(List<Rectangle> searches, StructureMap structures)
     {
-        Chambers.Clear();
+        ClearWorld();
         var deferred = new List<Rectangle>();
         foreach (Rectangle search in searches)
         {
@@ -56,8 +74,7 @@ public class ShallowSpiritChamberSystem : ModSystem
                 deferred.Add(search);
                 continue;
             }
-            Build(area, structures, ore, connector);
-            Chambers.Add(area);
+            BuildRegistered(area, structures, ore, connector);
         }
 
         // Later connected rooms may now protect part of a deferred vein. Re-plan before digging.
@@ -65,8 +82,32 @@ public class ShallowSpiritChamberSystem : ModSystem
         {
             if (Chambers.Count == 3) break;
             Rectangle area = FindSite(search, structures);
-            if (area.Width > 0 && TryBuild(area, structures)) Chambers.Add(area);
+            if (area.Width > 0 && TryPlan(area, structures, out int ore, out Rectangle connector, out _))
+                BuildRegistered(area, structures, ore, connector);
         }
+    }
+
+    private void BuildRegistered(Rectangle area, StructureMap structures, int ore, Rectangle connector)
+    {
+        Build(area, structures, ore, connector);
+        Chambers.Add(area);
+        if (connector.Width > 0)
+            Spans[area] = connector.Right == area.Left ? -connector.Width : connector.Width;
+    }
+
+    internal bool CanWalkFromCave(Rectangle area, bool left)
+    {
+        if (!HasOpenEntranceApproach(area, left)) return false;
+        int floor = area.Top + FloorRow;
+        Spans.TryGetValue(area, out int span);
+        int distance = (left ? span < 0 : span > 0) ? System.Math.Abs(span) : 0;
+        int edge = left ? area.Left - distance : area.Right + distance;
+        int exit = left ? edge - 1 : edge;
+        var path = new Rectangle(left ? edge : area.Right, floor - 4, distance, 5);
+        if (!WorldGen.InWorld(exit + (left ? -1 : 1), floor, 12)
+            || !WorldGenerationAccess.HasDryCavity(exit, floor - 2, area, path)) return false;
+        // Ignore the opposite approach when locating the start of this sweep.
+        return WorldGenerationAccess.CanWalkFromEdge(edge, left, area.Center.X, floor);
     }
 
     internal static int TryPlaceSupplyChest(Rectangle area)
@@ -172,8 +213,8 @@ public class ShallowSpiritChamberSystem : ModSystem
 
         var exteriorTiles = (bool[])allowed.Clone();
         exteriorTiles[moss] = exteriorTiles[ore] = false;
-        connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, 3, 16,
-            structures, allowed, exteriorTiles: exteriorTiles);
+        connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, 3, ConnectorLimit,
+            structures, allowed, exteriorTiles: exteriorTiles, requireOuterClearance: true);
         return true;
     }
 

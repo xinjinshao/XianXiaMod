@@ -143,13 +143,48 @@ public partial class SummonAuditSystem
             void OpenNaturalCave(int floorOffset = 0, int distance = 6)
             {
                 int floor = area.Top + ShallowSpiritChamberSystem.FloorRow + floorOffset;
-                for (int x = area.Right + distance; x < area.Right + 19; x++)
+                for (int x = area.Right + distance; x < area.Right + 20; x++)
                 for (int y = floor - 7; y < floor; y++)
                 {
                     Tile tile = Main.tile[x, y];
                     tile.HasTile = false;
                 }
             }
+            Reset();
+            OpenNaturalCave();
+            system.BuildPreferred(new List<Rectangle> { area }, new StructureMap());
+            var routeData = new TagCompound();
+            system.SaveWorldData(routeData);
+            system.ClearWorld();
+            system.LoadWorldData(routeData);
+            check(system.Spans[area] == 6 && system.CanWalkFromCave(area, false) && !system.CanWalkFromCave(area, true),
+                "native chamber retains the six-tile cave approach across metadata reload");
+            Tile gap = Main.tile[area.Right + 6, area.Top + 12];
+            Tile trailing = Main.tile[area.Right + 7, area.Top + 12];
+            gap.HasTile = trailing.HasTile = false;
+            check(ShallowSpiritChamberSystem.HasClearEntranceSweep(area, false) && !system.CanWalkFromCave(area, false),
+                "native chamber detects missing footing beyond the door sweep");
+            gap.HasTile = trailing.HasTile = true;
+            Tile block = Main.tile[area.Right + 5, area.Top + 11];
+            block.HasTile = true;
+            check(!system.CanWalkFromCave(area, false), "native chamber detects a blocked outer connector");
+            block.HasTile = false;
+            foreach (int invalid in new[] { int.MinValue, -17, -2, 1, 17, int.MaxValue })
+            {
+                routeData.GetList<TagCompound>("shallowSpiritChambers")[0]["connectorSpan"] = invalid;
+                system.LoadWorldData(routeData);
+                check(system.Spans.Count == 0 && system.Chambers.Count == 1 && !block.HasTile,
+                    "native chamber ignores invalid connector span without changing terrain");
+            }
+            system.ClearWorld();
+            Reset();
+            OpenNaturalCave();
+            Tile outerLip = Main.tile[area.Right + 7, area.Top + 11];
+            outerLip.HasTile = true;
+            system.BuildPreferred(new List<Rectangle> { area }, new StructureMap());
+            check(system.Spans[area] == 8 && system.CanWalkFromCave(area, false) && OreCount() == 12,
+                "native shallow connector extends past a blocked second cave column to fit the entire player");
+            system.ClearWorld();
             Reset();
             OpenNaturalCave();
             var connected = new StructureMap();

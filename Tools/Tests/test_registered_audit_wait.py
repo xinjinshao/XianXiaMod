@@ -185,6 +185,19 @@ class AuditWaitTests(unittest.TestCase):
         kit = [dict(Name="Torch", stack=12), dict(Name="Rope", stack=25), dict(Name="MiningPotion", stack=1)]
         stocked = dict(report, ShallowSpiritChambers=[dict(chamber, MiningSupplies=kit)])
         runner.validate_reload(stocked, stocked, 2)
+        gate = ("ShallowSpiritChambers",)
+        connected = dict(stocked["ShallowSpiritChambers"][0], ConnectorSpan=-16, LeftCaveWalkable=True, RightCaveWalkable=False)
+        routes = dict(report, ShallowSpiritChambers=[connected])
+        runner.validate_reload(routes, routes, 2, require_walkable=gate)
+        with self.assertRaisesRegex(ValueError, "No supported cave route"):
+            runner.validate_generated_world(stocked, 2, require_walkable=gate)
+        broken = dict(routes, ShallowSpiritChambers=[connected, dict(connected, X=900, LeftCaveWalkable=False)])
+        with self.assertRaisesRegex(ValueError, "No supported cave route.*900"):
+            runner.validate_reload(routes, broken, 2, require_walkable=gate)
+        for invalid in (dict(connected, ConnectorSpan=17), dict(connected, ConnectorSpan=True),
+                        dict(connected, RightCaveWalkable=True), dict(connected, LeftCaveWalkable=1)):
+            with self.assertRaisesRegex(AssertionError, "chamber"):
+                runner.validate_generated_world(dict(report, ShallowSpiritChambers=[invalid]), 2)
         for contents in (None, [], kit[:2], kit + kit[:1], [*kit[:2], dict(kit[2], stack=True)],
                          [dict(kit[0], stack=11), *kit[1:]], [*kit[:2], dict(kit[2], Name="IronOre")]):
             invalid = dict(report, ShallowSpiritChambers=[dict(chamber, MiningSupplies=contents)])

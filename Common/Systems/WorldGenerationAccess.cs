@@ -49,8 +49,13 @@ internal static class WorldGenerationAccess
         if ((!left && path.Left != room.Right) || path.Top != room.Bottom - 9
             || path.Height is not (6 or 7) || path.Width < 5 || room.Width <= 0) return false;
         // The entire player hitbox starts outside the tunnel, including its trailing edge.
-        int start = left ? path.Left * 16 - PlayerWidth / 2 : path.Right * 16 + PlayerWidth / 2;
-        return CanWalkHorizontally(start, room.Center.X * 16, path.Bottom - 1, requireFooting);
+        return CanWalkFromEdge(left ? path.Left : path.Right, left, room.Center.X, path.Bottom - 1, requireFooting);
+    }
+
+    internal static bool CanWalkFromEdge(int edge, bool left, int center, int floor, bool requireFooting = true)
+    {
+        int start = edge * 16 + (left ? -PlayerWidth / 2 : PlayerWidth / 2);
+        return CanWalkHorizontally(start, center * 16, floor, requireFooting);
     }
 
     private const int PlayerWidth = 20;
@@ -83,7 +88,7 @@ internal static class WorldGenerationAccess
     }
 
     internal static Rectangle FindDrySideConnector(Rectangle area, int floor, int minimumWidth, int maximumWidth,
-        StructureMap structures, bool[] allowed, int maximumExitDrop = 0, bool[] exteriorTiles = null)
+        StructureMap structures, bool[] allowed, int maximumExitDrop = 0, bool[] exteriorTiles = null, bool requireOuterClearance = false)
     {
         for (int width = minimumWidth; width <= maximumWidth; width++)
         foreach (bool left in new[] { true, false })
@@ -96,7 +101,7 @@ internal static class WorldGenerationAccess
             var path = new Rectangle(left ? exit + 1 : entrance, floor - 4, width, 5);
             int outward = left ? -1 : 1;
             int exitDrop = GetDryExitDrop(exit, floor, outward, maximumExitDrop);
-            if (exitDrop < 0)
+            if (exitDrop < 0 || (requireOuterClearance && !HasOuterClearance(path, area)))
                 continue;
 
             bool safe = structures.CanPlace(path, allowed, 2)

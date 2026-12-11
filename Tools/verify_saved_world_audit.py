@@ -151,6 +151,13 @@ def verify_shallow_chambers(report):
         assert chamber["ExposedOreTiles"] == min(chamber["OreTiles"], 6)
         verify_approaches(chamber)
         verify_sweeps(chamber)
+        if any(key in chamber for key in ("ConnectorSpan", "LeftCaveWalkable", "RightCaveWalkable")):
+            span = chamber.get("ConnectorSpan")
+            assert type(span) is int and (span == 0 or 3 <= abs(span) <= 16), f"Invalid chamber span: {chamber}"
+            for side in ("Left", "Right"):
+                walkable = chamber.get(side + "CaveWalkable")
+                assert type(walkable) is bool, f"Missing chamber route: {chamber}"
+                assert not walkable or chamber.get(side + "ApproachOpen") is True, f"Closed chamber route: {chamber}"
         assert all(chamber.get(flag) is True for flag in ("GeometryIntact", "InteriorClear", "Dry", "OreSeamIntact")), chamber
         assert chamber.get("BiomeActive") is True, f"Biome inactive at chamber: {chamber}"
 

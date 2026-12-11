@@ -356,7 +356,9 @@ public class WorldAuditCommand : ModCommand
             terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry || legacyGeometry,InteriorClear = geometry ? clear : legacyGeometry && legacyClear,Dry = dry, Connector = connectorReport, SupplyChest = chestIntact ? Main.chest[chestIndex].item.Where(item => !item.IsAir).Select(item => new { item.type, item.stack }).ToArray() : null });
         }
         var chamberReports = new List<object>();
-        foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ShallowSpiritChamberSystem>().Chambers) {
+        var chambers = ModContent.GetInstance<ShallowSpiritChamberSystem>();
+        foreach (var area in chambers.Chambers) {
+            chambers.Spans.TryGetValue(area, out int span);
             const int chestX = ShallowSpiritChamberSystem.SupplyChestOffset, chestY = ShallowSpiritChamberSystem.FloorRow - 2;
             int chestIndex = Chest.FindChest(area.X + chestX, area.Y + chestY);
             bool chestIntact = chestIndex >= 0;
@@ -377,6 +379,9 @@ public class WorldAuditCommand : ModCommand
             }
             bool biomeActive = IsBiomeActiveAt<ShallowSpiritVeinsBiome>(new Point(area.Center.X, area.Y + 9));
             chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+                ConnectorSpan = span,
+                LeftCaveWalkable = chambers.CanWalkFromCave(area, true),
+                RightCaveWalkable = chambers.CanWalkFromCave(area, false),
                 MiningSupplies = chestIntact ? Main.chest[chestIndex].item.Where(item => item != null && !item.IsAir)
                     .Select(item => new { Name = ItemID.Search.GetName(item.type), item.stack }).ToArray() : null,
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area),
