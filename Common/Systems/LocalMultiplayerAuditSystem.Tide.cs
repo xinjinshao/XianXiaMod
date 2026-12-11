@@ -15,7 +15,7 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private int tideStep;
+    private int tideStep, tideStoneBaseline;
     private static readonly (int Wave, int Kills)[] TideSteps =
         { (1,0), (1,5), (1,5), (1,5), (2,0), (3,0), (0,0), (1,0), (0,0) };
 
@@ -50,7 +50,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
-                    ModContent.NPCType<WanderingSpiritSlime>());
+                    tideStep == 8 && i == count - 1
+                        ? ModContent.NPCType<TalismanBat>()
+                        : ModContent.NPCType<WanderingSpiritSlime>());
                 if (slot >= Main.maxNPCs) { FailWipe("tide spawn failed"); return; }
                 var npc = Main.npc[slot];
                 if (tideStep == 3)
@@ -84,12 +86,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         string hud = tide.HudText();
         string prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", wave, kills, SpiritTideSystem.KillTarget(wave));
         if (tideStep == 2) prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", prefix);
-        int pearls = 0, seeds = 0, pills = 0;
+        int pearls = 0, seeds = 0, pills = 0, stones = 0;
         foreach (var item in Main.ActiveItems)
         {
             if (item.type == ModContent.ItemType<SpiritTidePearl>()) pearls += item.stack;
             else if (item.type == ModContent.ItemType<SpiritHerbSeeds>()) seeds += item.stack;
             else if (item.type == ModContent.ItemType<QiRecoveryPill>()) pills += item.stack;
+            else if (item.type == ModContent.ItemType<LowGradeSpiritStone>()) stones += item.stack;
         }
         bool valid = SpiritTideSystem.Active == (wave > 0) && SpiritTideSystem.Wave == wave &&
             SpiritTideSystem.Kills == kills && Main.dayTime == (tideStep == 6) && Main.bloodMoon == (tideStep == 2) &&
@@ -97,9 +100,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             (wave == 0 ? hud == null : hud != null && hud.StartsWith(prefix + "\n", System.StringComparison.Ordinal)) &&
             pearls == (tideStep == 8 ? 1 : 0) &&
             seeds == (tideStep == 8 ? 5 : 0) && pills == (tideStep == 8 ? 2 : 0);
+        // The final bat has no ordinary spirit-stone drop. Earlier stages
+        // can contain ordinary loot from the underground slime.
+        if (tideStep == 8) valid &= stones == tideStoneBaseline + 20;
         stable = valid ? stable + 1 : 0;
         if (stable < 35) return;
-        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills}");
+        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
+        if (tideStep == 7) tideStoneBaseline = stones;
         stable = wormTicks = 0;
         if (++tideStep == TideSteps.Length) role = null;
     }
