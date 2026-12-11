@@ -25,6 +25,45 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_alternating_group_recipe_and_shimmer_paths(self):
+        data = fixture()
+        for i in (4, 5, 6):
+            data["items"].append({"id": i, "name": f"Terraria/Item{i}", "value": 50, "material": True})
+            for price in data["prices"]:
+                price["items"].append({"id": i, "buying": 50, "selling": 10})
+        data["fishingCrates"] = [{"id": 2, "rewards": [{"id": 1, "min": 1, "max": 2}]}]
+        data["shimmer"] = [{"input": 1, "output": 3}, {"input": 4, "output": 5}]
+        recipe = data["recipes"][0]
+        recipe.update(ingredients=[{"id": 5, "quantity": 2}, {"id": 1, "quantity": 1}])
+        data["recipes"].append(dict(recipe, id=2, output=4, quantity=3,
+            ingredients=[{"id": 6, "quantity": 1}], groups=[{"items": [6, 3]}]))
+        for row in audit.analyze(data)["crate_sales"]:
+            self.assertEqual(row["cost"] * 3, 500)
+            self.assertFalse(row["candidate"])
+            self.assertIn("recipe 2 -> shimmer Terraria/Item4 -> Terraria/Item5 -> recipe 1", row["route"])
+        data["recipes"][1]["groups"].clear()
+        self.assertTrue(all(row["cost"] is None for row in audit.analyze(data)["crate_sales"]))
+
+    def test_shimmer_before_crate_crafting_and_reducing_cycle(self):
+        data = fixture()
+        data["fishingCrates"] = [{"id": 2, "rewards": [{"id": 1, "min": 1, "max": 2}]}]
+        data["shimmer"] = [{"input": 1, "output": 3}]
+        recipe = data["recipes"][0]
+        recipe.update(quantity=3, ingredients=[{"id": 3, "quantity": 1}])
+        result = audit.analyze(data)
+        for row in result["crate_sales"]:
+            self.assertEqual(row["cost"] * 3, 100)
+            self.assertTrue(row["candidate"])
+            self.assertIn("Terraria/Substitute", row["route"])
+            self.assertIn("recipe 1", row["route"])
+        for scenario in result["scenarios"]:
+            self.assertNotIn(2, scenario["costs"])
+        data["shimmer"].append({"input": 2, "output": 1})
+        with self.assertRaisesRegex(ValueError, "cost-reducing"):
+            audit.analyze(data)
+        data["shops"].clear()
+        self.assertTrue(all(row["cost"] is None for row in audit.analyze(data)["crate_sales"]))
+
     def test_crate_chain_keeps_vanilla_edges_and_terminates_on_cycles(self):
         data = fixture()
         data["items"].append({"id": 4, "name": "Terraria/Bridge", "value": 500, "material": False})

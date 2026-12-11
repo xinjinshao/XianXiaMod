@@ -11,14 +11,18 @@ import json
 from pathlib import Path
 
 
+def alternatives(recipe, ingredient):
+    keys = {ingredient["id"]}
+    for group in recipe["groups"]:
+        if ingredient["id"] in group["items"]:
+            keys.update(group["items"])
+    return keys
+
+
 def recipe_unit_cost(recipe: dict, costs: dict[int, Fraction]) -> Fraction | None:
     total = Fraction(0)
     for ingredient in recipe["ingredients"]:
-        alternatives = {ingredient["id"]}
-        for group in recipe["groups"]:
-            if ingredient["id"] in group["items"]:
-                alternatives.update(group["items"])
-        known = [costs[key] for key in alternatives if key in costs]
+        known = [costs[key] for key in alternatives(recipe, ingredient) if key in costs]
         if not known:
             return None
         total += min(known) * ingredient["quantity"]
@@ -47,10 +51,65 @@ def sale_candidates(mod_items: dict, costs: dict, prices: dict, routes: dict) ->
     ]
 
 
+def crate_path(key, buy, items, predecessors, recipes):
+    # Only a cycle upstream of this crate can invalidate its cost.
+    relevant = {key}
+    queue = deque([key])
+    while queue:
+        target = queue.popleft()
+        sources = set(predecessors[target])
+        for recipe in recipes[target]:
+            for ingredient in recipe["ingredients"]:
+                sources.update(alternatives(recipe, ingredient))
+        queue.extend(sources - relevant)
+        relevant.update(sources)
+
+    # Keep the shop/recipe-only baseline intact for the other audit sections.
+    best = {i: (buy["costs"][i], 0) for i in relevant if i in buy["costs"]}
+    paths = {i: (buy["routes"][i],) for i in best}
+    for _ in range(len(relevant) + 1):
+        changed = False
+        for target in sorted(relevant):
+            for source in predecessors[target]:
+                if source not in best:
+                    continue
+                cost, hops = best[source]
+                rank = (cost, hops + 1)
+                if target not in best or rank < best[target]:
+                    best[target] = rank
+                    prefix = paths[source]
+                    if not prefix[-1].startswith("shimmer "):
+                        prefix += ("shimmer " + items[source]["name"],)
+                    paths[target] = prefix[:-1] + (prefix[-1] + " -> " + items[target]["name"],)
+                    changed = True
+            for recipe in recipes[target]:
+                cost, hops, steps = Fraction(0), 0, {}
+                for ingredient in recipe["ingredients"]:
+                    known = alternatives(recipe, ingredient) & best.keys()
+                    if not known:
+                        break
+                    source = min(known, key=lambda i: (best[i], i))
+                    cost += best[source][0] * ingredient["quantity"]
+                    hops += best[source][1]
+                    steps.update(dict.fromkeys(paths[source]))
+                else:
+                    rank = (cost / recipe["quantity"], hops)
+                    if target not in best or rank < best[target]:
+                        best[target] = rank
+                        paths[target] = tuple(steps) + (f"recipe {recipe['id']}",)
+                        changed = True
+        if not changed:
+            return (best[key][0], " -> ".join(paths[key])) if key in best else (None, "")
+    raise ValueError("Shop-seeded cost-reducing shimmer/recipe cycle; manual review required")
+
+
 def crate_sales(snapshot, scenarios, items):
     if "fishingCrates" not in snapshot:
         return None
     # Keep vanilla intermediates, even when neither endpoint belongs to the mod.
+    recipes = defaultdict(list)
+    for recipe in snapshot["recipes"]:
+        recipes[recipe["output"]].append(recipe)
     predecessors = defaultdict(list)
     for edge in snapshot.get("shimmer") or []:
         predecessors[edge["output"]].append(edge["input"])
@@ -63,27 +122,8 @@ def crate_sales(snapshot, scenarios, items):
                 or not 0 < r["min"] <= r["max"] for r in rewards):
             raise ValueError("Invalid fishing crate registration")
         seen.add(key)
-        # Each registered transformation is 1:1. Breadth-first insertion order
-        # breaks equal-cost ties by hop count and a visited node ends a cycle.
-        next_step = {key: None}
-        queue = deque([key])
-        while queue:
-            target = queue.popleft()
-            for previous in predecessors[target]:
-                if previous not in next_step:
-                    next_step[previous] = target
-                    queue.append(previous)
         for buy in scenarios:
-            source = min((i for i in next_step if i in buy["costs"]), key=buy["costs"].get, default=None)
-            cost = buy["costs"].get(source)
-            route = buy["routes"].get(source, "")
-            if source is not None and source != key:
-                path = []
-                step = source
-                while step is not None:
-                    path.append(items[step]["name"])
-                    step = next_step[step]
-                route += " -> shimmer " + " -> ".join(path)
+            cost, route = crate_path(key, buy, items, predecessors, recipes)
             for sell in scenarios:
                 low, high = (sum(sell["prices"][r["id"]]["selling"] * r[bound] for r in rewards)
                              for bound in ("min", "max"))
@@ -318,7 +358,7 @@ def report(snapshot: dict, result: dict) -> str:
     if result["crate_sales"] is None:
         lines.append("旧快照缺少修行匣奖励数据，未检查。")
     else:
-        lines.append("按注册数量范围计算铜币收益。检查商店、购料制作及其后的连续一对一微光转化。最高收益超过成本即列为候选，不代表平均盈利。")
+        lines.append("按注册数量范围计算铜币收益。检查商店购入后交替进行的配方合成与一对一微光转化。最高收益超过成本即列为候选，不代表平均盈利。")
         lines.extend(["", "| 匣子 | 买入 → 卖出 | 成本 | 材料卖价 | 判定 | 路径 |", "|---|---|---:|---:|---|---|"])
         for row in result["crate_sales"]:
             cost = row["cost"]
