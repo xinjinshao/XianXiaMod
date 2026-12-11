@@ -156,12 +156,12 @@ internal static class WorldGenerationAccess
             WorldGen.SquareTileFrame(x, y);
     }
 
-    internal static bool HasDryCavity(int x, int y, Rectangle hall,Rectangle path)
+    internal static bool HasDryCavity(int x, int y, Rectangle hall,Rectangle path, Point? blocked = null)
     {
         var pending = new Queue<Point>(); var visited = new HashSet<Point>(); pending.Enqueue(new Point(x,y));
         while (pending.Count > 0 && visited.Count < 80) {
             Point point = pending.Dequeue();
-            if (System.Math.Abs(point.X - x) > 24 || System.Math.Abs(point.Y - y) > 24 || (hall.Contains(point) || path.Contains(point))
+            if (point == blocked || System.Math.Abs(point.X - x) > 24 || System.Math.Abs(point.Y - y) > 24 || (hall.Contains(point) || path.Contains(point))
                 || !WorldGen.InWorld(point.X,point.Y,12) || Main.tile[point.X,point.Y].HasTile || Main.tile[point.X,point.Y].LiquidAmount > 0
                 || !visited.Add(point)) continue;
             pending.Enqueue(new Point(point.X - 1,point.Y)); pending.Enqueue(new Point(point.X + 1,point.Y));

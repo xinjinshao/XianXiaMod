@@ -68,6 +68,23 @@ public partial class SummonAuditSystem {
                 check(WorldGenerationAccess.HasCavityToCenterClearance(path, room)
                     && !WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
                     "native unsupported cave mouth has clearance but requires a jump");
+                var free = new StructureMap();
+                check(!FurnaceWorkshopPathSystem.TryAddLanding(path, room, map) && !nearFoot.HasTile,
+                    "native landing cannot modify an already protected tunnel");
+                nearFoot.RedWire = true;
+                check(!FurnaceWorkshopPathSystem.TryAddLanding(path, room, free) && !nearFoot.HasTile,
+                    "native landing respects wiring");
+                nearFoot.RedWire = false;
+                nearFoot.LiquidAmount = 1;
+                check(!FurnaceWorkshopPathSystem.TryAddLanding(path, room, free) && !nearFoot.HasTile,
+                    "native landing preserves liquids");
+                nearFoot.LiquidAmount = 0;
+                check(FurnaceWorkshopPathSystem.TryAddLanding(path, room, free) && nearFoot.HasTile
+                    && nearFoot.TileType == ModContent.TileType<global::XianXia.Content.Tiles.FurnaceSlagTile>()
+                    && !farFoot.HasTile && FurnaceWorkshopPathSystem.HasOpenExit(path,room)
+                    && WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
+                    "native one-tile landing restores footing while retaining the dry cave");
+                check(!FurnaceWorkshopPathSystem.TryAddLanding(path, room, free), "native landing never replaces occupied ground");
             }
             finally { nearFoot.HasTile = farFoot.HasTile = true; }
             Tile trailingEdge = Main.tile[path.Right + 1, floor - 2];

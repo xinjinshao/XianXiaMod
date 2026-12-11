@@ -67,9 +67,35 @@ public class FurnaceWorkshopPathSystem : ModSystem
             tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
         }
         for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) WorldGen.SquareTileFrame(x,y);
+        TryAddLanding(best, hall, structures);
         structures.AddProtectedStructure(best,2);
         return true;
     }
+    // Only extend the floor inside the tunnel's existing two-tile protection buffer.
+    internal static bool TryAddLanding(Rectangle path, Rectangle room, StructureMap structures)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || !HasOpenWorkshopEntrance(path, room) || !HasOpenExit(path, room)) return false;
+        bool left = path.Right == room.Left;
+        int edge = left ? path.Left - 1 : path.Right;
+        int outside = edge + (left ? -1 : 1);
+        int floor = path.Bottom - 1;
+        Tile support = Main.tile[edge, floor];
+        if (support.HasTile || support.LiquidAmount != 0 || !WorldGenerationProtection.CanChange(edge, floor, structures))
+            return false;
+        for (int y = floor - 3; y < floor; y++)
+            if (Main.tile[outside, y].HasTile || Main.tile[outside, y].LiquidAmount != 0) return false;
+        if (!WorldGenerationAccess.HasDryCavity(edge, floor - 2, room, path, new Point(edge, floor))) return false;
+
+        support.HasTile = true;
+        support.TileType = (ushort)ModContent.TileType<FurnaceSlagTile>();
+        support.Slope = SlopeType.Solid;
+        support.IsHalfBlock = false;
+        support.TileFrameX = support.TileFrameY = 0;
+        WorldGen.SquareTileFrame(edge, floor);
+        return true;
+    }
+
     internal static bool HasOpenWorkshopEntrance(Rectangle path, Rectangle room)
     {
         if (path.Width < 5 || path.Width > Limit || path.Height != Height
