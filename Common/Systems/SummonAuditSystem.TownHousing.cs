@@ -452,6 +452,10 @@ public partial class SummonAuditSystem
                 check(!Main.item.Any(item => item.active), "same player slot without the saved credential cannot recover drops");
                 string path = Path.Combine(Main.SavePath, "XianXia", "TownClaimInput", "Claimant.plr");
                 Player claimant = Player.LoadPlayer(path, false).Player;
+                if (chain)
+                    check(claimant.inventory[0].type == first && claimant.inventory[0].stack == claimant.inventory[0].maxStack
+                        && claimant.inventory[1].type == second && claimant.inventory[1].stack == quest.Stack2,
+                        "cold character retains the one-unit top-up and the complete second reward");
                 const int peer = 2;
                 claimant.whoAmI = peer;
                 claimant.active = true;
@@ -518,8 +522,6 @@ public partial class SummonAuditSystem
                     "world archive captures the claim with both reward stacks still on the ground");
                 if (chain)
                 {
-                    rewards.Single(item => item.type == first).stack--;
-                    rewards.Single(item => item.type == second).active = false;
                     var gates = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
                     try
                     {
@@ -532,6 +534,7 @@ public partial class SummonAuditSystem
                         claimant.active = true;
                         claimant.Center = resident.NPC.Center;
                         claimant.SetTalkNPC(resident.NPC.whoAmI, false);
+                        AuditCommissionPickupSync(check, claimant, first, second);
                         claimant.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.DaoSevering;
                         string followup = AuditRecoveryClick(check, resident, claimant);
                         var drops = Main.item.Where(item => item.active).ToArray();
@@ -539,7 +542,7 @@ public partial class SummonAuditSystem
                             && DownedBossSystem.SectReputation == priorTotal + next.Reputation
                             && Matches(drops) && drops.All(item => item.playerIndexTheItemIsReservedFor == winner)
                             && followup.Contains(Lang.GetItemNameValue(TypeOf(next.Reward1))),
-                            "followup claim preserves the partially collected initial stack and grants both new stacks");
+                            $"followup claim preserves the partially collected initial stack and grants both new stacks: {followup}, drops={drops.Length}, match={Matches(drops)}");
                         WriteCultivationPlayerFiles(claimant, path);
                     }
                     finally { (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = gates; }
@@ -662,6 +665,101 @@ public partial class SummonAuditSystem
         {
             (Main.netMode, Main.myPlayer, Main.player[1], Netplay.Connection, Netplay.Clients[0], Netplay.Clients[1],
                 NetMessage.buffer[0].broadcast, NetMessage.buffer[1].broadcast, Main.npcChatText) = before;
+        }
+    }
+
+    private static void AuditCommissionPickupSync(Action<bool, string> check, Player claimant, int first, int second)
+    {
+        int peer = claimant.whoAmI;
+        var before = (Main.netMode, Main.myPlayer, Main.player[peer], Netplay.Connection, Netplay.Clients[peer],
+            NetMessage.buffer[peer].broadcast, Main.showItemText);
+        var server = (Item[])Main.item.Clone();
+        int a = Array.FindIndex(server, item => item.active && item.type == first);
+        int b = Array.FindIndex(server, item => item.active && item.type == second);
+        int left = server[a].stack - 1, taken = server[b].stack;
+        var inbound = new AuditOutputSocket(true);
+        var outbound = new AuditOutputSocket(true);
+        var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        void Decode(byte[] packet, int sender)
+        {
+            byte[] payload = packet[2..];
+            using var reader = new BinaryReader(new MemoryStream(payload));
+            var buffer = new MessageBuffer { whoAmI = sender, readBuffer = payload, reader = reader };
+            buffer.GetData(0, payload.Length, out int kind);
+            check(kind == packet[2], "native commission pickup decodes the original item update");
+        }
+        try
+        {
+            Main.showItemText = false;
+            Main.player[peer] = claimant;
+            Netplay.Clients[peer] = new RemoteClient { Id = peer, State = 10, IsActive = true, Socket = inbound };
+            NetMessage.buffer[peer].broadcast = true;
+            foreach (int slot in new[] { a, b })
+            {
+                NetMessage.SendData(MessageID.SyncItem, peer, number: slot);
+                NetMessage.SendData(MessageID.ItemOwner, peer, number: slot);
+                Main.item[slot] = new Item { whoAmI = slot };
+            }
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Netplay.Connection = new RemoteServer { Socket = outbound };
+            foreach (var packet in inbound.Sent.Where(p => p[2] is MessageID.SyncItem or MessageID.ItemOwner))
+                Decode(packet, 256);
+            for (int i = 0; i < 58; i++) claimant.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+            claimant.inventory[0] = new Item(first);
+            claimant.inventory[0].stack = claimant.inventory[0].maxStack - 1;
+            foreach (int slot in new[] { a, b })
+            {
+                Main.item[slot].position = claimant.position;
+                Main.item[slot].noGrabDelay = 0;
+            }
+            grab.Invoke(claimant, new object[] { peer });
+            check(claimant.inventory[0].stack == claimant.inventory[0].maxStack && Main.item[a].stack == left
+                && Main.item[b].stack == taken, "one free unit in an existing stack admits only one commission item");
+            Main.item[a].noGrabDelay = 60;
+            claimant.inventory[1].TurnToAir();
+            grab.Invoke(claimant, new object[] { peer });
+            check(claimant.inventory[1].type == second && claimant.inventory[1].stack == taken && !Main.item[b].active,
+                "freeing a separate slot picks up the complete second reward");
+            var updates = outbound.Sent.Where(p => p[2] == MessageID.SyncItem).ToArray();
+            string trace = string.Join(",", updates.Select(p => $"{BitConverter.ToInt16(p, 3)}:{BitConverter.ToInt16(p, 21)}"));
+            check(updates.Any(p => BitConverter.ToInt16(p, 3) == a) && updates.Any(p => BitConverter.ToInt16(p, 3) == b),
+                $"native pickup sends updates for both reward slots: {trace}");
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            server.CopyTo(Main.item, 0);
+            var recovery = ModContent.GetInstance<CommissionRecovery>();
+            Main.item[a].timeSinceTheItemHasBeenReservedForSomeone = 23;
+            foreach (var packet in updates) Decode(packet, peer);
+            inbound.Sent.Clear();
+            recovery.PreUpdateItems();
+            recovery.PreUpdateItems();
+            check(Main.item[a].timeSinceTheItemHasBeenReservedForSomeone == 23
+                && inbound.Sent.Count(p => p[2] == MessageID.ItemOwner && BitConverter.ToInt16(p, 3) == a && p[5] == peer) == 1,
+                "partial sync restores only the previous reservation age and sends one ownership correction");
+            check(ReferenceEquals(Main.item[a], server[a]) && Main.item[a].playerIndexTheItemIsReservedFor == peer,
+                $"partial sync preserves original stack identity and ownership: same={ReferenceEquals(Main.item[a], server[a])}, owner={Main.item[a].playerIndexTheItemIsReservedFor}, peer={peer}");
+            check(Main.item[a].active && Main.item[a].type == first && Main.item[a].stack == left && !Main.item[b].active,
+                $"server applies the client's actual partial stack and full removal: {trace}, left={Main.item[a].stack}, active={Main.item[b].active}");
+            byte[] partial = updates.First(p => BitConverter.ToInt16(p, 3) == a);
+            foreach (bool replace in new[] { false, true })
+            {
+                Decode(partial, peer);
+                if (replace) Main.player[peer] = new Player { whoAmI = peer, active = true };
+                else claimant.active = false;
+                recovery.PreUpdateItems();
+                check(Main.item[a].playerIndexTheItemIsReservedFor == Main.maxPlayers,
+                    "a disconnected claimant or a replacement in the same slot cannot inherit a pending correction");
+                Main.player[peer] = claimant;
+                claimant.active = true;
+                Main.item[a].playerIndexTheItemIsReservedFor = peer;
+            }
+        }
+        finally
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient) server.CopyTo(Main.item, 0);
+            (Main.netMode, Main.myPlayer, Main.player[peer], Netplay.Connection, Netplay.Clients[peer],
+                NetMessage.buffer[peer].broadcast, Main.showItemText) = before;
         }
     }
 

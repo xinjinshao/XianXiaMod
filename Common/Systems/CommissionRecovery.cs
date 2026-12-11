@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
 using Terraria;
@@ -15,18 +16,68 @@ public sealed class CommissionRecovery : ModSystem
 {
     private sealed record Drop(string Owner, string Resident, Item Reward, Item Ground, int Slot);
     private static readonly List<Drop> Drops = new();
+    private readonly Dictionary<int, (Drop Drop, Player Player, int Peer, int Age)> pendingOwners = new();
     [ThreadStatic] private static Player claimant;
     [ThreadStatic] private static string owner;
 
     public override void ClearWorld()
     {
-        lock (Drops) Drops.Clear();
+        lock (Drops)
+        {
+            Drops.Clear();
+            pendingOwners.Clear();
+        }
     }
 
     internal static void Track(Player player, NPC npc, Item item, int slot)
     {
         if (claimant != player || owner == null) return;
         lock (Drops) Drops.Add(new(owner, npc.ModNPC.Name, item.Clone(), item, slot));
+    }
+
+    // Vanilla SyncItem can clear a reservation even when a full inventory leaves the stack in place.
+    // Remember only updates from the current owner, then let the engine decode the entire packet.
+    public override bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber)
+    {
+        if (Main.netMode != NetmodeID.Server || messageType != MessageID.SyncItem || (uint)playerNumber >= Main.maxPlayers)
+            return false;
+        var stream = reader.BaseStream;
+        if (!stream.CanSeek || stream.Length - stream.Position < sizeof(short)) return false;
+        long position = stream.Position;
+        int slot = reader.ReadInt16();
+        stream.Position = position;
+        if ((uint)slot >= Main.maxItems || Main.item[slot] is not { active: true } item
+            || item.playerIndexTheItemIsReservedFor != playerNumber || Main.player[playerNumber] is not { active: true } player)
+            return false;
+        lock (Drops)
+        {
+            var drop = Drops.Find(d => d.Slot == slot && ReferenceEquals(d.Ground, item) && d.Reward.type == item.type);
+            if (drop != null) pendingOwners[slot] = (drop, player, playerNumber, item.timeSinceTheItemHasBeenReservedForSomeone);
+        }
+        return false;
+    }
+
+    public override void PreUpdateItems()
+    {
+        if (Main.netMode != NetmodeID.Server) return;
+        KeyValuePair<int, (Drop, Player, int, int)>[] updates;
+        lock (Drops)
+        {
+            if (pendingOwners.Count == 0) return;
+            updates = pendingOwners.ToArray();
+            pendingOwners.Clear();
+        }
+        foreach (var (slot, pending) in updates)
+        {
+            var (drop, player, peer, age) = pending;
+            Item item = Main.item[slot];
+            if (!player.active || player.whoAmI != peer || !ReferenceEquals(Main.player[peer], player)
+                || !ReferenceEquals(item, drop.Ground) || !item.active || item.IsAir || item.type != drop.Reward.type
+                || item.playerIndexTheItemIsReservedFor != Main.maxPlayers) continue;
+            item.playerIndexTheItemIsReservedFor = player.whoAmI;
+            item.timeSinceTheItemHasBeenReservedForSomeone = age;
+            NetMessage.SendData(MessageID.ItemOwner, number: slot);
+        }
     }
 
     public override void SaveWorldData(TagCompound tag)
@@ -55,6 +106,7 @@ public sealed class CommissionRecovery : ModSystem
         lock (Drops)
         {
             Drops.Clear();
+            pendingOwners.Clear();
             foreach (var entry in tag.GetList<TagCompound>("drops"))
             {
                 Item item = ItemIO.Load(entry.GetCompound("reward"));
