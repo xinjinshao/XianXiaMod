@@ -11,7 +11,10 @@ class RewardTests(unittest.TestCase):
         calamity = "Loopback optional mod CalamityMod version=2.2.4"
         music = "Loopback optional mod CalamityModMusic version=2.0.5"
         expected = ("CalamityMod", "CalamityModMusic")
-        verify_loopback_mods("\n".join((calamity, music)), expected)
+        versions = verify_loopback_mods("\n".join((calamity, music)), expected)
+        self.assertEqual(verify_loopback_mods("\n".join((music, calamity)), expected, versions), versions)
+        with self.assertRaisesRegex(RuntimeError, "version mismatch"):
+            verify_loopback_mods("\n".join((calamity, music.replace("2.0.5", "2.1"))), expected, versions)
         for lines in ((calamity,), (calamity, calamity), (calamity, music, music)):
             with self.assertRaises(RuntimeError):
                 verify_loopback_mods("\n".join(lines), expected)

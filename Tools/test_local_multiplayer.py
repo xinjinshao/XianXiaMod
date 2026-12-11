@@ -737,14 +737,19 @@ def verify_rewards(log, role, boss):
         raise RuntimeError(f"{role}: unexpected rewards {snapshots[0]}")
 
 
-def verify_loopback_mods(log, expected):
+def verify_loopback_mods(log, expected, server_versions=None):
     loaded = re.findall(r"Loopback optional mod (\w+) version=([^\r\n]+)", log)
     if len(loaded) != len(expected) or {name for name, _ in loaded} != set(expected):
         raise RuntimeError(f"Incorrect optional mods in loopback world: {loaded}")
+    versions = dict(loaded)
+    if server_versions is not None and versions != server_versions:
+        raise RuntimeError(f"Loopback mod version mismatch: server={server_versions}, observed={versions}")
+    return versions
 
 
 def run(engine, dotnet, package, readers, world):
     dependencies = extra_mods([arg.removeprefix("--extra-mod=") for arg in sys.argv if arg.startswith("--extra-mod=")])
+    server_versions = None
     if world.name != "SummonProbe.wld":
         raise ValueError("Expected SummonProbe.wld fixture")
     for file in (engine / "tModLoader.dll", dotnet, package, world, world.with_suffix(".twld"),
@@ -940,6 +945,7 @@ def run(engine, dotnet, package, readers, world):
         return proc
 
     def wait_for(role, text, timeout=100):
+        nonlocal server_versions
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             if any(proc.poll() is not None for proc in processes):
@@ -951,7 +957,10 @@ def run(engine, dotnet, package, readers, world):
                 raise RuntimeError("runtime error in " + role)
             if text in log:
                 if dependencies and text.startswith("Loopback"):
-                    verify_loopback_mods(log, dependencies)
+                    if server_versions is None:
+                        server_log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+                        server_versions = verify_loopback_mods(server_log, dependencies)
+                    verify_loopback_mods(log, dependencies, server_versions)
                 return
             time.sleep(0.5)
         raise TimeoutError(text)
