@@ -1623,8 +1623,42 @@ public partial class SummonAuditSystem
                     string sandStep = Step(glass), bottleStep = Step(bottles);
                     check(before.Contains(sandStep + "\n" + bottleStep) && !sandStep.Contains("Mods.XianXia."),
                         "native cauldron guidance explains both furnace batches in order");
-                    WorldGen.PlaceObject(x, y, TileID.Furnaces);
+                    Recipe furnace = Main.recipe.Take(Recipe.numRecipes).First(r => !r.Disabled
+                        && r.createItem.type == ItemID.Furnace && r.HasTile(TileID.WorkBenches) && r.Conditions.Count == 0);
+                    string furnaceName = furnace.createItem.Name;
+                    string readyFurnace = ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(benchDisplay, furnaceName);
+                    string cursorFurnace = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(furnaceName, glass.createItem.Name);
+                    string placeFurnace = ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace").Format(furnaceName, glass.createItem.Name);
+                    WorldGen.PlaceObject(x, y, TileID.WorkBenches);
                     actor.AdjTiles();
+                    for (int i = 0; i < furnace.requiredItem.Count; i++)
+                        actor.inventory[20 + i] = furnace.requiredItem[i].Clone();
+                    actor.inventory[20].stack--;
+                    check(!SectLedger.GetPreparation(actor).Contains(readyFurnace),
+                        "native furnace preparation waits for the last ingredient");
+                    actor.inventory[20].stack++;
+                    Recipe.FindRecipes();
+                    check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(furnace.RecipeIndex)
+                        && SectLedger.GetPreparation(actor).Contains(readyFurnace),
+                        "native furnace readiness matches the registered workbench recipe");
+                    Main.CraftItem(furnace);
+                    check(Main.mouseItem.type == ItemID.Furnace && SectLedger.GetPreparation(actor).Contains(cursorFurnace)
+                        && actor.inventory.Skip(20).Take(furnace.requiredItem.Count).All(item => item.IsAir),
+                        "native crafted furnace on cursor replaces raw material guidance");
+                    actor.inventory[9] = Main.mouseItem;
+                    Main.mouseItem = new Item();
+                    check(SectLedger.GetPreparation(actor).Contains(placeFurnace),
+                        "native carried furnace prompts placement for glass");
+                    actor.inventory[7] = new Item(ItemID.Glass);
+                    check(SectLedger.GetPreparation(actor).Contains(ledger.GetLocalization("Guidance.PlaceCarriedRouteFurnace")
+                        .Format(furnaceName, bottles.createItem.Name)), "native carried glass moves furnace target to bottles");
+                    actor.inventory[7].TurnToAir();
+                    for (int dx = -1; dx <= 1; dx++) Main.tile[x + dx, y].ClearEverything();
+                    WorldGen.PlaceObject(x, y, actor.inventory[9].createTile);
+                    actor.AdjTiles();
+                    check(actor.adjTile[TileID.Furnaces] && !SectLedger.GetPreparation(actor).Contains(placeFurnace),
+                        "native nearby furnace suppresses redundant placement");
+                    actor.inventory[9].TurnToAir();
                     actor.inventory[bottleSlot] = glass.requiredItem.Single().Clone();
                     foreach (Recipe batch in new[] { glass, bottles })
                     {
