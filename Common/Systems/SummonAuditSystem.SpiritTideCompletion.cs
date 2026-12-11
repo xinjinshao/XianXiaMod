@@ -179,6 +179,10 @@ public partial class SummonAuditSystem
                     system.PostUpdateWorld();
                     check(NativeSpawnPressure(surface) == (600, 5),
                         "native registered Spirit Tide spawn-rate hook yields to an overlapping blood moon");
+                    int hitSlot = 2;
+                    var survivor = held.GetGlobalNPC<SpiritTideEnemies>();
+                    check(!survivor.CanHitPlayer(held, surface, ref hitSlot) && survivor.PreAI(held) && held.active,
+                        "native blood moon suppresses tide contact without retiring the enemy");
                     existingTideEnemy.GetGlobalNPC<SpiritTideEnemies>().OnKill(existingTideEnemy);
                     existingTideEnemy.active = false;
                     var baselineDuringPause = new NPC();
@@ -187,6 +191,8 @@ public partial class SummonAuditSystem
                     check(pausedSpawn.lifeMax == baselineDuringPause.lifeMax && pausedSpawn.damage == baselineDuringPause.damage
                         && pausedSpawn.defense == baselineDuringPause.defense,
                         "native natural spawn during a conflicting blood moon keeps its ordinary combat stats");
+                    check(pausedSpawn.GetGlobalNPC<SpiritTideEnemies>().CanHitPlayer(pausedSpawn, surface, ref hitSlot),
+                        "native ordinary enemy can still make contact during a tide pause");
                     pausedSpawn.GetGlobalNPC<SpiritTideEnemies>().OnKill(pausedSpawn);
                     pausedSpawn.active = false;
                     check(SpiritTideSystem.Active && SpiritTideSystem.Wave == 1 && SpiritTideSystem.Kills == 1
@@ -227,7 +233,11 @@ public partial class SummonAuditSystem
                     Main.npc[slot] = summonedBoss;
                     check(!SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1,
                         "native active boss pauses an already-running tide");
+                    check(!survivor.CanHitPlayer(held, surface, ref hitSlot) && held.active && hitSlot == 2,
+                        "native boss pause suppresses tide contact without changing cooldown slot");
                     summonedBoss.active = false;
+                    check(survivor.CanHitPlayer(held, surface, ref hitSlot),
+                        "native tide contact resumes immediately when the boss leaves");
                     check(SpiritTideSystem.CanProgress && SpiritTideSystem.RunId == firstRun,
                         "native defeated or despawned boss leaves the original tide free to resume");
                 }

@@ -153,6 +153,10 @@ Check(ChatHelper.Messages == beforePauseMessages + 2 && ChatHelper.LastKey == "M
 hook.EditSpawnPool(pausedPool, new());
 Check(pausedPool.Count == 3 && !SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByEvent"),
     "Tide spawning and normal guidance resume when the conflict ends.");
+var contactEnemy = new NPC();
+var contactHook = new SpiritTideEnemies();
+contactHook.OnSpawn(contactEnemy, new EntitySource_SpawnNPC());
+int hitSlot = 3;
 var boss = new NPC { boss = true };
 Main.npc = new[] { boss };
 system.PostUpdateWorld();
@@ -163,7 +167,13 @@ Kill();
 Check(SpiritTideSystem.Active && SpiritTideSystem.Kills == 0 && bossPool.Count == 1 && bossPool.ContainsKey(0)
     && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.PausedByBoss"),
     "A boss summoned mid-tide pauses progress and leaves normal spawns alone.");
+Check(!contactHook.CanHitPlayer(contactEnemy, Main.player[0], ref hitSlot)
+    && contactHook.PreAI(contactEnemy) && contactEnemy.active && hitSlot == 3,
+    "Boss pauses suppress boosted contact without retiring enemies or changing cooldown slots.");
+Check(new SpiritTideEnemies().CanHitPlayer(new NPC(), Main.player[0], ref hitSlot),
+    "Ordinary NPC contact remains enabled during a boss pause.");
 boss.active = false;
+Check(contactHook.CanHitPlayer(contactEnemy, Main.player[0], ref hitSlot), "Boss exit restores contact for surviving tide enemies.");
 system.PostUpdateWorld();
 hook.EditSpawnPool(bossPool, new());
 Check(SpiritTideSystem.CanProgress && bossPool.Count == 3, "An inactive boss does not block the tide from resuming.");
@@ -269,8 +279,10 @@ var oldHook = new SpiritTideEnemies();
 oldHook.OnSpawn(oldNpc, new EntitySource_SpawnNPC());
 int contactSlot = 0;
 Main.slimeRain = true;
+Check(!oldHook.CanHitPlayer(oldNpc, Main.player[0], ref contactSlot), "Slime Rain suppresses tide contact.");
 Check(oldHook.PreAI(oldNpc) && oldNpc.active, "Temporary event pauses do not retire living tide enemies.");
 Main.slimeRain = false;
+Check(oldHook.CanHitPlayer(oldNpc, Main.player[0], ref contactSlot), "Contact resumes before the next world tick.");
 int messagesBeforeDawn = ChatHelper.Messages;
 int dropsBeforeDawn = Item.Drops.Count;
 Main.dayTime = true;
