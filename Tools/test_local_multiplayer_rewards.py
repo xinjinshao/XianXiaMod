@@ -98,6 +98,12 @@ class RewardTests(unittest.TestCase):
         verify_cave_walk(logs)
         court_logs = {name: log.replace("moonbone", "heaven court") for name, log in logs.items()}
         verify_cave_walk(court_logs, "heaven court")
+        selected = {**court_logs, "server": court_logs["server"] + "\nLoopback heaven court selected=2 at=3211,1434"}
+        verify_cave_walk(selected, "heaven court", 2)
+        with self.assertRaises(RuntimeError):
+            verify_cave_walk(selected, "heaven court", 1)
+        with self.assertRaises(RuntimeError):
+            verify_cave_walk(court_logs, "heaven court", 2)
         with self.assertRaises(RuntimeError):
             verify_cave_walk({**court_logs, "Reader1": logs["Reader1"]}, "heaven court")
         for change in ("distance=201 ticks=110", "distance=255 ticks=110", "distance=202 ticks=1"):

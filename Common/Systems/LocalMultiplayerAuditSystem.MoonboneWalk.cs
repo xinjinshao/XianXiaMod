@@ -26,7 +26,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             var connectors = court ? ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors
                 : ModContent.GetInstance<MoonboneTerraceSystem>().Connectors;
-            var entry = connectors.FirstOrDefault();
+            int courtNumber = 1;
+            if (court && (!int.TryParse(File.ReadAllText(Path.Combine(Main.SavePath, "heaven-court-walk.enabled")), out courtNumber)
+                || courtNumber < 1 || courtNumber > connectors.Count))
+            { FailWipe("requested connected heaven court is missing"); return; }
+            var entry = court
+                ? connectors.OrderBy(pair => pair.Key.X).ThenBy(pair => pair.Key.Y).ElementAt(courtNumber - 1)
+                : connectors.FirstOrDefault();
             if (entry.Value.Width == 0) { FailWipe($"{structure} connector registry missing on server"); return; }
             var (area, path) = (entry.Key, entry.Value);
             bool left = path.Right == area.Left;
@@ -35,6 +41,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             int landingX = (left ? area.Left + 3 : area.Right - 3) * 16;
             File.WriteAllText(marker + ".tmp", $"{entryX},{landingX},{(path.Bottom - 1) * 16}");
             File.Move(marker + ".tmp", marker, true);
+            if (court) Report($"Loopback heaven court selected={courtNumber} at={area.X},{area.Y}");
             Report($"Loopback {structure} route distance={System.Math.Abs(landingX - entryX)}");
             role = null;
             return;

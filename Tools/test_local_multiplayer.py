@@ -284,7 +284,11 @@ def verify_star_rope(logs, chest=False):
             raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
 
 
-def verify_cave_walk(logs, structure="moonbone"):
+def verify_cave_walk(logs, structure="moonbone", court_number=None):
+    if court_number is not None:
+        selection = re.findall(r"Loopback heaven court selected=(\d+) at=\d+,\d+", logs["server"])
+        if selection != [str(court_number)]:
+            raise RuntimeError(f"Expected connected court {court_number}; observed {selection}")
     routes = re.findall(rf"Loopback {structure} route distance=(\d+)", logs["server"])
     if len(routes) != 1 or not 100 <= int(routes[0]) <= 500:
         raise RuntimeError(f"Invalid {structure} route: {routes}")
@@ -675,7 +679,15 @@ def run(engine, dotnet, package, readers, world):
     cave_chest = moonbone_chest or court_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
-    court_walk = "--heaven-court-walk" in sys.argv
+    court_options = [arg for arg in sys.argv[1:]
+                     if arg == "--heaven-court-walk" or arg.startswith("--heaven-court-walk=")]
+    court_walk = bool(court_options)
+    court_number = 1
+    if court_walk:
+        number = court_options[0].partition("=")[2] if "=" in court_options[0] else "1"
+        if len(court_options) != 1 or number not in ("1", "2"):
+            raise ValueError("Use one --heaven-court-walk option with court number 1 or 2")
+        court_number = int(number)
     cave_walk = star_rope or cave_chest or court_walk or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
@@ -717,7 +729,7 @@ def run(engine, dotnet, package, readers, world):
         if cave_walk:
             (save / "moonbone-walk.enabled").touch()
             if court_walk:
-                (save / "heaven-court-walk.enabled").touch()
+                (save / "heaven-court-walk.enabled").write_text(str(court_number), encoding="ascii")
             if court_chest:
                 (save / "heaven-court-chest.enabled").touch()
             if star_rope:
@@ -926,7 +938,7 @@ def run(engine, dotnet, package, readers, world):
             for name in ("Reader0", "Reader1"):
                 wait_for(name, f"Loopback {structure} walk {name} leg=out ")
             verify_cave_walk({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                              for name in ("server", "Reader0", "Reader1")}, structure)
+                              for name in ("server", "Reader0", "Reader1")}, structure, court_number if court_walk else None)
             print(f"Verified {structure} cave to landing traversal on both clients", flush=True)
             return
         if tide:
@@ -1355,4 +1367,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
