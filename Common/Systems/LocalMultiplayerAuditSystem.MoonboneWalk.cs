@@ -18,18 +18,23 @@ public sealed partial class LocalMultiplayerAuditSystem
             CheckMoonboneChest(server);
             return;
         }
-        string marker = Path.Combine(Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName, "moonbone-target.txt");
+        bool court = File.Exists(Path.Combine(Main.SavePath, "heaven-court-walk.enabled"));
+        string structure = court ? "heaven court" : "moonbone";
+        string marker = Path.Combine(Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName, "cave-walk-target.txt");
         if (server)
         {
-            var entry = ModContent.GetInstance<MoonboneTerraceSystem>().Connectors.FirstOrDefault();
-            if (entry.Value.Width == 0) { FailWipe("moonbone connector registry missing on server"); return; }
+            var connectors = court ? ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors
+                : ModContent.GetInstance<MoonboneTerraceSystem>().Connectors;
+            var entry = connectors.FirstOrDefault();
+            if (entry.Value.Width == 0) { FailWipe($"{structure} connector registry missing on server"); return; }
             var (area, path) = (entry.Key, entry.Value);
             bool left = path.Right == area.Left;
             int sign = left ? 1 : -1;
             int entryX = (left ? path.Left : path.Right) * 16 - sign * 10;
             int landingX = (left ? area.Left + 3 : area.Right - 3) * 16;
-            File.WriteAllText(marker, $"{entryX},{landingX},{(path.Bottom - 1) * 16}");
-            Report($"Loopback moonbone route distance={System.Math.Abs(landingX - entryX)}");
+            File.WriteAllText(marker + ".tmp", $"{entryX},{landingX},{(path.Bottom - 1) * 16}");
+            File.Move(marker + ".tmp", marker, true);
+            Report($"Loopback {structure} route distance={System.Math.Abs(landingX - entryX)}");
             role = null;
             return;
         }
@@ -45,7 +50,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             player.velocity = Vector2.Zero;
             if (Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y != 0f)
                 bossReady = true;
-            else if (++wormTicks > 240) FailWipe("moonbone entrance tiles did not finish loading");
+            else if (++wormTicks > 240) FailWipe($"{structure} entrance tiles did not finish loading");
             if (!bossReady) return;
             wormTicks = 0;
         }
@@ -54,7 +59,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         player.immuneTime = 2;
         player.fallStart = (int)(player.position.Y / 16);
         if (System.Math.Abs(player.Bottom.Y - floor) > 6 || wormTicks > 240)
-        { FailWipe($"moonbone walk left the floor or stopped: {player.Center} returning={matched}"); return; }
+        { FailWipe($"{structure} walk left the floor or stopped: {player.Center} returning={matched}"); return; }
 
         int inward = target > start ? 1 : -1;
         int origin = matched ? target : start;
@@ -62,7 +67,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int distance = (int)((player.Center.X - origin) * direction);
         if (distance >= System.Math.Abs(target - start))
         {
-            Report($"Loopback moonbone walk {role} leg={(matched ? "out" : "in")} distance={distance} ticks={wormTicks}");
+            Report($"Loopback {structure} walk {role} leg={(matched ? "out" : "in")} distance={distance} ticks={wormTicks}");
             if (matched)
             {
                 player.velocity.X = 0;

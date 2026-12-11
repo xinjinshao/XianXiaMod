@@ -284,17 +284,17 @@ def verify_star_rope(logs, chest=False):
             raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
 
 
-def verify_moonbone_walk(logs):
-    routes = re.findall(r"Loopback moonbone route distance=(\d+)", logs["server"])
+def verify_cave_walk(logs, structure="moonbone"):
+    routes = re.findall(rf"Loopback {structure} route distance=(\d+)", logs["server"])
     if len(routes) != 1 or not 100 <= int(routes[0]) <= 500:
-        raise RuntimeError(f"Invalid Moonbone route: {routes}")
+        raise RuntimeError(f"Invalid {structure} route: {routes}")
     distance = int(routes[0])
     for name in ("Reader0", "Reader1"):
-        rows = re.findall(rf"Loopback moonbone walk {name} leg=(in|out) distance=(\d+) ticks=(\d+)", logs[name])
+        rows = re.findall(rf"Loopback {structure} walk {name} leg=(in|out) distance=(\d+) ticks=(\d+)", logs[name])
         if ([row[0] for row in rows] != ["in", "out"]
                 or any(not distance <= int(length) <= distance + 4 or not 20 <= int(ticks) <= 240
                        for _, length, ticks in rows)):
-            raise RuntimeError(f"Incomplete Moonbone walk on {name}: {rows}")
+            raise RuntimeError(f"Incomplete {structure} walk on {name}: {rows}")
 
 
 def verify_moonbone_chest(logs, walk=False):
@@ -671,7 +671,8 @@ def run(engine, dotnet, package, readers, world):
     moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
-    moonbone_walk = star_rope or moonbone_chest or "--moonbone-walk" in sys.argv
+    court_walk = "--heaven-court-walk" in sys.argv
+    cave_walk = star_rope or moonbone_chest or court_walk or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -709,8 +710,10 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if moonbone_walk:
+        if cave_walk:
             (save / "moonbone-walk.enabled").touch()
+            if court_walk:
+                (save / "heaven-court-walk.enabled").touch()
             if star_rope:
                 (save / "star-rope.enabled").touch()
             if star_chest:
@@ -845,7 +848,7 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not moonbone_walk:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not cave_walk:
                 wait_for("server", "Loopback seeded " + name)
         if moonbone_chest:
             for name in clients:
@@ -910,12 +913,13 @@ def run(engine, dotnet, package, readers, world):
                               for name in log_names}, chest=star_chest)
             print("Verified native Star Abyss passage round trip on both clients", flush=True)
             return
-        if moonbone_walk:
+        if cave_walk:
+            structure = "heaven court" if court_walk else "moonbone"
             for name in ("Reader0", "Reader1"):
-                wait_for(name, f"Loopback moonbone walk {name} leg=out ")
-            verify_moonbone_walk({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                                  for name in ("server", "Reader0", "Reader1")})
-            print("Verified Moonbone cave to landing traversal on both clients", flush=True)
+                wait_for(name, f"Loopback {structure} walk {name} leg=out ")
+            verify_cave_walk({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                              for name in ("server", "Reader0", "Reader1")}, structure)
+            print(f"Verified {structure} cave to landing traversal on both clients", flush=True)
             return
         if tide:
             roles = ("server", "Reader0", "Reader1")
@@ -1343,4 +1347,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

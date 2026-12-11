@@ -1,6 +1,6 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_moonbone_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
+from test_local_multiplayer import verify_cave_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
@@ -95,13 +95,17 @@ class RewardTests(unittest.TestCase):
                            "Loopback moonbone walk Reader0 leg=out distance=202 ticks=105",
                 "Reader1": "Loopback moonbone walk Reader1 leg=in distance=202 ticks=110\n"
                            "Loopback moonbone walk Reader1 leg=out distance=202 ticks=110"}
-        verify_moonbone_walk(logs)
+        verify_cave_walk(logs)
+        court_logs = {name: log.replace("moonbone", "heaven court") for name, log in logs.items()}
+        verify_cave_walk(court_logs, "heaven court")
+        with self.assertRaises(RuntimeError):
+            verify_cave_walk({**court_logs, "Reader1": logs["Reader1"]}, "heaven court")
         for change in ("distance=201 ticks=110", "distance=255 ticks=110", "distance=202 ticks=1"):
             with self.assertRaises(RuntimeError):
-                verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace(
+                verify_cave_walk({**logs, "Reader1": logs["Reader1"].replace(
                     "leg=out distance=202 ticks=110", "leg=out " + change)})
         with self.assertRaises(RuntimeError):
-            verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
+            verify_cave_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
 
     def test_moonbone_chest(self):
         logs = {"server": "Loopback Moonbone chest server exclusive owner=Reader0\n"
