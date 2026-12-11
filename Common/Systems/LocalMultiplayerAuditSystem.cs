@@ -108,12 +108,18 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             castStep = castWarmup = 0;
             arrayCycles = File.Exists(Path.Combine(root, "arrays.enabled"));
             arrayExit = File.Exists(Path.Combine(root, "array-exit.enabled"));
+            arrayHandoff = File.Exists(Path.Combine(root, "array-handoff.enabled"));
             watchingExit = false;
             arrayRange = arrayCycles && File.Exists(Path.Combine(root, "range.enabled"));
             castItems = Mod.GetContent<ModItem>().OfType<global::XianXia.Common.Items.CultivationWeaponItem>()
-                .Where(item => !(arrayCycles || arrayExit) || item.DeploysArray)
+                .Where(item => !(arrayCycles || arrayExit || arrayHandoff) || item.DeploysArray)
                 .OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
-            if (arrayExit) castItems = castItems.Append(castItems.First()).ToArray();
+            if (arrayHandoff)
+            {
+                castItems = castItems.Skip(1).Append(castItems.First()).ToArray();
+                castStep = role == "Reader2" ? 1 : File.Exists(Path.Combine(root, "return.enabled")) ? 2 : 0;
+            }
+            else if (arrayExit) castItems = castItems.Append(castItems.First()).ToArray();
             else if (arrayCycles) castItems = castItems.Concat(castItems).ToArray();
             else if (File.Exists(Path.Combine(root, "stress.enabled")))
                 castItems = Enumerable.Repeat(castItems, 3).SelectMany(batch => batch).ToArray();

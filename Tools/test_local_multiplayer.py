@@ -181,6 +181,37 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_array_handoff(logs):
+    names = ["GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate"]
+    baseline = {}
+    for source in ("server", "Reader0", "Reader1", "Reader2", "return"):
+        role = "Reader1" if source == "return" else source
+        steps = {"Reader1": [0], "Reader2": [1], "return": [2]}.get(source, [0, 1, 2])
+        clean = re.findall(rf"Loopback clean array {role} step=(\d+) slot=1 peer=(\w+)", logs[source])
+        rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+),(\d+) cost=(\d+) array=True", logs[source])
+        exits = re.findall(rf"Loopback departure {role} step=(\d+) owner=1 disconnect=True delta=(-?\d+) survivor=(\d+)", logs[source])
+        if clean != [(str(i), "Reader2" if i == 1 else "Reader1") for i in steps] or len(rows) != len(steps):
+            raise RuntimeError(f"Incomplete array handoff on {source}")
+        for i, row in zip(steps, rows):
+            if (row[:2] != (str(i), names[i]) or (int(row[4]) == 0) != (role == "server")
+                    or baseline.setdefault(i, row[2:4]) != row[2:4]):
+                raise RuntimeError(f"Inconsistent handoff cast on {source}: {row}")
+        if len(exits) != (2 if len(steps) == 3 else 0) or any(
+                int(step) != i or abs(int(delta)) > 15 or survivor != baseline[i][0]
+                for i, (step, delta, survivor) in enumerate(exits)):
+            raise RuntimeError(f"Invalid disconnect on {source}")
+    # Include the gaps between clients, even when an extra field expires before the next join.
+    observed = re.findall(r"Loopback observed server \w+ owner=(\d+) pos=.*? step=(\d+) id=(\d+) type=(\d+)", logs["server"])
+    kinds = {kind for _, _, _, kind in observed}
+    spawns = re.findall(r"Loopback trace server step=(\d+) event=spawn owner=(\d+) id=(\d+) type=(\d+)", logs["server"])
+    if (len(kinds) != 3 or len(observed) != 6
+            or {(s, o, identity) for o, s, identity, _ in observed} != {
+                (str(i), str(o), baseline[i][o]) for i in range(3) for o in range(2)}
+            or sorted((s, o, identity, kind) for o, s, identity, kind in observed) !=
+            sorted(row for row in spawns if row[3] in kinds)):
+        raise RuntimeError("Unexpected array creation during slot handoff")
+
+
 def verify_array_exit(logs):
     names = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate"]
     baseline = None
@@ -366,7 +397,8 @@ def run(engine, dotnet, package, readers, world):
     arrays = array_range or "--arrays" in sys.argv
     stress = "--cast-stress" in sys.argv
     array_exit = "--array-exit" in sys.argv
-    casts = array_exit or arrays or stress or "--casts" in sys.argv
+    array_handoff = "--array-handoff" in sys.argv
+    casts = array_handoff or array_exit or arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
     unlocked = last_summon or "--summons-unlocked" in sys.argv
@@ -394,6 +426,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if casts:
             (save / "casts.enabled").touch()
+            if array_handoff:
+                (save / "array-handoff.enabled").touch()
             if array_exit:
                 (save / "array-exit.enabled").touch()
             if stress:
@@ -506,6 +540,35 @@ def run(engine, dotnet, package, readers, world):
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts:
                 wait_for("server", "Loopback seeded " + name)
+        if array_handoff:
+            peer_proc = clients["Reader1"]
+            for step, (peer, log) in enumerate((("Reader1", "Reader1"), ("Reader2", "Reader2"), ("Reader1", "return"))):
+                if step:
+                    character = root / peer / "Players" / (peer + ".plr")
+                    if step == 1:
+                        fixture(readers / character.name, character.parent, ".tplr")
+                    else:
+                        (root / peer / "return.enabled").touch()
+                    peer_proc = launch(peer, ["-join", "127.0.0.1", "-player", character], log)
+                participants = (("server", "server"), ("Reader0", "Reader0"), (peer, log))
+                for name, source in participants:
+                    wait_for(source, f"Loopback clean array {name} step={step} slot=1 peer={peer}")
+                for marker, result in (("equip", "equipped"), ("fire", "cast")):
+                    for name, _ in participants:
+                        (root / name / f"{marker}-{step}.enabled").touch()
+                    for name, source in participants:
+                        wait_for(source, f"Loopback {result} {name} step={step} ")
+                if step < 2:
+                    peer_proc.kill()
+                    peer_proc.wait(timeout=10)
+                    peer_proc.stdin.close()
+                    processes.remove(peer_proc)
+                    for name in ("server", "Reader0"):
+                        wait_for(name, f"Loopback departure {name} step={step} ")
+            verify_array_handoff({key: (root / (key + ".log")).read_text(encoding="utf8", errors="replace")
+                                  for key in ("server", "Reader0", "Reader1", "Reader2", "return")})
+            print("Verified two array disconnects, replacement and return", flush=True)
+            return
         if casts:
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
@@ -794,4 +857,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--cast-stress")))

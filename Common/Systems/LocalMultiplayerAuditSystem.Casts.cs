@@ -10,6 +10,22 @@ using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 
+// Scripted casts call Shoot directly. Window focus changes must not fire the held item.
+public sealed class LoopbackCastInput : ModPlayer
+{
+    public override bool IsLoadingEnabled(Mod mod) =>
+        System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0
+        && File.Exists(Path.Combine(Main.SavePath, "casts.enabled"));
+
+    public override void SetControls()
+    {
+        if (Player.whoAmI != Main.myPlayer || Main.worldName != "SummonProbe") return;
+        if (Player.controlUseItem || Player.controlUseTile)
+            Mod.Logger.Info($"Loopback suppressed use input tick={Main.GameUpdateCount}");
+        Player.controlUseItem = Player.controlUseTile = false;
+    }
+}
+
 public sealed class LoopbackCastTrace : GlobalProjectile
 {
     public override bool IsLoadingEnabled(Mod mod) =>
@@ -47,13 +63,14 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Vector2 rangeOrigin;
     private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
     private int retryMask;
-    private bool arrayExit, watchingExit, exitRequested;
+    private bool arrayExit, arrayHandoff, watchingExit, exitRequested;
+    private int BaseRevision(Player actor) => arrayHandoff && actor.whoAmI == 1 ? 0 : castStep;
     private int exitType, exitTick, clearedTick;
 
     private void CheckArrayExit(bool server)
     {
-        bool disconnect = castStep == 3;
-        int owner = castStep % 2;
+        bool disconnect = arrayHandoff || castStep == 3;
+        int owner = arrayHandoff ? 1 : castStep % 2;
         var actor = Main.player[owner];
         if (!disconnect && !server && Main.myPlayer == owner && !exitRequested &&
             File.Exists(Path.Combine(Main.SavePath, $"death-{castStep}.enabled")))
@@ -95,6 +112,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report($"Loopback departure {role} step={castStep} owner={owner} disconnect={disconnect} delta={clearedTick-exitTick} survivor={castIds[other]}");
         watchingExit = matched = false;
         stable = wormTicks = 0;
+        if (arrayHandoff) castWarmup = 0;
         if (++castStep == castItems.Length) role = null;
     }
 
@@ -180,12 +198,33 @@ public sealed partial class LocalMultiplayerAuditSystem
         // Wait for all three game loops to advance after the second player joins.
         if (castWarmup < 180)
         {
-            if (++castWarmup == 180) Report($"Loopback cast ready {role}");
+            if (++castWarmup == 180)
+            {
+                if (arrayHandoff)
+                {
+                    var peer = Main.player[1];
+                    var state = peer.GetModPlayer<XianXiaPlayer>();
+                    var types = castItems.Select(item => new Item(item.Type).shoot).ToHashSet();
+                    if (types.Count != castItems.Length || types.Any(t => t <= 0 || t >= ProjectileLoader.ProjectileCount))
+                    { FailWipe("invalid handoff field types"); return; }
+                    bool stale = false;
+                    foreach (var shot in Main.ActiveProjectiles)
+                        if (shot.owner == 1 && types.Contains(shot.type)) stale = true;
+                    if (peer.name != (castStep == 1 ? "Reader2" : "Reader1") || stale ||
+                        state.ResourceRevision != 0 || state.arrayDeploymentCooldown != 0 ||
+                        Main.player[0].GetModPlayer<XianXiaPlayer>().ResourceRevision != castStep)
+                    {
+                        FailWipe($"array handoff step={castStep} peer={peer.name} stale={stale} cd={state.arrayDeploymentCooldown} {CastStatus()}");
+                        return;
+                    }
+                    Report($"Loopback clean array {role} step={castStep} slot=1 peer={peer.name}");
+                }
+                else Report($"Loopback cast ready {role}");
+            }
             return;
         }
         // Capture unexpected payments before the next setup overwrites energy and cooldown.
-        int ceiling = castStep + (matched ? 1 : 0);
-        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision > ceiling))
+        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision > BaseRevision(p) + (matched ? 1 : 0)))
         {
             FailWipe($"cast revision step={castStep} matched={matched} tick={stable} {CastStatus()}");
             return;
@@ -240,7 +279,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!matched)
         {
             bool ready = Main.player.Take(2).All(p => p.HeldItem.type == sample.Type &&
-                p.GetModPlayer<XianXiaPlayer>().ResourceRevision == castStep &&
+                p.GetModPlayer<XianXiaPlayer>().ResourceRevision == BaseRevision(p) &&
                 p.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 530 &&
                 p.GetModPlayer<XianXiaPlayer>().WeaponShotCooldown == 0);
             if (!ready || wormTicks < 20)
@@ -281,11 +320,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!server)
         {
             var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
-            if (state.ResourceRevision == castStep + 1 && state.spiritualEnergy == 530 - castCost
+            if (state.ResourceRevision == BaseRevision(Main.LocalPlayer) + 1 && state.spiritualEnergy == 530 - castCost
                 && (state.arrayDeploymentCooldown > 0) == sample.DeploysArray) castPaid = true;
         }
         bool done = castIds.All(id => id >= 0) && (server || castPaid)
-            && Main.player.Take(2).All(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision == castStep + 1);
+            && Main.player.Take(2).All(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision == BaseRevision(p) + 1);
         if (arrayCycles)
         {
             if (stable > 570) { FailWipe($"array timeout {sample.Name} paid={castPaid} retries={retryMask} {CastStatus()}"); return; }
@@ -295,7 +334,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (done && stable >= 45)
         {
             Report($"Loopback cast {role} step={castStep} item={sample.Name} ids={castIds[0]},{castIds[1]} cost={castCost} array={sample.DeploysArray}");
-            if (arrayExit)
+            if (arrayExit || arrayHandoff && castStep < 2)
             {
                 exitType = Main.player[0].HeldItem.shoot;
                 exitTick = clearedTick = 0;

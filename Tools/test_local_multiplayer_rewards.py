@@ -1,11 +1,35 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_cast_trace, verify_array_exit
+from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_array_handoff(self):
+        logs = {key: "" for key in ("server", "Reader0", "Reader1", "Reader2", "return")}
+        for i, item in enumerate(("GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate")):
+            peer = "Reader2" if i == 1 else "Reader1"
+            for name in ("server", "Reader0", peer):
+                key = "return" if i == 2 and name == peer else name
+                logs[key] += f"Loopback clean array {name} step={i} slot=1 peer={peer}\n"
+                logs[key] += f"Loopback cast {name} step={i} item={item} ids=3,4 cost={0 if name == 'server' else 6} array=True\n"
+                if i < 2 and name != peer:
+                    logs[key] += f"Loopback departure {name} step={i} owner=1 disconnect=True delta=0 survivor=3\n"
+            for owner in range(2):
+                logs["server"] += f"Loopback observed server {item} owner={owner} pos=X step={i} id={3+owner} type={100+i}\n"
+                logs["server"] += f"Loopback trace server step={i} event=spawn owner={owner} id={3+owner} type={100+i}\n"
+        verify_array_handoff(logs)
+        with self.assertRaises(RuntimeError):
+            verify_array_handoff({**logs, "server": logs["server"] +
+                                  "Loopback trace server step=1 event=spawn owner=0 id=3 type=100\n"})
+        for key, old, new in (("return", "slot=1", "slot=0"), ("Reader2", "peer=Reader2", "peer=Reader1"),
+                              ("Reader0", "survivor=3", "survivor=4"), ("server", "delta=0", "delta=16"),
+                              ("Reader1", "cost=6", "cost=0"), ("return", "ids=3,4", "ids=4,3"),
+                              ("server", "owner=1", "owner=0"), ("Reader2", "step=1", "step=2")):
+            with self.subTest(key=key, new=new), self.assertRaises(RuntimeError):
+                verify_array_handoff({**logs, key: logs[key].replace(old, new, 1)})
+
     def test_array_departures(self):
         logs = {}
         for role in ("server", "Reader0", "Reader1"):
