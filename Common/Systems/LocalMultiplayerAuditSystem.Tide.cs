@@ -44,13 +44,21 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Main.time = 1000;
                 NetMessage.SendData(MessageID.WorldData);
             }
-            int count = tideStep switch { 1 => 5, 2 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
+            int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
                     ModContent.NPCType<WanderingSpiritSlime>());
                 if (slot >= Main.maxNPCs) { FailWipe("tide spawn failed"); return; }
                 var npc = Main.npc[slot];
+                if (tideStep == 3)
+                {
+                    // Let Terraria dispatch the death and its registered global hooks.
+                    npc.Center = new Microsoft.Xna.Framework.Vector2(npc.Center.X, (float)(Main.worldSurface * 16 + 16));
+                    npc.StrikeInstantKill();
+                    if (npc.active) { FailWipe("underground tide enemy survived"); return; }
+                    continue;
+                }
                 var hook = npc.GetGlobalNPC<SpiritTideEnemies>();
                 hook.OnKill(npc);
                 hook.OnKill(npc);
