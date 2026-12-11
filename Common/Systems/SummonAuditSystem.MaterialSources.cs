@@ -118,11 +118,34 @@ public partial class SummonAuditSystem
                 }
             }
             var previousCulture = Language.ActiveCulture;
+            bool previousHive = Main.notTheBeesWorld;
             try
             {
                 foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
                 {
                     LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    string honey = culture == GameCulture.CultureName.English ? "water or honey" : "\u6c34\u4e2d\u6216\u8702\u871c";
+                    foreach (bool hive in new[] { false, true, false })
+                    {
+                        Main.notTheBeesWorld = hive;
+                        foreach (var crate in crates)
+                        {
+                            var material = new Item(crate.BiomeMaterialType);
+                            var hints = new List<TooltipLine>();
+                            material.GetGlobalItem<MaterialSourceHelp>().ModifyTooltips(material, hints);
+                            string text = hints.Single(line => line.Name == "FishingSource" + crate.Type).Text;
+                            check(text.Contains(honey) == hive && text.Contains(crate.CatchBiome().DisplayName.Value)
+                                && text.Contains(Lang.GetItemNameValue(crate.Type)) && text.Contains("2–4")
+                                && text.Contains(crate.OpeningStatusText()) && !text.Contains('{'),
+                                $"native fishing material hint tracks liquid for {crate.Name} in {culture}, hive={hive}");
+                        }
+                        var stoneLines = new List<TooltipLine>();
+                        new Item(stone).ModItem.ModifyTooltips(stoneLines);
+                        string hint = stoneLines.Single(line => line.Name == "SpiritVeinFishingSource").Text;
+                        check(hint.Contains(honey) == hive && hint.Contains(Lang.GetItemNameValue(
+                            ModContent.ItemType<global::XianXia.Content.Items.Fishing.SpiritVeinFishingCrate>())),
+                            $"native stone fishing hint tracks liquid in {culture}, hive={hive}");
+                    }
                     foreach (var (type, stack) in tideRewards.Append(new KeyValuePair<int, int>(ModContent.ItemType<SpiritGel>(), 0)))
                     {
                         var item = new Item(type);
@@ -138,6 +161,7 @@ public partial class SummonAuditSystem
             }
             finally
             {
+                Main.notTheBeesWorld = previousHive;
                 LanguageManager.Instance.SetLanguage(previousCulture);
             }
             var before = catalog.ForItem(stone).ToArray();

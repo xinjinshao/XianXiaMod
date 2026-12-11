@@ -19,7 +19,7 @@ namespace Terraria.Utilities {public class UnifiedRandom {
     public bool Win=true;public int Calls;public bool PickMaximum;public bool NextBool(int n){Calls++;return Win;}public int Next(int min,int max)=>PickMaximum?max-1:min;public int Next(int max)=>PickMaximum?max-1:0;
 }}
 
-namespace XianXia.Common.Systems {public static class CalamityRecipeSystem {public static string SourceHint="";public static string GetSourceHint()=>SourceHint;}}
+namespace XianXia.Common.Systems {public static class CultivationFishingRules {public static bool AllowsHoney;} public static class CalamityRecipeSystem {public static string SourceHint="";public static string GetSourceHint()=>SourceHint;}}
 namespace Terraria {public static class Lang {public static string GetItemNameValue(int type)=>$"registered item {type}";}}
 namespace Terraria.Localization {public static class Language {public static string GetTextValue(string key, object argument)=>$"{key}: {argument}";}}
 namespace XianXia.Content.Items.Fishing {public class SpiritVeinFishingCrate {}}

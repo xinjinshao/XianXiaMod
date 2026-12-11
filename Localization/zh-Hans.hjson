@@ -5,6 +5,7 @@ Mods: {
 				DisplayName: 下品灵石
 				Tooltip: 可在浅层灵脉中开采。若创建世界时开启修行世界生成，部分地下金箱也会提供补给。拾取或携带后会发现灵气。
 				FishingSource: "也可开启{0}获得。天然或人工浅层灵脉均可钓到该匣。"
+				HoneyFishingSource: "也可开启{0}获得。在天然或人工浅层灵脉的水中或蜂蜜中均可钓到该匣。"
 			}
 
 			SpiritGel: {

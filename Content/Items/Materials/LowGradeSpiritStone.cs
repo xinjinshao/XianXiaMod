@@ -13,7 +13,9 @@ public class LowGradeSpiritStone : ModItem
     {
         string crateName = Lang.GetItemNameValue(ModContent.ItemType<SpiritVeinFishingCrate>());
         tooltips.Add(new TooltipLine(Mod, "SpiritVeinFishingSource",
-            Language.GetTextValue("Mods.XianXia.Items.LowGradeSpiritStone.FishingSource", crateName)));
+            Language.GetTextValue(global::XianXia.Common.Systems.CultivationFishingRules.AllowsHoney
+                ? "Mods.XianXia.Items.LowGradeSpiritStone.HoneyFishingSource"
+                : "Mods.XianXia.Items.LowGradeSpiritStone.FishingSource", crateName)));
         string hint = global::XianXia.Common.Systems.CalamityRecipeSystem.GetSourceHint();
         if (hint.Length > 0) tooltips.Add(new TooltipLine(Mod, "CalamitySource", hint));
     }

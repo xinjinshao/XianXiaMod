@@ -58,6 +58,12 @@ XianXia.Common.Systems.CalamityRecipeSystem.SourceHint="";sourceStone.ModifyTool
 Check(sourceLines.Count==1 && sourceLines[0].Text=="Mods.XianXia.Items.LowGradeSpiritStone.FishingSource: registered item 900",
     "Spirit stone always advertises the registered fishing crate without an unavailable compatibility source");
 sourceLines.Clear();
+XianXia.Common.Systems.CultivationFishingRules.AllowsHoney=true;
+sourceStone.ModifyTooltips(sourceLines);
+Check(sourceLines.Count==1 && sourceLines[0].Text=="Mods.XianXia.Items.LowGradeSpiritStone.HoneyFishingSource: registered item 900",
+    "Hive stone source uses the localized honey hint and the same registered crate");
+sourceLines.Clear();
+XianXia.Common.Systems.CultivationFishingRules.AllowsHoney=false;
 XianXia.Common.Systems.CalamityRecipeSystem.SourceHint="localized registered recipe source";sourceStone.ModifyTooltips(sourceLines);
 Check(sourceLines.Count==2&&sourceLines[1].Text==XianXia.Common.Systems.CalamityRecipeSystem.SourceHint,
     "Optional source is displayed alongside the native fishing source");

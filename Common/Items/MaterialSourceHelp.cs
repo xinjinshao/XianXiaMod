@@ -36,7 +36,8 @@ public class MaterialSourceHelp : GlobalItem
         foreach (var crate in catalog.FishingForItem(item.type))
         {
             var biome = crate.CatchBiome();
-            string key = biome == null ? "FishingSource" : "FishingSourceAtBiome";
+            string key = biome == null ? "FishingSource"
+                : CultivationFishingRules.AllowsHoney ? "HoneyFishingSourceAtBiome" : "FishingSourceAtBiome";
             tooltips.Add(new TooltipLine(Mod, "FishingSource" + crate.Type,
                 Language.GetTextValue("Mods.XianXia.MaterialSources." + key,
                     Lang.GetItemNameValue(crate.Type), CultivationFishingCrate.MaterialMin, CultivationFishingCrate.MaterialMax,

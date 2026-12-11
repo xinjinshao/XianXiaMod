@@ -8,6 +8,7 @@
         SpiritTideCompletionSource: "Completing wave three of Spirit Tide Night awards ×{0}."
         FishingSource: "Fishing source: {0} (contains {1}–{2}). {3}"
         FishingSourceAtBiome: "Fish in water in {4} for {0} (contains {1}–{2}). {3}"
+        HoneyFishingSourceAtBiome: "Fish in water or honey in {4} for {0} (contains {1}–{2}). {3}"
         FishingStoneSource: "Each cultivation fishing crate contains {0}–{1} stones. This world can open {2} of {3} crate types."
         UndergroundChestStoneSource: "Some unlocked underground Gold Chests contain {0}–{1} stones in worlds created with XianXia world generation enabled."
         ShopStoneSource: "Sold by: {0}."

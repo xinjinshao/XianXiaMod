@@ -8,6 +8,7 @@
         SpiritTideCompletionSource: "完成灵潮夜第三波可获得此物品 ×{0}。"
         FishingSource: "钓鱼来源：{0}（内含{1}–{2}份）。{3}"
         FishingSourceAtBiome: "在{4}的水中钓鱼可获得{0}（内含{1}–{2}份）。{3}"
+        HoneyFishingSourceAtBiome: "在{4}的水中或蜂蜜中可钓到{0}（内含{1}–{2}份）。{3}"
         FishingStoneSource: "每种修行钓鱼匣均含{0}–{1}枚灵石，本世界可开启其中{2}/{3}种。"
         UndergroundChestStoneSource: "创建世界时若启用了仙侠世界生成，部分未上锁的地下金箱内会有{0}–{1}枚灵石。"
         ShopStoneSource: "可向以下居民购买：{0}。"
