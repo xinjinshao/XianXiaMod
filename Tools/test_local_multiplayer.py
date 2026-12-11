@@ -325,18 +325,25 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False):
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
     winner = owners[0]
+    reconnect = winner if mine else "Reader1"
+    reconnect_log = "miner-reload" if mine else "Reader1-reload"
     evidence = {
         "server": [f"server exclusive owner={winner}", "server emptied, released and saved"],
         "server-reload": ["server reloaded empty"],
-        "Reader1-reload": ["Reader1 opened empty"],
+        reconnect_log: [f"{reconnect} opened empty"],
     }
     for name in ("Reader0", "Reader1"):
         outcome = f"collected {bundle}" if name == winner else "opened empty"
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     if mine:
+        totals = re.findall(rf"{prefix} {winner} saved mining inventory stones=(\d+)", logs[winner])
+        if len(totals) != 1 or int(totals[0]) <= 0:
+            raise RuntimeError(f"Invalid saved mining inventory on {winner}: {totals}")
         evidence[winner].append(f"{winner} mined and picked up 1 stone")
+        evidence[winner].append(f"{winner} saved mining inventory stones={totals[0]}")
         evidence["server-reload"].append("server reloaded mined cell")
-        evidence["Reader1-reload"].append("Reader1 confirmed mined cell after restart")
+        evidence[reconnect_log].extend([f"{reconnect} confirmed mined cell after restart",
+                                       f"{reconnect} reloaded mining inventory stones={totals[0]}"])
     if walk:
         distances = re.findall(rf"{prefix} server approach distance=(\d+)", logs["server"])
         if len(distances) != 1 or not (56 if thunder else 100) <= int(distances[0]) <= 1024:
@@ -917,15 +924,17 @@ def run(engine, dotnet, package, readers, world):
             (root / "moonbone-observe.enabled").touch()
             wait_for("server", f"{chest_log} server exclusive owner=")
             (root / "moonbone-release.enabled").touch()
-            wait_for("server", f"{chest_log} server emptied, released and saved")
             for name in clients:
                 wait_for(name, f"{chest_log} {name} collected" if
                          f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace")
                          else f"{chest_log} {name} opened empty")
+            reconnect, reconnect_log = "Reader1", "Reader1-reload"
             if shallow_mine:
-                owner = next(name for name in clients
+                reconnect = next(name for name in clients
                              if f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace"))
-                wait_for(owner, f"{chest_log} {owner} mined and picked up 1 stone")
+                reconnect_log = "miner-reload"
+                wait_for(reconnect, f"{chest_log} {reconnect} saved mining inventory")
+            wait_for("server", f"{chest_log} server emptied, released and saved")
             for proc in reversed(processes):
                 proc.terminate()
                 proc.wait(timeout=10)
@@ -934,14 +943,14 @@ def run(engine, dotnet, package, readers, world):
             (root / "server" / "moonbone-reload.enabled").touch()
             launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy], "server-reload")
             wait_for("server-reload", "Server started")
-            player = root / "Reader1" / "Players" / "Reader1.plr"
-            launch("Reader1", ["-join", "127.0.0.1", "-player", player], "Reader1-reload")
+            player = root / reconnect / "Players" / (reconnect + ".plr")
+            launch(reconnect, ["-join", "127.0.0.1", "-player", player], reconnect_log)
             wait_for("server-reload", f"{chest_log} server reloaded empty")
-            wait_for("Reader1-reload", f"{chest_log} Reader1 opened empty")
+            wait_for(reconnect_log, f"{chest_log} {reconnect} opened empty")
             if shallow_mine:
-                wait_for("Reader1-reload", f"{chest_log} Reader1 confirmed mined cell after restart")
+                wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded mining inventory")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                                   for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")},
+                                   for name in ("server", "Reader0", "Reader1", "server-reload", reconnect_log)},
                                   walk=moonbone_chest_walk or structure != "Moonbone", structure=structure, mine=shallow_mine)
             print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return

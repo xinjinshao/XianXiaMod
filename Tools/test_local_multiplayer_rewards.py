@@ -156,11 +156,18 @@ class RewardTests(unittest.TestCase):
         verify_moonbone_chest(shallow, walk=True, structure="Shallow chamber")
         mined = {**shallow, "Reader0": shallow["Reader0"] + "\nLoopback Shallow chamber chest Reader0 mined and picked up 1 stone",
                  "server-reload": shallow["server-reload"] + "\nLoopback Shallow chamber chest server reloaded mined cell",
-                 "Reader1-reload": shallow["Reader1-reload"] + "\nLoopback Shallow chamber chest Reader1 confirmed mined cell after restart"}
+                 "miner-reload": "Loopback Shallow chamber chest Reader0 opened empty\n"
+                                 "Loopback Shallow chamber chest Reader0 confirmed mined cell after restart\n"
+                                 "Loopback Shallow chamber chest Reader0 reloaded mining inventory stones=1"}
+        mined["Reader0"] += "\nLoopback Shallow chamber chest Reader0 saved mining inventory stones=1"
         verify_moonbone_chest(mined, walk=True, structure="Shallow chamber", mine=True)
-        for missing in ("Reader0", "server-reload", "Reader1-reload"):
+        for missing in ("Reader0", "server-reload"):
             with self.assertRaises(RuntimeError):
                 verify_moonbone_chest({**mined, missing: shallow[missing]}, walk=True, structure="Shallow chamber", mine=True)
+        for invalid in (mined["miner-reload"].replace("Reader0", "Reader1"),
+                        mined["miner-reload"].replace("stones=1", "stones=0")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**mined, "miner-reload": invalid}, walk=True, structure="Shallow chamber", mine=True)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**shallow, "Reader0": shallow["Reader0"].replace("12/25/1", "12/25/2")},
                                   walk=True, structure="Shallow chamber")
