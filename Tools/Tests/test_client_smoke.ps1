@@ -38,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17,18,19,20,21) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17,18,19,20,21,22,23) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -61,7 +61,7 @@ function Start-Process {
             $messages += "Boss Checklist registered 11/12 XianXia bosses."
         }
     }
-    if ($fixture.Launches -ge 18) {
+    if ($fixture.Launches -ge 18 -and $fixture.Launches -le 21) {
         if ($ArgumentList -notcontains "-skipselect") { throw "Missing world entry flag" }
         foreach ($file in "Players/Reader.plr", "Players/Reader.tplr", "Worlds/Probe.wld", "Worlds/Probe.twld") {
             if (!(Test-Path -LiteralPath (Join-Path $run $file))) { throw "Missing isolated fixture $file" }
@@ -70,6 +70,20 @@ function Start-Process {
         if ($fixture.Launches -ne 19) { $messages += "Entering world with player: Reader, IsCloud=False, Width: 4200" }
         if ($fixture.Launches -eq 20) { $messages += "[Main Thread/ERROR] [tML]: fixture error" }
         if ($fixture.Launches -eq 21) { $messages[-1] = "Entering world with player: ReaderExtra, IsCloud=False, Width: 4200" }
+    }
+    if ($fixture.Launches -in 22,23) {
+        $phase = if ($fixture.Launches -eq 22) { "write" } else { "read" }
+        if ($ArgumentList[-1] -ne $phase -or $ArgumentList[-2] -ne "-xianxia-save-probe" -or
+            !(Test-Path -LiteralPath (Join-Path $run "save-probe.enabled"))) { throw "Incorrect save probe launch" }
+        $messages += "Loading World: SummonProbe, IsCloud=False, Width: 4200"
+        $messages += "Entering world with player: Reader0, IsCloud=False, Width: 4200"
+        if ($phase -eq "write") {
+            $fixture.Run = $run
+            [IO.File]::WriteAllText((Join-Path $run "save-probe.txt"), "1,True")
+        } else {
+            if ($run -ne $fixture.Run) { throw "Reload used a different directory" }
+            $messages += "XianXia save probe restored 1,True"
+        }
     }
     if ($fixture.Launches -eq 15) { $messages = $messages -replace 'v0[.]1[.]5', 'v0.1.6' }
     if ($fixture.Launches -eq 17) { $messages[1] = "完成最后步骤：XianXia" }
@@ -172,7 +186,23 @@ try {
         }
         if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "World entry check leaked its client process" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 21) { throw "Runs shared a save directory" }
+    try {
+        & $tool @options @entry -SaveRoundTrip | Out-Null
+        throw "Unexpected fixture accepted"
+    } catch {
+        if (!$_.Exception.Message.Contains("requires Reader0")) { throw }
+    }
+    foreach ($file in "Reader0.plr", "Reader0.tplr", "SummonProbe.wld", "SummonProbe.twld") {
+        Set-Content -LiteralPath (Join-Path $root $file) -Value "fixture"
+    }
+    $entry.PlayerPath = Join-Path $root "Reader0.plr"
+    $entry.WorldPath = Join-Path $root "SummonProbe.wld"
+    $options.LoadWaitSeconds = 9
+    $output = & $tool @options @entry -SaveRoundTrip
+    if ($output[-1] -notmatch "save and reload passed" -or (Test-Path (Join-Path $fixture.Run "save-probe.enabled"))) {
+        throw "Save round trip evidence or cleanup missing"
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 22) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

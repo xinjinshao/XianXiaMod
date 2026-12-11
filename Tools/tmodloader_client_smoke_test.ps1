@@ -9,10 +9,15 @@ param(
     [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90,
     [version]$ExpectedVersion,
     [string]$PlayerPath,
-    [string]$WorldPath
+    [string]$WorldPath,
+    [switch]$SaveRoundTrip
 )
 
 $ErrorActionPreference = "Stop"
+if ($SaveRoundTrip -and ([IO.Path]::GetFileName($PlayerPath) -cne "Reader0.plr" -or
+    [IO.Path]::GetFileName($WorldPath) -cne "SummonProbe.wld")) {
+    throw "SaveRoundTrip requires Reader0.plr and SummonProbe.wld fixtures."
+}
 $engine = (Resolve-Path -LiteralPath $TModLoaderDir).Path
 if ([bool]$PackagePath -eq [bool]$Baseline) {
     throw "Specify either PackagePath or Baseline."
@@ -78,9 +83,6 @@ $enabled | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding U
     UseSteelSeriesRGB = $false
 } | ConvertTo-Json |
     Set-Content -LiteralPath (Join-Path $runRoot "config.json") -Encoding UTF8
-$stdout = Join-Path $runRoot "client.log"
-$stderr = Join-Path $runRoot "client.err.log"
-Write-Output "Isolated client logs: $stdout; $stderr"
 
 function Read-ClientLog([string]$Path) {
     if (!(Test-Path -LiteralPath $Path)) { return "" }
@@ -89,8 +91,13 @@ function Read-ClientLog([string]$Path) {
     try { return $reader.ReadToEnd() } finally { $reader.Dispose() }
 }
 
+function Invoke-ClientCheck([string]$phase) {
+$stdout = Join-Path $runRoot "$phase.log"
+$stderr = Join-Path $runRoot "$phase.err.log"
+Write-Output "Isolated client logs: $stdout; $stderr"
 $arguments = @("tModLoader.dll", "-nosteam", "-tmlsavedirectory", ('"' + $runRoot + '"'), "-modpath", ('"' + $mods + '"'))
 if ($WorldPath) { $arguments += "-skipselect" }
+if ($SaveRoundTrip) { $arguments += @("-xianxia-save-probe", $phase) }
 $client = Start-Process -FilePath $dotnetExe -ArgumentList $arguments -WorkingDirectory $engine -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
 $enteredAt = $null
 $timer = [Diagnostics.Stopwatch]::StartNew()
@@ -141,6 +148,13 @@ try {
             }
             if ($entered -and $null -eq $enteredAt) { $enteredAt = $timer.Elapsed.TotalSeconds }
             $loaded = $entered -and !$client.HasExited -and ($timer.Elapsed.TotalSeconds - $enteredAt -ge 5)
+            if ($SaveRoundTrip -and $loaded) {
+                $loaded = if ($phase -eq "write") {
+                    Test-Path -LiteralPath (Join-Path $runRoot "save-probe.txt") -PathType Leaf
+                } else {
+                    $log.Contains("XianXia save probe restored $expectedState")
+                }
+            }
         }
     } while (!$failed -and !$loaded -and !$client.HasExited -and $timer.Elapsed.TotalSeconds -lt $LoadWaitSeconds)
 
@@ -175,4 +189,19 @@ try {
 } finally {
     if (!$client.HasExited) { $client.Kill(); $client.WaitForExit() }
     $client.Dispose()
+}
+}
+
+if ($SaveRoundTrip) {
+    $marker = Join-Path $runRoot "save-probe.enabled"
+    New-Item -ItemType File -Path $marker | Out-Null
+    try {
+        Invoke-ClientCheck "write"
+        $expectedState = [IO.File]::ReadAllText((Join-Path $runRoot "save-probe.txt"))
+        if ($expectedState -notmatch '^[0-3],(True|False)$') { throw "Invalid save probe result" }
+        Invoke-ClientCheck "read"
+        Write-Output "Client save and reload passed: $expectedState"
+    } finally { Remove-Item -LiteralPath $marker }
+} else {
+    Invoke-ClientCheck "client"
 }
