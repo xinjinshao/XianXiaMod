@@ -243,7 +243,7 @@ def verify_paid_skills(logs):
                 raise RuntimeError(f"Unexpected skill payment on {role}: {paid}")
 
 
-def verify_tide(logs):
+def verify_tide(logs, natural=False):
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
     for role in ("server", "Reader0", "Reader1"):
@@ -252,6 +252,8 @@ def verify_tide(logs):
                     for i, (wave, kills) in enumerate(stages)]
         if rows != expected:
             raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
+        if logs[role].count(f"Loopback tide natural spawn {role}") != int(natural):
+            raise RuntimeError(f"Unexpected natural Spirit Tide spawn evidence on {role}")
         pickups = re.findall(rf"Loopback tide pickup {role} collector=([0-9,]+) observer=([0-9,]+) slots=(\d+,\d+,\d+,\d+)", logs[role])
         if len(pickups) != 1 or pickups[0][:2] != ("1,5,2,20", "0,0,0,0"):
             raise RuntimeError(f"Invalid Spirit Tide pickup on {role}: {pickups}")
@@ -572,7 +574,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    tide = "--tide" in sys.argv
+    tide_natural = "--tide-natural" in sys.argv
+    tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
     partial_recovery = "--commission-partial" in sys.argv
     recovery = partial_recovery or "--commission-recovery" in sys.argv
@@ -610,6 +613,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if tide:
             (save / "tide.enabled").touch()
+            if tide_natural:
+                (save / "tide-natural.enabled").touch()
         elif ammo:
             (save / "ammo.enabled").touch()
         elif commissions:
@@ -746,7 +751,7 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 wait_for(name, f"Loopback tide pickup {name} ")
             verify_tide({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                         for name in roles})
+                         for name in roles}, natural=tide_natural)
             print("Verified Spirit Tide start, pause, waves, dawn, restart and pearl", flush=True)
             return
         if ammo:
@@ -1160,4 +1165,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

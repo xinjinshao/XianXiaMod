@@ -17,6 +17,7 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int tideStep, tideStoneBaseline;
+    private Point tideSurfaceSite;
     private readonly int[,] tideInventoryBaseline = new int[2, 4];
 
     private readonly System.Collections.Generic.HashSet<int> tideExistingDrops = new();
@@ -77,8 +78,35 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (Main.player.Take(2).Any(p => !p.active || p.dead ||
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!File.Exists(Path.Combine(Main.SavePath, $"tide-{tideStep}.enabled"))) return;
+        bool natural = File.Exists(Path.Combine(Main.SavePath, "tide-natural.enabled"));
+        if (natural && !server && tideStep == 0)
+        {
+            if (wormTicks == 0)
+            {
+                tideSurfaceSite = new Point(Main.spawnTileX, (int)Main.worldSurface);
+                int targetY = (int)(Main.worldSurface * .78);
+                int bestDistance = int.MaxValue;
+                for (int x = Main.spawnTileX - 450; x <= Main.spawnTileX + 450; x += 8)
+                {
+                    for (int y = 60; y < Main.worldSurface; y++)
+                    {
+                        if (!WorldGen.SolidTile(x, y)) continue;
+                        int distance = System.Math.Abs(y - targetY);
+                        if (distance < bestDistance)
+                        {
+                            bestDistance = distance;
+                            tideSurfaceSite = new Point(x, y);
+                        }
+                        break;
+                    }
+                }
+            }
+            Main.LocalPlayer.Center = new Vector2(tideSurfaceSite.X * 16 + 8, tideSurfaceSite.Y * 16 - 32);
+            Main.LocalPlayer.velocity = Vector2.Zero;
+            Main.LocalPlayer.AddBuff(BuffID.Battle, 120);
+        }
         var tide = ModContent.GetInstance<SpiritTideSystem>();
-        if (++wormTicks > (tideStep == TideSteps.Length ? 2400 : 900))
+        if (++wormTicks > (natural && tideStep == 0 || tideStep == TideSteps.Length ? 2400 : 900))
         {
             string drops = tideStep == TideSteps.Length
                 ? string.Join(",", tideRewardSlots.Select(slot => $"{slot}/{Main.item[slot].active}/{Main.item[slot].type}/{Main.item[slot].Center.Y}"))
@@ -89,6 +117,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 drops += " inventory=" + string.Join(",", Enumerable.Range(0, 2).SelectMany(player =>
                     types.Select((type, index) => RewardCount(player, type) - tideInventoryBaseline[player, index])));
             }
+            if (natural && tideStep == 0)
+                {
+                    drops = $"surface={Main.worldSurface} " + string.Join(",", Main.player.Take(2).Select(p => $"{p.Center}/{p.ZoneOverworldHeight}/{p.townNPCs}"));
+                    foreach (var npc in Main.ActiveNPCs) drops += $" npc={npc.type}/{npc.Center.Y}";
+                }
             FailWipe($"tide timeout {tideStep} wave={SpiritTideSystem.Wave} kills={SpiritTideSystem.Kills} day={Main.dayTime} blood={Main.bloodMoon} drops={drops}");
             return;
         }
@@ -102,6 +135,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (tideStep == 0)
             {
                 Main.hardMode = true;
+                foreach (var npc in Main.ActiveNPCs)
+                {
+                    if (!natural || npc.townNPC || npc.boss) continue;
+                    npc.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+                }
                 SetCommissionStage((int)CultivationStage.Foundation);
             }
             if (tideStep is 2 or 3 or 6)
@@ -168,6 +207,23 @@ public sealed partial class LocalMultiplayerAuditSystem
         // The final bat has no ordinary spirit-stone drop. Earlier stages
         // can contain ordinary loot from the underground slime.
         if (tideStep == 8) valid &= stones == tideStoneBaseline + 20;
+        if (natural && valid && tideStep == 0)
+        {
+            // No test enemy is created before the first stage completes.
+            valid = false;
+            foreach (var npc in Main.ActiveNPCs)
+            {
+                if (npc.ModNPC is not (WanderingSpiritSlime or ShatteredJadeWorm or TalismanBat)) continue;
+                string name = npc.FullName;
+                string enhanced = name;
+                npc.GetGlobalNPC<SpiritTideEnemies>().ModifyTypeName(npc, ref enhanced);
+                if (enhanced != name)
+                {
+                    valid = true;
+                    break;
+                }
+            }
+        }
         stable = valid ? stable + 1 : 0;
         if (stable < 35) return;
         if (!server && hud != null)
@@ -191,6 +247,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 { FailWipe($"tide HUD layout outside viewport {width}x{height} scale={scale}"); return; }
             }
         }
+        if (natural && tideStep == 0) Report($"Loopback tide natural spawn {role}");
         Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
         if (tideStep == 7)
         {
