@@ -18,9 +18,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool courtChest = File.Exists(Path.Combine(Main.SavePath, "heaven-court-chest.enabled"));
         bool thunderChest = File.Exists(Path.Combine(Main.SavePath, "thunder-shrine-chest.enabled"));
         bool shallowChest = File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-chest.enabled"));
-        if (courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        bool greenwoodChest = File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-chest.enabled"));
+        if (greenwoodChest || courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
         {
-            CheckCaveChest(server, shallowChest ? ChestSite.ShallowChamber : thunderChest ? ChestSite.ThunderShrine
+            CheckCaveChest(server, greenwoodChest ? ChestSite.GreenwoodGarden
+                : shallowChest ? ChestSite.ShallowChamber : thunderChest ? ChestSite.ThunderShrine
                 : courtChest ? ChestSite.HeavenCourt : ChestSite.Moonbone);
             return;
         }
@@ -107,10 +109,25 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Type, int Stack)[] ShallowChestSupplies =
         [(ItemID.Torch, 12), (ItemID.Rope, 25), (ItemID.MiningPotion, 1)];
 
-    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber }
+    private static readonly (int Type, int Stack)[] GreenwoodChestSupplies =
+        [(ItemID.BottledWater, 2), (ItemID.Daybloom, 2), (ItemID.Mushroom, 2)];
+
+    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden }
 
     private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(ChestSite site, bool lootedMine)
     {
+        if (site == ChestSite.GreenwoodGarden)
+        {
+            foreach (var garden in ModContent.GetInstance<GreenwoodGardenSystem>().Gardens)
+            {
+                if (!GreenwoodGardenSystem.HasLevelApproach(garden, left: true)
+                    || !GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: true)) continue;
+                int x = garden.Left + GreenwoodGardenSystem.SupplyChestOffset;
+                yield return (x, garden.Bottom - GreenwoodGardenSystem.SoilDepth - 2,
+                    (garden.Left - 1) * 16, (x - 2) * 16);
+            }
+            yield break;
+        }
         if (site == ChestSite.ShallowChamber)
         {
             var system = ModContent.GetInstance<ShallowSpiritChamberSystem>();
@@ -175,6 +192,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         var (structure, supplies) = site switch
         {
+            ChestSite.GreenwoodGarden => ("Greenwood garden", GreenwoodChestSupplies),
             ChestSite.ShallowChamber => ("Shallow chamber", ShallowChestSupplies),
             ChestSite.ThunderShrine => ("Thunder shrine", ThunderChestSupplies),
             ChestSite.HeavenCourt => ("Heaven court", CourtChestSupplies),

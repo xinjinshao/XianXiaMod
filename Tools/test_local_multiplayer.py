@@ -319,7 +319,7 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
 def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False, contest=False):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
-              "Shallow chamber": "12/25/1"}[structure]
+              "Shallow chamber": "12/25/1", "Greenwood garden": "2/2/2"}[structure]
     thunder = structure == "Thunder shrine"
     owners = re.findall(rf"{prefix} server exclusive owner=(Reader[01])", logs["server"])
     if len(owners) != 1:
@@ -733,7 +733,8 @@ def run(engine, dotnet, package, readers, world):
     shallow_mine = shallow_contest or "--shallow-chamber-mine" in sys.argv
     shallow_right = "--shallow-chamber-right" in sys.argv
     shallow_chest = shallow_mine or shallow_right or "--shallow-chamber-chest" in sys.argv
-    cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest
+    greenwood_chest = "--greenwood-garden-chest" in sys.argv
+    cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest or greenwood_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
     court_options = [arg for arg in sys.argv[1:]
@@ -785,6 +786,8 @@ def run(engine, dotnet, package, readers, world):
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
         if cave_walk:
+            if greenwood_chest:
+                (save / "greenwood-garden-chest.enabled").touch()
             (save / "moonbone-walk.enabled").touch()
             if thunder_land:
                 (save / "thunder-shrine-land.enabled").touch()
@@ -942,6 +945,8 @@ def run(engine, dotnet, package, readers, world):
             structure = "Thunder shrine" if thunder_chest else "Heaven court" if court_chest else "Moonbone"
             if shallow_chest:
                 structure = "Shallow chamber"
+            if greenwood_chest:
+                structure = "Greenwood garden"
             chest_log = f"Loopback {structure} chest"
             for name in clients:
                 wait_for(name, f"{chest_log} {name} ready")
@@ -1469,4 +1474,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
