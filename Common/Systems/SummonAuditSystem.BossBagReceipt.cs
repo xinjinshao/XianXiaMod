@@ -18,9 +18,7 @@ using XianXia.Content.Tiles.Stations;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
-    private static void AuditBossBagReceipt(Action<bool,string> check, bool currentWorldOnly = false)
-    {
-        var bosses = new[] {
+    internal static readonly (string Boss, string Progress, string Material, int Min, int Max)[] BagSources = {
             ("SpiritVeinWyrm", "spirit_vein_wyrm", "LowGradeSpiritCore", 1, 1),
             ("GardenWarden", "garden_warden", "GreenwoodRoot", 24, 44),
             ("BlackFurnaceIronGolem", "black_furnace_iron_golem", "FurnaceSlagIron", 16, 28),
@@ -34,6 +32,10 @@ public partial class SummonAuditSystem
             ("BrokenHeavenInspector", "broken_heaven_inspector", "ImperialDecreeItem", 1, 1),
             ("OldHeavenDaoCore", "old_heaven_dao_core", "RouteMaterial", 1, 1),
         };
+
+    private static void AuditBossBagReceipt(Action<bool,string> check, bool currentWorldOnly = false)
+    {
+        var bosses = BagSources;
         const int participantCount = 2;
         const int spectator = participantCount;
         const int peerCount = participantCount + 1;
