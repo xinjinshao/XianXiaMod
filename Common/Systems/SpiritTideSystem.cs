@@ -113,11 +113,46 @@ public class SpiritTideSystem : ModSystem
                 return null;
         return "NeedEligiblePlayer";
     }
-    private static bool HasActiveBoss()
+    private static NPC FindActiveBoss()
     {
         foreach (var npc in Main.ActiveNPCs)
-            if (npc.boss) return true;
-        return false;
+            if (npc.boss) return npc;
+        return null;
+    }
+
+    private static bool HasActiveBoss() => FindActiveBoss() != null;
+
+    // Only attack checks share a scan during NPC updates. Kill credit always checks live state.
+    private static bool updatingNpcs, scannedForBoss;
+    private static NPC attackBlocker;
+
+    public override void PreUpdateNPCs()
+    {
+        updatingNpcs = true;
+        scannedForBoss = false;
+        attackBlocker = null;
+    }
+
+    public override void PostUpdateNPCs() => ResetAttackScan();
+
+    private static void ResetAttackScan()
+    {
+        updatingNpcs = scannedForBoss = false;
+        attackBlocker = null;
+    }
+
+    internal static void InvalidateAttackScan() => scannedForBoss = false;
+
+    internal static bool AttacksAllowed()
+    {
+        if (!Active || Main.dayTime || ConflictingEvent) return false;
+        if (!updatingNpcs) return !HasActiveBoss();
+        if (!scannedForBoss || (attackBlocker != null && (!attackBlocker.active || !attackBlocker.boss)))
+        {
+            attackBlocker = FindActiveBoss();
+            scannedForBoss = true;
+        }
+        return attackBlocker == null;
     }
     internal static bool IsLiving(Player player) => player is { active: true, dead: false, statLife: > 0 };
 
@@ -128,8 +163,8 @@ public class SpiritTideSystem : ModSystem
         return false;
     }
     private bool HasPendingReward => Main.netMode == NetmodeID.MultiplayerClient ? syncedRewardPending : pendingReward.HasValue;
-    public override void OnWorldLoad() { RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
-    public override void OnWorldUnload() { Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
+    public override void OnWorldLoad() { ResetAttackScan(); RunId=0; Active=false; Wave=Kills=0; wasDay=Main.dayTime; dirty=false; syncTimer=0; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
+    public override void OnWorldUnload() { ResetAttackScan(); Active=false; Wave=Kills=0; dirty=false; pendingReward=null; syncedRewardPending=false; rewardRetryTimer=0; announcedPause=null; }
     public override void SaveWorldData(TagCompound tag)
     {
         tag["spiritTideActive"]=Active; tag["spiritTideWave"]=Wave; tag["spiritTideKills"]=Kills;

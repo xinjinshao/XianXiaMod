@@ -81,11 +81,17 @@ public class SpiritTideEnemies : GlobalNPC
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
-        if(tideSpawnApplied||Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.CanProgress
+        if (npc.boss)
+        {
+            SpiritTideSystem.InvalidateAttackScan();
+            return;
+        }
+        if(tideSpawnApplied||Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.Active
             ||source is not EntitySource_SpawnNPC||npc.Center.Y>=Main.worldSurface*16||npc.SpawnedFromStatue)return;
         int reinforcementWave = FirstReinforcementWave(npc.type);
         if (npc.type != Slime && npc.type != Worm && npc.type != Bat
             && (reinforcementWave == 0 || SpiritTideSystem.Wave < reinforcementWave)) return;
+        if (!SpiritTideSystem.CanProgress) return;
         tideSpawnApplied = tideEnemy = true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
         npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));
@@ -100,7 +106,7 @@ public class SpiritTideEnemies : GlobalNPC
     private bool TideEnded => tideEnemy && (!SpiritTideSystem.Active || Main.dayTime
         || (Main.netMode != NetmodeID.MultiplayerClient && tideRun != SpiritTideSystem.RunId));
 
-    internal bool CanAttack => !tideEnemy || (!TideEnded && SpiritTideSystem.CanProgress);
+    internal bool CanAttack => !tideEnemy || (!TideEnded && SpiritTideSystem.AttacksAllowed());
 
     public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) => CanAttack;
 

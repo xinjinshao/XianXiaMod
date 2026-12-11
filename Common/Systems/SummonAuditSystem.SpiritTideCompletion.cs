@@ -227,6 +227,17 @@ public partial class SummonAuditSystem
                     check(SpiritTideSystem.CanProgress && SpiritTideSystem.Kills == 1 && SpiritTideSystem.RunId == firstRun,
                         "native event resumes without resetting after the conflict clears");
 
+                    system.PreUpdateNPCs();
+                    try
+                    {
+                        check(survivor.CanAttack, "native tide starts NPC update with no blocking boss");
+                        NPC spawnedBoss = Spawn(NPCID.EyeofCthulhu, new EntitySource_Misc("TideAttackScan"));
+                        check(spawnedBoss.boss && !survivor.CanAttack && !SpiritTideSystem.CanProgress,
+                            "native boss spawn invalidates a clear tide attack scan within the same update");
+                        spawnedBoss.active = false;
+                        check(survivor.CanAttack, "native tide attack scan refreshes after boss despawn");
+                    }
+                    finally { system.PostUpdateNPCs(); }
                     var summonedBoss = new NPC { whoAmI = slot };
                     summonedBoss.SetDefaults(NPCID.EyeofCthulhu);
                     summonedBoss.active = true;
