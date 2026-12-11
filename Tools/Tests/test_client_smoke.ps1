@@ -38,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -71,8 +71,8 @@ function Start-Process {
         if ($fixture.Launches -eq 20) { $messages += "[Main Thread/ERROR] [tML]: fixture error" }
         if ($fixture.Launches -eq 21) { $messages[-1] = "Entering world with player: ReaderExtra, IsCloud=False, Width: 4200" }
     }
-    if ($fixture.Launches -in 22,23,24,25,26,27) {
-        $phase = if ($fixture.Launches -in 22,24,26) { "write" } else { "read" }
+    if ($fixture.Launches -in 22,23,24,25,26,27,28,29) {
+        $phase = if ($fixture.Launches -in 22,24,26,28) { "write" } else { "read" }
         if ($ArgumentList[-1] -ne $phase -or $ArgumentList[-2] -ne "-xianxia-save-probe" -or
             !(Test-Path -LiteralPath (Join-Path $run "save-probe.enabled"))) { throw "Incorrect save probe launch" }
         $messages += "Loading World: SummonProbe, IsCloud=False, Width: 4200"
@@ -83,6 +83,7 @@ function Start-Process {
         } else {
             if ($run -ne $fixture.Run) { throw "Reload used a different directory" }
             $messages += "XianXia save probe restored 1,True"
+            if ($fixture.Launches -ne 29) { $messages += "XianXia cloud jump passed solo and stacked" }
             if ($fixture.Launches -ne 27) { $messages += "XianXia cloud probe equipment cycle passed" }
             if ($fixture.Launches -ne 25) { $messages += "XianXia cultivation probe restored CultivationSnapshot" }
         }
@@ -204,15 +205,17 @@ try {
     if ($output[-1] -notmatch "save and reload passed" -or (Test-Path (Join-Path $fixture.Run "save-probe.enabled"))) {
         throw "Save round trip evidence or cleanup missing"
     }
-    $missingEvidence = $false
-    try { & $tool @options @entry -SaveRoundTrip | Out-Null }
-    catch { $missingEvidence = $_.Exception.Message -like "Client load did not complete within *" }
-    if (!$missingEvidence -or $fixture.Launches -ne 25) { throw "Missing cultivation proof accepted" }
-    $missingEvidence = $false
-    try { & $tool @options @entry -SaveRoundTrip | Out-Null }
-    catch { $missingEvidence = $_.Exception.Message -like "Client load did not complete within *" }
-    if (!$missingEvidence -or $fixture.Launches -ne 27) { throw "Missing equipment proof accepted" }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 24) { throw "Runs shared a save directory" }
+    foreach ($case in @(
+        @{ Launch = 25; Proof = "cultivation" },
+        @{ Launch = 27; Proof = "equipment" },
+        @{ Launch = 29; Proof = "jump" }
+    )) {
+        $missingEvidence = $false
+        try { & $tool @options @entry -SaveRoundTrip | Out-Null }
+        catch { $missingEvidence = $_.Exception.Message -like "Client load did not complete within *" }
+        if (!$missingEvidence -or $fixture.Launches -ne $case.Launch) { throw "Missing $($case.Proof) proof accepted" }
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 25) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

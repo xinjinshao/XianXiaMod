@@ -154,7 +154,8 @@ try {
                 } else {
                     $log.Contains("XianXia save probe restored $expectedState") -and
                         $log.Contains("XianXia cultivation probe restored ") -and
-                        $log.Contains("XianXia cloud probe equipment cycle passed")
+                        $log.Contains("XianXia cloud probe equipment cycle passed") -and
+                        $log.Contains("XianXia cloud jump passed solo and stacked")
                 }
             }
         }

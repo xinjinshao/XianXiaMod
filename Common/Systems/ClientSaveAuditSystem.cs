@@ -17,10 +17,29 @@ public sealed class ClientSaveAuditSystem : ModSystem
         Weakness: 360, SkillCooldown: 240, WardTimer: 90);
     private CultivationSnapshot? restored;
     private int ticks;
+    private int jumpFrame;
+    private int cloudStarts;
+    private bool stacked;
+    private float previousY;
+
+    internal void SetProbeControls(Player player)
+    {
+        if (phase != "read" || jumpFrame == 0 || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
+            || player != Main.LocalPlayer || player.name != "Reader0" || Main.worldName != "SummonProbe"
+            || Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave) return;
+        player.controlJump = jumpFrame is 1 or 7 or 13;
+    }
+
+    internal void CountCloudStart(Player player)
+    {
+        if (jumpFrame > 0 && player == Main.LocalPlayer) cloudStarts++;
+    }
     private string phase;
 
     public override void OnWorldLoad()
     {
+        jumpFrame = cloudStarts = 0;
+        stacked = false;
         restored = null;
         ticks = 0;
         phase = null;
@@ -65,6 +84,42 @@ public sealed class ClientSaveAuditSystem : ModSystem
         return false;
     }
 
+    // One-tick presses separated by releases. The third press must not renew upward speed.
+    private bool CheckJump(Player player)
+    {
+        float y = player.velocity.Y;
+        if (jumpFrame == 0)
+        {
+            if (y != 0 || !player.GetJumpState(ExtraJump.CloudInABottle).Available) return false;
+            jumpFrame = 1;
+            cloudStarts = 0;
+            previousY = y;
+            return false;
+        }
+        int frame = jumpFrame++;
+        bool valid = cloudStarts == (frame < 7 ? 0 : 1) && float.IsFinite(y);
+        if (frame is 1 or 7) valid &= y < 0 && y < previousY;
+        if (frame == 13) valid &= previousY < 0 && y > previousY;
+        if (!valid)
+        {
+            phase = null;
+            jumpFrame = 0;
+            Mod.Logger.Error($"Cloud jump failed: stacked={stacked}, frame={frame}, starts={cloudStarts}, velocity={previousY}->{y}");
+            return false;
+        }
+        previousY = y;
+        if (frame < 15) return false;
+        jumpFrame = 0;
+        if (!stacked)
+        {
+            stacked = true;
+            player.armor[4] = new Item(ItemID.CloudinaBottle);
+            return false;
+        }
+        Mod.Logger.Info("XianXia cloud jump passed solo and stacked");
+        return true;
+    }
+
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
@@ -73,7 +128,16 @@ public sealed class ClientSaveAuditSystem : ModSystem
         if (Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave
             || Main.LocalPlayer.name != "Reader0" || Main.worldName != "SummonProbe") return;
         Player player = Main.LocalPlayer;
-        if (!write && !CheckCloudBottles(player)) return;
+        if (!write)
+        {
+            if (ticks <= 63)
+            {
+                if (CheckCloudBottles(player))
+                    player.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>());
+                return;
+            }
+            if (!CheckJump(player)) return;
+        }
         phase = null;
         var reader = player.GetModPlayer<ClassPathReader>();
         string result = Path.Combine(Main.SavePath, "save-probe.txt");
@@ -105,5 +169,17 @@ public sealed class ClientSaveAuditSystem : ModSystem
             else
                 Mod.Logger.Error("XianXia save probe mismatch: " + actual);
         }
+    }
+}
+
+public sealed class ClientJumpAuditPlayer : ModPlayer
+{
+    public override void SetControls() =>
+        ModContent.GetInstance<ClientSaveAuditSystem>().SetProbeControls(Player);
+
+    public override void OnExtraJumpStarted(ExtraJump jump, ref bool playSound)
+    {
+        if (jump == ExtraJump.CloudInABottle)
+            ModContent.GetInstance<ClientSaveAuditSystem>().CountCloudStart(Player);
     }
 }
