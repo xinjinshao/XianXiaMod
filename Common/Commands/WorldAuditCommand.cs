@@ -361,8 +361,13 @@ public class WorldAuditCommand : ModCommand
                     for (int y = path.Top; y < path.Bottom; y++)
                         pathDry &= Main.tile[x, y].LiquidAmount == 0;
                 }
+                bool left = path.Right == area.Left;
+                int innerLanding = left ? area.Left + 3 : area.Right - 3;
+                bool walkable = WorldGenerationAccess.HasLevelLanding(path, area)
+                    && WorldGenerationAccess.CanWalkFromEdge(left ? path.Left : path.Right, left, innerLanding, path.Bottom - 1);
                 connectorReport = new { path.X, path.Y, path.Width, path.Height,
-                    Supported = supported, Dry = pathDry, Clear = WorldGenerationAccess.HasPathClearance(path) };
+                    Supported = supported, Dry = pathDry, Clear = WorldGenerationAccess.HasPathClearance(path),
+                    CaveToLandingWalkable = walkable };
             }
             terraceReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,BoneTiles = bones,GeometryIntact = geometry || legacyGeometry,InteriorClear = geometry ? clear : legacyGeometry && legacyClear,Dry = dry, Connector = connectorReport, SupplyChest = chestIntact ? Main.chest[chestIndex].item.Where(item => !item.IsAir).Select(item => new { item.type, item.stack }).ToArray() : null });
         }

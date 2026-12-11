@@ -140,6 +140,8 @@ def verify_moonbone_terraces(report):
             assert x + width == terrace["X"] or x == terrace["X"] + terrace["Width"], connector
             assert 12 <= x <= report["Width"] - width - 12, connector
             assert all(connector.get(flag) is True for flag in ("Supported", "Dry", "Clear")), connector
+            if "CaveToLandingWalkable" in connector:
+                assert type(connector["CaveToLandingWalkable"]) is bool, connector
 
 
 def verify_shallow_chambers(report):

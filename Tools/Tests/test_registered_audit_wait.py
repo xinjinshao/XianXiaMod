@@ -149,6 +149,20 @@ class AuditWaitTests(unittest.TestCase):
                 terrace["Connector"] = dict(connector, **{field: value})
                 world.verify_moonbone_terraces(report)
 
+    def test_moonbone_passage_reports_walkability_as_a_boolean(self):
+        import verify_saved_world_audit as world
+        terrace = dict(X=100, Y=100, Width=47, Height=23, BoneTiles=324,
+                       BiomeActive=True, GeometryIntact=True, InteriorClear=True, Dry=True)
+        connector = dict(X=147, Y=115, Width=8, Height=5, Supported=True, Dry=True, Clear=True)
+        terrace["Connector"] = connector
+        report = {"Width": 4200, "MoonboneTerraces": [terrace]}
+        for value in (True, False):
+            connector["CaveToLandingWalkable"] = value
+            world.verify_moonbone_terraces(report)
+        connector["CaveToLandingWalkable"] = "true"
+        with self.assertRaises(AssertionError):
+            world.verify_moonbone_terraces(report)
+
     def test_generated_world_can_require_a_moonbone_connector(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
