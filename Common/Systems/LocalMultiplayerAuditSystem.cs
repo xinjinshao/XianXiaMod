@@ -106,6 +106,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Bosses;
             bossIndex = bossAttempt = 0;
+            handoff = File.Exists(Path.Combine(root, "handoff.enabled"));
+            released = credited = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "catalog.enabled")))

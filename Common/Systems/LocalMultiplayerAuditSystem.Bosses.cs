@@ -8,6 +8,7 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
+    private bool handoff, released, credited;
     private int bossIndex, bossAttempt;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
@@ -28,6 +29,20 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckBosses(bool server)
     {
+        if (handoff && !server)
+        {
+            Main.LocalPlayer.immune = true;
+            Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
+        }
+        if (handoff && stable == 30 && !Main.player[1].active && Main.player[0].active && !Main.player[0].dead)
+        {
+            if (!released)
+            {
+                released = true;
+                Report($"Loopback vacancy {role}");
+            }
+            return;
+        }
         if (Main.player.Take(2).Any(p => !p.active || p.dead))
         {
             if (stable > 0 || bossIndex > 0) FailWipe("boss test lost participant");
@@ -48,7 +63,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var encounter = Encounters[bossIndex];
-        string attempt = Attempts[bossAttempt];
+        string attempt = handoff ? (bossAttempt == 0 ? "swap" : "rejoin") : Attempts[bossAttempt];
         if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
         int type = Mod.Find<ModNPC>(encounter.Name).Type;
         if (++wormTicks == 1 && server)
@@ -65,16 +80,34 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!server)
             {
                 // The spectator must see the live boss too, without sending any hit.
-                if (bossAttempt == 0 || Main.myPlayer == bossAttempt - 1)
+                if (handoff ? role != "Reader2" || bossAttempt == 1 : bossAttempt == 0 || Main.myPlayer == bossAttempt - 1)
                     NetMessage.SendStrikeNPC(boss, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
                 matched = true;
+                if (handoff) Report($"Loopback observed {role} slot={Main.myPlayer} round={bossAttempt}");
             }
-            else if (bossAttempt != 0 && boss.playerInteraction[2 - bossAttempt])
+            else if (handoff && bossAttempt == 0 && !credited)
+            {
+                if (boss.playerInteraction[0] && boss.playerInteraction[1])
+                {
+                    credited = true;
+                    Report("Loopback both credited before disconnect");
+                }
+            }
+            else if (handoff && bossAttempt == 0 && (!released || !File.Exists(Path.Combine(Main.SavePath, "finish.enabled"))))
+                return;
+            else if (handoff && bossAttempt == 0 && (boss.playerInteraction[1] || !boss.playerInteraction[0]
+                || Main.player[1].name != "Reader2"))
+            {
+                FailWipe($"handoff credit retained={boss.playerInteraction[1]} original={boss.playerInteraction[0]}");
+                return;
+            }
+            else if (!handoff && bossAttempt != 0 && boss.playerInteraction[2 - bossAttempt])
             {
                 FailWipe($"spectator credited {encounter.Name} {attempt}");
                 return;
             }
-            else if (wormTicks >= 15 && (bossAttempt == 0
+            else if (wormTicks >= 15 && (handoff ? boss.playerInteraction[0] && (bossAttempt == 0 || boss.playerInteraction[1])
+                : bossAttempt == 0
                 ? boss.playerInteraction[0] && boss.playerInteraction[1]
                 : boss.playerInteraction[bossAttempt - 1]))
             {
@@ -93,7 +126,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             var drops = Main.item.Where(i => i.active && i.ModItem is CultivationBossBag).ToArray();
             var bags = Main.LocalPlayer.inventory.Where(i => !i.IsAir && i.ModItem is CultivationBossBag).ToArray();
-            int current = bossAttempt > Main.myPlayer ? 2 : 1;
+            int current = handoff ? bossAttempt + (role == "Reader0" ? 1 : 0) : bossAttempt > Main.myPlayer ? 2 : 1;
             expectedTotal = bossIndex * 2 + current;
             if (drops.Concat(bags).Sum(i => i.stack) > expectedTotal)
             {
@@ -108,10 +141,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (matching == 30)
         {
             Report($"Loopback defeated {role} {encounter.Name} {attempt} count={bossIndex + 1} bags={expectedTotal} reputation={DownedBossSystem.SectReputation}");
-            if (++bossAttempt == Attempts.Length)
+            if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
-                if (++bossIndex == Encounters.Length) role = null;
+                if (handoff || ++bossIndex == Encounters.Length) role = null;
             }
             matched = false;
             matching = wormTicks = 0;

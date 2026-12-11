@@ -17,6 +17,19 @@ public sealed class BossBagRewardPlayer : ModPlayer
     public override void Load() => On_CommonCode.DropItem_DropAttemptInfo_int_int_bool += DeliverBagDrop;
     public override void Unload() => On_CommonCode.DropItem_DropAttemptInfo_int_int_bool -= DeliverBagDrop;
 
+    public override void PlayerDisconnect()
+    {
+        // Terraria stores participation by slot. A later occupant must earn their own bag.
+        int slot = Player.whoAmI;
+        if (Main.netMode != NetmodeID.Server || (uint)slot >= Main.maxPlayers) return;
+        foreach (NPC npc in Main.ActiveNPCs)
+        {
+            if (npc.ModNPC?.Mod != Mod || !npc.boss) continue;
+            npc.playerInteraction[slot] = false;
+            if (npc.lastInteraction == slot) npc.lastInteraction = Main.maxPlayers;
+        }
+    }
+
     private static void DeliverBagDrop(On_CommonCode.orig_DropItem_DropAttemptInfo_int_int_bool original,
         DropAttemptInfo info, int item, int stack, bool scattered)
     {

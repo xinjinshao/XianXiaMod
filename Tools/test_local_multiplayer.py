@@ -130,7 +130,8 @@ def run(engine, dotnet, package, readers, world):
     password = secrets.token_hex(12)
     processes = []
     catalog = "--catalog" in sys.argv
-    bosses = "--bosses" in sys.argv
+    handoff = "--handoff" in sys.argv
+    bosses = handoff or "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -144,6 +145,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if bosses:
             (save / "bosses.enabled").touch()
+            if handoff:
+                (save / "handoff.enabled").touch()
         elif catalog:
             (save / "catalog.enabled").touch()
         args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
@@ -220,6 +223,26 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
                 wait_for(name, f"Loopback bosses ready {name}")
+            if handoff:
+                (root / "server" / "SpiritVeinWyrm-swap.enabled").touch()
+                wait_for("server", "Loopback both credited before disconnect")
+                joined.kill()
+                joined.wait(timeout=10)
+                joined.stdin.close()
+                processes.remove(joined)
+                for name in ("server", "Reader0"):
+                    wait_for(name, f"Loopback vacancy {name}")
+                replacement = fixture(readers / "Reader2.plr", root / "Reader2" / "Players", ".tplr")
+                launch("Reader2", ["-join", "127.0.0.1", "-player", replacement])
+                wait_for("Reader2", "Loopback observed Reader2 slot=1 round=0")
+                (root / "server" / "finish.enabled").touch()
+                for attempt, counts in (("swap", (0, 1, 0)), ("rejoin", (0, 2, 1))):
+                    if attempt == "rejoin":
+                        (root / "server" / "SpiritVeinWyrm-rejoin.enabled").touch()
+                    for name, held in zip(("server", "Reader0", "Reader2"), counts):
+                        wait_for(name, f"Loopback defeated {name} SpiritVeinWyrm {attempt} count=1 bags={held} reputation=5")
+                print("Verified replacement eligibility after a participant disconnect", flush=True)
+                return
             encounters = ("SpiritVeinWyrm", "GardenWarden", "BlackFurnaceIronGolem", "TribulationCloudAvatar",
                           "ThunderMarshJiao", "AbyssalStarWomb", "FormlessSwordSoul", "GreenwoodMedicineKingEcho",
                           "HeavenTabletGuardian", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore")
@@ -335,4 +358,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff")))
