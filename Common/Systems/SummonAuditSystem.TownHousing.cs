@@ -714,6 +714,16 @@ public partial class SummonAuditSystem
             Main.player[peer] = claimant;
             Netplay.Clients[peer] = new RemoteClient { Id = peer, State = 10, IsActive = true, Socket = inbound };
             NetMessage.buffer[peer].broadcast = true;
+            void CheckGroundIsolation(string side)
+            {
+                Item ordinary = new Item(first);
+                check(!ItemLoader.CanStackInWorld(Main.item[a], ordinary)
+                    && !ItemLoader.CanStackInWorld(ordinary, Main.item[a])
+                    && ItemLoader.CanStackInWorld(ordinary, new Item(first))
+                    && ItemLoader.CanStack(ordinary, Main.item[a]),
+                    $"native {side} isolates both commission merge directions but allows inventory stacking");
+            }
+            CheckGroundIsolation("server");
             foreach (int slot in new[] { a, b })
             {
                 NetMessage.SendData(MessageID.SyncItem, peer, number: slot);
@@ -725,6 +735,7 @@ public partial class SummonAuditSystem
             Netplay.Connection = new RemoteServer { Socket = outbound };
             foreach (var packet in inbound.Sent.Where(p => p[2] is MessageID.SyncItem or MessageID.ItemOwner))
                 Decode(packet, 256);
+            CheckGroundIsolation("decoded owner");
             for (int i = 0; i < 58; i++) claimant.inventory[i] = new Item(ItemID.DirtBlock, 9999);
             claimant.inventory[0] = new Item(first);
             claimant.inventory[0].stack = claimant.inventory[0].maxStack - 1;
@@ -761,6 +772,7 @@ public partial class SummonAuditSystem
                 $"partial sync preserves original stack identity and ownership: same={ReferenceEquals(Main.item[a], server[a])}, owner={Main.item[a].playerIndexTheItemIsReservedFor}, peer={peer}");
             check(Main.item[a].active && Main.item[a].type == first && Main.item[a].stack == left && !Main.item[b].active,
                 $"server applies the client's actual partial stack and full removal: {trace}, left={Main.item[a].stack}, active={Main.item[b].active}");
+            CheckGroundIsolation("server after partial sync");
             // Simulate an unrelated unit merging after the real partial pickup was acknowledged.
             Main.item[a].stack++;
             try

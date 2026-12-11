@@ -29,6 +29,17 @@ public sealed class CommissionRecovery : ModSystem
         }
     }
 
+    internal static bool IsTracked(Item item)
+    {
+        lock (Drops)
+        {
+            foreach (var drop in Drops)
+                if (ReferenceEquals(drop.Ground, item) && drop.Reward.type == item.type
+                    && ReferenceEquals(Main.item[drop.Slot], item)) return true;
+            return false;
+        }
+    }
+
     internal static void Track(Player player, NPC npc, Item item, int slot)
     {
         if (claimant != player || owner == null) return;
