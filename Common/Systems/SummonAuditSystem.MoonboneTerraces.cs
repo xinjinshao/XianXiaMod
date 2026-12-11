@@ -68,6 +68,25 @@ public partial class SummonAuditSystem
                 Tile tile = Main.tile[x, y];
                 tile.HasTile = false;
             }
+            Tile trailingObstruction = Main.tile[connector.Right + 1, connectorFloor - 3];
+            trailingObstruction.HasTile = true;
+            check(MoonboneTerraceSystem.TryBuildConnected(area, new StructureMap(), out var alternateConnector)
+                && alternateConnector == new Rectangle(connector.X, connector.Y, connector.Width + 2, connector.Height),
+                "native moonbone terrace passes over an opening too narrow for the trailing player hitbox");
+            foreach (var cell in saved)
+            {
+                Tile tile = Main.tile[cell.X, cell.Y];
+                tile.HasTile = true;
+                tile.TileType = TileID.Stone;
+                tile.Slope = SlopeType.Solid;
+                tile.IsHalfBlock = false;
+            }
+            for (int x = connector.Right; x < connector.Right + 12; x++)
+            for (int y = connectorFloor - 8; y < connectorFloor; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                tile.HasTile = false;
+            }
             var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuildConnected(area,map,out var generatedConnector) && generatedConnector == connector,"native moonbone terrace builds in approved natural terrain and records the selected passage");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {

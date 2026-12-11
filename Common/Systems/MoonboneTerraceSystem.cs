@@ -179,7 +179,7 @@ public class MoonboneTerraceSystem : ModSystem
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, LandingWidth + 1,
-            ConnectorLimit, structures, allowed);
+            ConnectorLimit, structures, allowed, requireOuterClearance: true);
         if (requireConnector && connector.Width == 0)
         {
             reason = "no dry cave connector";
