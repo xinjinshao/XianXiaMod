@@ -3,6 +3,7 @@ param(
     [string]$PackagePath,
     [string]$BossChecklistPackagePath,
     [switch]$Baseline,
+    [ValidateSet("en-US", "zh-Hans")][string]$Language = "en-US",
     [string]$DotNetPath = "dotnet",
     [string]$SaveDir = (Join-Path $PSScriptRoot "../.tml-test"),
     [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90
@@ -46,7 +47,7 @@ if ($BossChecklistPackagePath) {
 }
 $enabled | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
 # Select English for the log milestones. tModLoader treats version 0.0 as a first launch.
-@{ Language = "en-US"; LastLaunchedTModLoaderVersion = "1.0" } | ConvertTo-Json |
+@{ Language = $Language; LastLaunchedTModLoaderVersion = "1.0" } | ConvertTo-Json |
     Set-Content -LiteralPath (Join-Path $runRoot "config.json") -Encoding UTF8
 $stdout = Join-Path $runRoot "client.log"
 $stderr = Join-Path $runRoot "client.err.log"
@@ -68,9 +69,11 @@ try {
         $log = Read-ClientLog $stdout
         $engineLog = Read-ClientLog (Join-Path $engine "tModLoader-Logs/client.log")
         if ($engineLog.Contains($runRoot)) { $log += "`n$engineLog" }
+        # Normalize the localized tML milestones before checking packages and baseline isolation.
+        $log = $log.Replace("自动加载中：", "Adding Content: ").Replace("完成最后步骤：", "Finalizing Content: ").Replace("添加合成配方", "Adding Recipes")
         $failed = ($log + (Read-ClientLog $stderr)) -match "MissingResourceException|Asset could not be found|An error occurred while loading XianXia"
         $loaded = $log -match "Adding Recipes" -and $log -match "Mod Load Completed" -and (
-            $Baseline -or ($log -match "Adding Content: XianXia" -and $log -match "Finalizing Content: XianXia"))
+            $Baseline -or ($log -match "Adding Content: XianXia\b" -and $log -match "Finalizing Content: XianXia\b"))
         if ($BossChecklistPackagePath -and $loaded) {
             if ($log -notmatch "Adding Content: Boss ?Checklist\b" -or $log -notmatch "Boss Checklist registered 12/12 XianXia bosses\.") {
                 throw "Boss Checklist did not register all twelve XianXia bosses. See isolated logs in $runRoot"

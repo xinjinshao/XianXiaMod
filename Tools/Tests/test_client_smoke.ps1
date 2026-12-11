@@ -20,7 +20,8 @@ function Start-Process {
     $fixture.Launches++
     $run = Split-Path $RedirectStandardOutput
     $config = Get-Content -Raw -LiteralPath (Join-Path $run "config.json") | ConvertFrom-Json
-    if ($config.Language -ne "en-US" -or [version]$config.LastLaunchedTModLoaderVersion -le [version]"0.0") {
+    $expectedLanguage = if ($fixture.Launches -gt 8) { "zh-Hans" } else { "en-US" }
+    if ($config.Language -ne $expectedLanguage -or [version]$config.LastLaunchedTModLoaderVersion -le [version]"0.0") {
         throw "The isolated client must start with its language and first-run welcome preconfigured"
     }
     if ($ArgumentList[3] -ne ('"' + $run + '"') -or $ArgumentList[5] -ne ('"' + (Join-Path $run Mods) + '"')) {
@@ -28,13 +29,13 @@ function Start-Process {
     }
     $staged = Join-Path $run "Mods/XianXia.tmod"
     $enabled = (Get-Content -Raw -LiteralPath (Join-Path $run "Mods/enabled.json")).Trim()
-    if ($fixture.Launches -ge 7) {
+    if ($fixture.Launches -in 7,8) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or
             (Get-Content -Raw -LiteralPath (Join-Path $run "Mods/BossChecklist.tmod")).Trim() -ne "fixture checklist" -or
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -45,7 +46,11 @@ function Start-Process {
     if ($fixture.Launches -eq 3) { $messages = $messages[0..2] }
     if ($fixture.Launches -eq 5) { $messages = @("Adding Content: ModLoader (tModLoader) v2026.10.3.1") + $messages[2..3] }
     if ($fixture.Launches -eq 6) { $messages[0] = "Adding Content: Unexpected Workshop Mod" }
-    if ($fixture.Launches -ge 7) {
+    if ($fixture.Launches -gt 8) {
+        $name = if ($fixture.Launches -eq 10) { "XianXiaExtra" } else { "XianXia" }
+        $messages = @("自动加载中：$name (XianXia Mod) v0.1.5", "完成最后步骤：$name (XianXia Mod) v0.1.5", "添加合成配方……", "Mod Load Completed in 2022ms")
+    }
+    if ($fixture.Launches -in 7,8) {
         $messages += "Adding Content: Boss Checklist v2.2.4"
         if ($fixture.Launches -eq 7) {
             Set-Content -LiteralPath $nativeLog -Value @("Launch Parameters: -tmlsavedirectory $run", "Boss Checklist registered 12/12 XianXia bosses.")
@@ -98,7 +103,21 @@ try {
         if (!$_.Exception.Message.Contains("did not register all twelve")) { throw }
     }
     if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Compatibility run leaked its client process" }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 8) { throw "Runs shared a save directory" }
+    $output = & $tool @options -Language zh-Hans
+    if ($output[-1] -notmatch "passed") { throw "Expected Chinese load milestones" }
+    try {
+        & $tool @options -Language zh-Hans | Out-Null
+        throw "Accepted a similarly named mod"
+    } catch {
+        if (!$_.Exception.Message.Contains("did not complete")) { throw }
+    }
+    try {
+        & $tool -Baseline -Language zh-Hans -TModLoaderDir $engine -DotNetPath $dotnet -SaveDir $root -LoadWaitSeconds 1 | Out-Null
+        throw "Accepted a contaminated Chinese baseline"
+    } catch {
+        if (!$_.Exception.Message.Contains("baseline unexpectedly loaded a mod")) { throw }
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 11) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {
