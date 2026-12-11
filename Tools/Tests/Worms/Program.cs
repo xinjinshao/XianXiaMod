@@ -163,4 +163,24 @@ foreach (int mode in new[] { 0, 1, 2 })
         Check(!segment.netUpdate, "withdrawal does not spam updates");
     }
 }
+head = Setup();
+SegmentedWormAI.TrySpawnChain(head, 11, 12, 2);
+var remoteChain = Main.npc.Skip(1).Take(3).ToArray();
+foreach (var segment in remoteChain) { Save(segment.ModNPC); segment.realLife = -1; }
+Check(!SegmentedWormAI.ResolveLinks(remoteChain[0], out _), "authority cannot reconstruct missing shared health");
+Main.netMode = NetmodeID.MultiplayerClient;
+Check(!SegmentedWormAI.ResolveLinks(remoteChain[2], out _) && remoteChain[2].realLife == -1, "tail waits for ancestor links");
+var wrong = Save(remoteChain[0].ModNPC);
+var validWire = (byte[])wrong.Clone();
+BitConverter.GetBytes(long.MaxValue).CopyTo(wrong, 8);
+Read(remoteChain[0].ModNPC, wrong);
+Check(!SegmentedWormAI.ResolveLinks(remoteChain[0], out _) && remoteChain[0].realLife == -1, "wrong head instance cannot restore link");
+Read(remoteChain[0].ModNPC, validWire);
+foreach (var segment in remoteChain)
+{
+    SegmentedWormAI.FollowPreviousSegment(segment, 16, 0, 0, 0, 10);
+    Check(segment.realLife == head.whoAmI && segment.damage == head.damage, "client restores verified segment from native missing value");
+}
+remoteChain[2].realLife = 7;
+Check(!SegmentedWormAI.ResolveLinks(remoteChain[2], out _) && remoteChain[2].realLife == 7, "conflicting client link stays rejected");
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");

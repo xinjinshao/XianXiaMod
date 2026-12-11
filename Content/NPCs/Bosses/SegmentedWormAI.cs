@@ -11,7 +11,7 @@ internal static class SegmentedWormAI
 {
     public static void FollowPreviousSegment(NPC npc, float spacing, float lightR, float lightG, float lightB, int expectedHeadType)
     {
-        if (!HasValidLinks(npc, out NPC head) || head.type != expectedHeadType
+        if (!ResolveLinks(npc, out NPC head) || head.type != expectedHeadType
             || !float.IsFinite(spacing) || spacing <= 0)
         {
             npc.damage = 0;
@@ -104,7 +104,20 @@ internal static class SegmentedWormAI
             NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
     }
 
-    public static bool HasValidLinks(NPC segment, out NPC head)
+    public static bool HasValidLinks(NPC segment, out NPC head) =>
+        ValidateLinks(segment, out head, false);
+
+    // SyncNPC carries ai[] and ExtraAI, but a new client segment starts with
+    // realLife=-1. Restore only this missing link after validating every identity.
+    internal static bool ResolveLinks(NPC segment, out NPC head)
+    {
+        bool missing = Main.netMode == NetmodeID.MultiplayerClient && segment.realLife == -1;
+        if (!ValidateLinks(segment, out head, missing)) return false;
+        if (missing) segment.realLife = head.whoAmI;
+        return true;
+    }
+
+    private static bool ValidateLinks(NPC segment, out NPC head, bool missing)
     {
         head = null;
         if (!Index(segment.ai[1], out int headIndex) || !Index(segment.ai[2], out int order)
@@ -116,7 +129,8 @@ internal static class SegmentedWormAI
         for (NPC current = segment; order > 0; order--)
         {
             if (!current.active || current.life <= 0 || !Finite(current)
-                || current.realLife != headIndex || current.ai[1] != headIndex || current.ai[2] != order
+                || (current.realLife != headIndex && !(missing && current == segment))
+                || current.ai[1] != headIndex || current.ai[2] != order
                 || current.ModNPC is not LinkedWormNPC link || link.IsWormHead || link.Instance <= 0
                 || headInstance <= 0 || link.HeadInstance != headInstance || link.PreviousInstance <= 0
                 || !Index(current.ai[0], out int previousIndex) || previousIndex == current.whoAmI

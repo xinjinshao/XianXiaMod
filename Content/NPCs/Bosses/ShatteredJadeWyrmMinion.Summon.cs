@@ -79,10 +79,6 @@ public partial class ShatteredJadeWyrmMinion
 
     internal static bool HasLinkedSummonTarget(NPC segment)
     {
-        float rawHead = segment.ai[1];
-        if (!segment.active || segment.life <= 0 || !float.IsFinite(rawHead)
-            || rawHead < 0 || rawHead >= Main.maxNPCs || rawHead != (int)rawHead
-            || segment.realLife != (int)rawHead) return false;
         return SegmentedWormAI.HasValidLinks(segment, out NPC head)
             && head.ModNPC is ShatteredJadeWyrmMinion minion
             && minion.HasSummonTarget();
@@ -90,7 +86,7 @@ public partial class ShatteredJadeWyrmMinion
 
     internal static void FollowSummonSegment(NPC segment, float green, float blue)
     {
-        if (!HasLinkedSummonTarget(segment)) {
+        if (!SegmentedWormAI.ResolveLinks(segment, out _) || !HasLinkedSummonTarget(segment)) {
             segment.damage = 0;
             if (Main.netMode != NetmodeID.MultiplayerClient && segment.active)
                 SegmentedWormAI.Deactivate(segment);

@@ -60,11 +60,18 @@ def run(engine, dotnet, package, readers, world):
         raise TimeoutError(text)
 
     def disconnect(proc, next_phase):
+        boss = "SpiritVeinWyrm" if next_phase == "Replacement" else "ThunderMarshJiao"
+        peer = "Reader1" if next_phase == "Replacement" else "Reader2"
+        for role in ("server", "Reader0", peer):
+            wait_for(role, f"Loopback chain verified {role} {boss} target=1")
         proc.kill()
         proc.wait(timeout=10)
         proc.stdin.close()
         processes.remove(proc)
+        wait_for("Reader0", f"Loopback chain verified Reader0 {boss} target=0")
+        (root / "server" / (boss + ".observed")).touch()
         for role in ("server", "Reader0"):
+            wait_for(role, f"Loopback chain verified {role} {boss} target=0")
             wait_for(role, f"Loopback released {role} slot=1 next={next_phase}")
 
     def fixture(source, folder, sidecar):

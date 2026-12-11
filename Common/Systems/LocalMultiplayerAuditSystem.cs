@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.Linq;
+using XianXia.Content.NPCs.Bosses;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -15,11 +17,54 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
     private int stable;
     private enum Phase { First, Departing, Replacement, Vacating, Return }
     private Phase phase;
+    private int wormTicks, matching;
+    private bool matched;
+
+    private bool CheckChain(bool server, bool departed)
+    {
+        string name = phase == Phase.Departing ? "SpiritVeinWyrm" : "ThunderMarshJiao";
+        int headType = Mod.Find<ModNPC>(name).Type;
+        int body = Mod.Find<ModNPC>(name + "Body").Type;
+        int tail = Mod.Find<ModNPC>(name + "Tail").Type;
+        if (++wormTicks == 1 && server)
+        {
+            Player target = Main.player[1];
+            int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackWorm"), (int)target.Center.X + 1000,
+                (int)target.Center.Y, headType, Target: 1);
+            if (slot < Main.maxNPCs) Main.npc[slot].netUpdate = true;
+        }
+        NPC head = Main.npc.FirstOrDefault(n => n.active && n.type == headType);
+        var chain = Main.npc.Where(n => n.active && (n.type == body || n.type == tail)).ToArray();
+        int expected = departed ? 0 : 1;
+        bool valid = head != null && head.target == expected && chain.Length == (phase == Phase.Departing ? 8 : 14)
+            && chain.Count(n => n.type == tail) == 1
+            && chain.All(n => n.target == expected && SegmentedWormAI.HasValidLinks(n, out NPC owner) && owner == head);
+        if (!departed && matched) return false;
+        if (server && departed && matching >= 10)
+            return File.Exists(Path.Combine(Main.SavePath, name + ".observed"));
+        matching = valid ? matching + 1 : 0;
+        if (wormTicks % 90 == 0)
+            Report($"Loopback chain {role} {name} head={head?.whoAmI}/{head?.target} count={chain.Length} first={chain.FirstOrDefault()?.realLife}/{chain.FirstOrDefault()?.target}");
+        if (matching == 10)
+        {
+            Report($"Loopback chain verified {role} {name} target={expected}");
+            if (departed) return !server;
+            matching = 0;
+            matched = true;
+        }
+        if (wormTicks >= 600 && !matched)
+        {
+            Report($"Loopback failure: missing {name} links on {role}");
+            role = null;
+        }
+        return false;
+    }
 
     public override void OnWorldLoad()
     {
         role = null;
-        seeded = stable = 0;
+        seeded = stable = wormTicks = matching = 0;
+        matched = false;
         phase = Phase.First;
         string root = Path.TrimEndingDirectorySeparator(Main.SavePath);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-xianxia-loopback") < 0
@@ -46,9 +91,18 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
             Player old = Main.player[1];
             if (++stable % 300 == 0)
                 Report($"Loopback waiting {role} active={old.active} state={old.GetModPlayer<XianXiaPlayer>().CaptureSnapshot()}");
+            if (!CheckChain(server, !old.active)) return;
             if (old.active) return;
             var previous = old.GetModPlayer<XianXiaPlayer>();
             if (server ? previous.NetworkInitialized : previous.CaptureSnapshot() != default) return;
+            if (server)
+            {
+                foreach (NPC npc in Main.ActiveNPCs)
+                    if (npc.ModNPC is SpiritVeinWyrm or ThunderMarshJiao)
+                        SegmentedWormAI.Deactivate(npc);
+            }
+            wormTicks = matching = 0;
+            matched = false;
             phase = phase == Phase.Departing ? Phase.Replacement : Phase.Return;
             stable = 0;
             Report($"Loopback released {role} slot=1 next={phase}");
