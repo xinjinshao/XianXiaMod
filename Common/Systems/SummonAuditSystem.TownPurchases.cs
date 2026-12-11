@@ -164,12 +164,80 @@ public partial class SummonAuditSystem
                 }
             }
 
+            AuditFishingSales(check, npcSlot, existing);
             AuditTownBiomePurchases(check, npcSlot, CountAuditCoins, existing);
         } finally {
             Main.npc[npcSlot]=oldNpc;Main.player[0]=oldPlayer;Main.netMode=mode;Main.myPlayer=local;Main.SetNPCShopIndex(npcShop);Main.oldNPCShop=oldShop;Main.stackSplit=split;Main.mouseLeft=left;Main.mouseLeftRelease=release;Main.mouseItem=mouse;Main.instance.shop=shops;Main.shopSellbackHelper=sellback;Main.rand=random;Main.npcChatText=chat;Main.playerInventory=inventory;
             recipes.CopyTo(Main.availableRecipe,0);Main.numAvailableRecipes=recipeCount;Main.focusRecipe=focus;
         }
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
+    }
+
+    private static void AuditFishingSales(Action<bool, string> check, int npcSlot, HashSet<Item> existing)
+    {
+        var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, Main.rand);
+        try
+        {
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            var npc = new NPC { whoAmI = npcSlot };
+            npc.SetDefaults(ModContent.NPCType<HerbSectApprentice>());
+            npc.active = true;
+            Main.npc[npcSlot] = npc;
+            var shop = NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s => s.FullName == "XianXia/HerbSectApprentice/Shop");
+            foreach (var (_, crate) in CultivationFishingRules.CrateSites())
+            foreach (var (profile, adjustment, discount) in new[] { ("neutral", 1.0, false), ("happy", 0.75, false), ("discount", 0.75, true) })
+            {
+                var actor = new Player { whoAmI = 0, active = true, statLife = 100, Center = npc.Center };
+                Main.player[0] = actor;
+                actor.SetTalkNPC(npcSlot, false);
+                Main.SetNPCShopIndex(1);
+                Main.mouseItem = new Item();
+                Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = adjustment };
+                actor.discountEquipped = actor.discountAvailable = discount;
+                var rows = new List<Item>();
+                shop.FillShop(rows, npc);
+                var chest = new Chest();
+                rows.CopyTo(chest.item, 0);
+                NPCLoader.ModifyActiveShop(npc, "Shop", chest.item);
+                Main.instance.shop[1] = chest;
+                long Unit(Item item)
+                {
+                    actor.GetItemExpectedPrice(item, out long value, out _);
+                    return value <= 0 ? 0 : Math.Max(1, value / 5);
+                }
+                long Sell(Item stack)
+                {
+                    long before = CountAuditCoins(actor), quote = Unit(stack) * stack.stack;
+                    actor.inventory[0] = stack;
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+                    long paid = CountAuditCoins(actor) - before;
+                    check(actor.inventory[0].IsAir && paid == quote,
+                        $"native fishing sale matches stack quote {crate.Name}/{profile}: {paid}/{quote}");
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+                    check(CountAuditCoins(actor) == before + paid, "native fishing repeat sale cannot pay twice");
+                    return paid;
+                }
+                Main.rand = new Terraria.Utilities.UnifiedRandom(1987 + crate.Type);
+                long sealedPrice = Sell(new Item(crate.Type));
+                actor.OpenFishingCrate(crate.Type);
+                var drops = Main.item.Where(i => i.active && !existing.Contains(i)).ToArray();
+                int stone = ModContent.ItemType<LowGradeSpiritStone>();
+                var stones = drops.Single(i => i.type == stone);
+                var materials = drops.Single(i => i.type == crate.BiomeMaterialType);
+                long low = 4 * Unit(stones) + 2 * Unit(materials);
+                long high = 8 * Unit(stones) + 4 * Unit(materials);
+                long opened = Sell(stones.Clone()) + Sell(materials.Clone());
+                check(drops.Length == 2 && sealedPrice > 0 && low <= opened && opened <= high,
+                    $"native fishing economy {crate.Name} {profile} sealed={sealedPrice} opened={opened} range={low}-{high}");
+                foreach (var drop in drops) drop.active = false;
+            }
+        }
+        finally
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, Main.rand) = progress;
+            foreach (var drop in Main.item.Where(i => i.active && !existing.Contains(i))) drop.active = false;
+        }
     }
 
     private static void AuditTownBiomePurchases(Action<bool, string> check, int npcSlot, Func<Player, long> coins,
