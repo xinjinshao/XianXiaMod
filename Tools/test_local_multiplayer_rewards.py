@@ -1,10 +1,25 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
+from test_local_multiplayer import verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_contested_summons(self):
+        from pathlib import Path
+        items = sorted(p.stem for p in (Path(__file__).resolve().parents[1] / "Content/Items/BossSummons").glob("Summon*.cs"))
+        items.append("SpiritVeinIncense")
+        for winner in ("1,2", "2,1"):
+            logs = {role: "\n".join(f"Loopback summons {role} step={i} item={item} "
+                                    f"stacks={winner if i == 11 else '2,2'} bosses={int(i == 11)}"
+                                    for i, item in enumerate(items))
+                    for role in ("server", "Reader0", "Reader1")}
+            verify_summons(logs)
+            for old, new in (("step=0 ", "step=1 "), ("2,2", "1,2"), ("bosses=1", "bosses=2"),
+                             (winner, winner[::-1]), (winner, "1,1"), (items[0], items[1])):
+                with self.assertRaises(RuntimeError):
+                    verify_summons({**logs, "Reader0": logs["Reader0"].replace(old, new)})
+
     def test_warning_frame_edges(self):
         for zoom in (1, 2):
             def sample(center, half):

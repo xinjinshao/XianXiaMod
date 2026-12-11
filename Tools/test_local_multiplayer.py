@@ -150,6 +150,22 @@ def verify_warning_frame(root, name):
         print(f"{name}: verified bottom {32 * zoom}px of warning", flush=True)
 
 
+def verify_summons(logs):
+    expected = {p.stem for p in (Path(__file__).resolve().parents[1] / "Content/Items/BossSummons").glob("*.cs")}
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback summons {role} step=(\d+) item=(\w+) stacks=(\d+,\d+) bosses=(\d+)", logs[role])
+        if len(rows) != 12 or {row[1] for row in rows} != expected or rows[-1][1] != "SpiritVeinIncense":
+            raise RuntimeError(f"Incomplete summon coverage on {role}")
+        for i, (step, item, stacks, bosses) in enumerate(rows):
+            allowed = i == 11
+            if int(step) != i or int(bosses) != int(allowed) or stacks not in (("1,2", "2,1") if allowed else ("2,2",)):
+                raise RuntimeError(f"Invalid summon transaction on {role}: {item}, {stacks}, {bosses}")
+        if baseline is not None and rows != baseline:
+            raise RuntimeError(f"Summon ownership mismatch on {role}")
+        baseline = rows
+
+
 def verify_ambient(logs, roof=False):
     strikes = set()
     for name in ("server", "Reader0", "Reader1"):
@@ -255,6 +271,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    summons = "--summons" in sys.argv
     roof = "--ambient-roof" in sys.argv
     visual = "--ambient-visual" in sys.argv
     ambient = visual or roof or "--ambient" in sys.argv
@@ -276,7 +293,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if ambient:
+        if summons:
+            (save / "summons.enabled").touch()
+        elif ambient:
             (save / "ambient.enabled").touch()
             if visual:
                 (save / "visual.enabled").touch()
@@ -368,8 +387,21 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons:
                 wait_for("server", "Loopback seeded " + name)
+        if summons:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback summons ready {name}")
+            for step in range(12):
+                for name in roles:
+                    (root / name / f"summon-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback summons {name} step={step} ")
+            verify_summons({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                            for name in roles})
+            print("Verified 11 denied summons and one contested summon", flush=True)
+            return
         if ambient:
             roles = ("server", "Reader0", "Reader1")
             for name in roles[1:]:
@@ -588,4 +620,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons")))
