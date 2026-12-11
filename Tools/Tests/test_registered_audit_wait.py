@@ -338,6 +338,15 @@ class AuditWaitTests(unittest.TestCase):
         self.assertEqual(runner.validate_generated_world(positive, 2, ("SectRuinPaths",))["SectRuinPaths"], 1)
         connected = dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=True)])
         runner.validate_reload(connected, connected, 2)
+        def route(clear, walkable):
+            return dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=clear, CavityToCenterWalkable=walkable)])
+        runner.validate_reload(route(True, False), route(True, False), 2)
+        with self.assertRaisesRegex(AssertionError, "Invalid footing"):
+            runner.validate_generated_world(route(True, 1), 2)
+        with self.assertRaisesRegex(AssertionError, "Walkable without clearance"):
+            runner.validate_generated_world(route(False, True), 2)
+        with self.assertRaisesRegex(ValueError, "changed after reload"):
+            runner.validate_reload(route(True, True), route(True, False), 2)
         with self.assertRaisesRegex(AssertionError, "Invalid cavity-to-center"):
             runner.validate_generated_world(dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=1)]), 2)
         with self.assertRaisesRegex(AssertionError, "Blocked connector"):

@@ -191,6 +191,9 @@ def verify_all_structures(report, *, require_approaches=False):
         for entry in entries:
             if name in PATH_STRUCTURES and (require_approaches or "PathSweepClear" in entry):
                 assert type(entry.get("PathSweepClear")) is bool, f"Invalid or missing connector sweep: {entry}"
+                if "CavityToCenterWalkable" in entry:
+                    assert type(entry["CavityToCenterWalkable"]) is bool, f"Invalid footing result: {entry}"
+                    assert not entry["CavityToCenterWalkable"] or entry.get("CavityToCenterClear") is True, f"Walkable without clearance: {entry}"
                 if "CavityToCenterClear" in entry:
                     assert type(entry["CavityToCenterClear"]) is bool, f"Invalid cavity-to-center sweep: {entry}"
                     assert not entry["CavityToCenterClear"] or entry["PathSweepClear"], f"Blocked connector on clear route: {entry}"

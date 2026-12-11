@@ -130,11 +130,13 @@ public class WorldAuditCommand : ModCommand
             bool attached = halls.Any(hall => path.Y == hall.Bottom - 9 && (path.Right == hall.Left || path.Left == hall.Right));
             bool exit = halls.Any(hall => global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenExit(path,hall));
             bool entrance = halls.Any(hall => global::XianXia.Common.Systems.SectRuinPathSystem.HasOpenHallEntrance(path,hall));
+            bool Traversable(bool footing) => clear && dry && shell && halls.Any(room =>
+                SectRuinPathSystem.HasOpenHallEntrance(path, room) && SectRuinPathSystem.HasOpenExit(path, room)
+                && WorldGenerationAccess.HasCavityToCenterClearance(path, room, footing));
+            bool continuous = Traversable(false);
             pathReports.Add(new { path.X, path.Y, path.Width, path.Height, InteriorClear = clear, ShellIntact = shell, Dry = dry, AttachedHall = attached, OpenHallEntrance = entrance, OpenCavityExit = exit,
                 PathSweepClear = clear && dry && WorldGenerationAccess.HasPathClearance(path),
-                CavityToCenterClear = clear && dry && shell && halls.Any(room =>
-                    SectRuinPathSystem.HasOpenHallEntrance(path, room) && SectRuinPathSystem.HasOpenExit(path, room)
-                    && WorldGenerationAccess.HasCavityToCenterClearance(path, room)) });
+                CavityToCenterClear = continuous, CavityToCenterWalkable = continuous && Traversable(true) });
         }
         var gardenReports = new List<object>();
         foreach (var garden in ModContent.GetInstance<global::XianXia.Common.Systems.GreenwoodGardenSystem>().Gardens) {
@@ -187,11 +189,13 @@ public class WorldAuditCommand : ModCommand
             var rooms = ModContent.GetInstance<global::XianXia.Common.Systems.FurnaceWorkshopSystem>().Workshops;
             bool exit = rooms.Any(room => global::XianXia.Common.Systems.FurnaceWorkshopPathSystem.HasOpenExit(path,room));
             bool entrance = rooms.Any(room => global::XianXia.Common.Systems.FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path,room));
+            bool Traversable(bool footing) => clear && dry && shell && rooms.Any(room =>
+                FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path, room) && FurnaceWorkshopPathSystem.HasOpenExit(path, room)
+                && WorldGenerationAccess.HasCavityToCenterClearance(path, room, footing));
+            bool continuous = Traversable(false);
             workshopPaths.Add(new { path.X,path.Y,path.Width,path.Height,InteriorClear = clear,ShellIntact = shell,Dry = dry,OpenWorkshopEntrance = entrance,OpenCavityExit = exit,
                 PathSweepClear = clear && dry && WorldGenerationAccess.HasPathClearance(path),
-                CavityToCenterClear = clear && dry && shell && rooms.Any(room =>
-                    FurnaceWorkshopPathSystem.HasOpenWorkshopEntrance(path, room) && FurnaceWorkshopPathSystem.HasOpenExit(path, room)
-                    && WorldGenerationAccess.HasCavityToCenterClearance(path, room)) });
+                CavityToCenterClear = continuous, CavityToCenterWalkable = continuous && Traversable(true) });
         }
         var shrineReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ThunderCloudShrineSystem>().Shrines) {

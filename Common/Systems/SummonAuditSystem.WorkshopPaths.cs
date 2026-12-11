@@ -43,6 +43,21 @@ public partial class SummonAuditSystem {
             check(WorldGenerationAccess.HasPathClearance(path), "native workshop path passes a full player-sized sweep");
             check(WorldGenerationAccess.HasCavityToCenterClearance(path, room),
                 "native workshop sweep crosses the cavity boundary and passes the anvil");
+            check(WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
+                "native level workshop entrance supports walking past the anvil");
+            Tile nearFoot = Main.tile[path.Right, floor];
+            Tile farFoot = Main.tile[path.Right + 1, floor];
+            try
+            {
+                farFoot.HasTile = false;
+                check(WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
+                    "native partial footprint remains supported at a ledge");
+                nearFoot.HasTile = false;
+                check(WorldGenerationAccess.HasCavityToCenterClearance(path, room)
+                    && !WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
+                    "native unsupported cave mouth has clearance but requires a jump");
+            }
+            finally { nearFoot.HasTile = farFoot.HasTile = true; }
             Tile trailingEdge = Main.tile[path.Right + 1, floor - 2];
             trailingEdge.HasTile = true;
             try {

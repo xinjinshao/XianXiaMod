@@ -18,18 +18,18 @@ internal static class WorldGenerationAccess
     internal static bool CanWalkToCenter(Rectangle area, int floor, bool left)
         => CanWalkHorizontally((left ? area.Left - 1 : area.Right + 1) * 16, area.Center.X * 16, floor);
 
-    internal static bool HasCavityToCenterClearance(Rectangle path, Rectangle room)
+    internal static bool HasCavityToCenterClearance(Rectangle path, Rectangle room, bool requireFooting = false)
     {
         bool left = path.Right == room.Left;
         if ((!left && path.Left != room.Right) || path.Top != room.Bottom - 9
             || path.Height is not (6 or 7) || path.Width < 5 || room.Width <= 0) return false;
         // The entire player hitbox starts outside the tunnel, including its trailing edge.
         int start = left ? path.Left * 16 - PlayerWidth / 2 : path.Right * 16 + PlayerWidth / 2;
-        return CanWalkHorizontally(start, room.Center.X * 16, path.Bottom - 1);
+        return CanWalkHorizontally(start, room.Center.X * 16, path.Bottom - 1, requireFooting);
     }
 
     private const int PlayerWidth = 20;
-    private static bool CanWalkHorizontally(int start, int end, int floor)
+    private static bool CanWalkHorizontally(int start, int end, int floor, bool requireFooting = false)
     {
         const int width = PlayerWidth, height = 42;
         int direction = start < end ? 1 : -1;
@@ -38,6 +38,8 @@ internal static class WorldGenerationAccess
         {
             var position = new Vector2(x - width / 2, floor * 16 - height);
             if (Collision.SolidCollision(position, width, height)) return false;
+            if (requireFooting && Collision.TileCollision(position, Vector2.UnitY, width, height).Y != 0f)
+                return false;
             if (x == end) return true;
             if (Collision.TileCollision(position, step, width, height) != step) return false;
         }
