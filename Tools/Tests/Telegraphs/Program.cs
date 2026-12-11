@@ -1,5 +1,9 @@
 using Terraria;using Terraria.ID;using XianXia.Content.Projectiles;
 int assertions=0;void Check(bool ok,string text){assertions++;if(!ok)throw new Exception(text);}
+var screenMarker = new TribulationWarningLineProjectile();
+screenMarker.SetStaticDefaults();
+Check(ProjectileID.Sets.DrawScreenCheckFluff[screenMarker.Type] == 580 &&
+    ProjectileID.Sets.DrawScreenCheckFluff[0] == 480, "Only the warning expands its screen check");
 foreach (var (x, y, fits) in new[] { (47f, 24f, false), (48f, 23f, false), (48f, 24f, true),
     (Main.maxTilesX * 16f - 48f, Main.maxTilesY * 16f - 24f, true),
     (Main.maxTilesX * 16f - 47f, Main.maxTilesY * 16f - 24f, false), (float.NaN, 24f, false) })
@@ -61,6 +65,16 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     int height = (int)(warningY - spawnY) + 64 + 300;
     Check(preview.PreDraw(ref warningTint) && Main.spriteBatch.Boxes.Single() == new Microsoft.Xna.Framework.Rectangle(171, top, 18, height),
         "Warning shows the strike width and the approach from the actual spawn altitude");
+    if (warningY == 640f)
+    {
+        // The marker is 540 px below the viewport, but the column overlaps the last 32 px.
+        Main.screenPosition = new(20, 0);
+        Main.spriteBatch.Boxes.Clear();
+        int distance = (int)warningY - 100;
+        Check(distance > 480 && distance < ProjectileID.Sets.DrawScreenCheckFluff[preview.Type]
+            && preview.PreDraw(ref warningTint) && Main.spriteBatch.Boxes.Single().Y == 68,
+            "Off-screen marker retains visible upper edge of the warning");
+    }
     Main.dedServ = true;
     preview.PreDraw(ref warningTint);
     Main.dedServ = false;

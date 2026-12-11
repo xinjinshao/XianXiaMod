@@ -24,8 +24,16 @@ public partial class TribulationWarningLineProjectile : ModProjectile
     public override void SendExtraAI(BinaryWriter writer) { RejectInvalidGeometry(); sourceBinding.Write(writer, Projectile, Lifetime); }
     public override void ReceiveExtraAI(BinaryReader reader) { if (!sourceBinding.Read(reader, Projectile, Lifetime)) strikeReleased = true; }
 
+    private const int StrikeRise = 540;
+    public override void SetStaticDefaults()
+    {
+        // The small marker can be outside the camera while the upper end of the column is visible.
+        ProjectileID.Sets.DrawScreenCheckFluff[Type] =
+            StrikeRise + TribulationLightningProjectile.StrikeHeight / 2 + MarkerHeight / 2;
+    }
+
     // Leave room above the strike hitbox for tile collision at the top of the map.
-    private Vector2 StrikeSpawnCenter => new(Projectile.Center.X, System.Math.Max(48f, Projectile.Center.Y - 540f));
+    private Vector2 StrikeSpawnCenter => new(Projectile.Center.X, System.Math.Max(48f, Projectile.Center.Y - StrikeRise));
 
     public override void SetDefaults()
     {
