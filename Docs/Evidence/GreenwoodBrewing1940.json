@@ -1,0 +1,73 @@
+[
+  {
+    "Run": "summons-74d91dd784e54441b291ee757871491b",
+    "InputSeed": 20261211,
+    "Scope": "garden-harvest",
+    "Checks": 41,
+    "Fixture": false,
+    "Brewing": [
+      "native garden ingredient 0 enters inventory",
+      "native garden ingredient 1 enters inventory",
+      "native garden ingredient 2 enters inventory",
+      "native garden bottle enables batch 1",
+      "native garden batch 1 consumes exactly one of each ingredient",
+      "native garden potion 1 stacks in inventory",
+      "native garden bottle enables batch 2",
+      "native garden batch 2 consumes exactly one of each ingredient",
+      "native garden potion 2 stacks in inventory",
+      "native garden at 1841,268 yields two regeneration potions and no third batch"
+    ]
+  },
+  {
+    "Run": "summons-1432244b832947da9202c2f110ec9677",
+    "InputSeed": 20261213,
+    "Scope": "garden-harvest",
+    "Checks": 77,
+    "Fixture": false,
+    "Brewing": [
+      "native garden ingredient 0 enters inventory",
+      "native garden ingredient 1 enters inventory",
+      "native garden ingredient 2 enters inventory",
+      "native garden bottle enables batch 1",
+      "native garden batch 1 consumes exactly one of each ingredient",
+      "native garden potion 1 stacks in inventory",
+      "native garden bottle enables batch 2",
+      "native garden batch 2 consumes exactly one of each ingredient",
+      "native garden potion 2 stacks in inventory",
+      "native garden at 2554,657 yields two regeneration potions and no third batch",
+      "native garden ingredient 0 enters inventory",
+      "native garden ingredient 1 enters inventory",
+      "native garden ingredient 2 enters inventory",
+      "native garden bottle enables batch 1",
+      "native garden batch 1 consumes exactly one of each ingredient",
+      "native garden potion 1 stacks in inventory",
+      "native garden bottle enables batch 2",
+      "native garden batch 2 consumes exactly one of each ingredient",
+      "native garden potion 2 stacks in inventory",
+      "native garden at 2685,553 yields two regeneration potions and no third batch"
+    ]
+  },
+  {
+    "Run": "summons-c636de88e4144cb68262f1be15732d15",
+    "InputSeed": 20261211,
+    "Scope": "full",
+    "Checks": 143023,
+    "Fixture": true,
+    "Brewing": [
+      "native garden ledger announces the missing key batch only when needed",
+      "native garden contains two sets of brewing ingredients",
+      "native garden ingredient 0 enters inventory",
+      "native garden ingredient 1 enters inventory",
+      "native garden ingredient 2 enters inventory",
+      "native garden chest alone is outside bottle station reach",
+      "native garden bottle enables batch 1",
+      "native garden batch 1 consumes exactly one of each ingredient",
+      "native garden potion 1 stacks in inventory",
+      "native garden bottle enables batch 2",
+      "native garden batch 2 consumes exactly one of each ingredient",
+      "native garden potion 2 stacks in inventory",
+      "native garden at 2380,30 yields two regeneration potions and no third batch",
+      "native garden brewing probe restores the original stock"
+    ]
+  }
+]

@@ -19,6 +19,9 @@ public partial class SummonAuditSystem
         foreach (Rectangle area in ModContent.GetInstance<GreenwoodGardenSystem>().Gardens)
         {
             int y = area.Bottom - GreenwoodGardenSystem.SoilDepth - 1;
+            int chestIndex = Chest.FindChest(area.Left + GreenwoodGardenSystem.SupplyChestOffset, y - 1);
+            if (chestIndex >= 0 && GreenwoodGardenSystem.ShelterIntact(area) && HasBrewingKit(Main.chest[chestIndex]))
+                AuditGardenBrewing(check, area, chestIndex, pristine: false);
             // Players may have harvested a garden already, so only audit actual mature plants in the save.
             foreach (int offset in GreenwoodGardenSystem.CropOffsets)
             {
@@ -228,6 +231,8 @@ public partial class SummonAuditSystem
             check(items[0].type == ItemID.BottledWater && items[1].type == ItemID.Daybloom
                 && items[2].type == ItemID.Mushroom && items.Take(3).All(item => item.stack == 2)
                 && items.Skip(3).All(item => item.IsAir), "native garden contains two sets of brewing ingredients");
+            AuditGardenBrewing(check, area, index, pristine: true);
+            check(HasBrewingKit(Main.chest[index]), "native garden brewing probe restores the original stock");
             foreach (Item item in items) item.TurnToAir();
             check(GreenwoodGardenSystem.TryPlaceSupplyChest(area) < 0 && items.All(item => item.IsAir),
                 "native garden refuses to restock a looted chest");
