@@ -115,7 +115,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.AddBuff(BuffID.Battle, 120);
         }
         var tide = ModContent.GetInstance<SpiritTideSystem>();
-        if (++wormTicks > (natural && tideStep == 0 || tideStep == TideSteps.Length ? 2400 : 900))
+        if (++wormTicks > (natural && tideStep <= 1 || tideStep == TideSteps.Length ? 2400 : 900))
         {
             string drops = tideStep == TideSteps.Length
                 ? string.Join(",", tideRewardSlots.Select(slot => $"{slot}/{Main.item[slot].active}/{Main.item[slot].type}/{Main.item[slot].Center.Y}"))
@@ -181,23 +181,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.WorldData);
             }
             int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
-            if (natural && tideStep == 1)
-            {
-                NPC target = null;
-                foreach (var npc in Main.ActiveNPCs)
-                {
-                    if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)) continue;
-                    target = npc;
-                    break;
-                }
-                if (target == null) { FailWipe("missing natural tide enemy for kill credit"); return; }
-                int priorKills = SpiritTideSystem.Kills;
-                target.StrikeInstantKill();
-                if (target.active || SpiritTideSystem.Kills != priorKills + 1)
-                { FailWipe("natural tide death did not award one kill"); return; }
-                count--;
-                Report($"Loopback tide natural kill {role} count=1");
-            }
+            if (natural && tideStep == 1) count = 0;
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
@@ -224,6 +208,19 @@ public sealed partial class LocalMultiplayerAuditSystem
                 hook.OnKill(npc);
                 hook.OnKill(npc);
                 npc.active = false;
+            }
+        }
+        if (server && natural && tideStep == 1 && SpiritTideSystem.Kills < 5 && wormTicks % 30 == 1)
+        {
+            foreach (var npc in Main.ActiveNPCs)
+            {
+                if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)) continue;
+                int priorKills = SpiritTideSystem.Kills;
+                npc.StrikeInstantKill();
+                if (npc.active || SpiritTideSystem.Kills != priorKills + 1)
+                { FailWipe("natural tide death did not award one kill"); return; }
+                Report($"Loopback tide natural kill {role} count={SpiritTideSystem.Kills}");
+                break;
             }
         }
         // Advance the clock through dusk, leaving the actual random roll to the event.
