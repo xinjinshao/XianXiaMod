@@ -181,6 +181,15 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_recovery(logs, reloaded):
+    owner, amounts = ("0", "10,3") if reloaded else ("1", "0,0")
+    for role in ("server", "Reader0", "Reader1"):
+        ready = re.findall(rf"Loopback recovery ready {role} owner=(\d+)", logs[role])
+        rows = re.findall(rf"Loopback recovery complete {role} owner=(\d+) rewards=(\d+,\d+) rep=(\d+)", logs[role])
+        if ready != [owner] or rows != [(owner, amounts, "18")]:
+            raise RuntimeError(f"Invalid reward recovery on {role}: {rows}")
+
+
 def verify_commissions(logs):
     expected = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
                 ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
@@ -438,7 +447,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    commissions = "--commissions" in sys.argv
+    recovery = "--commission-recovery" in sys.argv
+    commissions = recovery or "--commissions" in sys.argv
     array_range = "--array-range" in sys.argv
     arrays = array_range or "--arrays" in sys.argv
     stress = "--cast-stress" in sys.argv
@@ -472,6 +482,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if commissions:
             (save / "commissions.enabled").touch()
+            if recovery:
+                (save / "recovery.enabled").touch()
         elif casts:
             (save / "casts.enabled").touch()
             if array_handoff:
@@ -588,6 +600,38 @@ def run(engine, dotnet, package, readers, world):
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions:
                 wait_for("server", "Loopback seeded " + name)
+        if recovery:
+            roles = ("server", "Reader0", "Reader1")
+            for suffix, owner in (("", 1), ("-reload", 0)):
+                if suffix:
+                    for proc in reversed(processes):
+                        proc.kill()
+                        proc.wait(timeout=10)
+                        proc.stdin.close()
+                    processes.clear()
+                    for name in roles:
+                        (root / name / "recovery-run.enabled").unlink()
+                        (root / name / "recovery-visit.enabled").unlink()
+                        (root / name / "recover-loaded.enabled").touch()
+                    launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy], "server" + suffix)
+                    wait_for("server" + suffix, "Server started")
+                    for name in ("Reader1", "Reader0"):
+                        saved = root / name / "Players" / (name + ".plr")
+                        launch(name, ["-join", "127.0.0.1", "-player", saved], name + suffix)
+                        wait_for("server" + suffix, name + " has joined")
+                        wait_for(name + suffix, "Entering world with player: " + name + ", IsCloud=False")
+                for name in roles:
+                    (root / name / "recovery-visit.enabled").touch()
+                for name in roles:
+                    wait_for(name + suffix, f"Loopback recovery ready {name} owner={owner}")
+                for name in roles:
+                    (root / name / "recovery-run.enabled").touch()
+                for name in roles:
+                    wait_for(name + suffix, f"Loopback recovery complete {name} ")
+                verify_recovery({name: (root / (name + suffix + ".log")).read_text(encoding="utf8", errors="replace")
+                                 for name in roles}, bool(suffix))
+                print("Verified recovery after slot reversal" if suffix else "Verified full inventory and saved rewards", flush=True)
+            return
         if commissions:
             roles = ("server", "Reader0", "Reader1")
             for step in range(10):
@@ -923,4 +967,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--commission-recovery", "--cast-stress")))

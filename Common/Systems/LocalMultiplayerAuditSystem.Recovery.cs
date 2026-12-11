@@ -1,0 +1,84 @@
+using System.IO;
+using System.Linq;
+using Terraria;
+using Terraria.ID;
+using Terraria.IO;
+using Terraria.Localization;
+using XianXia.Content.NPCs.Town;
+
+namespace XianXia.Common.Systems;
+
+public sealed partial class LocalMultiplayerAuditSystem
+{
+    private bool recoveryProbe, recoveryReload;
+
+    private void CheckRecovery(bool server, CultivationTownNPC town)
+    {
+        int owner = recoveryReload ? 0 : 1;
+        if (Main.player[owner].name != "Reader1" || Main.player[1-owner].name != "Reader0") return;
+        if (!matched)
+        {
+            if (wormTicks < 180 || server && Main.player.Take(2).Any(p => !town.CanInteractForCommission(p))) return;
+            if (town.InitialClaimed != recoveryReload || DownedBossSystem.SectReputation != (recoveryReload ? 18 : 10))
+            { FailWipe("unexpected recovery ledger"); return; }
+            if (!server && role == "Reader1")
+            {
+                var inventory = Main.LocalPlayer.inventory;
+                if (recoveryReload && !inventory.Take(50).All(Filler))
+                { FailWipe("missing saved full inventory"); return; }
+                for (int i = 0; i < (recoveryReload ? 2 : 50); ++i)
+                {
+                    inventory[i] = recoveryReload ? new Item() : new Item(ItemID.DirtBlock, 9999);
+                    NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, Main.myPlayer, i);
+                }
+                if (!recoveryReload && !SaveBagCharacter()) return;
+            }
+            matched = true;
+            Report($"Loopback recovery ready {role} owner={owner}");
+        }
+        if (!File.Exists(Path.Combine(Main.SavePath, "recovery-run.enabled"))) return;
+        ++stable;
+        int first = RewardCount(owner, rewardA), second = RewardCount(owner, rewardB);
+        if (RewardCount(1-owner, rewardA) != 0 || RewardCount(1-owner, rewardB) != 0 ||
+            first > 10 || second > 3 || DownedBossSystem.ClaimedCommissions.Count > 1)
+        { FailWipe("foreign or duplicate recovery"); return; }
+        if (server && stable == 1 && !recoveryReload && !Main.player[owner].inventory.Take(50).All(Filler))
+        { FailWipe("full inventory not synchronized"); return; }
+        if (!server && (recoveryReload ? role == "Reader0" && stable == 1 ||
+            role == "Reader1" && stable is 90 or 240 : role == "Reader1" && stable == 1))
+        {
+            Main.npcChatText = "Loopback pending";
+            string shop = null;
+            town.OnChatButtonClicked(false, ref shop);
+        }
+        if (recoveryReload && stable == 75 && (first != 0 || second != 0 ||
+            !server && role == "Reader0" && Main.npcChatText != FollowupCommissions.Hint(town.Name, Main.LocalPlayer).Trim()))
+        { FailWipe("nonowner recovery response"); return; }
+        if (recoveryReload && stable == 210 && !server && role == "Reader1")
+        {
+            string expected = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Recovered",
+                CommissionRewards.Describe(new[] { (rewardA, 10), (rewardB, 3) })).ToString();
+            if (Main.npcChatText != expected) { FailWipe($"recovery reply {Main.npcChatText}"); return; }
+        }
+        if (stable < (recoveryReload ? 390 : 150)) return;
+        if (!town.InitialClaimed || DownedBossSystem.SectReputation != 18 ||
+            first != (recoveryReload ? 10 : 0) || second != (recoveryReload ? 3 : 0))
+        { FailWipe($"recovery totals {first},{second} rep={DownedBossSystem.SectReputation}"); return; }
+        if (recoveryReload && !server && role == "Reader1" &&
+            Main.npcChatText != FollowupCommissions.Hint(town.Name, Main.LocalPlayer).Trim())
+        { FailWipe("recovery replay response"); return; }
+        if (server)
+        {
+            var drops = Main.item.Where(i => i.active && (i.type == rewardA || i.type == rewardB)).ToArray();
+            if (drops.Length != (recoveryReload ? 0 : 2) || drops.Any(i => !CommissionRecovery.IsTracked(i)
+                || i.playerIndexTheItemIsReservedFor != owner || i.stack != (i.type == rewardA ? 10 : 3)))
+            { FailWipe("unexpected recovery drops"); return; }
+            var file = Main.ActiveWorldFileData;
+            if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
+            { FailWipe("unexpected recovery world path"); return; }
+            WorldFile.SaveWorld(false);
+        }
+        Report($"Loopback recovery complete {role} owner={owner} rewards={first},{second} rep={DownedBossSystem.SectReputation}");
+        role = null;
+    }
+}

@@ -1,12 +1,25 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_commissions
+from test_local_multiplayer import verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_commission_recovery(self):
+        for loaded, owner, amounts in ((False, 1, "0,0"), (True, 0, "10,3")):
+            logs = {name: f"Loopback recovery ready {name} owner={owner}\n"
+                          f"Loopback recovery complete {name} owner={owner} rewards={amounts} rep=18"
+                    for name in ("server", "Reader0", "Reader1")}
+            verify_recovery(logs, loaded)
+            for old, new in ((f"owner={owner}", f"owner={1-owner}"), ("rep=18", "rep=26"),
+                             (f"rewards={amounts}", "rewards=10,2"), ("complete", "missing")):
+                with self.subTest(loaded=loaded, new=new), self.assertRaises(RuntimeError):
+                    verify_recovery({**logs, "Reader1": logs["Reader1"].replace(old, new)}, loaded)
+            with self.assertRaises(RuntimeError):
+                verify_recovery({**logs, "server": logs["server"] * 2}, loaded)
+
     def test_commission_race(self):
         contracts = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
                      ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),

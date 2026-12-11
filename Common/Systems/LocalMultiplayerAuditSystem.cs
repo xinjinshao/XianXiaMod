@@ -106,6 +106,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Commissions;
             commissionStep = 0;
+            recoveryProbe = File.Exists(Path.Combine(root, "recovery.enabled"));
+            recoveryReload = recoveryProbe && File.Exists(Path.Combine(root, "recover-loaded.enabled"));
             return;
         }
         if (File.Exists(Path.Combine(root, "casts.enabled")))

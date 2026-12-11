@@ -57,7 +57,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.immuneTime = 2;
             if (wormTicks % 10 == 0) NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
         }
-        if (!File.Exists(Path.Combine(Main.SavePath, $"visit-{commissionStep}.enabled"))) return;
+        if (!File.Exists(Path.Combine(Main.SavePath, recoveryProbe ? "recovery-visit.enabled" : $"visit-{commissionStep}.enabled"))) return;
         int type = Mod.Find<ModNPC>(c.Contact).Type;
         if (++wormTicks == 1)
         {
@@ -65,8 +65,10 @@ public sealed partial class LocalMultiplayerAuditSystem
             rewardB = Mod.Find<ModItem>(c.B).Type;
             if (server)
             {
-                if (DownedBossSystem.ClaimedCommissions.Count != commissionStep)
+                if (DownedBossSystem.ClaimedCommissions.Count != (recoveryReload ? 1 : commissionStep))
                 { FailWipe("unexpected commission ledger"); return; }
+                if (recoveryReload && !DownedBossSystem.DownedBosses.Contains(c.Boss))
+                { FailWipe("missing commission boss after reload"); return; }
                 if (followup)
                 {
                     Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
@@ -91,6 +93,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.SetTalkNPC(npc.whoAmI);
             Main.npcChatText = town.GetChat();
         }
+        if (recoveryProbe) { CheckRecovery(server, town); return; }
         if (!matched)
         {
             if (wormTicks < 180 || server && Main.player.Take(2).Any(p => !town.CanInteractForCommission(p))) return;
