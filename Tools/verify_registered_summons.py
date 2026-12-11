@@ -259,6 +259,13 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     if require_moonbone_connector and not any(entry.get("Connector") for entry in report["MoonboneTerraces"]):
         raise ValueError("Required Moonbone terrace connector did not generate")
     # Only fresh worlds (and their immediate reload) must still contain the original supplies.
+    mining_kit = [{"Name": "Torch", "stack": 12}, {"Name": "Rope", "stack": 25}, {"Name": "MiningPotion", "stack": 1}]
+    for chamber in report["ShallowSpiritChambers"]:
+        if "MiningSupplies" not in chamber:
+            continue  # Older packages generated unstocked chambers.
+        supplies = chamber["MiningSupplies"]
+        if supplies != mining_kit or any(type(item["stack"]) is not int for item in supplies):
+            raise ValueError(f"Invalid mining supplies at ({chamber['X']}, {chamber['Y']})")
     for garden in report["GreenwoodGardens"]:
         if "BrewingSupplies" not in garden:
             continue  # Historical reports predate the garden chest.

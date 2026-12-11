@@ -169,6 +169,30 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed after reload"):
             runner.validate_reload(report, {**report, "MoonboneTerraces": [{**terrace, "Connector": None}]}, 1)
 
+    def test_fresh_mining_supplies_survive_reload_with_exact_stacks(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=6400, Height=1800, Surface=400, ModTiles=400, ModWalls=80, GoldChestSupplies=[],
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
+                          dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
+                               Cells=count * height * 2)
+                          for name, (height, count) in world.EXPECTED.items()])
+        chamber = dict(X=800, Y=500, Width=29, Height=15, OreTiles=6, MossTiles=113, ExposedOreTiles=6,
+                       GeometryIntact=True, InteriorClear=True, OreSeamIntact=True, Dry=True, BiomeActive=True,
+                       LeftApproachOpen=True, RightApproachOpen=False, LeftSweepClear=True, RightSweepClear=False)
+        report["ShallowSpiritChambers"] = [chamber]
+        runner.validate_generated_world(report, 2)
+        kit = [dict(Name="Torch", stack=12), dict(Name="Rope", stack=25), dict(Name="MiningPotion", stack=1)]
+        stocked = dict(report, ShallowSpiritChambers=[dict(chamber, MiningSupplies=kit)])
+        runner.validate_reload(stocked, stocked, 2)
+        for contents in (None, [], kit[:2], kit + kit[:1], [*kit[:2], dict(kit[2], stack=True)],
+                         [dict(kit[0], stack=11), *kit[1:]], [*kit[:2], dict(kit[2], Name="IronOre")]):
+            invalid = dict(report, ShallowSpiritChambers=[dict(chamber, MiningSupplies=contents)])
+            with self.assertRaisesRegex(ValueError, "Invalid mining supplies"):
+                runner.validate_generated_world(invalid, 2)
+            with self.assertRaisesRegex(ValueError, "Invalid mining supplies"):
+                runner.validate_reload(stocked, invalid, 2)
+
     def test_greenwood_seed_regression_requires_a_complete_dry_garden(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])

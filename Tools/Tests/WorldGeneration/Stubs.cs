@@ -28,7 +28,20 @@ namespace XianXia.Common.Systems { public class StarAbyssBridgeSystem { public c
 
 namespace XianXia.Common.Systems { public class MoonboneTerraceSystem { public void Generate(List<Microsoft.Xna.Framework.Rectangle> regions) {} } }
 
-namespace XianXia.Common.Systems { public class ShallowSpiritChamberSystem { public void Generate(List<Microsoft.Xna.Framework.Rectangle> regions) {} } }
+namespace XianXia.Common.Systems
+{
+    public class ShallowSpiritChamberSystem
+    {
+        public readonly List<Microsoft.Xna.Framework.Rectangle> Chambers = [new(12, 12, 29, 15), new(48, 12, 29, 15)];
+        public static readonly List<int> Attempts = new();
+        public void Generate(List<Microsoft.Xna.Framework.Rectangle> regions) {}
+        public static int TryPlaceSupplyChest(Microsoft.Xna.Framework.Rectangle area)
+        {
+            Attempts.Add(area.X);
+            return area.X == 12 ? -1 : 0;
+        }
+    }
+}
 
 namespace XianXia.Common.Systems
 {

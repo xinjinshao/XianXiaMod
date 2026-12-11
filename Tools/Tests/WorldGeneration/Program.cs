@@ -3,6 +3,8 @@ int assertions=0;void Check(bool ok,string msg){assertions++;if(!ok)throw new Ex
 var type=typeof(GeneratedBiomeWorldGenSystem);var place=type.GetMethod("PlaceObjects",BindingFlags.NonPublic|BindingFlags.Instance);var paint=type.GetMethod("PaintEllipse",BindingFlags.NonPublic|BindingFlags.Static);List<Rectangle> regions=[new(12,12,20,20)];
 Main.ActiveWorldFileData.Seed = 20261218;
 new GeneratedBiomeWorldGenSystem().PostWorldGen();
+Check(ShallowSpiritChamberSystem.Attempts.SequenceEqual(new[] { 12, 48 }),
+    "A failed mining chest does not skip the next registered chamber");
 Check(SpiritChestSuppliesSystem.LastWorldSeed == Main.ActiveWorldFileData.Seed, "Post-generation chest supplies receive the world seed");
 Reset();for(int x=12;x<32;x++){Main.tile[x,25].HasTile=true;Main.tile[x,25].TileType=88;}var system=new GeneratedBiomeWorldGenSystem();place.Invoke(system,new object[]{77,2,regions,88,3});Check(system.Mod.Logger.InfoMessages[0].Contains("2/2"),"Count complete placed objects");Check(WorldGen.Positions.All(p=>p.X>=12&&p.X+1<32&&p.Y-2>=12&&p.Y<32),"Placement stays in matching region");Check(WorldGen.Positions.Count==2,"Stops after enough complete objects");
 Reset();for(int x=12;x<32;x++){Main.tile[x,25].HasTile=true;Main.tile[x,25].TileType=99;}for(int x=12;x<32;x++)for(int y=12;y<32;y++){Main.tile[x,y].HasTile=true;Main.tile[x,y].TileType=99;}system=new();place.Invoke(system,new object[]{77,2,regions,88,3});Check(WorldGen.Calls==0&&system.Mod.Logger.WarnMessages.Count==1,"Wrong biome support rejected and reported");

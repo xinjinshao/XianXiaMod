@@ -20,7 +20,11 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
     {
         ModContent.GetInstance<SpiritChestSuppliesSystem>().GenerateWorldSupplies(Main.ActiveWorldFileData.Seed);
         if (ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration)
+        {
             ModContent.GetInstance<GreenwoodGardenSystem>().FinishGeneration(greenwood);
+            foreach (Rectangle chamber in ModContent.GetInstance<ShallowSpiritChamberSystem>().Chambers)
+                ShallowSpiritChamberSystem.TryPlaceSupplyChest(chamber);
+        }
     }
 
     public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)

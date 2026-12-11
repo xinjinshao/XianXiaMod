@@ -13,6 +13,7 @@ namespace XianXia.Common.Systems;
 public class ShallowSpiritChamberSystem : ModSystem
 {
     internal const int Width = 29, Height = 15, FloorRow = 12;
+    internal const int SupplyChestOffset = 13;
     internal static readonly int[] OreOffsets = { 3,7,11,17,21,25 };
     internal readonly List<Rectangle> Chambers = new();
     public override void ClearWorld() => Chambers.Clear();
@@ -40,6 +41,24 @@ public class ShallowSpiritChamberSystem : ModSystem
                 Chambers.Add(area);
         }
         Mod.Logger.Info($"Shallow spirit chambers: {Chambers.Count}/{regions.Count} safely placed.");
+    }
+
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
+            || area.Left > Main.maxTilesX - Width - 12 || area.Top > Main.maxTilesY - Height - 12
+            || !OreSeamIntact(area)) return -1;
+
+        // Between the two central ore pockets so every exposed ore remains mineable.
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Top + FloorRow,
+            ModContent.TileType<SpiritMossTile>());
+        if (index < 0) return -1;
+        Item[] supplies = Main.chest[index].item;
+        supplies[0] = new Item(ItemID.Torch, 12);
+        supplies[1] = new Item(ItemID.Rope, 25);
+        supplies[2] = new Item(ItemID.MiningPotion);
+        return index;
     }
 
     internal static Rectangle FindSite(Rectangle search, StructureMap structures)

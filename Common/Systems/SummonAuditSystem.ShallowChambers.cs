@@ -28,6 +28,7 @@ public partial class SummonAuditSystem
         var system = ModContent.GetInstance<ShallowSpiritChamberSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
         int mode = Main.netMode, local = Main.myPlayer; Player previousPlayer = Main.player[0];
         var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
+        var previousChests = (Chest[])Main.chest.Clone();
         var previousItems = Main.item.Where(item => item?.active == true).ToHashSet();
         void Reset(int ores = 12,int mosses = 40) {
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = true; tile.TileType = TileID.Stone; tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; }
@@ -197,13 +198,44 @@ public partial class SummonAuditSystem
                 && ShallowSpiritChamberSystem.HasClearEntranceSweep(area, left: false)
                 && naturalFloor.HasTile && naturalFloor.TileType == TileID.Dirt && OreCount() == 12,
                 "native shallow chamber keeps a natural dry entrance and its existing dirt floor");
+            int chestX = area.Left + ShallowSpiritChamberSystem.SupplyChestOffset;
+            Tile corner = Main.tile[chestX, entranceFloor - 2];
+            corner.RedWire = true;
+            try { check(ShallowSpiritChamberSystem.TryPlaceSupplyChest(area) < 0 && corner.RedWire,
+                "native mining chest preserves wires"); } finally { corner.RedWire = false; }
+            config.EnableWorldGeneration = false;
+            check(ShallowSpiritChamberSystem.TryPlaceSupplyChest(area) < 0, "native disabled generation skips mining chest");
+            config.EnableWorldGeneration = true;
+            Main.netMode = NetmodeID.MultiplayerClient;
+            check(ShallowSpiritChamberSystem.TryPlaceSupplyChest(area) < 0, "native client cannot place mining chest");
+            Main.netMode = NetmodeID.Server;
+            Tile support = Main.tile[chestX, entranceFloor];
+            support.TileType = (ushort)ore;
+            try { check(ShallowSpiritChamberSystem.TryPlaceSupplyChest(area) < 0 && support.TileType == ore,
+                "native mining chest never covers exposed ore"); } finally { support.TileType = (ushort)moss; }
+            int index = ShallowSpiritChamberSystem.TryPlaceSupplyChest(area);
+            check(index >= 0 && Chest.FindChest(chestX, entranceFloor - 2) == index
+                && OreCount() == 12 && ShallowSpiritChamberSystem.OreSeamIntact(area)
+                && ShallowSpiritChamberSystem.HasClearEntranceSweep(area, false),
+                "native mining chest keeps the ore seam and passage intact");
+            Item[] supplies = Main.chest[index].item;
+            check(supplies[0].type == ItemID.Torch && supplies[0].stack == 12
+                && supplies[1].type == ItemID.Rope && supplies[1].stack == 25
+                && supplies[2].type == ItemID.MiningPotion && supplies[2].stack == 1 && supplies.Skip(3).All(item => item.IsAir),
+                "native mining chest supplies light, rope and excavation speed without extra ore");
+            foreach (Item item in supplies) item.TurnToAir();
+            check(ShallowSpiritChamberSystem.TryPlaceSupplyChest(area) < 0 && supplies.All(item => item.IsAir),
+                "native mining chest cannot be restocked");
             tag["shallowSpiritChambers"] = new List<TagCompound> {
                 new() { ["x"] = area.X, ["y"] = area.Y }, new() { ["x"] = area.X + 1, ["y"] = area.Y },
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
             };
             system.LoadWorldData(tag);
+            check(Chest.FindChest(chestX, entranceFloor - 2) == index && Main.chest[index].item.All(item => item.IsAir),
+                "native shallow chamber reload preserves the looted chest");
             check(system.Chambers.Count == 1 && system.Chambers[0] == area,"native shallow chamber load rejects overlapping duplicate and invalid records");
         } finally {
+            previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type;
                 tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
             foreach (Item item in Main.item.Where(item => item?.active == true && !previousItems.Contains(item))) item.active = false;

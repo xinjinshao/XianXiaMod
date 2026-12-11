@@ -357,6 +357,9 @@ public class WorldAuditCommand : ModCommand
         }
         var chamberReports = new List<object>();
         foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.ShallowSpiritChamberSystem>().Chambers) {
+            const int chestX = ShallowSpiritChamberSystem.SupplyChestOffset, chestY = ShallowSpiritChamberSystem.FloorRow - 2;
+            int chestIndex = Chest.FindChest(area.X + chestX, area.Y + chestY);
+            bool chestIntact = chestIndex >= 0;
             int ores = 0, mosses = 0, exposed = 0; bool geometry = true, clear = true, dry = true;
             for (int x = 0; x < area.Width; x++) for (int y = 0; y < area.Height; y++) {
                 Tile tile = Main.tile[area.X + x,area.Y + y]; dry &= tile.LiquidAmount == 0;
@@ -366,10 +369,16 @@ public class WorldAuditCommand : ModCommand
                 if (global::XianXia.Common.Systems.ShallowSpiritChamberSystem.IsSolid(x,y)) {
                     bool seam = y > 12 || (y == 12 && System.Array.IndexOf(global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreOffsets,x) >= 0);
                     geometry &= (moss || (ore && seam)) && tile.Slope == 0 && !tile.IsHalfBlock;
+                } else if (chestIndex >= 0 && x >= chestX && x < chestX + 2 && y >= chestY && y < chestY + 2) {
+                    chestIntact &= tile.HasTile && tile.TileType == TileID.Containers
+                        && tile.TileFrameX == (x - chestX) * 18 && tile.TileFrameY == (y - chestY) * 18;
+                    clear &= chestIntact;
                 } else clear &= !tile.HasTile;
             }
             bool biomeActive = IsBiomeActiveAt<ShallowSpiritVeinsBiome>(new Point(area.Center.X, area.Y + 9));
             chamberReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,OreTiles = ores,MossTiles = mosses,ExposedOreTiles = exposed,GeometryIntact = geometry,InteriorClear = clear,Dry = dry,
+                MiningSupplies = chestIntact ? Main.chest[chestIndex].item.Where(item => item != null && !item.IsAir)
+                    .Select(item => new { Name = ItemID.Search.GetName(item.type), item.stack }).ToArray() : null,
                 OreSeamIntact = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.OreSeamIntact(area),
                 LeftApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: true),
                 RightApproachOpen = global::XianXia.Common.Systems.ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, left: false),
