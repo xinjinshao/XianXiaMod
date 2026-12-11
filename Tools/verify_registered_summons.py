@@ -224,6 +224,13 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
     counts = verify_all_structures(report, require_approaches=True)
     if require_moonbone_connector and not any(entry.get("Connector") for entry in report["MoonboneTerraces"]):
         raise ValueError("Required Moonbone terrace connector did not generate")
+    # Only fresh worlds (and their immediate reload) must still contain the original supplies.
+    for garden in report["GreenwoodGardens"]:
+        if "BrewingSupplies" not in garden:
+            continue  # Historical reports predate the garden chest.
+        expected = [{"Name": name, "stack": 2} for name in ("BottledWater", "Daybloom", "Mushroom")]
+        if garden["BrewingSupplies"] != expected or any(type(item["stack"]) is not int for item in garden["BrewingSupplies"]):
+            raise ValueError(f"Invalid Greenwood brewing supplies at ({garden['X']}, {garden['Y']})")
     if require_greenwood_approach and not any(
             garden.get("LeftSweepClear") is True or garden.get("RightSweepClear") is True
             for garden in report["GreenwoodGardens"]):

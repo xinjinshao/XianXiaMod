@@ -14,6 +14,7 @@ public class GreenwoodGardenSystem : ModSystem
 {
     internal const int Width = 31, Height = 13, SoilDepth = 4, CoastBuffer = 360;
     private const int MinimumSearchY = 60, ShallowSearchHeight = 120;
+    internal const int SupplyChestOffset = 8;
     internal static readonly int[] CropOffsets = { 3, 7, 11, 19, 23, 27 };
     internal readonly List<Rectangle> Gardens = new();
     // A broken five-column roof and non-solid posts leave both approaches and crops open.
@@ -114,7 +115,25 @@ public class GreenwoodGardenSystem : ModSystem
             foreach (Rectangle source in regions)
                 if (TryBuildIn(ShallowFallbackBounds(source), requireExterior: true))
                     break;
+        foreach (Rectangle garden in Gardens)
+            TryPlaceSupplyChest(garden);
         Mod.Logger.Info($"Greenwood garden clearings: {Gardens.Count}/{regions.Count} safely placed.");
+    }
+
+    internal static int TryPlaceSupplyChest(Rectangle area)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || !ShelterIntact(area)) return -1;
+        int index = StructureSupplyChest.TryPlace(area.Left + SupplyChestOffset, area.Bottom - SoilDepth,
+            ModContent.TileType<GreenwoodSoilTile>());
+        if (index < 0) return -1;
+
+        // Two regeneration potions can be brewed at the garden's bottle station.
+        Item[] items = Main.chest[index].item;
+        items[0] = new Item(ItemID.BottledWater, 2);
+        items[1] = new Item(ItemID.Daybloom, 2);
+        items[2] = new Item(ItemID.Mushroom, 2);
+        return index;
     }
 
     internal static Rectangle ShallowFallbackBounds(Rectangle source)

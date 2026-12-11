@@ -141,6 +141,9 @@ public class WorldAuditCommand : ModCommand
         var gardenReports = new List<object>();
         foreach (var garden in ModContent.GetInstance<global::XianXia.Common.Systems.GreenwoodGardenSystem>().Gardens) {
             int floor = garden.Bottom - global::XianXia.Common.Systems.GreenwoodGardenSystem.SoilDepth, soils = 0, crops = 0;
+            int chestX = garden.Left + GreenwoodGardenSystem.SupplyChestOffset;
+            int chestIndex = Chest.FindChest(chestX, floor - 2);
+            bool chestIntact = chestIndex >= 0;
             bool bed = true, clear = true, dry = true; var frames = new List<int>();
             for (int x = garden.Left; x < garden.Right; x++) for (int y = garden.Top; y < garden.Bottom; y++) {
                 Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0;
@@ -148,12 +151,20 @@ public class WorldAuditCommand : ModCommand
                 bool crop = tile.HasTile && tile.TileType == ModContent.TileType<CultivatedSpiritHerbTile>();
                 if (soil) soils++; if (crop) { crops++; frames.Add(tile.TileFrameX); }
                 if (y >= floor) bed &= soil && tile.Slope == 0 && !tile.IsHalfBlock;
+                else if (chestIndex >= 0 && x >= chestX && x < chestX + 2 && y >= floor - 2)
+                {
+                    chestIntact &= tile.HasTile && tile.TileType == TileID.Containers
+                        && tile.TileFrameX == (x - chestX) * 18 && tile.TileFrameY == (y - floor + 2) * 18;
+                    clear &= chestIntact;
+                }
                 else clear &= !tile.HasTile || crop || tile.TileType == global::XianXia.Common.Systems.GreenwoodGardenSystem.ShelterTile(x - garden.Left,y - garden.Top);
             }
             bool biomeActive = IsBiomeActiveAt<GreenwoodHerbGardenBiome>(new Point(garden.Center.X, floor - 3));
             gardenReports.Add(new {
                 garden.X, garden.Y, garden.Width, garden.Height, SoilTiles = soils, Crops = crops, CropFrames = frames,
                 BiomeActive = biomeActive, BedIntact = bed, WalkwayClear = clear, Dry = dry,
+                BrewingSupplies = chestIntact ? Main.chest[chestIndex].item.Where(item => item != null && !item.IsAir)
+                    .Select(item => new { Name = ItemID.Search.GetName(item.type), item.stack }).ToArray() : null,
                 ShelterIntact = GreenwoodGardenSystem.ShelterIntact(garden),
                 LeftApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: true),
                 RightApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: false),

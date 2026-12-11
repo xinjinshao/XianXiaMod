@@ -68,6 +68,7 @@ public partial class SummonAuditSystem
             saved.Add((x,y,tile.HasTile,tile.TileType,tile.TileFrameX,tile.TileFrameY,tile.Slope,tile.IsHalfBlock));
         }
         check(dry,"native garden fixture dry unoccupied sky");
+        var previousChests = (Chest[])Main.chest.Clone();
         var system = ModContent.GetInstance<GreenwoodGardenSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
         var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration; int mode = Main.netMode; var random = Main.rand;
         void Reset(bool solid = true) { foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = solid; tile.TileType = TileID.Stone; tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; } }
@@ -205,10 +206,36 @@ public partial class SummonAuditSystem
                 && drops.Any(item => item.type == ModContent.ItemType<global::XianXia.Content.Items.HandGenerated.SpiritHerbSeeds>() && item.stack >= 1 && item.stack <= 3),"native mature garden crop uses existing root and seed harvest hooks");
             check(!map.CanPlace(area,2),"native garden reserves protected structure area");
             system.Gardens.Clear(); system.Gardens.Add(area);
+            int chestX = area.X + GreenwoodGardenSystem.SupplyChestOffset;
+            Tile corner = Main.tile[chestX, floor - 2];
+            corner.RedWire = true;
+            try { check(GreenwoodGardenSystem.TryPlaceSupplyChest(area) < 0 && corner.RedWire,
+                "native garden supplies preserve wired cells"); } finally { corner.RedWire = false; }
+            config.EnableWorldGeneration = false;
+            check(GreenwoodGardenSystem.TryPlaceSupplyChest(area) < 0, "native disabled garden skips supplies");
+            config.EnableWorldGeneration = true;
+            Main.netMode = NetmodeID.MultiplayerClient;
+            check(GreenwoodGardenSystem.TryPlaceSupplyChest(area) < 0, "native client cannot stock a garden");
+            Main.netMode = NetmodeID.Server;
             system.FinishGeneration(new List<Rectangle> { source });
+            int index = Chest.FindChest(chestX, floor - 2);
+            check(index >= 0 && GreenwoodGardenSystem.CanWalkToShelter(area, true)
+                && GreenwoodGardenSystem.ShelterIntact(area)
+                && GreenwoodGardenSystem.CropOffsets.All(dx => Main.tile[area.X + dx, floor - 1].HasTile
+                    && Main.tile[area.X + dx, floor - 1].TileType == crop),
+                "native garden supply chest leaves all six herbs and the walk to the shelter intact");
+            Item[] items = Main.chest[index].item;
+            check(items[0].type == ItemID.BottledWater && items[1].type == ItemID.Daybloom
+                && items[2].type == ItemID.Mushroom && items.Take(3).All(item => item.stack == 2)
+                && items.Skip(3).All(item => item.IsAir), "native garden contains two sets of brewing ingredients");
+            foreach (Item item in items) item.TurnToAir();
+            check(GreenwoodGardenSystem.TryPlaceSupplyChest(area) < 0 && items.All(item => item.IsAir),
+                "native garden refuses to restock a looted chest");
             check(system.Gardens.SequenceEqual(new[] { area }), "native shallow fallback does not add a second garden after local placement");
             var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Gardens.Count == 1 && system.Gardens[0] == area,"native garden bounds persist");
+            check(Chest.FindChest(chestX, floor - 2) == index && Main.chest[index].item.All(item => item.IsAir),
+                "native garden metadata reload preserves an empty chest");
             Tile removed = Main.tile[area.X + 11,floor - 1]; removed.HasTile = false; system.LoadWorldData(tag);
             check(!removed.HasTile,"native garden loading does not replant harvested crops");
             Player originalVisitor = Main.player[0]; int originalLocal = Main.myPlayer;
@@ -238,6 +265,7 @@ public partial class SummonAuditSystem
             check(!removed.HasTile,"native garden load filtering does not replant harvested crops");
             check(!bottleTile.HasTile && !GreenwoodGardenSystem.ShelterIntact(area),"native garden load never rebuilds a removed alchemy bottle");
         } finally {
+            previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved) { Tile tile = Main.tile[cell.X,cell.Y]; tile.HasTile = cell.Has; tile.TileType = cell.Type; tile.TileFrameX = cell.FX; tile.TileFrameY = cell.FY; tile.Slope = cell.Slope; tile.IsHalfBlock = cell.Half; }
             system.LoadWorldData(original); Main.netMode = mode; config.EnableWorldGeneration = enabled; Main.rand = random;
         }

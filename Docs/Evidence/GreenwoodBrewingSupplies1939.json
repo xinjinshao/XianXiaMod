@@ -1,0 +1,149 @@
+[
+  {
+    "Run": "summons-7877b4aea5074c99aaa9861f8a3c5225",
+    "WorldSeed": 20261211,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 1,
+    "Checks": 143031,
+    "ChangedFieldsSince1937": [
+      "GreenwoodGardens"
+    ],
+    "GreenwoodGardens": [
+      {
+        "X": 1841,
+        "Y": 268,
+        "Width": 31,
+        "Height": 13,
+        "SoilTiles": 124,
+        "Crops": 6,
+        "CropFrames": [
+          0,
+          18,
+          36,
+          0,
+          18,
+          36
+        ],
+        "BiomeActive": true,
+        "BedIntact": true,
+        "WalkwayClear": true,
+        "Dry": true,
+        "BrewingSupplies": [
+          {
+            "Name": "BottledWater",
+            "stack": 2
+          },
+          {
+            "Name": "Daybloom",
+            "stack": 2
+          },
+          {
+            "Name": "Mushroom",
+            "stack": 2
+          }
+        ],
+        "ShelterIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true,
+        "LeftShelterWalkable": false,
+        "RightShelterWalkable": true
+      }
+    ]
+  },
+  {
+    "Run": "summons-b3041b31d0ee488b830899717551b9fa",
+    "WorldSeed": 20261213,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 2,
+    "Checks": 143003,
+    "ChangedFieldsSince1937": [
+      "GreenwoodGardens"
+    ],
+    "GreenwoodGardens": [
+      {
+        "X": 2554,
+        "Y": 657,
+        "Width": 31,
+        "Height": 13,
+        "SoilTiles": 124,
+        "Crops": 6,
+        "CropFrames": [
+          0,
+          18,
+          36,
+          0,
+          18,
+          36
+        ],
+        "BiomeActive": true,
+        "BedIntact": true,
+        "WalkwayClear": true,
+        "Dry": true,
+        "BrewingSupplies": [
+          {
+            "Name": "BottledWater",
+            "stack": 2
+          },
+          {
+            "Name": "Daybloom",
+            "stack": 2
+          },
+          {
+            "Name": "Mushroom",
+            "stack": 2
+          }
+        ],
+        "ShelterIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false,
+        "LeftShelterWalkable": true,
+        "RightShelterWalkable": false
+      },
+      {
+        "X": 2685,
+        "Y": 553,
+        "Width": 31,
+        "Height": 13,
+        "SoilTiles": 124,
+        "Crops": 6,
+        "CropFrames": [
+          0,
+          18,
+          36,
+          0,
+          18,
+          36
+        ],
+        "BiomeActive": true,
+        "BedIntact": true,
+        "WalkwayClear": true,
+        "Dry": true,
+        "BrewingSupplies": [
+          {
+            "Name": "BottledWater",
+            "stack": 2
+          },
+          {
+            "Name": "Daybloom",
+            "stack": 2
+          },
+          {
+            "Name": "Mushroom",
+            "stack": 2
+          }
+        ],
+        "ShelterIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": true,
+        "LeftSweepClear": true,
+        "RightSweepClear": true,
+        "LeftShelterWalkable": true,
+        "RightShelterWalkable": true
+      }
+    ]
+  }
+]

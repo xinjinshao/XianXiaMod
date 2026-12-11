@@ -192,6 +192,17 @@ class AuditWaitTests(unittest.TestCase):
         left = dict(garden, LeftShelterWalkable=True, RightShelterWalkable=False)
         right = dict(left, X=2600, LeftApproachOpen=False, LeftSweepClear=False, RightApproachOpen=True,
                      RightSweepClear=True, LeftShelterWalkable=False, RightShelterWalkable=True)
+        supplies = [dict(Name=name, stack=2) for name in ("BottledWater", "Daybloom", "Mushroom")]
+        stocked = dict(report, GreenwoodGardens=[dict(left, BrewingSupplies=supplies)])
+        runner.validate_generated_world(stocked, 2, require_walkable=gate)
+        runner.validate_reload(stocked, dict(stocked), 2, require_walkable=gate)
+        for contents in (None, [], supplies[:-1], supplies + supplies[:1], list(reversed(supplies)),
+                         [dict(supplies[0], stack=2.0), *supplies[1:]], [dict(supplies[0], stack=1), *supplies[1:]]):
+            bad = dict(report, GreenwoodGardens=[dict(left, BrewingSupplies=contents)])
+            with self.assertRaisesRegex(ValueError, "Invalid Greenwood brewing supplies"):
+                runner.validate_generated_world(bad, 2)
+            with self.assertRaisesRegex(ValueError, "Invalid Greenwood brewing supplies"):
+                runner.validate_reload(stocked, bad, 2)
         pair = dict(report, GreenwoodGardens=[left, right])
         runner.validate_generated_world(pair, 2, require_walkable=gate)
         runner.validate_reload(pair, dict(pair), 2, require_walkable=gate)
