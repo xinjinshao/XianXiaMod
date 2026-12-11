@@ -2432,6 +2432,19 @@ foreach (int labelHeight in new[] { 28, 56 })
         && hud.Fill == hud.Width / 2,
         "The Spirit Tide HUD fits long localized labels, the progress bar, and its margins at every supported test size");
 }
+foreach (float badMeasurement in new[] { -1f, 0f, float.NaN, float.PositiveInfinity })
+{
+    Check(CultivationPanelLayoutRules.SpiritTideHud(1280, 720, 1, badMeasurement, 20, 1, 12).Width == 0
+        && CultivationPanelLayoutRules.SpiritTideHud(1280, 720, 1, 100, badMeasurement, 1, 12).Width == 0,
+        "Tide HUD suppresses invalid font measurements.");
+}
+foreach (float measuredHeight in new[] { 72.3f, 177.1f, 233.7f, 1050.9f })
+{
+    var constrained = CultivationPanelLayoutRules.SpiritTideHud(640, 80, 1, 100, measuredHeight, 1, 12);
+    Check(constrained.Width > 0 && constrained.Y >= 10 && constrained.Y + constrained.BarOffset + 8 <= 70
+        && constrained.TextScale * measuredHeight <= 46.001f,
+        "Fractional font measurements preserve the bottom margin in height-limited viewports.");
+}
 var ordinaryTideHud = CultivationPanelLayoutRules.SpiritTideHud(1280, 720, 1, 100, 20, 50, 24);
 Check(ordinaryTideHud.Width == 300 && ordinaryTideHud.Y == 240 && ordinaryTideHud.Fill == ordinaryTideHud.Width,
     "Normal-sized Spirit Tide HUD stays at its existing height and caps over-complete progress");

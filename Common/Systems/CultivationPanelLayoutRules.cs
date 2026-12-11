@@ -46,17 +46,21 @@ public static class CultivationPanelLayoutRules
         int pixelsWide, int pixelsHigh, float uiScale, float labelWidth, float labelHeight, int kills, int requiredKills)
     {
         float availableWidth = FitExtent(pixelsWide, uiScale, int.MaxValue);
-        float availableHeight = System.MathF.Floor(FitExtent(pixelsHigh, uiScale, int.MaxValue));
+        float availableHeight = System.MathF.Floor(FitExtent(pixelsHigh, uiScale, int.MaxValue / 2));
         bool showsProgress = requiredKills > 0;
         const int barHeight = 8, gap = 6;
         int progressHeight = showsProgress ? gap + barHeight : 0;
-        if (availableWidth < 40 || availableHeight < 14 + progressHeight || !float.IsFinite(labelWidth) || !float.IsFinite(labelHeight))
+        if (availableWidth < 40 || availableHeight < 14 + progressHeight ||
+            !float.IsFinite(labelWidth) || !float.IsFinite(labelHeight) || labelWidth <= 0 || labelHeight <= 0)
             return default;
 
         int width = (int)System.Math.Min(300f, availableWidth);
         float scale = System.Math.Min(0.8f, width / System.Math.Max(1f, labelWidth));
         scale = System.Math.Min(scale, (availableHeight - progressHeight) / System.Math.Max(1f, labelHeight));
-        int textHeight = (int)System.Math.Ceiling(System.Math.Max(0, labelHeight) * scale);
+        // The float division can round upward. Keep the rounded pixel height
+        // inside the exact budget used by the position clamp.
+        int textBudget = (int)availableHeight - progressHeight;
+        int textHeight = (int)System.Math.Min(textBudget, System.Math.Ceiling((double)labelHeight * scale));
         int barOffset = showsProgress ? textHeight + gap : 0;
         int x = 10 + (int)((availableWidth - width) * 0.5f);
         int y = (int)System.Math.Clamp(240f, 10f, 10f + availableHeight - textHeight - progressHeight);
