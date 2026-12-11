@@ -10,13 +10,13 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private bool thunderDescending;
+    private bool thunderDescending, thunderLanded;
+    private const int ThunderDescent = 112;
 
     private void CheckThunderLanding(bool server)
     {
         string directory = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string marker = Path.Combine(directory, "thunder-landing.txt");
-        const int descent = 112;
         if (server)
         {
             foreach (var shrine in ModContent.GetInstance<ThunderCloudShrineSystem>().Shrines)
@@ -26,7 +26,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (!ThunderCloudShrineSystem.StoneIntact(shrine)) continue;
                 File.WriteAllText(marker + ".tmp", $"{x},{floor}");
                 File.Move(marker + ".tmp", marker, true);
-                Report($"Loopback Thunder shrine server descent={descent}");
+                Report($"Loopback Thunder shrine server descent={ThunderDescent}");
                 role = null;
                 return;
             }
@@ -43,12 +43,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (player.dead) { FailWipe("player died during thunder shrine landing"); return; }
         player.immune = true;
         player.immuneTime = 2;
+        if (TryThunderLanding(player, tileX, tileY, "Loopback Thunder shrine"))
+            role = null;
+    }
+
+    private bool TryThunderLanding(Player player, int tileX, int tileY, string log)
+    {
         float xCenter = tileX * 16 + 8;
         int floorY = tileY * 16;
         int cloud = ModContent.TileType<ThunderCloudTile>();
         if (!thunderDescending)
         {
-            player.position = new Vector2(xCenter - player.width / 2f, floorY - descent - player.height);
+            player.position = new Vector2(xCenter - player.width / 2f, floorY - ThunderDescent - player.height);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
             Tile support = Main.tile[tileX, tileY];
@@ -56,19 +62,20 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (++wormTicks % 30 == 0) NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
                 if (wormTicks > 600) FailWipe("thunder shrine tiles did not load");
-                return;
+                return false;
             }
             thunderDescending = true;
             wormTicks = 0;
         }
         if (Math.Abs(player.Center.X - xCenter) > 4 || player.Bottom.Y > floorY + 3 || ++wormTicks > 180)
-        { FailWipe($"thunder shrine landing missed at {player.Center}"); return; }
+        { FailWipe($"thunder shrine landing missed at {player.Center}"); return false; }
         if (Math.Abs(player.Bottom.Y - floorY) <= 3 && player.velocity.Y == 0
             && Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
         {
-            int distance = (int)(player.Bottom.Y - (floorY - descent));
-            Report($"Loopback Thunder shrine {role} landed distance={distance} ticks={wormTicks}");
-            role = null;
+            int distance = (int)(player.Bottom.Y - (floorY - ThunderDescent));
+            Report($"{log} {role} landed distance={distance} ticks={wormTicks}");
+            return true;
         }
+        return false;
     }
 }

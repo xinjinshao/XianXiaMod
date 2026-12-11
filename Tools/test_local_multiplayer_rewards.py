@@ -151,6 +151,14 @@ class RewardTests(unittest.TestCase):
         court = {role: log.replace("Moonbone", "Heaven court").replace("2/12/30", "2/20/2")
                  for role, log in walked.items()}
         verify_moonbone_chest(court, walk=True, court=True)
+        thunder = {role: log.replace("Heaven court", "Thunder shrine").replace("2/20/2", "2/2/30")
+                   for role, log in court.items()}
+        for name in ("Reader0", "Reader1"):
+            thunder[name] = f"Loopback Thunder shrine chest {name} landed distance=112 ticks=26\n" + thunder[name]
+        verify_moonbone_chest(thunder, walk=True, thunder=True)
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**thunder, "Reader1": thunder["Reader1"].replace("landed distance=112", "landed distance=90")},
+                                  walk=True, thunder=True)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**court, "Reader0": court["Reader0"].replace("2/20/2", "2/12/30")},
                                   walk=True, court=True)

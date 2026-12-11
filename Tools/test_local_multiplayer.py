@@ -289,9 +289,14 @@ def verify_thunder_landing(logs):
     if descents != ["112"]:
         raise RuntimeError(f"Invalid Thunder shrine descent: {descents}")
     for name in ("Reader0", "Reader1"):
-        rows = re.findall(rf"Loopback Thunder shrine {name} landed distance=(\d+) ticks=(\d+)", logs[name])
-        if len(rows) != 1 or not 109 <= int(rows[0][0]) <= 115 or not 10 <= int(rows[0][1]) <= 180:
-            raise RuntimeError(f"Invalid Thunder shrine landing on {name}: {rows}")
+        thunder_landing_evidence(logs[name], name, "Loopback Thunder shrine")
+
+
+def thunder_landing_evidence(log, name, prefix):
+    rows = re.findall(rf"{prefix} {name} landed distance=(\d+) ticks=(\d+)", log)
+    if len(rows) != 1 or not 109 <= int(rows[0][0]) <= 115 or not 10 <= int(rows[0][1]) <= 180:
+        raise RuntimeError(f"Invalid Thunder shrine landing on {name}: {rows}")
+    return f"{name} landed distance={rows[0][0]} ticks={rows[0][1]}"
 
 
 def verify_cave_walk(logs, structure="moonbone", court_number=None):
@@ -311,9 +316,10 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
             raise RuntimeError(f"Incomplete {structure} walk on {name}: {rows}")
 
 
-def verify_moonbone_chest(logs, walk=False, court=False):
-    prefix = "Loopback Heaven court chest" if court else "Loopback Moonbone chest"
-    bundle = "2/20/2" if court else "2/12/30"
+def verify_moonbone_chest(logs, walk=False, court=False, thunder=False):
+    structure = "Thunder shrine" if thunder else "Heaven court" if court else "Moonbone"
+    prefix = f"Loopback {structure} chest"
+    bundle = "2/2/30" if thunder else "2/20/2" if court else "2/12/30"
     owners = re.findall(rf"{prefix} server exclusive owner=(Reader[01])", logs["server"])
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
@@ -337,6 +343,9 @@ def verify_moonbone_chest(logs, walk=False, court=False):
             if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 600:
                 raise RuntimeError(f"Invalid Moonbone chest walk on {name}: {rows}")
             evidence[name].insert(0, f"{name} walked distance={rows[0][0]} ticks={rows[0][1]}")
+    if thunder:
+        for name in ("Reader0", "Reader1"):
+            evidence[name].insert(0, thunder_landing_evidence(logs[name], name, prefix))
     for name, expected in evidence.items():
         rows = re.findall(rf"{prefix} ([^\r\n]+)", logs[name])
         if rows != expected:
@@ -686,7 +695,8 @@ def run(engine, dotnet, package, readers, world):
     moonbone_chest_walk = "--moonbone-chest-walk" in sys.argv
     moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
     court_chest = "--heaven-court-chest" in sys.argv
-    cave_chest = moonbone_chest or court_chest
+    thunder_chest = "--thunder-shrine-chest" in sys.argv
+    cave_chest = moonbone_chest or court_chest or thunder_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
     court_options = [arg for arg in sys.argv[1:]
@@ -741,6 +751,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "moonbone-walk.enabled").touch()
             if thunder_land:
                 (save / "thunder-shrine-land.enabled").touch()
+            if thunder_chest:
+                (save / "thunder-shrine-chest.enabled").touch()
             if court_walk:
                 (save / "heaven-court-walk.enabled").write_text(str(court_number), encoding="ascii")
             if court_chest:
@@ -882,7 +894,7 @@ def run(engine, dotnet, package, readers, world):
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not cave_walk:
                 wait_for("server", "Loopback seeded " + name)
         if cave_chest:
-            structure = "Heaven court" if court_chest else "Moonbone"
+            structure = "Thunder shrine" if thunder_chest else "Heaven court" if court_chest else "Moonbone"
             chest_log = f"Loopback {structure} chest"
             for name in clients:
                 wait_for(name, f"{chest_log} {name} ready")
@@ -911,7 +923,7 @@ def run(engine, dotnet, package, readers, world):
             wait_for("Reader1-reload", f"{chest_log} Reader1 opened empty")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                    for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")},
-                                  walk=moonbone_chest_walk or court_chest, court=court_chest)
+                                  walk=moonbone_chest_walk or court_chest or thunder_chest, court=court_chest, thunder=thunder_chest)
             print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
@@ -1387,4 +1399,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

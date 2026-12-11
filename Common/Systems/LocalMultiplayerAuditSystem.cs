@@ -112,7 +112,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             starRopeReturning = starRopeReturnAttached = false;
             starRopeVisitingChest = starRopeChestVisited = false;
             starRopeExitDirection = 0;
-            thunderDescending = false;
+            thunderDescending = thunderLanded = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "tide.enabled")))
