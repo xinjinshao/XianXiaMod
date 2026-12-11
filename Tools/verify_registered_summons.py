@@ -215,7 +215,7 @@ SPECIAL_WORLD_FLAGS = (
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
                              require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None, expected_difficulty=None,
-                             expected_seed=None, require_thunder_landing=False):
+                             expected_seed=None, require_thunder_landing=False, require_star_rope=False):
     if expected_difficulty is not None:
         validate_world_difficulty(report, expected_difficulty, field="WorldDifficulty")
     if expected_seed is not None and report.get("WorldSeed") != expected_seed:
@@ -286,6 +286,18 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
         shrines = report.get("ThunderCloudShrines", [])
         if not shrines or any(not shrine.get("ExteriorLandingColumns") for shrine in shrines):
             raise ValueError("Every Thunder shrine must offer an exterior landing column")
+    if require_star_rope:
+        def has_star_rope(bridge):
+            path = bridge.get("Connector")
+            if not isinstance(path, dict):
+                return False
+            width, drop, x = (path.get(key) for key in ("Width", "ExitDrop", "X"))
+            return (type(width) is int and 3 <= width <= 24 and type(drop) is int and 1 <= drop <= 8
+                    and type(x) is int and (x + width == bridge["X"] or x == bridge["X"] + bridge["Width"])
+                    and path.get("Y") == bridge["Y"] + 21 and path.get("Height") == 5
+                    and all(path.get(flag) is True for flag in ("Supported", "Dry", "Clear", "OpenCavityExit", "RopeIntact")))
+        if not any(has_star_rope(bridge) for bridge in report["StarAbyssBridges"]):
+            raise ValueError("No safe Star Abyss rope connector")
     for name in require_walkable:
         if name in ("MoonboneTerraces", "FallenHeavenCourts"):
             if not any((site.get("Connector") or {}).get("CaveToLandingWalkable") is True
@@ -318,9 +330,10 @@ def describe_gold_chest_budget(supplies):
 
 
 def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None,
-                    expected_difficulty=None, expected_seed=None, require_thunder_landing=False):
+                    expected_difficulty=None, expected_seed=None, require_thunder_landing=False, require_star_rope=False):
     validate_generated_world(reloaded, size, require_greenwood_approach=require_greenwood_approach,
                              require_walkable=require_walkable, require_thunder_landing=require_thunder_landing,
+                             require_star_rope=require_star_rope,
                              empty_world_generation_setting=empty_world_generation_setting,
                              expected_difficulty=expected_difficulty, expected_seed=expected_seed)
     for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
@@ -396,6 +409,8 @@ def main():
                         help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
     parser.add_argument("--require-thunder-landing", action="store_true",
                         help="Require a clear exterior landing column on every generated Thunder shrine before and after reload")
+    parser.add_argument("--require-star-rope", action="store_true",
+                        help="Require a dry, supported Star Abyss connector to an intact rope drop before and after reload")
     parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES | {"GreenwoodGardens", "ShallowSpiritChambers", "MoonboneTerraces", "FallenHeavenCourts"}), default=[],
                         help="Require a supported route for each selected cave path type or terrace, and access to every selected garden or shallow chamber on generation and reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
@@ -496,6 +511,8 @@ def main():
         parser.error("--require-greenwood-approach requires --generate-world")
     if args.require_thunder_landing and not args.generate_world:
         parser.error("--require-thunder-landing requires --generate-world")
+    if args.require_star_rope and not args.generate_world:
+        parser.error("--require-star-rope requires --generate-world")
     if args.require_walkable and not args.generate_world:
         parser.error("--require-walkable requires --generate-world")
     if args.require_structure and not args.generate_world:
@@ -504,7 +521,7 @@ def main():
         parser.error("--require-gold-supplies requires --generate-world")
     if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies
                                       or args.require_moonbone_connector or args.require_greenwood_approach or args.require_walkable
-                                      or args.require_thunder_landing):
+                                      or args.require_thunder_landing or args.require_star_rope):
         parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
@@ -701,6 +718,7 @@ def main():
                                           require_greenwood_approach=args.require_greenwood_approach,
                                           require_walkable=args.require_walkable,
                                           require_thunder_landing=args.require_thunder_landing,
+                                          require_star_rope=args.require_star_rope,
                                           empty_world_generation_setting=empty_world_generation_setting,
                                           expected_difficulty=expected_difficulty, expected_seed=args.seed)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
@@ -716,6 +734,7 @@ def main():
                         require_greenwood_approach=args.require_greenwood_approach,
                         require_walkable=args.require_walkable,
                         require_thunder_landing=args.require_thunder_landing,
+                        require_star_rope=args.require_star_rope,
                         empty_world_generation_setting=empty_world_generation_setting, expected_difficulty=expected_difficulty,
                         expected_seed=args.seed)
         validate_special_world(reloaded, args.require_special_world)

@@ -233,6 +233,30 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "changed after reload"):
             runner.validate_reload(report, {**report, "MoonboneTerraces": [{**terrace, "Connector": None}]}, 1)
 
+    def test_require_star_rope_checks_generated_and_reloaded_connector(self):
+        import verify_saved_world_audit as world
+        report = dict.fromkeys(world.STRUCTURES, [])
+        report.update(Width=4200, Height=1200, Surface=250, ModTiles=400, ModWalls=80, GoldChestSupplies=[],
+                      ChestsWithSpiritStones=0, ChestSpiritStoneTotal=0, Objects=[
+                          dict(Name=name, Height=height, Origins=count, Complete=count, Supported=count,
+                               Cells=count * height * 2)
+                          for name, (height, count) in world.EXPECTED.items()
+                      ])
+        bridge = dict(X=100, Y=100, Width=45, Height=27, CrystalTiles=252, GeometryIntact=True,
+                      InteriorClear=True, Dry=True, BiomeActive=True, MembraneIntact=True, Connector=None)
+        report["StarAbyssBridges"] = [bridge]
+        runner.validate_generated_world(report, 1)
+        with self.assertRaisesRegex(ValueError, "No safe Star Abyss rope connector"):
+            runner.validate_generated_world(report, 1, require_star_rope=True)
+        path = dict(X=97, Y=121, Width=3, Height=5, Supported=True, Dry=True, Clear=True,
+                    OpenCavityExit=True, RopeIntact=True, ExitDrop=8)
+        bridge["Connector"] = path
+        runner.validate_reload(report, report, 1, require_star_rope=True)
+        for change in (dict(X=98), dict(RopeIntact=False), dict(Dry=False), dict(ExitDrop=0), dict(ExitDrop=9)):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "No safe Star Abyss rope connector"):
+                reloaded = {**report, "StarAbyssBridges": [{**bridge, "Connector": {**path, **change}}]}
+                runner.validate_reload(report, reloaded, 1, require_star_rope=True)
+
     def test_fresh_mining_supplies_survive_reload_with_exact_stacks(self):
         import verify_saved_world_audit as world
         report = dict.fromkeys(world.STRUCTURES, [])
