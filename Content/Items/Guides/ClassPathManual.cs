@@ -53,9 +53,9 @@ public class ClassPathManual : ModItem
             return $"[i:{item.type}] {name} ×{item.stack}";
         }));
 
-    internal static string InventoryGuidance(Player player, Recipe recipe)
+    private static List<(int Type, int Count)> MissingIngredients(Player player, Recipe recipe)
     {
-        var missing = new List<string>();
+        var missing = new List<(int Type, int Count)>();
         // Reserve exact ingredients first. Each carried unit may satisfy only one requirement.
         int[] available = player.inventory.Take(58).Select(item => item.IsAir ? 0 : item.stack).ToArray();
         foreach (var ingredient in recipe.requiredItem.Where(item => !item.IsAir)
@@ -71,12 +71,23 @@ public class ClassPathManual : ModItem
                 available[slot] -= used;
                 needed -= used;
             }
-            if (needed == 0) continue;
-            string name = recipe.ProcessGroupsForText(ingredient.type, out string groupName)
-                ? groupName : Lang.GetItemNameValue(ingredient.type);
-            missing.Add($"{name} ×{needed}");
+            if (needed > 0) missing.Add((ingredient.type, needed));
         }
-        return missing.Count == 0 ? Text("InventoryComplete") : Text("InventoryMissing", string.Join(", ", missing));
+        return missing;
+    }
+
+    internal static string InventoryGuidance(Player player, Recipe recipe) =>
+        InventoryGuidance(recipe, MissingIngredients(player, recipe));
+
+    private static string InventoryGuidance(Recipe recipe, List<(int Type, int Count)> missing)
+    {
+        if (missing.Count == 0) return Text("InventoryComplete");
+        return Text("InventoryMissing", string.Join(", ", missing.Select(entry =>
+        {
+            string name = recipe.ProcessGroupsForText(entry.Type, out string groupName)
+                ? groupName : Lang.GetItemNameValue(entry.Type);
+            return $"{name} ×{entry.Count}";
+        })));
     }
 
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
@@ -155,20 +166,21 @@ public class ClassPathManual : ModItem
         var explainedStations = new HashSet<int>();
         foreach (Recipe recipe in recipes.Where(recipe => recipe.createItem.type == type)) {
             yield return Text("Recipe", RecipeIngredients(recipe), RecipeStations(recipe));
-            yield return InventoryGuidance(player, recipe);
+            var missing = MissingIngredients(player, recipe);
+            yield return InventoryGuidance(recipe, missing);
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
             foreach (int tile in recipe.requiredTile)
                 foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations))
                     yield return stationHint;
-            foreach (Item ingredient in recipe.requiredItem)
+            foreach (var ingredient in missing)
             {
-                if (ingredient.IsAir || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.type))
-                    || !explainedMaterials.Add(ingredient.type)) continue;
-                var source = dropSources.ForItem(ingredient.type).OrderByDescending(MaterialDropSources.IsUnlocked)
+                if (recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(ingredient.Type))
+                    || !explainedMaterials.Add(ingredient.Type)) continue;
+                var source = dropSources.ForItem(ingredient.Type).OrderByDescending(MaterialDropSources.IsUnlocked)
                     .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
                 if (source.NpcType > 0)
-                    yield return Text("MaterialDrop", Lang.GetItemNameValue(ingredient.type), dropSources.Description(source));
-                else if (BossMaterialGuidance(player, ingredient.type) is string bossHint)
+                    yield return Text("MaterialDrop", Lang.GetItemNameValue(ingredient.Type), dropSources.Description(source));
+                else if (BossMaterialGuidance(player, ingredient.Type) is string bossHint)
                     yield return bossHint;
             }
         }

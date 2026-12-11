@@ -96,6 +96,17 @@ public partial class SummonAuditSystem
                         expected = mode == GameModeID.Normal ? direct : carried;
                         check(hints.SequenceEqual(new[] { expected }) && player.inventory[57] == bag && bag.stack == 1,
                             $"native Four Paths accounts for a carried {boss} bag without consuming it: {language}/{mode}");
+                        int materialType = mod.Find<ModItem>(material).Type;
+                        int required = Main.recipe.Take(Recipe.numRecipes)
+                            .Where(r => !r.Disabled && r.createItem.type == ClassPathManual.Candidate(stage, path))
+                            .Max(r => r.requiredItem.Where(i => i.type == materialType).Sum(i => i.stack));
+                        player.inventory[0] = new Item(materialType, required);
+                        check(!hints.Any() && player.inventory[57] == bag && bag.stack == 1,
+                            $"Four Paths omits unnecessary boss and bag advice for stocked {material}: {language}/{mode}");
+                        player.inventory[0].stack--;
+                        check(hints.SequenceEqual(new[] { expected }) && player.inventory[0].stack == required - 1,
+                            $"Four Paths restores exactly one source when one {material} is missing: {language}/{mode}");
+                        player.inventory[0] = new Item();
                         player.inventory[57] = new Item();
                     }
                 }
@@ -370,6 +381,24 @@ public partial class SummonAuditSystem
                             && ClassPathManual.InventoryGuidance(stocked, recipe) == complete
                             && ClassPathManual.Guidance(stocked, stage, path).Contains(complete),
                             $"Four Paths reports empty and fully stocked inventory per registered recipe: {stage}/{path}/{language}");
+                        if (recipes.Length == 1 && expectedHints.Length > 0)
+                        {
+                            var stockedLines = ClassPathManual.Guidance(stocked, stage, path).ToArray();
+                            check(!stockedLines.Intersect(expectedHints).Any(),
+                                $"Four Paths skips all stocked enemy drops: {stage}/{path}/{language}");
+                            foreach (var requirement in stocked.inventory.Take(index))
+                            {
+                                var source = materialSources.ForItem(requirement.type)
+                                    .OrderByDescending(MaterialDropSources.IsUnlocked).ThenBy(s => s.Tier).ThenBy(s => s.NpcType).FirstOrDefault();
+                                if (source.NpcType == 0 || recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(requirement.type))) continue;
+                                string expected = Language.GetTextValue(prefix + "MaterialDrop", Lang.GetItemNameValue(requirement.type),
+                                    materialSources.Description(source));
+                                requirement.stack--;
+                                check(ClassPathManual.Guidance(stocked, stage, path).Where(expectedHints.Contains).SequenceEqual(new[] { expected }),
+                                    $"Four Paths gives only the missing enemy material's source: {stage}/{path}/{language}");
+                                requirement.stack++;
+                            }
+                        }
                         var stations = recipe.requiredTile.Select(tile => ContentSamples.ItemsByType.Values
                             .Where(item => item.createTile == tile).Select(item => Lang.GetItemNameValue(item.type)).ToArray()).ToArray();
                         check(lines.Any(line => ingredients.All(ingredient => line.Contains(ingredient, StringComparison.Ordinal))
