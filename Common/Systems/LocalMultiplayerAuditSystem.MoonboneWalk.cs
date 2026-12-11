@@ -15,9 +15,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool courtChest = File.Exists(Path.Combine(Main.SavePath, "heaven-court-chest.enabled"));
         bool thunderChest = File.Exists(Path.Combine(Main.SavePath, "thunder-shrine-chest.enabled"));
-        if (courtChest || thunderChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        bool shallowChest = File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-chest.enabled"));
+        if (courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
         {
-            CheckCaveChest(server, courtChest, thunderChest);
+            CheckCaveChest(server, shallowChest ? ChestSite.ShallowChamber : thunderChest ? ChestSite.ThunderShrine
+                : courtChest ? ChestSite.HeavenCourt : ChestSite.Moonbone);
             return;
         }
         bool court = File.Exists(Path.Combine(Main.SavePath, "heaven-court-walk.enabled"));
@@ -100,9 +102,32 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Type, int Stack)[] ThunderChestSupplies =
         [(ItemID.FeatherfallPotion, 2), (ItemID.RecallPotion, 2), (ItemID.Rope, 30)];
 
-    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(bool court, bool thunder)
+    private static readonly (int Type, int Stack)[] ShallowChestSupplies =
+        [(ItemID.Torch, 12), (ItemID.Rope, 25), (ItemID.MiningPotion, 1)];
+
+    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber }
+
+    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(ChestSite site)
     {
-        if (thunder)
+        if (site == ChestSite.ShallowChamber)
+        {
+            var system = ModContent.GetInstance<ShallowSpiritChamberSystem>();
+            foreach (var chamber in system.Chambers)
+            {
+                if (!ShallowSpiritChamberSystem.OreSeamIntact(chamber)) continue;
+                system.Spans.TryGetValue(chamber, out int span);
+                foreach (bool left in new[] { true, false })
+                {
+                    if (!system.CanWalkFromCave(chamber, left)) continue;
+                    int x = chamber.Left + ShallowSpiritChamberSystem.SupplyChestOffset;
+                    int edge = left ? chamber.Left + System.Math.Min(0, span) : chamber.Right + System.Math.Max(0, span);
+                    yield return (x, chamber.Top + ShallowSpiritChamberSystem.FloorRow - 2,
+                        edge * 16 + (left ? -10 : 10), (x + (left ? -2 : 3)) * 16);
+                }
+            }
+            yield break;
+        }
+        if (site == ChestSite.ThunderShrine)
         {
             foreach (var shrine in ModContent.GetInstance<ThunderCloudShrineSystem>().Shrines)
             {
@@ -126,6 +151,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             yield break;
         }
+        bool court = site == ChestSite.HeavenCourt;
         var connectors = court ? ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors
             : ModContent.GetInstance<MoonboneTerraceSystem>().Connectors;
         int chestOffset = court ? FallenHeavenCourtSystem.SupplyChestOffset : MoonboneTerraceSystem.SupplyChestOffset;
@@ -138,15 +164,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
-    private void CheckCaveChest(bool server, bool court, bool thunder)
+    private void CheckCaveChest(bool server, ChestSite site)
     {
-        string structure = thunder ? "Thunder shrine" : court ? "Heaven court" : "Moonbone";
+        var (structure, supplies) = site switch
+        {
+            ChestSite.ShallowChamber => ("Shallow chamber", ShallowChestSupplies),
+            ChestSite.ThunderShrine => ("Thunder shrine", ThunderChestSupplies),
+            ChestSite.HeavenCourt => ("Heaven court", CourtChestSupplies),
+            _ => ("Moonbone", MoonboneChestSupplies)
+        };
         string log = $"Loopback {structure} chest";
-        var supplies = thunder ? ThunderChestSupplies : court ? CourtChestSupplies : MoonboneChestSupplies;
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
-        bool walkToChest = !reload && (thunder || court || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
+        bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
@@ -154,7 +185,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (reload)
             {
                 string savedTarget = File.ReadAllText(target);
-                foreach (var (x, y, _, _) in ChestSites(court, thunder))
+                foreach (var (x, y, _, _) in ChestSites(site))
                 {
                     if (savedTarget != $"{x},{y}") continue;
                     int index = Chest.FindChest(x, y);
@@ -170,7 +201,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (!bossReady)
             {
-                foreach (var (x, y, start, stop) in ChestSites(court, thunder))
+                foreach (var (x, y, start, stop) in ChestSites(site))
                 {
                     int index = Chest.FindChest(x, y);
                     if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
@@ -224,7 +255,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe($"player died before opening {structure} chest: {role}"); return; }
         if (walkToChest && !moonboneChestReached)
         {
-            WalkToCaveChest(local, approach, chestY, log, hasSteps: !court && !thunder, descend: thunder);
+            WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
+                descend: site == ChestSite.ThunderShrine);
             return;
         }
         if (local.chest < 0)

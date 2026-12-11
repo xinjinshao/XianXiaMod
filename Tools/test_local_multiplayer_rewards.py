@@ -150,18 +150,24 @@ class RewardTests(unittest.TestCase):
         verify_moonbone_chest(walked, walk=True)
         court = {role: log.replace("Moonbone", "Heaven court").replace("2/12/30", "2/20/2")
                  for role, log in walked.items()}
-        verify_moonbone_chest(court, walk=True, court=True)
+        verify_moonbone_chest(court, walk=True, structure="Heaven court")
+        shallow = {role: log.replace("Heaven court", "Shallow chamber").replace("2/20/2", "12/25/1")
+                   for role, log in court.items()}
+        verify_moonbone_chest(shallow, walk=True, structure="Shallow chamber")
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**shallow, "Reader0": shallow["Reader0"].replace("12/25/1", "12/25/2")},
+                                  walk=True, structure="Shallow chamber")
         thunder = {role: log.replace("Heaven court", "Thunder shrine").replace("2/20/2", "2/2/30")
                    for role, log in court.items()}
         for name in ("Reader0", "Reader1"):
             thunder[name] = f"Loopback Thunder shrine chest {name} landed distance=192 ticks=34\n" + thunder[name]
-        verify_moonbone_chest(thunder, walk=True, thunder=True)
+        verify_moonbone_chest(thunder, walk=True, structure="Thunder shrine")
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**thunder, "Reader1": thunder["Reader1"].replace("landed distance=192", "landed distance=112")},
-                                  walk=True, thunder=True)
+                                  walk=True, structure="Thunder shrine")
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**court, "Reader0": court["Reader0"].replace("2/20/2", "2/12/30")},
-                                  walk=True, court=True)
+                                  walk=True, structure="Heaven court")
         verify_moonbone_chest({role: log.replace("distance=218", "distance=682")
                                .replace("distance=219 ticks=96", "distance=683 ticks=330")
                                for role, log in walked.items()}, walk=True)
