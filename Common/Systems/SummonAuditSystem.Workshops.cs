@@ -41,17 +41,24 @@ public partial class SummonAuditSystem {
             check(FurnaceWorkshopSystem.StationsIntact(area),"native furnace and anvil exact vanilla multi-tile frames intact");
             check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
                 && FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: false), "native dry workshop has two clear immediate approaches");
-            Tile sweepObstacle = Main.tile[area.Left + 4, area.Bottom - 6];
-            AuditTileSnapshot sweepSnapshot = AuditTileSnapshot.Capture(sweepObstacle);
-            try
+            check(FurnaceWorkshopSystem.HasClearEntranceSweep(area, left: true)
+                && FurnaceWorkshopSystem.HasClearEntranceSweep(area, left: false),
+                "native workshop permits walking past intact vanilla furnace and anvil from both sides");
+            foreach (bool left in new[] { true, false })
             {
-                sweepObstacle.TileType = TileID.Stone;
-                sweepObstacle.HasTile = true;
-                check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left: true)
-                    && !FurnaceWorkshopSystem.HasClearEntranceSweep(area, left: true),
-                    "native workshop sweep detects a solid obstruction beyond the entrance mouth");
+                Tile sweepObstacle = Main.tile[left ? area.Left + 4 : area.Right - 5, area.Bottom - 6];
+                AuditTileSnapshot sweepSnapshot = AuditTileSnapshot.Capture(sweepObstacle);
+                try
+                {
+                    sweepObstacle.TileType = TileID.Stone;
+                    sweepObstacle.HasTile = true;
+                    check(FurnaceWorkshopSystem.HasOpenEntranceApproach(area, left)
+                        && !FurnaceWorkshopSystem.HasClearEntranceSweep(area, left)
+                        && FurnaceWorkshopSystem.HasClearEntranceSweep(area, !left),
+                        "native workshop sweep detects a solid obstruction beyond the entrance mouth");
+                }
+                finally { sweepSnapshot.Restore(sweepObstacle); }
             }
-            finally { sweepSnapshot.Restore(sweepObstacle); }
             Tile approach = Main.tile[area.Left - 2, area.Bottom - 5];
             approach.LiquidAmount = 1;
             try

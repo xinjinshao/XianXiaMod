@@ -14,6 +14,23 @@ internal static class WorldGenerationAccess
     internal static bool HasPathClearance(Rectangle path)
         => HasHorizontalClearance(path.Left * 16 + 8, path.Right * 16 - 8, path.Bottom - 1);
 
+    // Workstations can support a landing without blocking a player walking past them.
+    internal static bool CanWalkToCenter(Rectangle area, int floor, bool left)
+    {
+        const int width = 20, height = 42;
+        int start = (left ? area.Left - 1 : area.Right + 1) * 16;
+        int end = area.Center.X * 16;
+        int direction = left ? 1 : -1;
+        var step = new Vector2(direction, 0);
+        for (int x = start; ; x += direction)
+        {
+            var position = new Vector2(x - width / 2, floor * 16 - height);
+            if (Collision.SolidCollision(position, width, height)) return false;
+            if (x == end) return true;
+            if (Collision.TileCollision(position, step, width, height) != step) return false;
+        }
+    }
+
     private static bool HasHorizontalClearance(int start, int end, int floor)
     {
         const int playerWidth = 20, playerHeight = 42;

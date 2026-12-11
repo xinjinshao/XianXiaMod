@@ -76,7 +76,7 @@ public class FurnaceWorkshopSystem : ModSystem {
     }
 
     internal static bool HasClearEntranceSweep(Rectangle area, bool left)
-        => HasOpenEntranceApproach(area, left) && WorldGenerationAccess.HasHorizontalClearance(area, area.Bottom - 4, left);
+        => HasOpenEntranceApproach(area, left) && WorldGenerationAccess.CanWalkToCenter(area, area.Bottom - 4, left);
 
     internal static bool IsSlag(int x,int y) => y < 2 || y >= Height - 4 || ((x < 2 || x >= Width - 2) && y < Height - 8);
     private static bool CanBuild(Rectangle area, StructureMap structures) {
