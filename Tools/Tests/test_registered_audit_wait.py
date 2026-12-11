@@ -522,6 +522,30 @@ class AuditWaitTests(unittest.TestCase):
                       "limitations": "fixture only", "calamityVersion": None,
                       "bossChecklistVersion": None, "bossChecklistRegistrations": 0}
 
+    def test_garden_player_pair_must_match_the_brewing_run(self):
+        world = self.root / "LootedGarden.wld"
+        manifest = world.with_suffix(".gardens.json")
+        manifest.write_text("[[12, 34]]", encoding="utf-8")
+        self.assertEqual(runner.load_garden_manifest(world), ([[12, 34]], {}))
+        world.with_suffix(".plr").write_bytes(b"player")
+        companion = world.with_suffix(".tplr")
+        for empty in (False, True):
+            if empty:
+                companion.touch()
+            with self.assertRaisesRegex(RuntimeError, "Missing garden character"):
+                runner.garden_player_hashes(world)
+        companion.write_bytes(b"mod data")
+        hashes = runner.garden_player_hashes(world)
+        manifest.write_text(json.dumps({"positions": [[12, 34]], "player": hashes}), encoding="utf-8")
+        self.assertEqual(runner.load_garden_manifest(world), ([[12, 34]], hashes))
+        for suffix in (".plr", ".tplr"):
+            path = world.with_suffix(suffix)
+            original = path.read_bytes()
+            path.write_bytes(b"other run")
+            with self.assertRaisesRegex(RuntimeError, "do not match"):
+                runner.load_garden_manifest(world)
+            path.write_bytes(original)
+
     def test_generated_run_waits_for_both_reports(self):
         self.report.write_text(json.dumps(self.valid), encoding="utf-8")
         generated = self.root / "generated-world-audit.json"

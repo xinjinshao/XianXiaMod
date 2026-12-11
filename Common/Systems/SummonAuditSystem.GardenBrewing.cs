@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -39,19 +40,35 @@ public partial class SummonAuditSystem
             check(empty ? Main.chest[index].item.All(item => item.IsAir) : HasBrewingKit(Main.chest[index]),
                 $"garden archive inventory {x},{y} {(empty ? "empty" : "stocked")}");
         }
-        if (!save) return;
+        string directory = Path.Combine(Main.SavePath, "XianXia", "GardenWorld");
+        string character = Path.Combine(directory, "LootedGarden.plr");
+        if (!save)
+        {
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GARDEN_PLAYER") == "1")
+            {
+                var data = Player.LoadPlayer(character, false);
+                check(data?.Player != null && data.customDataFail == null && data.Player.name == "GardenBrewer",
+                    "garden brewer reloads from the paired character files");
+                Player brewer = data.Player;
+                check(brewer.inventory[3].type == ItemID.RegenerationPotion && brewer.inventory[3].stack == 2
+                    && brewer.inventory.Where(item => !item.IsAir).Count() == 1,
+                    "garden brewer retains exactly two potions and no ingredients after restart");
+            }
+            return;
+        }
+        Directory.CreateDirectory(directory);
         Chest original = Main.chest[first];
-        Chest looted = AuditGardenBrewing(check, gardens[0], first, pristine: false);
+        Chest looted = AuditGardenBrewing(check, gardens[0], first, pristine: false, characterPath: character);
         try
         {
             Main.chest[first] = looted;
-            SaveAuditWorldArchive(check, System.IO.Path.Combine(Main.SavePath, "XianXia", "GardenWorld"), "LootedGarden");
+            SaveAuditWorldArchive(check, directory, "LootedGarden");
         }
         finally { Main.chest[first] = original; }
         check(HasBrewingKit(Main.chest[first]), "garden archive restores source chest");
     }
 
-    private static Chest AuditGardenBrewing(Action<bool, string> check, Rectangle garden, int index, bool pristine)
+    private static Chest AuditGardenBrewing(Action<bool, string> check, Rectangle garden, int index, bool pristine, string characterPath = null)
     {
         Chest source = Main.chest[index];
         Player previous = Main.player[0];
@@ -110,6 +127,13 @@ public partial class SummonAuditSystem
             }
             check(Available() == null && chest.item.All(item => item.IsAir),
                 $"native garden at {garden.X},{garden.Y} yields two regeneration potions and no third batch");
+            if (characterPath != null)
+            {
+                actor.name = "GardenBrewer";
+                WriteCultivationPlayerFiles(actor, characterPath);
+                check(new FileInfo(characterPath).Length > 0 && new FileInfo(Path.ChangeExtension(characterPath, ".tplr")).Length > 0,
+                    "garden brewer saves paired character files after crafting");
+            }
             return chest;
         }
         finally

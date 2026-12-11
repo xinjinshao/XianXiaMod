@@ -1,0 +1,79 @@
+[
+  {
+    "run": "summons-475a5123772a40679fbfbffbe2ec9f56",
+    "stage": "large",
+    "checks": 103,
+    "evidence": [
+      "garden archive inventory 2562,664 stocked",
+      "garden archive inventory 2693,560 stocked",
+      "garden brewer saves paired character files after crafting"
+    ],
+    "manifest": {
+      "positions": [
+        [
+          2562,
+          664
+        ],
+        [
+          2693,
+          560
+        ]
+      ],
+      "player": {
+        ".plr": "43e4fb98b8481c1cdf23d3051ca809dbc74e6eaeab81f85febd427ca134dcabd",
+        ".tplr": "795473ecc4ccf4a4763f72c7c048a022c025fd288fe8fa2fe315952ef7abcd71"
+      }
+    }
+  },
+  {
+    "run": "summons-4002b6b0855549968c1c79d1e1121882",
+    "stage": "reload",
+    "checks": 82,
+    "evidence": [
+      "garden archive inventory 2562,664 empty",
+      "garden archive inventory 2693,560 stocked",
+      "garden brewer reloads from the paired character files",
+      "garden brewer retains exactly two potions and no ingredients after restart"
+    ]
+  },
+  {
+    "run": "summons-baedc2a315b64571923816feabc37e48",
+    "stage": "small",
+    "checks": 61,
+    "evidence": [
+      "garden archive inventory 1849,275 stocked",
+      "garden brewer saves paired character files after crafting"
+    ],
+    "manifest": {
+      "positions": [
+        [
+          1849,
+          275
+        ]
+      ],
+      "player": {
+        ".plr": "ec6fe00a3ba2cc6a5a42c8aa3f410c9df90c5cd7c3d1857a54700d98f4c9b21f",
+        ".tplr": "05d668405ac231ccd46cdbf95ab10a43c6dc10f9c55a7d6e59b7da3921ef014b"
+      }
+    }
+  },
+  {
+    "run": "summons-9953fb7115924026913a135a1a5f8a8b",
+    "stage": "smallreload",
+    "checks": 40,
+    "evidence": [
+      "garden archive inventory 1849,275 empty",
+      "garden brewer reloads from the paired character files",
+      "garden brewer retains exactly two potions and no ingredients after restart"
+    ]
+  },
+  {
+    "run": "summons-116d93574837417cbbb0a2c809215a13",
+    "stage": "legacy",
+    "checks": 80,
+    "evidence": [
+      "garden archive inventory 2562,664 empty",
+      "garden archive inventory 2693,560 stocked"
+    ]
+  }
+]

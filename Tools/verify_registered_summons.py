@@ -27,6 +27,26 @@ def validate_world_archive_pairs(directory, names):
             raise RuntimeError(f"Missing world archive pair for {name}: {archive}")
 
 
+def garden_player_hashes(world):
+    hashes = {}
+    for suffix in (".plr", ".tplr"):
+        path = world.with_suffix(suffix)
+        if not path.is_file() or not path.stat().st_size:
+            raise RuntimeError(f"Missing garden character file: {path}")
+        hashes[suffix] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+def load_garden_manifest(world):
+    manifest = json.loads(world.with_suffix(".gardens.json").read_text(encoding="utf-8"))
+    if isinstance(manifest, list):  # World-only archives from round 1941.
+        return manifest, {}
+    hashes = garden_player_hashes(world)
+    if manifest.get("player") != hashes:
+        raise RuntimeError("Garden character files do not match the saved brewing run")
+    return manifest["positions"], hashes
+
+
 def validate_garden_archive(result, mode):
     entries = [s for s in result["checks"] if s.startswith("garden archive inventory ")]
     positions = []
@@ -501,6 +521,15 @@ def main():
         shutil.copy2(source, world)
     if companion:
         shutil.copy2(companion, world.with_suffix(".twld"))
+    garden_player = {}
+    if args.garden_archive == "verify":
+        garden_positions, garden_player = load_garden_manifest(source)
+        for suffix, digest in garden_player.items():
+            path = source.with_suffix(suffix)
+            original_hashes[path] = digest
+            directory = save / "XianXia" / "GardenWorld"
+            directory.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, directory / ("LootedGarden" + suffix))
     if args.expect_town_claim_reputation is not None:
         directory = save / "XianXia" / "TownClaimInput"
         directory.mkdir(parents=True)
@@ -563,6 +592,7 @@ def main():
     environment["XIANXIA_AUDIT_EXPECT_TOWN_CLAIM_REPUTATION"] = str(args.expect_town_claim_reputation or "")
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
+    environment["XIANXIA_AUDIT_GARDEN_PLAYER"] = "1" if garden_player else "0"
     environment["XIANXIA_AUDIT_GARDEN_ARCHIVE"] = args.garden_archive or ""
     environment["XIANXIA_AUDIT_LAMP_ARCHIVE"] = "1" if args.save_lamp_archive else "0"
     environment["XIANXIA_AUDIT_REMOVE_FRAME_ARCHIVE"] = "1" if args.save_removed_frame_archive else "0"
@@ -602,10 +632,12 @@ def main():
                 if args.garden_archive == "save":
                     folder = report.parent / "GardenWorld"
                     validate_world_archive_pairs(folder, ("LootedGarden",))
-                    (folder / "LootedGarden.gardens.json").write_text(json.dumps(positions), encoding="utf-8")
+                    manifest = {"positions": positions, "player": garden_player_hashes(folder / "LootedGarden.wld")}
+                    (folder / "LootedGarden.gardens.json").write_text(json.dumps(manifest), encoding="utf-8")
                 else:
-                    manifest = args.world.with_suffix(".gardens.json")
-                    if json.loads(manifest.read_text(encoding="utf-8")) != [list(pos) for pos in positions]:
+                    if garden_player and "garden brewer retains exactly two potions and no ingredients after restart" not in result["checks"]:
+                        raise RuntimeError("Missing reloaded garden inventory evidence")
+                    if garden_positions != [list(pos) for pos in positions]:
                         raise RuntimeError("Garden chest positions changed after reload")
             if args.save_frame_archive:
                 validate_world_archive_pairs(report.parent / "FrameWorld", ("PlacedFrame",))
