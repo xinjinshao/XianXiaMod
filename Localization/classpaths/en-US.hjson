@@ -8,6 +8,7 @@
         }
       }
       ClassPaths: {
+        Selection: "Current class: {0}. Right-click for {1}."
         WeaponRealm: "Using this weapon requires the {0} realm."
         WeaponEnergy: "Current spiritual energy is {0}. This weapon requires {1} per use."
         WeaponArrayActive: "A formation from this weapon is still active."

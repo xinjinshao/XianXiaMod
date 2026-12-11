@@ -17,7 +17,6 @@ namespace XianXia.Content.Items.Guides;
 
 public class ClassPathManual : ModItem
 {
-    private int selectedClass;
     public override string Texture => "XianXia/Content/Items/Guides/SectLedger";
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
@@ -27,10 +26,22 @@ public class ClassPathManual : ModItem
         Item.useTime = Item.useAnimation = 20; Item.UseSound = SoundID.Item4;
     }
     public override bool AltFunctionUse(Player player) => true;
+    internal static string SelectionHint(Player player)
+    {
+        var reader = player.GetModPlayer<ClassPathReader>();
+        return Text("Selection", Text("Path" + reader.Selected), Text("Path" + reader.Next));
+    }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        if (!Main.dedServ && Main.LocalPlayer is { active: true } player)
+            tooltips.Add(new TooltipLine(Mod, "SelectedPath", SelectionHint(player)));
+    }
+
     public override bool? UseItem(Player player)
     {
         if (Main.dedServ || Main.myPlayer != player.whoAmI || !player.active || player.dead) return true;
-        if (player.altFunctionUse == 2) selectedClass = (selectedClass + 1) % 4;
+        int selectedClass = player.GetModPlayer<ClassPathReader>().Read(player.altFunctionUse == 2);
         foreach (string line in ChatLines(player, CurrentStage(), selectedClass))
             Main.NewText(line, 120, 245, 220);
         return true;

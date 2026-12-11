@@ -120,6 +120,48 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditClassPathPreference(Action<bool, string> check, Item manual)
+    {
+        var reader = new Player { active = true, whoAmI = 0 };
+        var other = new Player { active = true, whoAmI = 1 };
+        var state = reader.GetModPlayer<ClassPathReader>();
+        var culture = Language.ActiveCulture;
+        try
+        {
+            for (int path = 0; path < 4; path++)
+            {
+                check(state.Read(false) == path && state.Next == (path + 1) % 4,
+                    "reading without switching preserves the selected class");
+                reader.inventory[0] = manual.Clone();
+                var saved = ReloadEarnedCultivationFiles(check, reader.GetModPlayer<XianXiaPlayer>(), "FourPaths");
+                var restored = saved.GetModPlayer<ClassPathReader>();
+                saved.inventory[0] = new Item(manual.type);
+                foreach (var language in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
+                    const string prefix = "Mods.XianXia.ClassPaths.";
+                    string current = Language.GetTextValue(prefix + "Path" + path);
+                    string next = Language.GetTextValue(prefix + "Path" + ((path + 1) % 4));
+                    string hint = ClassPathManual.SelectionHint(saved);
+                    check(hint.Contains(current) && hint.Contains(next) && !hint.Contains("Mods.XianXia.")
+                        && restored.Selected == path && ClassPathManual.ChatLines(saved, 0, restored.Selected).First().Contains(current)
+                        && other.GetModPlayer<ClassPathReader>().Selected == 0,
+                        $"saved reading preference follows the character and matches localized guidance: {language}/{path}");
+                }
+                check(state.Read(true) == (path + 1) % 4 && restored.Selected == path,
+                    "switching wraps around independently of the reloaded copy");
+            }
+            foreach (var tag in new[] { new TagCompound(), new TagCompound { ["selectedPath"] = -1 },
+                new TagCompound { ["selectedPath"] = 4 }, new TagCompound { ["selectedPath"] = "1" } })
+            {
+                state.Read(true);
+                state.LoadData(tag);
+                check(state.Selected == 0, "legacy or malformed reading preference safely defaults to melee");
+            }
+        }
+        finally { LanguageManager.Instance.SetLanguage(culture); }
+    }
+
     private static void AuditClassPaths(Action<bool,string> check)
     {
         bool hard = Main.hardMode, plant = NPC.downedPlantBoss, golem = NPC.downedGolemBoss, moon = NPC.downedMoonlord;
@@ -163,6 +205,7 @@ public partial class SummonAuditSystem
                     && actor.statLife == health && Main.projectile.Count(p => p.active) == active && actor.inventory.All(i => i.IsAir),
                     "native Four Paths guidance is read-only and does not claim candidate readiness");
             }
+            AuditClassPathPreference(check, manual);
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathBossMaterials(check);
             if (Main.getGoodWorld)
