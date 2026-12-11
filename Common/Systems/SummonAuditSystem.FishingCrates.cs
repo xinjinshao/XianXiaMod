@@ -374,7 +374,9 @@ public partial class SummonAuditSystem
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
     {
-        AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
+        bool honeyFirst = Main.notTheBeesWorld && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_HONEY_FIRST") == "1";
+        if (!honeyFirst)
+            AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
         if (Main.notTheBeesWorld)
         {
             // Fishing and the incense chain leave item-use timers on the player.
@@ -382,6 +384,8 @@ public partial class SummonAuditSystem
             Main.player[actor.whoAmI] = angler;
             try { AuditFishingLiquid<TBiome, TTile, TCrate>(check, angler, requiredTiles, null, true); }
             finally { Main.player[actor.whoAmI] = actor; }
+            if (honeyFirst)
+                AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
         }
     }
 
@@ -557,14 +561,16 @@ public partial class SummonAuditSystem
             }
 
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
+            // Only hive worlds run both liquids. Preserve the single-pond baseline in ordinary worlds.
+            bool pairedStarter = starterGear && Main.notTheBeesWorld;
             int fishingAttempt = 0;
             int LandCrateAttempt(out string retraction)
             {
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
                 Projectile caught = CastIntoPond();
                 // Honey requires repeated catches for incense. Keep each roll stream independent of prior openings.
-                int biteSeed = honey ? 464 + fishingAttempt++ : 464;
-                if (honey) Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed);
+                int biteSeed = honey || pairedStarter ? 464 + fishingAttempt++ : 464;
+                if (honey || pairedStarter) Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed);
                 check(actor.inventory.Any(item => item.type == baitType && item.stack > 0)
                     && actor.InModBiome<TBiome>() && crate.CanRightClick(),
                     $"native {liquidName} fishing attempt has bait and eligible {crate.Name}, seed={biteSeed}");
@@ -587,8 +593,10 @@ public partial class SummonAuditSystem
                     elapsedFrames++;
                     caught.Update(projectileSlot);
                     bool nowBiting = caught.active && caught.ai[1] < 0;
-                    if (nowBiting && !biting)
-                        bites++;
+                    if (nowBiting && !biting) bites++;
+                    // Start each new bite window independently of previous drift and missed bites.
+                    if (pairedStarter && biting && !nowBiting)
+                        Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed + 1009 * bites);
                     biting = nowBiting;
                 }
                 check(caught.active && caught.wet && biting && RolledCrate(caught),
