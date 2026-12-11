@@ -116,7 +116,7 @@ for(int i=0;i<entries.Length;i++){
  foreach(Action blocker in new Action[]{()=>Main.netMode=1,()=>Main.LocalPlayer.active=false,()=>Main.LocalPlayer.dead=true,()=>Main.LocalPlayer.noItems=true,()=>Main.LocalPlayer.CCed=true,()=>entry.Town.NPC.active=false,()=>Main.LocalPlayer.talkNPC=-1,()=>Main.LocalPlayer.Center=new(601,0)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Unavailable")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before,"Invalid requester/context cannot claim");}
  Prepare(i);Main.netMode=1;Main.npc[i]=entry.Town.NPC;ModPacket.Sent.Clear();string shop="";entry.Town.OnChatButtonClicked(false,ref shop);
  byte[] request = ModPacket.Sent.Single();
- Check(request.Length == 7 && request[0] == 1 && BitConverter.ToInt16(request, 1) == i
+ Check(request.Length == 39 && request[0] == 18 && BitConverter.ToInt16(request, 1) == i
   && CommissionRequests.TryConsume(Main.LocalPlayer, (short)i, BitConverter.ToUInt32(request, 3))
   && Main.LocalPlayer.Rewards.Count == 0 && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
   "Actual client button sends a correlated request without awarding anything locally");

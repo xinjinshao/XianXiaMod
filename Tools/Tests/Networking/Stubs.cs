@@ -517,3 +517,5 @@ namespace XianXia.Common.Systems { public static class TribulationEpochSystem { 
 namespace XianXia.Content.Buffs { public class SpiritualPressureDisorderBuff {} }
 namespace XianXia.Content.Items.Materials { public class StarEclipseCrystal {} public class StarAbyssMembrane {} }
 namespace Terraria.ID { public static class TileID { public const int DemonAltar=26,WorkBenches=18; } public static class RecipeGroupID { public const int Wood=1; } }
+
+namespace XianXia.Common.Systems { internal static class CommissionRecovery { internal static Terraria.Localization.NetworkText Handle(Terraria.Player player, global::XianXia.Content.NPCs.Town.CultivationTownNPC town, byte[] token) => town.ClaimCommissionOnServer(player); } }

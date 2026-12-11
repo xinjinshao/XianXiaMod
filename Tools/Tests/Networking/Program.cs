@@ -205,6 +205,15 @@ Check(town.Claims == 1 && ModPacket.Sent.Count == commissionReplies,
 Claim(0, 2); Claim(0);
 Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
     "A new commission click proceeds and an older request stays consumed.");
+foreach (int size in Enumerable.Range(0, 33))
+{
+    byte[] credential = new byte[size];
+    if (size is > 0 and < 32) credential[0] = 1;
+    Packet(0, writer => { writer.Write((byte)18); writer.Write((short)0); writer.Write(3u); writer.Write(credential); });
+    Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
+        "Incomplete or zero recovery credential cannot claim rewards or consume a request ID.");
+}
+Check(CommissionRequests.TryAcceptOnServer(Game.player[0], 3), "Malformed recovery requests leave their sequence available.");
 var wraparound = new Terraria.Player();
 Check(CommissionRequests.TryAcceptOnServer(wraparound, uint.MaxValue)
     && CommissionRequests.TryAcceptOnServer(wraparound, 1)

@@ -65,8 +65,8 @@ public partial class SummonAuditSystem
             check(outbound.Sent.Count == 1 && shopName == null && Main.npcChatText == previousChat,
                 "native commission button sends one request and waits for the server reply");
             byte[] packet = outbound.Sent.Single();
-            check(packet.Length == offset + 7 && packet[2] == packetKind
-                && packet[offset] == 1 && BitConverter.ToInt16(packet, offset + 1) == slot,
+            check(packet.Length == offset + 39 && packet[2] == packetKind
+                && packet[offset] == 18 && BitConverter.ToInt16(packet, offset + 1) == slot,
                 "native commission button addresses the same NPC in the actual mod packet");
 
             Main.netMode = NetmodeID.Server;

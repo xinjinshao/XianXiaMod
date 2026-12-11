@@ -171,17 +171,20 @@ public class XianXia : Mod
                 Common.Systems.CultivationItemTransactions.HandleRequest(Main.player[whoAmI], slot, type);
             return;
         }
-        if (message == 1)
+        if (message is 1 or 18)
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
+            byte[] token = message == 18 ? reader.ReadBytes(32) : null;
+            if (token != null && (token.Length != 32 || System.Array.TrueForAll(token, b => b == 0))) return;
             if (Main.netMode != NetmodeID.Server)
                 return;
             Player player = Main.player[whoAmI];
             if (!TryGetCommissionConversation(player, npcIndex, out var town)
                 || !CommissionRequests.TryAcceptOnServer(player, request))
                 return;
-            NetworkText response = town.ClaimCommissionOnServer(player);
+            NetworkText response = token == null ? town.ClaimCommissionOnServer(player)
+                : CommissionRecovery.Handle(player, town, token);
             ModPacket reply = GetPacket();
             reply.Write((byte)2);
             reply.Write(npcIndex);

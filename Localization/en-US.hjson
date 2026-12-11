@@ -568,6 +568,8 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: Spirit Vein Segment
 
 			Commission: {
+				Recovered: Reissued uncollected rewards: {0}. Please pick them up now.
+				RecoveryBusy: Free {0} more world item slots and try recovering your rewards again.
 				Dropped: Pick up any dropped rewards before leaving the world.
 				Delivered: Rewards added to your inventory.
 				Queued: Stored reward stacks from this claim: {0}. They will enter your inventory automatically when space opens up.

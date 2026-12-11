@@ -52,20 +52,22 @@ public static class CommissionRewards
         return queued == 0 ? NetworkText.FromKey(prefix + "Delivered") : NetworkText.FromKey(prefix + "Queued", queued);
     }
 
-    private static void Spawn(Player player, NPC npc, int type, int stack)
+    internal static bool Spawn(Player player, NPC npc, int type, int stack)
     {
         if (Main.netMode != NetmodeID.Server)
         {
             player.QuickSpawnItem(npc.GetSource_FromThis(), type, stack);
-            return;
+            return true;
         }
         // Set ownership before any broadcast; do not expose an initially unreserved reward.
         int slot = Item.NewItem(npc.GetSource_FromThis(), player.getRect(), type, stack, noBroadcast: true);
-        if (slot < 0 || slot >= Main.maxItems || !Main.item[slot].active) return;
+        if (slot < 0 || slot >= Main.maxItems || !Main.item[slot].active) return false;
         Item reward = Main.item[slot];
         reward.playerIndexTheItemIsReservedFor = player.whoAmI;
         reward.timeSinceTheItemHasBeenReservedForSomeone = 0;
+        CommissionRecovery.Track(player, npc, reward, slot);
         NetMessage.SendData(MessageID.SyncItem, number: slot);
         NetMessage.SendData(MessageID.ItemOwner, number: slot);
+        return true;
     }
 }

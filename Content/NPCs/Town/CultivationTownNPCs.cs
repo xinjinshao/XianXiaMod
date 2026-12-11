@@ -304,10 +304,11 @@ public abstract class CultivationTownNPC : ModNPC
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             ModPacket packet = Mod.GetPacket();
-            packet.Write((byte)1);
+            packet.Write((byte)18);
             short npc = (short)NPC.whoAmI;
             packet.Write(npc);
             packet.Write(CommissionRequests.Begin(Main.LocalPlayer, npc));
+            packet.Write(Main.LocalPlayer.GetModPlayer<CommissionRewardPlayer>().WorldToken());
             packet.Send();
             return;
         }
@@ -344,7 +345,7 @@ public abstract class CultivationTownNPC : ModNPC
         return claimed;
     }
 
-    private bool CanInteractForCommission(Player player)
+    internal bool CanInteractForCommission(Player player)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead
             || player.noItems || player.CCed || NPC == null || !NPC.active || player.talkNPC != NPC.whoAmI)

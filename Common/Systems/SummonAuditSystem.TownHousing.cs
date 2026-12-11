@@ -434,6 +434,34 @@ public partial class SummonAuditSystem
                 check(!Main.item.Any(item => item.active) && DownedBossSystem.SectReputation == restoredReputation
                     && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
                     "cold server does not grant rewards or reputation on replay of its saved commission");
+                CommissionRecovery.Handle(visitor, resident, visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken());
+                check(!Main.item.Any(item => item.active), "same player slot without the saved credential cannot recover drops");
+                var token = Enumerable.Repeat((byte)73, 32).ToArray();
+                Array.Fill(Main.timeItemSlotCannotBeReusedFor, 10);
+                CommissionRecovery.Handle(visitor, resident, token);
+                check(!Main.item.Any(item => item.active), "blocked recovery preserves both pending stacks");
+                Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+                string recovered = CommissionRecovery.Handle(visitor, resident, token).ToString();
+                var restored = Main.item.Where(item => item.active).ToArray();
+                check(restored.Length == 2 && restored.All(item => item.playerIndexTheItemIsReservedFor == visitor.whoAmI)
+                    && restored.Any(item => item.type == first && item.stack == quest.Stack1)
+                    && restored.Any(item => item.type == second && item.stack == quest.Stack2)
+                    && recovered.Contains(Lang.GetItemNameValue(first)) && recovered.Contains(Lang.GetItemNameValue(second)),
+                    "original credential recovers both exact reserved stacks with localized names");
+                CommissionRecovery.Handle(visitor, resident, token);
+                check(Main.item.Where(item => item.active).SequenceEqual(restored)
+                    && DownedBossSystem.SectReputation == restoredReputation && DownedBossSystem.ClaimedCommissions.Count == 1,
+                    "replaying recovery cannot duplicate drops or reputation");
+                restored.Single(item => item.type == first).active = false;
+                var partial = new TagCompound();
+                ModContent.GetInstance<CommissionRecovery>().SaveWorldData(partial);
+                check(partial.GetList<TagCompound>("drops").Count == 1, "collected stack is omitted on the next save");
+                var remaining = restored.Single(item => item.type == second);
+                int remainingSlot = Array.FindIndex(Main.item, item => ReferenceEquals(item, remaining));
+                Main.item[remainingSlot] = remaining.Clone();
+                var reused = new TagCompound();
+                ModContent.GetInstance<CommissionRecovery>().SaveWorldData(reused);
+                check(!reused.ContainsKey("drops"), "identical replacement in a reused slot is never recoverable");
                 return;
             }
 
@@ -467,6 +495,9 @@ public partial class SummonAuditSystem
             {
                 check(rewards.All(reward => reward.active && reward.playerIndexTheItemIsReservedFor == winner),
                     "world archive captures the claim with both reward stacks still on the ground");
+                var snapshot = new TagCompound();
+                ModContent.GetInstance<CommissionRecovery>().SaveWorldData(snapshot);
+                check(snapshot.GetList<TagCompound>("drops").Count == 2, "save captures both distinct native allocation slots");
                 SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TownClaims"), resident.Name);
             }
         }
@@ -508,7 +539,7 @@ public partial class SummonAuditSystem
                 string shop = null;
                 resident.OnChatButtonClicked(false, ref shop);
                 requests[peer] = outgoing.Sent.Single()[offset..];
-                check(requests[peer].Length == 7 && requests[peer][0] == 1
+                check(requests[peer].Length == 39 && requests[peer][0] == 18
                     && BitConverter.ToInt16(requests[peer], 1) == resident.NPC.whoAmI,
                     "both visitors address the cold-reloaded NPC through the actual commission button");
             }
@@ -517,6 +548,10 @@ public partial class SummonAuditSystem
             Main.myPlayer = Main.maxPlayers;
             int winner = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese) ? 1 : 0;
             int otherPeer = 1 - winner;
+            check(!requests[0][7..].SequenceEqual(requests[1][7..]), "different characters send distinct recovery credentials");
+            // Only the isolated archive fixture uses a reproducible credential across processes.
+            if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_TOWN_CLAIM") == "1")
+                Array.Fill(requests[winner], (byte)73, 7, 32);
             using (var first = new BinaryReader(new MemoryStream(requests[winner]))) resident.Mod.HandlePacket(first, winner);
             check(replies[winner].Sent.Count(IsReply) == 1 && !replies[otherPeer].Sent.Any(IsReply),
                 "winning commission response is addressed only to its requester");

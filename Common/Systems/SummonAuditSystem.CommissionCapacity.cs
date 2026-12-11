@@ -270,6 +270,8 @@ public partial class SummonAuditSystem
             check(new FileInfo(path).Length > 0 && new FileInfo(Path.ChangeExtension(path, ".tplr")).Length > 0,
                 $"native commission character writes the paired files: {quest}/{stage}");
             Player player = Player.LoadPlayer(path, false).Player;
+            check(player.GetModPlayer<CommissionRewardPlayer>().WorldToken().SequenceEqual(
+                source.GetModPlayer<CommissionRewardPlayer>().WorldToken()), "character reload preserves its world recovery credential");
             player.whoAmI = actor.whoAmI;
             player.active = true;
             Main.player[player.whoAmI] = player;

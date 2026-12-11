@@ -9,6 +9,11 @@ namespace XianXia.Common.Players;
 
 public sealed class CommissionRewardPlayer : ModPlayer
 {
+    private byte[] secret = System.Security.Cryptography.RandomNumberGenerator.GetBytes(32);
+
+    internal byte[] WorldToken() => System.Security.Cryptography.HMACSHA256.HashData(
+        secret, Main.ActiveWorldFileData.UniqueId.ToByteArray());
+
     private const string SaveKey = "pendingCommissionRewards";
     private readonly List<Item> pending = new();
 
@@ -18,12 +23,14 @@ public sealed class CommissionRewardPlayer : ModPlayer
 
     public override void SaveData(TagCompound tag)
     {
+        tag["commissionSecret"] = secret;
         if (pending.Count > 0)
             tag[SaveKey] = pending.Select(item => ItemIO.Save(item)).ToList();
     }
 
     public override void LoadData(TagCompound tag)
     {
+        if (tag.GetByteArray("commissionSecret") is { Length: 32 } savedSecret) secret = savedSecret;
         pending.Clear();
         foreach (TagCompound saved in tag.GetList<TagCompound>(SaveKey))
         {
