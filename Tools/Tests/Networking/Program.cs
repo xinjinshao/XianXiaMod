@@ -276,6 +276,18 @@ sessions.PostUpdatePlayers();
 Game.player[0].active = false;
 sessions.PostUpdatePlayers();
 Check(!Game.player[0].State.NetworkInitialized, "Disconnect releases the one-time import guard for the next character in that slot.");
+var releasePacket = ModPacket.Sent.Last();
+Check(releasePacket.Recipient == -1 && releasePacket.Excluded == 0 && releasePacket.Data[0] == 4,
+    "Disconnect broadcasts a snapshot barrier only to remaining peers");
+using (var releaseReader = new BinaryReader(new MemoryStream(releasePacket.Data)))
+{
+    releaseReader.ReadByte();
+    Check(releaseReader.ReadByte() == 0 && CultivationSnapshot.Read(releaseReader) == default
+        && releaseReader.ReadInt64() > 0, "Released slot has an empty snapshot and a fresh order");
+}
+int releaseCount = ModPacket.Sent.Count;
+sessions.PostUpdatePlayers();
+Check(ModPacket.Sent.Count == releaseCount, "Inactive slots do not rebroadcast snapshot barriers");
 Game.player[0].active = true;
 FullState(0, 3, 0, initial);
 Check(Game.player[0].State.NetworkInitialized && Game.player[0].State.cultivationStage == CultivationStage.QiAwakening,
@@ -1991,6 +2003,14 @@ Check(Game.player[0].State.spiritualEnergy==0,"Replacing the player object does 
 new CultivationNetworkingSystem().ClearWorld();
 FullState(256,4,0,initial);
 Check(Game.player[0].State.spiritualEnergy==40,"Canonical server snapshot still applies on ready owner");
+Game.player[0] = null;
+FullState(256, 4, 0, default, 6);
+Game.player[0] = new Terraria.Player { active=true, whoAmI=0 };
+FullState(256, 4, 0, initial, 5);
+Check(Game.player[0].State.spiritualEnergy == 0, "Release received while slot is absent still rejects unseen earlier frames");
+FullState(256, 4, 0, initial, 7);
+FullState(256, 4, 0, default, 6);
+Check(Game.player[0].State.spiritualEnergy == 40, "A late duplicate release leaves the fresh occupant intact");
 foreach(int shape in Enumerable.Range(0,4)) {
  Game.player=shape==0?null:shape==1?Array.Empty<Terraria.Player>():new Terraria.Player[]{shape==2?null:new(){ModPlayersReady=false}};
  FullState(256,4,0,initial);DeliverInventory(InventoryPacket(0,0,1));

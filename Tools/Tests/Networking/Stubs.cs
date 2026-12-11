@@ -415,10 +415,7 @@ namespace XianXia.Common.Players
         }
         public void SyncPlayer(int toWho, int fromWho, bool newPlayer)
         {
-            var packet = new Terraria.ModLoader.ModPacket();
-            packet.Write((byte)4); packet.Write((byte)0); CaptureSnapshot().Write(packet);
-            packet.Write(global::XianXia.Common.Systems.CultivationNetworkingSystem.NextSnapshot());
-            packet.Send(toWho, fromWho);
+            global::XianXia.Common.Systems.CultivationNetworkingSystem.SendSnapshot(0, CaptureSnapshot(), toWho, fromWho);
         }
     }
 }

@@ -149,7 +149,12 @@ public class XianXia : Mod
         {
             byte index = reader.ReadByte();
             CultivationSnapshot state = CultivationSnapshot.Read(reader);
-            if (!state.IsValid() || !TryGetPacketPlayer(index, out Player recipient)) return;
+            if (!state.IsValid()) return;
+            // Vanilla may already have removed the old Player. Remember the slot's
+            // delivery order independently of the availability of its ModPlayer.
+            if (message == 4 && Main.netMode == NetmodeID.MultiplayerClient
+                && !CultivationNetworkingSystem.AcceptSnapshot(index, reader.ReadInt64())) return;
+            if (!TryGetPacketPlayer(index, out Player recipient)) return;
             XianXiaPlayer target = recipient.GetModPlayer<XianXiaPlayer>();
             if (message == 3 && Main.netMode == NetmodeID.Server && index == whoAmI)
             {
@@ -157,7 +162,6 @@ public class XianXia : Mod
             }
             else if (message == 4 && Main.netMode == NetmodeID.MultiplayerClient)
             {
-                if (!CultivationNetworkingSystem.AcceptSnapshot(index, reader.ReadInt64())) return;
                 target.NotifySnapshot(state);
                 target.ApplySnapshot(state);
             }

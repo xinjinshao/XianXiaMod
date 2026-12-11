@@ -91,6 +91,7 @@ public partial class SummonAuditSystem
         Player previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer;
         var connection = Netplay.Connection;
         var clients = (RemoteClient[])Netplay.Clients.Clone(); var broadcast = NetMessage.buffer.Take(3).Select(b => b.broadcast).ToArray();
+        long snapshotHistory = CultivationNetworkingSystem.ClientSnapshots[0];
         long[] history = (long[])TribulationEpochSystem.ClientLastSeen.Clone(); var shots = new List<Projectile>();
         var mod = ModContent.GetInstance<global::XianXia.XianXia>();
         byte[] LastEpoch(AuditOutputSocket output) => output.Sent.Last(packet =>
@@ -229,9 +230,14 @@ public partial class SummonAuditSystem
             Deliver(forged.ToArray(),0); check(state.TribulationSession == secondSession,"native server ignores client-forged trial epoch");
             var networking = new CultivationNetworkingSystem();
             networking.PostUpdatePlayers();
+            state.SyncPlayer(1, -1, false);
+            byte[] delayedSnapshot = outputs[1].Sent.Last();
             counts = outputs.Select(output => output.Sent.Count).ToArray();
             authority.active = false;
             networking.PostUpdatePlayers();
+            byte[] released = outputs[1].Sent.Last();
+            check(outputs[1].Sent.Count == counts[1] + 2 && outputs[2].Sent.Last().SequenceEqual(released),
+                "native disconnect broadcasts one snapshot barrier in addition to trial retirement");
             byte[] disconnect = LastEpoch(outputs[1]);
             long disconnectEpoch = BitConverter.ToInt64(disconnect, disconnect.Length - sizeof(long));
             check(disconnectEpoch < -secondSession && LastEpoch(outputs[2]).SequenceEqual(disconnect)
@@ -242,6 +248,8 @@ public partial class SummonAuditSystem
             check(outputs.Select(output => output.Sent.Count).SequenceEqual(counts), "native inactive source does not repeatedly send retirement");
             authority.active = true;
             check(state.TryInitializeNetwork(active), "native same-slot reconnect accepts its trial snapshot");
+            state.SyncPlayer(1, -1, false);
+            byte[] freshSnapshot = outputs[1].Sent.Last();
             long reconnectSession = state.TribulationSession;
             counts = outputs.Select(output => output.Sent.Count).ToArray();
             authority.GetModPlayer<TribulationEpochSyncPlayer>().SyncPlayer(1, -1, true);
@@ -264,6 +272,13 @@ public partial class SummonAuditSystem
             Main.player[0] = stale;
             var staleState = stale.GetModPlayer<XianXiaPlayer>();
             staleState.ApplySnapshot(active);
+            CultivationNetworkingSystem.ClientSnapshots[0] = 0;
+            Decode(released);
+            Decode(delayedSnapshot);
+            check(staleState.CaptureSnapshot() == default, "native slot release rejects an unseen delayed cultivation packet");
+            Decode(freshSnapshot);
+            Decode(released);
+            check(staleState.CaptureSnapshot() == active, "native delayed release cannot erase a reconnected player");
             ReadShot(receiver, nextWire);
             Decode(retry);
             check(receiver.ModProjectile.CanDamage() == true, "native stale observer first sees the prior trial as active");
@@ -292,6 +307,7 @@ public partial class SummonAuditSystem
             check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active,
                 "native joining client retires directed trial metadata and rejects a delayed copy");
         } finally {
+            CultivationNetworkingSystem.ClientSnapshots[0] = snapshotHistory;
             foreach (Projectile shot in shots) { shot.damage = 0; shot.active = false; }
             Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; clients.CopyTo(Netplay.Clients,0);
             Netplay.Connection = connection;

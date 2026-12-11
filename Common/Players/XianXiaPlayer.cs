@@ -955,14 +955,17 @@ public class XianXiaPlayer : ModPlayer
         if (Main.netMode == NetmodeID.SinglePlayer) return;
         if (Main.netMode == NetmodeID.Server && !NetworkInitialized) return;
         if (Main.netMode == NetmodeID.MultiplayerClient && !newPlayer) return;
-        ModPacket packet = Mod.GetPacket();
-        packet.Write((byte)(Main.netMode == NetmodeID.Server ? 4 : 3));
-        packet.Write((byte)Player.whoAmI);
         CultivationSnapshot state = CaptureSnapshot();
-        state.Write(packet);
         if (Main.netMode == NetmodeID.Server)
-            packet.Write(global::XianXia.Common.Systems.CultivationNetworkingSystem.NextSnapshot());
-        packet.Send(toWho, fromWho);
+            global::XianXia.Common.Systems.CultivationNetworkingSystem.SendSnapshot(Player.whoAmI, state, toWho, fromWho);
+        else
+        {
+            ModPacket packet = Mod.GetPacket();
+            packet.Write((byte)3);
+            packet.Write((byte)Player.whoAmI);
+            state.Write(packet);
+            packet.Send(toWho, fromWho);
+        }
         if (toWho == -1) lastSentSnapshot = state;
     }
 }
