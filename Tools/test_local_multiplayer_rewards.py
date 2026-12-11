@@ -1,10 +1,28 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_queue, verify_rewards
+from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards
 
 
 class RewardTests(unittest.TestCase):
+    def test_master_monument_is_shared(self):
+        def reports(role, amounts):
+            return "\n".join(f"Loopback monument {role} Boss {attempt} held={held}"
+                             for attempt, held in zip(("both", "solo0", "solo1"), amounts))
+
+        def check(left, right, master=True):
+            verify_monuments({"Reader0": reports("Reader0", left), "Reader1": reports("Reader1", right)},
+                             ["Boss"], master)
+
+        check([1, 1, 2], [0, 1, 1])
+        check([0, 0, 0], [1, 2, 3])
+        check([0, 0, 0], [0, 0, 0], False)
+        for left, right, master in (([1, 1, 2], [1, 1, 1], True), ([0, 1, 1], [0, 1, 2], True),
+                                    ([1, 0, 1], [0, 2, 2], True), ([1, 2], [0, 0, 1], True),
+                                    ([0, 0, 1], [0, 0, 0], False)):
+            with self.assertRaises(RuntimeError):
+                check(left, right, master)
+
     def test_repeat_kills_and_spectator_exclusion(self):
         bosses = [f"Boss{i}" for i in range(12)]
         for role in ("server", "Reader0", "Reader1"):

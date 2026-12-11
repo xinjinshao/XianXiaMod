@@ -106,6 +106,13 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Bosses;
             bossIndex = bossAttempt = 0;
+            masterAudit = File.Exists(Path.Combine(root, "master.enabled"));
+            if (Main.netMode == NetmodeID.Server)
+            {
+                // The empty server may sleep until a client joins. Set difficulty before the world handshake.
+                if (masterAudit) Main.GameMode = GameModeID.Master;
+                Report($"Loopback difficulty server master={Main.masterMode}");
+            }
             handoff = File.Exists(Path.Combine(root, "handoff.enabled"));
             reconnect = File.Exists(Path.Combine(root, "reconnect.enabled"));
             returning = reconnect && File.Exists(Path.Combine(root, "watch.enabled"));

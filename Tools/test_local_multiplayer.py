@@ -66,6 +66,22 @@ def verify_boss_history(log, role, encounters):
         raise RuntimeError(f"{role}: inconsistent boss history ({len(rows)} reports)")
 
 
+def verify_monuments(logs, encounters, master):
+    totals = [0] * (3 * len(encounters))
+    expected = [(boss, attempt) for boss in encounters for attempt in ("both", "solo0", "solo1")]
+    for role in ("Reader0", "Reader1"):
+        rows = re.findall(re.escape(f"Loopback monument {role} ") + r"(\w+) (\w+) held=(\d+)", logs[role])
+        if [(boss, attempt) for boss, attempt, _ in rows] != expected:
+            raise RuntimeError(f"{role}: missing or repeated monument report")
+        for index, (_, _, held) in enumerate(rows):
+            if index % 3 and int(held) < int(rows[index - 1][2]):
+                raise RuntimeError(f"{role}: lost a previously collected monument")
+            totals[index] += int(held)
+    for index, total in enumerate(totals):
+        if total != (index % 3 + 1 if master else 0):
+            raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
+
+
 def verify_queue(log):
     from collections import Counter
 
@@ -132,7 +148,8 @@ def run(engine, dotnet, package, readers, world):
     catalog = "--catalog" in sys.argv
     reconnect = "--reconnect" in sys.argv
     handoff = reconnect or "--handoff" in sys.argv
-    bosses = handoff or "--bosses" in sys.argv
+    master = "--master" in sys.argv
+    bosses = master or handoff or "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -146,6 +163,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if bosses:
             (save / "bosses.enabled").touch()
+            if master:
+                (save / "master.enabled").touch()
             if handoff:
                 (save / "handoff.enabled").touch()
                 if reconnect:
@@ -167,6 +186,8 @@ def run(engine, dotnet, package, readers, world):
             if any(proc.poll() is not None for proc in processes):
                 raise RuntimeError("process exited before " + text)
             log = (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
+            if "An error occurred while loading XianXia" in log:
+                raise RuntimeError(f"XianXia failed to load, see {root / (role + '.log')}")
             if "/ERROR]" in log or "/FATAL]" in log or "Loopback failure:" in log:
                 raise RuntimeError("runtime error in " + role)
             if text in log:
@@ -215,6 +236,8 @@ def run(engine, dotnet, package, readers, world):
         copy = fixture(world, root / "server" / "Worlds", ".twld")
         launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy])
         wait_for("server", "Server started")
+        if bosses:
+            wait_for("server", f"Loopback difficulty server master={master}")
         for name in ("Reader0", "Reader1"):
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
@@ -265,7 +288,9 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 verify_boss_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"),
                                     name, encounters)
-            print("Verified 36 boss deaths, spectator exclusion and first-kill reputation", flush=True)
+            verify_monuments({role: (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
+                              for role in roles[1:]}, encounters, master)
+            print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:
             peers = ("Reader0", "Reader1")
@@ -367,4 +392,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master")))

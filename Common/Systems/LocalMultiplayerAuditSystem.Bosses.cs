@@ -10,6 +10,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool handoff, released, credited, reconnect, returning;
     private int bossIndex, bossAttempt;
+    private bool masterAudit;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
     {
@@ -29,7 +30,8 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckBosses(bool server)
     {
-        if (handoff && !server)
+        // These unattended characters test loot eligibility, not survival across 36 consecutive fights.
+        if (!server)
         {
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
@@ -63,7 +65,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++stable == 30)
             {
                 bool retry = reconnect && bossAttempt == 1;
-                if (!Main.expertMode || DownedBossSystem.DownedBosses.Count != (retry ? 1 : 0)
+                if (!Main.expertMode || Main.masterMode != masterAudit || DownedBossSystem.DownedBosses.Count != (retry ? 1 : 0)
                     || DownedBossSystem.SectReputation != (retry ? 5 : 0)
                     || (!server && Main.LocalPlayer.inventory.Any(i => i.ModItem is CultivationBossBag)))
                 {
@@ -79,6 +81,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         string attempt = handoff ? (bossAttempt == 0 ? "swap" : "rejoin") : Attempts[bossAttempt];
         if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
         int type = Mod.Find<ModNPC>(encounter.Name).Type;
+        int monument = Mod.Find<ModItem>(encounter.Name + "Monument").Type;
+        int GroundMonuments() => Main.item.Where(i => i.active && i.type == monument).Sum(i => i.stack);
         if (++wormTicks == 1 && server)
         {
             Player target = Main.player[1];
@@ -126,7 +130,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                 : boss.playerInteraction[bossAttempt - 1]))
             {
                 var hit = new NPC.HitInfo { Damage = boss.life + 100, HitDirection = 1 };
+                int before = GroundMonuments();
                 boss.StrikeNPC(hit, noPlayerInteraction: true);
+                int spawned = GroundMonuments() - before;
+                if (spawned != (masterAudit ? 1 : 0))
+                {
+                    FailWipe($"monument {encounter.Name} {attempt} spawned={spawned}");
+                    return;
+                }
                 NetMessage.SendStrikeNPC(boss, hit);
                 matched = true;
             }
@@ -136,6 +147,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             && DownedBossSystem.DownedBosses.SetEquals(completed.Select(e => e.Flag))
             && DownedBossSystem.SectReputation == completed.Sum(e => e.Reputation);
         int expectedTotal = 0;
+        int heldMonuments = 0;
         if (!server)
         {
             var drops = Main.item.Where(i => i.active && i.ModItem is CultivationBossBag).ToArray();
@@ -148,12 +160,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (drops.Length == 1) Main.LocalPlayer.Center = drops[0].Center;
+            else if (masterAudit && Main.item.FirstOrDefault(i => i.active && i.type == monument) is Item relic)
+                Main.LocalPlayer.Center = relic.Center;
+            heldMonuments = Main.LocalPlayer.inventory.Where(i => !i.IsAir && i.type == monument).Sum(i => i.stack);
             valid &= drops.Length == 0 && completed.All(e =>
                 bags.Where(i => i.ModItem.Name == e.Name + "Bag").Sum(i => i.stack) == (e == encounter ? current : 2));
         }
+        valid &= Main.masterMode == masterAudit && GroundMonuments() == 0;
         matching = valid ? matching + 1 : 0;
         if (matching == 30)
         {
+            if (!server && !handoff)
+                Report($"Loopback monument {role} {encounter.Name} {attempt} held={heldMonuments}");
             Report($"Loopback defeated {role} {encounter.Name} {attempt} count={bossIndex + 1} bags={expectedTotal} reputation={DownedBossSystem.SectReputation}");
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
