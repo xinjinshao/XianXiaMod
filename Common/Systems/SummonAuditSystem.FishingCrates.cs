@@ -1229,11 +1229,17 @@ public partial class SummonAuditSystem
         int bossType = summon.BossType;
         int inspectorType = ModContent.NPCType<Content.NPCs.Bosses.BrokenHeavenInspector>();
         var existing = Main.npc.Where(npc => npc.active).ToHashSet();
-        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        var savedItems = (Item[])Main.item.Clone();
+        var savedReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+        var existingItems = new HashSet<Item>();
         var killCounts = (int[])NPC.killCount.Clone();
         var previousCombatText = Main.combatText;
         try
         {
+            // Keep drops from the pond and loaded world outside the boss progression scenario.
+            for (int itemSlot = 0; itemSlot < Main.item.Length; itemSlot++)
+                Main.item[itemSlot] = new Item { whoAmI = itemSlot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             DownedBossSystem.DownedBosses.Remove(prerequisite);
             DownedBossSystem.DownedBosses.Remove(bossId);
             Main.player[actor.whoAmI] = actor;
@@ -1356,8 +1362,8 @@ public partial class SummonAuditSystem
             foreach (NPC npc in Main.ActiveNPCs)
                 if (!existing.Contains(npc) && (npc.type == bossType || npc.type == inspectorType)) npc.active = false;
             Main.combatText = previousCombatText;
-            foreach (Item item in Main.item)
-                if (item.active && !existingItems.Contains(item)) item.active = false;
+            savedItems.CopyTo(Main.item, 0);
+            savedReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             killCounts.CopyTo(NPC.killCount, 0);
             worldProgress.LoadWorldData(savedProgress);
             Main.player[actor.whoAmI] = angler;
@@ -1366,6 +1372,8 @@ public partial class SummonAuditSystem
             Main.dayTime = previousDay;
             NPC.downedMoonlord = previousMoonLord;
         }
+        check(Main.item.SequenceEqual(savedItems) && Main.timeItemSlotCannotBeReusedFor.SequenceEqual(savedReuse),
+            "native fishing-funded boss progression restores the pond and loaded world item slots and reuse timers");
     }
 
     private static void AuditFishedInspectorBreakthrough(Action<bool, string> check, Player actor, NPC inspector,
