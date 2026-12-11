@@ -3,7 +3,7 @@ Mods: {
 		Items: {
 			SectLedger: {
 				DisplayName: Sect Ledger
-				Tooltip: Craft at a Work Bench with 10 Wood and 1 Fallen Star. Use to read your realm, energy, pressure, trial status and next cultivation objective. Right-click for fishing tips and the nearest supply chest across all eight cultivation biomes within 48 tiles. Offsets are in tiles.
+				Tooltip: Craft at a Work Bench with 10 Wood and 1 Fallen Star. Use to read your realm, energy, pressure, trial status and next cultivation objective. Right-click for fishing tips and directions to a nearby biome supply chest within 48 tiles. Offsets are in tiles. The guide can also point to an empty chest.
 				Guidance: {
 					SupplyLeft: "Left {0}"
 					SupplyRight: "Right {0}"
@@ -13,13 +13,13 @@ Mods: {
 					SupplyHere: "within reach"
 					ScrollShop: "{0} ({1}) sells {2}."
 					ScrollCommission: "{0} ({1}) has an unclaimed first commission reward in this world. Claim it for {2}."
-					SupplyHall: "Sect ruins chest ({0}). Look for spirit stones and refining materials in the hall."
+					SupplyHall: "Sect ruins chest ({0}). An untouched chest holds 6–10 Low-Grade Spirit Stones, 2–4 Artifact Blank Shards, 1–2 Recall Potions and 10 Torches."
 					SupplyShrine: "Thunder cloud shrine chest ({0}). A Featherfall Potion slows your descent from the clouds."
 					SupplyCourt: "Fallen Heaven court chest ({0}). A Hunter Potion highlights nearby enemies."
 					SupplyBridge: "Lower star abyss bridge chest ({0}). Use Rope to climb between levels and Glowsticks to light the depths."
 					SupplyTerrace: "Moonbone terrace chest ({0}). Use Glowsticks to light the steps and a Recall Potion to return to spawn."
-					SupplyGarden: "Greenwood garden chest ({0}). Brew Regeneration Potions with Bottled Water, Daybloom and Mushrooms at the placed bottle."
-					SupplyWorkshop: "Furnace workshop chest ({0}). Smelt Iron Ore at the Furnace, then make Chain at the Anvil."
+					SupplyGarden: "Greenwood garden chest ({0}). The initial supplies make 2 Regeneration Potions at the bottle in the shelter."
+					SupplyWorkshop: "Furnace workshop chest ({0}). Smelt the initial 9 Iron Ore into 3 Iron Bars at the Furnace. At the Anvil, 1 Iron Bar makes 15 Chain."
 					SupplyChamber: "Shallow spirit chamber chest ({0}). Torches and Rope help you explore. Mining Potions speed up digging."
 					Recipe: "{0} recipe: {1}; station: {2}."
 					ArtificialArena: "To build this biome from scratch, group at least {1} {0} blocks together and stand near the center. Craft {2} batches of {3}."

@@ -15,6 +15,15 @@ public partial class SummonAuditSystem
         const string prefix = "Mods.XianXia.Items.SectLedger.Guidance.Supply";
         string Text(string key, params object[] args) => Terraria.Localization.Language.GetTextValue(prefix + key, args);
         string here = Text(kind, Text("Here"));
+        string[] quantities = kind switch
+        {
+            "Hall" => ["6–10", "2–4", "1–2", "10"],
+            "Garden" => ["2"],
+            "Workshop" => ["9", "3", "1", "15"],
+            _ => []
+        };
+        check(quantities.All(quantity => here.Contains(quantity)) && !here.Contains("{0}"),
+            $"native {kind} supply text resolves the location and any documented yields");
         check(!here.Contains(prefix) && NearbySupplyGuide.Find(new Point(x, y)) == here,
             $"native {kind} chest guide identifies the nearby landmark");
         check(NearbySupplyGuide.Find(new Point(x + 3, y - 4)) == Text(kind, Text("Offset", Text("Left", 3), Text("Down", 4))),
