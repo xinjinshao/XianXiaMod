@@ -245,15 +245,20 @@ def verify_paid_skills(logs):
 
 def verify_star_rope(logs):
     drops = re.findall(r"Loopback Star rope server drop=(\d+)", logs["server"])
-    if len(drops) != 1 or not 4 <= int(drops[0]) <= 8:
+    if len(drops) != 1 or not 1 <= int(drops[0]) <= 8:
         raise RuntimeError(f"Invalid Star Abyss rope drop: {drops}")
-    climb = int(drops[0]) * 16 - 42
+    climb = max(0, int(drops[0]) * 16 - 42)
     for name in ("Reader0", "Reader1"):
         rows = re.findall(rf"Loopback Star rope {name} climbed rise=(\d+) ticks=(\d+)", logs[name])
+        jumps = re.findall(rf"Loopback Star rope {name} jumped from short drop", logs[name])
         landings = re.findall(rf"Loopback Star rope {name} landed ticks=(\d+)", logs[name])
-        if (len(rows) != 1 or not climb <= int(rows[0][0]) <= climb + 8 or not 5 <= int(rows[0][1]) <= 240
-                or len(landings) != 1 or not 1 <= int(landings[0]) <= 240):
-            raise RuntimeError(f"Invalid Star Abyss climb on {name}: {rows}")
+        if climb:
+            if len(rows) != 1 or not climb <= int(rows[0][0]) <= climb + 8 or not 5 <= int(rows[0][1]) <= 240 or jumps:
+                raise RuntimeError(f"Invalid Star Abyss climb on {name}: {rows}")
+        elif len(jumps) != 1 or rows:
+            raise RuntimeError(f"Invalid Star Abyss short drop jump on {name}")
+        if len(landings) != 1 or not 1 <= int(landings[0]) <= 240:
+            raise RuntimeError(f"Invalid Star Abyss landing on {name}: {landings}")
 
 
 def verify_moonbone_walk(logs):
@@ -852,7 +857,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback Star rope {name} landed")
             verify_star_rope({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                               for name in ("server", "Reader0", "Reader1")})
-            print("Verified native Star Abyss rope climb on both clients", flush=True)
+            print("Verified native Star Abyss passage access on both clients", flush=True)
             return
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):

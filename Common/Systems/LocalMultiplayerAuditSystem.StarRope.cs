@@ -30,7 +30,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (role == null || !starRopeClimbing || Main.worldName != "SummonProbe") return;
         player.controlUp = starRopeExitDirection == 0;
         if (starRopeExitDirection == 0) return;
-        player.controlJump = player.pulley || player.velocity.Y < 0;
+        player.controlJump = player.pulley || wormTicks <= 1 || player.velocity.Y < 0;
         player.controlLeft = starRopeExitDirection < 0;
         player.controlRight = starRopeExitDirection > 0;
     }
@@ -48,14 +48,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                 int floor = path.Bottom - 1;
                 int drop = WorldGenerationAccess.GetDryExitDrop(exit, floor, left ? -1 : 1,
                     StarAbyssBridgeSystem.MaximumExitDrop, allowRope: true);
-                if (drop < 4 || !StarAbyssBridgeSystem.HasExitRope(exit, floor, drop)) continue;
+                if (drop <= 0 || !StarAbyssBridgeSystem.HasExitRope(exit, floor, drop)) continue;
                 File.WriteAllText(marker + ".tmp", $"{exit},{floor},{drop},{(left ? 1 : -1)}");
                 File.Move(marker + ".tmp", marker, true);
                 Report($"Loopback Star rope server drop={drop}");
                 role = null;
                 return;
             }
-            FailWipe("no native Star Abyss rope with at least four tiles of rise");
+            FailWipe("no intact native Star Abyss rope");
             return;
         }
 
@@ -73,7 +73,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         int baseY = (floorY + height) * 16;
         if (!starRopeClimbing)
         {
-            player.Center = new Vector2(x * 16 + 8, baseY - player.height / 2f);
+            // At short drops the player's head is already level with the connector floor.
+            // Keep the hitbox off the inward lip while the player reaches for the rope.
+            float ropeCenter = x * 16 + 8 - (height <= 2 ? inward * 3 : 0);
+            player.Center = new Vector2(ropeCenter, baseY - player.height / 2f);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
             if (Main.tile[x, floorY + height - 2].TileType != TileID.Rope
@@ -85,10 +88,16 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             starRopeClimbing = true;
             wormTicks = 0;
+            if (height <= 2)
+            {
+                starRopeExitDirection = inward;
+                Report($"Loopback Star rope {role} jumped from short drop");
+            }
         }
         player.fallStart = (int)(player.position.Y / 16);
         int rise = (int)(baseY - player.Bottom.Y);
-        if (starRopeExitDirection == 0 && player.pulley && rise >= height * 16 - player.height)
+        int requiredRise = Math.Max(0, height * 16 - player.height);
+        if (starRopeExitDirection == 0 && player.pulley && rise >= requiredRise)
         {
             Report($"Loopback Star rope {role} climbed rise={rise} ticks={wormTicks}");
             starRopeExitDirection = inward;

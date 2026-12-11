@@ -35,6 +35,14 @@ class RewardTests(unittest.TestCase):
                 "Reader0": "Loopback Star rope Reader0 climbed rise=55 ticks=21\nLoopback Star rope Reader0 landed ticks=40",
                 "Reader1": "Loopback Star rope Reader1 climbed rise=56 ticks=22\nLoopback Star rope Reader1 landed ticks=41"}
         verify_star_rope(logs)
+        short = {"server": "Loopback Star rope server drop=2",
+                 "Reader0": "Loopback Star rope Reader0 jumped from short drop\nLoopback Star rope Reader0 landed ticks=35",
+                 "Reader1": "Loopback Star rope Reader1 jumped from short drop\nLoopback Star rope Reader1 landed ticks=36"}
+        verify_star_rope(short)
+        with self.assertRaises(RuntimeError):
+            verify_star_rope({**short, "Reader1": short["Reader1"].splitlines()[1]})
+        with self.assertRaises(RuntimeError):
+            verify_star_rope({**short, "server": "Loopback Star rope server drop=0"})
         for invalid in ("", logs["Reader1"].replace("rise=56", "rise=53"),
                         logs["Reader1"].replace("ticks=22", "ticks=1"),
                         logs["Reader1"].splitlines()[0]):
