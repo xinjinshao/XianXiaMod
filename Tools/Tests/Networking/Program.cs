@@ -233,6 +233,16 @@ foreach (int target in new[] { -1, 0, 2, 129, 255 })
     Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
         "Missing, mismatched or premature commission target cannot claim or consume the sequence.");
 }
+foreach (int target in new[] { -1, 0, 2, 129, 255 })
+{
+    Packet(0, writer => {
+        writer.Write(CommissionRequests.BoundPreview); writer.Write((short)0); writer.Write(3u);
+        writer.Write(Enumerable.Repeat((byte)1, 32).ToArray());
+        if (target >= 0) writer.Write((byte)target);
+    });
+    Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
+        "Truncated, foreign or stage-tagged previews cannot execute a claim or issue a receipt.");
+}
 Check(CommissionRequests.TryAcceptOnServer(Game.player[0], 3), "Malformed recovery requests leave their sequence available.");
 var wraparound = new Terraria.Player();
 Check(CommissionRequests.TryAcceptOnServer(wraparound, uint.MaxValue)
@@ -1997,13 +2007,17 @@ void DeliverRecoveryHint(uint id) => Packet(256, writer =>
     writer.Write("outstanding rewards");
 });
 Game.npcChatText = "resident dialogue";
-uint previewId = CommissionRequests.Begin(commissionReader, 0);
+uint previewId = CommissionRequests.Begin(commissionReader, 0, preview: true);
+Check(ReadCommissionReply(0, previewId) == "previous", "A claim receipt cannot consume the pending preview ID.");
+Game.npcChatText = "resident dialogue";
 DeliverRecoveryHint(previewId);
 DeliverRecoveryHint(previewId);
 Check(Game.npcChatText == "outstanding rewards\n\nresident dialogue", "Recovery preview preserves dialogue and is displayed once.");
-uint delayedPreview = CommissionRequests.Begin(commissionReader, 0);
+uint delayedPreview = CommissionRequests.Begin(commissionReader, 0, preview: true);
 uint activeClaim = CommissionRequests.Begin(commissionReader, 0);
 Game.npcChatText = "waiting";
+DeliverRecoveryHint(activeClaim);
+Check(Game.npcChatText == "waiting", "A preview cannot use the ID of a pending claim.");
 DeliverRecoveryHint(delayedPreview);
 Check(Game.npcChatText == "waiting" && ReadCommissionReply(0, activeClaim) == "commission response",
     "A delayed preview cannot replace the conversation or consume a newer claim.");

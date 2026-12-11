@@ -24,10 +24,11 @@ public sealed class CommissionConversationSystem : ModSystem
         // A later claim supersedes this read-only query through the same conversation sequence.
         short slot = (short)player.talkNPC;
         ModPacket packet = town.Mod.GetPacket();
-        packet.Write((byte)19);
+        packet.Write(CommissionRequests.BoundPreview);
         packet.Write(slot);
-        packet.Write(CommissionRequests.Begin(player, slot));
+        packet.Write(CommissionRequests.Begin(player, slot, preview: true));
         packet.Write(player.GetModPlayer<CommissionRewardPlayer>().WorldToken());
+        packet.Write(town.CommissionContact);
         packet.Send();
     }
 }

@@ -9,12 +9,14 @@ internal static class CommissionRequests
     // Same payload as the legacy claim, but never advance to the next commission on arrival.
     internal const byte InitialClaim = 21;
     internal const byte BoundClaim = 22;
+    internal const byte BoundPreview = 23;
     internal const byte FollowupFlag = 0x80;
 
     private sealed class Pending
     {
         public uint Id;
         public short Npc;
+        public bool Preview;
         public NPC Resident;
         public CultivationTownNPC Service;
     }
@@ -28,7 +30,7 @@ internal static class CommissionRequests
         public uint Id;
     }
 
-    internal static uint Begin(Player player, short npc)
+    internal static uint Begin(Player player, short npc, bool preview = false)
     {
         lock (Requests)
         {
@@ -37,17 +39,18 @@ internal static class CommissionRequests
             var pending = Requests.GetValue(player, static _ => new Pending());
             pending.Id = sequence;
             pending.Npc = npc;
+            pending.Preview = preview;
             pending.Resident = GetResident(npc);
             pending.Service = pending.Resident?.ModNPC as CultivationTownNPC;
             return sequence;
         }
     }
 
-    internal static bool TryConsume(Player player, short npc, uint id)
+    internal static bool TryConsume(Player player, short npc, uint id, bool preview = false)
     {
         lock (Requests)
         {
-            if (!Requests.TryGetValue(player, out var pending) || pending.Id != id || pending.Npc != npc)
+            if (!Requests.TryGetValue(player, out var pending) || pending.Id != id || pending.Npc != npc || pending.Preview != preview)
                 return false;
 
             Requests.Remove(player);

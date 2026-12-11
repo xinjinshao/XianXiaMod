@@ -792,7 +792,9 @@ public partial class SummonAuditSystem
             claimant.SetTalkNPC(-1, false);
             claimant.SetTalkNPC(resident.NPC.whoAmI, false);
             claimant.SetTalkNPC(resident.NPC.whoAmI, false);
-            byte[] query = outbound.Sent.Single(p => p.Length > offset && p[2] == kind && p[offset] == 19)[offset..];
+            byte[] query = outbound.Sent.Single(p => p.Length > offset && p[2] == kind && p[offset] == CommissionRequests.BoundPreview)[offset..];
+            check(query.Length == 40 && query[39] == resident.CommissionContact,
+                "native recovery preview identifies the intended resident without a claim phase");
             outbound.Sent.Clear();
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
@@ -800,6 +802,17 @@ public partial class SummonAuditSystem
             NetMessage.buffer[peer].broadcast = true;
             int reputation = DownedBossSystem.SectReputation;
             int drops = Main.item.Count(item => item.active);
+            foreach (byte target in new[] { (byte)(resident.CommissionContact % 5 + 1),
+                (byte)(resident.CommissionContact | CommissionRequests.FollowupFlag) })
+            {
+                byte[] mismatched = (byte[])query.Clone();
+                mismatched[39] = target;
+                using var invalid = new BinaryReader(new MemoryStream(mismatched));
+                resident.Mod.HandlePacket(invalid, peer);
+                check(inbound.Sent.Count == 0 && DownedBossSystem.SectReputation == reputation
+                    && Main.item.Count(item => item.active) == drops,
+                    "native recovery preview rejects other contacts and claim flags before accepting the original ID");
+            }
             using (var preview = new BinaryReader(new MemoryStream(query))) resident.Mod.HandlePacket(preview, peer);
             check(inbound.Sent.Count == (pending.Length == 0 ? 0 : 1) && DownedBossSystem.SectReputation == reputation
                 && Main.item.Count(item => item.active) == drops, "opening chat previews only outstanding stacks without issuing rewards");
@@ -809,6 +822,10 @@ public partial class SummonAuditSystem
             if (pending.Length > 0)
             {
                 byte[] hint = inbound.Sent.Single()[offset..];
+                byte[] wrongKind = (byte[])hint.Clone();
+                wrongKind[0] = 2;
+                using (var receipt = new BinaryReader(new MemoryStream(wrongKind))) resident.Mod.HandlePacket(receipt, 256);
+                check(Main.npcChatText == "Original dialogue", "native claim reply cannot replace a pending recovery preview");
                 using var previewReply = new BinaryReader(new MemoryStream(hint));
                 resident.Mod.HandlePacket(previewReply, 256);
                 check(hint[0] == 20 && Main.npcChatText.EndsWith("Original dialogue")

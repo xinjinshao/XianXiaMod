@@ -171,7 +171,7 @@ public class XianXia : Mod
                 Common.Systems.CultivationItemTransactions.HandleRequest(Main.player[whoAmI], slot, type);
             return;
         }
-        if (message is 1 or 18 or 19 or CommissionRequests.InitialClaim or CommissionRequests.BoundClaim)
+        if (message is 1 or 18 or 19 or CommissionRequests.InitialClaim or CommissionRequests.BoundClaim or CommissionRequests.BoundPreview)
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
@@ -181,7 +181,12 @@ public class XianXia : Mod
                 return;
             Player player = Main.player[whoAmI];
             if (!TryGetCommissionConversation(player, npcIndex, out var town)) return;
-            if (message == CommissionRequests.BoundClaim)
+            if (message == CommissionRequests.BoundPreview)
+            {
+                if (town.CommissionContact == 0 || reader.ReadByte() != town.CommissionContact) return;
+                message = 19;
+            }
+            else if (message == CommissionRequests.BoundClaim)
             {
                 byte target = reader.ReadByte();
                 bool followup = (target & CommissionRequests.FollowupFlag) != 0;
@@ -215,7 +220,7 @@ public class XianXia : Mod
             uint request = reader.ReadUInt32();
             NetworkText response = NetworkText.Deserialize(reader);
             if (TryGetPacketPlayer(Main.myPlayer, out Player local)
-                && CommissionRequests.TryConsume(local, npcIndex, request)
+                && CommissionRequests.TryConsume(local, npcIndex, request, preview: message == 20)
                 && TryGetCommissionConversation(local, npcIndex, out _))
                 Main.npcChatText = message == 20 ? response + "\n\n" + Main.npcChatText : response.ToString();
             return;
