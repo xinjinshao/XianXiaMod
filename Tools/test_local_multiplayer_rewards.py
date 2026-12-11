@@ -161,6 +161,10 @@ class RewardTests(unittest.TestCase):
                                  "Loopback Shallow chamber chest Reader0 reloaded mining inventory stones=1"}
         mined["Reader0"] += "\nLoopback Shallow chamber chest Reader0 saved mining inventory stones=1"
         verify_moonbone_chest(mined, walk=True, structure="Shallow chamber", mine=True)
+        right = {**mined, "server": "Loopback Shallow chamber chest server entrance=right\n" + mined["server"]}
+        verify_moonbone_chest(right, walk=True, structure="Shallow chamber", mine=True, shallow_right=True)
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest(mined, walk=True, structure="Shallow chamber", mine=True, shallow_right=True)
         for missing in ("Reader0", "server-reload"):
             with self.assertRaises(RuntimeError):
                 verify_moonbone_chest({**mined, missing: shallow[missing]}, walk=True, structure="Shallow chamber", mine=True)

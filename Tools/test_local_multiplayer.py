@@ -316,7 +316,7 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
             raise RuntimeError(f"Incomplete {structure} walk on {name}: {rows}")
 
 
-def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False):
+def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
               "Shallow chamber": "12/25/1"}[structure]
@@ -350,6 +350,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False):
             raise RuntimeError(f"Invalid Moonbone chest route: {distances}")
         distance = int(distances[0])
         evidence["server"].insert(0, f"server approach distance={distance}")
+        if shallow_right:
+            evidence["server"].insert(0, "server entrance=right")
         for name in ("Reader0", "Reader1"):
             rows = re.findall(rf"{prefix} {name} walked distance=(\d+) ticks=(\d+)", logs[name])
             if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 600:
@@ -709,7 +711,8 @@ def run(engine, dotnet, package, readers, world):
     court_chest = "--heaven-court-chest" in sys.argv
     thunder_chest = "--thunder-shrine-chest" in sys.argv
     shallow_mine = "--shallow-chamber-mine" in sys.argv
-    shallow_chest = shallow_mine or "--shallow-chamber-chest" in sys.argv
+    shallow_right = "--shallow-chamber-right" in sys.argv
+    shallow_chest = shallow_mine or shallow_right or "--shallow-chamber-chest" in sys.argv
     cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
@@ -771,6 +774,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "shallow-chamber-chest.enabled").touch()
             if shallow_mine:
                 (save / "shallow-chamber-mine.enabled").touch()
+            if shallow_right:
+                (save / "shallow-chamber-right.enabled").touch()
             if court_walk:
                 (save / "heaven-court-walk.enabled").write_text(str(court_number), encoding="ascii")
             if court_chest:
@@ -951,7 +956,8 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded mining inventory")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                    for name in ("server", "Reader0", "Reader1", "server-reload", reconnect_log)},
-                                  walk=moonbone_chest_walk or structure != "Moonbone", structure=structure, mine=shallow_mine)
+                                  walk=moonbone_chest_walk or structure != "Moonbone", structure=structure,
+                                  mine=shallow_mine, shallow_right=shallow_right)
             print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
@@ -1427,4 +1433,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

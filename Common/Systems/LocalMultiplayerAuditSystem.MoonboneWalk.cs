@@ -186,6 +186,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string miningInventory = Path.Combine(root, "shallow-mining-inventory.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
         bool mine = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-mine.enabled"));
+        bool shallowRight = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled"));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
@@ -213,6 +214,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 foreach (var (x, y, start, stop) in ChestSites(site, lootedMine: false))
                 {
+                    if (shallowRight && start <= stop) continue;
                     int index = Chest.FindChest(x, y);
                     if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
                     if (mine && (!HasShallowOre(x - 6, y + 2) || !HasShallowOre(x - 2, y + 2))) continue;
@@ -220,6 +222,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (walkToChest)
                     {
                         File.WriteAllText(approach, $"{start},{stop}");
+                        if (shallowRight) Report($"{log} server entrance=right");
                         Report($"{log} server approach distance={System.Math.Abs(start - stop)}");
                     }
                     File.WriteAllText(target + ".tmp", $"{x},{y}");
