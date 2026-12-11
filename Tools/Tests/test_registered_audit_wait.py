@@ -475,6 +475,20 @@ class AuditWaitTests(unittest.TestCase):
         with self.assertRaisesRegex(AssertionError, "registry"):
             runner.validate_generated_world(report, 2)
 
+    def test_garden_archive_requires_exact_loot_state_and_distinct_coordinates(self):
+        def validate(mode, *rows):
+            return runner.validate_garden_archive({"checks": ["garden archive inventory " + row for row in rows]}, mode)
+
+        saved = validate("save", "8,9 stocked", "10,5 stocked")
+        self.assertEqual(saved, [(8, 9), (10, 5)])
+        self.assertEqual(validate("verify", "8,9 empty", "10,5 stocked"), saved)
+        for rows in ((), ("8,9 stocked",), ("8,9 empty", "10,5 empty"),
+                     ("8,9 empty", "8,9 stocked"), ("10,5 empty", "8,9 stocked"), ("bad",)):
+            with self.subTest(rows=rows), self.assertRaises(RuntimeError):
+                validate("verify", *rows)
+        with self.assertRaises(RuntimeError):
+            validate("save", "8,9 empty")
+
     def test_generated_sizes_reach_server_config(self):
         for size in (1, 2, 3):
             with self.subTest(size=size):
@@ -485,6 +499,8 @@ class AuditWaitTests(unittest.TestCase):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
         base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
         for options, option_name in (
+                (["--world", "unused.wld", "--garden-archive", "save"], "--garden-archive"),
+                (["--generate-world", "--scope", "garden-harvest", "--garden-archive", "verify"], "--garden-archive"),
                 (["--world", "unused.wld", "--world-size", "3"], "--world-size"),
                 (["--generate-world", "--world-size", "4"], "--world-size"),
                 (["--world", "unused.wld", "--require-structure", "SectRuinPaths"], "--require-structure"),

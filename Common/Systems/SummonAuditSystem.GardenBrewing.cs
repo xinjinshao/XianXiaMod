@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.UI;
+using Terraria.ModLoader;
 
 namespace XianXia.Common.Systems;
 
@@ -14,7 +15,43 @@ public partial class SummonAuditSystem
         && chest.item[2].type == ItemID.Mushroom && chest.item.Take(3).All(item => item.stack == 2)
         && chest.item.Skip(3).All(item => item.IsAir);
 
-    private static void AuditGardenBrewing(Action<bool, string> check, Rectangle garden, int index, bool pristine)
+    private static void AuditGardenArchive(Action<bool, string> check, bool save)
+    {
+        var gardens = ModContent.GetInstance<GreenwoodGardenSystem>().Gardens.OrderBy(g => g.X).ThenBy(g => g.Y).ToArray();
+        check(gardens.Length > 0, "garden archive has registered gardens");
+        int first = -1;
+        for (int i = 0; i < gardens.Length; i++)
+        {
+            Rectangle area = gardens[i];
+            int x = area.Left + GreenwoodGardenSystem.SupplyChestOffset;
+            int y = area.Bottom - GreenwoodGardenSystem.SoilDepth - 2;
+            int index = Chest.FindChest(x, y);
+            check(index >= 0 && GreenwoodGardenSystem.ShelterIntact(area), $"garden archive has shelter and chest at {x},{y}");
+            if (i == 0) first = index;
+            for (int dx = 0; dx < 2; dx++)
+            for (int dy = 0; dy < 2; dy++)
+            {
+                Tile tile = Main.tile[x + dx, y + dy];
+                check(tile.HasTile && tile.TileType == TileID.Containers && tile.TileFrameX == dx * 18
+                    && tile.TileFrameY == dy * 18, $"garden chest frame at {x + dx},{y + dy}");
+            }
+            bool empty = !save && i == 0;
+            check(empty ? Main.chest[index].item.All(item => item.IsAir) : HasBrewingKit(Main.chest[index]),
+                $"garden archive inventory {x},{y} {(empty ? "empty" : "stocked")}");
+        }
+        if (!save) return;
+        Chest original = Main.chest[first];
+        Chest looted = AuditGardenBrewing(check, gardens[0], first, pristine: false);
+        try
+        {
+            Main.chest[first] = looted;
+            SaveAuditWorldArchive(check, System.IO.Path.Combine(Main.SavePath, "XianXia", "GardenWorld"), "LootedGarden");
+        }
+        finally { Main.chest[first] = original; }
+        check(HasBrewingKit(Main.chest[first]), "garden archive restores source chest");
+    }
+
+    private static Chest AuditGardenBrewing(Action<bool, string> check, Rectangle garden, int index, bool pristine)
     {
         Chest source = Main.chest[index];
         Player previous = Main.player[0];
@@ -73,6 +110,7 @@ public partial class SummonAuditSystem
             }
             check(Available() == null && chest.item.All(item => item.IsAir),
                 $"native garden at {garden.X},{garden.Y} yields two regeneration potions and no third batch");
+            return chest;
         }
         finally
         {

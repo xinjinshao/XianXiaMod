@@ -27,6 +27,20 @@ def validate_world_archive_pairs(directory, names):
             raise RuntimeError(f"Missing world archive pair for {name}: {archive}")
 
 
+def validate_garden_archive(result, mode):
+    entries = [s for s in result["checks"] if s.startswith("garden archive inventory ")]
+    positions = []
+    for i, entry in enumerate(entries):
+        status = "empty" if mode == "verify" and i == 0 else "stocked"
+        match = re.fullmatch(rf"garden archive inventory (\d+),(\d+) {status}", entry)
+        if not match:
+            raise RuntimeError(f"Unexpected garden inventory: {entry}")
+        positions.append(tuple(map(int, match.groups())))
+    if not positions or positions != sorted(set(positions)):
+        raise RuntimeError("Missing or duplicate garden archive coordinates")
+    return positions
+
+
 def log_tail(path, limit=65536):
     """Read bounded current-run output without loading an ever-growing log."""
     if not path.exists():
@@ -366,6 +380,8 @@ def main():
     parser.add_argument("--save-town-archives", action="store_true")
     parser.add_argument("--save-tide-archive", action="store_true")
     parser.add_argument("--save-frame-archive", action="store_true")
+    parser.add_argument("--garden-archive", choices=("save", "verify"),
+                        help="Save a looted garden copy or verify its first chest is empty and all others stocked")
     parser.add_argument("--save-lamp-archive", action="store_true")
     frame_state = parser.add_mutually_exclusive_group()
     frame_state.add_argument("--save-removed-frame-archive", action="store_true")
@@ -401,6 +417,8 @@ def main():
         parser.error("--save-frame-archive requires --scope full and --vanilla-world")
     if args.scope == "frame-world" and not args.world:
         parser.error("--scope frame-world requires --world")
+    if args.garden_archive and (args.scope != "garden-harvest" or not args.world):
+        parser.error("--garden-archive requires --scope garden-harvest and --world")
     if args.scope == "lamp-world" and not args.world:
         parser.error("--scope lamp-world requires --world")
     if args.save_lamp_archive and args.scope != "lamp-world":
@@ -545,6 +563,7 @@ def main():
     environment["XIANXIA_AUDIT_EXPECT_TOWN_CLAIM_REPUTATION"] = str(args.expect_town_claim_reputation or "")
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
     environment["XIANXIA_AUDIT_FRAME_ARCHIVE"] = "1" if args.save_frame_archive else "0"
+    environment["XIANXIA_AUDIT_GARDEN_ARCHIVE"] = args.garden_archive or ""
     environment["XIANXIA_AUDIT_LAMP_ARCHIVE"] = "1" if args.save_lamp_archive else "0"
     environment["XIANXIA_AUDIT_REMOVE_FRAME_ARCHIVE"] = "1" if args.save_removed_frame_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_FRAME_REMOVED"] = "1" if args.expect_frame_removed else "0"
@@ -578,6 +597,16 @@ def main():
                 validate_world_archive_pairs(report.parent / "TownWorlds", TOWN_RESIDENTS)
             if args.save_tide_archive:
                 validate_world_archive_pairs(report.parent / "TideWorld", ("MidnightTide", "PendingTide"))
+            if args.garden_archive:
+                positions = validate_garden_archive(result, args.garden_archive)
+                if args.garden_archive == "save":
+                    folder = report.parent / "GardenWorld"
+                    validate_world_archive_pairs(folder, ("LootedGarden",))
+                    (folder / "LootedGarden.gardens.json").write_text(json.dumps(positions), encoding="utf-8")
+                else:
+                    manifest = args.world.with_suffix(".gardens.json")
+                    if json.loads(manifest.read_text(encoding="utf-8")) != [list(pos) for pos in positions]:
+                        raise RuntimeError("Garden chest positions changed after reload")
             if args.save_frame_archive:
                 validate_world_archive_pairs(report.parent / "FrameWorld", ("PlacedFrame",))
             if args.save_removed_frame_archive:

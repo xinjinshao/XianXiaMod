@@ -1,0 +1,50 @@
+[
+  {
+    "run": "summons-702fa5b8d06f4df2aa75dc6a41f69d1c",
+    "stage": "large",
+    "passed": true,
+    "checks": 102,
+    "evidence": [
+      "garden archive has registered gardens",
+      "garden archive has shelter and chest at 2562,664",
+      "garden archive inventory 2562,664 stocked",
+      "garden archive has shelter and chest at 2693,560",
+      "garden archive inventory 2693,560 stocked",
+      "native garden at 2554,657 yields two regeneration potions and no third batch",
+      "native LootedGarden writes both world archive files",
+      "garden archive restores source chest",
+      "native garden at 2554,657 yields two regeneration potions and no third batch",
+      "native garden at 2685,553 yields two regeneration potions and no third batch"
+    ],
+    "sha256": {
+      "LootedGarden.gardens.json": "61cbba4e1245a0e1fab97cdc52aaaacf622921bf78a2cfc9b52cbffe8077c391",
+      "LootedGarden.twld": "e9badaa27baa846175932c7e61e3a045432053ecfe6fe777e2d3c6ae184e0965",
+      "LootedGarden.wld": "664adeaf9262d3f10f14e355439de8711f4ea4605f28b593b52d62648a009fda"
+    }
+  },
+  {
+    "run": "summons-8d61efd7677649f8a44caf2bbf7a6be1",
+    "stage": "reload",
+    "passed": true,
+    "checks": 80,
+    "evidence": [
+      "garden archive has registered gardens",
+      "garden archive has shelter and chest at 2562,664",
+      "garden archive inventory 2562,664 empty",
+      "garden archive has shelter and chest at 2693,560",
+      "garden archive inventory 2693,560 stocked",
+      "native garden at 2685,553 yields two regeneration potions and no third batch"
+    ]
+  },
+  {
+    "run": "summons-9531a16b180c44a4ba7dbcf19c1f942e",
+    "stage": "negative",
+    "passed": false,
+    "checks": 10,
+    "evidence": [
+      "garden archive has registered gardens",
+      "garden archive has shelter and chest at 2562,664"
+    ],
+    "expectedFailure": "System.InvalidOperationException: garden archive inventory 2562,664 empty"
+  }
+]

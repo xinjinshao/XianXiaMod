@@ -114,6 +114,8 @@ public partial class SummonAuditSystem : ModSystem
             } else if (scope == "gold-chest") {
                 AuditNaturalChestSupplies(Check);
             } else if (scope == "garden-harvest") {
+                string archive = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GARDEN_ARCHIVE");
+                if (archive is "save" or "verify") AuditGardenArchive(Check, archive == "save");
                 Check(AuditSavedGreenwoodHarvest(Check) > 0, "saved-world scope requires a mature crop in a registered Greenwood garden");
             } else if (scope == "route-world") {
                 AuditReloadedRouteWorld(Check);
