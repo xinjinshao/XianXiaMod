@@ -96,13 +96,17 @@ public class MoonboneTerraceSystem : ModSystem
 
         // Prefer one terrace that opens onto a dry natural cave before filling
         // the remaining quota with otherwise safe sites.
-        foreach (Rectangle source in regions)
+        int connectedRegion = -1;
+        for (int i = 0; i < regions.Count; i++)
         {
-            if (TryPlace(SearchBounds(source, localMargin), Rectangle.Empty, requireConnector: true)) break;
+            if (!TryPlace(SearchBounds(regions[i], localMargin), Rectangle.Empty, requireConnector: true)) continue;
+            connectedRegion = i;
+            break;
         }
-        foreach (Rectangle source in regions)
+        for (int i = 0; i < regions.Count && Terraces.Count < 2; i++)
         {
-            if (Terraces.Count == 2) break;
+            if (i == connectedRegion) continue;
+            Rectangle source = regions[i];
             if (!TryPlace(SearchBounds(source, localMargin), Rectangle.Empty))
                 missed.Add(source);
         }
