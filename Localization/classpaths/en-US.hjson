@@ -25,6 +25,7 @@
         StationMissing: "After setting aside equipment and prerequisite materials, this station still needs {0}."
         StationDrop: "Station material {0} drops from {1}"
         StationRecipe: "To craft {0}, use {1} at {2}."
+        PlaceCursorStation: "Move the {0} on your cursor to your hotbar, place it, then stand nearby to craft."
         PlaceStation: "You carry {0}. Place it and stand nearby to craft."
         Header: "Four Paths · {0} · {1}: {2}"
         Stage0: "Early exploration"

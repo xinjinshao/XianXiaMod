@@ -25,6 +25,7 @@
         StationMissing: "预留装备及前置站材料后，该站还缺：{0}。"
         StationDrop: "制作站材料{0}可从以下敌怪获取：{1}"
         StationRecipe: "制作{0}需要在{2}使用{1}。"
+        PlaceCursorStation: "将光标上的{0}放入快捷栏，摆放后站在附近制作。"
         PlaceStation: "你携带了{0}，放置后站在附近即可使用该制作站。"
         Header: "四艺兵录 · {0} · {1}：{2}"
         Stage0: "入门探索"

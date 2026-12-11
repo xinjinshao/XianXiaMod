@@ -810,6 +810,37 @@ public partial class SummonAuditSystem
                 check(ClassPathManual.Guidance(crafter, 5, 1).Except(nearAltar).SequenceEqual(new[] { altarPlacement }),
                     $"native Four Paths skips the entire prerequisite chain when the final station is carried: {language}");
                 crafter.inventory[0] = new Item();
+                var cursorContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                try
+                {
+                    string[] Plan() => ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                    string cursorFurnace = Language.GetTextValue(prefix + "PlaceCursorStation", furnaceName);
+                    string cursorAltar = Language.GetTextValue(prefix + "PlaceCursorStation", altarName);
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = crafter.whoAmI;
+                    Main.mouseItem = furnace.Clone();
+                    check(Plan().SequenceEqual(carriedFurnace.Select(line => line == furnacePlacement ? cursorFurnace : line))
+                        && cursorFurnace.Contains(furnaceName) && Main.mouseItem.stack == 1,
+                        $"native cursor furnace keeps the dependent altar recipe without rebuilding the furnace: {language}");
+                    Main.mouseItem = altar.Clone();
+                    Main.netMode = NetmodeID.MultiplayerClient;
+                    check(Plan().Except(nearAltar).SequenceEqual(new[] { cursorAltar }) && cursorAltar.Contains(altarName),
+                        $"native cursor altar suppresses the full station chain: {language}");
+                    crafter.inventory[57] = altar;
+                    check(Plan().Except(nearAltar).SequenceEqual(new[] { altarPlacement }),
+                        $"native carried altar takes precedence over a cursor copy: {language}");
+                    crafter.inventory[57] = new Item();
+                    crafter.adjTile[altar.createTile] = true;
+                    check(Plan().SequenceEqual(nearAltar), $"native nearby altar suppresses cursor advice: {language}");
+                    crafter.adjTile[altar.createTile] = false;
+                    Main.myPlayer = (crafter.whoAmI + 1) % Main.maxPlayers;
+                    check(Plan().SequenceEqual(fullChain), $"native remote station plan ignores local cursor: {language}");
+                    Main.myPlayer = crafter.whoAmI;
+                    Main.netMode = NetmodeID.Server;
+                    check(Plan().SequenceEqual(fullChain) && Main.mouseItem.stack == 1,
+                        $"native server station plan ignores local cursor: {language}");
+                }
+                finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = cursorContext; }
                 foreach (var (stage, name) in new[] { (4, "HeavenFireFurnace"), (5, "DaoSeveringAltar") })
                 {
                     crafter.adjTile[furnace.createTile] = stage == 5;

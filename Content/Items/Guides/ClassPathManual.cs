@@ -121,17 +121,19 @@ public class ClassPathManual : ModItem
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
         ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
 
+    private static bool OnLocalCursor(Player player, int type) =>
+        Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
+        && !Main.mouseItem.IsAir && Main.mouseItem.type == type;
+
     internal static string BossMaterialGuidance(Player player, int material)
     {
         var sources = ModContent.GetInstance<BossRewardSources>().ForItem(material);
         bool CarriesBag(int bag) => player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0);
-        bool HoldsBag(int bag) => Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
-            && !Main.mouseItem.IsAir && Main.mouseItem.type == bag;
         var source = sources.Where(entry => entry.BagType > 0 && entry.Conditions.Length == 0
             && sources.Any(direct => direct.BossType == entry.BossType && direct.BagType == 0
                 && direct.Conditions.Length == 1 && direct.Conditions[0] is Conditions.NotExpert))
             .OrderByDescending(entry => CarriesBag(entry.BagType))
-            .ThenByDescending(entry => HoldsBag(entry.BagType))
+            .ThenByDescending(entry => OnLocalCursor(player, entry.BagType))
             .ThenBy(entry => entry.BossType)
             .ThenBy(entry => entry.BagType)
             .FirstOrDefault();
@@ -143,7 +145,7 @@ public class ClassPathManual : ModItem
         // Difficulty controls new drops. Imported bags can still be opened in Classic.
         if (CarriesBag(source.BagType))
             return Text("BossMaterialCarriedBag", materialName, bagName);
-        if (HoldsBag(source.BagType))
+        if (OnLocalCursor(player, source.BagType))
             return Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.BreakthroughBagFromCursor",
                 bagName, materialName);
         return Main.expertMode ? Text("BossMaterialBag", materialName, bagName, bossName)
@@ -228,6 +230,12 @@ public class ClassPathManual : ModItem
         if (player.inventory.Take(58).Any(item => item.type == station.type && item.stack > 0))
         {
             yield return Text("PlaceStation", name);
+            yield break;
+        }
+
+        if (OnLocalCursor(player, station.type))
+        {
+            yield return Text("PlaceCursorStation", name);
             yield break;
         }
 
