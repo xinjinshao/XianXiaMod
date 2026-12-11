@@ -11,7 +11,7 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int summonStep;
-    private bool unlocked, prepared;
+    private bool unlocked, prepared, lastSummon;
     private static readonly string[] SummonSites =
     {
         "Greenwood", "Furnace", "Thunder", "Thunder", "StarAbyss", "SectRuin",
@@ -94,6 +94,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback summon site {role} step={summonStep} ready");
         }
         if (unlocked && !matched && !File.Exists(Path.Combine(Main.SavePath, $"cast-{summonStep}.enabled"))) return;
+        int expectedBoss = Mod.Find<ModNPC>(Encounters[(summonStep + 1) % Encounters.Length].Name).Type;
+        int first = summonStep % 2;
         if (!matched && !server)
         {
             var actor = Main.LocalPlayer;
@@ -103,8 +105,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe("unexpected summon character");
                 return;
             }
+            // Alternate winners. The other client submits its stale request after observing the boss.
+            if (lastSummon && actor.whoAmI != first && !NPC.AnyNPCs(expectedBoss)) return;
             actor.selectedItem = 0;
-            actor.inventory[0] = new Item(type, 2);
+            actor.inventory[0] = new Item(type, lastSummon ? 1 : 2) { favorited = true };
             NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
             NetMessage.SendData(MessageID.PlayerControls, -1, -1, null, actor.whoAmI);
             var item = (CultivationBossSummonItem)actor.HeldItem.ModItem;
@@ -128,9 +132,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (Main.player[i].GetModPlayer<XianXiaPlayer>().BossSummonCooldown > 0)
                 cooldownSeen |= 1 << i;
         Item a = Main.player[0].inventory[0], b = Main.player[1].inventory[0];
-        bool valid = a.type == type && b.type == type && (!server || cooldownSeen == 3)
-            && (allowed ? bosses == 1 && NPC.AnyNPCs(Mod.Find<ModNPC>(Encounters[(summonStep + 1) % Encounters.Length].Name).Type)
-                && (a.stack, b.stack) is (1, 2) or (2, 1) : a.stack == 2 && b.stack == 2);
+        Item spent = first == 0 ? a : b, retained = first == 0 ? b : a;
+        bool inventory = lastSummon
+            ? spent.IsAir && spent.type == 0 && spent.stack == 0 && spent.ModItem == null
+                && retained.type == type && retained.stack == 1
+            : a.type == type && b.type == type
+                && (allowed ? (a.stack, b.stack) is (1, 2) or (2, 1) : a.stack == 2 && b.stack == 2);
+        bool valid = inventory && (server ? cooldownSeen == 3
+                : Main.LocalPlayer.inventory[0].favorited == (!lastSummon || Main.myPlayer != first))
+            && (!allowed || bosses == 1 && NPC.AnyNPCs(expectedBoss));
         matching = valid ? matching + 1 : 0;
         if (matching == 60)
         {
@@ -140,6 +150,6 @@ public sealed partial class LocalMultiplayerAuditSystem
             matching = cooldownSeen = wormTicks = 0;
         }
         else if (++wormTicks > 360)
-            FailWipe($"summon {summonStep} cooldown={cooldownSeen} stacks={a.stack},{b.stack} bosses={bosses}");
+            FailWipe($"summon {summonStep} cooldown={cooldownSeen} stacks={a.stack},{b.stack} bosses={bosses} favorite={(!server && Main.LocalPlayer.inventory[0].favorited)}");
     }
 }

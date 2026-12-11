@@ -17,6 +17,16 @@ class RewardTests(unittest.TestCase):
             verify_summons(logs)
             unlocked = {k: v.replace("2,2 bosses=0", winner + " bosses=1") for k, v in logs.items()}
             verify_summons(unlocked, unlocked=True)
+            final = {role: "\n".join(line.replace(winner, "0,1" if i % 2 == 0 else "1,0")
+                                      for i, line in enumerate(log.splitlines()))
+                     for role, log in unlocked.items()}
+            verify_summons(final, unlocked=True, last=True)
+            for wrong in ("0,0", "1,1", "1,0", "1,2"):
+                with self.assertRaises(RuntimeError):
+                    verify_summons({k: v.replace("0,1", wrong, 1) for k, v in final.items()},
+                                   unlocked=True, last=True)
+            with self.assertRaises(RuntimeError):
+                verify_summons(final, unlocked=True)
             with self.assertRaises(RuntimeError):
                 verify_summons(logs, unlocked=True)
             with self.assertRaises(RuntimeError):
