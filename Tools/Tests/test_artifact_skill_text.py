@@ -16,6 +16,19 @@ def strings(folder, language):
 
 
 class ArtifactSkillText(unittest.TestCase):
+    def test_readiness_reasons(self):
+        for language in ("en-US", "zh-Hans"):
+            lines = (ROOT / "skills" / (language + ".hjson")).read_text(encoding="utf8").splitlines()
+            reasons = {k.strip(): v.strip() for k, _, v in (line.partition(":") for line in lines)}
+            keys = ("NeedArtifact", "NeedWard", "NeedQiCondensation", "NeedNascentSoul",
+                    "NeedSpiritSevering", "NeedTribulation", "Unavailable")
+            self.assertEqual(len({reasons[key] for key in keys if reasons[key]}), len(keys))
+            for item in ("HeavenTabletWardSeal", "LightningWardJade"):
+                self.assertIn("{$Mods.XianXia.Items." + item + ".DisplayName}", reasons["NeedWard"])
+            progression = strings("cultivation-rules", language)
+            for gate in ("Hardmode", "Plantera", "Golem", "MoonLord"):
+                self.assertTrue(progression["BreakthroughRequires" + gate])
+
     def test_named_skills_and_route(self):
         for language in ("en-US", "zh-Hans"):
             names = strings("skills", language)

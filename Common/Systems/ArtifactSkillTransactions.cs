@@ -19,10 +19,7 @@ public static class ArtifactSkillTransactions
     { "CloudpiercerFlyingSword" => ArtifactSkill.SwordBurst, "GreenwoodArrayPlate" => ArtifactSkill.ArrayPulse, "HeavenTabletWardSeal" => ArtifactSkill.WardGuard, "MoonboneDharmaSword" => ArtifactSkill.MoonCrescent, "FormlessSwordWheel" => ArtifactSkill.WheelFormation, "BlackFurnaceWarhammer" => ArtifactSkill.HammerVolley, "ThunderPatternSwordCase" => ArtifactSkill.ThunderVolley, "CinnabarTalismanFlameItem" => ArtifactSkill.FlameFan, "WoodgrainFlyingSword" => ArtifactSkill.WoodgrainRecall, "SpiritwoodCrossbow" => ArtifactSkill.SpiritwoodVolley, "StarEclipseArbalest" => ArtifactSkill.StarSplitVolley, "SectMechanismCrossbow" => ArtifactSkill.SectVolley, "HeavenLawArbalest" => ArtifactSkill.HeavenLawVolley, "StarCalamityMechanismCase" => ArtifactSkill.CalamityVolley, "ArchiveStarCodex" => ArtifactSkill.CodexConstellation, "BrokenHeavenDecree" => ArtifactSkill.DecreeTriad, "GreenwoodMedicineCauldron" => ArtifactSkill.CauldronBloom, "ThunderTalismanArrayPlate" => ArtifactSkill.ArrayDischarge, "TalismanCrossbow" => ArtifactSkill.TalismanShot, _ => null } : null;
     public static bool CanUseAlternative(Player player, Item item) => RefinedArtifact.IsAwakened(item)
         && HeldSkill(item) is ArtifactSkill skill && player.GetModPlayer<XianXiaPlayer>().activeSkillCooldown == 0
-        && (skill != ArtifactSkill.HammerVolley || HammerRealmAllowed(player))
-        && (skill is not (ArtifactSkill.SectVolley or ArtifactSkill.CauldronBloom) || NascentRealmAllowed(player))
-        && (skill != ArtifactSkill.HeavenLawVolley || HeavenLawRealmAllowed(player))
-        && (skill is not (ArtifactSkill.CalamityVolley or ArtifactSkill.CodexConstellation) || EndgameRealmAllowed(player))
+        && ProgressionFailure(player, skill) == null
         && player.GetModPlayer<XianXiaPlayer>().CanConsumeSpiritualEnergy(DaoArtifactRules.SkillCost(skill,SkillDaoRoute(player,skill)));
     public static DownedBossSystem.EndgameRoute SkillDaoRoute(Player player, ArtifactSkill skill) => HeldSkill(player.HeldItem) == skill
         && (skill != ArtifactSkill.WardGuard || HasAwakenedWardSeal(player)) ? RefinedArtifact.ActiveDaoRoute(player.HeldItem) : DownedBossSystem.EndgameRoute.None;
@@ -37,23 +34,28 @@ public static class ArtifactSkillTransactions
         packet.Write(Main.MouseWorld.X); packet.Write(Main.MouseWorld.Y); packet.Send();
     }
     private static bool Finite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
-    private static bool EndgameRealmAllowed(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= CultivationStage.Tribulation
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering
-        && CultivationRules.GetWorldFailure(CultivationStage.Tribulation,Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord).Length == 0;
-    private static bool HeavenLawRealmAllowed(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= CultivationStage.SpiritSevering
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering
-        && CultivationRules.GetWorldFailure(CultivationStage.SpiritSevering,Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord).Length == 0;
-    private static bool NascentRealmAllowed(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= CultivationStage.NascentSoul
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering
-        && CultivationRules.GetWorldFailure(CultivationStage.NascentSoul,Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord).Length == 0;
-    private static bool HammerRealmAllowed(Player player) => player.GetModPlayer<XianXiaPlayer>().cultivationStage >= CultivationStage.QiCondensation
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering;
+    private static string ProgressionFailure(Player player, ArtifactSkill skill)
+    {
+        var required = skill switch
+        {
+            ArtifactSkill.HammerVolley => CultivationStage.QiCondensation,
+            ArtifactSkill.SectVolley or ArtifactSkill.CauldronBloom => CultivationStage.NascentSoul,
+            ArtifactSkill.HeavenLawVolley or ArtifactSkill.WardGuard => CultivationStage.SpiritSevering,
+            ArtifactSkill.CalamityVolley or ArtifactSkill.CodexConstellation => CultivationStage.Tribulation,
+            _ => CultivationStage.None
+        };
+        if (required == CultivationStage.None) return null;
+        var stage = player.GetModPlayer<XianXiaPlayer>().cultivationStage;
+        if (stage < required || stage > CultivationStage.DaoSevering)
+            return "Mods.XianXia.Skills.Need" + required;
+        string failure = CultivationRules.GetWorldFailure(required, Main.hardMode, NPC.downedPlantBoss,
+            NPC.downedGolemBoss, NPC.downedMoonlord);
+        return failure.Length == 0 ? null : "Mods.XianXia.Progression." + failure;
+    }
+
     public static bool HasAwakenedWardSeal(Player player) => player.HeldItem.stack == 1
         && player.HeldItem.ModItem?.Name == "HeavenTabletWardSeal" && RefinedArtifact.IsAwakened(player.HeldItem)
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage >= CultivationStage.SpiritSevering
-        && player.GetModPlayer<XianXiaPlayer>().cultivationStage <= CultivationStage.DaoSevering
-        && CultivationRules.GetWorldFailure(CultivationStage.SpiritSevering, Main.hardMode,
-            NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord).Length == 0;
+        && ProgressionFailure(player, ArtifactSkill.WardGuard) == null;
     public static bool HasWard(Player player)
     {
         for (int slot = 3; slot < Math.Min(player.armor.Length, 10); slot++)
@@ -68,13 +70,13 @@ public static class ArtifactSkillTransactions
         if (!ArtifactSkillRules.IsValid(skill) || player == null || !player.active || player.dead || player.ghost || player.noItems || player.CCed)
             return "Mods.XianXia.Skills.Unavailable";
         Item item = player.HeldItem;
-        bool eligible = skill == ArtifactSkill.WardGuard ? HasWard(player) || HasAwakenedWardSeal(player)
-            : item.stack == 1 && HeldSkill(item) == skill && RefinedArtifact.IsAwakened(item)
-                && (skill != ArtifactSkill.HammerVolley || HammerRealmAllowed(player))
-                && (skill is not (ArtifactSkill.SectVolley or ArtifactSkill.CauldronBloom) || NascentRealmAllowed(player))
-                && (skill != ArtifactSkill.HeavenLawVolley || HeavenLawRealmAllowed(player))
-                && (skill is not (ArtifactSkill.CalamityVolley or ArtifactSkill.CodexConstellation) || EndgameRealmAllowed(player));
-        if (!eligible) return "Mods.XianXia.Skills.Unavailable";
+        if (skill != ArtifactSkill.WardGuard || !HasWard(player))
+        {
+            if (item.stack != 1 || HeldSkill(item) != skill || !RefinedArtifact.IsAwakened(item))
+                return skill == ArtifactSkill.WardGuard ? "Mods.XianXia.Skills.NeedWard" : "Mods.XianXia.Skills.NeedArtifact";
+            string failure = ProgressionFailure(player, skill);
+            if (failure != null) return failure;
+        }
         var state = player.GetModPlayer<XianXiaPlayer>();
         if (state.activeSkillCooldown > 0) return "Mods.XianXia.Skills.CoolingDown";
         if (skill == ArtifactSkill.TalismanShot && !player.HasAmmo(item)) return "Mods.XianXia.Skills.NeedAmmo";

@@ -125,7 +125,13 @@ Mods: {
    Ready: Shared cooldown ready; hover a skill to check prerequisites; configure keys in Mod Controls
    Cooldown: "Shared skill cooldown: {0}s"
    WardStatus: "Cooldown: {0}s | Guard: {1}s"
-   Unavailable: Hold the corresponding awakened artifact, or equip Lightning Ward Jade in an unlocked functional slot
+   Unavailable: Cannot cast this skill right now
+   NeedArtifact: Hold the corresponding awakened artifact
+   NeedWard: "Hold the awakened {$Mods.XianXia.Items.HeavenTabletWardSeal.DisplayName} or equip {$Mods.XianXia.Items.LightningWardJade.DisplayName} in an unlocked functional slot"
+   NeedQiCondensation: Reach Qi Condensation
+   NeedNascentSoul: Reach Nascent Soul
+   NeedSpiritSevering: Reach Spirit Severing
+   NeedTribulation: Reach Tribulation
    CoolingDown: Shared active skill cooldown is not ready
    NeedArray: Hold an awakened array plate and stand near your own Greenwood array
    NoHealing: No friendly player in the array needs healing; nothing spent

@@ -2296,12 +2296,46 @@ foreach(int mode in new[]{0,1,2}) foreach(ArtifactSkill skill in Enum.GetValues<
  var snapshot=actor.State.CaptureSnapshot();int requestTimer=actor.State.skillRequestCooldown,life=actor.statLife,active=Game.projectile.Count(p=>p.active),panelPackets=ModPacket.Sent.Count;var item=actor.HeldItem;
  for(int repeat=0;repeat<3;repeat++)Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)==null,"All nine skill prerequisites permit read-only requests in SP client and server modes");
  Check(actor.State.CaptureSnapshot()==snapshot&&actor.State.skillRequestCooldown==requestTimer&&actor.statLife==life&&actor.HeldItem==item&&Game.projectile.Count(p=>p.active)==active&&ModPacket.Sent.Count==panelPackets,"Repeated panel preview does not consume resources heal alter inventory throttle or transmit");
+ var gate = skill switch {
+  ArtifactSkill.HammerVolley => CultivationStage.QiCondensation,
+  ArtifactSkill.CauldronBloom or ArtifactSkill.SectVolley => CultivationStage.NascentSoul,
+  ArtifactSkill.WardGuard or ArtifactSkill.HeavenLawVolley => CultivationStage.SpiritSevering,
+  ArtifactSkill.CodexConstellation or ArtifactSkill.CalamityVolley => CultivationStage.Tribulation,
+  _ => CultivationStage.None
+ };
+ if(gate != CultivationStage.None) {
+  actor.State.cultivationStage = (CultivationStage)((int)gate - 1);
+  Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.Need"+gate
+   && !ArtifactSkillTransactions.CanUseAlternative(actor,item),"Panel identifies the next required realm and rejects early alternate input");
+  actor.State.cultivationStage=gate;
+  Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)==null,"Exact required realm is accepted");
+  if(gate>=CultivationStage.NascentSoul) {
+   Game.hardMode=Terraria.NPC.downedPlantBoss=Terraria.NPC.downedGolemBoss=Terraria.NPC.downedMoonlord=false;
+   void MissingBoss(string boss) => Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Progression.BreakthroughRequires"+boss
+    && !ArtifactSkillTransactions.CanUseAlternative(actor,item),"First missing world prerequisite: "+boss);
+   MissingBoss("Hardmode");
+   if(skill==ArtifactSkill.WardGuard) {
+    actor.armor[3]=new Terraria.Item{type=200,stack=1};
+    Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)==null && !ArtifactSkillTransactions.HasAwakenedWardSeal(actor),
+     "Jade permits independent guard without granting seal progression");
+    actor.armor[3]=new Terraria.Item();
+   }
+   Game.hardMode=true;
+   MissingBoss("Plantera");
+   Terraria.NPC.downedPlantBoss=true;
+   if(gate>=CultivationStage.SpiritSevering) MissingBoss("Golem");
+   Terraria.NPC.downedGolemBoss=true;
+   if(gate>=CultivationStage.Tribulation) MissingBoss("MoonLord");
+   Terraria.NPC.downedMoonlord=true;
+  }
+  actor.State.cultivationStage=CultivationStage.DaoSevering;
+ }
  actor.State.activeSkillCooldown=1;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.CoolingDown","Panel readiness reports actual shared cooldown");actor.State.activeSkillCooldown=0;
  actor.State.spiritualEnergy=0;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.NeedEnergy","Panel readiness checks actual spirit cost");actor.State.spiritualEnergy=100;
  actor.dead=true;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.Unavailable","Dead player cannot request via readiness preview");actor.dead=false;
  if(skill is ArtifactSkill.ArrayPulse or ArtifactSkill.CauldronBloom){Game.projectile[0].active=false;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)==(skill==ArtifactSkill.ArrayPulse?"Mods.XianXia.Skills.NeedArray":"Mods.XianXia.Skills.NeedCauldron"),"Panel identifies missing usable array");Game.projectile[0].active=true;actor.statLife=actor.statLifeMax2;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.NoHealing","Panel identifies no actual injured friendly target");actor.statLife=50;}
  else if(skill!=ArtifactSkill.WardGuard){int required=skill==ArtifactSkill.TalismanShot?1:skill is ArtifactSkill.WheelFormation or ArtifactSkill.SectVolley or ArtifactSkill.CalamityVolley?5:3;for(int i=0;i<Game.maxProjectiles-required+1;i++)Game.projectile[i].active=true;Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.Capacity","Panel identifies insufficient whole-burst capacity");foreach(var p in Game.projectile)p.active=false;}
- item.GetGlobalItem<XianXia.Common.Items.RefinedArtifact>().SetLevel(2);Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)=="Mods.XianXia.Skills.Unavailable","Panel refuses dormant held artifact");
+ item.GetGlobalItem<XianXia.Common.Items.RefinedArtifact>().SetLevel(2);Check(ArtifactSkillTransactions.UnavailableReason(actor,skill)==(skill==ArtifactSkill.WardGuard?"Mods.XianXia.Skills.NeedWard":"Mods.XianXia.Skills.NeedArtifact"),"Panel distinguishes dormant artifact and jade alternative");
 }
 Check(ArtifactSkillTransactions.UnavailableReason(null,ArtifactSkill.WardGuard)=="Mods.XianXia.Skills.Unavailable","Readiness rejects absent player without side effects");
 // Execute the actual responsive button against deterministic measurement, preserving requested font scale.

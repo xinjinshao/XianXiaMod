@@ -125,7 +125,13 @@ Mods: {
    Ready: 共享冷却已结束；悬停查看各技能条件，键位可在模组控制中设置
    Cooldown: "共享技能冷却：{0}秒"
    WardStatus: "冷却：{0}秒 · 护体：{1}秒"
-   Unavailable: 此技能需持有已觉醒的对应法器，或在可用饰品栏装备鸣雷玉
+   Unavailable: 当前无法施放技能
+   NeedArtifact: 请手持对应的已觉醒法器
+   NeedWard: "请手持已觉醒的{$Mods.XianXia.Items.HeavenTabletWardSeal.DisplayName}，或在可用功能饰品栏装备{$Mods.XianXia.Items.LightningWardJade.DisplayName}"
+   NeedQiCondensation: 需达到凝气境
+   NeedNascentSoul: 需达到元婴境
+   NeedSpiritSevering: 需达到化神境
+   NeedTribulation: 需达到渡劫境
    CoolingDown: 主动技能共享冷却尚未结束
    NeedArray: 请持有觉醒阵盘并站在自己的青木恢复阵附近
    NoHealing: 阵内没有需要治疗的友方，未消费
