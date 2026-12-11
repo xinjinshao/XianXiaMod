@@ -202,8 +202,8 @@ public class SpiritTideSystem : ModSystem
 
     private static Rectangle LoadRewardPosition(TagCompound tag)
     {
-        if (tag.ContainsKey("spiritTideRewardX") && tag["spiritTideRewardX"] is int x
-            && tag.ContainsKey("spiritTideRewardY") && tag["spiritTideRewardY"] is int y
+        if (tag.ReadOptionalInteger("spiritTideRewardX") is int x
+            && tag.ReadOptionalInteger("spiritTideRewardY") is int y
             && x >= 0 && x < Main.maxTilesX * 16 && y >= 0 && y < Main.maxTilesY * 16)
             return new Rectangle(x, y, 16, 16);
 

@@ -621,6 +621,19 @@ foreach (var location in new[] { (X: (object)null, Y: (object)16), (X: (object)1
         && normalized.GetInt("spiritTideRewardY") == (origin ? 0 : (Main.spawnTileY - 2) * 16),
         "Pending payout recovers bad coordinates near spawn and preserves a valid origin");
 }
+foreach (var location in new[] { (X: (object)(short)321, Y: (object)512L),
+                                 (X: (object)(byte)24, Y: (object)(short)32),
+                                 (X: (object)4294967296L, Y: (object)16) })
+{
+    system.LoadWorldData(new TagCompound { ["spiritTideRewardPending"] = true,
+        ["spiritTideRewardX"] = location.X, ["spiritTideRewardY"] = location.Y });
+    var rewritten = new TagCompound();
+    system.SaveWorldData(rewritten);
+    bool overflow = location.X is long;
+    Check(rewritten.GetInt("spiritTideRewardX") == (overflow ? Main.spawnTileX * 16 : Convert.ToInt32(location.X))
+        && rewritten.GetInt("spiritTideRewardY") == (overflow ? (Main.spawnTileY - 2) * 16 : Convert.ToInt32(location.Y)),
+        "Pending reward recovery preserves exact integral coordinates and rejects overflow.");
+}
 system.LoadWorldData(new TagCompound { ["spiritTideActive"] = (byte)1, ["spiritTideWave"] = (short)3,
     ["spiritTideKills"] = 23L, ["spiritTideRewardPending"] = true });
 Check(ExportWorld().SequenceEqual(WorldPacket(true,3,23)), "Valid active progress wins over a conflicting pending flag.");
