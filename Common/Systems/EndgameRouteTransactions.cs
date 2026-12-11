@@ -17,7 +17,6 @@ public static class EndgameRouteTransactions
     internal const string WorldRouteLocked = "Mods.XianXia.Routes.WorldRouteLocked";
     internal const string LockedRewardNeedsCore = "Mods.XianXia.Routes.LockedRewardNeedsCore";
 
-    private static bool CanAct(Player player) => player.active && !player.dead && !player.ghost && !player.noItems && !player.CCed;
 
     public static DownedBossSystem.EndgameRoute AdjacentPreview(DownedBossSystem.EndgameRoute current, bool previous) =>
         (DownedBossSystem.EndgameRoute)(previous ? current <= DownedBossSystem.EndgameRoute.RebuildHeaven || current > DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 3 : (int)current - 1
@@ -55,7 +54,7 @@ public static class EndgameRouteTransactions
         string failure = RequirementFailure(player);
         if (failure == AlreadyChosen)
             return WorldRouteLocked;
-        if (failure.Length == 0 && !CanAct(player))
+        if (failure.Length == 0 && !InscriptionPlayer.CanTransact(player))
             return UnavailablePlayer;
         if (failure.Length == 0 && player.GetModPlayer<InscriptionPlayer>().LocalTransactionCoolingDown)
             return CooldownFailure;
@@ -85,7 +84,7 @@ public static class EndgameRouteTransactions
                 Reject(player.whoAmI, requestId, AlreadyChosen);
             return;
         }
-        if (!CanAct(player))
+        if (!InscriptionPlayer.CanTransact(player))
         {
             if (requestId != 0 && transactions.TryReportRouteUnavailable())
                 Reject(player.whoAmI, requestId, UnavailablePlayer);

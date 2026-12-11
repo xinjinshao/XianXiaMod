@@ -1070,6 +1070,38 @@ void SetupDao(byte route=1,string name="CloudpiercerFlyingSword") {
 void Dao(byte route=1,byte previous=0,int sender=0,int prefix=300,byte kind=1,byte level=3,bool awakened=true) => Packet(sender,w=>{
  w.Write((byte)12);w.Write((byte)0);w.Write(600);w.Write((byte)1);w.Write(601);w.Write(prefix);w.Write(kind);w.Write(level);w.Write(awakened);w.Write(previous);w.Write(route);
 });
+foreach (int operation in Enumerable.Range(0,4))
+{
+    switch (operation) {
+        case 0: SetupInscription(); break;
+        case 1: SetupRefinement(); break;
+        case 2: SetupAwakening(); break;
+        default: SetupDao(); break;
+    }
+    var actor = Game.player[0];
+    var tool = (TestInscriptionTool)actor.inventory[0].ModItem;
+    var target = actor.inventory[1];
+    var meta = target.GetGlobalItem<XianXia.Common.Items.RefinedArtifact>();
+    var before = (actor.inventory[0].stack, actor.inventory[2].stack, CurrentInscription(), meta.Level, meta.Awakened, meta.DaoRoute);
+    actor.ghost = true;
+    Check(InscriptionTransactions.PreviewRequirementFailure(actor,tool,target) == "Mods.XianXia.Inscriptions.PlayerUnavailable",
+        "Ghost equipment preview blocks confirmation");
+    Game.netMode = NetmodeID.MultiplayerClient;
+    int sent = ModPacket.Sent.Count;
+    if (operation == 3) DaoArtifactTransactions.Request(actor,0,600,1,601,300,1,3,true,0,1);
+    else InscriptionTransactions.Request(actor,0,600,1,601,300,(byte)CurrentInscription(),meta.Level);
+    Check(ModPacket.Sent.Count == sent, "Ghost cannot emit equipment requests");
+    Game.netMode = NetmodeID.Server;
+    switch (operation) {
+        case 0: Inscribe(); break;
+        case 1: Refine(); break;
+        case 2: Awaken(); break;
+        default: Dao(); break;
+    }
+    Check(actor.GetModPlayer<InscriptionPlayer>().TransactionCooldown == 0 && actor.inventory[1] == target
+        && before == (actor.inventory[0].stack, actor.inventory[2].stack, CurrentInscription(), meta.Level, meta.Awakened, meta.DaoRoute),
+        "Delayed equipment requests preserve tools, stones, item metadata and cooldown for ghosts");
+}
 foreach (bool transforming in new[] { false, true })
 {
     if (transforming) SetupDao();

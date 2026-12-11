@@ -16,6 +16,9 @@ public class InscriptionPlayer : ModPlayer
     private int routeMaterialReplyCooldown;
     private int routeRequirementReplyCooldown;
     private bool routeCooldownReported;
+    internal static bool CanTransact(Player player) =>
+        player is { active: true, dead: false, ghost: false, noItems: false, CCed: false };
+
     public int TransactionCooldown { get; private set; }
     internal bool LocalTransactionCoolingDown => Main.netMode == NetmodeID.SinglePlayer && TransactionCooldown > 0;
     public override void Initialize()

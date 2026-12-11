@@ -58,7 +58,7 @@ public partial class SummonAuditSystem
             }
             actor.inventory[2] = target.Clone();
             Set("selectedTarget", actor.inventory[2]);
-            for (int invalid = 0; invalid < 9; invalid++) {
+            for (int invalid = 0; invalid < 10; invalid++) {
                 switch (invalid) {
                     case 0: Main.playerInventory = false; break;
                     case 1: Main.blockInput = true; break;
@@ -69,11 +69,12 @@ public partial class SummonAuditSystem
                     case 6: Main.mouseItem = target.Clone(); break;
                     case 7: actor.inventory[1] = new Item(); break;
                     case 8: actor.inventory[1] = tool.Clone(); break;
+                    case 9: actor.ghost = true; break;
                 }
                 check(!Read("ToolStillMatches"),"native forge confirmation rejects invalid input and an empty or identically replaced tool");
                 check(CultivationPanelFocus.CanInteractWithMaterialPanel(actor) == (invalid is 0 or 5 or 7 or 8),
                     "native material panel opening shares input guards but allows opening inventory and binding a new valid item");
-                Main.playerInventory = true; Main.blockInput = Main.drawingPlayerChat = false; actor.dead = actor.noItems = false; actor.selectedItem = 1; Main.mouseItem = new Item(); actor.inventory[1] = tool;
+                Main.playerInventory = true; Main.blockInput = Main.drawingPlayerChat = false; actor.ghost = actor.dead = actor.noItems = false; actor.selectedItem = 1; Main.mouseItem = new Item(); actor.inventory[1] = tool;
             }
             check(Read("ToolStillMatches") && Read("TargetStillMatches"),"native forge predicate fixture restores its valid local preview");
             check(ui.MatchesSelectedTool(actor, 1) && !ui.MatchesSelectedTool(actor, 2)

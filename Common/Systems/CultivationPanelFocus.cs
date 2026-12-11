@@ -24,7 +24,7 @@ public static class CultivationPanelFocus
 
     internal static bool CanInteractWithMaterialPanel(Player player) =>
         !Main.gameMenu && !Main.blockInput && !Main.drawingPlayerChat && Main.mouseItem is { IsAir: true }
-        && player is { active: true, dead: false, noItems: false, CCed: false };
+        && global::XianXia.Common.Players.InscriptionPlayer.CanTransact(player);
 
     internal static bool CanInteractWithEnergyBar(Player player) =>
         !Main.dedServ && activeHudDrag != HudDragTarget.SkillPanel

@@ -36,6 +36,7 @@ public static class DaoArtifactTransactions
     }
     public static void Request(Player player,int toolSlot,int toolType,int targetSlot,int targetType,int prefix,byte kind,byte level,bool awakened,byte daoRoute,byte worldRoute)
     {
+        if (!InscriptionPlayer.CanTransact(player)) return;
         if (player.whoAmI != Main.myPlayer || toolSlot < 0 || toolSlot >= 58 || targetSlot < 0 || targetSlot >= 58) return;
         if (Main.netMode == NetmodeID.SinglePlayer) { Handle(player,toolSlot,toolType,targetSlot,targetType,prefix,kind,level,awakened,daoRoute,worldRoute); return; }
         if (Main.netMode != NetmodeID.MultiplayerClient) return;
@@ -45,7 +46,7 @@ public static class DaoArtifactTransactions
     }
     public static void Handle(Player player,int toolSlot,int toolType,int targetSlot,int targetType,int prefix,byte kind,byte level,bool awakened,byte daoRoute,byte worldRoute)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode == NetmodeID.MultiplayerClient || !InscriptionPlayer.CanTransact(player)
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || toolSlot < 0 || toolSlot >= Math.Min(58,player.inventory.Length) || toolSlot != player.selectedItem
             || targetSlot < 0 || targetSlot >= Math.Min(58,player.inventory.Length) || toolSlot == targetSlot) return;

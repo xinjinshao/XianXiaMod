@@ -56,6 +56,7 @@ public static class InscriptionTransactions
 
     internal static string PreviewRequirementFailure(Player player, InscriptionToolItem material, Item target)
     {
+        if (!InscriptionPlayer.CanTransact(player)) return "Mods.XianXia.Inscriptions.PlayerUnavailable";
         string failure = material?.TransformsArtifact == true ? DaoArtifactTransactions.RequirementFailure(player, target)
             : RequirementFailure(player, material, target);
         if (failure.Length == 0 && player.GetModPlayer<InscriptionPlayer>().LocalTransactionCoolingDown)
@@ -66,6 +67,7 @@ public static class InscriptionTransactions
         : material.RefinesArtifact ? RefinementRules.StoneCost(level) : material.TargetKind == InscriptionKind.None ? 0 : InscriptionRules.SpiritStoneCost;
     public static void Request(Player player, int toolSlot, int toolType, int targetSlot, int targetType, int prefix, byte previous, byte previousLevel = 0, bool previousAwakened = false)
     {
+        if (!InscriptionPlayer.CanTransact(player)) return;
         if (toolSlot < 0 || toolSlot >= 58 || targetSlot < 0 || targetSlot >= 58) return;
         Item tool = player.inventory[toolSlot];
         if (Main.netMode == NetmodeID.SinglePlayer) {
@@ -80,7 +82,7 @@ public static class InscriptionTransactions
     }
     public static void HandleRequest(Player player, int toolSlot, int toolType, int targetSlot, int targetType, int prefix, byte previous, byte previousLevel = 0, bool previousAwakened = false)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode == NetmodeID.MultiplayerClient || !InscriptionPlayer.CanTransact(player)
             || (Main.netMode == NetmodeID.Server && !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)
             || toolSlot < 0 || toolSlot >= Math.Min(58, player.inventory.Length) || toolSlot != player.selectedItem
             || targetSlot < 0 || targetSlot >= Math.Min(58, player.inventory.Length) || targetSlot == toolSlot) return;

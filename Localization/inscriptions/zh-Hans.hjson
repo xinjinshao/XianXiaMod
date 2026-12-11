@@ -7,6 +7,7 @@ Mods: {
    Keyboard: 键盘
    Gamepad: 手柄
    Unbound: 未绑定
+   PlayerUnavailable: 现在无法操作装备，请恢复行动后再试。
    TransactionCoolingDown: 祭坛或装备操作仍在冷却，请稍后再确认。
    TargetChanged: "装备或世界路线已变化，旧预览已清除。请重新选择目标；尚未提交操作或消耗材料。"
    None: 无铭刻
