@@ -406,7 +406,21 @@ public partial class SummonAuditSystem
     private static void AuditReloadedTownCommission(Action<bool, string> check, CultivationTownNPC resident, Player visitor)
     {
         var quest = CommissionQuestFixtures().Single(entry => entry.Npc == resident.Name && entry.Prior.Length == 0);
-        int first = resident.Mod.Find<ModItem>(quest.Reward1).Type, second = resident.Mod.Find<ModItem>(quest.Reward2).Type;
+        int TypeOf(string name) => resident.Mod.Find<ModItem>(name).Type;
+        int first = TypeOf(quest.Reward1), second = TypeOf(quest.Reward2);
+        bool chain = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_TOWN_FOLLOWUP") == "1";
+        var next = CommissionQuestFixtures().Single(entry => entry.Prior == quest.Id);
+        var claims = chain ? new[] { quest.Id, next.Id } : new[] { quest.Id };
+        var bosses = chain ? new[] { quest.Boss, next.Boss } : new[] { quest.Boss };
+        var expected = new List<(int Type, int Stack)> { (first, quest.Stack1), (second, quest.Stack2) };
+        if (chain)
+        {
+            expected.Clear();
+            expected.Add((first, quest.Stack1 - 1));
+            expected.Add((TypeOf(next.Reward1), next.Stack1));
+            expected.Add((TypeOf(next.Reward2), next.Stack2));
+        }
+        bool Matches(Item[] drops) => drops.Select(item => (item.type, item.stack)).Order().SequenceEqual(expected.Order());
         var world = ModContent.GetInstance<DownedBossSystem>();
         var savedWorld = new TagCompound();
         world.SaveWorldData(savedWorld);
@@ -424,15 +438,15 @@ public partial class SummonAuditSystem
             if (!string.IsNullOrEmpty(restoredTotal))
             {
                 check(int.TryParse(restoredTotal, out int restoredReputation) && DownedBossSystem.SectReputation == restoredReputation
-                    && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id })
-                    && DownedBossSystem.DownedBosses.SetEquals(new[] { quest.Boss }),
+                    && DownedBossSystem.ClaimedCommissions.SetEquals(claims)
+                    && DownedBossSystem.DownedBosses.SetEquals(bosses),
                     "cold server restores the exact boss, commission receipt and reputation from the world file");
                 // Inspect the original post-load item table, before the isolated replay fixture replaces its entries.
-                check(!items.Any(item => item.active && (item.type == first || item.type == second)),
-                    "current world archive restores the receipt but does not restore either uncollected commission reward stack");
+                check(!items.Any(item => item.active && expected.Any(stack => stack.Type == item.type)),
+                    "loading a world does not spawn uncollected drops before the claimant requests recovery");
                 resident.ClaimCommissionOnServer(visitor);
                 check(!Main.item.Any(item => item.active) && DownedBossSystem.SectReputation == restoredReputation
-                    && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { quest.Id }),
+                    && DownedBossSystem.ClaimedCommissions.SetEquals(claims),
                     "cold server does not grant rewards or reputation on replay of its saved commission");
                 CommissionRecovery.Handle(visitor, resident, visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken());
                 check(!Main.item.Any(item => item.active), "same player slot without the saved credential cannot recover drops");
@@ -447,25 +461,23 @@ public partial class SummonAuditSystem
                     visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken()), "loaded and unrelated characters have distinct credentials");
                 Array.Fill(Main.timeItemSlotCannotBeReusedFor, 10);
                 string busy = AuditRecoveryClick(check, resident, claimant);
-                check(!Main.item.Any(item => item.active) && busy == Language.GetTextValue("Mods.XianXia.NPCs.Commission.RecoveryBusy", 2),
-                    "blocked recovery preserves both pending stacks and reports the exact deficit");
+                check(!Main.item.Any(item => item.active) && busy == Language.GetTextValue("Mods.XianXia.NPCs.Commission.RecoveryBusy", expected.Count),
+                    "blocked recovery preserves every pending stack and reports the exact deficit");
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                 string recovered = AuditRecoveryClick(check, resident, claimant);
                 var restored = Main.item.Where(item => item.active).ToArray();
-                check(restored.Length == 2 && restored.All(item => item.playerIndexTheItemIsReservedFor == peer)
-                    && restored.Any(item => item.type == first && item.stack == quest.Stack1)
-                    && restored.Any(item => item.type == second && item.stack == quest.Stack2)
-                    && recovered.Contains(Lang.GetItemNameValue(first)) && recovered.Contains(Lang.GetItemNameValue(second)),
-                    "original credential recovers both exact reserved stacks with localized names");
+                check(Matches(restored) && restored.All(item => item.playerIndexTheItemIsReservedFor == peer)
+                    && expected.All(stack => recovered.Contains($"{Lang.GetItemNameValue(stack.Type)} ×{stack.Stack}")),
+                    "original credential recovers the exact remaining stacks with localized names and amounts");
                 AuditRecoveryClick(check, resident, claimant);
                 check(Main.item.Where(item => item.active).SequenceEqual(restored)
-                    && DownedBossSystem.SectReputation == restoredReputation && DownedBossSystem.ClaimedCommissions.Count == 1,
+                    && DownedBossSystem.SectReputation == restoredReputation && DownedBossSystem.ClaimedCommissions.SetEquals(claims),
                     "replaying recovery cannot duplicate drops or reputation");
-                restored.Single(item => item.type == first).active = false;
+                foreach (Item collected in restored.Skip(1)) collected.active = false;
                 var partial = new TagCompound();
                 ModContent.GetInstance<CommissionRecovery>().SaveWorldData(partial);
                 check(partial.GetList<TagCompound>("drops").Count == 1, "collected stack is omitted on the next save");
-                var remaining = restored.Single(item => item.type == second);
+                var remaining = restored[0];
                 int remainingSlot = Array.FindIndex(Main.item, item => ReferenceEquals(item, remaining));
                 Main.item[remainingSlot] = remaining.Clone();
                 var reused = new TagCompound();
@@ -504,9 +516,37 @@ public partial class SummonAuditSystem
             {
                 check(rewards.All(reward => reward.active && reward.playerIndexTheItemIsReservedFor == winner),
                     "world archive captures the claim with both reward stacks still on the ground");
+                if (chain)
+                {
+                    rewards.Single(item => item.type == first).stack--;
+                    rewards.Single(item => item.type == second).active = false;
+                    var gates = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+                    try
+                    {
+                        Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                        DownedBossSystem.MarkDowned(next.Boss);
+                        int priorTotal = DownedBossSystem.SectReputation;
+                        string path = Path.Combine(Main.SavePath, "XianXia", "TownClaims", resident.Name + ".plr");
+                        var claimant = Player.LoadPlayer(path, false).Player;
+                        claimant.whoAmI = winner;
+                        claimant.active = true;
+                        claimant.Center = resident.NPC.Center;
+                        claimant.SetTalkNPC(resident.NPC.whoAmI, false);
+                        claimant.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.DaoSevering;
+                        string followup = AuditRecoveryClick(check, resident, claimant);
+                        var drops = Main.item.Where(item => item.active).ToArray();
+                        check(DownedBossSystem.ClaimedCommissions.SetEquals(claims)
+                            && DownedBossSystem.SectReputation == priorTotal + next.Reputation
+                            && Matches(drops) && drops.All(item => item.playerIndexTheItemIsReservedFor == winner)
+                            && followup.Contains(Lang.GetItemNameValue(TypeOf(next.Reward1))),
+                            "followup claim preserves the partially collected initial stack and grants both new stacks");
+                        WriteCultivationPlayerFiles(claimant, path);
+                    }
+                    finally { (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = gates; }
+                }
                 var snapshot = new TagCompound();
                 ModContent.GetInstance<CommissionRecovery>().SaveWorldData(snapshot);
-                check(snapshot.GetList<TagCompound>("drops").Count == 2, "save captures both distinct native allocation slots");
+                check(snapshot.GetList<TagCompound>("drops").Count == expected.Count, "save captures exactly the outstanding reward stacks");
                 SaveAuditWorldArchive(check, Path.Combine(Main.SavePath, "XianXia", "TownClaims"), resident.Name);
             }
         }

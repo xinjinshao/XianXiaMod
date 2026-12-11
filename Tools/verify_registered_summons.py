@@ -355,6 +355,8 @@ def main():
     parser.add_argument("--expect-route", choices=ENDGAME_ROUTES)
     parser.add_argument("--expect-resident", choices=TOWN_RESIDENTS)
     parser.add_argument("--expect-resident-name", help="For town-world, require this exact saved given name")
+    parser.add_argument("--town-followup", action="store_true",
+                        help="Include the second commission and a partially collected initial reward in the town archive")
     town_claim = parser.add_mutually_exclusive_group()
     town_claim.add_argument("--save-town-claim-archive", action="store_true")
     town_claim.add_argument("--expect-town-claim-reputation", type=int)
@@ -392,6 +394,8 @@ def main():
         parser.error("--expect-resident-name requires --scope town-world and a nonempty name")
     if (args.save_town_claim_archive or args.expect_town_claim_reputation is not None) and args.scope != "town-world":
         parser.error("town commission archive options require --scope town-world")
+    if args.town_followup and not (args.save_town_claim_archive or args.expect_town_claim_reputation is not None):
+        parser.error("--town-followup requires a town claim save or reload")
     if args.expect_town_claim_reputation is not None and args.expect_town_claim_reputation <= 0:
         parser.error("--expect-town-claim-reputation requires a positive total reputation")
     if args.route_character and (args.scope != "route-world" or len(args.route_character) != len(ENDGAME_ROUTES)):
@@ -498,6 +502,7 @@ def main():
     environment["XIANXIA_AUDIT_TOWN_ARCHIVES"] = "1" if args.save_town_archives else "0"
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT"] = args.expect_resident or ""
     environment["XIANXIA_AUDIT_EXPECT_RESIDENT_NAME"] = args.expect_resident_name or ""
+    environment["XIANXIA_AUDIT_TOWN_FOLLOWUP"] = "1" if args.town_followup else "0"
     environment["XIANXIA_AUDIT_SAVE_TOWN_CLAIM"] = "1" if args.save_town_claim_archive else "0"
     environment["XIANXIA_AUDIT_EXPECT_TOWN_CLAIM_REPUTATION"] = str(args.expect_town_claim_reputation or "")
     environment["XIANXIA_AUDIT_TIDE_ARCHIVE"] = "1" if args.save_tide_archive else "0"
