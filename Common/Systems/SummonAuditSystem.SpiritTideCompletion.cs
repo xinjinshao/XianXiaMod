@@ -255,6 +255,7 @@ public partial class SummonAuditSystem
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 if (wave == 3 && before == 0)
                 {
+                    AuditTideAttackLoad(system, check);
                     foreach (var (attackerType, windup) in new[] {
                         (types[1], 120), (types[2], 120), (ModContent.NPCType<MiasmaFlowerMoth>(), 45),
                         (ModContent.NPCType<IronShardSpirit>(), 75), (ModContent.NPCType<ThunderPatternHawk>(), 140) })
