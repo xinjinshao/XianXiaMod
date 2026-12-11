@@ -410,6 +410,41 @@ public partial class SummonAuditSystem
                 }
                 check(sourceHints > 0, $"native Four Paths verifies non-empty registered drop guidance: {language}");
                 var crafter = new Player { active = true };
+                string NameOf(int type) => Lang.GetItemNameValue(type);
+                foreach (var (level, path, a, b) in new[] {
+                    (0, 1, ItemID.IronAnvil, ItemID.LeadAnvil),
+                    (2, 0, ItemID.MythrilAnvil, ItemID.OrichalcumAnvil),
+                    (4, 1, ItemID.AdamantiteForge, ItemID.TitaniumForge) })
+                {
+                    string optionA = NameOf(a) + " ×1", optionB = NameOf(b) + " ×1";
+                    string[] options = ClassPathManual.Guidance(crafter, level, path).ToArray();
+                    check(options.Any(line => line.Contains(optionA) && line.Contains(optionB)
+                        && line.Contains(" " + Language.GetTextValue(prefix + "Alternative") + " ")),
+                        $"station recipes show both vanilla alternatives: {level}/{language}");
+                    foreach (int carried in new[] { a, b })
+                    {
+                        crafter.inventory[57] = new Item(carried);
+                        check(!ClassPathManual.Guidance(crafter, level, path).Any(line => line.Contains(optionA) && line.Contains(optionB))
+                            && crafter.inventory[57].stack == 1, "either carried station component suppresses both alternatives");
+                    }
+                    crafter.inventory[57] = new Item();
+                }
+                crafter.inventory[0] = new Item(ItemID.HellstoneBar, 7);
+                crafter.inventory[1] = new Item(ItemID.Hellstone, 8);
+                crafter.inventory[2] = new Item(ItemID.Obsidian, 3);
+                string ore = NameOf(ItemID.Hellstone);
+                string bar = NameOf(ItemID.HellstoneBar);
+                check(ClassPathManual.Guidance(crafter, 2, 1).Any(line => line.Contains(bar + " ×3")
+                    && line.Contains(ore + " ×9") && line.Contains(NameOf(ItemID.Obsidian) + " ×3")
+                    && line.Contains(Language.GetTextValue(prefix + "InventoryMissing", ore + " ×1"))),
+                    "three missing Hellstone Bars use three batches and report one missing ore");
+                crafter.inventory[0].stack = 10;
+                check(!ClassPathManual.Guidance(crafter, 2, 1).Any(line => line.Contains(ore + " ×9"))
+                    && crafter.inventory[1].stack == 8 && crafter.inventory[2].stack == 3,
+                    "sufficient bars suppress smelting guidance without consuming ingredients");
+                crafter.inventory[0] = new Item();
+                crafter.inventory[1] = new Item();
+                crafter.inventory[2] = new Item();
                 var furnace = new Item(ModContent.ItemType<HeavenFireFurnace>());
                 var altar = new Item(ModContent.ItemType<DaoSeveringAltar>());
                 string furnaceName = Lang.GetItemNameValue(furnace.type);

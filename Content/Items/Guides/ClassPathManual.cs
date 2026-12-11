@@ -45,25 +45,25 @@ public class ClassPathManual : ModItem
     private static string StationName(int tile) => StationItem(tile) is Item station
         ? Lang.GetItemNameValue(station.type) : Text("SpecialStation");
 
-    private static string RecipeIngredients(Recipe recipe) => string.Join(", ", recipe.requiredItem
+    private static string RecipeIngredients(Recipe recipe, int batches = 1) => string.Join(", ", recipe.requiredItem
         .Where(item => !item.IsAir).Select(item =>
         {
             string name = recipe.ProcessGroupsForText(item.type, out string groupName)
                 ? groupName : Lang.GetItemNameValue(item.type);
-            return $"[i:{item.type}] {name} ×{item.stack}";
+            return $"[i:{item.type}] {name} ×{item.stack * batches}";
         }));
 
     private static int[] InventoryCounts(Player player) =>
         player.inventory.Take(58).Select(item => item.IsAir ? 0 : item.stack).ToArray();
 
-    private static List<(int Type, int Count)> MissingIngredients(Player player, Recipe recipe, int[] available)
+    private static List<(int Type, int Count)> MissingIngredients(Player player, Recipe recipe, int[] available, int batches = 1)
     {
         var missing = new List<(int Type, int Count)>();
         // Reserve exact ingredients first. Each carried unit may satisfy only one requirement.
         foreach (var ingredient in recipe.requiredItem.Where(item => !item.IsAir)
             .OrderBy(item => recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(item.type))))
         {
-            int needed = ingredient.stack;
+            int needed = ingredient.stack * batches;
             for (int slot = 0; slot < available.Length && needed > 0; slot++)
             {
                 if (available[slot] == 0) continue;
@@ -132,6 +132,41 @@ public class ClassPathManual : ModItem
         missing.Select(entry => entry.Type).Where(type =>
             !recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(type)));
 
+    // Only expand the vanilla components used by our station recipes. Requiring the
+    // forward ingredient avoids suggesting reverse conversions or alternate recycling recipes.
+    private static string ComponentGuidance(Player player, Recipe[] recipes, Recipe station,
+        (int Type, int Count) deficit, int[] available)
+    {
+        int groupId = station.acceptedGroups.FirstOrDefault(id =>
+            RecipeGroup.recipeGroups[id].ValidItems.Contains(deficit.Type), -1);
+        IEnumerable<int> choices = groupId < 0 ? new[] { deficit.Type } : RecipeGroup.recipeGroups[groupId].ValidItems;
+        var options = new List<string>();
+        foreach (int type in choices.Order())
+        {
+            int input = type switch
+            {
+                ItemID.HellstoneBar => ItemID.Hellstone,
+                ItemID.IronAnvil => ItemID.IronBar,
+                ItemID.LeadAnvil => ItemID.LeadBar,
+                ItemID.MythrilAnvil => ItemID.MythrilBar,
+                ItemID.OrichalcumAnvil => ItemID.OrichalcumBar,
+                ItemID.AdamantiteForge => ItemID.AdamantiteOre,
+                ItemID.TitaniumForge => ItemID.TitaniumOre,
+                _ => 0
+            };
+            if (input == 0) continue;
+            var recipe = recipes.FirstOrDefault(r => r.createItem.type == type && r.createItem.stack > 0
+                && r.requiredItem.Any(item => item.type == input) && r.Conditions.All(condition => condition.IsMet()));
+            if (recipe == null) continue;
+            int batches = 1 + (deficit.Count - 1) / recipe.createItem.stack;
+            var remaining = (int[])available.Clone();
+            var missing = MissingIngredients(player, recipe, remaining, batches);
+            options.Add(Text("Component", Lang.GetItemNameValue(type), recipe.createItem.stack * batches,
+                RecipeIngredients(recipe, batches), RecipeStations(recipe), InventoryGuidance(recipe, missing)));
+        }
+        return string.Join(" " + Text("Alternative") + " ", options);
+    }
+
     private static IEnumerable<string> StationGuidance(Player player, Recipe[] recipes, int tile,
         HashSet<int> explainedStations, HashSet<int> stationMaterials, int[] available)
     {
@@ -159,6 +194,11 @@ public class ClassPathManual : ModItem
         foreach (int material in ConcreteMissing(recipe, missing).Where(stationMaterials.Add))
             if (MaterialSource(player, material, true) is string source)
                 text += " " + source;
+        foreach (var deficit in missing)
+        {
+            string component = ComponentGuidance(player, recipes, recipe, deficit, available);
+            if (component.Length > 0) text += " " + component;
+        }
         yield return text + " " + InventoryGuidance(recipe, missing, station: true);
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
