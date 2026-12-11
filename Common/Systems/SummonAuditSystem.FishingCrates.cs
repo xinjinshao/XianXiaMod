@@ -74,9 +74,6 @@ public partial class SummonAuditSystem
             AuditConstructedBiomeCrateCatches(check, actor);
             AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
                 ShallowSpiritVeinsBiome.RequiredTiles);
-            if (Main.notTheBeesWorld)
-                AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
-                    ShallowSpiritVeinsBiome.RequiredTiles, honey: true);
             AuditFishingPond<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(check, actor,
                 GreenwoodHerbGardenBiome.RequiredTiles);
             AuditFishingPond<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(check, actor,
@@ -372,7 +369,18 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
-        Dictionary<int, TagCompound> carriedRouteIngredients = null, bool honey = false)
+        Dictionary<int, TagCompound> carriedRouteIngredients = null)
+        where TBiome : ModBiome
+        where TTile : ModTile
+        where TCrate : CultivationFishingCrate
+    {
+        AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
+        if (Main.notTheBeesWorld)
+            AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, null, true);
+    }
+
+    private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
+        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
@@ -617,7 +625,24 @@ public partial class SummonAuditSystem
 
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             int crateSlot = LandCrate();
-            if (honey)
+            var landedHints = new List<TooltipLine>();
+            actor.inventory[crateSlot].ModItem.ModifyTooltips(landedHints);
+            var materialItem = ContentSamples.ItemsByType[crate.BiomeMaterialType];
+            var sourceHints = new List<TooltipLine>();
+            materialItem.GetGlobalItem<MaterialSourceHelp>().ModifyTooltips(materialItem, sourceHints);
+            string biomeName = ModContent.GetInstance<TBiome>().DisplayName.Value;
+            string landedName = actor.inventory[crateSlot].Name;
+            string locationKey = Main.notTheBeesWorld ? "HoneyCrateCatchSite" : "CrateCatchSite";
+            string sourceKey = Main.notTheBeesWorld ? "HoneyFishingSourceAtBiome" : "FishingSourceAtBiome";
+            string localKey = Main.notTheBeesWorld ? "HoneyLocalCrate" : "LocalCrate";
+            check(landedHints.Single(line => line.Name == "CrateCatchSite").Text ==
+                    Language.GetTextValue("Mods.XianXia.FishingGuide." + locationKey, biomeName)
+                && sourceHints.Single(line => line.Name == "FishingSource" + crateType).Text ==
+                    Language.GetTextValue("Mods.XianXia.MaterialSources." + sourceKey, landedName, 2, 4, crate.OpeningStatusText(), biomeName)
+                && actor.GetModPlayer<CultivationFishingPlayer>().GetLocalCrateGuidance().StartsWith(
+                    Language.GetTextValue("Mods.XianXia.FishingGuide." + localKey, landedName, biomeName), StringComparison.Ordinal),
+                $"native landed source agreement {crate.Name} in {liquidName}, hive={Main.notTheBeesWorld}");
+            if (honey && starterGear)
             {
                 AuditHoneyFishedIncense(check, actor, LandCrate, crateSlot, x + 4, y + 6);
                 return;
@@ -713,6 +738,7 @@ public partial class SummonAuditSystem
             RightClickCrateSlot();
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
+            if (honey) return; // The water run continues into crafting and route progression.
             if (crateType == ModContent.ItemType<SpiritVeinFishingCrate>())
                 AuditFishedTalisman(check, actor, rewards, x + 4, y + 6);
             if (summon != 0)
