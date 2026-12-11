@@ -181,10 +181,13 @@ class RewardTests(unittest.TestCase):
                     rows.append(f"Loopback departure {role} step={i} owner={i % 2} disconnect={i == 3} "
                                 f"delta={-1 if role == 'Reader0' else 1} survivor={2 if i % 2 else 5}")
                 if i < 3:
+                    rows.append(f"Loopback clocks {role} step={i} dead=600 skill=1100,470 weak=1790,1760 ward=0")
                     rows.append(f"Loopback recovered {role} step={i} owner={i % 2} frozen=400 elapsed=401")
             logs[role] = "\n".join(rows)
         verify_array_exit(logs)
         for role, old, new in (("server", "delta=1", "delta=16"), ("Reader0", "delta=-1", "delta=-16"),
+                               ("server", "1100,470", "1100,1100"), ("Reader1", "ward=0", "ward=30"),
+                               ("server", "1790,1760", "1790,1160"), ("Reader0", "clocks Reader0 step=1", "missing"),
                                ("server", "elapsed=401", "elapsed=402"), ("Reader0", "elapsed=401", "elapsed=436"),
                                ("Reader1", "frozen=400", "frozen=0"), ("server", "recovered server step=2", "missing"),
                                ("Reader1", "frozen=400 elapsed=401", "frozen=300 elapsed=301"),

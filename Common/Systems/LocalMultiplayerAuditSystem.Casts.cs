@@ -63,6 +63,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Vector2 rangeOrigin;
     private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
     private int retryMask;
+    private int deathSkill, deathWeakness, deadTicks;
     private bool arrayExit, arrayHandoff, watchingExit, exitRequested;
     private int BaseRevision(Player actor) => arrayHandoff && actor.whoAmI == 1 ? 0 : castStep;
     private int exitType, exitTick, clearedTick;
@@ -79,12 +80,24 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe($"array changed during respawn step={castStep}"); return; }
         if (actor.dead)
         {
+            ++deadTicks;
+            if (server && (state.activeSkillCooldown != System.Math.Max(0, deathSkill - deadTicks)
+                || state.tribulationWeakness != deathWeakness || state.wardGuardTimer != 0))
+            { FailWipe($"death clocks step={castStep} ticks={deadTicks} skill={state.activeSkillCooldown}/{deathSkill} weakness={state.tribulationWeakness}/{deathWeakness}"); return; }
             if (aliveTicks != 0) FailWipe($"unexpected second death step={castStep} alive={aliveTicks}");
             else if (server && state.arrayDeploymentCooldown != frozenCooldown)
                 FailWipe($"array death cooldown step={castStep} frozen={frozenCooldown} now={state.arrayDeploymentCooldown}");
             return;
         }
         ++aliveTicks;
+        if (aliveTicks == 30)
+        {
+            if (state.wardGuardTimer != 0 || deadTicks <= 0 || server &&
+                (System.Math.Abs(deathWeakness - state.tribulationWeakness - aliveTicks) > 1 ||
+                 System.Math.Abs(System.Math.Max(0, deathSkill - deadTicks - aliveTicks) - state.activeSkillCooldown) > 1))
+            { FailWipe($"respawn clocks step={castStep}"); return; }
+            Report($"Loopback clocks {role} step={castStep} dead={deadTicks} skill={deathSkill},{state.activeSkillCooldown} weak={deathWeakness},{state.tribulationWeakness} ward={state.wardGuardTimer}");
+        }
         if (!server && Main.myPlayer == owner && aliveTicks == 30)
         {
             var held = actor.HeldItem;
@@ -153,7 +166,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         stable = wormTicks = 0;
         if (!disconnect)
         {
-            frozenCooldown = actor.GetModPlayer<XianXiaPlayer>().arrayDeploymentCooldown;
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            deathSkill = state.activeSkillCooldown;
+            deathWeakness = state.tribulationWeakness;
+            deadTicks = 0;
+            if (deathSkill <= 0 || deathWeakness <= 0 || state.wardGuardTimer != 0)
+            { FailWipe($"invalid death baseline {role} {deathSkill}/{deathWeakness}/{state.wardGuardTimer}"); return; }
+            frozenCooldown = state.arrayDeploymentCooldown;
             aliveTicks = 0;
             retryReceived = false;
             if (!actor.dead || frozenCooldown is <= 0 or >= 480) FailWipe($"missing frozen cooldown step={castStep}");
@@ -414,6 +433,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (done && stable >= 45)
         {
+            if (server && arrayExit && castStep < 3)
+            {
+                var ownerState = Main.player[castStep % 2].GetModPlayer<XianXiaPlayer>();
+                ownerState.activeSkillCooldown = 1200;
+                ownerState.wardGuardTimer = 180;
+                ownerState.tribulationWeakness = 1800;
+                ownerState.SyncPlayer(-1, -1, false);
+            }
             Report($"Loopback cast {role} step={castStep} item={sample.Name} ids={castIds[0]},{castIds[1]} cost={castCost} array={sample.DeploysArray}");
             if (arrayExit || arrayHandoff && castStep < 2)
             {

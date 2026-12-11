@@ -293,6 +293,22 @@ Check(Convert.ToInt32(snapshotType.GetProperty("SkillCooldown").GetValue(skillSn
 Load(Tag(("activeSkillCooldown",-1), ("arrayDeploymentCooldown",480), ("tribulationWeakness",10800)));
 Check(IntField("activeSkillCooldown")==0 && IntField("arrayDeploymentCooldown")==480 && IntField("tribulationWeakness")==10800,
     "Invalid skill timer does not erase valid deployment cooldown or weakness.");
+var orbProgram=type.BaseType.Assembly.GetType("Terraria.Program",true);orbProgram.GetField("SavePath",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic).SetValue(null,Path.Combine(Path.GetTempPath(),"XianXia-native-hook-tests"));
+var deathMode = type.BaseType.Assembly.GetType("Terraria.Main", true).GetField("netMode");
+object previousDeathMode = deathMode.GetValue(null);
+try {
+    foreach (int mode in new[] { 0, 1 }) {
+        deathMode.SetValue(null, mode);
+        Load(Tag(("activeSkillCooldown", 2), ("arrayDeploymentCooldown", 75), ("tribulationWeakness", 120)));
+        type.GetField("wardGuardTimer").SetValue(player, 2);
+        foreach (int expected in new[] { 1, 0, 0 }) {
+            type.GetMethod("UpdateDead").Invoke(player, null);
+            Check(IntField("activeSkillCooldown") == expected && IntField("wardGuardTimer") == 0
+                && IntField("arrayDeploymentCooldown") == 75 && IntField("tribulationWeakness") == 120,
+                "Dead single-player and client ticks expire skills once, drop guard and freeze field and weakness.");
+        }
+    }
+} finally { deathMode.SetValue(null, previousDeathMode); }
 Load(Tag(("activeSkillCooldown",999999)));
 Check(IntField("activeSkillCooldown")==1200,"Actual saved cooldown is bounded.");
 Load(Tag());
@@ -434,7 +450,6 @@ Check((int)itemType.GetField("damage").GetValue(nativeCodex)==230&&(int)itemType
 var orbType=type.Assembly.GetType("XianXia.Content.Projectiles.ArchiveStarOrb",true);object actualOrb=Activator.CreateInstance(orbType);object nativeOrb=Activator.CreateInstance(projectileType);
 orbType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(actualOrb,nativeOrb);orbType.GetMethod("SetDefaults").Invoke(actualOrb,null);
 Check(ReferenceEquals(projectileType.GetProperty("DamageType").GetValue(nativeOrb),magicClass)&&(bool)projectileType.GetField("tileCollide").GetValue(nativeOrb)&&(int)projectileType.GetField("penetrate").GetValue(nativeOrb)==4,"Real orb has magic collision and bounded penetration defaults");
-var orbProgram=projectileType.Assembly.GetType("Terraria.Program",true);orbProgram.GetField("SavePath",BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic).SetValue(null,Path.Combine(Path.GetTempPath(),"XianXia-native-hook-tests"));
 var orbMain=projectileType.Assembly.GetType("Terraria.Main",true);object orbPlayers=orbMain.GetField("player").GetValue(null),orbMode=orbMain.GetField("netMode").GetValue(null);
 // Standalone copies have no installed ModPlayers: client window semantics, authority rejection separately.
 try {

@@ -351,6 +351,16 @@ def verify_array_exit(logs):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
         recoveries = re.findall(rf"Loopback recovered {role} step=(\d+) owner=(\d+) frozen=(\d+) elapsed=(\d+)", logs[role])
+        clocks = re.findall(rf"Loopback clocks {role} step=(\d+) dead=(\d+) skill=(\d+),(\d+) weak=(\d+),(\d+) ward=(\d+)", logs[role])
+        if len(clocks) != 3:
+            raise RuntimeError(f"Missing death clocks on {role}")
+        for i, row in enumerate(clocks):
+            step, dead, skill, remaining, weak, resumed, ward = map(int, row)
+            tolerance = 1 if role == "server" else 35
+            if (step != i or dead <= 0 or not 0 < skill <= 1200 or not 0 < weak <= 1800 or ward
+                    or abs(max(0, skill - dead - 30) - remaining) > tolerance
+                    or abs(weak - resumed - 30) > tolerance):
+                raise RuntimeError(f"Invalid death clocks on {role}: {row}")
         if len(recoveries) != 3:
             raise RuntimeError(f"Missing array respawns on {role}")
         if role == "server":
