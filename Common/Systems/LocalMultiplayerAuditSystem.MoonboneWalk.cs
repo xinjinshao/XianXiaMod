@@ -508,6 +508,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             ChestSite.FurnaceWorkshop => "Workshop",
             ChestSite.SectRuin => "Hall",
             ChestSite.ShallowChamber => "Chamber",
+            ChestSite.Moonbone => "Terrace",
+            ChestSite.HeavenCourt => "Court",
             _ => null
         };
         if (kind == null) return true;

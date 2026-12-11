@@ -338,7 +338,7 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
         "server-reload": ["server reloaded empty"],
         reconnect_log: [f"{reconnect} opened empty"],
     }
-    if structure in ("Greenwood garden", "Furnace workshop", "Sect ruin", "Shallow chamber"):
+    if structure != "Thunder shrine":
         evidence[reconnect_log].insert(0, f"{reconnect} read ledger hint for empty chest")
     for name in ("Reader0", "Reader1"):
         outcome = f"collected {bundle}" if name == winner else "opened empty"

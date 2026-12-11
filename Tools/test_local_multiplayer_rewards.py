@@ -131,8 +131,14 @@ class RewardTests(unittest.TestCase):
                 "Reader1": "Loopback Moonbone chest Reader1 ready\nLoopback Moonbone chest Reader1 requested\n"
                            "Loopback Moonbone chest Reader1 opened empty",
                 "server-reload": "Loopback Moonbone chest server reloaded empty",
-                "Reader1-reload": "Loopback Moonbone chest Reader1 opened empty"}
+                "Reader1-reload": "Loopback Moonbone chest Reader1 read ledger hint for empty chest\n"
+                                  "Loopback Moonbone chest Reader1 opened empty"}
         verify_moonbone_chest(logs)
+        for hint in ("", "Loopback Moonbone chest Reader1 read ledger hint for empty chest\n"
+                         "Loopback Moonbone chest Reader1 read ledger hint for empty chest"):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**logs, "Reader1-reload": logs["Reader1-reload"].replace(
+                    "Loopback Moonbone chest Reader1 read ledger hint for empty chest", hint)})
         for role, line in logs.items():
             for invalid in ("", line + "\n" + line):
                 with self.subTest(role=role, invalid=invalid), self.assertRaises(RuntimeError):
@@ -156,10 +162,12 @@ class RewardTests(unittest.TestCase):
         court = {role: log.replace("Moonbone", "Heaven court").replace("2/12/30", "2/20/2")
                  for role, log in walked.items()}
         verify_moonbone_chest(court, walk=True, structure="Heaven court")
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**court, "Reader1-reload": court["Reader1-reload"].replace("Heaven court", "Moonbone", 1)},
+                                  walk=True, structure="Heaven court")
         furnace = {role: log.replace("Heaven court", "Furnace workshop").replace("2/20/2", "9/10/1")
                    for role, log in court.items()}
         furnace_hint = "Loopback Furnace workshop chest Reader1 read ledger hint for empty chest"
-        furnace["Reader1-reload"] = furnace_hint + "\n" + furnace["Reader1-reload"]
         verify_moonbone_chest(furnace, walk=True, structure="Furnace workshop")
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**furnace, "Reader1-reload": furnace["Reader1-reload"].replace(furnace_hint, "")},
@@ -191,7 +199,6 @@ class RewardTests(unittest.TestCase):
         sect = {role: log.replace("Heaven court", "Sect ruin").replace("2/20/2", "10/2/2/10")
                 for role, log in court.items()}
         sect_hint = "Loopback Sect ruin chest Reader1 read ledger hint for empty chest"
-        sect["Reader1-reload"] = sect_hint + "\n" + sect["Reader1-reload"]
         sect["server"] = "Loopback Sect ruin chest server bundle=10/2/2/10\n" + sect["server"]
         verify_moonbone_chest(sect, walk=True, structure="Sect ruin")
         with self.assertRaises(RuntimeError):
@@ -214,7 +221,6 @@ class RewardTests(unittest.TestCase):
         garden = {role: log.replace("Heaven court", "Greenwood garden").replace("2/20/2", "2/2/2")
                   for role, log in court.items()}
         hint = "Loopback Greenwood garden chest Reader1 read ledger hint for empty chest"
-        garden["Reader1-reload"] = hint + "\n" + garden["Reader1-reload"]
         verify_moonbone_chest(garden, walk=True, structure="Greenwood garden")
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**garden, "Reader1-reload": garden["Reader1-reload"].replace(hint, "")},
@@ -247,7 +253,6 @@ class RewardTests(unittest.TestCase):
         shallow = {role: log.replace("Heaven court", "Shallow chamber").replace("2/20/2", "12/25/1")
                    for role, log in court.items()}
         shallow_hint = "Loopback Shallow chamber chest Reader1 read ledger hint for empty chest"
-        shallow["Reader1-reload"] = shallow_hint + "\n" + shallow["Reader1-reload"]
         verify_moonbone_chest(shallow, walk=True, structure="Shallow chamber")
         contest = {**shallow, "server": shallow["server"].replace("emptied, released and saved",
                                                                   "confirmed one mined cell and empty chest")
@@ -295,6 +300,7 @@ class RewardTests(unittest.TestCase):
                                   walk=True, structure="Shallow chamber")
         thunder = {role: log.replace("Heaven court", "Thunder shrine").replace("2/20/2", "2/2/30")
                    for role, log in court.items()}
+        thunder["Reader1-reload"] = thunder["Reader1-reload"].split("\n", 1)[1]
         for name in ("Reader0", "Reader1"):
             thunder[name] = f"Loopback Thunder shrine chest {name} landed distance=192 ticks=34\n" + thunder[name]
         verify_moonbone_chest(thunder, walk=True, structure="Thunder shrine")
