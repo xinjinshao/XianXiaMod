@@ -41,6 +41,8 @@ public class SectRuinPathSystem : ModSystem
             tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
         }
         for (int x = path.Left; x < path.Right; x++) for (int y = path.Top; y < path.Bottom; y++) WorldGen.SquareTileFrame(x,y);
+        if (HasOpenHallEntrance(path, hall) && HasOpenExit(path, hall))
+            WorldGenerationAccess.TryExtendFloor(path, hall, structures, floorOffset: 3, (ushort)brick);
         structures.AddProtectedStructure(path,2);
         return true;
     }
@@ -53,7 +55,7 @@ public class SectRuinPathSystem : ModSystem
             || hall.Width != SectRuinHallSystem.Width || hall.Height != SectRuinHallSystem.Height
             || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return false;
         int floor = hall.Bottom - 3; var allowed = SectRuinHallSystem.NaturalTiles();
-        Rectangle best = default, fallback = default;
+        Rectangle best = default, clear = default, fallback = default;
         failure = ConnectionFailure.NoDryCave;
         foreach (int direction in new[] { -1, 1 }) {
             for (int length = 5; length <= Limit; length++) {
@@ -68,6 +70,8 @@ public class SectRuinPathSystem : ModSystem
                 }
                 if (!WorldGenerationAccess.HasLevelLanding(candidate, hall))
                 {
+                    if ((clear.IsEmpty || candidate.Width < clear.Width) && WorldGenerationAccess.HasOuterClearance(candidate, hall))
+                        clear = candidate;
                     if (fallback.IsEmpty || candidate.Width < fallback.Width) fallback = candidate;
                     continue;
                 }
@@ -75,7 +79,7 @@ public class SectRuinPathSystem : ModSystem
                 break;
             }
         }
-        if (best.IsEmpty) best = fallback;
+        if (best.IsEmpty) best = clear.IsEmpty ? fallback : clear;
         if (best.Width == 0) return false;
         path = best;
         failure = ConnectionFailure.None;
@@ -123,20 +127,7 @@ public class SectRuinPathSystem : ModSystem
             || !WorldGen.InWorld(x, floor, 12)) return false;
         for (int y = floor - 5; y < floor; y++)
             if (Main.tile[x,y].HasTile || Main.tile[x,y].LiquidAmount > 0) return false;
-        return HasCavity(x, floor - 3, hall, path);
-    }
-    private static bool HasCavity(int x, int y, Rectangle hall, Rectangle path)
-    {
-        var pending = new Queue<Point>(); var visited = new HashSet<Point>(); pending.Enqueue(new Point(x,y));
-        while (pending.Count > 0 && visited.Count < 80) {
-            Point point = pending.Dequeue();
-            if (System.Math.Abs(point.X - x) > 24 || System.Math.Abs(point.Y - y) > 24 || hall.Contains(point) || path.Contains(point)
-                || !WorldGen.InWorld(point.X,point.Y,12) || Main.tile[point.X,point.Y].HasTile || Main.tile[point.X,point.Y].LiquidAmount > 0
-                || !visited.Add(point)) continue;
-            pending.Enqueue(new Point(point.X - 1,point.Y)); pending.Enqueue(new Point(point.X + 1,point.Y));
-            pending.Enqueue(new Point(point.X,point.Y - 1)); pending.Enqueue(new Point(point.X,point.Y + 1));
-        }
-        return visited.Count >= 80;
+        return WorldGenerationAccess.HasDryCavity(x, floor - 3, hall, path);
     }
     private static bool Safe(Rectangle area, StructureMap structures, bool[] allowed)
     {

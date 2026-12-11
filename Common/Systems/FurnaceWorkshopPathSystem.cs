@@ -31,7 +31,7 @@ public class FurnaceWorkshopPathSystem : ModSystem
             || hall.Width != FurnaceWorkshopSystem.Width || hall.Height != FurnaceWorkshopSystem.Height
             || !WorldGen.InWorld(hall.X,hall.Y,12) || hall.X > Main.maxTilesX - hall.Width - 12 || hall.Y > Main.maxTilesY - hall.Height - 12) return default;
         int floor = hall.Bottom - 4; var allowed = SectRuinHallSystem.NaturalTiles(); allowed[ModContent.TileType<SectRuinBrickTile>()] = false; allowed[ModContent.TileType<FurnaceSlagTile>()] = true;
-        Rectangle best = default, fallback = default;
+        Rectangle best = default, unobstructed = default, fallback = default;
         foreach (int direction in new[] { -1, 1 }) {
             int open = 0;
             for (int length = 1; length <= Limit; length++) {
@@ -45,6 +45,8 @@ public class FurnaceWorkshopPathSystem : ModSystem
                 if (!HasOpenExit(candidate,hall) || !Safe(candidate, structures, allowed)) continue;
                 if (!WorldGenerationAccess.HasLevelLanding(candidate, hall))
                 {
+                    if ((unobstructed.IsEmpty || candidate.Width < unobstructed.Width) && WorldGenerationAccess.HasOuterClearance(candidate, hall))
+                        unobstructed = candidate;
                     if (fallback.IsEmpty || candidate.Width < fallback.Width) fallback = candidate;
                     continue;
                 }
@@ -52,7 +54,8 @@ public class FurnaceWorkshopPathSystem : ModSystem
                 break;
             }
         }
-        return best.IsEmpty ? fallback : best;
+        if (!best.IsEmpty) return best;
+        return unobstructed.IsEmpty ? fallback : unobstructed;
     }
 
     internal static bool TryConnect(Rectangle hall, StructureMap structures, out Rectangle path)
@@ -67,33 +70,47 @@ public class FurnaceWorkshopPathSystem : ModSystem
             tile.Slope = SlopeType.Solid; tile.IsHalfBlock = false; tile.TileFrameX = tile.TileFrameY = 0;
         }
         for (int x = best.Left; x < best.Right; x++) for (int y = best.Top; y < best.Bottom; y++) WorldGen.SquareTileFrame(x,y);
+        if (!WorldGenerationAccess.HasOuterClearance(best, hall))
+            TryClearMouth(best, hall, structures);
         TryAddLanding(best, hall, structures);
         structures.AddProtectedStructure(best,2);
         return true;
     }
+    // A 20-pixel hitbox overlaps the second cave column by four pixels.
+    internal static bool TryClearMouth(Rectangle path, Rectangle room, StructureMap structures)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || !HasOpenWorkshopEntrance(path, room) || !HasOpenExit(path, room)) return false;
+        int x = path.Right == room.Left ? path.Left - 2 : path.Right + 1;
+        int floor = path.Bottom - 1;
+        if (!WorldGen.InWorld(x, floor - 4, 12)) return false;
+        Tile roof = Main.tile[x, floor - 4];
+        if (roof.LiquidAmount > 0 || (roof.HasTile && TileID.Sets.Falling[roof.TileType])) return false;
+        for (int y = floor - 3; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (tile.LiquidAmount > 0 || !WorldGenerationProtection.CanChange(x, y, structures)) return false;
+            if (tile.HasTile && tile.TileType is not (TileID.Stone or TileID.Dirt or TileID.Mud or TileID.ClayBlock
+                or TileID.SnowBlock or TileID.IceBlock or TileID.HardenedSand or TileID.Sandstone or TileID.Ash)) return false;
+        }
+        for (int y = floor - 3; y < floor; y++)
+        {
+            Tile tile = Main.tile[x, y];
+            if (!tile.HasTile) continue;
+            tile.HasTile = false;
+            tile.Slope = SlopeType.Solid;
+            tile.IsHalfBlock = false;
+            WorldGen.SquareTileFrame(x, y);
+        }
+        return true;
+    }
+
     // Only extend the floor inside the tunnel's existing two-tile protection buffer.
     internal static bool TryAddLanding(Rectangle path, Rectangle room, StructureMap structures)
     {
         if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || !HasOpenWorkshopEntrance(path, room) || !HasOpenExit(path, room)) return false;
-        bool left = path.Right == room.Left;
-        int edge = left ? path.Left - 1 : path.Right;
-        int outside = edge + (left ? -1 : 1);
-        int floor = path.Bottom - 1;
-        Tile support = Main.tile[edge, floor];
-        if (support.HasTile || support.LiquidAmount != 0 || !WorldGenerationProtection.CanChange(edge, floor, structures))
-            return false;
-        for (int y = floor - 3; y < floor; y++)
-            if (Main.tile[outside, y].HasTile || Main.tile[outside, y].LiquidAmount != 0) return false;
-        if (!WorldGenerationAccess.HasDryCavity(edge, floor - 2, room, path, new Point(edge, floor))) return false;
-
-        support.HasTile = true;
-        support.TileType = (ushort)ModContent.TileType<FurnaceSlagTile>();
-        support.Slope = SlopeType.Solid;
-        support.IsHalfBlock = false;
-        support.TileFrameX = support.TileFrameY = 0;
-        WorldGen.SquareTileFrame(edge, floor);
-        return true;
+        return WorldGenerationAccess.TryExtendFloor(path, room, structures, floorOffset: 2, (ushort)ModContent.TileType<FurnaceSlagTile>());
     }
 
     internal static bool HasOpenWorkshopEntrance(Rectangle path, Rectangle room)

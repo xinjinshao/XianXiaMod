@@ -27,18 +27,24 @@ public partial class SummonAuditSystem {
             check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path refuses solid terrain without a real cave");
             for(int x = room.Right + 5; x < room.Right + 10; x++)for(int y = floor - 4; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
             check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native workshop path refuses a tiny closed cavity");
-            for(int x = room.Right + 10; x < room.Right + 22; x++)for(int y = floor - 10; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
+            for(int x = room.Right + 10; x < room.Right + 26; x++)for(int y = floor - 10; y < floor; y++){Tile t = Main.tile[x,y];t.HasTile=false;}
             Tile lip = Main.tile[room.Right + 10, floor];
             lip.HasTile = false;
             try {
                 var longer = FurnaceWorkshopPathSystem.FindPath(room, map);
                 check(longer.Width == 11 && !lip.HasTile && WorldGenerationAccess.HasLevelLanding(longer, room),
                     "native workshop skips the shortest unsupported exit without changing terrain");
-                for (int x = room.Right + 11; x < room.Right + 22; x++) { Tile t = Main.tile[x, floor]; t.HasTile = false; }
+                for (int x = room.Right + 11; x < room.Right + 26; x++) { Tile t = Main.tile[x, floor]; t.HasTile = false; }
                 check(FurnaceWorkshopPathSystem.FindPath(room, map).Width == 10,
                     "native workshop retains shortest safe tunnel when no level landing exists");
+                Tile obstruction = Main.tile[room.Right + 11, floor - 1];
+                obstruction.HasTile = true;
+                try {
+                    check(FurnaceWorkshopPathSystem.FindPath(room, map).Width == 17 && obstruction.HasTile,
+                        "native workshop prefers a wider clear mouth before adding a landing");
+                } finally { obstruction.HasTile = false; }
             } finally {
-                for (int x = room.Right + 10; x < room.Right + 22; x++) { Tile t = Main.tile[x, floor]; t.HasTile = true; }
+                for (int x = room.Right + 10; x < room.Right + 26; x++) { Tile t = Main.tile[x, floor]; t.HasTile = true; }
             }
             config.EnableWorldGeneration=false;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native disabled generation never excavates workshop path");config.EnableWorldGeneration=true;
             Main.netMode=NetmodeID.MultiplayerClient;check(!FurnaceWorkshopPathSystem.TryConnect(room,map,out _),"native client never excavates workshop path");Main.netMode=NetmodeID.Server;
@@ -57,6 +63,19 @@ public partial class SummonAuditSystem {
                 "native workshop sweep crosses the cavity boundary and passes the anvil");
             check(WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
                 "native level workshop entrance supports walking past the anvil");
+            Tile lower = Main.tile[path.Right + 1, floor - 1];
+            Tile upper = Main.tile[path.Right + 1, floor - 2];
+            lower.HasTile = upper.HasTile = true;
+            upper.TileType = TileID.Containers;
+            var unreserved = new StructureMap();
+            check(!FurnaceWorkshopPathSystem.TryClearMouth(path, room, unreserved) && lower.HasTile && upper.HasTile,
+                "native workshop preserves the entire mouth if one obstruction is furniture");
+            upper.TileType = TileID.Stone;
+            check(!FurnaceWorkshopPathSystem.TryClearMouth(path, room, map) && lower.HasTile && upper.HasTile,
+                "native workshop preserves reserved cave columns");
+            check(FurnaceWorkshopPathSystem.TryClearMouth(path, room, unreserved) && !lower.HasTile && !upper.HasTile
+                && WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true),
+                "native workshop trims only the natural obstruction overlapping the player");
             Tile nearFoot = Main.tile[path.Right, floor];
             Tile farFoot = Main.tile[path.Right + 1, floor];
             try

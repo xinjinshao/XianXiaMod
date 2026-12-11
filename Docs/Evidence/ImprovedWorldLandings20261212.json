@@ -1,0 +1,234 @@
+{
+  "tModLoader": "2026.10.3.1",
+  "PackageRound": 1936,
+  "Worlds": [
+    {
+      "Run": "summons-55a251f2af6044cfa75029c7eda082d6",
+      "ReloadIdentical": true,
+      "Checks": 143016,
+      "WorldSeed": "20261211",
+      "WorldDifficulty": 1,
+      "Width": 4200,
+      "Height": 1200,
+      "SectRuinPaths": [
+        {
+          "X": 3498,
+          "Y": 463,
+          "Width": 32,
+          "Height": 7,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "AttachedHall": true,
+          "OpenHallEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        },
+        {
+          "X": 2145,
+          "Y": 799,
+          "Width": 22,
+          "Height": 7,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "AttachedHall": true,
+          "OpenHallEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "FurnaceWorkshopPaths": [
+        {
+          "X": 3584,
+          "Y": 769,
+          "Width": 5,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 2,
+        "FurnaceWorkshops": 1,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 2,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 1
+      }
+    },
+    {
+      "Run": "summons-84a42d2de0d34c50a94490cfd879f034",
+      "ReloadIdentical": true,
+      "Checks": 142988,
+      "WorldSeed": "20261212",
+      "WorldDifficulty": 1,
+      "Width": 6400,
+      "Height": 1800,
+      "SectRuinPaths": [
+        {
+          "X": 3185,
+          "Y": 983,
+          "Width": 47,
+          "Height": 7,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "AttachedHall": true,
+          "OpenHallEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "FurnaceWorkshopPaths": [
+        {
+          "X": 5536,
+          "Y": 1057,
+          "Width": 7,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        },
+        {
+          "X": 4255,
+          "Y": 846,
+          "Width": 18,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        },
+        {
+          "X": 3899,
+          "Y": 1328,
+          "Width": 5,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 1,
+        "FurnaceWorkshops": 3,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 2,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 1
+      }
+    },
+    {
+      "Run": "summons-d4c4e31f6a214550808fde3b9086707a",
+      "ReloadIdentical": true,
+      "Checks": 142988,
+      "WorldSeed": "20261213",
+      "WorldDifficulty": 2,
+      "Width": 8400,
+      "Height": 2400,
+      "SectRuinPaths": [
+        {
+          "X": 5110,
+          "Y": 1767,
+          "Width": 5,
+          "Height": 7,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "AttachedHall": true,
+          "OpenHallEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        },
+        {
+          "X": 2633,
+          "Y": 1986,
+          "Width": 5,
+          "Height": 7,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "AttachedHall": true,
+          "OpenHallEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "FurnaceWorkshopPaths": [
+        {
+          "X": 5911,
+          "Y": 1224,
+          "Width": 16,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        },
+        {
+          "X": 151,
+          "Y": 908,
+          "Width": 13,
+          "Height": 6,
+          "InteriorClear": true,
+          "ShellIntact": true,
+          "Dry": true,
+          "OpenWorkshopEntrance": true,
+          "OpenCavityExit": true,
+          "PathSweepClear": true,
+          "CavityToCenterClear": true,
+          "CavityToCenterWalkable": true
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 2,
+        "FurnaceWorkshops": 2,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 3,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 2
+      }
+    }
+  ]
+}

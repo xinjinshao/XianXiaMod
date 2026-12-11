@@ -53,6 +53,14 @@ public partial class SummonAuditSystem
             check(SectRuinPathSystem.TryConnect(hall,new StructureMap(),out Rectangle narrowPath)
                 && narrowPath.Width == 5 && SectRuinPathSystem.HasOpenExit(narrowPath,hall),
                 "native path ends before a narrow tall cave and preserves its full connected exit");
+            Reset(); Cavity(-1,6,8,10);
+            Tile missing = Main.tile[hall.Left - 6, floor];
+            missing.HasTile = false;
+            check(SectRuinPathSystem.TryConnect(hall, new StructureMap(), out var bridged)
+                && missing.HasTile && missing.TileType == ModContent.TileType<SectRuinBrickTile>()
+                && SectRuinPathSystem.HasOpenExit(bridged, hall)
+                && WorldGenerationAccess.HasCavityToCenterClearance(bridged, hall, requireFooting: true),
+                "native left ruin adds a brick landing and preserves exactly eighty dry cave cells");
             Reset(); Cavity(1,2,8,10);
             check(!SectRuinPathSystem.TryConnect(hall,new StructureMap(),out _),
                 "native cavity minimum excludes the proposed tunnel footprint");

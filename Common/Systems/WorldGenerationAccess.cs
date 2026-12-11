@@ -24,8 +24,16 @@ internal static class WorldGenerationAccess
         int edge = left ? path.Left - 1 : path.Right;
         int outward = left ? -1 : 1;
         int floor = path.Bottom - 1;
-        if (!WorldGen.InWorld(edge + outward, floor - 3, 12)
-            || GetDryExitDrop(edge, floor, outward, 0) != 0) return false;
+        return HasOuterClearance(path, room) && GetDryExitDrop(edge, floor, outward, 0) == 0;
+    }
+
+    internal static bool HasOuterClearance(Rectangle path, Rectangle room)
+    {
+        bool left = path.Right == room.Left;
+        int edge = left ? path.Left - 1 : path.Right;
+        int outward = left ? -1 : 1;
+        int floor = path.Bottom - 1;
+        if (!WorldGen.InWorld(edge + outward, floor - 3, 12)) return false;
         // The trailing four pixels of the player extend into the second cave column.
         for (int y = floor - 3; y < floor; y++)
         {
@@ -154,6 +162,26 @@ internal static class WorldGenerationAccess
         for (int x = path.Left; x < path.Right; x++)
         for (int y = path.Top; y < path.Bottom; y++)
             WorldGen.SquareTileFrame(x, y);
+    }
+
+    internal static bool TryExtendFloor(Rectangle path, Rectangle room, StructureMap structures, int floorOffset, ushort material)
+    {
+        bool left = path.Right == room.Left;
+        int edge = left ? path.Left - 1 : path.Right;
+        int floor = path.Bottom - 1;
+        Tile support = Main.tile[edge, floor];
+        if (support.HasTile || support.LiquidAmount != 0 || !WorldGenerationProtection.CanChange(edge, floor, structures))
+            return false;
+        if (!HasOuterClearance(path, room)) return false;
+        if (!WorldGenerationAccess.HasDryCavity(edge, floor - floorOffset, room, path, new Point(edge, floor))) return false;
+
+        support.HasTile = true;
+        support.TileType = material;
+        support.Slope = SlopeType.Solid;
+        support.IsHalfBlock = false;
+        support.TileFrameX = support.TileFrameY = 0;
+        WorldGen.SquareTileFrame(edge, floor);
+        return true;
     }
 
     internal static bool HasDryCavity(int x, int y, Rectangle hall,Rectangle path, Point? blocked = null)
