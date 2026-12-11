@@ -251,6 +251,9 @@ def verify_tide(logs):
                     for i, (wave, kills) in enumerate(stages)]
         if rows != expected:
             raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
+        pickups = re.findall(rf"Loopback tide pickup {role} collector=([0-9,]+) observer=([0-9,]+)", logs[role])
+        if pickups != [("1,5,2,20", "0,0,0,0")]:
+            raise RuntimeError(f"Invalid Spirit Tide pickup on {role}: {pickups}")
 
 
 def verify_ammo(logs):
@@ -733,6 +736,10 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"tide-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback tide {name} step={step} ")
+            for name in roles:
+                (root / name / "tide-9.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback tide pickup {name} ")
             verify_tide({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                          for name in roles})
             print("Verified Spirit Tide start, pause, waves, dawn, restart and pearl", flush=True)

@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Xna.Framework;
 using System.Linq;
 using Terraria;
 using Terraria.DataStructures;
@@ -16,6 +17,42 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int tideStep, tideStoneBaseline;
+    private readonly int[,] tideInventoryBaseline = new int[2, 4];
+
+    private static int[] TideRewardTypes() => new[]
+    {
+        ModContent.ItemType<SpiritTidePearl>(), ModContent.ItemType<SpiritHerbSeeds>(),
+        ModContent.ItemType<QiRecoveryPill>(), ModContent.ItemType<LowGradeSpiritStone>()
+    };
+
+    private void CheckTidePickup(bool server, int[] types)
+    {
+        if (!server && Main.myPlayer == 0)
+        {
+            // Follow the existing world items and let Terraria pick them up.
+            foreach (var item in Main.ActiveItems)
+            {
+                if (item.Center.Y >= 800 || System.Array.IndexOf(types, item.type) < 0) continue;
+                Main.LocalPlayer.Center = item.Center;
+                Main.LocalPlayer.velocity = Vector2.Zero;
+                break;
+            }
+        }
+
+        foreach (var item in Main.ActiveItems)
+            if (item.Center.Y < 800 && System.Array.IndexOf(types, item.type) >= 0) return;
+
+        int[] expected = { 1, 5, 2, 20 };
+        for (int player = 0; player < 2; player++)
+        for (int i = 0; i < types.Length; i++)
+        {
+            int delta = RewardCount(player, types[i]) - tideInventoryBaseline[player, i];
+            if (delta != (player == 0 ? expected[i] : 0)) return;
+        }
+        if (++stable < 35) return;
+        Report($"Loopback tide pickup {role} collector=1,5,2,20 observer=0,0,0,0");
+        role = null;
+    }
     private static readonly (int Wave, int Kills)[] TideSteps =
         { (1,0), (1,5), (1,5), (1,5), (2,0), (3,0), (0,0), (1,0), (0,0) };
 
@@ -32,6 +69,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         var tide = ModContent.GetInstance<SpiritTideSystem>();
         if (++wormTicks > 900)
         { FailWipe($"tide timeout {tideStep} wave={SpiritTideSystem.Wave} kills={SpiritTideSystem.Kills} day={Main.dayTime} blood={Main.bloodMoon}"); return; }
+        if (tideStep == TideSteps.Length)
+        {
+            CheckTidePickup(server, TideRewardTypes());
+            return;
+        }
         if (server && wormTicks == 1)
         {
             if (tideStep == 0)
@@ -108,6 +150,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
         if (tideStep == 7) tideStoneBaseline = stones;
         stable = wormTicks = 0;
-        if (++tideStep == TideSteps.Length) role = null;
+        if (++tideStep == TideSteps.Length)
+        {
+            int[] types = TideRewardTypes();
+            for (int player = 0; player < 2; player++)
+            for (int i = 0; i < types.Length; i++)
+                tideInventoryBaseline[player, i] = RewardCount(player, types[i]);
+        }
     }
 }
