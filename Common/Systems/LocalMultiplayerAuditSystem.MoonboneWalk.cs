@@ -239,6 +239,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool rightEntrance = (site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled")))
             || (site == ChestSite.GreenwoodGarden && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-right.enabled")));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
+        bool smelt = site == ChestSite.FurnaceWorkshop && File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-smelt.enabled"));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
@@ -340,6 +341,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             BrewGreenwoodSupplies(local, chestX, chestY, log);
             return;
         }
+        if (workshopSmelting)
+        {
+            SmeltWorkshopSupplies(local, chestX, chestY, log);
+            return;
+        }
         if (shallowMining)
         {
             if (contend)
@@ -397,6 +403,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
             Report($"{log} {role} collected {string.Join('/', supplies.Select(supply => supply.Stack))}");
+            if (smelt)
+            {
+                workshopSmelting = true;
+                wormTicks = 0;
+            }
             if (site == ChestSite.GreenwoodGarden && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-brew.enabled")))
             {
                 greenwoodBrewing = true;
@@ -414,6 +425,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe($"second client reopened a stocked {structure} chest"); return; }
             Report($"{log} {role} opened empty");
+            if (reload && smelt)
+            {
+                if (!HasWorkshopInventory(local, bars: 3, ore: 0))
+                { FailWipe($"workshop smelter reloaded with unexpected inventory: {role}"); return; }
+                Report($"{log} {role} reloaded workshop inventory bars=3 ore=0 wood=10 recall=1");
+            }
             if (reload && site == ChestSite.GreenwoodGarden
                 && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-brew.enabled")))
             {
@@ -442,7 +459,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             shallowMineStoneBefore = CountShallowStones(local);
             wormTicks = 0;
         }
-        if (!shallowMining && !greenwoodBrewing)
+        if (!shallowMining && !greenwoodBrewing && !workshopSmelting)
         {
             if (mine && !reload)
             {
@@ -457,11 +474,57 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private int moonboneChestIndex;
     private bool greenwoodBrewing;
+    private bool workshopSmelting;
     private bool moonboneChestWalking, moonboneChestReached;
     private bool shallowMining;
     private bool shallowMineReady, shallowMineStruck;
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
+
+    private void SmeltWorkshopSupplies(Player player, int chestX, int chestY, string log)
+    {
+        int destination = (chestX - 5) * 16;
+        if (++wormTicks > 240 || System.Math.Abs(player.Bottom.Y - (chestY + 2) * 16) > 6)
+        { FailWipe($"workshop smelter could not reach the furnace: {player.Center}"); return; }
+        if (player.Center.X > destination)
+        {
+            player.velocity.X = -2.5f;
+            return;
+        }
+        player.velocity.X = 0;
+        player.AdjTiles();
+        int slot = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
+        if (slot < 0 || !player.adjTile[TileID.Furnaces] || !Main.mouseItem.IsAir
+            || !HasWorkshopInventory(player, bars: 0, ore: 9))
+        { FailWipe("workshop smelting requires the furnace and the collected supplies"); return; }
+        for (int batch = 1; batch <= 3; batch++)
+        {
+            Recipe recipe = AvailableChestRecipe(ItemID.IronBar);
+            if (recipe == null) { FailWipe($"workshop recipe unavailable for batch {batch}"); return; }
+            Main.CraftItem(recipe);
+            if (Main.mouseItem.type != ItemID.IronBar || Main.mouseItem.stack != 1)
+            { FailWipe($"workshop smelting produced an unexpected result for batch {batch}"); return; }
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
+            if (!Main.mouseItem.IsAir || !HasWorkshopInventory(player, bars: batch, ore: 9 - 3 * batch))
+            { FailWipe($"workshop inventory mismatch after batch {batch}"); return; }
+        }
+        if (AvailableChestRecipe(ItemID.IronBar) != null) { FailWipe("workshop supplied a fourth iron bar"); return; }
+        if (!SaveChestAuditCharacter(player)) return;
+        Report($"{log} {role} saved workshop inventory bars=3 ore=0 wood=10 recall=1");
+        role = null;
+    }
+
+    private static bool HasWorkshopInventory(Player player, int bars, int ore) =>
+        CountCarriedItem(player, ItemID.IronBar) == bars && CountCarriedItem(player, ItemID.IronOre) == ore
+        && CountCarriedItem(player, ItemID.Wood) == 10 && CountCarriedItem(player, ItemID.RecallPotion) == 1;
+
+    private static Recipe AvailableChestRecipe(int type)
+    {
+        Recipe.FindRecipes();
+        return Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+            .FirstOrDefault(recipe => recipe.createItem.type == type);
+    }
 
     private void BrewGreenwoodSupplies(Player player, int chestX, int chestY, string log)
     {
@@ -476,13 +539,6 @@ public sealed partial class LocalMultiplayerAuditSystem
         player.velocity.X = 0;
         player.AdjTiles();
 
-        Recipe Available()
-        {
-            Recipe.FindRecipes();
-            return Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
-                .FirstOrDefault(recipe => recipe.createItem.type == ItemID.RegenerationPotion);
-        }
-
         int Count(int type) => CountCarriedItem(player, type);
         int slot = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
         if (slot < 0 || !player.adjTile[TileID.Bottles] || !Main.mouseItem.IsAir
@@ -490,7 +546,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe("Greenwood brewing requires the bottle station and exactly the collected ingredients"); return; }
         for (int batch = 1; batch <= 2; batch++)
         {
-            Recipe recipe = Available();
+            Recipe recipe = AvailableChestRecipe(ItemID.RegenerationPotion);
             if (recipe == null) { FailWipe($"Greenwood regeneration recipe unavailable for batch {batch}"); return; }
             Main.CraftItem(recipe);
             if (Main.mouseItem.type != ItemID.RegenerationPotion || Main.mouseItem.stack != 1
@@ -501,7 +557,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!Main.mouseItem.IsAir || Count(ItemID.RegenerationPotion) != batch)
             { FailWipe($"Greenwood potion failed to enter inventory for batch {batch}"); return; }
         }
-        if (Available() != null) { FailWipe("Greenwood supplied an unexpected third batch"); return; }
+        if (AvailableChestRecipe(ItemID.RegenerationPotion) != null) { FailWipe("Greenwood supplied an unexpected third batch"); return; }
         Report($"{log} {role} brewed 2 regeneration potions at bottle station");
         if (!SaveChestAuditCharacter(player)) return;
         Report($"{log} {role} saved brewing inventory");

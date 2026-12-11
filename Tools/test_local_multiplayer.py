@@ -317,7 +317,7 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
 
 
 def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False, contest=False, brew=False,
-                          greenwood_right=False):
+                          greenwood_right=False, smelt=False):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
               "Shallow chamber": "12/25/1", "Greenwood garden": "2/2/2", "Furnace workshop": "9/10/1"}.get(structure)
@@ -331,8 +331,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
     winner = owners[0]
-    reconnect = winner if mine or brew else "Reader1"
-    reconnect_log = "brewer-reload" if brew else "miner-reload" if mine else "Reader1-reload"
+    reconnect = winner if mine or brew or smelt else "Reader1"
+    reconnect_log = "smelter-reload" if smelt else "brewer-reload" if brew else "miner-reload" if mine else "Reader1-reload"
     evidence = {
         "server": [f"server exclusive owner={winner}", "server emptied, released and saved"],
         "server-reload": ["server reloaded empty"],
@@ -347,6 +347,9 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
         evidence[reconnect_log].append(f"{winner} reloaded brewing inventory potions=2 ingredients=0")
         if any(" brewed " in logs[name] for name in ("Reader0", "Reader1") if name != winner):
             raise RuntimeError("Greenwood chest observer reported brewing")
+    if smelt:
+        evidence[winner].append(f"{winner} saved workshop inventory bars=3 ore=0 wood=10 recall=1")
+        evidence[reconnect_log].append(f"{winner} reloaded workshop inventory bars=3 ore=0 wood=10 recall=1")
     if contest:
         del evidence[reconnect_log]
         evidence["server"].insert(-1, "server confirmed one mined cell and empty chest")
@@ -751,7 +754,8 @@ def run(engine, dotnet, package, readers, world):
     greenwood_right = "--greenwood-garden-right" in sys.argv
     greenwood_chest = greenwood_brew or greenwood_right or "--greenwood-garden-chest" in sys.argv
     sect_chest = "--sect-ruin-chest" in sys.argv
-    furnace_chest = "--furnace-workshop-chest" in sys.argv
+    furnace_smelt = "--furnace-workshop-smelt" in sys.argv
+    furnace_chest = furnace_smelt or "--furnace-workshop-chest" in sys.argv
     cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest or greenwood_chest or sect_chest or furnace_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
@@ -806,6 +810,8 @@ def run(engine, dotnet, package, readers, world):
         if cave_walk:
             if furnace_chest:
                 (save / "furnace-workshop-chest.enabled").touch()
+            if furnace_smelt:
+                (save / "furnace-workshop-smelt.enabled").touch()
             if sect_chest:
                 (save / "sect-ruin-chest.enabled").touch()
             if greenwood_chest:
@@ -1013,6 +1019,11 @@ def run(engine, dotnet, package, readers, world):
                              if f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace"))
                 wait_for(owner, f"{chest_log} {owner} saved brewing inventory")
                 reconnects = [(owner, "brewer-reload")]
+            if furnace_smelt:
+                owner = next(name for name in clients
+                             if f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace"))
+                wait_for(owner, f"{chest_log} {owner} saved workshop inventory")
+                reconnects = [(owner, "smelter-reload")]
             wait_for("server", f"{chest_log} server emptied, released and saved")
             for proc in reversed(processes):
                 proc.terminate()
@@ -1031,12 +1042,14 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded mining inventory")
                 if greenwood_brew:
                     wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded brewing inventory potions=2 ingredients=0")
+                if furnace_smelt:
+                    wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded workshop inventory")
             log_names = ["server", "Reader0", "Reader1", "server-reload", *(label for _, label in reconnects)]
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                    for name in log_names},
                                   walk=moonbone_chest_walk or structure != "Moonbone", structure=structure,
                                   mine=shallow_mine, shallow_right=shallow_right, contest=shallow_contest,
-                                  brew=greenwood_brew, greenwood_right=greenwood_right)
+                                  brew=greenwood_brew, greenwood_right=greenwood_right, smelt=furnace_smelt)
             print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
@@ -1512,4 +1525,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chest", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
