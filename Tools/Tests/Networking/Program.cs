@@ -149,6 +149,11 @@ held.ModItem.Effect = p => p.State.spiritualEnergy--;
 void Use(byte slot = 0, int type = 123) => Packet(0, w => { w.Write((byte)5); w.Write(slot); w.Write(type); });
 Use(59); Use(0, 999);
 Check(held.stack == 2 && held.ModItem.Uses == 0, "Wrong slot/type cannot execute or consume items.");
+Game.player[0].ghost = true;
+Use();
+Check(held.stack == 2 && held.ModItem.Uses == 0 && Game.player[0].State.ProgressionItemCooldown == 0,
+    "Ghost progression request neither executes nor consumes an item or cooldown");
+Game.player[0].ghost = false;
 held.ModItem.Allowed = false;
 Use();
 Check(held.stack == 2 && held.ModItem.Uses == 0, "Failed server eligibility never consumes item.");

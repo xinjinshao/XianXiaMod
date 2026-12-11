@@ -29,6 +29,10 @@ public partial class SummonAuditSystem
                 var actor=new Player {whoAmI=0,active=true,statLife=100};actor.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,400);Main.player[0]=actor;
                 var state=actor.GetModPlayer<XianXiaPlayer>();state.cultivationStage=(CultivationStage)stage;state.discoveredSpiritualEnergy=true;state.ResetEffects();
                 long lastSession=0;
+                actor.ghost=true;
+                var idle=state.CaptureSnapshot();
+                check(!state.TryRetryTribulation() && state.CaptureSnapshot()==idle,"native ghost cannot start a trial");
+                actor.ghost=false;
                 check(state.TryRetryTribulation(),"native initial retry starts through actual player API");
                 for(int attempt=0;attempt<=10;attempt++) {
                     check(state.tribulationTimer==durations[stage-3][Math.Min(attempt,3)]&&state.tribulationAttempts==attempt,"native retry uses actual API and expected insight duration table through ten failures");
@@ -63,6 +67,31 @@ public partial class SummonAuditSystem
                     // Continue this actual retry in the next loop; only clear the old entity fixtures.
                     Clear();
                 }
+                state.tribulationTimer=1;
+                state.tribulationAttempts=0;
+                actor.ghost=true;
+                var pending=state.CaptureSnapshot();
+                Main.netMode=NetmodeID.MultiplayerClient;
+                update.Invoke(state,null);
+                check(state.CaptureSnapshot()==pending,"native ghost replica waits for the authoritative trial result");
+                Main.netMode=netMode;
+                update.Invoke(state,null);
+                var ended=state.CaptureSnapshot();
+                check(state.tribulationTimer==0 && state.tribulationAttempts==1 && state.tribulationComprehension==0
+                    && state.CanRetryTribulation(),"native last-tick ghost fails without earning clearance");
+                update.Invoke(state,null);
+                check(!state.TryRetryTribulation() && state.CaptureSnapshot()==ended,"native ghost failure remains idempotent");
+                actor.ghost=false;
+                check(state.TryRetryTribulation(),"native living player retries after ghost failure");
+                var fresh=new Player {whoAmI=0,active=true,ghost=true};
+                Main.player[0]=fresh;
+                var beginner=fresh.GetModPlayer<XianXiaPlayer>();
+                var initial=beginner.CaptureSnapshot();
+                beginner.UnlockQiAwakening();
+                check(beginner.CanAdvanceCultivation(CultivationStage.QiAwakening)
+                    && !beginner.CanUseBreakthroughItem(CultivationStage.QiAwakening)
+                    && !beginner.TryAdvanceCultivation(CultivationStage.QiAwakening) && beginner.CaptureSnapshot()==initial,
+                    "native ghost cannot awaken or advance through an otherwise unlocked realm");
             }
         } finally {
             for(int i=0;i<freeNpcs.Length;i++)Main.npc[freeNpcs[i]]=oldNpcs[i];for(int i=0;i<freeShots.Length;i++)Main.projectile[freeShots[i]]=oldShots[i];

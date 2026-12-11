@@ -286,7 +286,7 @@ public class XianXiaPlayer : ModPlayer
 
     public void UnlockQiAwakening()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || Player == null || !Player.active || Player.dead
+        if (Main.netMode == NetmodeID.MultiplayerClient || Player == null || !Player.active || Player.dead || Player.ghost
             || Player.noItems || Player.CCed || !CanAdvanceCultivation(CultivationStage.QiAwakening)) return;
         discoveredSpiritualEnergy = true;
         if (cultivationStage < CultivationStage.QiAwakening)
@@ -310,7 +310,7 @@ public class XianXiaPlayer : ModPlayer
 
     public bool TryAdvanceCultivation(CultivationStage targetStage, float recoveryMultiplier = 1f)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !CanAdvanceCultivation(targetStage))
+        if (Main.netMode == NetmodeID.MultiplayerClient || Player.ghost || !CanAdvanceCultivation(targetStage))
         {
             return false;
         }
@@ -348,7 +348,7 @@ public class XianXiaPlayer : ModPlayer
 
     public bool TryRetryTribulation()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !CanRetryTribulation() || Player.dead)
+        if (Main.netMode == NetmodeID.MultiplayerClient || !CanRetryTribulation() || Player.dead || Player.ghost)
             return false;
         BeginTribulation(cultivationStage);
         return true;
@@ -356,6 +356,7 @@ public class XianXiaPlayer : ModPlayer
 
     public bool CanUseBreakthroughItem(CultivationStage targetStage)
     {
+        if (Player.ghost) return false;
         string failure = GetBreakthroughFailure(targetStage);
         bool canAdvance = failure.Length == 0;
         if (!canAdvance && Main.myPlayer == Player.whoAmI)
@@ -462,6 +463,11 @@ public class XianXiaPlayer : ModPlayer
             return;
         }
 
+        if (Player.ghost)
+        {
+            HandleTribulationFailure();
+            return;
+        }
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             Player.AddBuff(ModContent.BuffType<global::XianXia.Content.Buffs.TribulationPressureBuff>(), 2);

@@ -37,7 +37,7 @@ public class CultivationItemTransactions : GlobalItem
     public static void HandleRequest(Player player, int slot, int type)
     {
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
-        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.ghost || player.noItems || player.CCed
             || !state.NetworkInitialized || slot < 0 || slot != player.selectedItem
             || slot >= player.inventory.Length || state.ProgressionItemCooldown > 0) return;
         Item item = player.inventory[slot];
