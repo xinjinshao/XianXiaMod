@@ -308,6 +308,26 @@ public partial class SummonAuditSystem
                 var culture = GameCulture.FromCultureName(language);
                 LanguageManager.Instance.SetLanguage(culture);
                 check(Language.ActiveCulture == culture, $"native Four Paths uses requested recipe culture: {language}");
+                const string prefix = "Mods.XianXia.ClassPaths.";
+                string complete = Language.GetTextValue(prefix + "InventoryComplete");
+                var manualRecipe = Main.recipe.Take(Recipe.numRecipes).Single(r => !r.Disabled
+                    && r.createItem.type == ModContent.ItemType<ClassPathManual>() && r.acceptedGroups.Contains(RecipeGroupID.Wood));
+                var collector = new Player { active = true };
+                collector.inventory[0] = new Item(ItemID.Wood, 4);
+                collector.inventory[57] = new Item(ItemID.BorealWood, 5);
+                collector.inventory[58] = new Item(ItemID.Wood, 10);
+                collector.inventory[1] = new Item(ItemID.FallenStar);
+                string wood = RecipeGroup.recipeGroups[RecipeGroupID.Wood].GetText();
+                check(ClassPathManual.InventoryGuidance(collector, manualRecipe) == Language.GetTextValue(prefix + "InventoryMissing", wood + " ×1")
+                    && collector.inventory[57].stack == 5 && collector.inventory[58].stack == 10,
+                    "Four Paths counts mixed wood through slot 57 without using the cursor or changing inventory");
+                collector.inventory[57].stack++;
+                check(ClassPathManual.InventoryGuidance(collector, manualRecipe) == complete && !complete.Contains("Mods.XianXia."),
+                    "Four Paths accepts exact mixed-group inventory coverage");
+                collector.inventory[57].stack++;
+                collector.inventory[1].TurnToAir();
+                check(ClassPathManual.InventoryGuidance(collector, manualRecipe) == Language.GetTextValue(prefix + "InventoryMissing",
+                    Lang.GetItemNameValue(ItemID.FallenStar) + " ×1"), "extra wood cannot satisfy a missing star");
                 int sourceHints = 0;
                 for (int stage = 0; stage < 6; stage++)
                 for (int path = 0; path < 4; path++)
@@ -341,6 +361,15 @@ public partial class SummonAuditSystem
                             string name = group < 0 ? Lang.GetItemNameValue(ingredient.type) : RecipeGroup.recipeGroups[group].GetText();
                             return $"[i:{ingredient.type}] {name} ×{ingredient.stack}";
                         }).ToArray();
+                        var stocked = new Player { active = true };
+                        int index = 0;
+                        foreach (Item requirement in recipe.requiredItem.Where(i => !i.IsAir))
+                            stocked.inventory[index++] = requirement.Clone();
+                        check(lines.Contains(ClassPathManual.InventoryGuidance(viewer, recipe))
+                            && ClassPathManual.InventoryGuidance(viewer, recipe) != complete
+                            && ClassPathManual.InventoryGuidance(stocked, recipe) == complete
+                            && ClassPathManual.Guidance(stocked, stage, path).Contains(complete),
+                            $"Four Paths reports empty and fully stocked inventory per registered recipe: {stage}/{path}/{language}");
                         var stations = recipe.requiredTile.Select(tile => ContentSamples.ItemsByType.Values
                             .Where(item => item.createTile == tile).Select(item => Lang.GetItemNameValue(item.type)).ToArray()).ToArray();
                         check(lines.Any(line => ingredients.All(ingredient => line.Contains(ingredient, StringComparison.Ordinal))
@@ -387,10 +416,11 @@ public partial class SummonAuditSystem
                         && recipe.createItem.type == stationType);
                     string placement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", stationName);
                     string[] missing = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
+                    string stationSupplies = ClassPathManual.InventoryGuidance(crafter, stationRecipe);
                     crafter.inventory[0] = station;
                     string[] carried = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
                     string[] acquisition = missing.Except(carried).ToArray();
-                    check(acquisition.Length == 1 && acquisition[0].Contains(stationName)
+                    check(acquisition.Length == 1 && acquisition[0].Contains(stationName) && acquisition[0].EndsWith(stationSupplies)
                         && stationRecipe.requiredItem.All(item => acquisition[0].Contains($"×{item.stack}"))
                         && !acquisition[0].Contains("Mods.XianXia.") && !acquisition[0].Contains("{0}"),
                         $"native Four Paths shows one localized station recipe for a missing {name}: {language}");

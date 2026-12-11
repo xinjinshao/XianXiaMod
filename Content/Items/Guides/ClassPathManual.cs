@@ -53,6 +53,32 @@ public class ClassPathManual : ModItem
             return $"[i:{item.type}] {name} ×{item.stack}";
         }));
 
+    internal static string InventoryGuidance(Player player, Recipe recipe)
+    {
+        var missing = new List<string>();
+        // Reserve exact ingredients first. Each carried unit may satisfy only one requirement.
+        int[] available = player.inventory.Take(58).Select(item => item.IsAir ? 0 : item.stack).ToArray();
+        foreach (var ingredient in recipe.requiredItem.Where(item => !item.IsAir)
+            .OrderBy(item => recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(item.type))))
+        {
+            int needed = ingredient.stack;
+            for (int slot = 0; slot < available.Length && needed > 0; slot++)
+            {
+                if (available[slot] == 0) continue;
+                int type = player.inventory[slot].type;
+                if (type != ingredient.type && !recipe.AcceptedByItemGroups(type, ingredient.type)) continue;
+                int used = Math.Min(available[slot], needed);
+                available[slot] -= used;
+                needed -= used;
+            }
+            if (needed == 0) continue;
+            string name = recipe.ProcessGroupsForText(ingredient.type, out string groupName)
+                ? groupName : Lang.GetItemNameValue(ingredient.type);
+            missing.Add($"{name} ×{needed}");
+        }
+        return missing.Count == 0 ? Text("InventoryComplete") : Text("InventoryMissing", string.Join(", ", missing));
+    }
+
     private static string RecipeStations(Recipe recipe) => recipe.requiredTile.Count == 0
         ? Text("ByHand") : string.Join(", ", recipe.requiredTile.Select(StationName));
 
@@ -99,8 +125,9 @@ public class ClassPathManual : ModItem
             foreach (string hint in StationGuidance(player, recipes, prerequisite, explainedStations))
                 yield return hint;
         string text = Text("StationRecipe", name, RecipeIngredients(recipe), RecipeStations(recipe));
-        yield return recipe.Conditions.Count == 0 ? text
-            : text + " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
+        if (recipe.Conditions.Count > 0)
+            text += " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
+        yield return text + " " + InventoryGuidance(player, recipe);
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
         (0,0) => ModContent.ItemType<WoodgrainFlyingSword>(), (0,1) => ModContent.ItemType<SpiritwoodCrossbow>(),
@@ -128,6 +155,7 @@ public class ClassPathManual : ModItem
         var explainedStations = new HashSet<int>();
         foreach (Recipe recipe in recipes.Where(recipe => recipe.createItem.type == type)) {
             yield return Text("Recipe", RecipeIngredients(recipe), RecipeStations(recipe));
+            yield return InventoryGuidance(player, recipe);
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
             foreach (int tile in recipe.requiredTile)
                 foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations))
