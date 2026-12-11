@@ -319,7 +319,7 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
 
 
 def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False, contest=False, brew=False,
-                          greenwood_right=False, smelt=False, smith=False, sect_stock=False):
+                          greenwood_right=False, smelt=False, smith=False, sect_stock=False, furnace_index=None):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
               "Shallow chamber": "12/25/1", "Greenwood garden": "2/2/2", "Furnace workshop": "9/10/1"}.get(structure)
@@ -403,6 +403,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
             evidence[name].insert(0, thunder_landing_evidence(logs[name], name, prefix, 192))
     if structure == "Sect ruin":
         evidence["server"].insert(0, f"server bundle={bundle}")
+    if furnace_index is not None:
+        evidence["server"].insert(0, f"server selected workshop={furnace_index}")
     for name, expected in evidence.items():
         rows = re.findall(rf"{prefix} ([^\r\n]+)", logs[name])
         if rows != expected:
@@ -764,7 +766,11 @@ def run(engine, dotnet, package, readers, world):
     sect_chest = sect_stock or "--sect-ruin-chest" in sys.argv
     furnace_smith = "--furnace-workshop-chain" in sys.argv
     furnace_smelt = furnace_smith or "--furnace-workshop-smelt" in sys.argv
-    furnace_chest = furnace_smelt or "--furnace-workshop-chest" in sys.argv
+    furnace_indices = [arg.split("=", 1)[1] for arg in sys.argv if arg.startswith("--furnace-workshop-index=")]
+    if len(furnace_indices) > 1 or any(not re.fullmatch(r"[1-3]", value) for value in furnace_indices):
+        raise ValueError("Expected one Furnace workshop index from 1 to 3")
+    furnace_index = int(furnace_indices[0]) if furnace_indices else None
+    furnace_chest = furnace_smelt or furnace_index is not None or "--furnace-workshop-chest" in sys.argv
     cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest or greenwood_chest or sect_chest or furnace_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
@@ -819,6 +825,8 @@ def run(engine, dotnet, package, readers, world):
         if cave_walk:
             if furnace_chest:
                 (save / "furnace-workshop-chest.enabled").touch()
+            if furnace_index is not None:
+                (save / "furnace-workshop-index.txt").write_text(str(furnace_index), encoding="ascii")
             if furnace_smelt:
                 (save / "furnace-workshop-smelt.enabled").touch()
             if furnace_smith:
@@ -1070,7 +1078,7 @@ def run(engine, dotnet, package, readers, world):
                                   walk=moonbone_chest_walk or structure != "Moonbone", structure=structure,
                                   mine=shallow_mine, shallow_right=shallow_right, contest=shallow_contest,
                                   brew=greenwood_brew, greenwood_right=greenwood_right, smelt=furnace_smelt, smith=furnace_smith,
-                                  sect_stock=sect_stock)
+                                  sect_stock=sect_stock, furnace_index=furnace_index)
             print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
@@ -1546,4 +1554,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

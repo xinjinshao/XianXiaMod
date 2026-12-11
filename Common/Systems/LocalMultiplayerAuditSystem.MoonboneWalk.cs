@@ -266,7 +266,16 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (!bossReady)
             {
-                foreach (var (x, y, start, stop) in ChestSites(site, lootedMine: false, rightEntrance))
+                var sites = ChestSites(site, lootedMine: false, rightEntrance);
+                string selection = Path.Combine(Main.SavePath, "furnace-workshop-index.txt");
+                if (site == ChestSite.FurnaceWorkshop && File.Exists(selection))
+                {
+                    if (!int.TryParse(File.ReadAllText(selection), out int number) || number < 1)
+                    { FailWipe("invalid Furnace workshop index"); return; }
+                    sites = sites.OrderBy(candidate => candidate.X).ThenBy(candidate => candidate.Y).Skip(number - 1).Take(1);
+                    Report($"{log} server selected workshop={number}");
+                }
+                foreach (var (x, y, start, stop) in sites)
                 {
                     if (rightEntrance && start <= stop) continue;
                     int index = Chest.FindChest(x, y);

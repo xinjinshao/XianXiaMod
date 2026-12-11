@@ -172,6 +172,11 @@ class RewardTests(unittest.TestCase):
                    for role, log in court.items()}
         furnace_hint = "Loopback Furnace workshop chest Reader1 read ledger hint for empty chest"
         verify_moonbone_chest(furnace, walk=True, structure="Furnace workshop")
+        selected = {**furnace, "server": "Loopback Furnace workshop chest server selected workshop=2\n" + furnace["server"]}
+        verify_moonbone_chest(selected, walk=True, structure="Furnace workshop", furnace_index=2)
+        for result in (selected, furnace):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest(result, walk=True, structure="Furnace workshop", furnace_index=3)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**furnace, "Reader1-reload": furnace["Reader1-reload"].replace(furnace_hint, "")},
                                   walk=True, structure="Furnace workshop")
