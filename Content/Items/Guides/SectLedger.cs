@@ -181,10 +181,8 @@ public class SectLedger : ModItem
             if (!player.adjTile[TileID.WorkBenches])
             {
                 string talismanName = Lang.GetItemNameValue(talisman);
-                if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
-                    return materials + "\n" + Guidance("TalismanPlaceWorkbench").Format(workbench, talismanName);
-                if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.WorkBench)
-                    return materials + "\n" + Guidance("PlaceWorkbenchFromCursor").Format(workbench, talismanName);
+                string placement = WorkbenchPlacementGuidance(player, talismanName);
+                if (placement.Length > 0) return materials + placement;
 
                 string preparation = materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, talismanName);
                 return preparation + WorkbenchRecipeGuidance(workbench);
@@ -266,11 +264,8 @@ public class SectLedger : ModItem
         }
         string progress = "\n" + Guidance("TalismanFishingPoleMaterials").Format(group?.GetText() ?? Lang.GetItemNameValue(wood.type), carried, wood.stack);
         if (player.adjTile[TileID.WorkBenches]) return hint + progress;
-        if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
-            return "\n" + Guidance("FishingPolePlaceWorkbench").Format(bench, name) + progress;
-        if (local && !Main.mouseItem.IsAir && Main.mouseItem.type == ItemID.WorkBench)
-            return "\n" + Guidance("PlaceWorkbenchFromCursor").Format(bench, name) + progress;
-        return hint + progress + WorkbenchRecipeGuidance(bench);
+        string placement = WorkbenchPlacementGuidance(player, name, "FishingPolePlaceWorkbench");
+        return placement.Length > 0 ? placement + progress : hint + progress + WorkbenchRecipeGuidance(bench);
     }
 
     private static string WorkbenchRecipeGuidance(string workbench)
@@ -903,16 +898,16 @@ public class SectLedger : ModItem
     private static string MaterialProgress(Player player, int type, int required) =>
         $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
 
-    private static string WorkbenchPlacementGuidance(Player player, string itemName)
+    private static string WorkbenchPlacementGuidance(Player player, string itemName, string placementKey = "TalismanPlaceWorkbench")
     {
-        if (player.adjTile[TileID.WorkBenches])
-            return "";
+        if (player.adjTile[TileID.WorkBenches]) return "";
 
-        string workbench = Lang.GetItemNameValue(ItemID.WorkBench);
-        if (CarriedCount(player, ItemID.WorkBench, 1) > 0)
-            return "\n" + Guidance("TalismanPlaceWorkbench").Format(workbench, itemName);
-        if (HasLocalItemOnCursor(player, ItemID.WorkBench))
-            return "\n" + Guidance("PlaceWorkbenchFromCursor").Format(workbench, itemName);
+        static bool IsWorkbench(Item item) => !item.IsAir && item.createTile == TileID.WorkBenches;
+        Item carried = player.inventory.Take(58).FirstOrDefault(IsWorkbench);
+        if (carried != null)
+            return "\n" + Guidance(placementKey).Format(carried.Name, itemName);
+        if (Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer && IsWorkbench(Main.mouseItem))
+            return "\n" + Guidance("PlaceWorkbenchFromCursor").Format(Main.mouseItem.Name, itemName);
         return "";
     }
 

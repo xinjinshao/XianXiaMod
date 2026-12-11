@@ -97,6 +97,14 @@ public partial class SummonAuditSystem
             string readyForKey = SectLedger.RecipeGuidance(gardenSummon, actor);
             check(readyForKey.Contains(needKeyBench) && !fullyFunded.Contains(needKeyBench) && actor.inventory[1].stack == 4,
                 "native ledger directs the player to craft the missing key when all materials are funded without consuming any");
+            int alternateBench = ContentSamples.ItemsByType.Values
+                .First(item => item.type > 0 && item.type < ItemID.Count && item.type != ItemID.WorkBench
+                    && item.createTile == TileID.WorkBenches).type;
+            actor.inventory[8] = new Item(alternateBench);
+            string variantKey = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.TalismanPlaceWorkbench",
+                actor.inventory[8].Name, Lang.GetItemNameValue(gardenKey));
+            check(SectLedger.RecipeGuidance(gardenSummon, actor).Contains(variantKey),
+                "native ledger identifies a workbench variant for the intermediate key");
             actor.inventory[8] = new Item(ItemID.WorkBench);
             string benchItem = Lang.GetItemNameValue(ItemID.WorkBench);
             string placeKeyBench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.TalismanPlaceWorkbench",
@@ -116,6 +124,15 @@ public partial class SummonAuditSystem
             try
             {
                 Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = actor.whoAmI;
+                Main.mouseItem = new Item(alternateBench);
+                string variantCursor = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.PlaceWorkbenchFromCursor",
+                    Main.mouseItem.Name, Lang.GetItemNameValue(gardenSummon));
+                check(SectLedger.RecipeGuidance(gardenSummon, actor).Contains(variantCursor),
+                    "native ledger names the cursor bench variant for a summon");
+                Main.myPlayer = (actor.whoAmI + 1) % Main.maxPlayers;
+                check(!SectLedger.RecipeGuidance(gardenSummon, actor).Contains(variantCursor),
+                    "native ledger ignores a different player's cursor bench");
                 Main.myPlayer = actor.whoAmI;
                 Main.mouseItem = new Item(ItemID.WorkBench);
                 string transferBench = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.PlaceWorkbenchFromCursor",
@@ -1258,6 +1275,18 @@ public partial class SummonAuditSystem
             string benchDisplay = Lang.GetItemNameValue(ItemID.WorkBench);
             string poleDisplay = Lang.GetItemNameValue(ItemID.WoodFishingPole);
             string talismanDisplay = Lang.GetItemNameValue(ModContent.ItemType<QiDrawingTalisman>());
+            var variants = ContentSamples.ItemsByType.Values
+                .Where(item => item.type > 0 && item.type < ItemID.Count && item.type != ItemID.WorkBench
+                    && item.createTile == TileID.WorkBenches).ToArray();
+            check(variants.Length > 1, "native ledger fixture includes multiple vanilla workbench styles");
+            foreach (var sample in variants)
+            {
+                beginner.inventory[57] = new Item(sample.type);
+                string placement = ledger.GetLocalization("Guidance.FishingPolePlaceWorkbench").Format(sample.Name, poleDisplay);
+                check(SectLedger.GetPreparation(beginner).Contains(placement) && Main.mouseItem == craftedBench,
+                    $"native pole guidance prioritizes carried workbench style {sample.type} over the cursor");
+            }
+            beginner.inventory[57] = new Item();
             string moveBenchForPole = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(benchDisplay, poleDisplay);
             string moveBenchForTalisman = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(benchDisplay, talismanDisplay);
             check(craftedBench.type == ItemID.WorkBench && craftedBench.stack == 1
@@ -1267,6 +1296,10 @@ public partial class SummonAuditSystem
                 "native freshly crafted workbench on the cursor is named for starter pole preparation");
             beginner.inventory[0] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiDrawingTalisman.SpiritStoneCost);
             beginner.inventory[1] = new Item(ModContent.ItemType<SpiritGel>(), QiDrawingTalisman.SpiritGelCost);
+            Main.mouseItem = new Item(variants[0].type);
+            string alternateCursor = ledger.GetLocalization("Guidance.PlaceWorkbenchFromCursor").Format(Main.mouseItem.Name, talismanDisplay);
+            check(SectLedger.GetPreparation(beginner).Contains(alternateCursor), "native talisman guidance names alternate cursor bench");
+            Main.mouseItem = craftedBench;
             check(SectLedger.GetPreparation(beginner).Contains(moveBenchForTalisman) && Main.mouseItem == craftedBench,
                 "native cursor workbench is also named when talisman ingredients are ready");
             Main.mouseLeft = Main.mouseLeftRelease = true;
