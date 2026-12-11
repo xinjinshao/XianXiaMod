@@ -13,6 +13,23 @@ namespace XianXia.Common.NPCs;
 public abstract class LinkedWormNPC : ModNPC
 {
     private static long nextInstance;
+    private int untargetedTicks;
+
+    // Nearby dead players can keep the engine's activity timer refreshed.
+    // Count consecutive missed targets on the authority, independent of timeLeft.
+    internal bool RetireIfUntargeted(bool hasTarget)
+    {
+        if (!IsWormHead || Main.netMode == NetmodeID.MultiplayerClient) return false;
+        if (hasTarget)
+        {
+            untargetedTicks = 0;
+            return false;
+        }
+        if (++untargetedTicks < 30) return false;
+        SegmentedWormAI.Deactivate(NPC);
+        return true;
+    }
+
     private long instance;
     internal long HeadInstance { get; private set; }
     internal long PreviousInstance { get; private set; }

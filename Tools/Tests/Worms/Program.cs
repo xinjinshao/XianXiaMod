@@ -183,4 +183,28 @@ foreach (var segment in remoteChain)
 }
 remoteChain[2].realLife = 7;
 Check(!SegmentedWormAI.ResolveLinks(remoteChain[2], out _) && remoteChain[2].realLife == 7, "conflicting client link stays rejected");
+foreach (int mode in new[] { 0, 1, 2 })
+{
+    head = Setup();
+    SegmentedWormAI.TrySpawnChain(head, 11, 12, 1);
+    Main.netMode = mode;
+    var retiring = (TestHead)head.ModNPC;
+    for (int tick = 1; tick < 30; tick++)
+        Check(!retiring.RetireIfUntargeted(false) && head.active, "short target loss preserves head");
+    Check(!retiring.RetireIfUntargeted(true) && head.active, "reacquisition cancels retirement");
+    for (int tick = 1; tick < 30; tick++)
+    {
+        head.timeLeft = 750;
+        Check(!retiring.RetireIfUntargeted(false) && head.active, "fresh grace period after return");
+    }
+    Check(retiring.RetireIfUntargeted(false) == (mode != 1) && head.active == (mode == 1),
+        "only authority removes head at thirty consecutive lost ticks");
+    Check(NetMessage.Calls == (mode == 2 ? 1 : 0), "server broadcasts one removal");
+    if (mode != 1)
+    {
+        SegmentedWormAI.FollowPreviousSegment(Main.npc[1], 16, 0, 0, 0, 10);
+        SegmentedWormAI.FollowPreviousSegment(Main.npc[2], 16, 0, 0, 0, 10);
+        Check(!Main.npc[1].active && !Main.npc[2].active, "retirement clears body and tail");
+    }
+}
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");

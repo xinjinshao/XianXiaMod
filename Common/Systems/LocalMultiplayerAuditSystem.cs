@@ -10,12 +10,12 @@ using XianXia.Common.Players;
 namespace XianXia.Common.Systems;
 
 // Only the loopback runner creates this layout and opts in on each process.
-public sealed class LocalMultiplayerAuditSystem : ModSystem
+public sealed partial class LocalMultiplayerAuditSystem : ModSystem
 {
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe }
     private Phase phase;
     private int wormTicks, matching;
     private bool matched;
@@ -116,6 +116,11 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
         if (role == null || Main.worldName != "SummonProbe" || Main.netMode == NetmodeID.SinglePlayer) return;
         bool server = Main.netMode == NetmodeID.Server;
         if (server ? role != "server" : Main.gameMenu || Main.LocalPlayer.name != role) return;
+        if (phase == Phase.Wipe)
+        {
+            CheckWipe(server);
+            return;
+        }
         if (awaitingCleanup)
         {
             bool remaining = Main.npc.Any(n => n.active && (IsChild(n)
@@ -222,7 +227,10 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
         else
         {
             Report($"Loopback returned {role} Reader0=4/8 Reader1=5/24");
-            role = null;
+            phase = Phase.Wipe;
+            wormTicks = matching = 0;
+            matched = false;
+            deathSent = false;
         }
     }
 }

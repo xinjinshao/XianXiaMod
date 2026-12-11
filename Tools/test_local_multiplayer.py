@@ -127,7 +127,15 @@ def run(engine, dotnet, package, readers, world):
         for role in ("server", "Reader0", "Reader1"):
             wait_for("return" if role == "Reader1" else role,
                      f"Loopback returned {role} Reader0=4/8 Reader1=5/24")
-        print("Verified late join, slot reuse and original character reconnect", flush=True)
+        for role in ("server", "Reader0", "Reader1"):
+            wait_for("return" if role == "Reader1" else role, f"Loopback wipe ready {role} children=")
+        for role in ("Reader0", "Reader1"):
+            (root / role / "wipe.enabled").touch()
+        for role in ("server", "Reader0", "Reader1"):
+            log = "return" if role == "Reader1" else role
+            wait_for(log, f"Loopback both dead {role}")
+            wait_for(log, f"Loopback wipe cleared {role} ticks=")
+        print("Verified reconnect and reward-free worm cleanup after both players died", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)

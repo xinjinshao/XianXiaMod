@@ -71,7 +71,9 @@ public partial class SpiritVeinWyrm : global::XianXia.Common.NPCs.LinkedWormNPC
     public override void AI()
     {
         dashCancelledThisFrame = false;
-        if (!BossTargeting.TryGetLivingTarget(NPC, out Player target))
+        bool hasTarget = BossTargeting.TryGetLivingTarget(NPC, out Player target);
+        if (RetireIfUntargeted(hasTarget)) return;
+        if (!hasTarget)
         {
             NPC.velocity = new Vector2(0f, -2f);
             if (Main.netMode != NetmodeID.MultiplayerClient) {
