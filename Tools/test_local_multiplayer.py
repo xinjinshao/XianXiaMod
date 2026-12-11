@@ -244,6 +244,7 @@ def verify_paid_skills(logs):
 
 
 def verify_tide(logs):
+    reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback tide {role} step=(\d+) wave=(\d+) kills=(\d+) paused=(True|False) pearls=(\d+) seeds=(\d+) pills=(\d+) stoneReward=(\d+)", logs[role])
@@ -251,9 +252,13 @@ def verify_tide(logs):
                     for i, (wave, kills) in enumerate(stages)]
         if rows != expected:
             raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
-        pickups = re.findall(rf"Loopback tide pickup {role} collector=([0-9,]+) observer=([0-9,]+)", logs[role])
-        if pickups != [("1,5,2,20", "0,0,0,0")]:
+        pickups = re.findall(rf"Loopback tide pickup {role} collector=([0-9,]+) observer=([0-9,]+) slots=(\d+,\d+,\d+,\d+)", logs[role])
+        if len(pickups) != 1 or pickups[0][:2] != ("1,5,2,20", "0,0,0,0"):
             raise RuntimeError(f"Invalid Spirit Tide pickup on {role}: {pickups}")
+        slots = tuple(map(int, pickups[0][2].split(",")))
+        if len(set(slots)) != 4 or (reward_slots is not None and reward_slots != slots):
+            raise RuntimeError(f"Inconsistent Spirit Tide reward slots on {role}: {slots}")
+        reward_slots = slots
 
 
 def verify_ammo(logs):
