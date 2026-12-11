@@ -15,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses, Progression }
     private Phase phase;
     private int wormTicks, matching, departureTicks;
     private bool matched;
@@ -102,6 +102,13 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             || !File.Exists(Path.Combine(root, "loopback.enabled"))
             || Directory.GetParent(root)?.Name.StartsWith("dual-", StringComparison.Ordinal) != true) return;
         role = Path.GetFileName(root);
+        if (File.Exists(Path.Combine(root, "progression.enabled")))
+        {
+            phase = Phase.Progression;
+            progressionStep = cooldownSeen = 0;
+            credited = false;
+            return;
+        }
         if (File.Exists(Path.Combine(root, "bosses.enabled")))
         {
             phase = Phase.Bosses;
@@ -153,6 +160,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = Math.Max(2, Main.LocalPlayer.immuneTime);
+        }
+        if (phase == Phase.Progression)
+        {
+            CheckProgression(server);
+            return;
         }
         if (phase == Phase.Bosses)
         {

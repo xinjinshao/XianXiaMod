@@ -145,6 +145,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    progression = "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
     reconnect = "--reconnect" in sys.argv
     handoff = reconnect or "--handoff" in sys.argv
@@ -161,7 +162,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if bosses:
+        if progression:
+            (save / "progression.enabled").touch()
+        elif bosses:
             (save / "bosses.enabled").touch()
             if master:
                 (save / "master.enabled").touch()
@@ -243,8 +246,25 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses:
+            if not catalog and not bosses and not progression:
                 wait_for("server", "Loopback seeded " + name)
+        if progression:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback progression ready {name}")
+            for step, (stages, stacks) in enumerate((("1,0", "1,2"), ("2,1", "1,1"),
+                                                      ("2,2", "2,1"), ("2,2", "2,2"), ("3,3", "1,1"))):
+                if step == 4:
+                    for name in roles:
+                        wait_for(name, f"Loopback progression gate {name}")
+                for name in roles[1:]:
+                    (root / name / f"use-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback progression {name} step={step} stages={stages} stacks={stacks}")
+            for name in roles:
+                wait_for(name, f"Loopback progression cleared {name} masks=8,8")
+            print("Verified concurrent breakthroughs, rejected requests and two complete minor trials", flush=True)
+            return
         if bosses:
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
@@ -392,4 +412,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression")))
