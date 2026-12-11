@@ -163,7 +163,8 @@ try {
                         $log.Contains("XianXia decoration pickup passed full, single slot and all: ") -and
                         $log.Contains("XianXia 12 bag rewards passed full inventory and pickup") -and
                         $log.Contains("XianXia 12 expert boss kills and bag pickups passed") -and
-                        $log.Contains("XianXia worm body and tail kills passed four chains")
+                        $log.Contains("XianXia worm body and tail kills passed four chains") -and
+                        $log.Contains("XianXia worm retreat and reacquisition passed both chains")
                 }
             }
         }

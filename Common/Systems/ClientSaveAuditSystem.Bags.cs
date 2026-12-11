@@ -14,6 +14,59 @@ public sealed partial class ClientSaveAuditSystem
     private int killFrame;
     private int wormFrame;
     private NPC wormHead;
+    private int retreatFrame;
+
+    private bool CheckWormRetreat(Player player)
+    {
+        int trial = retreatFrame / 48, frame = retreatFrame++ % 48;
+        string name = trial == 0 ? "SpiritVeinWyrm" : "ThunderMarshJiao";
+        string progress = trial == 0 ? "spirit_vein_wyrm" : "thunder_marsh_jiao";
+        int head = Mod.Find<ModNPC>(name).Type;
+        int body = Mod.Find<ModNPC>(name + "Body").Type;
+        int tail = Mod.Find<ModNPC>(name + "Tail").Type;
+        int bag = Mod.Find<ModItem>(name + "Bag").Type;
+        string label = $"{name} retreat frame={frame}";
+        if (frame == 0)
+        {
+            DownedBossSystem.DownedBosses.Remove(progress);
+            if (trial == 0) DownedBossSystem.DownedSpiritVeinWyrm = false;
+            int slot = NPC.NewNPC(player.GetSource_Misc("WormRetreatAudit"), (int)player.Center.X + 240,
+                (int)player.Center.Y, head, Target: player.whoAmI);
+            if (slot >= Main.maxNPCs) return BagFailure(label + " spawn");
+            wormHead = Main.npc[slot];
+            return false;
+        }
+        if (DownedBossSystem.DownedBosses.Contains(progress) || (trial == 0 && DownedBossSystem.DownedSpiritVeinWyrm)
+            || Main.item.Any(item => item.active && item.type == bag) || player.HasItem(bag))
+            return BagFailure(label + " unexpected kill credit or bag");
+
+        var segments = Main.npc.Where(n => n.active && (n.type == body || n.type == tail)).ToArray();
+        bool alive = wormHead.active && wormHead.type == head;
+        if (frame <= 6 && (!alive || segments.Length != (trial == 0 ? 8 : 14)))
+            return BagFailure(label + " chain lost before re-engagement");
+        if (frame is 1 or 5 or 6)
+        {
+            if (!BossTargeting.HasLivingTarget(wormHead)
+                || segments.Any(n => n.target != player.whoAmI || n.damage != wormHead.damage))
+                return BagFailure(label + " target not restored");
+        }
+        else if (segments.Any(n => n.damage != 0 || n.target != Main.maxPlayers))
+            return BagFailure(label + " unsafe segment");
+
+        // Translate the whole chain together to preserve geometry and leave the player on safe ground.
+        if (frame is 1 or 4 or 6)
+        {
+            float offset = (frame == 4 ? -1 : 1) * (BossTargeting.MaximumDistance + 600f);
+            wormHead.position.X += offset;
+            foreach (var segment in segments) segment.position.X += offset;
+        }
+        if (frame >= 40 && (alive || segments.Length != 0))
+            return BagFailure($"{label} head={alive}, timeLeft={wormHead.timeLeft}, segments={segments.Length}");
+        if (frame != 47 || trial == 0) return false;
+        wormHead = null;
+        Mod.Logger.Info("XianXia worm retreat and reacquisition passed both chains");
+        return true;
+    }
 
     private bool CheckWormDeaths(Player player)
     {
