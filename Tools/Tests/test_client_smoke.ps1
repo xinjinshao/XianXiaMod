@@ -20,6 +20,9 @@ function Start-Process {
     $fixture.Launches++
     $run = Split-Path $RedirectStandardOutput
     $config = Get-Content -Raw -LiteralPath (Join-Path $run "config.json") | ConvertFrom-Json
+    foreach ($vendor in "Razer", "Corsair", "Logitech", "SteelSeries") {
+        if ($config."Use${vendor}RGB" -ne $false) { throw "Isolated client must disable $vendor integration" }
+    }
     $expectedLanguage = if ($fixture.Launches -gt 8) { "zh-Hans" } else { "en-US" }
     if ($config.Language -ne $expectedLanguage -or [version]$config.LastLaunchedTModLoaderVersion -le [version]"0.0") {
         throw "The isolated client must start with its language and first-run welcome preconfigured"
@@ -35,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10,12,13,14,15,16,17) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -58,6 +61,8 @@ function Start-Process {
             $messages += "Boss Checklist registered 11/12 XianXia bosses."
         }
     }
+    if ($fixture.Launches -eq 15) { $messages = $messages -replace 'v0[.]1[.]5', 'v0.1.6' }
+    if ($fixture.Launches -eq 17) { $messages[1] = "完成最后步骤：XianXia" }
     if ($fixture.Launches -eq 12) { $expectedLanguage = "en-US" }
     if ($fixture.Launches -eq 14) { $messages = @("Device Created", "Finding Mods...") }
     if ($fixture.Launches -ne 13) { $messages = @("[Main Thread/INFO] [tML]: Language: $expectedLanguage") + $messages }
@@ -129,7 +134,18 @@ try {
         }
         if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Language check leaked its client process" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 14) { throw "Runs shared a save directory" }
+    $output = & $tool @options -Language zh-Hans -ExpectedVersion 0.1.6
+    if ($output[-1] -notmatch "passed") { throw "Matching client version rejected" }
+    foreach ($expected in "version mismatch", "Missing XianXia client version") {
+        try {
+            & $tool @options -Language zh-Hans -ExpectedVersion 0.1.6 | Out-Null
+            throw "Accepted the wrong build"
+        } catch {
+            if (!$_.Exception.Message.Contains($expected)) { throw }
+        }
+        if (!$fixture.Client.HasExited -or !$fixture.Client.Disposed) { throw "Version check leaked its client process" }
+    }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 17) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

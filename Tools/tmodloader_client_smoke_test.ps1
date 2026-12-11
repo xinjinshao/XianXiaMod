@@ -6,13 +6,17 @@ param(
     [ValidateSet("en-US", "zh-Hans")][string]$Language = "en-US",
     [string]$DotNetPath = "dotnet",
     [string]$SaveDir = (Join-Path $PSScriptRoot "../.tml-test"),
-    [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90
+    [ValidateRange(1, 3600)][int]$LoadWaitSeconds = 90,
+    [version]$ExpectedVersion
 )
 
 $ErrorActionPreference = "Stop"
 $engine = (Resolve-Path -LiteralPath $TModLoaderDir).Path
 if ([bool]$PackagePath -eq [bool]$Baseline) {
     throw "Specify either PackagePath or Baseline."
+}
+if ($Baseline -and $ExpectedVersion) {
+    throw "ExpectedVersion requires a XianXia package."
 }
 if ($Baseline -and $BossChecklistPackagePath) {
     throw "Boss Checklist compatibility requires the XianXia package."
@@ -47,7 +51,14 @@ if ($BossChecklistPackagePath) {
 }
 $enabled | Set-Content -LiteralPath (Join-Path $mods "enabled.json") -Encoding UTF8
 # Select English for the log milestones. tModLoader treats version 0.0 as a first launch.
-@{ Language = $Language; LastLaunchedTModLoaderVersion = "1.0" } | ConvertTo-Json |
+@{
+    Language = $Language
+    LastLaunchedTModLoaderVersion = "1.0"
+    UseRazerRGB = $false
+    UseCorsairRGB = $false
+    UseLogitechRGB = $false
+    UseSteelSeriesRGB = $false
+} | ConvertTo-Json |
     Set-Content -LiteralPath (Join-Path $runRoot "config.json") -Encoding UTF8
 $stdout = Join-Path $runRoot "client.log"
 $stderr = Join-Path $runRoot "client.err.log"
@@ -75,6 +86,16 @@ try {
         $loaded = $log -match "Adding Recipes" -and $log -match "Mod Load Completed" -and (
             $Baseline -or ($log -match "Adding Content: XianXia\b" -and $log -match "Finalizing Content: XianXia\b"))
         if ($loaded -and !$failed) {
+            if ($ExpectedVersion) {
+                $versions = [regex]::Matches($log, '(?m)Finalizing Content: XianXia(?: \([^\r\n]*?\))? v(\d+(?:\.\d+){1,3})\s*$')
+                if (!$versions.Count) { throw "Missing XianXia client version in $runRoot" }
+                foreach ($entry in $versions) {
+                    $actual = $entry.Groups[1].Value
+                    if ($actual -ne $ExpectedVersion.ToString()) {
+                        throw "XianXia version mismatch. Expected $ExpectedVersion, observed $actual. See $runRoot"
+                    }
+                }
+            }
             $languages = [regex]::Matches($log, '(?m)(?:^|\[tML\]: )Language: ([\w-]+)\s*$')
             if (!$languages.Count) { throw "Client did not report its language. See isolated logs in $runRoot" }
             foreach ($entry in $languages) {
