@@ -152,14 +152,39 @@ public class ClassPathManual : ModItem
             : Text("BossMaterialDirect", materialName, bossName);
     }
 
-    private static string MaterialSource(Player player, int type, bool station)
+    private static string FishingSource(Player player, int type)
+    {
+        var crates = ModContent.GetInstance<MaterialDropSources>().FishingForItem(type);
+        if (crates.Count == 0) return null;
+        const string prefix = "Mods.XianXia.Items.SectLedger.Guidance.SummonMaterial";
+        string material = Lang.GetItemNameValue(type);
+        var unlocked = crates.Where(crate => crate.CanRightClick()).ToArray();
+        var carried = unlocked.FirstOrDefault(crate => player.inventory.Take(58).Any(i => i.type == crate.Type && i.stack > 0));
+        if (carried != null)
+            return Language.GetTextValue(prefix + "CarriedCrate", material, Lang.GetItemNameValue(carried.Type));
+        var cursor = unlocked.FirstOrDefault(crate => OnLocalCursor(player, crate.Type));
+        if (cursor != null)
+            return Language.GetTextValue(prefix + "CursorCrate", material, Lang.GetItemNameValue(cursor.Type));
+        if (type == ModContent.ItemType<Materials.LowGradeSpiritStone>())
+            return Language.GetTextValue("Mods.XianXia.MaterialSources.FishingStoneSource",
+                CultivationFishingCrate.StoneMin, CultivationFishingCrate.StoneMax, unlocked.Length, crates.Count);
+        foreach (var crate in unlocked)
+            if (crate.CatchBiome() is { } biome)
+                return Language.GetTextValue(prefix + "Crate", material, Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value);
+        return null;
+    }
+
+    private static IEnumerable<string> MaterialSources(Player player, int type, bool station)
     {
         var sources = ModContent.GetInstance<MaterialDropSources>();
         var source = sources.ForItem(type).OrderByDescending(MaterialDropSources.IsUnlocked)
             .ThenBy(entry => entry.Tier).ThenBy(entry => entry.NpcType).FirstOrDefault();
-        return source.NpcType > 0
-            ? Text(station ? "StationDrop" : "MaterialDrop", Lang.GetItemNameValue(type), sources.Description(source))
-            : BossMaterialGuidance(player, type);
+        if (source.NpcType > 0)
+            yield return Text(station ? "StationDrop" : "MaterialDrop", Lang.GetItemNameValue(type), sources.Description(source));
+        else if (BossMaterialGuidance(player, type) is string boss)
+            yield return boss;
+        if (FishingSource(player, type) is string fishing)
+            yield return fishing;
     }
 
     private static IEnumerable<int> ConcreteMissing(Recipe recipe, List<(int Type, int Count)> missing) =>
@@ -252,7 +277,7 @@ public class ClassPathManual : ModItem
             text += " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
         var missing = MissingIngredients(player, recipe, available);
         foreach (int material in ConcreteMissing(recipe, missing).Where(stationMaterials.Add))
-            if (MaterialSource(player, material, true) is string source)
+            foreach (string source in MaterialSources(player, material, true))
                 text += "\n" + source;
         foreach (var deficit in missing)
         {
@@ -298,7 +323,7 @@ public class ClassPathManual : ModItem
                 foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations, stationMaterials, available))
                     yield return stationHint;
             foreach (int material in ConcreteMissing(recipe, missing).Where(explainedMaterials.Add))
-                if (MaterialSource(player, material, false) is string source)
+                foreach (string source in MaterialSources(player, material, false))
                     yield return source;
         }
     }

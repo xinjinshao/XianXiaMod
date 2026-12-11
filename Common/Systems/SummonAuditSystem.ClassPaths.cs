@@ -649,6 +649,34 @@ public partial class SummonAuditSystem
                     }
                 }
                 check(sourceHints > 0, $"native Four Paths verifies non-empty registered drop guidance: {language}");
+                var angler = new Player { active = true };
+                var slagCrate = ModContent.GetInstance<Content.Items.Fishing.FurnaceFishingCrate>();
+                string slagName = Lang.GetItemNameValue(slagCrate.BiomeMaterialType);
+                string crateName = Lang.GetItemNameValue(slagCrate.Type);
+                const string fishingPrefix = "Mods.XianXia.Items.SectLedger.Guidance.SummonMaterial";
+                string fishing = Language.GetTextValue(fishingPrefix + "Crate", slagName, crateName, slagCrate.CatchBiome().DisplayName.Value);
+                string openCrate = Language.GetTextValue(fishingPrefix + "CarriedCrate", slagName, crateName);
+                string moveCrate = Language.GetTextValue(fishingPrefix + "CursorCrate", slagName, crateName);
+                string[] FishPlan(int path) => ClassPathManual.Guidance(angler, 1, path).SelectMany(line => line.Split('\n')).ToArray();
+                check(FishPlan(0).Count(line => line == fishing) == 1 && FishPlan(2).Contains(fishing),
+                    $"native fishing source covers shared equipment and station slag once and station-only slag: {language}");
+                var fishingContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                try
+                {
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = angler.whoAmI;
+                    Main.mouseItem = new Item(slagCrate.Type);
+                    check(FishPlan(0).Contains(moveCrate) && !FishPlan(0).Contains(fishing),
+                        $"native Four Paths prefers a local cursor crate to fishing: {language}");
+                    angler.inventory[57] = new Item(slagCrate.Type);
+                    check(FishPlan(2).Contains(openCrate) && !FishPlan(2).Contains(moveCrate) && Main.mouseItem.stack == 1,
+                        $"native Four Paths prioritizes carried station crate without consuming it: {language}");
+                    angler.inventory[0] = new Item(slagCrate.BiomeMaterialType, 17);
+                    check(FishPlan(0).Contains(openCrate), $"native forge still needs slag after equipment reservation: {language}");
+                    angler.inventory[0].stack++;
+                    check(!FishPlan(0).Contains(openCrate), $"native fully funded forge omits slag crate: {language}");
+                }
+                finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = fishingContext; }
                 var crafter = new Player { active = true };
                 string NameOf(int type) => Lang.GetItemNameValue(type);
                 foreach (var (level, path, a, b) in new[] {
