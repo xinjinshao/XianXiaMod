@@ -106,6 +106,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Ammo;
             ammoStep = denialCount = worldGate = 0;
+            paidShots.Clear();
             ammoInput = false;
             return;
         }

@@ -135,6 +135,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         (_, 4) => "BreakthroughRequiresGolem",
         (1, 5) => "BreakthroughRequiresMoonLord",
         (0, 5) or (_, 6) => "NeedEnergy",
+        (_, 7) => "Success",
+        (_, 8) => "CoolingDown",
         _ => null
     };
 
@@ -146,6 +148,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         string key = DenialKey(expected);
         if (!Language.Exists(key) || text != Language.GetTextValue(key) || text.Contains("{$"))
         { FailWipe($"unexpected skill feedback {text}"); return; }
+        if (denialCount == 7)
+        {
+            var state = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
+            int cost = state.GetSpiritualEnergyCost(owner == 0 ? 48 : 60);
+            if (state.ResourceRevision != 1 || state.spiritualEnergy != 530 - cost || state.activeSkillCooldown != 1200)
+            { FailWipe($"skill payment {state.ResourceRevision}/{state.spiritualEnergy}/{state.activeSkillCooldown}"); return; }
+            Report($"Loopback payment {role} owner={owner} energy={state.spiritualEnergy} cooldown={state.activeSkillCooldown}");
+        }
         Report($"Loopback denial {role} owner={owner} index={denialCount} reason={expected}");
         denialCount++;
     }
@@ -172,6 +182,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback denial ready {role}");
         }
         if (!File.Exists(Path.Combine(Main.SavePath, "request-skills.enabled"))) return;
+        if (worldGate == 7)
+        {
+            CheckPaidSkills(server);
+            return;
+        }
         if (worldGate >= 2)
         {
             CheckWorldGate(server);
@@ -225,7 +240,54 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (wormTicks < 90 || !server && denialCount != worldGate + 1) return;
         Report($"Loopback gate checked {role} index={worldGate}");
         wormTicks = 0;
-        if (++worldGate <= 6) return;
+        worldGate++;
+    }
+
+    private readonly System.Collections.Generic.HashSet<(int Owner, int Id)> paidShots = new();
+
+    private void CheckPaidSkills(bool server)
+    {
+        if (!File.Exists(Path.Combine(Main.SavePath, "paid-skills.enabled"))) return;
+        if (++wormTicks == 1 && server)
+        {
+            foreach (var actor in Main.player.Take(2))
+            {
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.ApplySnapshot(state.CaptureSnapshot() with { Stage = 8, ClearedStages = 504, Energy = 530 });
+                state.SyncPlayer(-1, -1, false);
+            }
+        }
+        if (!server && wormTicks is 45 or 105)
+        {
+            var skill = Main.myPlayer == 0 ? ArtifactSkill.HeavenLawVolley : ArtifactSkill.CodexConstellation;
+            var actor = Main.LocalPlayer;
+            string expected = wormTicks == 45 ? null : "Mods.XianXia.Skills.CoolingDown";
+            if (ArtifactSkillTransactions.UnavailableReason(actor, skill) != expected)
+            { FailWipe("paid skill preview mismatch"); return; }
+            Main.mouseX = (int)(actor.Center.X - Main.screenPosition.X);
+            Main.mouseY = (int)(actor.Center.Y - Main.screenPosition.Y) + 200;
+            ArtifactSkillTransactions.Request(actor, skill);
+            if (wormTicks == 45) ArtifactSkillTransactions.Request(actor, skill);
+        }
+        int bolt = ModContent.ProjectileType<HeavenLawBolt>(), orb = ModContent.ProjectileType<ArchiveStarOrb>();
+        foreach (var shot in Main.ActiveProjectiles)
+        {
+            if (shot.type != bolt && shot.type != orb) continue;
+            if (shot.owner != (shot.type == bolt ? 0 : 1) || shot.identity < 0)
+            { FailWipe("paid projectile ownership"); return; }
+            paidShots.Add((shot.owner, shot.identity));
+        }
+        if (wormTicks < 180) return;
+        foreach (var actor in Main.player.Take(2))
+        {
+            var state = actor.GetModPlayer<XianXiaPlayer>();
+            int shots = paidShots.Count(s => s.Owner == actor.whoAmI);
+            if (state.ResourceRevision != 1 || state.activeSkillCooldown is < 1000 or > 1150 || shots != 3)
+            { FailWipe($"paid settlement {actor.whoAmI} {state.ResourceRevision}/{state.activeSkillCooldown}/{shots}"); return; }
+        }
+        if (!server && denialCount != 9) { FailWipe("missing paid skill feedback"); return; }
+        string ids = string.Join(",", paidShots.OrderBy(s => s.Owner).ThenBy(s => s.Id).Select(s => s.Id));
+        Report($"Loopback paid {role} ids={ids}");
         Report($"Loopback denial complete {role} count={denialCount}");
         role = null;
     }

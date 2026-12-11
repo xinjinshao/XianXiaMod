@@ -193,9 +193,26 @@ def verify_skill_denials(logs):
             if rows or counts != ["0"]:
                 raise RuntimeError("Unexpected server notification")
             continue
-        if len(inputs) != 1 or counts != ["7"] or rows != [
-                (inputs[0], str(i), name) for i, name in enumerate(expected[int(inputs[0])])]:
+        if len(inputs) != 1 or counts != ["9"] or rows != [
+                (inputs[0], str(i), name) for i, name in enumerate((*expected[int(inputs[0])], "Success", "CoolingDown"))]:
             raise RuntimeError(f"Unexpected skill feedback on {role}: {rows}")
+
+
+def verify_paid_skills(logs):
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback paid {role} ids=([\d,]+)", logs[role])
+        ids = rows[0].split(",") if len(rows) == 1 else []
+        if (len(ids) != 6 or not all(n.isdigit() for n in ids) or
+                any(len(set(ids[i:i+3])) != 3 for i in (0, 3)) or baseline is not None and ids != baseline):
+            raise RuntimeError(f"Unexpected skill projectiles on {role}: {rows}")
+        baseline = ids
+        if role != "server":
+            owners = re.findall(rf"Loopback input {role} step=0 available=True owner=([01])", logs[role])
+            paid = re.findall(rf"Loopback payment {role} owner=(\d+) energy=(\d+) cooldown=(\d+)", logs[role])
+            # Dao Severing reduces costs by 20%, rounded up: 48 -> 39 and 60 -> 48.
+            if len(owners) != 1 or paid != [(owners[0], "491" if owners[0] == "0" else "482", "1200")]:
+                raise RuntimeError(f"Unexpected skill payment on {role}: {paid}")
 
 
 def verify_ammo(logs):
@@ -679,11 +696,16 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     (root / name / f"world-gate-{index}.enabled").touch()
             for name in roles:
+                wait_for(name, f"Loopback gate checked {name} index=6")
+            for name in roles:
+                (root / name / "paid-skills.enabled").touch()
+            for name in roles:
                 wait_for(name, f"Loopback denial complete {name} count=")
             logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                     for name in roles}
             verify_ammo(logs)
             verify_skill_denials(logs)
+            verify_paid_skills(logs)
             print("Verified native arrow priority, fallback, empty inventory and private skill feedback", flush=True)
             return
         if recovery:
