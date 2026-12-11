@@ -58,13 +58,25 @@ public sealed partial class LocalMultiplayerAuditSystem
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string marker = Path.Combine(root, "star-rope.txt");
         bool visitChest = File.Exists(Path.Combine(Main.SavePath, "star-rope-chest.enabled"));
-        bool reload = server && visitChest && File.Exists(Path.Combine(Main.SavePath, "star-rope-reload.enabled"));
+        bool reload = visitChest && File.Exists(Path.Combine(root, "server", "star-rope-reload.enabled"));
         if (server)
         {
             if (bossReady)
             {
-                if (Main.chest[starRopeChestIndex].item.All(item => item.IsAir)
-                    && !Main.player.Any(player => player.active && player.chest == starRopeChestIndex))
+                var owners = Main.player.Where(player => player.active && player.chest == starRopeChestIndex).ToArray();
+                if (owners.Length > 1)
+                { FailWipe("Star Abyss chest has multiple owners"); return; }
+                if (!File.Exists(Path.Combine(root, "star-chest-release.enabled")))
+                {
+                    if (owners.Length != 1) wormTicks = 0;
+                    else if (!matched && File.Exists(Path.Combine(root, "star-chest-observe.enabled")) && ++wormTicks >= 60)
+                    {
+                        Report($"Loopback Star rope server chest exclusive owner={owners[0].name}");
+                        matched = true;
+                    }
+                    return;
+                }
+                if (owners.Length == 0 && Main.chest[starRopeChestIndex].item.All(item => item.IsAir))
                 {
                     var file = Main.ActiveWorldFileData;
                     if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
@@ -148,7 +160,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         player.fallStart = (int)(player.position.Y / 16);
         if (starRopeVisitingChest)
         {
-            VisitStarBridgeChest(player, supplyX, floorY, inward);
+            VisitStarBridgeChest(player, supplyX, floorY, inward, root, reload);
             return;
         }
         if (starRopeReturning)
@@ -179,30 +191,46 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"Star Abyss climb or landing stopped rise={rise} attached={player.pulley} center={player.Center}");
     }
 
-    private void VisitStarBridgeChest(Player player, int x, int floorY, int inward)
+    private void VisitStarBridgeChest(Player player, int x, int floorY, int inward, string root, bool reload)
     {
-        if (++wormTicks > 600 || Math.Abs(player.Bottom.Y - floorY * 16) > 6)
+        if (Math.Abs(player.Bottom.Y - floorY * 16) > 6)
         { FailWipe($"Star Abyss chest approach stopped at {player.Center}"); return; }
         float target = (x + 1) * 16 - inward * 44;
         player.velocity.X = Math.Clamp((target - player.Center.X) * 0.3f, -2.5f, 2.5f);
-        if (Math.Abs(player.Center.X - target) > 3) return;
+        if (Math.Abs(player.Center.X - target) > 3)
+        {
+            if (++wormTicks > 600) FailWipe($"Star Abyss chest approach timed out at {player.Center}");
+            return;
+        }
         player.velocity.X = 0;
+        if (!reload && !bossReady)
+        {
+            Report($"Loopback Star rope {role} chest ready");
+            bossReady = true;
+            wormTicks = 0;
+        }
+        if (!reload && !File.Exists(Path.Combine(root, "star-chest-contend.enabled"))) return;
         if (player.chest < 0)
         {
-            if (wormTicks % 30 == 0)
+            if (++wormTicks % 30 == 0)
             {
                 NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
                 NetMessage.SendData(MessageID.RequestChestOpen, number: x, number2: floorY - 2);
+                if (!reload && !matched)
+                {
+                    Report($"Loopback Star rope {role} chest requested");
+                    matched = true;
+                }
             }
+            if (wormTicks > 1800) FailWipe("Star Abyss chest open timed out");
             return;
         }
+        if (!reload && !File.Exists(Path.Combine(root, "star-chest-release.enabled"))) return;
         Chest chest = Main.chest[player.chest];
         if (chest == null || chest.x != x || chest.y != floorY - 2)
         { FailWipe("wrong chest opened on Star Abyss bridge"); return; }
-        if (role == "Reader0")
+        if (!reload && ChestHasSupplies(chest, StarBridgeSupplies))
         {
-            if (!ChestHasSupplies(chest, StarBridgeSupplies))
-            { FailWipe("Star Abyss chest supplies missing"); return; }
             string failure = TakeChestSupplies(player, chest, StarBridgeSupplies);
             if (failure != null) { FailWipe(failure); return; }
             Report($"Loopback Star rope {role} collected 40/20/1");

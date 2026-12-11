@@ -250,7 +250,8 @@ def verify_star_rope(logs, chest=False):
     climb = max(0, int(drops[0]) * 16 - 42)
     roles = [("Reader0", "Reader0"), ("Reader1", "Reader1")]
     if chest:
-        if (logs["server"].count("Loopback Star rope server chest emptied, released and saved") != 1
+        owners = re.findall(r"Loopback Star rope server chest exclusive owner=(Reader[01])", logs["server"])
+        if (len(owners) != 1 or logs["server"].count("Loopback Star rope server chest emptied, released and saved") != 1
                 or logs.get("server-reload", "").count("Loopback Star rope server reloaded empty chest") != 1):
             raise RuntimeError("Star Abyss server did not confirm the empty chest before and after restart")
         roles.append(("Reader1", "Reader1-reload"))
@@ -270,12 +271,14 @@ def verify_star_rope(logs, chest=False):
         if (len(returns) != 1 or not 1 <= int(returns[0][0]) <= (600 if chest else 240)
                 or (climb and not chest and returns[0][1] != "True")):
             raise RuntimeError(f"Invalid Star Abyss return on {name}: {returns}")
-        phases = re.findall(rf"Loopback Star rope {name} (climbed|jumped|landed|collected|opened|returned) ", log)
+        phases = re.findall(rf"Loopback Star rope {name} (climbed|jumped|landed|chest ready|chest requested|collected|opened|returned)\b", log)
         expected = ["climbed" if climb else "jumped", "landed"]
         if chest:
-            reward = "collected 40/20/1" if name == "Reader0" else "opened empty"
+            reward = "collected 40/20/1" if log_name == owners[0] else "opened empty"
             if f"Loopback Star rope {name} {reward}" not in log:
                 raise RuntimeError(f"Invalid Star Abyss chest access on {log_name}")
+            if log_name == name:
+                expected.extend(["chest ready", "chest requested"])
             expected.append(reward.split()[0])
         if phases != [*expected, "returned"]:
             raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
@@ -837,9 +840,6 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server", f"Loopback difficulty server master={master}")
         clients = {}
         for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
-            if star_chest and name == "Reader1":
-                wait_for("Reader0", "Loopback Star rope Reader0 collected 40/20/1")
-                wait_for("server", "Loopback Star rope server chest emptied, released and saved")
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             clients[name] = joined
@@ -879,10 +879,20 @@ def run(engine, dotnet, package, readers, world):
             print("Verified natural Moonbone chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
+            if star_chest:
+                for name in clients:
+                    wait_for(name, f"Loopback Star rope {name} chest ready")
+                (root / "star-chest-contend.enabled").touch()
+                for name in clients:
+                    wait_for(name, f"Loopback Star rope {name} chest requested")
+                (root / "star-chest-observe.enabled").touch()
+                wait_for("server", "Loopback Star rope server chest exclusive owner=")
+                (root / "star-chest-release.enabled").touch()
             for name in clients:
                 wait_for(name, f"Loopback Star rope {name} returned")
             log_names = ["server", "Reader0", "Reader1"]
             if star_chest:
+                wait_for("server", "Loopback Star rope server chest emptied, released and saved")
                 for proc in reversed(processes):
                     proc.terminate()
                     proc.wait(timeout=10)
