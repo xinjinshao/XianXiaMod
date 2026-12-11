@@ -170,6 +170,27 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (tideStep == 8) valid &= stones == tideStoneBaseline + 20;
         stable = valid ? stable + 1 : 0;
         if (stable < 35) return;
+        if (!server && hud != null)
+        {
+            var measured = Terraria.GameContent.FontAssets.MouseText.Value.MeasureString(hud);
+            foreach (var (width, height, scale) in new[]
+            {
+                (Main.screenWidth, Main.screenHeight, Main.UIScale),
+                (320, 200, 2f)
+            })
+            {
+                var layout = CultivationPanelLayoutRules.SpiritTideHud(width, height, scale,
+                    measured.X, measured.Y, kills, SpiritTideSystem.KillTarget(wave));
+                float viewportWidth = width / CultivationPanelLayoutRules.SafeScale(scale);
+                float viewportHeight = height / CultivationPanelLayoutRules.SafeScale(scale);
+                if (layout.TextScale <= 0 || layout.X < 10 || layout.Y < 10 ||
+                    layout.X + layout.Width > viewportWidth - 10 + .01f ||
+                    layout.Y + layout.BarOffset + 8 > viewportHeight - 10 + .01f ||
+                    measured.X * layout.TextScale > layout.Width + .01f ||
+                    measured.Y * layout.TextScale > layout.BarOffset - 6 + .01f)
+                { FailWipe($"tide HUD layout outside viewport {width}x{height} scale={scale}"); return; }
+            }
+        }
         Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
         if (tideStep == 7)
         {
