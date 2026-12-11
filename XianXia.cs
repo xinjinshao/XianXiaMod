@@ -61,8 +61,7 @@ public class XianXia : Mod
         {
             byte index = reader.ReadByte();
             long epoch = reader.ReadInt64();
-            if (Main.netMode == NetmodeID.MultiplayerClient && TryGetPacketPlayer(index,out Player actor))
-                actor.GetModPlayer<XianXiaPlayer>().TryReceiveTribulationEpoch(index,epoch);
+            TribulationEpochSystem.Receive(index, epoch);
             return;
         }
         if (message == 13)

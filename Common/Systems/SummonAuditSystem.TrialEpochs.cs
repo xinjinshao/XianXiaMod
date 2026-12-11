@@ -161,6 +161,12 @@ public partial class SummonAuditSystem
                 ReadShot(receiver,firstShotWire);
                 check(receiver.ModProjectile.CanDamage() == false,"native owner/observer trial hazard waits for source identity even with active snapshot");
                 Deliver(first[^10..],0); check(replica.TribulationSession == 0,"native trial metadata rejects non-server sender");
+                Main.player[0] = null;
+                check(Decode(first) == MessageID.ModPacket, "official client decoder accepts trial metadata before player installation");
+                Main.player[0] = client;
+                system.PostUpdatePlayers();
+                check(replica.TribulationSession == firstSession && receiver.ModProjectile.CanDamage() == true,
+                    "native deferred trial identity restores matching hazard damage for owner and observer");
                 check(Decode(first) == MessageID.ModPacket, "official client decoder accepts active trial metadata");
                 check(replica.TribulationSession == firstSession && receiver.ModProjectile.CanDamage() == true && replica.CaptureSnapshot() == active,
                     "native actual mod dispatcher installs matching owner/observer identity without changing resources");

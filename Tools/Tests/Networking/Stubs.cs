@@ -200,7 +200,7 @@ namespace Terraria.ID
     public static class SoundID { public const int Item4=1,Item20=2,Item5=3,Item3=4,Item1=5; }
     public static class BuffID { public const int Regeneration = 1,Ichor=2,OnFire3=3; }
     public static class NetmodeID { public const int SinglePlayer = 0, MultiplayerClient = 1, Server = 2; }
-    public static class MessageID { public const int AddPlayerBuff=55; public const int WorldData = 7, SyncEquipment = 5,SpiritHeal=66,KillProjectile=29,SyncProjectile=27; }
+    public static class MessageID { public const int PlayerActive=14, AddPlayerBuff=55; public const int WorldData = 7, SyncEquipment = 5,SpiritHeal=66,KillProjectile=29,SyncProjectile=27; }
 }
 
 namespace Terraria.ModLoader
@@ -271,6 +271,7 @@ namespace Terraria.ModLoader
     public struct StatModifier { public float Bonus,Base; public static StatModifier operator +(StatModifier value,float amount) { value.Bonus+=amount; return value; } }
     public class DamageClass {public static object Default=new(); public static DamageClass Generic=new(),Magic=new(),Ranged=new(),Melee=new(); }
     public class ModPlayer {
+        public virtual void SyncPlayer(int toWho,int fromWho,bool newPlayer) { }
         public virtual void ProcessTriggers(Terraria.GameInput.TriggersSet triggersSet) { }
         public virtual void OnEnterWorld() { }
         public Terraria.Player Player;
@@ -298,6 +299,8 @@ namespace Terraria.ModLoader
         public Mod Mod=new(); public virtual void Load() { } public virtual void Unload() { }
         public virtual void ClearWorld() { }
         public virtual void OnWorldUnload() { }
+        public virtual void OnWorldLoad() { }
+        public virtual bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber) => false;
         public virtual void PostUpdatePlayers() { }
         public virtual void SaveWorldData(IO.TagCompound tag) { }
         public virtual void LoadWorldData(IO.TagCompound tag) { }
@@ -395,6 +398,10 @@ namespace XianXia.Common.Players
         public CultivationSnapshot Snapshot;
         private readonly TribulationEpochState trialEpoch = new();
         internal long TribulationSession => trialEpoch.ClientSession(Snapshot.Timer > 0);
+        internal void SendTribulationEpoch(int toWho,int fromWho) { }
+        internal void BroadcastTribulationEpochIfChanged() { }
+        internal void ObserveTribulationReplicaActivity() { }
+        internal void InvalidateTribulationEpochReplica() => trialEpoch.InvalidateReplica();
         internal bool TryReceiveTribulationEpoch(int slot,long epoch) => trialEpoch.TryReceive(epoch,ref global::XianXia.Common.Systems.TribulationEpochSystem.ClientLastSeen[slot]);
         public CultivationSnapshot CaptureSnapshot() => Snapshot with { Energy = spiritualEnergy, Stage = (byte)cultivationStage, ArrayCooldown = (ushort)arrayDeploymentCooldown, Revision = ResourceRevision,SkillCooldown=(ushort)activeSkillCooldown,WardTimer=(ushort)wardGuardTimer };
         public void NotifySnapshot(CultivationSnapshot state) { }
@@ -513,7 +520,6 @@ namespace XianXia.Content.Items.HandGenerated {public class BrokenSwordIntent{}}
 namespace Terraria.GameInput { public class TriggersSet {} }
 namespace Terraria.ModLoader { public class ModKeybind { public bool JustPressed; } public static class KeybindLoader { public static readonly Dictionary<string,ModKeybind> Keys=new(); public static ModKeybind RegisterKeybind(Mod mod,string name,string binding){var key=new ModKeybind();Keys[name]=key;return key;} } }
 
-namespace XianXia.Common.Systems { public static class TribulationEpochSystem { internal static readonly long[] ClientLastSeen=new long[Terraria.Main.maxPlayers]; } }
 
 namespace XianXia.Content.Buffs { public class SpiritualPressureDisorderBuff {} }
 namespace XianXia.Content.Items.Materials { public class StarEclipseCrystal {} public class StarAbyssMembrane {} }

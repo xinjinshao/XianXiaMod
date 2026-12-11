@@ -2678,6 +2678,34 @@ foreach(long bad in new[]{0L,long.MinValue,-102,101}){EpochPacket(256,bad);Check
 Game.player[0]=new Terraria.Player {active=true,whoAmI=0};Game.player[0].State.ApplySnapshot(activeEpochState);EpochPacket(256,103);Check(Game.player[0].State.TribulationSession==0,"Replaced player waits rather than accepting previous occupant epoch");
 EpochPacket(256,104);Check(Game.player[0].State.TribulationSession==104,"Replaced player accepts its newer epoch");
 Game.netMode=NetmodeID.Server;EpochPacket(0,long.MaxValue);Check(Game.player[0].State.TribulationSession==104,"Server never imports client trial identity");
+Game.netMode=NetmodeID.MultiplayerClient;Game.myPlayer=1;
+var epochSystem=new TribulationEpochSystem();
+Game.player[0]=null;
+EpochPacket(256,106);EpochPacket(256,105);EpochPacket(256,long.MinValue);
+Game.player[0]=new Terraria.Player {active=true,whoAmI=0,ModPlayersReady=false};
+Game.player[0].State.ApplySnapshot(activeEpochState);
+epochSystem.PostUpdatePlayers();
+Game.player[0].ModPlayersReady=true;
+epochSystem.PostUpdatePlayers();
+Check(Game.player[0].State.TribulationSession==106,"Early epoch survives absent slot and uninstalled mod components");
+Game.player[0].ModPlayersReady=false;
+EpochPacket(256,107);EpochPacket(256,-108);EpochPacket(256,107);
+Game.player[0].ModPlayersReady=true;epochSystem.PostUpdatePlayers();
+Check(Game.player[0].State.TribulationSession==0 && TribulationEpochSystem.ClientLastSeen[0]==108,"Deferred retirement beats delayed activity");
+Game.player[0]=null;EpochPacket(256,109);
+byte activityKind=MessageID.PlayerActive;
+using(var activityReader=new BinaryReader(new MemoryStream(new byte[]{0,0}))) {
+ var packetReader = activityReader;
+ Check(!epochSystem.HijackGetData(ref activityKind,ref packetReader,Game.maxPlayers+1) && activityReader.BaseStream.Position==0,
+    "Deactivation preserves the vanilla packet even when the slot is absent");
+}
+Game.player[0]=new Terraria.Player {active=true,whoAmI=0};
+Game.player[0].State.ApplySnapshot(activeEpochState);epochSystem.PostUpdatePlayers();EpochPacket(256,109);
+Check(Game.player[0].State.TribulationSession==0,"Deactivation cancels pending epoch and blocks its replay");
+Game.player[0].ModPlayersReady=false;EpochPacket(256,110);epochSystem.OnWorldUnload();
+Game.player[0].ModPlayersReady=true;epochSystem.PostUpdatePlayers();EpochPacket(256,1);
+Check(Game.player[0].State.TribulationSession==1,"World unload clears queued epoch and previous ordering");
+Game.netMode=NetmodeID.Server;
 Console.WriteLine($"Including trial metadata dispatch/replay: {assertions} assertions; runtime player transport mocked.");
 
 // Real rune hooks share the existing authority transaction, without pill quality effects.
