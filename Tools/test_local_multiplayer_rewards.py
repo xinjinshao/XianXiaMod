@@ -37,13 +37,16 @@ class RewardTests(unittest.TestCase):
                 "Reader1": "Loopback Star rope Reader1 climbed rise=56 ticks=22\nLoopback Star rope Reader1 landed ticks=41\n"
                            "Loopback Star rope Reader1 returned ticks=54 attached=True"}
         verify_star_rope(logs)
-        stocked = {**logs, "server": logs["server"] + "\nLoopback Star rope server chest emptied and released",
+        stocked = {**logs, "server": logs["server"] + "\nLoopback Star rope server chest emptied, released and saved",
+                   "server-reload": "Loopback Star rope server reloaded empty chest",
                    "Reader0": logs["Reader0"].replace("attached=True", "attached=False").replace("Loopback Star rope Reader0 returned",
                                                       "Loopback Star rope Reader0 collected 40/20/1\nLoopback Star rope Reader0 returned"),
                    "Reader1": logs["Reader1"].replace("Loopback Star rope Reader1 returned",
                                                       "Loopback Star rope Reader1 opened empty\nLoopback Star rope Reader1 returned")}
+        stocked["Reader1-reload"] = stocked["Reader1"]
         verify_star_rope(stocked, chest=True)
         for invalid in ({**stocked, "server": logs["server"]}, {**stocked, "Reader1": logs["Reader1"]},
+                        {**stocked, "server-reload": ""}, {**stocked, "Reader1-reload": logs["Reader1"]},
                         {**stocked, "Reader0": stocked["Reader0"].replace("40/20/1", "39/20/1")}):
             with self.assertRaises(RuntimeError):
                 verify_star_rope(invalid, chest=True)

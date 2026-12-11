@@ -4,6 +4,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.IO;
 using Terraria.ModLoader;
 
 namespace XianXia.Common.Systems;
@@ -57,6 +58,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string marker = Path.Combine(root, "star-rope.txt");
         bool visitChest = File.Exists(Path.Combine(Main.SavePath, "star-rope-chest.enabled"));
+        bool reload = server && visitChest && File.Exists(Path.Combine(Main.SavePath, "star-rope-reload.enabled"));
         if (server)
         {
             if (bossReady)
@@ -64,7 +66,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (Main.chest[starRopeChestIndex].item.All(item => item.IsAir)
                     && !Main.player.Any(player => player.active && player.chest == starRopeChestIndex))
                 {
-                    Report("Loopback Star rope server chest emptied and released");
+                    var file = Main.ActiveWorldFileData;
+                    if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
+                    { FailWipe("unexpected Star Abyss audit world path"); return; }
+                    WorldFile.SaveWorld(false);
+                    Report("Loopback Star rope server chest emptied, released and saved");
                     role = null;
                 }
                 return;
@@ -81,16 +87,26 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (visitChest)
                 {
                     starRopeChestIndex = Chest.FindChest(chestX, floor - 2);
-                    if (starRopeChestIndex < 0 || !ChestHasSupplies(Main.chest[starRopeChestIndex], StarBridgeSupplies)) continue;
+                    if (starRopeChestIndex < 0) continue;
                 }
-                File.WriteAllText(marker + ".tmp", $"{exit},{floor},{drop},{(left ? 1 : -1)},{chestX}");
+                string coordinates = $"{exit},{floor},{drop},{(left ? 1 : -1)},{chestX}";
+                if (reload)
+                {
+                    if (File.ReadAllText(marker) != coordinates || !Main.chest[starRopeChestIndex].item.All(item => item.IsAir))
+                        continue;
+                    Report("Loopback Star rope server reloaded empty chest");
+                    role = null;
+                    return;
+                }
+                if (visitChest && !ChestHasSupplies(Main.chest[starRopeChestIndex], StarBridgeSupplies)) continue;
+                File.WriteAllText(marker + ".tmp", coordinates);
                 File.Move(marker + ".tmp", marker, true);
                 Report($"Loopback Star rope server drop={drop}");
                 if (visitChest) bossReady = true;
                 else role = null;
                 return;
             }
-            FailWipe("no intact native Star Abyss rope");
+            FailWipe(reload ? "saved Star Abyss rope or empty chest missing" : "no intact native Star Abyss rope");
             return;
         }
 
