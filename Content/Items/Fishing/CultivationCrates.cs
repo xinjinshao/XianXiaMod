@@ -11,6 +11,13 @@ public class SpiritVeinFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 0;
     protected override int MaterialType => ModContent.ItemType<SpiritGel>();
+
+    public override void SetDefaults()
+    {
+        base.SetDefaults();
+        // Match the guaranteed stones at neutral prices, leaving the gel as the opening bonus.
+        Item.value = Terraria.Item.buyPrice(silver: StoneMin);
+    }
 }
 
 public class GreenwoodFishingCrate : CultivationFishingCrate

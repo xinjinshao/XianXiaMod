@@ -185,7 +185,7 @@ public partial class SummonAuditSystem
             Main.npc[npcSlot] = npc;
             var shop = NPCShopDatabase.AllShops.OfType<NPCShop>().Single(s => s.FullName == "XianXia/HerbSectApprentice/Shop");
             foreach (var (_, crate) in CultivationFishingRules.CrateSites())
-            foreach (var (profile, adjustment, discount) in new[] { ("neutral", 1.0, false), ("happy", 0.75, false), ("discount", 0.75, true) })
+            foreach (var (profile, adjustment, discount) in new[] { ("neutral", 1.0, false), ("happy", 0.75, false), ("discount", 0.75, true), ("unhappy", 1.5, false) })
             {
                 var actor = new Player { whoAmI = 0, active = true, statLife = 100, Center = npc.Center };
                 Main.player[0] = actor;
@@ -227,6 +227,9 @@ public partial class SummonAuditSystem
                 var materials = drops.Single(i => i.type == crate.BiomeMaterialType);
                 long low = 4 * Unit(stones) + 2 * Unit(materials);
                 long high = 8 * Unit(stones) + 4 * Unit(materials);
+                bool starter = crate is global::XianXia.Content.Items.Fishing.SpiritVeinFishingCrate;
+                check(sealedPrice < low && (profile != "neutral" || sealedPrice == (starter ? 80 : 400)),
+                    $"native sealed crate sells below minimum contents {crate.Name}/{profile}: {sealedPrice} < {low}");
                 long opened = Sell(stones.Clone()) + Sell(materials.Clone());
                 check(drops.Length == 2 && sealedPrice > 0 && low <= opened && opened <= high,
                     $"native fishing economy {crate.Name} {profile} sealed={sealedPrice} opened={opened} range={low}-{high}");

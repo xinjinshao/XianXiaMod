@@ -39,6 +39,8 @@ Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
 foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDefaults();var loot=new ItemLoot();entry.Crate.ModifyItemLoot(loot);
  Check(ItemID.Sets.IsFishingCrate[entry.Crate.Type]&&ItemID.Sets.IsFishingCrateHardmode[entry.Crate.Type]==(entry.Crate.ProgressionTier>0),"Native crate registration");
  Check(entry.Crate.Item.ResearchUnlockCount==10&&entry.Crate.Item.consumable&&entry.Crate.Item.maxStack==Item.CommonMaxStack,"Native item opening metadata");
+ Check(entry.Crate.Item.value == (entry.Crate is SpiritVeinFishingCrate ? 400 : 2000),
+  "Only the starter spirit vein crate is priced at the guaranteed four stones");
  Check(loot.Rules.Count==2
   && (loot.Rules[0] with { Condition = null }) == new Terraria.GameContent.ItemDropRules.Rule(ModContent.ItemType<LowGradeSpiritStone>(),1,4,8)
   && (loot.Rules[1] with { Condition = null }) == new Terraria.GameContent.ItemDropRules.Rule(entry.Material,1,2,4),
