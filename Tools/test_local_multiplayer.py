@@ -27,10 +27,10 @@ def run(engine, dotnet, package, readers, world):
     password = secrets.token_hex(12)
     processes = []
 
-    def launch(role, extra):
+    def launch(role, extra, log_name=None):
         save = root / role
         mods = save / "Mods"
-        mods.mkdir(parents=True)
+        mods.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(package, mods / "XianXia.tmod")
         (mods / "enabled.json").write_text('["XianXia"]')
         (save / "config.json").write_text(json.dumps(dict(
@@ -39,7 +39,7 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
                 "-modpath", mods, "-port", port, "-pass", password, *extra]
-        with (root / (role + ".log")).open("wb") as log:
+        with (root / ((log_name or role) + ".log")).open("wb") as log:
             proc = subprocess.Popen(args, cwd=engine, stdin=subprocess.PIPE, stdout=log,
                 stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                 env=dict(os.environ, FNA3D_FORCE_DRIVER="OpenGL", SDL_AUDIODRIVER="dummy"))
@@ -59,6 +59,14 @@ def run(engine, dotnet, package, readers, world):
             time.sleep(0.5)
         raise TimeoutError(text)
 
+    def disconnect(proc, next_phase):
+        proc.kill()
+        proc.wait(timeout=10)
+        proc.stdin.close()
+        processes.remove(proc)
+        for role in ("server", "Reader0"):
+            wait_for(role, f"Loopback released {role} slot=1 next={next_phase}")
+
     def fixture(source, folder, sidecar):
         folder.mkdir(parents=True)
         shutil.copy2(source, folder)
@@ -77,23 +85,27 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server", "Loopback seeded " + name)
         for role in ("server", "Reader0", "Reader1"):
             wait_for(role, f"Loopback verified {role} Reader0=4/8 Reader1=5/24")
-        # Simulate a hard disconnect without a client save or graceful leave.
-        departed = joined
-        departed.kill()
-        departed.wait(timeout=10)
-        departed.stdin.close()
-        processes.remove(departed)
-        for role in ("server", "Reader0"):
-            wait_for(role, f"Loopback released {role} slot=1")
+        wait_for("Reader1", "Loopback saved Reader1")
+        saved = root / "Reader1" / "Players" / "Reader1.plr"
+        if saved.with_suffix(".tplr").read_bytes() == (readers / "Reader1.tplr").read_bytes():
+            raise RuntimeError("Reader1 mod save did not change")
+        disconnect(joined, "Replacement")
         player = fixture(readers / "Reader2.plr", root / "Reader2" / "Players", ".tplr")
-        launch("Reader2", ["-join", "127.0.0.1", "-player", player])
+        replacement = launch("Reader2", ["-join", "127.0.0.1", "-player", player])
         wait_for("server", "Loopback clean import Reader2 slot=1")
         wait_for("Reader2", "Entering world with player: Reader2, IsCloud=False")
         for role in ("server", "Reader0", "Reader2"):
             wait_for(role, f"Loopback reused {role} Reader0=4/8 Reader2=6/56")
-        print("Verified late join, abrupt disconnect and clean slot reuse", flush=True)
+        disconnect(replacement, "Return")
+        (root / "Reader1" / "return.enabled").touch()
+        launch("Reader1", ["-join", "127.0.0.1", "-player", saved], "return")
+        wait_for("return", "Entering world with player: Reader1, IsCloud=False")
+        for role in ("server", "Reader0", "Reader1"):
+            wait_for("return" if role == "Reader1" else role,
+                     f"Loopback returned {role} Reader0=4/8 Reader1=5/24")
+        print("Verified late join, slot reuse and original character reconnect", flush=True)
     finally:
-        for marker in root.glob("*/loopback.enabled"):
+        for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)
         for proc in reversed(processes):
             if proc.poll() is None:
