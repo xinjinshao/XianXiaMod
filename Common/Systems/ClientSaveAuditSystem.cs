@@ -18,16 +18,20 @@ public sealed class ClientSaveAuditSystem : ModSystem
     private CultivationSnapshot? restored;
     private int ticks;
     private int jumpFrame;
+    private int flightLimit;
+    private int flightFrames;
+    private bool flying;
+    private float startingHeight;
     private int cloudStarts;
     private bool stacked;
     private float previousY;
 
     internal void SetProbeControls(Player player)
     {
-        if (phase != "read" || jumpFrame == 0 || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
+        if (phase != "read" || (jumpFrame == 0 && !flying) || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
             || player != Main.LocalPlayer || player.name != "Reader0" || Main.worldName != "SummonProbe"
             || Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave) return;
-        player.controlJump = jumpFrame is 1 or 7 or 13;
+        player.controlJump = flying || jumpFrame is 1 or 7 or 13;
     }
 
     internal void CountCloudStart(Player player)
@@ -40,6 +44,8 @@ public sealed class ClientSaveAuditSystem : ModSystem
     {
         jumpFrame = cloudStarts = 0;
         stacked = false;
+        flying = false;
+        flightLimit = flightFrames = 0;
         restored = null;
         ticks = 0;
         phase = null;
@@ -120,6 +126,73 @@ public sealed class ClientSaveAuditSystem : ModSystem
         return true;
     }
 
+    // Hold jump from the ground until the native flight budget is exhausted.
+    // Keep the wings equipped until landing so the next cycle also tests recharge.
+    private bool CheckFlight(Player player)
+    {
+        if (flightLimit == 0)
+        {
+            // The saved trial was captured on entry. Avoid hostile events during long flights.
+            player.GetModPlayer<XianXiaPlayer>().ApplySnapshot(Sample with
+                { Timer = 0, TrialStage = 0, Kind = 0, Intensity = 0, WardTimer = 0 });
+            player.armor[4].TurnToAir();
+            player.armor[3] = new Item(ModContent.ItemType<ThunderMarshJiaoWing>());
+            flightLimit = 120;
+            return false;
+        }
+        if (flightLimit == -1)
+        {
+            if (player.wingsLogic != 0 || player.wingTimeMax != 0)
+                return FlightError(player, "unequip");
+            Mod.Logger.Info("XianXia wing flights passed 120 and 180");
+            return true;
+        }
+        if (player.dead || player.wingsLogic != player.armor[3].wingSlot || player.wingTimeMax != flightLimit)
+            return FlightError(player, "equipment");
+        if (!flying)
+        {
+            if (player.velocity.Y != 0 || player.wingTime != flightLimit) return false;
+            if (flightFrames == 0)
+            {
+                startingHeight = player.position.Y;
+                flying = true;
+            }
+            else if (flightLimit == 120)
+            {
+                player.armor[3] = new Item(ModContent.ItemType<MoonboneImmortalWingAccessory>());
+                flightLimit = 180;
+                flightFrames = 0;
+            }
+            else
+            {
+                // Unequipping swaps item objects, preserving the wings in the backpack.
+                int slot = Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
+                if (slot < 0) return FlightError(player, "inventory full");
+                (player.inventory[slot], player.armor[3]) = (player.armor[3], player.inventory[slot]);
+                flightLimit = -1;
+            }
+            return false;
+        }
+        if (flightFrames == 0 && player.wingTime == flightLimit) return false;
+        if (player.wingTime != flightLimit - ++flightFrames)
+            return FlightError(player, "drain");
+        if (player.wingTime == 0)
+        {
+            if (!(startingHeight - player.position.Y > 100f)) return FlightError(player, "ascent");
+            Mod.Logger.Info($"XianXia flight exhausted {flightFrames} ticks, ascent={startingHeight - player.position.Y}");
+            flying = false;
+        }
+        return false;
+    }
+
+    private bool FlightError(Player player, string reason)
+    {
+        phase = null;
+        flying = false;
+        Mod.Logger.Error($"Wing probe {reason}: limit={flightLimit}, elapsed={flightFrames}, remaining={player.wingTime}/{player.wingTimeMax}, slot={player.wingsLogic}");
+        return false;
+    }
+
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
@@ -136,7 +209,8 @@ public sealed class ClientSaveAuditSystem : ModSystem
                     player.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>());
                 return;
             }
-            if (!CheckJump(player)) return;
+            if (flightLimit == 0 && !CheckJump(player)) return;
+            if (!CheckFlight(player)) return;
         }
         phase = null;
         var reader = player.GetModPlayer<ClassPathReader>();
