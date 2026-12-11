@@ -185,7 +185,7 @@ public class SectLedger : ModItem
                 if (placement.Length > 0) return materials + placement;
 
                 string preparation = materials + "\n" + Guidance("TalismanNeedsWorkbench").Format(workbench, talismanName);
-                return preparation + WorkbenchRecipeGuidance(workbench);
+                return preparation + WorkbenchRecipeGuidance(player);
             }
             string instruction = local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
             return materials + "\n" + Guidance(instruction).Format(workbench, Lang.GetItemNameValue(talisman));
@@ -265,16 +265,44 @@ public class SectLedger : ModItem
         string progress = "\n" + Guidance("TalismanFishingPoleMaterials").Format(group?.GetText() ?? Lang.GetItemNameValue(wood.type), carried, wood.stack);
         if (player.adjTile[TileID.WorkBenches]) return hint + progress;
         string placement = WorkbenchPlacementGuidance(player, name, "FishingPolePlaceWorkbench");
-        return placement.Length > 0 ? placement + progress : hint + progress + WorkbenchRecipeGuidance(bench);
+        return placement.Length > 0 ? placement + progress : hint + progress + WorkbenchRecipeGuidance(player);
     }
 
-    private static string WorkbenchRecipeGuidance(string workbench)
+    private static string WorkbenchRecipeGuidance(Player player)
     {
-        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).FirstOrDefault(candidate => !candidate.Disabled
-            && candidate.createItem.type == ItemID.WorkBench && candidate.HasIngredient(ItemID.Wood)
-            && candidate.requiredTile.Count == 0 && candidate.Conditions.Count == 0);
-        return recipe == null ? "" : "\n" + Guidance("TalismanCraftWorkbench").Format(
-            workbench, string.Join(", ", recipe.requiredItem.Select(item => FormatIngredient(recipe, item, 1))));
+        var woods = RecipeGroup.recipeGroups[RecipeGroupID.Wood].ValidItems;
+        Recipe best = null;
+        int bestCount = 0;
+        for (int i = 0; i < Recipe.numRecipes; i++)
+        {
+            Recipe recipe = Main.recipe[i];
+            if (recipe.Disabled || recipe.createItem.createTile != TileID.WorkBenches
+                || recipe.requiredTile.Count != 0 || recipe.Conditions.Count != 0 || recipe.requiredItem.Count != 1)
+                continue;
+            Item wood = recipe.requiredItem[0];
+            if (!woods.Contains(wood.type)) continue;
+            int count = 0;
+            foreach (Item item in player.inventory.Take(58))
+            {
+                if (item.IsAir || (item.type != wood.type && !recipe.acceptedGroups.Any(id =>
+                    RecipeGroup.recipeGroups[id].ValidItems.Contains(wood.type)
+                    && RecipeGroup.recipeGroups[id].ValidItems.Contains(item.type)))) continue;
+                count += System.Math.Min(item.stack, wood.stack - count);
+                if (count == wood.stack) break;
+            }
+            if (count == 0 && recipe.createItem.type != ItemID.WorkBench) continue;
+            if (best != null && wood.stack - count >= best.requiredItem[0].stack - bestCount && bestCount > 0) continue;
+            if (count == 0 && bestCount > 0) continue;
+            best = recipe;
+            bestCount = count;
+            if (count == wood.stack) break;
+        }
+        if (best == null) return "";
+        Item ingredient = best.requiredItem[0];
+        string hint = "\n" + Guidance("TalismanCraftWorkbench").Format(best.createItem.Name, FormatIngredient(best, ingredient, 1));
+        if (bestCount == 0) return hint;
+        string material = best.ProcessGroupsForText(ingredient.type, out string group) ? group : ingredient.Name;
+        return hint + "\n" + Guidance("WorkbenchMaterials").Format(material, bestCount, ingredient.stack);
     }
 
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,

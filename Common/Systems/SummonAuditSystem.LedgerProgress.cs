@@ -1269,6 +1269,34 @@ public partial class SummonAuditSystem
             }
             Recipe benchRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
                 && recipe.createItem.type == ItemID.WorkBench && recipe.requiredTile.Count == 0 && recipe.HasIngredient(ItemID.Wood));
+            var woodBenches = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled
+                && recipe.createItem.createTile == TileID.WorkBenches && recipe.createItem.type != ItemID.WorkBench
+                && recipe.requiredTile.Count == 0 && recipe.Conditions.Count == 0 && recipe.requiredItem.Count == 1
+                && recipe.acceptedGroups.Count == 0 && recipe.requiredItem[0].stack > 1
+                && RecipeGroup.recipeGroups[RecipeGroupID.Wood].ValidItems.Contains(recipe.requiredItem[0].type)).ToArray();
+            check(woodBenches.Length > 1, "native beginner fixture finds distinct hand-crafted wood benches");
+            foreach (var variant in woodBenches)
+            {
+                Item wood = variant.requiredItem[0];
+                beginner.inventory[0] = new Item(wood.type, wood.stack - 1);
+                beginner.inventory[58] = new Item(wood.type);
+                string Progress(int amount) => ledger.GetLocalization("Guidance.WorkbenchMaterials").Format(wood.Name, amount, wood.stack);
+                string partial = SectLedger.GetPreparation(beginner);
+                check(partial.Contains(Progress(wood.stack - 1)) && partial.Contains(variant.createItem.Name)
+                    && !Progress(wood.stack - 1).Contains("Mods.XianXia."), $"native bench wood excludes cursor slot {wood.type}");
+                beginner.inventory[58] = new Item();
+                beginner.inventory[1] = new Item(wood.type);
+                beginner.inventory[2] = new Item(ItemID.Wood);
+                string ready = SectLedger.GetPreparation(beginner);
+                check(ready.Contains(Progress(wood.stack)) && ready.Contains(variant.createItem.Name),
+                    $"native bench guide prefers funded split stacks {wood.type}");
+                Main.CraftItem(variant);
+                check(Main.mouseItem.type == variant.createItem.type && beginner.inventory[0].IsAir
+                    && beginner.inventory[1].IsAir && beginner.inventory[2].stack == 1,
+                    $"native alternate workbench crafts from the advised wood {wood.type}");
+                Main.mouseItem = new Item();
+                beginner.inventory[2] = new Item();
+            }
             beginner.inventory[0] = benchRecipe.requiredItem.Single().Clone();
             Main.CraftItem(benchRecipe);
             Item craftedBench = Main.mouseItem;
