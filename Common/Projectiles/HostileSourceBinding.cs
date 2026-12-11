@@ -16,6 +16,8 @@ internal sealed class HostileSourceBinding
     private ModNPC sourceModNpc;
     private long sourceNpcIdentity;
     private bool sourceCancelled, invalidLifetime, hasSourceMetadata;
+    // Local only: a resume or delayed active snapshot may arrive before the retirement packet.
+    private bool suppressedByTide;
     private short sourcePlayerSlot = -1;
     private long sourcePlayerSession;
     private Player sourcePlayer;
@@ -62,7 +64,12 @@ internal sealed class HostileSourceBinding
         NPC parent = Main.npc[sourceSlot];
         if (parent == null || parent.type != sourceType || sourceNpcIdentity <= 0 || !BossTargeting.HasLivingTarget(parent)
             || GetNpcIdentity(parent) != sourceNpcIdentity) return false;
-        if (parent.TryGetGlobalNPC<SpiritTideEnemies>(out var tide) && !tide.CanAttack) return false;
+        if (Main.netMode == NetmodeID.MultiplayerClient && suppressedByTide) return false;
+        if (parent.TryGetGlobalNPC<SpiritTideEnemies>(out var tide) && !tide.CanAttack)
+        {
+            if (Main.netMode == NetmodeID.MultiplayerClient) suppressedByTide = true;
+            return false;
+        }
         if (ModContent.GetInstance<HeartDemonStats>() != null && parent.TryGetGlobalNPC<HeartDemonStats>(out var heart)
             && !heart.IsSourceValid(parent)) return false;
         // Network-spawned client shots have no local source reference; the server identity is decisive.

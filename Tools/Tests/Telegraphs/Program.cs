@@ -193,7 +193,8 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  if (reason == 4) {
      Check(enemyBolt.Projectile.timeLeft == (mode == 1 ? 180 : 6), "Only authority retires the paused bolt.");
      parent.Tide.CanAttack = true;
-     if (mode != 1) Check(enemyBolt.CanDamage() == false, "Resuming cannot reactivate a cancelled bolt.");
+     Check(enemyBolt.CanDamage() == false, "Resuming cannot reactivate a cancelled bolt even before client cancellation sync.");
+     if (mode == 1) Check(!enemyBolt.Projectile.netUpdate, "Local suppression does not publish a cancellation.");
  }
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))enemyBolt.SendExtraAI(writer);Check(packet.Length==27,"enemy bolt source packet twenty-seven bytes");
 }

@@ -280,6 +280,10 @@ public partial class SummonAuditSystem
                             bolt.velocity = Microsoft.Xna.Framework.Vector2.UnitX * 5f;
                             bolt.ModProjectile.OnSpawn(attacker.GetSource_FromAI());
                             check(bolt.ModProjectile.CanDamage() == true, "native active tide bat permits an in-flight bolt");
+                            bolt.active = true;
+                            bolt.damage = 18;
+                            AuditHostileProjectileHealthLoss(check, bolt, Main.player[0], bolt.Center, bolt.damage, "active tide bat bolt");
+                            AuditTideBoltReplica(check, bolt);
                         }
                         TickAttack();
                         check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} starts charging");
@@ -576,6 +580,37 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditTideBoltReplica(Action<bool, string> check, Projectile bolt)
+    {
+        var previous = (Main.netMode, Main.myPlayer, Main.bloodMoon);
+        using var snapshot = new MemoryStream();
+        using var writer = new BinaryWriter(snapshot);
+        bolt.ModProjectile.SendExtraAI(writer);
+        using var reader = new BinaryReader(snapshot);
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = 0;
+            var replica = new Projectile();
+            replica.SetDefaults(bolt.type);
+            replica.Center = bolt.Center;
+            replica.velocity = bolt.velocity;
+            snapshot.Position = 0;
+            replica.ModProjectile.ReceiveExtraAI(reader);
+            check(replica.ModProjectile.CanDamage() == true, "native tide bolt replica starts with a valid source");
+            Main.bloodMoon = true;
+            replica.netUpdate = false;
+            replica.ModProjectile.AI();
+            check(replica.velocity == Microsoft.Xna.Framework.Vector2.Zero && !replica.netUpdate
+                && replica.timeLeft == bolt.timeLeft, "native tide bolt replica stops without changing authoritative lifetime");
+            Main.bloodMoon = false;
+            snapshot.Position = 0;
+            replica.ModProjectile.ReceiveExtraAI(reader);
+            check(replica.ModProjectile.CanDamage() == false, "native tide bolt replica rejects active replay after resume");
+        }
+        finally { (Main.netMode, Main.myPlayer, Main.bloodMoon) = previous; }
     }
 
     private static void AuditEarnedSpiritTidePearl(Action<bool, string> check, Item droppedPearl)
