@@ -9,7 +9,7 @@ public static class SpiritSummonRequirements
 {
     public static string GetFailure(Player player, int projectileType, float slots, string worldLockReason = "")
     {
-        if (player == null || !player.active || player.dead || player.noItems || player.CCed) return "Unavailable";
+        if (player == null || !player.active || player.dead || player.ghost || player.noItems || player.CCed) return "Unavailable";
         if (worldLockReason.Length != 0) return worldLockReason;
         foreach (Projectile projectile in Main.ActiveProjectiles)
             if (projectile.owner == player.whoAmI && projectile.type == projectileType) return "AlreadySummoned";

@@ -25,7 +25,7 @@ namespace Terraria {
   public static IEnumerable<Projectile> ActiveProjectiles=>projectile.Where(p=>p.active);
  }
  public class Player {
-  public bool active=true,dead,noItems,CCed,HasMinionAttackTargetNPC;
+  public bool active=true,dead,ghost,noItems,CCed,HasMinionAttackTargetNPC;
   public int whoAmI,direction=1,MinionAttackTargetNPC,maxMinions=1,itemTime,statMana;
   public float manaCost=1f;
   public int GetManaCost(Item item)=>(int)(item.mana*manaCost);

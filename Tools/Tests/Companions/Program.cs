@@ -218,6 +218,9 @@ foreach(int kind in new[]{0,1,2})foreach(int mode in new[]{0,1,2}) {
  ModProjectile boltUnderTest=kind==0?new SpiritBolt():kind==1?new SpiritBoltProjectile():new ContractSpiritBolt();boltUnderTest.SetDefaults();boltUnderTest.Projectile.owner=0;boltUnderTest.Projectile.Center=new Vector2(100,100);boltUnderTest.Projectile.velocity=new Vector2(4,0);boltUnderTest.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
  object damageClass=kind==2?DamageClass.Summon:DamageClass.Ranged;int light=Terraria.Lighting.Calls,random=Game.rand.Calls;
  boltUnderTest.AI();Check(boltUnderTest.CanDamage()==null&&boltUnderTest.Projectile.DamageType==damageClass,"Healthy spirit boltUnderTest retains ranged or summon class on every mode");Check(Terraria.Lighting.Calls==light&&Game.rand.Calls==random,"Dedicated spirit boltUnderTests skip graphical light, dust and visual RNG");
+ Game.player[0].ghost=true;
+ Check(boltUnderTest.CanDamage()==false,"Ghost ownership suppresses in-flight bolt damage before AI");
+ Game.player[0].ghost=false;
  if(mode!=1){Game.player[0].State.ArtifactOwnerSession++;Check(boltUnderTest.CanDamage()==false,"Spirit boltUnderTest owner session change is immediately harmless");boltUnderTest.AI();Check(!boltUnderTest.Projectile.friendly&&boltUnderTest.Projectile.hide&&boltUnderTest.Projectile.timeLeft<=6,"Contract boltUnderTest runs authority cleanup on dedicated server");}
  else {Game.player[0].active=false;boltUnderTest.AI();Check(boltUnderTest.CanDamage()==false&&boltUnderTest.Projectile.friendly&&boltUnderTest.Projectile.timeLeft==180,"Client waits harmlessly for owner state");Game.player[0].active=true;Check(boltUnderTest.CanDamage()==null,"Uncancelled client boltUnderTest resumes when owner arrives");}
  boltUnderTest.ReceiveExtraAI(new System.IO.BinaryReader(new System.IO.MemoryStream(new byte[]{1})));boltUnderTest.ReceiveExtraAI(new System.IO.BinaryReader(new System.IO.MemoryStream(new byte[]{0})));boltUnderTest.AI();Check(boltUnderTest.CanDamage()==false&&!boltUnderTest.Projectile.friendly&&boltUnderTest.Projectile.DamageType==damageClass,"Spirit boltUnderTest stale active packet cannot revive or change class");
@@ -261,11 +264,11 @@ var sizedSpiritBolt=new SpiritBolt();sizedSpiritBolt.SetDefaults();Check(sizedSp
 Console.WriteLine($"Including spirit bolt dimension contract: {assertions} assertions.");
 
 foreach(var summon in new ModItem[]{new SmallArtifactPendant(),new FurnaceAshSpiritContract(),new StarAbyssLarvaContract(),new NascentSoulCloneTalisman(),new CelestialPuppetToken(),new ArchivedImmortalSoulContract()}) {
- foreach(int scenario in Enumerable.Range(0,10)) {
+ foreach(int scenario in Enumerable.Range(0,11)) {
   Setup();Game.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
   summon.SetDefaults();var actor=Game.player[0];actor.maxMinions=2;actor.statMana=100;
   string expected="";
-  switch(scenario){case 1:actor.dead=true;expected="Unavailable";break;case 2:actor.active=false;expected="Unavailable";break;case 3:actor.noItems=true;expected="Unavailable";break;case 4:actor.CCed=true;expected="Unavailable";break;case 5:actor.slotsMinions=2;expected="SlotsFull";break;case 6:Game.projectile[0]=new Projectile{active=true,owner=0,type=summon.Item.shoot};expected="AlreadySummoned";break;case 7:foreach(var occupiedShot in Game.projectile){occupiedShot.active=true;occupiedShot.owner=-1;occupiedShot.type=-1;}expected="ProjectilesFull";break;}
+  switch(scenario){case 10:actor.ghost=true;expected="Unavailable";break;case 1:actor.dead=true;expected="Unavailable";break;case 2:actor.active=false;expected="Unavailable";break;case 3:actor.noItems=true;expected="Unavailable";break;case 4:actor.CCed=true;expected="Unavailable";break;case 5:actor.slotsMinions=2;expected="SlotsFull";break;case 6:Game.projectile[0]=new Projectile{active=true,owner=0,type=summon.Item.shoot};expected="AlreadySummoned";break;case 7:foreach(var occupiedShot in Game.projectile){occupiedShot.active=true;occupiedShot.owner=-1;occupiedShot.type=-1;}expected="ProjectilesFull";break;}
   Check(summon.CanUseItem(actor)==(expected.Length==0),"Six summon items share current eligibility gate");
   if (scenario == 8) actor.statMana = actor.GetManaCost(summon.Item) - 1;
   if (scenario == 9) {

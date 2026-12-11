@@ -23,7 +23,7 @@ public class SpiritBolt : ModProjectile
     private Player FindOwner(bool expired) {
         if (!ValidState(expired) || Main.player == null || Projectile.owner < 0 || Projectile.owner >= Main.maxPlayers || Projectile.owner >= Main.player.Length) return null;
         Player owner = Main.player[Projectile.owner];
-        return owner != null && owner.active && !owner.dead && Finite(owner.Center) && Finite(owner.velocity) && ownerBinding.Matches(Projectile,owner) ? owner : null;
+        return owner != null && owner.active && !owner.dead && !owner.ghost && Finite(owner.Center) && Finite(owner.velocity) && ownerBinding.Matches(Projectile,owner) ? owner : null;
     }
     public override bool? CanDamage() => cancelled || LivingOwner == null ? false : null;
     public override bool? CanHitNPC(NPC target) => CanDamage() == false || target == null || !target.active || target.life <= 0 || !Finite(target.Center) || !Finite(target.velocity)

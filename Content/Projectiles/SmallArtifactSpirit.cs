@@ -64,7 +64,7 @@ public class SmallArtifactSpirit : ModProjectile
         if (Main.player == null || Projectile.owner < 0 || Projectile.owner >= Main.maxPlayers || Projectile.owner >= Main.player.Length) return false;
         owner = Main.player[Projectile.owner];
         return !cancelled && ValidAttackState && Projectile.width == 24 && Projectile.height == 24 && Projectile.timeLeft > 0 && Projectile.timeLeft <= 180
-            && float.IsFinite(Projectile.rotation) && owner != null && owner.active && !owner.dead && Finite(owner.Center)
+            && float.IsFinite(Projectile.rotation) && owner != null && owner.active && !owner.dead && !owner.ghost && Finite(owner.Center)
             && Finite(owner.velocity) && Finite(Projectile.Center) && Finite(Projectile.velocity) && ownerBinding.Matches(Projectile,owner);
     }
     private bool Reachable(Player owner, NPC npc) => npc != null && Finite(npc.Center) && Finite(npc.position)

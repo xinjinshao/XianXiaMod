@@ -28,13 +28,14 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 16)) {
+            foreach (int scenario in Enumerable.Range(0, 18)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
                 var actor = new Player { whoAmI = 0, active = true, maxMinions = 2, statMana = 100 }; Main.player[0] = actor;
                 var item = new Item(type); string expected = "";
                 switch (scenario) {
+                    case 16: actor.ghost = true; expected = "Unavailable"; break;
                     case 1: actor.dead = true; expected = "Unavailable"; break;
                     case 2: actor.active = false; expected = "Unavailable"; break;
                     case 3: actor.noItems = true; expected = "Unavailable"; break;
@@ -86,6 +87,27 @@ public partial class SummonAuditSystem
                     check(!actor.CheckMana(item, pay: true, blockQuickMana: true) && actor.statMana == manaBefore
                         && !Main.projectile.Take(Main.maxProjectiles).Any(shot => shot.active),
                         "native engine mana check rejects a summon with insufficient mana without a partial charge");
+                if (scenario == 17)
+                {
+                    actor.Center = new Vector2(Main.maxTilesX * 8, 480);
+                    actor.inventory[0] = item;
+                    var source = new EntitySource_ItemUse_WithAmmo(actor, item, 0);
+                    item.ModItem.Shoot(actor, source, actor.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
+                    Projectile shot = Main.projectile.Take(Main.maxProjectiles).Single(p => p.active && p.owner == actor.whoAmI && p.type == item.shoot);
+                    var companion = (SmallArtifactSpirit)shot.ModProjectile;
+                    int index = actor.FindBuffIndex(item.buffType);
+                    actor.ownedProjectileCounts[item.shoot] = 1;
+                    check(index >= 0 && companion.CanAct, "native live companion precedes ghost transition");
+                    actor.ghost = true;
+                    check(!companion.CanAct && companion.CanHitNPC(new NPC()) == false,
+                        "native ghost blocks companion activity before buff removal");
+                    companion.AI();
+                    check(!shot.friendly && shot.active == (clientMode == NetmodeID.MultiplayerClient),
+                        "native ghost companion waits for authority only on multiplayer client");
+                    BuffLoader.GetBuff(item.buffType).Update(actor, ref index);
+                    check(!actor.HasBuff(item.buffType) && !item.ModItem.CanUseItem(actor),
+                        "native ghost loses companion buff despite stale owned count and cannot resummon");
+                }
                 if (scenario == 10 && clientMode == NetmodeID.SinglePlayer)
                 {
                     actor.Center = new Vector2(Main.maxTilesX * 8, 480);
