@@ -110,9 +110,13 @@ public partial class SummonAuditSystem
             check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 15,
                 "native deferred snapshot does not overwrite subsequent state on the next tick");
             Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            recipient.SetTalkNPC(0);
             foreach (var table in new NPC[][] { null, Array.Empty<NPC>(), new NPC[] { null } }) {
-                Main.npc = table; Deliver(1, 0, writer => writer.Write((short)0));
-                check(true, "native commission dispatch skips missing NPC table or slot");
+                Main.npc = table;
+                int replies = output.Sent.Count;
+                Deliver(1, 0, writer => { writer.Write((short)0); writer.Write(1u); });
+                check(output.Sent.Count == replies, "native commission dispatch skips missing NPC table or slot");
             }
         } finally {
             CultivationNetworkingSystem.ClientSnapshots[0] = previousOrder;

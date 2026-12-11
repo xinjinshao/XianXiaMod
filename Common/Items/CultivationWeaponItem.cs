@@ -25,6 +25,7 @@ public abstract class CultivationWeaponItem : ModItem
     public sealed override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source,
         Vector2 position, Vector2 velocity, int type, int damage, float knockback)
     {
+        if (player.ghost) return false;
         if (Main.netMode != NetmodeID.Server && player.altFunctionUse == 2
             && ArtifactSkillTransactions.HeldSkill(Item) is ArtifactSkill skill) {
             ArtifactSkillTransactions.Request(player, skill); return false;

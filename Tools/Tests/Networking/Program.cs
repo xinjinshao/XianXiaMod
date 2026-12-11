@@ -519,6 +519,21 @@ weapon.Item = weaponItem;
 Game.player[0].inventory[0] = weaponItem;
 void Shot(byte slot = 0, int itemType = 789, float x = 100, float y = 0) => Packet(0, w =>
 { w.Write((byte)8); w.Write(slot); w.Write(itemType); w.Write(x); w.Write(y); });
+Game.player[0].ghost = true;
+int ghostCastPackets = ModPacket.Sent.Count;
+Game.netMode = NetmodeID.MultiplayerClient;
+weapon.Shoot(Game.player[0], null, new(), new(), 2, 20, 2);
+ArtifactSkillTransactions.Request(Game.player[0], ArtifactSkill.SwordBurst);
+Check(ModPacket.Sent.Count == ghostCastPackets, "Ghost cannot request ordinary or active casts");
+Game.netMode = NetmodeID.Server;
+Shot();
+Check(Game.player[0].State.WeaponShotCooldown == 0 && Game.player[0].State.spiritualEnergy == 20
+    && !Game.projectile.Any(p => p.active), "Delayed ghost cast cannot spend, spawn or start cooldown");
+Game.netMode = NetmodeID.SinglePlayer;
+Check(!WeaponShotTransactions.FirePrepared(Game.player[0], weapon, null, new(), new(), 2, 20, 2, false)
+    && Game.player[0].State.spiritualEnergy == 20, "Prepared ghost cast is rejected before payment");
+Game.player[0].ghost = false;
+Game.netMode = NetmodeID.Server;
 Shot(59); Shot(0, 999); Shot(0, 789, float.NaN); Shot(0, 789, float.PositiveInfinity);
 Check(Game.projectile.All(p => !p.active) && Game.player[0].State.spiritualEnergy == 20,
     "Wrong slot/type and nonfinite aim cannot spend energy or spawn projectiles.");

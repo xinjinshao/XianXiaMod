@@ -28,7 +28,7 @@ public static class ArtifactSkillTransactions
         && (skill != ArtifactSkill.WardGuard || HasAwakenedWardSeal(player)) ? RefinedArtifact.ActiveDaoRoute(player.HeldItem) : DownedBossSystem.EndgameRoute.None;
     public static void Request(Player player, ArtifactSkill skill)
     {
-        if (Main.netMode == NetmodeID.Server || player.whoAmI != Main.myPlayer || !ArtifactSkillRules.IsValid(skill)) return;
+        if (Main.netMode == NetmodeID.Server || player.ghost || player.whoAmI != Main.myPlayer || !ArtifactSkillRules.IsValid(skill)) return;
         if (Main.netMode == NetmodeID.SinglePlayer) {
             HandleRequest(player, skill, player.selectedItem, player.HeldItem.type, Main.MouseWorld); return;
         }

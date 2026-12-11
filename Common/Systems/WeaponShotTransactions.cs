@@ -16,7 +16,7 @@ public static class WeaponShotTransactions
     public static void HandleRequest(Player player, int slot, int itemType, Vector2 aim)
     {
         var state = player.GetModPlayer<XianXiaPlayer>();
-        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.ghost || player.noItems || player.CCed
             || player.altFunctionUse == 2 || !state.NetworkInitialized || state.WeaponShotCooldown > 0
             || slot < 0 || slot >= player.inventory.Length || slot != player.selectedItem || !Finite(aim)) return;
         Item item = player.inventory[slot];
@@ -41,7 +41,7 @@ public static class WeaponShotTransactions
     public static bool FirePrepared(Player player, CultivationWeaponItem weapon, EntitySource_ItemUse_WithAmmo source,
         Vector2 position, Vector2 velocity, int type, int damage, float knockback, bool invokeShootHooks)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.ghost || player.noItems || player.CCed
             || player.altFunctionUse == 2 || !Finite(position) || !Finite(velocity) || type <= 0 || type >= ProjectileLoader.ProjectileCount
             || CountActive() >= Main.maxProjectiles) return false;
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
