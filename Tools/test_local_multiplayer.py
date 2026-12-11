@@ -245,7 +245,7 @@ def verify_paid_skills(logs):
 
 def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
-    if natural_kills != ([str(i) for i in range(1, 13)] if natural else []):
+    if natural_kills != ([str(i) for i in range(1, 31)] if natural else []):
         raise RuntimeError("Unexpected natural Spirit Tide kill evidence")
     reward_slots = None
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
