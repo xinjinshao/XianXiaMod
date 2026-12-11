@@ -239,6 +239,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe("Star Abyss chest was stocked for the second player"); return; }
+            if (reload && !CheckSupplyLedgerNotice(player, x, floorY - 2, "Bridge", "Loopback Star rope")) return;
             Report($"Loopback Star rope {role} opened empty");
         }
         player.chest = -1;

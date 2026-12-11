@@ -271,7 +271,7 @@ def verify_star_rope(logs, chest=False):
         if (len(returns) != 1 or not 1 <= int(returns[0][0]) <= (600 if chest else 240)
                 or (climb and not chest and returns[0][1] != "True")):
             raise RuntimeError(f"Invalid Star Abyss return on {name}: {returns}")
-        phases = re.findall(rf"Loopback Star rope {name} (climbed|jumped|landed|chest ready|chest requested|collected|opened|returned)\b", log)
+        phases = re.findall(rf"Loopback Star rope {name} (climbed|jumped|landed|chest ready|chest requested|collected|read ledger hint for empty chest|opened|returned)\b", log)
         expected = ["climbed" if climb else "jumped", "landed"]
         if chest:
             reward = "collected 40/20/1" if log_name == owners[0] else "opened empty"
@@ -279,6 +279,8 @@ def verify_star_rope(logs, chest=False):
                 raise RuntimeError(f"Invalid Star Abyss chest access on {log_name}")
             if log_name == name:
                 expected.extend(["chest ready", "chest requested"])
+            else:
+                expected.append("read ledger hint for empty chest")
             expected.append(reward.split()[0])
         if phases != [*expected, "returned"]:
             raise RuntimeError(f"Invalid Star Abyss traversal order on {name}: {phases}")
@@ -336,10 +338,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
     evidence = {
         "server": [f"server exclusive owner={winner}", "server emptied, released and saved"],
         "server-reload": ["server reloaded empty"],
-        reconnect_log: [f"{reconnect} opened empty"],
+        reconnect_log: [f"{reconnect} read ledger hint for empty chest", f"{reconnect} opened empty"],
     }
-    if structure != "Thunder shrine":
-        evidence[reconnect_log].insert(0, f"{reconnect} read ledger hint for empty chest")
     for name in ("Reader0", "Reader1"):
         outcome = f"collected {bundle}" if name == winner else "opened empty"
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]

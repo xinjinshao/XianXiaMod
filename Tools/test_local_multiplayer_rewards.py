@@ -54,13 +54,16 @@ class RewardTests(unittest.TestCase):
                                                       "Loopback Star rope Reader0 collected 40/20/1\nLoopback Star rope Reader0 returned"),
                    "Reader1": logs["Reader1"].replace("Loopback Star rope Reader1 returned",
                                                       "Loopback Star rope Reader1 opened empty\nLoopback Star rope Reader1 returned")}
-        stocked["Reader1-reload"] = stocked["Reader1"]
+        hint = "Loopback Star rope Reader1 read ledger hint for empty chest\n"
+        stocked["Reader1-reload"] = stocked["Reader1"].replace("Loopback Star rope Reader1 opened empty", hint + "Loopback Star rope Reader1 opened empty")
         for role in ("Reader0", "Reader1"):
             marker = f"Loopback Star rope {role} "
             outcome = "collected" if role == "Reader0" else "opened"
             stocked[role] = stocked[role].replace(marker + outcome,
                 marker + "chest ready\n" + marker + "chest requested\n" + marker + outcome)
         verify_star_rope(stocked, chest=True)
+        with self.assertRaises(RuntimeError):
+            verify_star_rope({**stocked, "Reader1-reload": stocked["Reader1-reload"].replace(hint, "")}, chest=True)
         for invalid in ({**stocked, "server": logs["server"]}, {**stocked, "Reader1": logs["Reader1"]},
                         {**stocked, "server-reload": ""}, {**stocked, "Reader1-reload": logs["Reader1"]},
                         {**stocked, "Reader1": stocked["Reader1"].replace("opened empty", "collected 40/20/1")},
@@ -300,7 +303,6 @@ class RewardTests(unittest.TestCase):
                                   walk=True, structure="Shallow chamber")
         thunder = {role: log.replace("Heaven court", "Thunder shrine").replace("2/20/2", "2/2/30")
                    for role, log in court.items()}
-        thunder["Reader1-reload"] = thunder["Reader1-reload"].split("\n", 1)[1]
         for name in ("Reader0", "Reader1"):
             thunder[name] = f"Loopback Thunder shrine chest {name} landed distance=192 ticks=34\n" + thunder[name]
         verify_moonbone_chest(thunder, walk=True, structure="Thunder shrine")

@@ -401,7 +401,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
-        if (reload && !CheckSupplyLedgerNotice(local, chestX, chestY, site, log)) return;
+        if (reload)
+        {
+            string kind = site switch
+            {
+                ChestSite.GreenwoodGarden => "Garden",
+                ChestSite.FurnaceWorkshop => "Workshop",
+                ChestSite.SectRuin => "Hall",
+                ChestSite.ShallowChamber => "Chamber",
+                ChestSite.Moonbone => "Terrace",
+                ChestSite.HeavenCourt => "Court",
+                ChestSite.ThunderShrine => "Shrine",
+                _ => null
+            };
+            if (!CheckSupplyLedgerNotice(local, chestX, chestY, kind, log)) return;
+        }
         bool saveSectWinner = false;
         if (site == ChestSite.SectRuin) supplies = SectRuinChestSupplies(chest);
         if (!reload && supplies != null && ChestHasSupplies(chest, supplies))
@@ -500,18 +514,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
 
-    private bool CheckSupplyLedgerNotice(Player player, int chestX, int chestY, ChestSite site, string log)
+    private bool CheckSupplyLedgerNotice(Player player, int chestX, int chestY, string kind, string log)
     {
-        string kind = site switch
-        {
-            ChestSite.GreenwoodGarden => "Garden",
-            ChestSite.FurnaceWorkshop => "Workshop",
-            ChestSite.SectRuin => "Hall",
-            ChestSite.ShallowChamber => "Chamber",
-            ChestSite.Moonbone => "Terrace",
-            ChestSite.HeavenCourt => "Court",
-            _ => null
-        };
         if (kind == null) return true;
         var ledger = new Item(ModContent.ItemType<Content.Items.Guides.SectLedger>()).ModItem;
         var origin = player.Center.ToTileCoordinates();
