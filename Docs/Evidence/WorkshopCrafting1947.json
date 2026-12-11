@@ -1,0 +1,51 @@
+[
+  {
+    "Run": "summons-8d321bb7e1454ddfaf187f3eb0ff50ee",
+    "Label": "c-small",
+    "Scope": "workshop-crafting",
+    "Checks": 19,
+    "Evidence": [
+      "workshop at 3549,761 makes fifteen chains and retains two bars, wood and recall potion",
+      "workshop restores the unlooted source chest"
+    ]
+  },
+  {
+    "Run": "summons-6cf1a5a12a164db4a1fdb22dee4f5942",
+    "Label": "c-large",
+    "Scope": "workshop-crafting",
+    "Checks": 33,
+    "Evidence": [
+      "workshop at 5876,1216 makes fifteen chains and retains two bars, wood and recall potion",
+      "workshop restores the unlooted source chest",
+      "workshop at 116,900 makes fifteen chains and retains two bars, wood and recall potion",
+      "workshop restores the unlooted source chest"
+    ]
+  },
+  {
+    "Run": "summons-1b48d6f6970f4d5399be33ec7490abe4",
+    "Label": "c-negative",
+    "Scope": "workshop-crafting",
+    "Checks": 5,
+    "Evidence": [],
+    "ExpectedFailure": "System.InvalidOperationException: saved workshop has a chest and both stations"
+  },
+  {
+    "Run": "summons-61e8663659d14205936708c8cc827c01",
+    "Label": "g-large",
+    "Scope": "garden-harvest",
+    "Checks": 103,
+    "Evidence": [
+      "garden brewer saves paired character files after crafting"
+    ]
+  },
+  {
+    "Run": "summons-afea4abe991b48239cd20ffaef9567a5",
+    "Label": "g-reload",
+    "Scope": "garden-harvest",
+    "Checks": 82,
+    "Evidence": [
+      "garden brewer reloads from the paired character files",
+      "garden brewer retains exactly two potions and no ingredients after restart"
+    ]
+  }
+]

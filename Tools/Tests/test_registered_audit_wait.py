@@ -546,6 +546,7 @@ class AuditWaitTests(unittest.TestCase):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
         base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]
         for options, option_name in (
+                (["--generate-world", "--scope", "workshop-crafting"], "workshop-crafting"),
                 (["--world", "unused.wld", "--garden-archive", "save"], "--garden-archive"),
                 (["--generate-world", "--scope", "garden-harvest", "--garden-archive", "verify"], "--garden-archive"),
                 (["--world", "unused.wld", "--world-size", "3"], "--world-size"),

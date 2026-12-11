@@ -403,7 +403,7 @@ def main():
                         help="Require an engine world flag when loading a save or generating and reloading a world; repeat to require several flags")
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
-    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "class-world", "garden-harvest",
+    parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "class-world", "garden-harvest", "workshop-crafting",
                                            "gold-chest", "route-world", "town-world", "tide-world", "frame-world", "lamp-world"), default="full")
     parser.add_argument("--expect-class-stage", type=int, choices=range(6),
                         help="With class-world, reload the four saved readers beside an archived stage world")
@@ -448,6 +448,8 @@ def main():
         parser.error("--save-frame-archive requires --scope full and --vanilla-world")
     if args.scope == "frame-world" and not args.world:
         parser.error("--scope frame-world requires --world")
+    if args.scope == "workshop-crafting" and not args.world:
+        parser.error("--scope workshop-crafting requires --world")
     if args.garden_archive and (args.scope != "garden-harvest" or not args.world):
         parser.error("--garden-archive requires --scope garden-harvest and --world")
     if args.scope == "lamp-world" and not args.world:
