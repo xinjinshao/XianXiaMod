@@ -19,7 +19,7 @@
         InventoryMissing: "Missing from inventory: {0}."
         InventoryComplete: "All ingredients are in your inventory. Check the crafting station and recipe conditions."
         Component: "Craft {0} ×{1} at {3} using {2}. {4}"
-        Alternative: "Or"
+        OptionStep: "Choose one route · Option {0}, step {1}: {2}"
         StationMissing: "After setting aside equipment and prerequisite materials, this station still needs {0}."
         StationDrop: "Station material {0} drops from {1}"
         StationRecipe: "To craft {0}, use {1} at {2}."

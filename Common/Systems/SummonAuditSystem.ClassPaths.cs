@@ -418,9 +418,26 @@ public partial class SummonAuditSystem
                 {
                     string optionA = NameOf(a) + " ×1", optionB = NameOf(b) + " ×1";
                     string[] options = ClassPathManual.Guidance(crafter, level, path).ToArray();
-                    check(options.Any(line => line.Contains(optionA) && line.Contains(optionB)
-                        && line.Contains(" " + Language.GetTextValue(prefix + "Alternative") + " ")),
-                        $"station recipes show both vanilla alternatives: {level}/{language}");
+                    string[] chat = ClassPathManual.ChatLines(crafter, level, path).ToArray();
+                    string Label(int route, int step) => Language.GetTextValue(prefix + "OptionStep", route, step, "");
+                    int steps = level == 4 ? 1 : 2;
+                    var routes = chat.Where(line => line.StartsWith(Label(1, 1)) || line.StartsWith(Label(2, 1))
+                        || line.StartsWith(Label(1, 2)) || line.StartsWith(Label(2, 2))).ToArray();
+                    check(options.Any(block => block.Contains(optionA) && block.Contains(optionB))
+                        && routes.Length == 2 * steps && routes[steps - 1].Contains(optionA) && routes[^1].Contains(optionB)
+                        && routes.Select((line, i) => line.StartsWith(Label(i / steps + 1, i % steps + 1))).All(value => value),
+                        $"station chat labels each alternative and orders smelting before assembly: {level}/{language}");
+                    check(chat.All(line => !string.IsNullOrWhiteSpace(line) && !line.Contains('\n') && !line.Contains("Mods.XianXia.")
+                        && line.Count(c => c == '[') == line.Count(c => c == ']')),
+                        "Four Paths chat messages preserve complete item links and omit empty lines");
+                    crafter.inventory[0] = new Item(a == ItemID.IronAnvil ? ItemID.IronBar :
+                        a == ItemID.MythrilAnvil ? ItemID.MythrilBar : ItemID.AdamantiteOre, 99);
+                    var shortened = ClassPathManual.ChatLines(crafter, level, path).ToArray();
+                    check(shortened.Any(line => line.StartsWith(Label(1, 1)) && line.Contains(optionA))
+                        && !shortened.Any(line => line.StartsWith(Label(1, 2)))
+                        && shortened.Any(line => line.StartsWith(Label(2, steps)) && line.Contains(optionB)),
+                        "a stocked first route starts at assembly without skipping steps in the alternative");
+                    crafter.inventory[0] = new Item();
                     foreach (int carried in new[] { a, b })
                     {
                         crafter.inventory[57] = new Item(carried);

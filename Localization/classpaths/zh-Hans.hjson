@@ -19,7 +19,7 @@
         InventoryMissing: "背包还缺：{0}。"
         InventoryComplete: "背包材料已齐，仍需满足制作站和配方条件。"
         Component: "制作{0} ×{1}：在{3}使用{2}。{4}"
-        Alternative: "或"
+        OptionStep: "任选一条路线 · 方案{0} 第{1}步：{2}"
         StationMissing: "预留装备及前置站材料后，该站还缺：{0}。"
         StationDrop: "制作站材料{0}可从以下敌怪获取：{1}"
         StationRecipe: "制作{0}需要在{2}使用{1}。"

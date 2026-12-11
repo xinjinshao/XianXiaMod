@@ -31,9 +31,14 @@ public class ClassPathManual : ModItem
     {
         if (Main.dedServ || Main.myPlayer != player.whoAmI || !player.active || player.dead) return true;
         if (player.altFunctionUse == 2) selectedClass = (selectedClass + 1) % 4;
-        foreach (string line in Guidance(player,CurrentStage(),selectedClass)) Main.NewText(line,120,245,220);
+        foreach (string line in ChatLines(player, CurrentStage(), selectedClass))
+            Main.NewText(line, 120, 245, 220);
         return true;
     }
+    // Split only at authored step boundaries so item links and localized names stay intact.
+    internal static IEnumerable<string> ChatLines(Player player, int stage, int path) =>
+        Guidance(player, stage, path).SelectMany(block => block.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+
     public override void AddRecipes() => CreateRecipe().AddRecipeGroup(RecipeGroupID.Wood,10)
         .AddIngredient(ItemID.FallenStar).AddTile(TileID.WorkBenches).DisableDecraft().Register();
     internal static int CurrentStage() => !Main.hardMode ? DownedBossSystem.DownedSpiritVeinWyrm ? 1 : 0
@@ -140,7 +145,7 @@ public class ClassPathManual : ModItem
         int groupId = station.acceptedGroups.FirstOrDefault(id =>
             RecipeGroup.recipeGroups[id].ValidItems.Contains(deficit.Type), -1);
         IEnumerable<int> choices = groupId < 0 ? new[] { deficit.Type } : RecipeGroup.recipeGroups[groupId].ValidItems;
-        var options = new List<string>();
+        var options = new List<List<string>>();
         foreach (int type in choices.Order())
         {
             int input = type switch
@@ -167,6 +172,7 @@ public class ClassPathManual : ModItem
             var missing = MissingIngredients(player, recipe, remaining, batches);
             string step = Text("Component", Lang.GetItemNameValue(type), recipe.createItem.stack * batches,
                 RecipeIngredients(recipe, batches), RecipeStations(recipe), InventoryGuidance(recipe, missing));
+            var steps = new List<string>();
             // Follow only a missing bar on the chosen anvil route. Never expand ore back into bars.
             if (type is ItemID.IronAnvil or ItemID.LeadAnvil or ItemID.MythrilAnvil or ItemID.OrichalcumAnvil)
             {
@@ -174,12 +180,16 @@ public class ClassPathManual : ModItem
                 if (bars.Count > 0)
                 {
                     string smelting = ComponentGuidance(player, recipes, recipe, bars, remaining);
-                    if (smelting.Length > 0) step = smelting + " " + step;
+                    if (smelting.Length > 0) steps.Add(smelting);
                 }
             }
-            options.Add(step);
+            steps.Add(step);
+            options.Add(steps);
         }
-        return string.Join(" " + Text("Alternative") + " ", options);
+        if (options.Count == 0) return "";
+        if (options.Count == 1) return string.Join("\n", options[0]);
+        return string.Join("\n", options.SelectMany((steps, route) => steps.Select((step, index) =>
+            Text("OptionStep", route + 1, index + 1, step))));
     }
 
     private static IEnumerable<string> StationGuidance(Player player, Recipe[] recipes, int tile,
@@ -208,13 +218,13 @@ public class ClassPathManual : ModItem
         var missing = MissingIngredients(player, recipe, available);
         foreach (int material in ConcreteMissing(recipe, missing).Where(stationMaterials.Add))
             if (MaterialSource(player, material, true) is string source)
-                text += " " + source;
+                text += "\n" + source;
         foreach (var deficit in missing)
         {
             string component = ComponentGuidance(player, recipes, recipe, deficit, available);
-            if (component.Length > 0) text += " " + component;
+            if (component.Length > 0) text += "\n" + component;
         }
-        yield return text + " " + InventoryGuidance(recipe, missing, station: true);
+        yield return text + "\n" + InventoryGuidance(recipe, missing, station: true);
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
         (0,0) => ModContent.ItemType<WoodgrainFlyingSword>(), (0,1) => ModContent.ItemType<SpiritwoodCrossbow>(),
