@@ -94,6 +94,7 @@ public partial class SummonAuditSystem
                 "native star bridge places a supply chest on the lower landing without disturbing the membrane");
             check(WorldGenerationAccess.HasPathClearance(new Rectangle(area.Left + 1, landing - 5, area.Width - 2, 6)),
                 "native player-sized collision sweep crosses the entire lower landing with the chest in place");
+            AuditSupplyGuide(check, chestX, chestY, "Bridge");
             Item[] supplies = Main.chest[chestIndex].item;
             check(supplies[0].type == ItemID.Rope && supplies[0].stack == 40
                 && supplies[1].type == ItemID.Glowstick && supplies[1].stack == 20

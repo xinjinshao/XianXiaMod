@@ -125,6 +125,7 @@ public partial class SummonAuditSystem
             finally { previous.CopyTo(Main.chest, 0); }
             int index = SectRuinHallSystem.TryPlaceSupplyChest(area, random);
             check(index >= 0, "native hall supply chest uses actual engine creation");
+            AuditSupplyGuide(check, x, floor - 2, "Hall");
             Chest chest = Main.chest[index];
             check(chest.x == x && chest.y == floor - 2, "native chest stored top-left matches planned hall location");
             bool intact = true;

@@ -106,6 +106,7 @@ public partial class SummonAuditSystem
             int chestIndex = MoonboneTerraceSystem.TryPlaceSupplyChest(area);
             check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex,
                 "native moonbone exploration chest uses actual engine placement");
+            AuditSupplyGuide(check, chestX, chestY, "Terrace");
             Chest supplyChest = Main.chest[chestIndex];
             check(supplyChest.item[0].type == ItemID.RecallPotion && supplyChest.item[0].stack == 2
                 && supplyChest.item[1].type == ItemID.Glowstick && supplyChest.item[1].stack == 12

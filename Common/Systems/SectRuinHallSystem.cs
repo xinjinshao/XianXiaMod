@@ -77,13 +77,14 @@ public class SectRuinHallSystem : ModSystem
         return connected.IsEmpty ? fallback : connected;
     }
     // Called only for newly generated halls; occupied/looted chest positions are never refilled.
+    internal const int SupplyChestOffset = 19;
     internal static int TryPlaceSupplyChest(Rectangle area, Terraria.Utilities.UnifiedRandom random)
     {
         if (random == null || Main.netMode == NetmodeID.MultiplayerClient
             || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
             || area.Width != Width || area.Height != Height || !WorldGen.InWorld(area.Left, area.Top, 12)
             || area.X > Main.maxTilesX - Width - 12 || area.Y > Main.maxTilesY - Height - 12) return -1;
-        int x = area.X + 19, floor = area.Bottom - 3;
+        int x = area.X + SupplyChestOffset, floor = area.Bottom - 3;
         if (Chest.FindChest(x, floor - 2) >= 0) return -1;
         for (int dx = 0; dx < 2; dx++) {
             Tile support = Main.tile[x + dx, floor];

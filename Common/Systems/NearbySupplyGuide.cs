@@ -59,6 +59,43 @@ internal static class NearbySupplyGuide
                     || cell.TileFrameX != dx * 18 || cell.TileFrameY != dy * 18) return null;
             }
         }
+        bool Locate(int offset, int floorRow, int width, int height, out Rectangle area)
+        {
+            area = new Rectangle(x - offset, y + 2 - floorRow, width, height);
+            return WorldGen.InWorld(area.Left, area.Top, 10) && WorldGen.InWorld(area.Right, area.Bottom, 10);
+        }
+        bool Matches(int column, int row)
+        {
+            Tile cell = Main.tile[column, row];
+            return cell.HasTile && cell.TileType == support;
+        }
+        if (support == ModContent.TileType<SectRuinBrickTile>()
+            && Locate(SectRuinHallSystem.SupplyChestOffset, SectRuinHallSystem.Height - 3,
+                SectRuinHallSystem.Width, SectRuinHallSystem.Height, out var hall)
+            && Matches(hall.Left, hall.Top + 4) && Matches(hall.Right - 1, hall.Top + 4)
+            && Matches(hall.Center.X, hall.Top + 1))
+            return "Hall";
+        if (support == ModContent.TileType<ThunderCloudTile>()
+            && Locate(ThunderCloudShrineSystem.SupplyChestOffset, ThunderCloudShrineSystem.Height - ThunderCloudShrineSystem.FloorDepth,
+                ThunderCloudShrineSystem.Width, ThunderCloudShrineSystem.Height, out var shrine)
+            && ThunderCloudShrineSystem.StoneIntact(shrine))
+            return "Shrine";
+        if (support == ModContent.TileType<FallenHeavenJadeTile>()
+            && Locate(FallenHeavenCourtSystem.SupplyChestOffset, FallenHeavenCourtSystem.Height - FallenHeavenCourtSystem.FloorDepth,
+                FallenHeavenCourtSystem.Width, FallenHeavenCourtSystem.Height, out var court)
+            && (FallenHeavenCourtSystem.ObjectIntact(court, false) || FallenHeavenCourtSystem.ObjectIntact(court, true)))
+            return "Court";
+        if (support == ModContent.TileType<StarAbyssCrystalTile>()
+            && Locate(StarAbyssBridgeSystem.SupplyChestOffset, StarAbyssBridgeSystem.LowerLandingRow,
+                StarAbyssBridgeSystem.Width, StarAbyssBridgeSystem.Height, out var bridge)
+            && StarAbyssBridgeSystem.MembraneIntact(bridge))
+            return "Bridge";
+        if (support == ModContent.TileType<MoonboneTile>()
+            && Locate(MoonboneTerraceSystem.SupplyChestOffset, MoonboneTerraceSystem.FloorRow,
+                MoonboneTerraceSystem.Width, MoonboneTerraceSystem.Height, out var terrace)
+            && Matches(terrace.Left + 2, terrace.Top + 5) && Matches(terrace.Right - 3, terrace.Top + 5)
+            && Matches(terrace.Center.X, terrace.Top + 15))
+            return "Terrace";
         if (support == ModContent.TileType<GreenwoodSoilTile>())
         {
             var garden = new Rectangle(x - GreenwoodGardenSystem.SupplyChestOffset,

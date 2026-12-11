@@ -90,6 +90,7 @@ public partial class SummonAuditSystem
             int chestIndex = ThunderCloudShrineSystem.TryPlaceSupplyChest(area);
             check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex,
                 "native shrine places one supply chest away from the thunder stone");
+            AuditSupplyGuide(check, chestX, chestY, "Shrine");
             Item[] supplies = Main.chest[chestIndex].item;
             check(supplies[0].type == ItemID.FeatherfallPotion && supplies[0].stack == 2
                 && supplies[1].type == ItemID.RecallPotion && supplies[1].stack == 2

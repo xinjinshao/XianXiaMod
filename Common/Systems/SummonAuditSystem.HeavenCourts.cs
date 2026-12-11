@@ -90,6 +90,7 @@ public partial class SummonAuditSystem
             check(chestIndex >= 0 && Chest.FindChest(chestX, chestY) == chestIndex
                 && FallenHeavenCourtSystem.ObjectIntact(area, false) && FallenHeavenCourtSystem.ObjectIntact(area, true),
                 "native court chest fits between intact structures");
+            AuditSupplyGuide(check, chestX, chestY, "Court");
             Item[] supplies = Main.chest[chestIndex].item;
             check(supplies[0].type == ItemID.HunterPotion && supplies[0].stack == 2
                 && supplies[1].type == ItemID.Torch && supplies[1].stack == 20
