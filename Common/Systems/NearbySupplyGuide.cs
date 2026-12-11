@@ -63,11 +63,12 @@ internal static class NearbySupplyGuide
         for (int dx = 0; dx < 2; dx++)
         {
             Tile ground = Main.tile[x + dx, y + 2];
-            if (!ground.HasTile || ground.TileType != support) return null;
+            if (!ground.HasUnactuatedTile || ground.TileType != support || ground.IsHalfBlock
+                || ground.Slope != SlopeType.Solid) return null;
             for (int dy = 0; dy < 2; dy++)
             {
                 Tile cell = Main.tile[x + dx, y + dy];
-                if (!cell.HasTile || cell.TileType != TileID.Containers
+                if (!cell.HasUnactuatedTile || cell.TileType != TileID.Containers
                     || cell.TileFrameX != dx * 18 || cell.TileFrameY != dy * 18) return null;
             }
         }

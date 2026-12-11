@@ -61,6 +61,28 @@ public partial class SummonAuditSystem
             check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide ignores mismatched chest supports");
         }
         finally { ground.TileType = support; }
+        bool actuated = ground.IsActuated, halfBlock = ground.IsHalfBlock;
+        SlopeType slope = ground.Slope;
+        try
+        {
+            ground.IsActuated = true;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide rejects an actuated chest support");
+            ground.IsActuated = false;
+            ground.IsHalfBlock = true;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide rejects a half-block chest support");
+            ground.IsHalfBlock = false;
+            ground.Slope = SlopeType.SlopeDownRight;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide rejects a sloped chest support");
+        }
+        finally { ground.IsActuated = actuated; ground.IsHalfBlock = halfBlock; ground.Slope = slope; }
+        bool cornerActuated = corner.IsActuated;
+        try
+        {
+            corner.IsActuated = true;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide rejects an actuated chest cell");
+        }
+        finally { corner.IsActuated = cornerActuated; }
+        check(NearbySupplyGuide.Find(new Point(x, y)) == here, $"native {kind} guide returns after restoring the chest and its supports");
     }
 
     private static void AuditWorkshopCrafting(Action<bool, string> check)
