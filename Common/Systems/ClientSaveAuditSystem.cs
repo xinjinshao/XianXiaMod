@@ -19,6 +19,7 @@ public sealed class ClientSaveAuditSystem : ModSystem
     private int ticks;
     private int jumpFrame;
     private int petFrame;
+    private (int Head, int Body, int Legs) originalAppearance;
     private int petSlot;
     private Item golem, tablet;
     private int flightLimit;
@@ -256,6 +257,51 @@ public sealed class ClientSaveAuditSystem : ModSystem
         return false;
     }
 
+    // Read the engine's resolved appearance after each full player update.
+    private void CheckVanity(Player player)
+    {
+        var actual = (Head: player.head, Body: player.body, Legs: player.legs);
+        if (ticks == 64)
+        {
+            if (!player.armor[10].IsAir || !player.armor[11].IsAir || !player.armor[12].IsAir)
+            {
+                phase = null;
+                Mod.Logger.Error("Vanity probe requires empty social armor slots");
+                return;
+            }
+            originalAppearance = actual;
+            player.armor[10] = new Item(ModContent.ItemType<GardenWardenMask>());
+            player.armor[11] = new Item(ModContent.ItemType<FormlessSwordSoulCostume>());
+            return;
+        }
+
+        int garden = EquipLoader.GetEquipSlot(Mod, nameof(GardenWardenMask), EquipType.Head);
+        int inspector = EquipLoader.GetEquipSlot(Mod, nameof(InspectorMask), EquipType.Head);
+        int body = EquipLoader.GetEquipSlot(Mod, nameof(FormlessSwordSoulCostume), EquipType.Body);
+        int hem = EquipLoader.GetEquipSlot(Mod, nameof(FormlessSwordSoulCostume), EquipType.Legs);
+        var expected = ticks switch
+        {
+            65 => (garden, body, hem),
+            66 => (inspector, body, hem),
+            67 => (inspector, originalAppearance.Body, originalAppearance.Legs),
+            _ => originalAppearance
+        };
+        if (garden == inspector || garden < ArmorIDs.Head.Count || inspector < ArmorIDs.Head.Count
+            || body < ArmorIDs.Body.Count || hem < ArmorIDs.Legs.Count || actual != expected)
+        {
+            phase = null;
+            Mod.Logger.Error($"Vanity probe frame {ticks}: expected={expected}, actual={actual}");
+            return;
+        }
+        switch (ticks)
+        {
+            case 65: player.armor[10] = new Item(ModContent.ItemType<InspectorMask>()); break;
+            case 66: player.armor[11] = new Item(); break;
+            case 67: player.armor[10] = new Item(); break;
+            case 68: Mod.Logger.Info("XianXia masks and robe appearance restored"); break;
+        }
+    }
+
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
@@ -270,6 +316,11 @@ public sealed class ClientSaveAuditSystem : ModSystem
             {
                 if (CheckCloudBottles(player))
                     player.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>());
+                return;
+            }
+            if (ticks <= 68)
+            {
+                CheckVanity(player);
                 return;
             }
             if (flightLimit == 0 && !CheckJump(player)) return;
