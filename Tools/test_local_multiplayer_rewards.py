@@ -72,7 +72,11 @@ class RewardTests(unittest.TestCase):
                 f"Loopback field {role} step={i} lifetime={life},{life} cooldown=480\n"
                 f"Loopback cast {role} step={i} item={name} ids=1,2 cost={0 if role == 'server' else 13} array=True"
                 for i, (name, life) in enumerate(zip(items, [300, 300, 240] * 2)))
+        logs["server"] += "".join(f"\nLoopback replay rejected step={i} owners=2" for i in range(6))
         verify_casts(logs, arrays=True)
+        for bad in ("owners=1", "owners=0"):
+            with self.assertRaises(RuntimeError):
+                verify_casts({**logs, "server": logs["server"].replace("owners=2", bad, 1)}, arrays=True)
         departures = {}
         for role, log in logs.items():
             for i, life in enumerate([300, 300, 240] * 2):

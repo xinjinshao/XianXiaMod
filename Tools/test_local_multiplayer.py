@@ -238,6 +238,9 @@ def verify_casts(logs, arrays=False, stress=False, array_range=False):
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+,\d+) cost=(\d+) array=(True|False)", logs[role])
         if arrays:
+            if role == "server" and re.findall(r"Loopback replay rejected step=(\d+) owners=(\d+)", logs[role]) != [
+                    (str(i), "2") for i in range(6)]:
+                raise RuntimeError("Incomplete post-cooldown array replay checks")
             names = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate"] * 2
             fields = re.findall(rf"Loopback field {role} step=(\d+) lifetime=(\d+),(\d+) cooldown=(\d+)", logs[role])
             if len(fields) != 6 or [r[1] for r in rows] != names or any(r[4] != "True" for r in rows):

@@ -11,6 +11,18 @@ namespace XianXia.Common.Systems;
 
 public static class WeaponShotTransactions
 {
+    internal const byte ArrayRequest = 24;
+
+    internal static void HandleNetworkRequest(Player player, int slot, int itemType, Vector2 aim, uint? revision)
+    {
+        // An expired field and a recovered cooldown must not make an old deployment valid again.
+        if (slot < 0 || slot >= player.inventory.Length ||
+            player.inventory[slot]?.ModItem is not CultivationWeaponItem weapon ||
+            weapon.DeploysArray != revision.HasValue ||
+            revision.HasValue && revision.Value != player.GetModPlayer<XianXiaPlayer>().ResourceRevision) return;
+        HandleRequest(player, slot, itemType, aim);
+    }
+
     private static bool Finite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
 
     public static void HandleRequest(Player player, int slot, int itemType, Vector2 aim)

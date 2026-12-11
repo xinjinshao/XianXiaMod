@@ -35,11 +35,12 @@ public abstract class CultivationWeaponItem : ModItem
             if (player.whoAmI == Main.myPlayer && player.HeldItem == Item)
             {
                 var packet = Mod.GetPacket();
-                packet.Write((byte)8);
+                packet.Write(DeploysArray ? WeaponShotTransactions.ArrayRequest : (byte)8);
                 packet.Write((byte)player.selectedItem);
                 packet.Write(Item.type);
                 packet.Write(Main.MouseWorld.X);
                 packet.Write(Main.MouseWorld.Y);
+                if (DeploysArray) packet.Write(player.GetModPlayer<XianXiaPlayer>().ResourceRevision);
                 packet.Send();
             }
             return false;

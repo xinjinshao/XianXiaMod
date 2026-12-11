@@ -120,13 +120,14 @@ public class XianXia : Mod
                 Main.NewText(reason, 220, 210, 120);
             return;
         }
-        if (message == 8)
+        if (message is 8 or WeaponShotTransactions.ArrayRequest)
         {
             byte slot = reader.ReadByte();
             int type = reader.ReadInt32();
             var aim = new Microsoft.Xna.Framework.Vector2(reader.ReadSingle(), reader.ReadSingle());
+            uint? revision = message == WeaponShotTransactions.ArrayRequest ? reader.ReadUInt32() : null;
             if (Main.netMode == NetmodeID.Server && whoAmI >= 0 && whoAmI < Main.maxPlayers)
-                Common.Systems.WeaponShotTransactions.HandleRequest(Main.player[whoAmI], slot, type, aim);
+                WeaponShotTransactions.HandleNetworkRequest(Main.player[whoAmI], slot, type, aim, revision);
             return;
         }
         if (message == 6)

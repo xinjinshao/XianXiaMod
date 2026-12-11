@@ -567,23 +567,45 @@ Check(Game.player[0].State.spiritualEnergy == 20, "Full projectile capacity does
 foreach (var proj in Game.projectile) proj.active = false;
 Array.Clear(Game.player[0].ownedProjectileCounts);
 Game.player[0].State.WeaponShotCooldown = 0;
-weapon.Array = true; Shot();
+void ArrayShot(uint? revision) => Packet(0, w =>
+{
+    w.Write((byte)24); w.Write((byte)0); w.Write(789); w.Write(100f); w.Write(0f);
+    if (revision.HasValue) w.Write(revision.Value);
+});
+uint beforeArray = Game.player[0].State.ResourceRevision;
+ArrayShot(beforeArray);
+weapon.Array = true;
+Shot(); ArrayShot(null); ArrayShot(beforeArray + 1);
+Check(Game.player[0].State.WeaponShotCooldown == 0 && Game.player[0].State.spiritualEnergy == 20
+    && !Game.projectile.Any(p => p.active), "Wrong request kind, truncated and future array revisions have no effect");
+ArrayShot(beforeArray);
 Check(Game.player[0].State.arrayDeploymentCooldown == 480 && Game.player[0].State.spiritualEnergy == 16,
     "Array deployment is charged and shares a server cooldown.");
-Game.player[0].State.WeaponShotCooldown = 0; Shot();
+Game.player[0].State.WeaponShotCooldown = 0; ArrayShot(Game.player[0].State.ResourceRevision);
 Check(Game.projectile.Count(p => p.active) == 1 && Game.player[0].State.spiritualEnergy == 16,
     "Server array cooldown blocks a repeated deployment.");
 Game.player[0].State.arrayDeploymentCooldown = 0;
-Game.player[0].State.WeaponShotCooldown = 0; Shot();
+Game.player[0].State.WeaponShotCooldown = 0; ArrayShot(Game.player[0].State.ResourceRevision);
 Check(Game.projectile.Count(p => p.active) == 1 && Game.player[0].State.spiritualEnergy == 16,
     "Existing same-type array blocks a new deployment independently of cooldown.");
 Game.netMode = NetmodeID.MultiplayerClient;
 int packets = ModPacket.Sent.Count;
 weapon.Shoot(Game.player[0], null, new(), new(), 999, 9999, 999);
-Check(ModPacket.Sent.Count == packets + 1 && ModPacket.Sent.Last().Data[0] == 8 && Game.player[0].State.spiritualEnergy == 16,
+Check(ModPacket.Sent.Count == packets + 1 && ModPacket.Sent.Last().Data[0] == 24
+    && BitConverter.ToUInt32(ModPacket.Sent.Last().Data, 14) == beforeArray + 1 && Game.player[0].State.spiritualEnergy == 16,
     "Client shoot hook only sends an aim request; it neither spends nor creates projectiles.");
 Game.netMode = NetmodeID.Server;
 Check(!weapon.Shoot(Game.player[0], null, new(), new(), 2, 20, 2), "Replicated server Shoot cannot authorize a default projectile.");
+foreach (var proj in Game.projectile) proj.active = false;
+Array.Clear(Game.player[0].ownedProjectileCounts);
+Game.player[0].State.WeaponShotCooldown = 0;
+ArrayShot(beforeArray); Shot();
+Check(Game.player[0].State.WeaponShotCooldown == 0 && Game.player[0].State.arrayDeploymentCooldown == 0
+    && Game.player[0].State.ResourceRevision == beforeArray + 1 && Game.player[0].State.spiritualEnergy == 16
+    && !Game.projectile.Any(p => p.active), "Expired field cannot be redeployed by a stale or legacy packet after cooldown");
+ArrayShot(beforeArray + 1);
+Check(Game.player[0].State.ResourceRevision == beforeArray + 2 && Game.player[0].State.spiritualEnergy == 12
+    && Game.projectile.Count(p => p.active) == 1, "Fresh deployment remains available after rejected replays");
 // Buff-only potion transactions and the actual authority-side legacy pill bonus.
 Game.netMode = NetmodeID.Server;
 Game.rand.Roll = 0.1f;
@@ -1305,7 +1327,7 @@ Game.hardMode=Terraria.NPC.downedPlantBoss=true;caster.State.cultivationStage=Cu
 caster.State.spiritualEnergy=31;Check(!cauldron.CanUseItem(caster),"Cauldron insufficient energy");caster.State.spiritualEnergy=100;
 caster.State.arrayDeploymentCooldown=1;Check(!cauldron.CanUseItem(caster),"Cauldron obeys shared deployment cooldown");caster.State.arrayDeploymentCooldown=0;
 caster.ownedProjectileCounts[cauldron.Item.shoot]=1;Check(!cauldron.CanUseItem(caster),"Cauldron cannot duplicate existing array");Array.Clear(caster.ownedProjectileCounts);
-void CauldronShot()=>Packet(0,w=>{w.Write((byte)8);w.Write((byte)0);w.Write(910);w.Write(100f);w.Write(0f);});
+void CauldronShot()=>Packet(0,w=>{w.Write((byte)24);w.Write((byte)0);w.Write(910);w.Write(100f);w.Write(0f);w.Write(caster.State.ResourceRevision);});
 Game.netMode=NetmodeID.Server;caster.State.WeaponShotCooldown=0;foreach(var shot in Game.projectile)shot.active=false;
 CauldronShot();CauldronShot();Check(Game.projectile.Count(p=>p.active)==1&&caster.State.spiritualEnergy==68&&caster.State.arrayDeploymentCooldown==480,"Cauldron server charges once and starts shared cooldown");
 Check(Game.projectile.Single(p=>p.active).damage==caster.GetWeaponDamage(cauldron.Item)&&Game.projectile.Single(p=>p.active).velocity.LengthSquared()==0,"Cauldron server uses canonical damage and stationary deployment");

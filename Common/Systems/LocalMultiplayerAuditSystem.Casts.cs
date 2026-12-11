@@ -174,6 +174,32 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"array recovery {sample.Name} ticks={stable - fieldStart.Max()}");
             return false;
         }
+        if (server)
+        {
+            foreach (var actor in Main.player.Take(2))
+            {
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                var before = state.CaptureSnapshot();
+                var item = actor.HeldItem;
+                if (state.WeaponShotCooldown != 0 || !item.ModItem.CanUseItem(actor))
+                { FailWipe($"array replay precondition {sample.Name}"); return false; }
+                using var stream = new MemoryStream();
+                using var writer = new BinaryWriter(stream);
+                writer.Write(WeaponShotTransactions.ArrayRequest);
+                writer.Write((byte)actor.selectedItem);
+                writer.Write(item.type);
+                writer.Write(actor.Center.X);
+                writer.Write(actor.Center.Y);
+                writer.Write((uint)castStep);
+                stream.Position = 0;
+                using var reader = new BinaryReader(stream);
+                Mod.HandlePacket(reader, actor.whoAmI);
+                if (stream.Position != stream.Length || state.CaptureSnapshot() != before || state.WeaponShotCooldown != 0 ||
+                    Main.projectile.Any(p => p.active && p.owner == actor.whoAmI && p.type == item.shoot))
+                { FailWipe($"stale array replay {sample.Name}"); return false; }
+            }
+            Report($"Loopback replay rejected step={castStep} owners=2");
+        }
         return true;
     }
 
