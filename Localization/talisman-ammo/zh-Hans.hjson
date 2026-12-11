@@ -4,7 +4,7 @@
       "Items": {
         "TalismanCrossbow": {
           "DisplayName": "符弩",
-          "Tooltip": "使用原版箭矢弹药，不消耗灵气\n可装填普通箭或朱砂符箭，伤害和弹道由所选箭矢决定"
+          "Tooltip": "普通攻击使用原版箭矢，不消耗灵气\n可装填普通箭或朱砂符箭，伤害和弹道由所选箭矢决定"
         },
         "CinnabarTalismanArrow": {
           "DisplayName": "朱砂符箭",

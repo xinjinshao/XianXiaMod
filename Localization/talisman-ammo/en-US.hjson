@@ -4,7 +4,7 @@
       "Items": {
         "TalismanCrossbow": {
           "DisplayName": "Talisman Crossbow",
-          "Tooltip": "Uses native arrow ammunition; costs no spiritual energy\nSupports ordinary arrows and cinnabar talisman arrows; selected ammo supplies its damage and projectile"
+          "Tooltip": "Normal shots use arrows without spending spiritual energy\nSupports ordinary arrows and cinnabar talisman arrows; selected ammo supplies its damage and projectile"
         },
         "CinnabarTalismanArrow": {
           "DisplayName": "Cinnabar Talisman Arrow",
