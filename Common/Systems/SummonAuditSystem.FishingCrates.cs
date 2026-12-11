@@ -368,6 +368,55 @@ public partial class SummonAuditSystem
         }
     }
 
+    private delegate void FishingRoll(CultivationFishingPlayer self, FishingAttempt attempt, ref int item,
+        ref int npc, ref AdvancedPopupRequest sonar, ref Vector2 position);
+    private delegate void ObserveFishingRoll(FishingRoll original, CultivationFishingPlayer self, FishingAttempt attempt,
+        ref int item, ref int npc, ref AdvancedPopupRequest sonar, ref Vector2 position);
+
+    private static void AuditPondRolls(Action<bool, string> check, Player actor, Projectile bobber,
+        CultivationFishingCrate crate, bool honey)
+    {
+        int samples = actor.cratePotion ? 4096 : 32768;
+        int calls = 0, eligible = 0, converted = 0, unexpected = 0, honeyFlags = 0;
+        void Observe(FishingRoll original, CultivationFishingPlayer self, FishingAttempt attempt,
+            ref int item, ref int npc, ref AdvancedPopupRequest sonar, ref Vector2 position)
+        {
+            int before = item, enemy = npc;
+            original(self, attempt, ref item, ref npc, ref sonar, ref position);
+            if (self.Player != actor) return;
+            calls++;
+            if (attempt.inHoney) honeyFlags++;
+            bool candidate = enemy <= 0 && before > 0 && before < ItemID.Count && ItemID.Sets.IsFishingCrate[before]
+                && before != ItemID.GoldenCrate && before != ItemID.GoldenCrateHard
+                && attempt.crate && attempt.rare && !attempt.veryrare && !attempt.legendary
+                && !attempt.inLava && (!attempt.inHoney || Main.notTheBeesWorld);
+            if (candidate) eligible++;
+            if (candidate && item == crate.Type) converted++;
+            else if (item != before) unexpected++;
+            if (npc != enemy) unexpected++;
+        }
+
+        var random = Main.rand;
+        try
+        {
+            using var observer = new MonoMod.RuntimeDetour.Hook(
+                typeof(CultivationFishingPlayer).GetMethod(nameof(CultivationFishingPlayer.CatchFish))!,
+                (ObserveFishingRoll)Observe);
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1986);
+            bobber.wet = true;
+            bobber.honeyWet = honey;
+            for (int i = 0; i < samples; i++)
+            {
+                Array.Clear(bobber.ai);
+                Array.Clear(bobber.localAI);
+                bobber.FishingCheck();
+            }
+            check(calls > 0 && eligible > 0 && converted > 0 && converted < eligible && unexpected == 0,
+                $"native pond sample {crate.Name} honey={honey} checks={samples} calls={calls} honeyFlags={honeyFlags} eligible={eligible} converted={converted} unexpected={unexpected}");
+        }
+        finally { Main.rand = random; }
+    }
+
     private static void AuditFishingPond<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
         Dictionary<int, TagCompound> carriedRouteIngredients = null)
         where TBiome : ModBiome
@@ -645,6 +694,7 @@ public partial class SummonAuditSystem
             }
 
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
+            AuditPondRolls(check, actor, dryBobber, crate, honey);
             int crateSlot = LandCrate();
             var landedHints = new List<TooltipLine>();
             actor.inventory[crateSlot].ModItem.ModifyTooltips(landedHints);
