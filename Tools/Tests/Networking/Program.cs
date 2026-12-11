@@ -275,6 +275,11 @@ Check(Game.Chat.Count == 0, "Server ignores client-forged feedback packets.");
 Summon(0, 59); Summon(0, 0, 999); Summon(-1); Summon(4);
 Check(Terraria.NPC.SpawnCalls == 0 && summonItem.stack == 3, "Invalid summon ownership, slot and item type cannot generate bosses or consume material.");
 Game.player[0].dead = true; Summon(); Game.player[0].dead = false;
+Game.player[0].ghost = true;
+Summon();
+Check(!BossSummonTransactions.TrySummon(Game.player[0], boss) && Terraria.NPC.SpawnCalls == 0
+    && summonItem.stack == 3 && Game.player[0].State.BossSummonCooldown == 0, "Delayed ghost request cannot spawn, charge or throttle");
+Game.player[0].ghost = false;
 Game.player[0].active = false; Summon(); Game.player[0].active = true;
 Check(Terraria.NPC.SpawnCalls == 0, "Dead or inactive summoners are rejected.");
 boss.Allowed = false; Summon();
@@ -323,6 +328,10 @@ Game.netMode = NetmodeID.MultiplayerClient;
 foreach (var npc in Game.npc) npc.active = false;
 calls = Terraria.NPC.SpawnCalls;
 int beforeRemote = ModPacket.Sent.Count;
+Game.player[0].ghost = true;
+Check(boss.UseItem(Game.player[0]) == false && !boss.ConsumeItem(Game.player[0]) && ModPacket.Sent.Count == beforeRemote,
+    "Ghost animation emits no summon request");
+Game.player[0].ghost = false;
 boss.UseItem(Game.player[1]);
 Check(ModPacket.Sent.Count == beforeRemote, "Remote clients cannot emit a summon request for another player's animation.");
 boss.UseItem(Game.player[0]);

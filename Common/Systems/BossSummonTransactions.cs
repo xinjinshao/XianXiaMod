@@ -29,6 +29,8 @@ public static class BossSummonTransactions
     internal static NetworkText PreviewEligibilityFailure(Player player, CultivationBossSummonItem summon, out bool encounterActive)
     {
         encounterActive = NPC.AnyNPCs(summon.BossType);
+        if (player.ghost)
+            return NetworkText.FromKey(ProgressionPrefix + "BossSummonGhost");
         if (encounterActive)
             return NetworkText.FromKey(ProgressionPrefix + DuplicateFailure);
         if (!CheckEligibility(player, () => summon.CanUseItem(player), out var reason))
@@ -69,7 +71,7 @@ public static class BossSummonTransactions
     {
         failure = "BossSummonFailed";
         eligibilityFailure = null;
-        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.noItems || player.CCed)
+        if (Main.netMode == NetmodeID.MultiplayerClient || !player.active || player.dead || player.ghost || player.noItems || player.CCed)
             return false;
         if (NPC.AnyNPCs(summon.BossType))
         {
@@ -95,7 +97,7 @@ public static class BossSummonTransactions
     public static void HandleRequest(Player player, int slot, int type)
     {
         XianXiaPlayer state = player.GetModPlayer<XianXiaPlayer>();
-        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.noItems || player.CCed
+        if (Main.netMode != NetmodeID.Server || !player.active || player.dead || player.ghost || player.noItems || player.CCed
             || !state.NetworkInitialized || slot < 0 || slot != player.selectedItem
             || slot >= player.inventory.Length || state.BossSummonCooldown > 0) return;
         Item item = player.inventory[slot];

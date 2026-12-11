@@ -26,6 +26,7 @@ public abstract class CultivationBossSummonItem : ModItem
     public sealed override bool? UseItem(Player player)
     {
         singlePlayerSummoned = false;
+        if (player.ghost) return false;
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             if (player.whoAmI == Main.myPlayer && player.HeldItem == Item)

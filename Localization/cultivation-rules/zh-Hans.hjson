@@ -1,6 +1,7 @@
 Mods: {
     XianXia: {
         Progression: {
+            BossSummonGhost: "幽灵状态下无法召唤 Boss。"
             BossSummonFailed: "召唤未完成，材料未消耗。请检查地点、时辰、修为、前置讨伐与 Boss 是否已存在。"
             BossSummonCapacity: "当前活动生物过多，无法召唤首领。召唤物已保留。"
             BossSummonSpawnFailed: "首领未能出现，召唤物已保留。"

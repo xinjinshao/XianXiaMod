@@ -1,6 +1,7 @@
 Mods: {
     XianXia: {
         Progression: {
+            BossSummonGhost: "You cannot summon a boss while you are a ghost."
             BossSummonFailed: "Summoning failed; no material was consumed. Check your location, time, realm, prerequisites, and whether the boss is already present."
             BossSummonCapacity: "Too many creatures are active to summon this boss. Your summoning item was kept."
             BossSummonSpawnFailed: "The boss could not appear. Your summoning item was kept."

@@ -128,6 +128,36 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditGhostBossRequests(Action<bool, string> check)
+    {
+        var actor = new Player { active = true, whoAmI = 0, selectedItem = 0 };
+        Main.player[0] = actor;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        check(state.TryInitializeNetwork(state.CaptureSnapshot() with { Discovered = true }), "native summon sender initialized");
+        const string key = "Mods.XianXia.Progression.BossSummonGhost";
+        var summons = ModContent.GetInstance<BlackFurnaceWall>().Mod.GetContent<ModItem>().OfType<CultivationBossSummonItem>().ToArray();
+        check(summons.Length == 12 && Language.Exists(key), "native ghost gate covers twelve summons with localized feedback");
+        foreach (var template in summons)
+        {
+            actor.ghost = false;
+            var item = actor.inventory[0] = new Item(template.Type, 2);
+            var summon = (CultivationBossSummonItem)item.ModItem;
+            using var request = new MemoryStream();
+            using var writer = new BinaryWriter(request);
+            writer.Write((byte)6);
+            writer.Write((byte)0);
+            writer.Write(item.type);
+            request.Position = 0;
+            actor.ghost = true;
+            using var reader = new BinaryReader(request);
+            summon.Mod.HandlePacket(reader, 0);
+            check(state.BossSummonCooldown == 0 && item.stack == 2 && actor.inventory[0] == item
+                && !NPC.AnyNPCs(summon.BossType), $"native delayed ghost request has no cost or spawn for {summon.Name}");
+            check(BossSummonTransactions.PreviewEligibilityFailure(actor, summon)?.ToString() == Language.GetTextValue(key)
+                && !BossSummonTransactions.TrySummon(actor, summon), $"native ghost preview and execution agree for {summon.Name}");
+        }
+    }
+
     private static void AuditBiomeScans(Action<bool, string> check)
     {
         AuditBiomeLocalization(check);
@@ -165,6 +195,7 @@ public partial class SummonAuditSystem
         try {
             Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = new AuditOutputSocket(i < 3), IsActive = i < 3, State = i < 3 ? 10 : 0 };
+            AuditGhostBossRequests(check);
             for (int i = 0; i < 3; i++) {
                 NetMessage.buffer[i].broadcast = true;
                 Main.player[i] = new Player { whoAmI = i, active = true, dead = false };
