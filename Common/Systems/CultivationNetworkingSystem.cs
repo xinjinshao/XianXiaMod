@@ -117,6 +117,9 @@ public class CultivationNetworkingSystem : ModSystem
                 // Supersede even the final snapshot that an observer has not received yet.
                 if (state.NetworkInitialized) SendSnapshot(i, default, -1, i);
                 state.ResetNetworkSession();
+                // Vanilla may reactivate this same object before the next save arrives.
+                // Mirror the empty replica only after retiring the outgoing trial.
+                state.ApplySnapshot(default);
             }
         }
     }

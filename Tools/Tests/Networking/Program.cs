@@ -2220,7 +2220,13 @@ sessions.PostUpdatePlayers();
 joiningTickPlayer.active=true;sessions.PostUpdatePlayers();
 Check(slotTransactions.LastAcceptedRouteRequest == 71 && !slotTransactions.BeginTransaction()
     && !slotTransactions.TryReportRouteLocked(), "Joining and active ticks preserve route throttles");
+var departingSnapshot = initial with { Energy = 38, Pressure = 70, ArrayCooldown = 210, Weakness = 450,
+    Revision = 23, SkillCooldown = 700, WardTimer = 60 };
+joiningTickPlayer.State.ApplySnapshot(departingSnapshot);
+sessions.PostUpdatePlayers();
+Check(joiningTickPlayer.State.CaptureSnapshot() == departingSnapshot, "Active tick keeps the departing character intact");
 joiningTickPlayer.active=false;sessions.PostUpdatePlayers();
+Check(joiningTickPlayer.State.CaptureSnapshot() == default, "Server slot drops all old progress and timers before a replacement imports");
 Check(slotTransactions.LastAcceptedRouteRequest == 0 && slotTransactions.BeginTransaction()
     && slotTransactions.TryReportRouteCooldown() && slotTransactions.TryReportRouteUnavailable()
     && slotTransactions.TryReportRouteLocked() && slotTransactions.TryReportRouteMaterialChanged()
@@ -2229,6 +2235,16 @@ sessions.PostUpdatePlayers();
 Check(!slotTransactions.BeginTransaction(), "A second inactive tick does not reset a new session again");
 Check(!joiningTickPlayer.State.NetworkInitialized&&!joiningTickPlayer.State.NetworkWasActive,"Short-table disconnect still clears a previously active session");
 Check(joiningTickPlayer.State.ActiveSessionRetirements == 1, "The networking update retires the initialized trial before resetting a disconnected slot");
+
+joiningTickPlayer.active=true;
+sessions.PostUpdatePlayers();
+Check(joiningTickPlayer.State.CaptureSnapshot() == default && !joiningTickPlayer.State.NetworkInitialized,
+    "Reactivated slot stays empty while awaiting a character");
+Check(!joiningTickPlayer.State.TryInitializeNetwork(initial with { Stage = 255 })
+    && joiningTickPlayer.State.CaptureSnapshot() == default, "Rejected import cannot reveal the departed character");
+var replacementSave = initial with { SkillCooldown = 321, ArrayCooldown = 120 };
+Check(joiningTickPlayer.State.TryInitializeNetwork(replacementSave) && joiningTickPlayer.State.CaptureSnapshot() == replacementSave,
+    "Same object retains only the new character's own cooldowns");
 
 // Thunderfall actual shared transaction: three target-relative strikes, capacity and refund boundaries.
 void ThunderSkillFixture(int mode) {SetupSkill("ThunderPatternSwordCase");Game.netMode=mode;Terraria.Collision.Visible=true;Terraria.Collision.Solid=false;}

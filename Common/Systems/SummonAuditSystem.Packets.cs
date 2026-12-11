@@ -52,6 +52,9 @@ public partial class SummonAuditSystem
             var inscription = joining.GetModPlayer<InscriptionPlayer>();
             var sessionState = joining.GetModPlayer<XianXiaPlayer>();
             sessionState.skillRequestCooldown = 8;
+            sessionState.activeSkillCooldown = 900;
+            sessionState.arrayDeploymentCooldown = 240;
+            sessionState.AdvanceResourceRevision();
             sessionState.wardGuardTimer = 30;
             sessionState.ApplyingProgressionItem = true;
             check(sessionState.TryArrayRecovery(600), "native departing occupant acquires the recovery interval");
@@ -64,12 +67,17 @@ public partial class SummonAuditSystem
             check(sessionState.skillRequestCooldown == 8 && !sessionState.TryArrayRecovery(601),
                 "native active session keeps its skill and recovery throttles");
             joining.active = false; sessions.PostUpdatePlayers();
+            check(sessionState.CaptureSnapshot() == default && sessionState.maxSpiritualEnergy == XianXiaPlayer.GetMaxSpiritualEnergy(CultivationStage.None),
+                "native released slot clears progress, energy, revision and cooldowns before reuse");
+            Deliver(3, 0, writer => { writer.Write((byte)0); (initial with { Stage = 255 }).Write(writer); });
+            check(!sessionState.NetworkInitialized && sessionState.CaptureSnapshot() == default,
+                "native rejected replacement cannot expose the previous occupant");
             check(sessionState.skillRequestCooldown == 0 && sessionState.wardGuardTimer == 0 && !sessionState.ApplyingProgressionItem,
                 "native disconnect clears skill requests, transient ward and item execution");
             check(!joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized && !joining.GetModPlayer<XianXiaPlayer>().NetworkWasActive,
                 "native disconnected slot releases its active network session");
             Deliver(3, 0, writer => { writer.Write((byte)0); initial.Write(writer); });
-            check(joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized,
+            check(sessionState.NetworkInitialized && sessionState.CaptureSnapshot() == initial,
                 "native same-player object can re-import after inactive session cleanup");
             joining.active = true; sessions.PostUpdatePlayers();
             check(sessionState.TryArrayRecovery(602) && !sessionState.TryArrayRecovery(603),
