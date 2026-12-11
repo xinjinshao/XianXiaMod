@@ -67,6 +67,44 @@ void Load(object tag) => type.GetMethod("LoadData").Invoke(player, new[] { tag }
 int IntField(string name) => Convert.ToInt32(type.GetField(name).GetValue(player));
 Load(Tag());
 Check(IntField("cultivationStage") == 0 && IntField("spiritualEnergy") == 0, "Missing save fields must safely default.");
+void CheckLoadedSnapshot(string message)
+{
+    object loaded = type.GetMethod("CaptureSnapshot").Invoke(player, null);
+    Check((bool)loaded.GetType().GetMethod("IsValid").Invoke(loaded, null), message);
+}
+foreach (string field in new[] { "activeSkillCooldown", "arrayDeploymentCooldown", "tribulationWeakness",
+    "spiritPressure", "tribulationTimer", "tribulationIntensity", "tribulationStage", "tribulationKind",
+    "tribulationAttempts", "clearedTribulationStages", "discoveredSpiritualEnergy" })
+{
+    Load(Tag(("cultivationStage", 4), ("spiritualEnergy", 91), (field, "corrupt")));
+    Check(IntField("cultivationStage") == 4 && IntField("spiritualEnergy") == 91 && IntField("tribulationTimer") == 0,
+        "Wrong tag type preserves unrelated progress: " + field);
+    CheckLoadedSnapshot("Wrong tag type yields a valid snapshot: " + field);
+}
+Load(Tag(("cultivationStage", (short)5), ("spiritualEnergy", 200L), ("activeSkillCooldown", (byte)77),
+    ("clearedTribulationStages", new int[] { 3, 3, 4, 8 })));
+Check(IntField("cultivationStage") == 5 && IntField("spiritualEnergy") == 200 && IntField("activeSkillCooldown") == 77
+    && IntField("tribulationComprehension") == 2, "Integral storage widths and integer arrays preserve bounded progress.");
+CheckLoadedSnapshot("Alternate integer encodings yield a valid snapshot.");
+Load(Tag(("cultivationStage", 4294967304L), ("spiritualEnergy", "500"),
+    ("clearedTribulationStages", new List<string> { "3" }), ("discoveredSpiritualEnergy", "true")));
+Check(IntField("cultivationStage") == 0 && IntField("spiritualEnergy") == 0 && IntField("tribulationComprehension") == 0
+    && IntField("discoveredSpiritualEnergy") == 0, "Overflowing realm and numeric strings never grant progression.");
+CheckLoadedSnapshot("Malformed progress is safe to send.");
+Load(Tag(("cultivationStage", 6), ("tribulationStage", 6), ("tribulationTimer", 187),
+    ("tribulationKind", "invalid"), ("tribulationIntensity", new List<int> { 99 }),
+    ("clearedTribulationStages", new List<int> { 3, 4, 5 }), ("activeSkillCooldown", "invalid")));
+Check(IntField("tribulationKind") == 3 && IntField("tribulationIntensity") == 5 && IntField("tribulationTimer") == 187
+    && IntField("activeSkillCooldown") == 0, "Recover trial identity from valid progress instead of incompatible derived fields.");
+object repairedSave = Tag();
+type.GetMethod("SaveData").Invoke(player, new[] { repairedSave });
+type.GetMethod("Initialize").Invoke(player, null);
+Load(repairedSave);
+Check(IntField("cultivationStage") == 6 && IntField("tribulationComprehension") == 3 && IntField("tribulationTimer") == 187,
+    "Recovered character survives a normal save and reload.");
+CheckLoadedSnapshot("Recovered active trial remains network-valid after round trip.");
+Load(Tag(("discoveredSpiritualEnergy", true)));
+Check(IntField("discoveredSpiritualEnergy") == 1, "Native discovery flag survives without an attained realm.");
 Load(Tag(("cultivationStage", 999), ("spiritualEnergy", -100), ("spiritPressure", -50)));
 Check(IntField("cultivationStage") == 0 && IntField("spiritualEnergy") == 0 && IntField("spiritPressure") == 0,
     "Invalid realm must reset, not grant the maximum realm.");
