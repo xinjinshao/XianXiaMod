@@ -148,6 +148,11 @@ class RewardTests(unittest.TestCase):
         for role in ("Reader0", "Reader1"):
             walked[role] = f"Loopback Moonbone chest {role} walked distance=219 ticks=96\n" + logs[role]
         verify_moonbone_chest(walked, walk=True)
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**walked, "Reader0": walked["Reader0"].replace(
+                "Loopback Moonbone chest Reader0 walked distance=219 ticks=96",
+                "Loopback failure: wipe Reader0 Loopback Moonbone chest approach tiles did not load")},
+                walk=True)
         court = {role: log.replace("Moonbone", "Heaven court").replace("2/12/30", "2/20/2")
                  for role, log in walked.items()}
         verify_moonbone_chest(court, walk=True, structure="Heaven court")

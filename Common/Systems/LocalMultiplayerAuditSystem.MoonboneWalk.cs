@@ -361,9 +361,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (walkToChest && !moonboneChestReached)
         {
-            WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
-                descend: site == ChestSite.ThunderShrine,
-                loadedChestX: site is ChestSite.GreenwoodGarden or ChestSite.SectRuin or ChestSite.FurnaceWorkshop ? chestX : null);
+            WalkToCaveChest(local, approach, chestX, chestY, log, hasSteps: site == ChestSite.Moonbone,
+                descend: site == ChestSite.ThunderShrine);
             return;
         }
         if (local.chest < 0)
@@ -722,7 +721,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
-    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend, int? loadedChestX)
+    private void WalkToCaveChest(Player player, string approach, int chestX, int chestY, string log, bool hasSteps, bool descend)
     {
         var coordinates = File.ReadAllText(approach).Split(',');
         if (coordinates.Length != 2 || !int.TryParse(coordinates[0], out int start)
@@ -744,10 +743,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             player.position = new Vector2(start - player.width / 2f, floor - player.height);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
-            // A supported landing can block all downward motion as soon as the tiles arrive.
-            bool waitingForTiles = loadedChestX is int x ? !Main.tile[x, chestY].HasTile
-                : Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f;
-            if (waitingForTiles)
+            // Collision can return zero on a fully loaded landing. Use the client section map.
+            int floorRow = chestY + 2;
+            int left = (int)player.position.X / 16, right = (int)(player.Right.X - 1f) / 16;
+            int top = (int)player.position.Y / 16;
+            if (!Main.sectionManager.TileLoaded(left, top) || !Main.sectionManager.TileLoaded(right, top)
+                || !Main.sectionManager.TileLoaded(left, floorRow) || !Main.sectionManager.TileLoaded(right, floorRow)
+                || !Main.sectionManager.TileLoaded(chestX, chestY) || !Main.tile[chestX, chestY].HasTile)
             {
                 if (++wormTicks > 600) FailWipe($"{log} approach tiles did not load at {player.position}");
                 if (wormTicks % 30 == 0) NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
