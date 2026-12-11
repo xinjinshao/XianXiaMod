@@ -283,10 +283,10 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
         if supplies or any(counts.values()):
             raise ValueError("Expected no mod-generated supplies or registered structures")
     for name in require_walkable:
-        if name == "MoonboneTerraces":
-            if not any((terrace.get("Connector") or {}).get("CaveToLandingWalkable") is True
-                       for terrace in report[name]):
-                raise ValueError("No supported route from a natural cave to a Moonbone terrace landing")
+        if name in ("MoonboneTerraces", "FallenHeavenCourts"):
+            if not any((site.get("Connector") or {}).get("CaveToLandingWalkable") is True
+                       for site in report[name]):
+                raise ValueError(f"No supported route from a natural cave to a landing in {name}")
         elif name == "ShallowSpiritChambers":
             if not report[name]:
                 raise ValueError("No shallow chambers generated for cave access checks")
@@ -390,7 +390,7 @@ def main():
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-greenwood-approach", action="store_true",
                         help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
-    parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES | {"GreenwoodGardens", "ShallowSpiritChambers", "MoonboneTerraces"}), default=[],
+    parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES | {"GreenwoodGardens", "ShallowSpiritChambers", "MoonboneTerraces", "FallenHeavenCourts"}), default=[],
                         help="Require a supported route for each selected cave path type or terrace, and access to every selected garden or shallow chamber on generation and reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")

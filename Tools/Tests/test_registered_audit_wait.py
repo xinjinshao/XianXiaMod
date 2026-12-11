@@ -149,6 +149,22 @@ class AuditWaitTests(unittest.TestCase):
                 terrace["Connector"] = dict(connector, **{field: value})
                 world.verify_moonbone_terraces(report)
 
+    def test_heaven_court_connector_geometry(self):
+        import verify_saved_world_audit as world
+        court = dict(X=100, Y=100, Width=49, Height=23, JadeTiles=247, ShellIntact=True,
+                     InteriorClear=True, EntrancesOpen=True, Dry=True, TabletIntact=True, PillarIntact=True,
+                     BiomeActive=True)
+        report = {"Width": 4200, "FallenHeavenCourts": [court]}
+        world.verify_heaven_courts(report)
+        connector = dict(X=87, Y=116, Width=13, Height=5, CaveToLandingWalkable=True)
+        for x in (87, 149):
+            court["Connector"] = dict(connector, X=x)
+            world.verify_heaven_courts(report)
+        for field, value in (("X", 88), ("Y", 115), ("Width", 25), ("CaveToLandingWalkable", 1)):
+            with self.subTest(field=field), self.assertRaises(AssertionError):
+                court["Connector"] = dict(connector, **{field: value})
+                world.verify_heaven_courts(report)
+
     def test_moonbone_passage_reports_walkability_as_a_boolean(self):
         import verify_saved_world_audit as world
         terrace = dict(X=100, Y=100, Width=47, Height=23, BoneTiles=324,

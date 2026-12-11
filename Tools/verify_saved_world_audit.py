@@ -112,6 +112,16 @@ def verify_heaven_courts(report):
         assert (court["Width"], court["Height"], court["JadeTiles"]) == (49, 23, 247)
         assert all(court.get(flag) is True for flag in ("ShellIntact", "InteriorClear", "EntrancesOpen", "Dry", "TabletIntact", "PillarIntact")), court
         assert court.get("BiomeActive") is True, f"Biome inactive at court: {court}"
+        connector = court.get("Connector")
+        if connector is None:
+            continue
+        assert isinstance(connector, dict), connector
+        x, y, width, height = (connector.get(name) for name in ("X", "Y", "Width", "Height"))
+        assert all(type(value) is int for value in (x, y, width, height)), connector
+        assert 3 <= width <= 24 and height == 5 and y == court["Y"] + 16, connector
+        assert x + width == court["X"] or x == court["X"] + court["Width"], connector
+        assert 12 <= x <= report["Width"] - width - 12, connector
+        assert type(connector.get("CaveToLandingWalkable")) is bool, connector
 
 
 def verify_star_bridges(report):
