@@ -1,10 +1,28 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import verify_rewards
+from test_local_multiplayer import verify_queue, verify_rewards
 
 
 class RewardTests(unittest.TestCase):
+    def test_partial_reload_conservation(self):
+        def report(stage, pending, carried):
+            return f"Loopback queue {stage} pending={pending} carried={carried}\n"
+
+        all_items = "1:0:12,2:3:1,3:0:6"
+        full = report("full", "2:3:1,3:0:6", "1:0:12")
+        partial = report("partial", "3:0:6", "1:0:12,2:3:1")
+        log = (report("saved", "1:0:2,2:3:1,3:0:6", "1:0:10") + full + partial
+               + partial.replace("partial", "resumed") + report("recovered", "", all_items)
+               + report("drained", "", all_items))
+        verify_queue(log)
+        for bad in (log + partial, log.replace(full, ""), log.replace(partial, full.replace("full", "partial")),
+                    log.replace("resumed pending=3:0:6", "resumed pending=3:0:5"),
+                    log.replace("2:3:1", "2:4:1", 1), log.replace("1:0:12", "1:0:13", 1),
+                    log.replace("drained pending= carried=1:0:12,", "drained pending=1:0:12 carried=")):
+            with self.assertRaises(RuntimeError):
+                verify_queue(bad)
+
     def test_reward_bounds_and_isolation(self):
         for boss, low, high in (("wyrm", (12, 20, 1, 12, 1), (18, 35, 1, 18, 1)),
                                 ("jiao", (16, 8, 8, 1), (28, 16, 16, 1))):

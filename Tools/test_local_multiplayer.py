@@ -12,6 +12,34 @@ import tempfile
 import time
 
 
+def verify_queue(log):
+    from collections import Counter
+
+    def counts(values):
+        result = Counter()
+        for entry in filter(None, values.split(",")):
+            item, prefix, amount = map(int, entry.split(":"))
+            result[item, prefix] += amount
+        return result
+
+    stages = {}
+    for stage, pending, carried in re.findall(r"Loopback queue (\w+) pending=([0-9:,]*) carried=([0-9:,]*)", log):
+        if stage in stages:
+            raise RuntimeError(f"Repeated queue stage {stage}")
+        stages[stage] = counts(pending), counts(carried)
+    if set(stages) != {"saved", "full", "partial", "resumed", "recovered", "drained"}:
+        raise RuntimeError(f"Unexpected queue stages {list(stages)}")
+    expected = sum(stages["saved"], Counter())
+    for stage, (pending, carried) in stages.items():
+        if pending + carried != expected:
+            raise RuntimeError(f"Reward loss or duplication during {stage}")
+    full, partial = stages["full"][0], stages["partial"][0]
+    if not partial or not partial < full or len(full - partial) != 1:
+        raise RuntimeError("One free slot must deliver exactly one reward type")
+    if stages["partial"] != stages["resumed"] or stages["recovered"][0] or stages["drained"][0]:
+        raise RuntimeError("Partial queue changed on reload or failed to drain")
+
+
 def verify_rewards(log, role, boss):
     snapshots = []
     for event in ("opened", "final inventory"):
@@ -185,18 +213,24 @@ def run(engine, dotnet, package, readers, world):
         if expected == totals("return", "overflow saved Reader1"):
             raise RuntimeError("No delayed rewards to recover")
         (root / "Reader1" / "reload.enabled").touch()
-        for log in ("recover", "drained"):
+        for log in ("full", "partial", "drained"):
+            (root / "Reader1" / (log + ".enabled")).touch()
             returning.kill()
             returning.wait(timeout=10)
             returning.stdin.close()
             processes.remove(returning)
             returning = launch("Reader1", ["-join", "127.0.0.1", "-player", saved], log)
             wait_for(log, "Entering world with player: Reader1, IsCloud=False")
+            if log == "full":
+                wait_for(log, "Loopback queue partial pending=")
+                continue
             wait_for(log, "Loopback reload complete totals=")
             actual = totals(log, "reload complete")
             if actual != expected:
                 raise RuntimeError(f"{log}: expected {expected}, received {actual}")
-        print("Verified both rematches, individual bag rewards and full inventory recovery", flush=True)
+        verify_queue("\n".join((root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                               for name in ("return", "full", "partial", "drained")))
+        print("Verified both rematches, partial delivery and three inventory reloads", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)

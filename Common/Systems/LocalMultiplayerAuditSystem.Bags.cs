@@ -49,6 +49,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
+    private static bool Filler(Item item) => item.type == ItemID.DirtBlock && item.stack == 9999;
+
+    private void ReportQueue(string stage, TagCompound tag)
+    {
+        var queued = tag.GetList<TagCompound>("pendingBossBagRewards").Select(t => ItemIO.Load(t));
+        static string Snapshot(System.Collections.Generic.IEnumerable<Item> items) =>
+            string.Join(",", items.Where(i => !i.IsAir && i.ModItem?.Mod.Name == "XianXia")
+                .GroupBy(i => (i.type, i.prefix)).OrderBy(g => g.Key.type).ThenBy(g => g.Key.prefix)
+                .Select(g => $"{g.Key.type}:{g.Key.prefix}:{g.Sum(i => i.stack)}"));
+        Report($"Loopback queue {stage} pending={Snapshot(queued)} carried={Snapshot(Main.LocalPlayer.inventory)}");
+    }
+
     private void CheckReload()
     {
         if (Main.LocalPlayer.dead || Main.LocalPlayer.HasItem(RematchBag))
@@ -56,11 +68,46 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("dead or bag restored");
             return;
         }
-        if (++wormTicks < 130) return;
+        if (++wormTicks is not (130 or 260)) return;
         var tag = new TagCompound();
         Main.LocalPlayer.GetModPlayer<BossBagRewardPlayer>().SaveData(tag);
+        var inventory = Main.LocalPlayer.inventory;
+        bool partial = File.Exists(Path.Combine(Main.SavePath, "partial.enabled"));
+        bool drained = File.Exists(Path.Combine(Main.SavePath, "drained.enabled"));
+        if (!drained && wormTicks == 130)
+        {
+            if (!tag.ContainsKey("pendingBossBagRewards") || inventory.Take(50).Any(i => i.IsAir))
+            {
+                FailWipe("expected full inventory with delayed rewards");
+                return;
+            }
+            ReportQueue(partial ? "resumed" : "full", tag);
+            int cleared = 0;
+            for (int i = 49; i >= 0; i--)
+            {
+                if (!Filler(inventory[i])) continue;
+                inventory[i] = new Item();
+                cleared++;
+                if (!partial) break;
+            }
+            if (cleared == 0) FailWipe("no test filler");
+            return;
+        }
+        if (!partial && !drained)
+        {
+            if (inventory.Take(50).Any(i => i.IsAir) || !tag.ContainsKey("pendingBossBagRewards"))
+            {
+                FailWipe("expected partial delivery");
+                return;
+            }
+            if (!SaveBagCharacter()) return;
+            ReportQueue("partial", tag);
+            role = null;
+            return;
+        }
         if (tag.ContainsKey("pendingBossBagRewards")) { FailWipe("undelivered after reload"); return; }
         if (!SaveBagCharacter()) return;
+        ReportQueue(drained ? "drained" : "recovered", tag);
         Report($"Loopback reload complete totals={string.Join(",", RewardCounts())}");
         role = null;
     }
@@ -103,7 +150,19 @@ public sealed partial class LocalMultiplayerAuditSystem
                 var save = new TagCompound();
                 rewards.SaveData(save);
                 if (!save.ContainsKey("pendingBossBagRewards")) { FailWipe("missing overflow"); return; }
-                if (!SaveBagCharacter()) return;
+                // Fill only vacant slots in the on-disk fixture. Keep the live run as a control.
+                var control = (Item[])inventory.Clone();
+                try
+                {
+                    for (int i = 0; i < 50; i++)
+                        if (inventory[i].IsAir) inventory[i] = new Item(ItemID.DirtBlock, 9999);
+                    if (!SaveBagCharacter()) return;
+                    ReportQueue("saved", save);
+                }
+                finally
+                {
+                    Array.Copy(control, inventory, control.Length);
+                }
                 Report($"Loopback overflow saved {role} totals={string.Join(",", RewardCounts())}");
             }
             matched = true;
