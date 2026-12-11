@@ -446,6 +446,33 @@ public partial class SummonAuditSystem
                 check(!supplied.Any(line => line.Contains(fragment)) && supplied.Any(line => line.Contains(dust))
                     && crafter.inventory[57].stack == 12, "stocking one station ingredient hides only its own source");
                 crafter.inventory[57] = new Item();
+                int moonbone = ModLoader.GetMod("XianXia").Find<ModItem>("Moonbone").Type;
+                int dustType = ModLoader.GetMod("XianXia").Find<ModItem>("DaoSeveringDust").Type;
+                string moonName = Lang.GetItemNameValue(moonbone);
+                string moonSource = StationDrop("Moonbone");
+                crafter.inventory[1] = new Item(dustType, 12);
+                crafter.inventory[2] = new Item(moonbone, 16);
+                foreach (int extra in new[] { 0, 7, 8, 9 })
+                {
+                    crafter.inventory[57] = extra == 0 ? new Item() : new Item(moonbone, extra);
+                    var plan = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
+                    string status = extra < 8 ? Language.GetTextValue(prefix + "StationMissing", $"{moonName} ×{8 - extra}") : complete;
+                    check(plan.Any(line => line.Contains(altarName) && line.EndsWith(status))
+                        && plan.Count(line => line.Contains(moonSource)) == (extra < 8 ? 1 : 0)
+                        && crafter.inventory[2].stack == 16 && crafter.inventory[57].stack == extra,
+                        $"Four Paths reserves sixteen Moonbone for equipment before counting the altar: {extra}/{language}");
+                }
+                crafter.inventory[57] = new Item();
+                crafter.inventory[3] = altar;
+                check(!ClassPathManual.Guidance(crafter, 5, 1).Any(line => line.Contains(moonSource)),
+                    "a carried altar does not require a second allocation of Moonbone");
+                crafter.inventory[3] = new Item();
+                crafter.adjTile[altar.createTile] = true;
+                check(!ClassPathManual.Guidance(crafter, 5, 1).Any(line => line.Contains(moonSource)),
+                    "a nearby altar does not require a second allocation of Moonbone");
+                crafter.adjTile[altar.createTile] = false;
+                crafter.inventory[1] = new Item();
+                crafter.inventory[2] = new Item();
                 crafter.inventory[0] = furnace;
                 string furnacePlacement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", furnaceName);
                 string[] carriedFurnace = ClassPathManual.Guidance(crafter, 5, 1).ToArray();
@@ -467,7 +494,10 @@ public partial class SummonAuditSystem
                         && recipe.createItem.type == stationType);
                     string placement = Language.GetTextValue("Mods.XianXia.ClassPaths.PlaceStation", stationName);
                     string[] missing = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
-                    string stationSupplies = ClassPathManual.InventoryGuidance(crafter, stationRecipe);
+                    string stationSupplies = Language.GetTextValue(prefix + "StationMissing", string.Join(", ",
+                        stationRecipe.requiredItem.Where(i => !i.IsAir).OrderBy(i => stationRecipe.acceptedGroups.Any(id =>
+                            RecipeGroup.recipeGroups[id].ValidItems.Contains(i.type))).Select(i =>
+                            (stationRecipe.ProcessGroupsForText(i.type, out string group) ? group : Lang.GetItemNameValue(i.type)) + " ×" + i.stack)));
                     crafter.inventory[0] = station;
                     string[] carried = ClassPathManual.Guidance(crafter, stage, 1).ToArray();
                     string[] acquisition = missing.Except(carried).ToArray();

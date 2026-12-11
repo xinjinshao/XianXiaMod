@@ -53,11 +53,13 @@ public class ClassPathManual : ModItem
             return $"[i:{item.type}] {name} ×{item.stack}";
         }));
 
-    private static List<(int Type, int Count)> MissingIngredients(Player player, Recipe recipe)
+    private static int[] InventoryCounts(Player player) =>
+        player.inventory.Take(58).Select(item => item.IsAir ? 0 : item.stack).ToArray();
+
+    private static List<(int Type, int Count)> MissingIngredients(Player player, Recipe recipe, int[] available)
     {
         var missing = new List<(int Type, int Count)>();
         // Reserve exact ingredients first. Each carried unit may satisfy only one requirement.
-        int[] available = player.inventory.Take(58).Select(item => item.IsAir ? 0 : item.stack).ToArray();
         foreach (var ingredient in recipe.requiredItem.Where(item => !item.IsAir)
             .OrderBy(item => recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(item.type))))
         {
@@ -77,12 +79,12 @@ public class ClassPathManual : ModItem
     }
 
     internal static string InventoryGuidance(Player player, Recipe recipe) =>
-        InventoryGuidance(recipe, MissingIngredients(player, recipe));
+        InventoryGuidance(recipe, MissingIngredients(player, recipe, InventoryCounts(player)));
 
-    private static string InventoryGuidance(Recipe recipe, List<(int Type, int Count)> missing)
+    private static string InventoryGuidance(Recipe recipe, List<(int Type, int Count)> missing, bool station = false)
     {
         if (missing.Count == 0) return Text("InventoryComplete");
-        return Text("InventoryMissing", string.Join(", ", missing.Select(entry =>
+        return Text(station ? "StationMissing" : "InventoryMissing", string.Join(", ", missing.Select(entry =>
         {
             string name = recipe.ProcessGroupsForText(entry.Type, out string groupName)
                 ? groupName : Lang.GetItemNameValue(entry.Type);
@@ -131,7 +133,7 @@ public class ClassPathManual : ModItem
             !recipe.acceptedGroups.Any(id => RecipeGroup.recipeGroups[id].ValidItems.Contains(type)));
 
     private static IEnumerable<string> StationGuidance(Player player, Recipe[] recipes, int tile,
-        HashSet<int> explainedStations, HashSet<int> stationMaterials)
+        HashSet<int> explainedStations, HashSet<int> stationMaterials, int[] available)
     {
         if (tile < TileID.Count || !explainedStations.Add(tile) || player.adjTile[tile] || StationItem(tile) is not Item station)
             yield break;
@@ -148,16 +150,16 @@ public class ClassPathManual : ModItem
         if (recipe == null)
             yield break;
         foreach (int prerequisite in recipe.requiredTile)
-            foreach (string hint in StationGuidance(player, recipes, prerequisite, explainedStations, stationMaterials))
+            foreach (string hint in StationGuidance(player, recipes, prerequisite, explainedStations, stationMaterials, available))
                 yield return hint;
         string text = Text("StationRecipe", name, RecipeIngredients(recipe), RecipeStations(recipe));
         if (recipe.Conditions.Count > 0)
             text += " " + Text("Conditions", string.Join(", ", recipe.Conditions.Select(condition => condition.Description.Value)));
-        var missing = MissingIngredients(player, recipe);
+        var missing = MissingIngredients(player, recipe, available);
         foreach (int material in ConcreteMissing(recipe, missing).Where(stationMaterials.Add))
             if (MaterialSource(player, material, true) is string source)
                 text += " " + source;
-        yield return text + " " + InventoryGuidance(recipe, missing);
+        yield return text + " " + InventoryGuidance(recipe, missing, station: true);
     }
     internal static int Candidate(int stage,int path) => (stage,path) switch {
         (0,0) => ModContent.ItemType<WoodgrainFlyingSword>(), (0,1) => ModContent.ItemType<SpiritwoodCrossbow>(),
@@ -181,17 +183,22 @@ public class ClassPathManual : ModItem
         var explainedMaterials = new HashSet<int>();
         yield return Text("Header",Text("Stage" + stage),Text("Path" + path),Lang.GetItemNameValue(type));
         Recipe[] recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled).ToArray();
-        var explainedStations = new HashSet<int>();
-        var candidates = recipes.Where(recipe => recipe.createItem.type == type)
-            .Select(recipe => (Recipe: recipe, Missing: MissingIngredients(player, recipe))).ToArray();
+        // Alternative recipes are independent plans. Within each one, reserve equipment first,
+        // then spend the remaining counts on missing stations in prerequisite order.
+        var candidates = recipes.Where(recipe => recipe.createItem.type == type).Select(recipe =>
+        {
+            int[] available = InventoryCounts(player);
+            return (Recipe: recipe, Missing: MissingIngredients(player, recipe, available), Available: available);
+        }).ToArray();
         // Equipment gets the standalone source hint when a station needs the same material.
         var stationMaterials = candidates.SelectMany(entry => ConcreteMissing(entry.Recipe, entry.Missing)).ToHashSet();
-        foreach (var (recipe, missing) in candidates) {
+        foreach (var (recipe, missing, available) in candidates) {
+            var explainedStations = new HashSet<int>();
             yield return Text("Recipe", RecipeIngredients(recipe), RecipeStations(recipe));
             yield return InventoryGuidance(recipe, missing);
             if (recipe.Conditions.Count > 0) yield return Text("Conditions",string.Join(", ",recipe.Conditions.Select(c => c.Description.Value)));
             foreach (int tile in recipe.requiredTile)
-                foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations, stationMaterials))
+                foreach (string stationHint in StationGuidance(player, recipes, tile, explainedStations, stationMaterials, available))
                     yield return stationHint;
             foreach (int material in ConcreteMissing(recipe, missing).Where(explainedMaterials.Add))
                 if (MaterialSource(player, material, false) is string source)

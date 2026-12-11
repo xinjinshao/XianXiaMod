@@ -18,6 +18,7 @@
         BossMaterialCarriedBag: "Open the {1} in your inventory for {0}."
         InventoryMissing: "Missing from inventory: {0}."
         InventoryComplete: "All ingredients are in your inventory. Check the crafting station and recipe conditions."
+        StationMissing: "After setting aside equipment and prerequisite materials, this station still needs {0}."
         StationDrop: "Station material {0} drops from {1}"
         StationRecipe: "To craft {0}, use {1} at {2}."
         PlaceStation: "You carry {0}. Place it and stand nearby to craft."
