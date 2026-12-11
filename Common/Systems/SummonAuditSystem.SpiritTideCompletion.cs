@@ -257,6 +257,9 @@ public partial class SummonAuditSystem
                 if (wave == 3 && before == 0)
                 {
                     AuditTideAttackLoad(system, check);
+                    NPC roamingBat = Spawn(types[2], new EntitySource_SpawnNPC(), 640);
+                    AuditRoamingTideBat(check, roamingBat, Main.player[0]);
+                    roamingBat.active = false;
                     foreach (var (attackerType, windup) in new[] {
                         (types[1], 120), (types[2], 120), (ModContent.NPCType<MiasmaFlowerMoth>(), 45),
                         (ModContent.NPCType<IronShardSpirit>(), 75), (ModContent.NPCType<ThunderPatternHawk>(), 140) })
@@ -601,6 +604,55 @@ public partial class SummonAuditSystem
             foreach(var field in instanceFields) field.Field.SetValue(system,field.Value);
         }
         check(ReferenceEquals(Main.npc[slot],original) && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),"native tide completion restores NPC slot item pool event and engine context");
+    }
+
+    private static void AuditRoamingTideBat(Action<bool, string> check, NPC bat, Player target)
+    {
+        var saved = (Main.projectile, Main.rand, Main.bloodMoon, target.position);
+        try
+        {
+            Main.projectile = Main.projectile.Select(_ => new Projectile()).ToArray();
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1978);
+            var start = bat.Center;
+            target.Center = start + Microsoft.Xna.Framework.Vector2.UnitX * 160;
+            bat.target = target.whoAmI;
+            void Tick()
+            {
+                bat.UpdateNPC(bat.whoAmI);
+                if (!bat.active || bat.target != target.whoAmI)
+                    throw new InvalidOperationException("Roaming tide bat lost its live target");
+            }
+            for (int frame = 0; frame < 119; frame++) Tick();
+            check(bat.localAI[0] == 119 && bat.Center != start && !Main.projectile.Any(p => p.active),
+                $"native roaming tide bat moves and charges through frame 119: {bat.Center - start}, timer {bat.localAI[0]}");
+            Main.bloodMoon = true;
+            for (int frame = 0; frame < 120; frame++) Tick();
+            check(bat.localAI[0] == 0 && !Main.projectile.Any(p => p.active),
+                "native roaming tide bat cancels a prepared attack and remains silent throughout pause");
+            Main.bloodMoon = false;
+            int shots = 0;
+            for (int cycle = 0; cycle < 100; cycle++)
+            {
+                for (int frame = 1; frame <= 120; frame++)
+                {
+                    Tick();
+                    if (bat.localAI[0] != frame % 120 || (frame < 120 && Main.projectile.Any(p => p.active)))
+                        throw new InvalidOperationException($"Roaming tide bat cycle {cycle} frame {frame}: timer {bat.localAI[0]}");
+                }
+                var bolt = Main.projectile.SingleOrDefault(p => p.active);
+                if (bolt != null)
+                {
+                    check(bolt.ModProjectile is global::XianXia.Content.Projectiles.EnemySpiritBoltProjectile
+                        && bolt.damage == 4 && Math.Abs(bolt.velocity.Length() - 5f) < 0.001f
+                        && bolt.ModProjectile.CanDamage() == true,
+                        $"native roaming tide bat launches a valid bolt in cycle {cycle + 1}");
+                    shots++;
+                    bolt.active = false;
+                }
+            }
+            check(shots > 0 && shots < 100, $"native roaming tide bat fired {shots} times over 100 uninterrupted charge cycles");
+        }
+        finally { (Main.projectile, Main.rand, Main.bloodMoon, target.position) = saved; }
     }
 
     private static void AuditPausedBoltCollision(Action<bool, string> check, Projectile bolt, Player victim, string phase)
