@@ -1219,6 +1219,34 @@ public partial class SummonAuditSystem
         string missingBoth = SectLedger.GetPreparation(actor);
         check(rootDrops.Concat(slagDrops).All(hint => missingBoth.Contains(hint)),
             "native Foundation preparation locates registered drops for both common ingredients");
+        string FishingHint(int material, int crate) => ledger.GetLocalization("Guidance.SummonMaterialCrate")
+            .Format(Lang.GetItemNameValue(material), Lang.GetItemNameValue(crate),
+                sources.FishingForItem(material).Single(c => c.Type == crate).CatchBiome().DisplayName.Value);
+        string rootFishing = FishingHint(root, rootCrate), slagFishing = FishingHint(slag, slagCrate);
+        check(missingRoot.Contains(rootFishing) && !missingRoot.Contains(slagFishing)
+            && missingBoth.Contains(rootFishing) && missingBoth.Contains(slagFishing),
+            "native early pill guidance names fishing alternatives only for required ingredients");
+        var priorCursor = (Main.netMode, Main.myPlayer, Main.mouseItem);
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Main.mouseItem = new Item(rootCrate);
+            string cursorHint = ledger.GetLocalization("Guidance.SummonMaterialCursorCrate")
+                .Format(Lang.GetItemNameValue(root), Lang.GetItemNameValue(rootCrate));
+            string held = SectLedger.GetPreparation(actor);
+            check(held.Contains(cursorHint) && !held.Contains(rootFishing) && held.Contains(slagFishing)
+                && !rootDrops.Any(hint => held.Contains(hint)) && Main.mouseItem.stack == 1,
+                "native pill guidance prioritizes the local cursor crate without suppressing the other ingredient");
+            actor.inventory[5] = new Item(rootCrate);
+            string both = SectLedger.GetPreparation(actor);
+            check(both.Contains(RootHint()) && !both.Contains(cursorHint), "native carried pill crate beats cursor");
+            actor.inventory[5] = new Item();
+            Main.myPlayer = (actor.whoAmI + 1) % Main.maxPlayers;
+            string remote = SectLedger.GetPreparation(actor);
+            check(remote.Contains(rootFishing) && !remote.Contains(cursorHint), "native remote pill guide ignores local cursor");
+        }
+        finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = priorCursor; }
         actor.inventory[5] = new Item(rootCrate);
         actor.inventory[6] = new Item(slagCrate);
         state.cultivationStage = CultivationStage.QiAwakening;

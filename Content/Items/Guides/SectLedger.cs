@@ -446,11 +446,18 @@ public class SectLedger : ModItem
                 return "";
             var sources = ModContent.GetInstance<MaterialDropSources>();
             string material = Lang.GetItemNameValue(type);
-            var crate = sources.FishingForItem(type)
-                .FirstOrDefault(candidate => candidate.CanRightClick() && CarriedCount(player, candidate.Type, 1) > 0);
-            if (crate != null)
-                return "\n" + Guidance("SummonMaterialCarriedCrate").Format(material, Lang.GetItemNameValue(crate.Type));
-            return string.Concat(sources.ForItem(type).Where(MaterialDropSources.IsUnlocked)
+            var crates = sources.FishingForItem(type).Where(candidate => candidate.CanRightClick()).ToArray();
+            var carried = crates.FirstOrDefault(candidate => CarriedCount(player, candidate.Type, 1) > 0);
+            if (carried != null)
+                return "\n" + Guidance("SummonMaterialCarriedCrate").Format(material, Lang.GetItemNameValue(carried.Type));
+            var cursor = crates.FirstOrDefault(candidate => HasLocalItemOnCursor(player, candidate.Type));
+            if (cursor != null)
+                return "\n" + Guidance("SummonMaterialCursorCrate").Format(material, Lang.GetItemNameValue(cursor.Type));
+            string fishing = "";
+            foreach (var crate in crates)
+                if (crate.CatchBiome() is { } biome)
+                    fishing += "\n" + Guidance("SummonMaterialCrate").Format(material, Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value);
+            return fishing + string.Concat(sources.ForItem(type).Where(MaterialDropSources.IsUnlocked)
                 .Select(source => "\n" + Guidance("RouteRewardMaterialSource").Format(material, sources.Description(source))));
         }
         if (target == CultivationStage.QiCondensation)
