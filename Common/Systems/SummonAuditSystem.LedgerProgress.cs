@@ -1255,6 +1255,12 @@ public partial class SummonAuditSystem
             var savedCore = actor.inventory[3];
             actor.inventory[3] = new Item();
             string bossHint = ClassPathManual.BossMaterialGuidance(actor, coreType);
+            Main.mouseItem = new Item(bagType);
+            string moveCoreBag = ledger.GetLocalization("Guidance.BreakthroughBagFromCursor")
+                .Format(Main.mouseItem.Name, Lang.GetItemNameValue(coreType));
+            string heldBag = SectLedger.GetPreparation(actor);
+            check(heldBag.Contains(moveCoreBag) && !heldBag.Contains(bossHint) && Main.mouseItem.stack == 1,
+                "native Foundation alternative uses the held wyrm bag instead of recommending another fight");
             Main.mouseItem = new Item(stone, 10);
             check(SectLedger.GetPreparation(actor).Contains(bossHint), "native partial cursor stones retain core alternative");
             Main.mouseItem.stack++;

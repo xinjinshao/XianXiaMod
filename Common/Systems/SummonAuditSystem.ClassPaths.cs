@@ -93,8 +93,31 @@ public partial class SummonAuditSystem
                         var hints = ClassPathManual.Guidance(player, stage, path).Where(line => line == direct || line == fromBag || line == carried);
                         check(hints.SequenceEqual(new[] { expected }) && !expected.Contains("Mods.XianXia."),
                             $"native Four Paths names the correct reward source for {material}: {language}/{mode}");
-                        player.inventory[57] = bag;
-                        expected = mode == GameModeID.Normal ? direct : carried;
+                        var context = (Main.netMode, Main.myPlayer, Main.mouseItem);
+                        try
+                        {
+                            Main.netMode = NetmodeID.MultiplayerClient;
+                            Main.myPlayer = player.whoAmI;
+                            Main.mouseItem = bag.Clone();
+                            string move = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.BreakthroughBagFromCursor",
+                                bag.Name, materialName);
+                            bool HasMove() => ClassPathManual.Guidance(player, stage, path).Contains(move);
+                            check(HasMove() && !hints.Any() && Main.mouseItem.stack == 1 && bag.ModItem.CanRightClick(),
+                                $"native Four Paths uses the local cursor bag before farming {material}: {language}/{mode}");
+                            Main.myPlayer = (player.whoAmI + 1) % Main.maxPlayers;
+                            check(!HasMove() && hints.SequenceEqual(new[] { expected }),
+                                $"native remote Four Paths ignores the cursor for {material}: {language}/{mode}");
+                            Main.myPlayer = player.whoAmI;
+                            Main.netMode = NetmodeID.Server;
+                            check(!HasMove() && hints.SequenceEqual(new[] { expected }),
+                                $"native server Four Paths ignores the cursor for {material}: {language}/{mode}");
+                            Main.netMode = NetmodeID.SinglePlayer;
+                            player.inventory[57] = bag;
+                            check(!HasMove() && hints.SequenceEqual(new[] { carried }) && Main.mouseItem.stack == 1,
+                                $"native carried bag wins over cursor for {material}: {language}/{mode}");
+                        }
+                        finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = context; }
+                        expected = carried;
                         check(hints.SequenceEqual(new[] { expected }) && player.inventory[57] == bag && bag.stack == 1,
                             $"native Four Paths accounts for a carried {boss} bag without consuming it: {language}/{mode}");
                         int materialType = mod.Find<ModItem>(material).Type;

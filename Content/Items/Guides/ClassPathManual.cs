@@ -125,10 +125,13 @@ public class ClassPathManual : ModItem
     {
         var sources = ModContent.GetInstance<BossRewardSources>().ForItem(material);
         bool CarriesBag(int bag) => player.inventory.Take(58).Any(item => item.type == bag && item.stack > 0);
+        bool HoldsBag(int bag) => Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
+            && !Main.mouseItem.IsAir && Main.mouseItem.type == bag;
         var source = sources.Where(entry => entry.BagType > 0 && entry.Conditions.Length == 0
             && sources.Any(direct => direct.BossType == entry.BossType && direct.BagType == 0
                 && direct.Conditions.Length == 1 && direct.Conditions[0] is Conditions.NotExpert))
-            .OrderByDescending(entry => Main.expertMode && CarriesBag(entry.BagType))
+            .OrderByDescending(entry => CarriesBag(entry.BagType))
+            .ThenByDescending(entry => HoldsBag(entry.BagType))
             .ThenBy(entry => entry.BossType)
             .ThenBy(entry => entry.BagType)
             .FirstOrDefault();
@@ -136,12 +139,15 @@ public class ClassPathManual : ModItem
             return null;
         string materialName = Lang.GetItemNameValue(material);
         string bossName = Lang.GetNPCNameValue(source.BossType);
-        if (!Main.expertMode)
-            return Text("BossMaterialDirect", materialName, bossName);
         string bagName = Lang.GetItemNameValue(source.BagType);
-        return CarriesBag(source.BagType)
-            ? Text("BossMaterialCarriedBag", materialName, bagName)
-            : Text("BossMaterialBag", materialName, bagName, bossName);
+        // Difficulty controls new drops. Imported bags can still be opened in Classic.
+        if (CarriesBag(source.BagType))
+            return Text("BossMaterialCarriedBag", materialName, bagName);
+        if (HoldsBag(source.BagType))
+            return Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.BreakthroughBagFromCursor",
+                bagName, materialName);
+        return Main.expertMode ? Text("BossMaterialBag", materialName, bagName, bossName)
+            : Text("BossMaterialDirect", materialName, bossName);
     }
 
     private static string MaterialSource(Player player, int type, bool station)
