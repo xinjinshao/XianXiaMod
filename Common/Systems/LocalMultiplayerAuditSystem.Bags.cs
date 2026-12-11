@@ -4,6 +4,9 @@ using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.UI;
+using Terraria.ID;
+using Terraria.ModLoader.IO;
+using XianXia.Common.Players;
 using XianXia.Content.Items.ExpertRewards;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
@@ -15,10 +18,12 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int[] bagBaseline;
 
-    private static int[] RewardCounts()
+    private int[] RewardCounts()
     {
         int Count<T>() where T : ModItem => Main.LocalPlayer.inventory
             .Where(i => !i.IsAir && i.type == ModContent.ItemType<T>()).Sum(i => i.stack);
+        if (jiao) return new[] { Count<TribulationCloudDew>(), Count<ThunderPatternFeather>(),
+            Count<LowGradeSpiritStone>(), Count<JiaoStormStride>() };
         return new[] { Count<LowGradeSpiritStone>(), Count<SpiritGel>(), Count<LowGradeSpiritCore>(),
             Count<SpiritVeinScale>(), Count<VeinCoilCharm>() };
     }
@@ -34,25 +39,43 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckBags()
     {
         var inventory = Main.LocalPlayer.inventory;
-        int bag = ModContent.ItemType<SpiritVeinWyrmBag>();
+        int bag = RematchBag;
         int held = inventory.Where(i => i.type == bag).Sum(i => i.stack);
         int[] delta = RewardCounts().Zip(bagBaseline, (now, before) => now - before).ToArray();
         if (!matched)
         {
             if (held != 1 || delta.Any(n => n != 0)) { FailWipe("reward before opening"); return; }
-            if (!File.Exists(Path.Combine(Main.SavePath, "open.enabled"))) return;
+            if (!File.Exists(Path.Combine(Main.SavePath, $"{Encounter}-open.enabled"))) return;
             int slot = Array.FindIndex(inventory, i => i.type == bag && i.stack == 1);
             if (slot < 0 || !Main.mouseItem.IsAir) { FailWipe("invalid bag slot or cursor"); return; }
+            // Exercise overflow on one peer without changing the other peer's inventory.
+            bool full = jiao && role == "Reader1";
+            Item[] original = full ? (Item[])inventory.Clone() : null;
             var input = (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit);
             try
             {
+                if (full)
+                    for (int i = 0; i < 50; i++)
+                        if (i != slot) inventory[i] = new Item(ItemID.DirtBlock, 9999);
                 Main.mouseRight = Main.mouseRightRelease = true;
                 Main.stackSplit = 0;
                 ItemSlot.RightClick(inventory, ItemSlot.Context.InventoryItem, slot);
             }
             finally
             {
+                if (full)
+                    for (int i = 0; i < 50; i++)
+                        if (i != slot) inventory[i] = original[i];
                 (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit) = input;
+            }
+            if (full)
+            {
+                var rewards = Main.LocalPlayer.GetModPlayer<BossBagRewardPlayer>();
+                var save = new TagCompound();
+                rewards.SaveData(save);
+                if (!save.ContainsKey("pendingBossBagRewards")) { FailWipe("missing overflow"); return; }
+                rewards.LoadData(save);
+                Report($"Loopback overflow restored {role}");
             }
             matched = true;
             return;
@@ -62,7 +85,10 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("unconsumed or duplicate bag");
             return;
         }
-        bool valid = delta[0] is >= 12 and <= 18 && delta[1] is >= 20 and <= 35
+        bool valid = jiao
+            ? delta[0] is >= 16 and <= 28 && delta[1] is >= 8 and <= 16
+                && delta[2] is >= 8 and <= 16 && delta[3] == 1
+            : delta[0] is >= 12 and <= 18 && delta[1] is >= 20 and <= 35
             && delta[2] == 1 && delta[3] is >= 12 and <= 18 && delta[4] == 1;
         if (!valid && stable > 0 || ++wormTicks > 600)
         {
@@ -70,11 +96,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (!valid) return;
-        if (++stable == 30) Report($"Loopback opened {role} rewards={string.Join(",", delta)}");
-        if (stable >= 30 && File.Exists(Path.Combine(Main.SavePath, "finish.enabled")))
+        if (++stable == 30) Report($"Loopback {Encounter} opened {role} rewards={string.Join(",", delta)}");
+        if (stable >= (jiao ? 125 : 30) && File.Exists(Path.Combine(Main.SavePath, $"{Encounter}-finish.enabled")))
         {
-            Report($"Loopback final inventory {role} rewards={string.Join(",", delta)}");
-            role = null;
+            Report($"Loopback {Encounter} final inventory {role} rewards={string.Join(",", delta)}");
+            NextRematch();
         }
     }
 }

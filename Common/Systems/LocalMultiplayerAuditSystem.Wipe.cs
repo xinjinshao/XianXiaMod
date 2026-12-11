@@ -93,6 +93,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         else if (matching > 150) FailWipe($"remaining={family.Length}");
     }
 
+    private bool jiao;
+    private string Encounter => jiao ? "jiao" : "wyrm";
+    private int RematchBag => jiao ? ModContent.ItemType<ThunderMarshJiaoBag>() : ModContent.ItemType<SpiritVeinWyrmBag>();
+
+    private void NextRematch()
+    {
+        if (jiao) { role = null; return; }
+        jiao = true;
+        matched = false;
+        stable = wormTicks = 0;
+        phase = Phase.Rematch;
+    }
+
     private void CheckRematch(bool server)
     {
         Player target = Main.player[1];
@@ -103,27 +116,29 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var family = Main.npc.Where(IsWipeNpc).ToArray();
-        NPC head = family.FirstOrDefault(n => n.ModNPC is SpiritVeinWyrm);
-        int bag = ModContent.ItemType<SpiritVeinWyrmBag>();
-        if (++wormTicks == 1) Report($"Loopback revived {role}");
+        if (server && jiao && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, "jiao.enabled"))) return;
+        int type = jiao ? ModContent.NPCType<ThunderMarshJiao>() : ModContent.NPCType<SpiritVeinWyrm>();
+        NPC head = family.FirstOrDefault(n => n.type == type);
+        int bag = RematchBag;
+        if (++wormTicks == 1 && !jiao) Report($"Loopback revived {role}");
         if (server && wormTicks == 30)
         {
             if (family.Length != 0) { FailWipe("stale chain"); return; }
             int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackRematch"), (int)target.Center.X + 400,
-                (int)target.Center.Y, ModContent.NPCType<SpiritVeinWyrm>(), Target: 1);
+                (int)target.Center.Y, type, Target: 1);
             if (slot >= Main.maxNPCs) { FailWipe("rematch spawn"); return; }
             Main.npc[slot].netUpdate = true;
         }
         if (!matched && head != null)
         {
-            if (!server && CompleteChain<SpiritVeinWyrm>(family, 8))
+            if (!server && (jiao ? CompleteChain<ThunderMarshJiao>(family, 14) : CompleteChain<SpiritVeinWyrm>(family, 8)))
             {
                 NetMessage.SendStrikeNPC(head, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
                 matched = true;
             }
             else if (server && head.playerInteraction[0] && head.playerInteraction[1])
             {
-                Report("Loopback rematch both participants");
+                Report($"Loopback {Encounter} rematch both participants");
                 var hit = new NPC.HitInfo { Damage = head.life + 100, HitDirection = 1 };
                 head.StrikeNPC(hit, noPlayerInteraction: true);
                 NetMessage.SendStrikeNPC(head, hit);
@@ -134,12 +149,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         var drops = Main.item.Where(i => i.active && i.type == bag).ToArray();
         if (!server && held + drops.Sum(i => i.stack) > 1) { FailWipe("duplicate bag"); return; }
         if (!server && drops.Length == 1) Main.LocalPlayer.Center = drops[0].Center;
-        bool downed = DownedBossSystem.DownedSpiritVeinWyrm && DownedBossSystem.DownedBosses.Contains("spirit_vein_wyrm");
+        bool downed = DownedBossSystem.DownedSpiritVeinWyrm && DownedBossSystem.DownedBosses.Contains("spirit_vein_wyrm")
+            && DownedBossSystem.DownedBosses.Contains("thunder_marsh_jiao") == jiao;
         stable = matched && downed && family.Length == 0 && (server || held == 1) ? stable + 1 : 0;
         if (stable == 30)
         {
-            Report($"Loopback rematch complete {role} held={held}");
-            if (server) role = null;
+            Report($"Loopback {Encounter} rematch complete {role} held={held}");
+            if (server) NextRematch();
             else BeginBags();
         }
         else if (wormTicks > 600)

@@ -12,16 +12,21 @@ import tempfile
 import time
 
 
-def verify_rewards(log, role):
+def verify_rewards(log, role, boss):
     snapshots = []
     for event in ("opened", "final inventory"):
-        prefix = re.escape(f"Loopback {event} {role} rewards=")
+        prefix = re.escape(f"Loopback {boss} {event} {role} rewards=")
         matches = re.findall(prefix + r"([0-9,]+)", log)
         if len(matches) != 1:
             raise RuntimeError(f"{role}: expected one {event} report")
         snapshots.append(tuple(map(int, matches[0].split(","))))
     if snapshots[0] != snapshots[1]:
         raise RuntimeError(f"{role}: rewards changed after opening {snapshots}")
+    if boss == "jiao":
+        dew, feathers, stones, strides = snapshots[0]
+        if not (16 <= dew <= 28 and 8 <= feathers <= 16 and 8 <= stones <= 16 and strides == 1):
+            raise RuntimeError(f"{role}: unexpected jiao rewards {snapshots[0]}")
+        return
     stones, gel, cores, scales, charms = snapshots[0]
     if not (12 <= stones <= 18 and 20 <= gel <= 35 and cores == charms == 1 and 12 <= scales <= 18):
         raise RuntimeError(f"{role}: unexpected rewards {snapshots[0]}")
@@ -150,20 +155,24 @@ def run(engine, dotnet, package, readers, world):
             log = "return" if role == "Reader1" else role
             wait_for(log, f"Loopback both dead {role}")
             wait_for(log, f"Loopback wipe cleared {role} ticks=")
-        wait_for("server", "Loopback rematch both participants")
-        for role in ("server", "Reader0", "Reader1"):
-            log = "return" if role == "Reader1" else role
-            wait_for(log, f"Loopback revived {role}")
-            wait_for(log, f"Loopback rematch complete {role} held={int(role != 'server')}")
         clients = (("Reader0", "Reader0"), ("Reader1", "return"))
-        for role, log in clients:
-            (root / role / "open.enabled").touch()
-            wait_for(log, f"Loopback opened {role} rewards=")
-        for role, log in clients:
-            (root / role / "finish.enabled").touch()
-            wait_for(log, f"Loopback final inventory {role} rewards=")
-            verify_rewards((root / (log + ".log")).read_text(encoding="utf8", errors="replace"), role)
-        print("Verified reconnect, wipe, respawn and individual rematch bag rewards", flush=True)
+        for boss in ("wyrm", "jiao"):
+            if boss == "jiao":
+                (root / "server" / "jiao.enabled").touch()
+            wait_for("server", f"Loopback {boss} rematch both participants")
+            for role, log in (("server", "server"), *clients):
+                if boss == "wyrm":
+                    wait_for(log, f"Loopback revived {role}")
+                wait_for(log, f"Loopback {boss} rematch complete {role} held={int(role != 'server')}")
+            for role, log in clients:
+                (root / role / f"{boss}-open.enabled").touch()
+                wait_for(log, f"Loopback {boss} opened {role} rewards=")
+            for role, log in clients:
+                (root / role / f"{boss}-finish.enabled").touch()
+                wait_for(log, f"Loopback {boss} final inventory {role} rewards=")
+                verify_rewards((root / (log + ".log")).read_text(encoding="utf8", errors="replace"), role, boss)
+        wait_for("return", "Loopback overflow restored Reader1")
+        print("Verified both rematches, individual bag rewards and full inventory recovery", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)

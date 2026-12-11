@@ -17,7 +17,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private int stable;
     private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags }
     private Phase phase;
-    private int wormTicks, matching;
+    private int wormTicks, matching, departureTicks;
     private bool matched;
     private bool awaitingCleanup;
 
@@ -82,9 +82,9 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             matching = 0;
             matched = true;
         }
-        if (wormTicks >= 600 && !matched)
+        if ((!matched && wormTicks >= 600) || (departed && ++departureTicks >= 600))
         {
-            Report($"Loopback failure: missing {name} links on {role}");
+            Report($"Loopback failure: missing {name} links on {role} departed={departed} head={head?.Center} player0={Main.player[0].Center} dead={Main.player[0].dead}");
             role = null;
         }
         return false;
@@ -94,7 +94,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     {
         role = null;
         seeded = stable = wormTicks = matching = 0;
-        matched = awaitingCleanup = false;
+        matched = awaitingCleanup = jiao = false;
+        departureTicks = 0;
         phase = Phase.First;
         string root = Path.TrimEndingDirectorySeparator(Main.SavePath);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-xianxia-loopback") < 0
@@ -116,6 +117,12 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (role == null || Main.worldName != "SummonProbe" || Main.netMode == NetmodeID.SinglePlayer) return;
         bool server = Main.netMode == NetmodeID.Server;
         if (server ? role != "server" : Main.gameMenu || Main.LocalPlayer.name != role) return;
+        // Keep idle test characters alive during client startup and disconnect handoffs.
+        if (!server && phase is Phase.First or Phase.Departing or Phase.Replacement or Phase.Vacating or Phase.Return)
+        {
+            Main.LocalPlayer.immune = true;
+            Main.LocalPlayer.immuneTime = Math.Max(2, Main.LocalPlayer.immuneTime);
+        }
         if (phase == Phase.Bags)
         {
             CheckBags();
@@ -156,7 +163,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
                     if (npc.ModNPC is SpiritVeinWyrm or ThunderMarshJiao)
                         SegmentedWormAI.Deactivate(npc);
             }
-            wormTicks = matching = 0;
+            wormTicks = matching = departureTicks = 0;
             matched = false;
             awaitingCleanup = phase == Phase.Departing;
             phase = phase == Phase.Departing ? Phase.Replacement : Phase.Return;
