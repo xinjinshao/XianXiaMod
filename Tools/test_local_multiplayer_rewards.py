@@ -1,10 +1,20 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
+from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_concurrent_spirit_casts(self):
+        logs = {role: "\n".join(f"Loopback cast {role} step={i} item=Cast{i} ids=2,3 "
+                                f"cost={0 if role == 'server' else 5} array={i < 3}" for i in range(18))
+                for role in ("server", "Reader0", "Reader1")}
+        verify_casts(logs)
+        for old, new in (("step=0 ", "step=1 "), ("ids=2,3", "ids=3,2"), ("cost=5", "cost=0"),
+                         ("array=True", "array=False"), ("item=Cast0 ", "item=Cast2 "), ("step=0 ", "")):
+            with self.assertRaises(RuntimeError):
+                verify_casts({**logs, "Reader1": logs["Reader1"].replace(old, new, 1)})
+
     def test_contested_summons(self):
         from pathlib import Path
         items = sorted(p.stem for p in (Path(__file__).resolve().parents[1] / "Content/Items/BossSummons").glob("Summon*.cs"))

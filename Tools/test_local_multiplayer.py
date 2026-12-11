@@ -150,6 +150,20 @@ def verify_warning_frame(root, name):
         print(f"{name}: verified bottom {32 * zoom}px of warning", flush=True)
 
 
+def verify_casts(logs):
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+,\d+) cost=(\d+) array=(True|False)", logs[role])
+        if len(rows) != 18 or len({row[1] for row in rows}) != 18 or sum(row[4] == "True" for row in rows) != 3:
+            raise RuntimeError(f"Incomplete cast coverage on {role}")
+        if any(int(row[0]) != i or (int(row[3]) == 0) != (role == "server") for i, row in enumerate(rows)):
+            raise RuntimeError(f"Invalid cast order or cost on {role}")
+        observed = [(step, item, ids, array) for step, item, ids, cost, array in rows]
+        if baseline is not None and observed != baseline:
+            raise RuntimeError(f"Cast identity mismatch on {role}")
+        baseline = observed
+
+
 def verify_summons(logs, unlocked=False, last=False):
     expected = {p.stem for p in (Path(__file__).resolve().parents[1] / "Content/Items/BossSummons").glob("*.cs")}
     baseline = None
@@ -274,6 +288,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    casts = "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
     unlocked = last_summon or "--summons-unlocked" in sys.argv
@@ -299,7 +314,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if summons:
+        if casts:
+            (save / "casts.enabled").touch()
+        elif summons:
             (save / "summons.enabled").touch()
             if unlocked:
                 (save / "unlocked.enabled").touch()
@@ -401,8 +418,23 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts:
                 wait_for("server", "Loopback seeded " + name)
+        if casts:
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(18):
+                for name in roles:
+                    (root / name / f"equip-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback equipped {name} step={step} ready")
+                for name in roles:
+                    (root / name / f"fire-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback cast {name} step={step} ")
+            verify_casts({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                          for name in roles})
+            print("Verified 18 concurrent spirit casts", flush=True)
+            return
         if summons:
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
@@ -655,4 +687,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts")))
