@@ -599,7 +599,7 @@ public partial class SummonAuditSystem
                 string shop = null;
                 resident.OnChatButtonClicked(false, ref shop);
                 requests[peer] = outgoing.Sent.Single()[offset..];
-                check(requests[peer].Length == 39 && requests[peer][0] == 18
+                check(requests[peer].Length == 39 && requests[peer][0] == CommissionRequests.InitialClaim
                     && BitConverter.ToInt16(requests[peer], 1) == resident.NPC.whoAmI,
                     "both visitors address the cold-reloaded NPC through the actual commission button");
             }
@@ -646,7 +646,8 @@ public partial class SummonAuditSystem
                 return NetworkText.Deserialize(reader).ToString();
             }
             string receipt = ReadReceipt(winner);
-            check(ReadReceipt(otherPeer) != receipt, "second visitor does not receive the success receipt");
+            check(ReadReceipt(otherPeer) == Language.GetTextValue("Mods.XianXia.NPCs.Commission.AlreadyClaimed"),
+                "second visitor receives the already claimed receipt for the original commission");
             const string conversationText = "New visit";
             var original = Main.player[winner];
             try

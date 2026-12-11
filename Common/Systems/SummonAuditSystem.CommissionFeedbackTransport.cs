@@ -47,7 +47,7 @@ public partial class SummonAuditSystem
         var outbound = new AuditOutputSocket(true);
         byte[] lastRequest = null;
         bool IsReply(byte[] packet) => packet.Length > offset && packet[2] == packetKind && packet[offset] == 2;
-        uint Request(int sender)
+        uint Request(int sender, bool defer = false)
         {
             Main.netMode = NetmodeID.MultiplayerClient;
             Main.myPlayer = sender;
@@ -66,7 +66,7 @@ public partial class SummonAuditSystem
                 "native commission button sends one request and waits for the server reply");
             byte[] packet = outbound.Sent.Single();
             check(packet.Length == offset + 39 && packet[2] == packetKind
-                && packet[offset] == 18 && BitConverter.ToInt16(packet, offset + 1) == slot,
+                && packet[offset] == (((CultivationTownNPC)service).InitialClaimed ? 18 : CommissionRequests.InitialClaim) && BitConverter.ToInt16(packet, offset + 1) == slot,
                 "native commission button addresses the same NPC in the actual mod packet");
 
             Main.netMode = NetmodeID.Server;
@@ -74,7 +74,7 @@ public partial class SummonAuditSystem
             Netplay.Connection = previousConnection;
             lastRequest = packet[offset..];
             using var reader = new BinaryReader(new MemoryStream(lastRequest));
-            mod.HandlePacket(reader, sender);
+            if (!defer) mod.HandlePacket(reader, sender);
             return BitConverter.ToUInt32(packet, offset + 3);
         }
         try
@@ -366,6 +366,8 @@ public partial class SummonAuditSystem
             for (int i = 0; i < Main.item.Length; i++) Main.item[i] = new Item { whoAmI = i };
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             foreach (var output in reconnected) output.Sent.Clear();
+            Request(0, defer: true);
+            byte[] delayed = lastRequest;
             Request(1);
             byte[] initialRequest = lastRequest;
             var initialDrops = Main.item.Where(item => item.active).ToArray();
@@ -387,13 +389,15 @@ public partial class SummonAuditSystem
                 LanguageManager.Instance.SetLanguage(initialCulture);
             }
             foreach (var output in reconnected) output.Sent.Clear();
-            Request(0);
-            check(Reply(reconnected[0]).Contains(Language.GetTextValue(quest + "Locked", Preview(), rewardReputation))
-                && !reconnected[1].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { prior })
-                && DownedBossSystem.SectReputation == initialReputation + 16
-                && Main.item.Where(item => item.active).SequenceEqual(initialDrops),
-                "native competing initial request receives follow-up guidance without a duplicate reward");
             DownedBossSystem.MarkDowned(boss);
+            int beforeDelayed = DownedBossSystem.SectReputation;
+            using (var late = new BinaryReader(new MemoryStream(delayed))) mod.HandlePacket(late, 0);
+            check(delayed[0] == CommissionRequests.InitialClaim
+                && Reply(reconnected[0]) == Language.GetTextValue("Mods.XianXia.NPCs.Commission.AlreadyClaimed")
+                && !reconnected[1].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { prior })
+                && DownedBossSystem.SectReputation == beforeDelayed
+                && Main.item.Where(item => item.active).SequenceEqual(initialDrops),
+                "native delayed first claim cannot spend a newly unlocked follow-up for the second visitor");
             int beforeReplay = DownedBossSystem.SectReputation;
             reconnected[1].Sent.Clear();
             using (var replay = new BinaryReader(new MemoryStream(initialRequest))) mod.HandlePacket(replay, 1);

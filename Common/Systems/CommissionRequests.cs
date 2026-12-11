@@ -6,6 +6,9 @@ namespace XianXia.Common.Systems;
 
 internal static class CommissionRequests
 {
+    // Same payload as the legacy claim, but never advance to the next commission on arrival.
+    internal const byte InitialClaim = 21;
+
     private sealed class Pending
     {
         public uint Id;

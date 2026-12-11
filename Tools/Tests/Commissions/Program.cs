@@ -120,6 +120,12 @@ for(int i=0;i<entries.Length;i++){
   && CommissionRequests.TryConsume(Main.LocalPlayer, (short)i, BitConverter.ToUInt32(request, 3))
   && Main.LocalPlayer.Rewards.Count == 0 && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
   "Actual client button sends a correlated request without awarding anything locally");
+ Prepare(i,false);Main.netMode=1;Main.npc[i]=entry.Town.NPC;ModPacket.Sent.Clear();
+ entry.Town.OnChatButtonClicked(false,ref shop);
+ byte[] initialRequest=ModPacket.Sent.Single();
+ Check(initialRequest.Length==39 && initialRequest[0]==CommissionRequests.InitialClaim
+  && CommissionRequests.TryConsume(Main.LocalPlayer,(short)i,BitConverter.ToUInt32(initialRequest,3)),
+  "An initial claim binds the request to the first commission without changing the credential layout.");
  Prepare(i);Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,"WrongNPC",out _),"Unknown or mismatched NPC rejected");DownedBossSystem.ClaimedCommissions.Clear();Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,entry.Town.Name,out _),"Prior completion is mandatory");
  Prepare(i);Main.netMode=0;entry.Town.OnChatButtonClicked(false,ref shop);Check(DownedBossSystem.ClaimedCommissions.Contains(entry.Id)&&Main.LocalPlayer.Rewards.Count==2&&!string.IsNullOrWhiteSpace(Main.npcChatText),"Actual single-player button claims and displays feedback");
 }

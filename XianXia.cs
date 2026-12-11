@@ -171,7 +171,7 @@ public class XianXia : Mod
                 Common.Systems.CultivationItemTransactions.HandleRequest(Main.player[whoAmI], slot, type);
             return;
         }
-        if (message is 1 or 18 or 19)
+        if (message is 1 or 18 or 19 or CommissionRequests.InitialClaim)
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
@@ -186,6 +186,7 @@ public class XianXia : Mod
             NetworkText response = message switch
             {
                 19 => CommissionRecovery.Preview(player, town, token),
+                CommissionRequests.InitialClaim => CommissionRecovery.Handle(player, town, token, initialOnly: true),
                 18 => CommissionRecovery.Handle(player, town, token),
                 _ => town.ClaimCommissionOnServer(player)
             };

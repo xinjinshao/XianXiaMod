@@ -131,7 +131,7 @@ public sealed class CommissionRecovery : ModSystem
         }
     }
 
-    internal static NetworkText Handle(Player player, CultivationTownNPC town, byte[] token)
+    internal static NetworkText Handle(Player player, CultivationTownNPC town, byte[] token, bool initialOnly = false)
     {
         const string prefix = "Mods.XianXia.NPCs.Commission.";
         if (Main.netMode != NetmodeID.Server || !town.CanInteractForCommission(player))
@@ -143,7 +143,11 @@ public sealed class CommissionRecovery : ModSystem
             try
             {
                 var pending = Outstanding(owner, town.Name);
-                if (pending.Length == 0) return town.ClaimCommissionOnServer(player);
+                if (pending.Length == 0)
+                {
+                    if (initialOnly && town.InitialClaimed) return NetworkText.FromKey(prefix + "AlreadyClaimed");
+                    return town.ClaimCommissionOnServer(player);
+                }
                 int missing = CommissionRewards.MissingDeliverySlots(player, pending.Length);
                 if (missing > 0) return NetworkText.FromKey(prefix + "RecoveryBusy", missing);
                 foreach (var drop in pending)

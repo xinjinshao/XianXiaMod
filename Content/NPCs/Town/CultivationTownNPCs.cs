@@ -163,6 +163,8 @@ public abstract class CultivationTownNPC : ModNPC
             : InitialBlocked(npc, initial).ToString());
     }
 
+    internal bool InitialClaimed => DownedBossSystem.ClaimedCommissions.Contains(GetInitialCommission(Name).Id);
+
     internal static bool InitialCommissionReady(string npc)
     {
         var initial = GetInitialCommission(npc);
@@ -313,7 +315,7 @@ public abstract class CultivationTownNPC : ModNPC
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             ModPacket packet = Mod.GetPacket();
-            packet.Write((byte)18);
+            packet.Write(InitialClaimed ? (byte)18 : CommissionRequests.InitialClaim);
             short npc = (short)NPC.whoAmI;
             packet.Write(npc);
             packet.Write(CommissionRequests.Begin(Main.LocalPlayer, npc));
