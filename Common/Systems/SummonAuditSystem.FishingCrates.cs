@@ -240,7 +240,7 @@ public partial class SummonAuditSystem
             Main.hardMode = true;
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
             string starGuidance = hook.GetLocalCrateGuidance();
-            check(starGuidance.Contains(Lang.GetItemNameValue(starCrate))
+            check(!starGuidance.Contains('\n') && starGuidance.Contains(Lang.GetItemNameValue(starCrate))
                 && starGuidance.Contains(ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
                 && starGuidance.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarAbyssMembrane>()))
                 && Catch(ItemID.WoodenCrate) == starCrate && ItemLoader.CanRightClick(importedStarCrate),
@@ -251,7 +251,10 @@ public partial class SummonAuditSystem
             string relockedGuidance = hook.GetLocalCrateGuidance();
             check(actor.InModBiome<StarAbyssRiftBiome>() && actor.InModBiome<ShallowSpiritVeinsBiome>()
                 && relockedGuidance.Contains(Lang.GetItemNameValue(modCrate))
-                && !relockedGuidance.Contains(Lang.GetItemNameValue(starCrate))
+                && !relockedGuidance.Split('\n')[0].Contains(Lang.GetItemNameValue(starCrate))
+                && relockedGuidance.EndsWith("\n" + Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
+                    Lang.GetItemNameValue(starCrate), ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
+                    + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode"), StringComparison.Ordinal)
                 && Catch(ItemID.WoodenCrate) == modCrate && !ItemLoader.CanRightClick(importedStarCrate),
                 "native return to pre-Hardmode rechecks fishing and opening without refreshing overlapping biome flags");
 

@@ -90,8 +90,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  int beforeRead=Main.rand.Calls;
  string local=hook.GetLocalCrateGuidance();
  Check(local==ExpectedLocal(ModContent.ItemType<HeavenFishingCrate>(),ModContent.ItemType<HeavenTabletRubbing>(),typeof(FallenHeavenPalaceBiome))
+  + "\n" + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
+      Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)))
+  + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresMoonLord")
   && local.Contains(BiomeName(typeof(FallenHeavenPalaceBiome))) && local.Contains(culture == "zh-Hans" ? "水中" : "in water")
-  && !local.Contains(BiomeName(typeof(MoonboneAbyssBiome)))
+  && !local.Split('\n')[0].Contains(BiomeName(typeof(MoonboneAbyssBiome)))
   && Main.rand.Calls==beforeRead && Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),
   "The bilingual local guide matches the eligible fallback catch without rolling RNG");
  hook.Player.Biomes.Clear();
@@ -117,6 +120,19 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   var before=(Main.hardMode,NPC.downedPlantBoss,NPC.downedGolemBoss,NPC.downedMoonlord);
   int next=!Main.hardMode?1:!NPC.downedPlantBoss?2:!NPC.downedGolemBoss?3:!NPC.downedMoonlord?4:0;
   const string prefix="Mods.XianXia.FishingGuide.";
+  hook.Player.Biomes.Clear();
+  foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);
+  int priorRolls=Main.rand.Calls;
+  var current=entries.Last(entry=>entry.Crate.CanRightClick());
+  string[] overlap=hook.GetLocalCrateGuidance().Split('\n');
+  Check(overlap.Length==(next==0?1:2) && overlap[0]==ExpectedLocal(current.Crate.Type,current.Material,current.Biome)
+      && priorRolls==Main.rand.Calls,"Overlap keeps the actual catch first without rolling RNG");
+  if(next!=0) {
+   var locked=entries.Last(entry=>entry.Crate.ProgressionTier==next);
+   Check(overlap[1]==Terraria.Localization.Language.GetTextValue(prefix+"LockedLocalCrate",
+       Lang.GetItemNameValue(locked.Crate.Type),BiomeName(locked.Biome))+" "+locked.Crate.OpeningStatusText(),
+       "Overlap shows the closest locked local tier with the same priority as future catches");
+  }
   string[] guidance=CultivationFishingRules.GetGuidance(before.Item1,before.Item2,before.Item3,before.Item4).Split('\n');
   string[] gates={"","RequiresHardmode","RequiresPlantera","RequiresGolem","RequiresMoonLord"};
   Check(next==0 ? guidance.Length==1 : guidance.Length==2 && guidance[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextUnlock",
