@@ -246,7 +246,8 @@ public class WorldAuditCommand : ModCommand
                 StoneIntact = global::XianXia.Common.Systems.ThunderCloudShrineSystem.StoneIntact(area) });
         }
         var courtReports = new List<object>();
-        foreach (var area in ModContent.GetInstance<global::XianXia.Common.Systems.FallenHeavenCourtSystem>().Courts) {
+        var courts = ModContent.GetInstance<FallenHeavenCourtSystem>();
+        foreach (var area in courts.Courts) {
             int jade = 0; bool shell = true, clear = true, entrances = true, dry = true;
             int floor = area.Bottom - global::XianXia.Common.Systems.FallenHeavenCourtSystem.FloorDepth;
             int chestOffset = global::XianXia.Common.Systems.FallenHeavenCourtSystem.SupplyChestOffset;
@@ -267,7 +268,17 @@ public class WorldAuditCommand : ModCommand
                 }
             }
             bool biomeActive = IsBiomeActiveAt<FallenHeavenPalaceBiome>(new Point(area.Center.X, floor - 3));
+            object connector = null;
+            if (courts.Connectors.TryGetValue(area, out var path))
+            {
+                bool left = path.Right == area.Left;
+                connector = new { path.X, path.Y, path.Width, path.Height,
+                    CaveToLandingWalkable = WorldGenerationAccess.HasLevelLanding(path, area)
+                        && WorldGenerationAccess.CanWalkFromEdge(left ? path.Left : path.Right, left,
+                            left ? area.Left + 3 : area.Right - 3, floor) };
+            }
             courtReports.Add(new { area.X,area.Y,area.Width,area.Height,BiomeActive = biomeActive,JadeTiles = jade,ShellIntact = shell,InteriorClear = clear,EntrancesOpen = entrances,Dry = dry,
+                Connector = connector,
                 SupplyChestPresent = chestIndex >= 0,
                 HunterPotions = supplies.Where(item => item?.type == ItemID.HunterPotion).Sum(item => item.stack),
                 Torches = supplies.Where(item => item?.type == ItemID.Torch).Sum(item => item.stack),

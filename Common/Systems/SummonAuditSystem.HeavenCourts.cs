@@ -18,7 +18,7 @@ public partial class SummonAuditSystem
         var previousChests = (Chest[])Main.chest.Clone();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         bool dry = true;
-        for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
+        for (int x = area.Left - 4; x < area.Right + 30; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
             Tile tile = Main.tile[x,y]; dry &= tile.LiquidAmount == 0 && tile.WallType == WallID.None && !tile.HasActuator
                 && !tile.RedWire && !tile.BlueWire && !tile.GreenWire && !tile.YellowWire;
             saved.Add((x, y, AuditTileSnapshot.Capture(tile)));
@@ -51,7 +51,29 @@ public partial class SummonAuditSystem
             try { check(!FallenHeavenCourtSystem.TryBuild(area,new StructureMap()),"native heaven court preserves housing walls"); } finally { obstacle.WallType = WallID.None; }
             check(!FallenHeavenCourtSystem.TryBuild(new Rectangle(-1,30,49,23),new StructureMap()),"native heaven court rejects invalid bounds");
             check(!FallenHeavenCourtSystem.TryBuild(new Rectangle(area.X,30,48,23),new StructureMap()),"native heaven court rejects incorrect dimensions");
-            var map = new StructureMap(); check(FallenHeavenCourtSystem.TryBuild(area,map),"native heaven court builds in approved natural terrain");
+            int floor = area.Bottom - FallenHeavenCourtSystem.FloorDepth;
+            var expected = new Rectangle(area.Right, floor - 4, 8, 5);
+            for (int x = expected.Right; x < expected.Right + 16; x++)
+            for (int y = floor - 6; y < floor; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                tile.HasTile = false;
+            }
+            Tile wired = Main.tile[area.Right + 4, floor - 2];
+            wired.RedWire = true;
+            check(FallenHeavenCourtSystem.TryBuild(area, new StructureMap(), out var blocked)
+                && blocked == Rectangle.Empty && wired.RedWire && wired.HasTile,
+                "native heaven court keeps a wired cave approach sealed");
+            wired.RedWire = false;
+            var fallback = new Rectangle(area.X, area.Y - 6, area.Width, area.Height);
+            var search = new Rectangle(area.X, area.Y - 6, area.Width, area.Height + 6);
+            check(FallenHeavenCourtSystem.PreferConnectedSite(fallback, search, new StructureMap()) == area && wired.HasTile,
+                "native heaven court prefers the connected candidate without carving during the search");
+            var map = new StructureMap();
+            check(FallenHeavenCourtSystem.TryBuild(area, map, out var connector) && connector == expected
+                && !map.CanPlace(connector, 0)
+                && WorldGenerationAccess.CanWalkFromEdge(connector.Right, false, area.Right - 3, floor),
+                "native heaven court builds and protects a walkable natural cave approach");
             int jade = ModContent.TileType<FallenHeavenJadeTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 49; dx++) for (int dy = 0; dy < 23; dy++) {
                 Tile tile = Main.tile[area.X + dx,area.Y + dy];
@@ -61,11 +83,12 @@ public partial class SummonAuditSystem
             }
             check(shape && count == 247,"native heaven court has 247 jade tiles broken roof five-high side entrances and flat floor");
             check(!map.CanPlace(area,2),"native heaven court reserves protected footprint");
-            int floor = area.Bottom - 3, tablet = ModContent.TileType<BrokenHeavenTabletTile>(), pillar = ModContent.TileType<ArchiveLightPillarTile>();
+            int tablet = ModContent.TileType<BrokenHeavenTabletTile>(), pillar = ModContent.TileType<ArchiveLightPillarTile>();
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 24) * 16,(floor - 3) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.FallenHeavenPalaceBiome>().IsBiomeActive(visitor),"native heaven court alone activates actual server palace biome scan");
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(tablet,jade,4,area.X + 10,floor,map),"native court object requires registered court ownership");
             system.Courts.Add(area);
+            system.Connectors.Add(area, connector);
             check(!GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(tablet,jade,4,area.X + 35,floor,map)
                 && !GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(pillar,jade,6,area.X + 10,floor,map),"native court object exception rejects swapped reserved positions");
             check(GeneratedBiomeWorldGenSystem.TryPlaceProtectedObject(tablet,jade,4,area.X + 10,floor,map)
@@ -102,6 +125,8 @@ public partial class SummonAuditSystem
                 "native court chest cannot be refilled after looting");
             var tag = new TagCompound(); system.SaveWorldData(tag); system.ClearWorld(); system.LoadWorldData(tag);
             check(system.Courts.Count == 1 && system.Courts[0] == area,"native court bounds survive world data roundtrip");
+            check(system.Connectors.TryGetValue(area, out var loadedConnector) && loadedConnector == connector,
+                "native court cave approach survives world data roundtrip");
             check(Chest.FindChest(chestX, chestY) == chestIndex && supplies[0].IsAir,
                 "native court metadata reload keeps the looted chest empty");
             frame.HasTile = false; Tile removedFloor = Main.tile[area.X,floor]; removedFloor.HasTile = false; system.LoadWorldData(tag);
@@ -111,7 +136,8 @@ public partial class SummonAuditSystem
                 new() { ["x"] = -1, ["y"] = area.Y }, new() { ["x"] = area.X, ["y"] = area.Y }
             };
             system.LoadWorldData(tag);
-            check(system.Courts.Count == 1 && system.Courts[0] == area,"native court load rejects overlapping duplicate and invalid records");
+            check(system.Courts.Count == 1 && system.Courts[0] == area && system.Connectors.Count == 0,
+                "native legacy court data loads without a cave approach and rejects overlapping or invalid records");
         } finally {
             previousChests.CopyTo(Main.chest, 0);
             foreach (var cell in saved)
