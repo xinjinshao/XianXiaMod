@@ -52,6 +52,20 @@ def verify_catalog(log, role):
         raise RuntimeError(f"{role}: missing bags {BAG_RULES.keys() - seen}")
 
 
+def verify_boss_history(log, role, encounters):
+    rows = re.findall(re.escape(f"Loopback defeated {role} ") +
+                      r"(\w+) (\w+) count=(\d+) bags=(\d+) reputation=(\d+)", log)
+    expected = []
+    held = 0
+    for index, (boss, reputation) in enumerate(zip(encounters, (5, 15, 25, 37, 55, 73, 97, 121, 157, 193, 253, 333),
+                                                   strict=True), 1):
+        for attempt, participants in (("both", ("Reader0", "Reader1")), ("solo0", ("Reader0",)), ("solo1", ("Reader1",))):
+            held += int(role in participants)
+            expected.append((boss, attempt, str(index), str(held), str(reputation)))
+    if rows != expected:
+        raise RuntimeError(f"{role}: inconsistent boss history ({len(rows)} reports)")
+
+
 def verify_queue(log):
     from collections import Counter
 
@@ -212,10 +226,14 @@ def run(engine, dotnet, package, readers, world):
             if {boss + "Bag" for boss in encounters} != BAG_RULES.keys():
                 raise RuntimeError("Encounter list differs from registered bag expectations")
             for count, boss in enumerate(encounters, 1):
-                (root / "server" / (boss + ".enabled")).touch()
-                for name in roles:
-                    wait_for(name, f"Loopback defeated {name} {boss} count={count} reputation=")
-            print("Verified twelve boss deaths, progression and one bag per participant", flush=True)
+                for attempt in ("both", "solo0", "solo1"):
+                    (root / "server" / f"{boss}-{attempt}.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback defeated {name} {boss} {attempt} count={count} bags=")
+            for name in roles:
+                verify_boss_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"),
+                                    name, encounters)
+            print("Verified 36 boss deaths, spectator exclusion and first-kill reputation", flush=True)
             return
         if catalog:
             peers = ("Reader0", "Reader1")

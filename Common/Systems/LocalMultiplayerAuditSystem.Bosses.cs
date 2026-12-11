@@ -8,7 +8,8 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private int bossIndex;
+    private int bossIndex, bossAttempt;
+    private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
     {
         ("SpiritVeinWyrm", "spirit_vein_wyrm", 5),
@@ -47,7 +48,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var encounter = Encounters[bossIndex];
-        if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, encounter.Name + ".enabled"))) return;
+        string attempt = Attempts[bossAttempt];
+        if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
         int type = Mod.Find<ModNPC>(encounter.Name).Type;
         if (++wormTicks == 1 && server)
         {
@@ -62,10 +64,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!server)
             {
-                NetMessage.SendStrikeNPC(boss, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
+                // The spectator must see the live boss too, without sending any hit.
+                if (bossAttempt == 0 || Main.myPlayer == bossAttempt - 1)
+                    NetMessage.SendStrikeNPC(boss, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
                 matched = true;
             }
-            else if (boss.playerInteraction[0] && boss.playerInteraction[1])
+            else if (bossAttempt != 0 && boss.playerInteraction[2 - bossAttempt])
+            {
+                FailWipe($"spectator credited {encounter.Name} {attempt}");
+                return;
+            }
+            else if (wormTicks >= 15 && (bossAttempt == 0
+                ? boss.playerInteraction[0] && boss.playerInteraction[1]
+                : boss.playerInteraction[bossAttempt - 1]))
             {
                 var hit = new NPC.HitInfo { Damage = boss.life + 100, HitDirection = 1 };
                 boss.StrikeNPC(hit, noPlayerInteraction: true);
@@ -77,23 +88,35 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool valid = matched && boss == null && DownedBossSystem.DownedSpiritVeinWyrm
             && DownedBossSystem.DownedBosses.SetEquals(completed.Select(e => e.Flag))
             && DownedBossSystem.SectReputation == completed.Sum(e => e.Reputation);
+        int expectedTotal = 0;
         if (!server)
         {
             var drops = Main.item.Where(i => i.active && i.ModItem is CultivationBossBag).ToArray();
             var bags = Main.LocalPlayer.inventory.Where(i => !i.IsAir && i.ModItem is CultivationBossBag).ToArray();
-            if (drops.Concat(bags).Sum(i => i.stack) > bossIndex + 1) { FailWipe("duplicate bag"); return; }
+            int current = bossAttempt > Main.myPlayer ? 2 : 1;
+            expectedTotal = bossIndex * 2 + current;
+            if (drops.Concat(bags).Sum(i => i.stack) > expectedTotal)
+            {
+                FailWipe($"extra bag {encounter.Name} {attempt}");
+                return;
+            }
             if (drops.Length == 1) Main.LocalPlayer.Center = drops[0].Center;
-            valid &= drops.Length == 0 && completed.All(e => bags.Count(i => i.ModItem.Name == e.Name + "Bag" && i.stack == 1) == 1);
+            valid &= drops.Length == 0 && completed.All(e =>
+                bags.Where(i => i.ModItem.Name == e.Name + "Bag").Sum(i => i.stack) == (e == encounter ? current : 2));
         }
         matching = valid ? matching + 1 : 0;
         if (matching == 30)
         {
-            Report($"Loopback defeated {role} {encounter.Name} count={bossIndex + 1} reputation={DownedBossSystem.SectReputation}");
-            if (++bossIndex == Encounters.Length) role = null;
+            Report($"Loopback defeated {role} {encounter.Name} {attempt} count={bossIndex + 1} bags={expectedTotal} reputation={DownedBossSystem.SectReputation}");
+            if (++bossAttempt == Attempts.Length)
+            {
+                bossAttempt = 0;
+                if (++bossIndex == Encounters.Length) role = null;
+            }
             matched = false;
             matching = wormTicks = 0;
         }
         else if (wormTicks > 900)
-            FailWipe($"{encounter.Name} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
+            FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
     }
 }

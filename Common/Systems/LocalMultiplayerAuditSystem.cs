@@ -105,7 +105,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "bosses.enabled")))
         {
             phase = Phase.Bosses;
-            bossIndex = 0;
+            bossIndex = bossAttempt = 0;
             return;
         }
         if (File.Exists(Path.Combine(root, "catalog.enabled")))

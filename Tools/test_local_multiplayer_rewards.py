@@ -1,10 +1,27 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_catalog, verify_queue, verify_rewards
+from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_queue, verify_rewards
 
 
 class RewardTests(unittest.TestCase):
+    def test_repeat_kills_and_spectator_exclusion(self):
+        bosses = [f"Boss{i}" for i in range(12)]
+        for role in ("server", "Reader0", "Reader1"):
+            rows = []
+            reputation = 0
+            for i, gain in enumerate((5, 10, 10, 12, 18, 18, 24, 24, 36, 36, 60, 80)):
+                reputation += gain
+                for attempt, bags in (("both", 1), ("solo0", 2 if role == "Reader0" else 1), ("solo1", 2)):
+                    held = 0 if role == "server" else 2 * i + bags
+                    rows.append(f"Loopback defeated {role} Boss{i} {attempt} count={i + 1} bags={held} reputation={reputation}")
+            log = "\n".join(rows)
+            verify_boss_history(log, role, bosses)
+            for bad in (log + "\n" + rows[0], log.replace(rows[2], ""), log.replace("solo0", "solo1", 1),
+                        log.replace("reputation=333", "reputation=413"), log.replace("bags=", "bags=9", 2)):
+                with self.assertRaises(RuntimeError):
+                    verify_boss_history(bad, role, bosses)
+
     def test_catalog_requires_each_bag_and_exclusive_reward(self):
         for edge in (0, 1):
             rows = []
