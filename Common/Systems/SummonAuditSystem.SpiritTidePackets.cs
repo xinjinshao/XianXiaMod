@@ -236,8 +236,10 @@ public partial class SummonAuditSystem
                 Main.slimeRain = rainBefore;
                 Main.dayTime = true;
                 check(!SpiritTideSystem.GetGuidance().Contains(Language.GetTextValue(key, 0, 1), StringComparison.Ordinal)
-                    && system.HudText() == SpiritTideSystem.ProgressText(),
-                    $"native {culture} spirit tide HUD and ledger hide the night clock at dawn");
+                    && system.HudText() == null
+                    && !SpiritTideSystem.GetGuidance().Contains(SpiritTideSystem.ProgressText(), StringComparison.Ordinal)
+                    && SpiritTideSystem.Active && SpiritTideSystem.Kills == 5,
+                    $"native {culture} spirit tide HUD and ledger hide stale progress at dawn");
             }
         }
         finally

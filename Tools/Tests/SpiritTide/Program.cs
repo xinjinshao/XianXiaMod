@@ -454,8 +454,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   "The final partial minute rounds up while a conflicting event pauses kills.");
  Main.bloodMoon = false;
  Main.dayTime = true;
- Check(!SpiritTideSystem.GetGuidance().Contains(lastMinute) && system.HudText() == SpiritTideSystem.ProgressText(),
-  "Daytime guidance and HUD hide the previous night clock.");
+ Check(!SpiritTideSystem.GetGuidance().Contains(lastMinute) && system.HudText() == null
+  && !SpiritTideSystem.GetGuidance().Contains(SpiritTideSystem.ProgressText())
+  && SpiritTideSystem.Active && SpiritTideSystem.Kills == 5,
+  "Daytime guidance and HUD hide stale wave progress without changing authoritative state.");
  Main.dayTime = oldDay;
  Main.time = oldTime;
  ImportWorld(WorldPacket(false,0,0));

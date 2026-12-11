@@ -48,11 +48,11 @@ public class SpiritTideSystem : ModSystem
 
     internal string HudText(Player player = null)
     {
-        if (!Active)
+        if (!Active || Main.dayTime)
             return HasPendingReward ? Language.GetTextValue("Mods.XianXia.SpiritTide.RewardPendingHud") : null;
 
-        string pause = Main.dayTime ? null : PauseReason;
-        return ProgressText(pause) + DawnCountdown() + LocationHint(player, !Main.dayTime && pause == null);
+        string pause = PauseReason;
+        return ProgressText(pause) + DawnCountdown() + LocationHint(player, pause == null);
     }
 
     private static string LocationHint(Player player, bool canProgress) =>
@@ -63,7 +63,8 @@ public class SpiritTideSystem : ModSystem
     public static string GetGuidance(Player player = null)
     {
         bool pending = ModContent.GetInstance<SpiritTideSystem>().HasPendingReward;
-        string status = Active ? ProgressText()
+        bool showProgress = Active && !Main.dayTime;
+        string status = showProgress ? ProgressText()
             : Language.GetTextValue(pending
                 ? "Mods.XianXia.SpiritTide.RewardPending" : "Mods.XianXia.SpiritTide.Optional");
         status += DawnCountdown();
@@ -76,9 +77,9 @@ public class SpiritTideSystem : ModSystem
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide.Reinforcements", reinforcements);
         }
         string foundation = Language.GetTextValue("Mods.XianXia.CultivationStatus.Realms.Foundation");
-        if (!Active && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
+        if (!showProgress && !pending && StartBlocker(checkActors: Main.netMode != NetmodeID.MultiplayerClient) is string blocker)
             status += "\n" + Language.GetTextValue("Mods.XianXia.SpiritTide." + blocker, foundation);
-        if (Active && !Main.dayTime)
+        if (showProgress)
         {
             int remaining = RequiredKills - Kills;
             int total = remaining;
