@@ -16,7 +16,7 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private int tideStep, tideStoneBaseline;
+    private int tideStep, tideStoneBaseline, tideNaturalKills;
     private Point tideSurfaceSite;
     private readonly int[,] tideInventoryBaseline = new int[2, 4];
 
@@ -88,7 +88,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!File.Exists(Path.Combine(Main.SavePath, $"tide-{tideStep}.enabled"))) return;
         bool natural = File.Exists(Path.Combine(Main.SavePath, "tide-natural.enabled"));
-        if (natural && !server && tideStep <= 1)
+        if (natural && !server && tideStep <= 4)
         {
             if (wormTicks == 0)
             {
@@ -115,7 +115,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.AddBuff(BuffID.Battle, 120);
         }
         var tide = ModContent.GetInstance<SpiritTideSystem>();
-        if (++wormTicks > (natural && tideStep <= 1 || tideStep == TideSteps.Length ? 2400 : 900))
+        if (++wormTicks > (natural && tideStep <= 4 || tideStep == TideSteps.Length ? 3600 : 900))
         {
             string drops = tideStep == TideSteps.Length
                 ? string.Join(",", tideRewardSlots.Select(slot => $"{slot}/{Main.item[slot].active}/{Main.item[slot].type}/{Main.item[slot].Center.Y}"))
@@ -164,6 +164,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                             Report($"Loopback tide candidate reason={reason} tile={candidate.SpawnTileY} surface={Main.worldSurface}");
                     };
                 }
+                tideNaturalKills = 0;
                 Main.hardMode = true;
                 foreach (var npc in Main.ActiveNPCs)
                 {
@@ -181,7 +182,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.WorldData);
             }
             int count = tideStep switch { 1 => 5, 2 or 3 => 1, 4 => 7, 5 => 18, 8 => 54, _ => 0 };
-            if (natural && tideStep == 1) count = 0;
+            if (natural && tideStep is 1 or 4) count = 0;
             for (int i = 0; i < count; i++)
             {
                 int slot = NPC.NewNPC(new EntitySource_SpawnNPC(), Main.spawnTileX * 16, 100,
@@ -210,16 +211,19 @@ public sealed partial class LocalMultiplayerAuditSystem
                 npc.active = false;
             }
         }
-        if (server && natural && tideStep == 1 && SpiritTideSystem.Kills < 5 && wormTicks % 30 == 1)
+        int naturalTarget = tideStep == 1 ? 5 : tideStep == 4 ? SpiritTideSystem.KillTarget(1) : 0;
+        if (server && natural && tideNaturalKills < naturalTarget && wormTicks % 30 == 1)
         {
             foreach (var npc in Main.ActiveNPCs)
             {
                 if (npc.Center.Y >= Main.worldSurface * 16 || !HasTideMark(npc)) continue;
                 int priorKills = SpiritTideSystem.Kills;
                 npc.StrikeInstantKill();
-                if (npc.active || SpiritTideSystem.Kills != priorKills + 1)
+                bool finalKill = priorKills + 1 == SpiritTideSystem.KillTarget(1);
+                if (npc.active || SpiritTideSystem.Wave != (finalKill ? 2 : 1) ||
+                    SpiritTideSystem.Kills != (finalKill ? 0 : priorKills + 1))
                 { FailWipe("natural tide death did not award one kill"); return; }
-                Report($"Loopback tide natural kill {role} count={SpiritTideSystem.Kills}");
+                Report($"Loopback tide natural kill {role} count={++tideNaturalKills}");
                 break;
             }
         }
