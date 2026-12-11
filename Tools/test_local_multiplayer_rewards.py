@@ -65,6 +65,14 @@ class RewardTests(unittest.TestCase):
         verify_moonbone_chest({**logs, "server": logs["server"].replace("Reader0", "Reader1"),
                                "Reader0": logs["Reader0"].replace("collected 2/12/30", "opened empty"),
                                "Reader1": logs["Reader1"].replace("opened empty", "collected 2/12/30")})
+        walked = {**logs, "server": "Loopback Moonbone chest server approach distance=218\n" + logs["server"]}
+        for role in ("Reader0", "Reader1"):
+            walked[role] = f"Loopback Moonbone chest {role} walked distance=219 ticks=96\n" + logs[role]
+        verify_moonbone_chest(walked, walk=True)
+        for invalid in (logs["Reader1"], walked["Reader1"].replace("distance=219", "distance=217"),
+                        walked["Reader1"].replace("ticks=96", "ticks=1")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**walked, "Reader1": invalid}, walk=True)
 
     def test_tide(self):
         logs = {}

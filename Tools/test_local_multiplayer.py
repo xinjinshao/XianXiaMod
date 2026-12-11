@@ -256,7 +256,7 @@ def verify_moonbone_walk(logs):
             raise RuntimeError(f"Incomplete Moonbone walk on {name}: {rows}")
 
 
-def verify_moonbone_chest(logs):
+def verify_moonbone_chest(logs, walk=False):
     owners = re.findall(r"Loopback Moonbone chest server exclusive owner=(Reader[01])", logs["server"])
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
@@ -269,6 +269,17 @@ def verify_moonbone_chest(logs):
     for name in ("Reader0", "Reader1"):
         outcome = "collected 2/12/30" if name == winner else "opened empty"
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
+    if walk:
+        distances = re.findall(r"Loopback Moonbone chest server approach distance=(\d+)", logs["server"])
+        if len(distances) != 1 or not 100 <= int(distances[0]) <= 500:
+            raise RuntimeError(f"Invalid Moonbone chest route: {distances}")
+        distance = int(distances[0])
+        evidence["server"].insert(0, f"server approach distance={distance}")
+        for name in ("Reader0", "Reader1"):
+            rows = re.findall(rf"Loopback Moonbone chest {name} walked distance=(\d+) ticks=(\d+)", logs[name])
+            if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 240:
+                raise RuntimeError(f"Invalid Moonbone chest walk on {name}: {rows}")
+            evidence[name].insert(0, f"{name} walked distance={rows[0][0]} ticks={rows[0][1]}")
     for name, expected in evidence.items():
         rows = re.findall(r"Loopback Moonbone chest ([^\r\n]+)", logs[name])
         if rows != expected:
@@ -615,7 +626,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    moonbone_chest = "--moonbone-chest" in sys.argv
+    moonbone_chest_walk = "--moonbone-chest-walk" in sys.argv
+    moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
     moonbone_walk = moonbone_chest or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
@@ -658,6 +670,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "moonbone-walk.enabled").touch()
             if moonbone_chest:
                 (save / "moonbone-chest.enabled").touch()
+            if moonbone_chest_walk:
+                (save / "moonbone-chest-walk.enabled").touch()
         elif tide:
             (save / "tide.enabled").touch()
             if tide_natural:
@@ -813,7 +827,8 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server-reload", "Loopback Moonbone chest server reloaded empty")
             wait_for("Reader1-reload", "Loopback Moonbone chest Reader1 opened empty")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                                   for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")})
+                                   for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")},
+                                  walk=moonbone_chest_walk)
             print("Verified natural Moonbone chest transfer and empty reopen before and after restart", flush=True)
             return
         if moonbone_walk:
@@ -1249,4 +1264,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--moonbone-chest", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

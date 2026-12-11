@@ -85,6 +85,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
+        bool walkToChest = !reload && File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled"));
+        string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
         {
@@ -112,11 +114,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
                 {
+                    var path = system.Connectors[terrace];
+                    if (walkToChest && path.Left != terrace.Right) continue;
                     int x = terrace.Left + MoonboneTerraceSystem.SupplyChestOffset;
                     int y = terrace.Top + MoonboneTerraceSystem.FloorRow - 2;
                     int index = Chest.FindChest(x, y);
                     if (index < 0 || !HasMoonboneChestSupplies(Main.chest[index])) continue;
                     moonboneChestIndex = index;
+                    if (walkToChest)
+                    {
+                        File.WriteAllText(approach, $"{path.Right * 16 + 10}");
+                        Report($"Loopback Moonbone chest server approach distance={(path.Right - x - 3) * 16 + 10}");
+                    }
                     File.WriteAllText(target + ".tmp", $"{x},{y}");
                     File.Move(target + ".tmp", target, true);
                     bossReady = true;
@@ -156,11 +165,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             || !int.TryParse(coordinates[1], out int chestY)) return;
         local.immune = true;
         local.immuneTime = 2;
+        local.noFallDmg = true;
         if (local.dead)
         { FailWipe($"player died before opening Moonbone chest: {role}"); return; }
+        if (walkToChest && !moonboneChestReached)
+        {
+            WalkToMoonboneChest(local, approach, chestX, chestY);
+            return;
+        }
         if (local.chest < 0)
         {
-            local.Center = new Vector2(chestX * 16 - 12, (chestY + 2) * 16 - local.height / 2f);
+            if (!walkToChest)
+                local.Center = new Vector2(chestX * 16 - 12, (chestY + 2) * 16 - local.height / 2f);
             local.velocity = Vector2.Zero;
             local.fallStart = (int)(local.position.Y / 16);
             if (++wormTicks % 30 == 0)
@@ -224,6 +240,41 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private int moonboneChestIndex;
+    private bool moonboneChestWalking, moonboneChestReached;
+
+    private void WalkToMoonboneChest(Player player, string approach, int chestX, int chestY)
+    {
+        if (!int.TryParse(File.ReadAllText(approach), out int start))
+        { FailWipe("invalid Moonbone chest approach"); return; }
+        int floor = (chestY + 2) * 16;
+        int stop = (chestX + 3) * 16;
+        player.fallStart = (int)(player.position.Y / 16);
+        if (!moonboneChestWalking)
+        {
+            player.position = new Vector2(start - player.width / 2f, floor - player.height);
+            player.velocity = Vector2.Zero;
+            player.fallStart = (int)(player.position.Y / 16);
+            if (Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
+            {
+                if (++wormTicks > 600) FailWipe("Moonbone chest approach tiles did not load");
+                if (wormTicks % 30 == 0) NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
+                return;
+            }
+            moonboneChestWalking = true;
+            wormTicks = 0;
+        }
+        if (++wormTicks > 240 || System.Math.Abs(player.Bottom.Y - floor) > 6)
+        { FailWipe($"Moonbone chest approach stopped at {player.Center}"); return; }
+        if (player.Center.X <= stop)
+        {
+            Report($"Loopback Moonbone chest {role} walked distance={(int)(start - player.Center.X)} ticks={wormTicks}");
+            player.velocity.X = 0;
+            moonboneChestReached = true;
+            wormTicks = 0;
+            return;
+        }
+        player.velocity.X = -2.5f;
+    }
 
     private static bool HasMoonboneChestSupplies(Chest chest) =>
         chest.item.Take(MoonboneChestSupplies.Length).Select(item => (item.type, item.stack))
