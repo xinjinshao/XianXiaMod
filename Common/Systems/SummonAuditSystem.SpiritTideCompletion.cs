@@ -448,7 +448,16 @@ public partial class SummonAuditSystem
                 if(!finished) check(!Main.item.Any(i => i.active && !existing.Contains(i)),"native tide does not emit completion loot before final kill");
                 npc.active=false;
             }
-            check(RewardCount(ModContent.ItemType<SpiritTidePearl>())==1 && RewardCount(ModContent.ItemType<LowGradeSpiritStone>())==20 && RewardCount(ModContent.ItemType<SpiritHerbSeeds>())==5 && RewardCount(ModContent.ItemType<QiRecoveryPill>())==2,"native final tide death creates exact pearl stones seeds and pill completion reward");
+            var actualPayout = (Pearl: RewardCount(ModContent.ItemType<SpiritTidePearl>()),
+                Stones: RewardCount(ModContent.ItemType<LowGradeSpiritStone>()),
+                Seeds: RewardCount(ModContent.ItemType<SpiritHerbSeeds>()),
+                Pills: RewardCount(ModContent.ItemType<QiRecoveryPill>()));
+            bool exactPayout = actualPayout == (1, 20, 5, 2);
+            const string payoutCheck = "native final tide death creates exact pearl stones seeds and pill completion reward";
+            check(exactPayout, exactPayout ? payoutCheck :
+                $"{payoutCheck} (actual {actualPayout}, player life {Main.player[0].statLife}, dead {Main.player[0].dead}, "
+                + $"active {Main.player[0].active}, occupied item slots {Main.item.Take(Main.maxItems).Count(item => item.active)}, "
+                + $"guidance {SpiritTideSystem.GetGuidance()})");
             check(Main.item.Count(i => i.active && !existing.Contains(i))==4,"native completion produces only four expected item entities");
             Item pearl = Main.item.Single(item => item.active && !existing.Contains(item) && item.type == ModContent.ItemType<SpiritTidePearl>());
             AuditEarnedSpiritTidePearl(check, pearl);
