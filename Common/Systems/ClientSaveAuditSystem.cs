@@ -54,6 +54,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
     {
         decorationDrops.Clear();
         savedInventory = null;
+        bagFrame = 0;
         petFrame = 0;
         jumpFrame = cloudStarts = 0;
         stacked = false;
@@ -337,8 +338,12 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
             }
             if (ticks <= 75) return;
             if (flightLimit == 0 && !CheckJump(player)) return;
-            if (petFrame == 0 && !CheckFlight(player)) return;
-            if (!CheckPets(player)) return;
+            if (bagFrame == 0)
+            {
+                if (petFrame == 0 && !CheckFlight(player)) return;
+                if (!CheckPets(player)) return;
+            }
+            if (!CheckBagRewards(player)) return;
         }
         phase = null;
         var reader = player.GetModPlayer<ClassPathReader>();

@@ -160,7 +160,8 @@ try {
                         $log.Contains("XianXia pets passed use repeat switch cancel") -and
                         $log.Contains("XianXia masks and robe appearance restored") -and
                         $log.Contains("XianXia decorations restored and recovered once: ") -and
-                        $log.Contains("XianXia decoration pickup passed full, single slot and all: ")
+                        $log.Contains("XianXia decoration pickup passed full, single slot and all: ") -and
+                        $log.Contains("XianXia 12 bag rewards passed full inventory and pickup")
                 }
             }
         }

@@ -9,9 +9,8 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditBossBagInventory(Action<bool,string> check)
-    {
-        var specs = new[] {
+    internal static readonly (string Boss, string Expert, string Primary, int Min, int Max,
+        string Secondary, int SecondMin, int SecondMax)[] BagExpectations = {
             ("SpiritVeinWyrm","VeinCoilCharm","LowGradeSpiritStone",12,18,"SpiritGel",20,35),
             ("GardenWarden","GardenLifeCharm","GreenwoodRoot",24,44,"LowGradeSpiritStone",8,16),
             ("BlackFurnaceIronGolem","FurnaceHeatGuard","FurnaceSlagIron",16,28,"LowGradeSpiritStone",8,16),
@@ -25,6 +24,10 @@ public partial class SummonAuditSystem
             ("BrokenHeavenInspector","InspectorQuiverSeal","HeavenDaoFragment",24,44,"LowGradeSpiritStone",8,16),
             ("OldHeavenDaoCore","OldHeavenResonator","DaoSeveringDust",24,44,"LowGradeSpiritStone",8,16),
         };
+
+    private static void AuditBossBagInventory(Action<bool,string> check)
+    {
+        var specs = BagExpectations;
         Player previous=Main.player[0]; int mode=Main.netMode,local=Main.myPlayer,difficulty=Main.GameMode,split=Main.stackSplit;
         bool right=Main.mouseRight,release=Main.mouseRightRelease;Item mouse=Main.mouseItem;var random=Main.rand;
         var existing=Main.item.Where(i => i.active).ToHashSet();int[] recipes=(int[])Main.availableRecipe.Clone();int recipeCount=Main.numAvailableRecipes,focus=Main.focusRecipe;
