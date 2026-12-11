@@ -1092,18 +1092,20 @@ public partial class SummonAuditSystem
             var stationItem = new Item(station);
             actor.inventory[58] = stationItem;
             string mouseSlotPreparation = SectLedger.GetPreparation(actor);
-            check(mouseSlotPreparation.Contains(recipe), "native mouse-slot station does not replace the crafting recipe");
+            string stationLine = mouseSlotPreparation.Split('\n').Single(line => line.StartsWith(
+                ledger.GetLocalization("Guidance.StationInventory").Format(stationItem.Name, "").TrimEnd('.', '\u3002', ' '), StringComparison.Ordinal));
+            check(mouseSlotPreparation.Contains(recipe) && stationLine.Contains("0/") && !stationLine.Contains("Mods.XianXia."), "native mouse-slot station does not replace the crafting recipe");
             actor.inventory[58] = new Item();
             actor.inventory[5] = stationItem;
             var snapshot = state.CaptureSnapshot();
             string carriedStation = SectLedger.GetPreparation(actor);
-            check(carriedStation == mouseSlotPreparation.Replace(recipe, place, StringComparison.Ordinal)
+            check(carriedStation.Contains(place) && !carriedStation.Contains(recipe) && !carriedStation.Contains(stationLine)
                 && actor.inventory[5] == stationItem && stationItem.stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native carried station changes only the station preparation hint");
             string nearby = ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(Lang.GetItemNameValue(station));
             int stationTile = stationItem.createTile;
             actor.adjTile[stationTile] = true;
-            check(SectLedger.GetPreparation(actor) == mouseSlotPreparation.Replace(recipe, nearby, StringComparison.Ordinal)
+            check(SectLedger.GetPreparation(actor) == carriedStation.Replace(place, nearby, StringComparison.Ordinal)
                 && actor.adjTile[stationTile] && actor.inventory[5] == stationItem && state.CaptureSnapshot() == snapshot,
                 "native crafting adjacency takes priority over a carried station and preserves material guidance");
             actor.inventory[6] = new Item(breakthroughPill);
@@ -1167,6 +1169,8 @@ public partial class SummonAuditSystem
                 && actor.inventory[3].stack == 1 && state.CaptureSnapshot() == beforeSources,
                 "native Foundation preparation points to opening the carried bag without spending it");
             actor.inventory[1].stack = FoundationPill.SpiritStoneCost - actor.inventory[0].stack;
+            check(SectLedger.GetPreparation(actor).Contains(carriedBag), "native cauldron cost keeps core alternative relevant");
+            actor.inventory[1].stack += 8;
             check(!SectLedger.GetPreparation(actor).Contains(carriedBag),
                 "native Foundation preparation omits the core source when the regular recipe's stones are funded");
             actor.inventory[1].stack = 3;
@@ -1178,7 +1182,7 @@ public partial class SummonAuditSystem
         actor.inventory[3] = new Item(ModContent.ItemType<LowGradeSpiritCore>());
         var before = state.CaptureSnapshot();
         string foundation = SectLedger.GetPreparation(actor);
-        check(foundation.Contains(stoneName + " 7/10") && foundation.Contains(stoneName + " 6/6")
+        check(foundation.Contains(stoneName + " 7/18") && foundation.Contains(stoneName + " 7/14")
             && foundation.Contains(Lang.GetItemNameValue(actor.inventory[3].type) + " 1/1"),
             "native foundation guidance distinguishes regular and core recipe progress");
         int pill = ModContent.ItemType<FoundationPill>();
@@ -1188,7 +1192,7 @@ public partial class SummonAuditSystem
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)[0];
         check(carried.Contains(ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(pill)))
             && foundation.Contains(cauldronRecipe) && !carried.Contains(cauldronRecipe)
-            && !carried.Contains(stoneName + " 7/10") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
+            && !carried.Contains(stoneName + " 7/18") && actor.inventory[4].stack == 1 && state.CaptureSnapshot() == before,
             "native preparation prioritizes a carried pill without consuming it or updating progression");
 
         int root = ModContent.ItemType<GreenwoodRoot>(), slag = ModContent.ItemType<FurnaceSlagIron>();
@@ -1228,6 +1232,8 @@ public partial class SummonAuditSystem
             && actor.inventory[5].stack == 1 && actor.inventory[6].stack == 1 && state.CaptureSnapshot() == beforeCrates,
             "native Foundation guidance names both carried ingredient crates without consuming either");
         actor.inventory[2].stack = FoundationPill.GreenwoodRootCost;
+        check(SectLedger.GetPreparation(actor).Contains(RootHint()), "native cauldron and pill do not share the same four roots");
+        actor.inventory[2].stack += 6;
         string oneMissing = SectLedger.GetPreparation(actor);
         check(!oneMissing.Contains(RootHint()) && oneMissing.Contains(slagHint),
             "native Foundation guidance omits the carried root crate when only slag is missing");
@@ -1236,6 +1242,10 @@ public partial class SummonAuditSystem
         check(!funded.Contains(RootHint()) && !funded.Contains(slagHint)
             && !rootDrops.Concat(slagDrops).Any(hint => funded.Contains(hint)),
             "native Foundation guidance omits carried crate prompts when both common ingredients are funded");
+        actor.inventory[8] = new Item(ModContent.ItemType<AlchemyCauldron>());
+        string placed = SectLedger.GetPreparation(actor);
+        check(placed.Contains(stoneName + " 7/10") && placed.Contains(stoneName + " 6/6")
+            && !placed.Contains(stoneName + " 7/18"), "native carried cauldron releases both recipes from station costs");
     }
 
     private static void AuditPlacedAlchemyStationGuidance(Action<bool, string> check, SectLedger ledger)

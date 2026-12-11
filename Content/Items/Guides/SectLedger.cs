@@ -342,13 +342,27 @@ public class SectLedger : ModItem
                     + (Main.mouseItem.type == ingredient.type ? Main.mouseItem.stack : 0) >= ingredient.stack)))
                 cursorIngredient = "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, name);
         }
+        Recipe stationRecipe = null;
         string stationPreparation = player.adjTile[stationTile]
             ? "\n" + Guidance(stationHint).Format(Lang.GetItemNameValue(station), name)
             : CarriedCount(player, station, 1) > 0
                 ? "\n" + Guidance("PlaceCarriedAlchemyStation").Format(Lang.GetItemNameValue(station))
                 : local && !Main.mouseItem.IsAir && Main.mouseItem.type == station
                     ? "\n" + Guidance("PlaceAlchemyStationFromCursor").Format(Main.mouseItem.Name)
-                    : FormatRecipe(station, out _);
+                    : FormatRecipe(station, out stationRecipe);
+        if (stationRecipe != null)
+        {
+            string StationProgress(Item input)
+            {
+                var group = stationRecipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
+                    .FirstOrDefault(g => g.ValidItems.Contains(input.type));
+                int count = player.inventory.Take(58).Where(i => !i.IsAir
+                    && (i.type == input.type || group?.ValidItems.Contains(i.type) == true)).Sum(i => i.stack);
+                return $"{group?.GetText() ?? input.Name} {System.Math.Min(count, input.stack)}/{input.stack}";
+            }
+            stationPreparation += "\n" + Guidance("StationInventory").Format(Lang.GetItemNameValue(station),
+                string.Join(", ", stationRecipe.requiredItem.Select(StationProgress)));
+        }
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
         string IngredientSource(int type, int required)
@@ -369,7 +383,11 @@ public class SectLedger : ModItem
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
                 + cursorIngredient + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
         int slag = ModContent.ItemType<FurnaceSlagIron>();
-        string shared = string.Join(", ", Ingredient(root, FoundationPill.GreenwoodRootCost),
+        int StationCost(int type) => stationRecipe?.requiredItem.FirstOrDefault(i => i.type == type)?.stack ?? 0;
+        int roots = FoundationPill.GreenwoodRootCost + StationCost(root);
+        int stones = FoundationPill.SpiritStoneCost + StationCost(stone);
+        int alternativeStones = FoundationPill.CoreRecipeStoneCost + StationCost(stone);
+        string shared = string.Join(", ", Ingredient(root, roots),
             Ingredient(slag, FoundationPill.FurnaceSlagCost));
         int core = ModContent.ItemType<LowGradeSpiritCore>();
         string readyChoice = "";
@@ -383,13 +401,13 @@ public class SectLedger : ModItem
         }
         string coreSource = "";
         if (CarriedCount(player, core, 1) == 0
-            && CarriedCount(player, stone, FoundationPill.SpiritStoneCost) < FoundationPill.SpiritStoneCost
+            && CarriedCount(player, stone, stones) < stones
             && ClassPathManual.BossMaterialGuidance(player, core) is string hint)
             coreSource = "\n" + hint;
-        return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, shared + ", " + Ingredient(stone, FoundationPill.SpiritStoneCost))
-            + "\n" + Guidance("PillAlternativeMaterials").Format(shared + ", " + Ingredient(stone, FoundationPill.CoreRecipeStoneCost)
+        return stationPreparation + "\n" + Guidance(stationRecipe == null ? "PillMaterials" : "PillWithStation").Format(name, shared + ", " + Ingredient(stone, stones))
+            + "\n" + Guidance(stationRecipe == null ? "PillAlternativeMaterials" : "CorePillWithStation").Format(shared + ", " + Ingredient(stone, alternativeStones)
                 + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient + coreSource
-            + IngredientSource(root, FoundationPill.GreenwoodRootCost) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
+            + IngredientSource(root, roots) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 
     internal static string GetNextGuidance(Player player)
