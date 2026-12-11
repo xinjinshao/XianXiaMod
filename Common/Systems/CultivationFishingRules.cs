@@ -12,6 +12,8 @@ namespace XianXia.Common.Systems;
 
 public static class CultivationFishingRules
 {
+    internal static bool AllowsHoney => Main.notTheBeesWorld;
+
     internal static IEnumerable<(ModBiome Biome, CultivationFishingCrate Crate)> CrateSites()
     {
         yield return (ModContent.GetInstance<MoonboneAbyssBiome>(), ModContent.GetInstance<MoonboneFishingCrate>());
@@ -35,7 +37,8 @@ public static class CultivationFishingRules
             string.Join(separator, sites.Where(site => site.Crate.ProgressionTier <= tier).Select(site => site.Biome.DisplayName.Value)),
             Items.CultivationFishingCrate.StoneMin, Items.CultivationFishingCrate.StoneMax,
             Items.CultivationFishingCrate.MaterialMin, Items.CultivationFishingCrate.MaterialMax,
-            Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()));
+            Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            Language.GetTextValue(prefix + (AllowsHoney ? "WaterOrHoney" : "WaterOnly")));
         if (tier == 4) return guide;
 
         string failure = OpeningFailure(tier + 1, hardmode, plantera, golem, moonLord);

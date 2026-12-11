@@ -15,7 +15,7 @@ public class CultivationFishingPlayer : ModPlayer
         ref AdvancedPopupRequest sonar, ref Vector2 sonarPosition)
     {
         if (!Player.active || Player.dead || itemDrop <= 0 || itemDrop >= ItemID.Count || npcSpawn > 0 || attempt.inLava
-            || (attempt.inHoney && !Main.notTheBeesWorld) || !attempt.crate || !attempt.rare || attempt.veryrare || attempt.legendary)
+            || (attempt.inHoney && !CultivationFishingRules.AllowsHoney) || !attempt.crate || !attempt.rare || attempt.veryrare || attempt.legendary)
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
@@ -27,7 +27,8 @@ public class CultivationFishingPlayer : ModPlayer
     {
         var (crate, biome) = GetLocalCrate();
         if (crate != null)
-            return Language.GetTextValue("Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value)
+            return Language.GetTextValue(CultivationFishingRules.AllowsHoney
+                ? "Mods.XianXia.FishingGuide.HoneyLocalCrate" : "Mods.XianXia.FishingGuide.LocalCrate", Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value)
                 + " " + crate.ContentsText();
 
         (crate, biome) = GetLocalCrate(includeLocked: true);

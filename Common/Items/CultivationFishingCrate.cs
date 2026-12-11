@@ -41,7 +41,8 @@ public abstract class CultivationFishingCrate : ModItem
         var biome = CatchBiome();
         if (biome != null)
             tooltips.Add(new TooltipLine(Mod, "CrateCatchSite", Terraria.Localization.Language.GetTextValue(
-                "Mods.XianXia.FishingGuide.CrateCatchSite", biome.DisplayName.Value)));
+                CultivationFishingRules.AllowsHoney ? "Mods.XianXia.FishingGuide.HoneyCrateCatchSite"
+                    : "Mods.XianXia.FishingGuide.CrateCatchSite", biome.DisplayName.Value)));
     }
 
     internal ModBiome CatchBiome()

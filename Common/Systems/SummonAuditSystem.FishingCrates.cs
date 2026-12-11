@@ -205,6 +205,20 @@ public partial class SummonAuditSystem
             bool honeyWorld = Main.notTheBeesWorld;
             try
             {
+                foreach (bool hive in new[] { false, true, false })
+                {
+                    Main.notTheBeesWorld = hive;
+                    const string key = "Mods.XianXia.FishingGuide.";
+                    var lines = new System.Collections.Generic.List<TooltipLine>();
+                    new Item(modCrate).ModItem.ModifyTooltips(lines);
+                    string biome = ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value;
+                    check(CultivationFishingRules.GetGuidance(false, false, false, false)
+                            .Contains(Language.GetTextValue(key + (hive ? "WaterOrHoney" : "WaterOnly")))
+                        && hook.GetLocalCrateGuidance().StartsWith(Language.GetTextValue(key + (hive ? "HoneyLocalCrate" : "LocalCrate"),
+                            Lang.GetItemNameValue(modCrate), biome), StringComparison.Ordinal)
+                        && lines.Any(line => line.Text == Language.GetTextValue(key + (hive ? "HoneyCrateCatchSite" : "CrateCatchSite"), biome)),
+                        $"native fishing ledger and crate tooltip follow hive world changes: {hive}");
+                }
                 attempt.inHoney = true;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
                 Main.notTheBeesWorld = false;

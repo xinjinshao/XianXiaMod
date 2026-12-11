@@ -131,6 +131,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(entry.Crate.Type),BiomeName(entry.Biome))
      + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected) + " " + ExpectedContents(entry.Material)),
     "The local guide names the locked crate, first unmet requirement and reward for every biome");
+   int rolls = Main.rand.Calls;
+   Main.notTheBeesWorld = true;
+   var hiveLines = new List<TooltipLine>();
+   entry.Crate.ModifyTooltips(hiveLines);
+   string liquid = culture == "zh-Hans" ? "\u6c34\u4e2d\u6216\u8702\u871c" : "water or honey";
+   Check(hiveLines[3].Text.Contains(liquid) && hiveLines[3].Text.Contains(BiomeName(entry.Biome))
+       && hook.GetLocalCrateGuidance().Contains(liquid) == (expected == "Ready")
+       && CultivationFishingRules.GetGuidance(before.Item1,before.Item2,before.Item3,before.Item4).Contains(liquid)
+       && Main.rand.Calls == rolls, "Hive fishing hints follow the world, crate lock and biome without RNG");
+   Main.notTheBeesWorld = false;
+   Check(!hook.GetLocalCrateGuidance().Contains(liquid) && !guidance[0].Contains(liquid),
+       "Leaving the hive world restores water-only guidance");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
    Check(lines.Count==4&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");

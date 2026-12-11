@@ -3,7 +3,11 @@
     "XianXia": {
       "FishingGuide": {
         "BiomeSeparator": ", ",
-        "Guide": "Fishing supplies | Biome crates available to catch and open in this world: {0}. Fish in water in the corresponding biome. Half of eligible vanilla crate rolls, including eligible Wooden Crate rolls, become cultivation crates; this is not a 50% chance per cast. Artificial biomes work too. Honey, lava, Golden Crates and enemy catches are preserved. Right-click a crate for {5} ×{1}–{2} and {3}–{4} corresponding common materials. Imported crates still require the current world's progression.",
+        "Guide": "Fishing supplies | Biome crates available to catch and open in this world: {0}. {6} Half of eligible vanilla crate rolls, including eligible Wooden Crate rolls, become cultivation crates. This is not a 50% chance per cast. Artificial biomes work too. Lava catches, Golden Crates and enemy catches are preserved. Right-click a crate for {5} ×{1}–{2} and {3}–{4} corresponding common materials. Imported crates still require the current world's progression.",
+        "WaterOnly": "Fish in water in the corresponding biome. Honey catches are preserved.",
+        "WaterOrHoney": "In this world, fish in water or honey in the corresponding biome.",
+        "HoneyLocalCrate": "Fish in water or honey in {1} for a chance to catch {0}.",
+        "HoneyCrateCatchSite": "Caught in water or honey in {0}. Right-click to open.",
         "LocalCrate": "Fish in water in {1} for a chance to catch {0}.",
         "NextUnlock": "Next crate biomes: {0}. {1}",
         "LockedLocalCrate": "{0} is locked in {1}.",
