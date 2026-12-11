@@ -13,8 +13,32 @@ namespace XianXia.Common.Systems;
 public class ThunderCloudShrineSystem : ModSystem
 {
     internal const int Width = 51, Height = 13, FloorDepth = 3, StoneOffset = 24, SupplyChestOffset = 38;
+    internal const int ExteriorDescent = 192;
     internal readonly List<Rectangle> Shrines = new();
     public override void ClearWorld() => Shrines.Clear();
+
+    internal static bool HasExteriorLandingClearance(Rectangle shrine, int column)
+    {
+        int floor = shrine.Bottom - FloorDepth;
+        int top = floor - (ExteriorDescent + 42 + 15) / 16;
+        if (column <= shrine.Left || column >= shrine.Right - 1 || !WorldGen.InWorld(column, top, 2))
+            return false;
+        int cloud = ModContent.TileType<ThunderCloudTile>();
+        for (int x = column - 1; x <= column + 1; x++)
+        {
+            Tile support = Main.tile[x, floor];
+            if (!support.HasTile || support.TileType != cloud || support.IsActuated
+                || support.IsHalfBlock || support.Slope != SlopeType.Solid)
+                return false;
+            for (int y = top; y < floor; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                if (tile.HasTile || tile.LiquidAmount > 0)
+                    return false;
+            }
+        }
+        return true;
+    }
     public override void SaveWorldData(TagCompound tag) => tag["thunderCloudShrines"] = Shrines.ConvertAll(area => new TagCompound { ["x"] = area.X, ["y"] = area.Y });
     public override void LoadWorldData(TagCompound tag)
     {

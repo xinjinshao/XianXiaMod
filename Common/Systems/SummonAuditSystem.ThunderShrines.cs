@@ -18,7 +18,7 @@ public partial class SummonAuditSystem
         var previousChests = (Chest[])Main.chest.Clone();
         int floor = area.Bottom - 3, cloud = ModContent.TileType<ThunderCloudTile>();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
-        for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
+        for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 5; y < area.Bottom + 4; y++) {
             saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
         var system = ModContent.GetInstance<ThunderCloudShrineSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
@@ -66,6 +66,18 @@ public partial class SummonAuditSystem
                 if (tile.HasTile && tile.TileType == cloud) cloudsBuilt++;
             }
             check(shape && cloudsBuilt == 153,"native shrine has fifty-one flat columns three foundation rows and ten clear rows");
+            int landing = area.Left + 30;
+            check(ThunderCloudShrineSystem.HasExteriorLandingClearance(area, landing), "native shrine accepts exterior descent onto the flat cloud floor");
+            Tile overhang = Main.tile[landing + 1, area.Top - 4];
+            overhang.HasTile = true;
+            overhang.TileType = (ushort)cloud;
+            check(!ThunderCloudShrineSystem.HasExteriorLandingClearance(area, landing) && overhang.HasTile,
+                "native shrine exterior landing detects cloud obstruction at the player hitbox edge");
+            overhang.HasTile = false;
+            overhang.LiquidAmount = 1;
+            check(!ThunderCloudShrineSystem.HasExteriorLandingClearance(area, landing),
+                "native shrine exterior landing rejects liquid above the footprint");
+            overhang.LiquidAmount = 0;
             check(!map.CanPlace(area,2),"native shrine registers its protected footprint");
             var visitor = new Player { active = true }; visitor.Center = new Vector2((area.X + 25) * 16,(floor - 3) * 16);
             check(ModContent.GetInstance<global::XianXia.Content.Biomes.ThunderMarshCloudsBiome>().IsBiomeActive(visitor),"native shrine alone activates actual server thunder biome scan");

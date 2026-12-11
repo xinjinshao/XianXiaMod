@@ -21,16 +21,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             foreach (var shrine in ModContent.GetInstance<ThunderCloudShrineSystem>().Shrines)
             {
-                int x = shrine.Left + 30;
                 int floor = shrine.Bottom - ThunderCloudShrineSystem.FloorDepth;
                 if (!ThunderCloudShrineSystem.StoneIntact(shrine)) continue;
-                File.WriteAllText(marker + ".tmp", $"{x},{floor}");
-                File.Move(marker + ".tmp", marker, true);
-                Report($"Loopback Thunder shrine server descent={ThunderDescent}");
-                role = null;
-                return;
+                for (int x = shrine.Left + 1; x < shrine.Right - 1; x++)
+                {
+                    if (!ThunderCloudShrineSystem.HasExteriorLandingClearance(shrine, x)) continue;
+                    File.WriteAllText(marker + ".tmp", $"{x},{floor}");
+                    File.Move(marker + ".tmp", marker, true);
+                    Report($"Loopback Thunder shrine server descent={ThunderCloudShrineSystem.ExteriorDescent}");
+                    role = null;
+                    return;
+                }
             }
-            FailWipe("no natural thunder shrine with its stone intact");
+            FailWipe("no clear exterior descent onto a natural thunder shrine");
             return;
         }
 
@@ -43,18 +46,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (player.dead) { FailWipe("player died during thunder shrine landing"); return; }
         player.immune = true;
         player.immuneTime = 2;
-        if (TryThunderLanding(player, tileX, tileY, "Loopback Thunder shrine"))
+        if (TryThunderLanding(player, tileX, tileY, "Loopback Thunder shrine", ThunderCloudShrineSystem.ExteriorDescent))
             role = null;
     }
 
-    private bool TryThunderLanding(Player player, int tileX, int tileY, string log)
+    private bool TryThunderLanding(Player player, int tileX, int tileY, string log, int descent = ThunderDescent)
     {
         float xCenter = tileX * 16 + 8;
         int floorY = tileY * 16;
         int cloud = ModContent.TileType<ThunderCloudTile>();
         if (!thunderDescending)
         {
-            player.position = new Vector2(xCenter - player.width / 2f, floorY - ThunderDescent - player.height);
+            player.position = new Vector2(xCenter - player.width / 2f, floorY - descent - player.height);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
             Tile support = Main.tile[tileX, tileY];
@@ -72,7 +75,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (Math.Abs(player.Bottom.Y - floorY) <= 3 && player.velocity.Y == 0
             && Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
         {
-            int distance = (int)(player.Bottom.Y - (floorY - ThunderDescent));
+            int distance = (int)(player.Bottom.Y - (floorY - descent));
             Report($"{log} {role} landed distance={distance} ticks={wormTicks}");
             return true;
         }

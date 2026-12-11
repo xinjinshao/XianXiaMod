@@ -286,15 +286,15 @@ def verify_star_rope(logs, chest=False):
 
 def verify_thunder_landing(logs):
     descents = re.findall(r"Loopback Thunder shrine server descent=(\d+)", logs["server"])
-    if descents != ["112"]:
+    if descents != ["192"]:
         raise RuntimeError(f"Invalid Thunder shrine descent: {descents}")
     for name in ("Reader0", "Reader1"):
-        thunder_landing_evidence(logs[name], name, "Loopback Thunder shrine")
+        thunder_landing_evidence(logs[name], name, "Loopback Thunder shrine", 192)
 
 
-def thunder_landing_evidence(log, name, prefix):
+def thunder_landing_evidence(log, name, prefix, distance=112):
     rows = re.findall(rf"{prefix} {name} landed distance=(\d+) ticks=(\d+)", log)
-    if len(rows) != 1 or not 109 <= int(rows[0][0]) <= 115 or not 10 <= int(rows[0][1]) <= 180:
+    if len(rows) != 1 or not distance - 3 <= int(rows[0][0]) <= distance + 3 or not 10 <= int(rows[0][1]) <= 180:
         raise RuntimeError(f"Invalid Thunder shrine landing on {name}: {rows}")
     return f"{name} landed distance={rows[0][0]} ticks={rows[0][1]}"
 

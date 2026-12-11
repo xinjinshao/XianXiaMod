@@ -31,11 +31,11 @@ class RewardTests(unittest.TestCase):
                 verify_skill_denials({**logs, role: log + "\n" + log})
 
     def test_thunder_landing(self):
-        logs = {"server": "Loopback Thunder shrine server descent=112",
-                "Reader0": "Loopback Thunder shrine Reader0 landed distance=112 ticks=42",
-                "Reader1": "Loopback Thunder shrine Reader1 landed distance=111 ticks=41"}
+        logs = {"server": "Loopback Thunder shrine server descent=192",
+                "Reader0": "Loopback Thunder shrine Reader0 landed distance=192 ticks=42",
+                "Reader1": "Loopback Thunder shrine Reader1 landed distance=191 ticks=41"}
         verify_thunder_landing(logs)
-        for invalid in ("", logs["Reader1"].replace("distance=111", "distance=108"),
+        for invalid in ("", logs["Reader1"].replace("distance=191", "distance=112"),
                         logs["Reader1"].replace("ticks=41", "ticks=181")):
             with self.assertRaises(RuntimeError):
                 verify_thunder_landing({**logs, "Reader1": invalid})
