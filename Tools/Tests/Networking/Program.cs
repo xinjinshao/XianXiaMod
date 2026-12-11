@@ -1421,6 +1421,44 @@ Game.projectile[0].active=false;wardPlayer.PostUpdateEquips();Check(caster.statD
 // Exercise native hook boundaries with the actual server sentinel and real mod type.
 var relay=new XianXia.Common.Systems.ServerPlayerProjectileSync();Game.netMode=NetmodeID.Server;Game.myPlayer=255;
 var relayProjectile=new Terraria.Projectile {active=true,owner=0,identity=321,whoAmI=3,ModProjectile=new XianXia.Content.Projectiles.MedicineCauldronField {Mod=mod},netUpdate=true};
+{
+    var saved = Game.projectile[3];
+    var original = relayProjectile.ModProjectile;
+    Game.projectile[3] = relayProjectile;
+    var guard = new CultivationNetworkingSystem();
+    bool BlockRemoval(int sender, byte[] data, byte kind = Terraria.ID.MessageID.KillProjectile)
+    {
+        using var stream = new MemoryStream(data);
+        stream.Position = 1;
+        BinaryReader input = new(stream);
+        bool blocked = guard.HijackGetData(ref kind, ref input, sender);
+        Check(stream.Position == 1, "Native reader offset preserved across removal inspection");
+        return blocked;
+    }
+    byte[] removal = { 29, 65, 1, 0 };
+    foreach (var field in new ModProjectile[] { original, new XianXia.Content.Projectiles.GreenwoodArrayField(),
+        new XianXia.Content.Projectiles.ThunderTalismanArray() })
+    {
+        relayProjectile.ModProjectile = field;
+        Check(BlockRemoval(0, removal) && BlockRemoval(0, new byte[] { 29, 65, 1, 1 }) && relayProjectile.active,
+            "Field expiry belongs to the server even when the payload claims another owner");
+        Check(!BlockRemoval(1, removal) && !BlockRemoval(-1, removal) && !BlockRemoval(Game.maxPlayers, removal)
+            && !BlockRemoval(0, new byte[] { 29, 3, 0, 0 }) && !BlockRemoval(0, removal[..3])
+            && !BlockRemoval(0, removal, Terraria.ID.MessageID.SyncProjectile), "Unrelated packets retain native handling");
+        Game.netMode = NetmodeID.MultiplayerClient;
+        Check(!BlockRemoval(0, removal), "Client accepts authoritative field removal");
+        Game.netMode = NetmodeID.Server;
+        relayProjectile.active = false;
+        Check(!BlockRemoval(0, removal), "Inactive slot cannot intercept removal after reuse");
+        relayProjectile.active = true;
+    }
+    relayProjectile.ModProjectile = new XianXia.Content.Projectiles.MinorThunderboltProjectile();
+    Check(!BlockRemoval(0, removal), "Child lightning retains native removal");
+    relayProjectile.ModProjectile = null;
+    Check(!BlockRemoval(0, removal), "Vanilla projectile retains native removal");
+    relayProjectile.ModProjectile = original;
+    Game.projectile[3] = saved;
+}
 int relayMessages=Terraria.NetMessage.Sent.Count;relay.OnSpawn(relayProjectile,null);Check(Terraria.NetMessage.Sent.Count==relayMessages+1&&Terraria.NetMessage.Sent.Last()==(Terraria.ID.MessageID.SyncProjectile,3,0f)&&!relayProjectile.netUpdate,"Server-created player-owned mod projectile broadcasts exact native slot once");
 relay.PostAI(relayProjectile);Check(Terraria.NetMessage.Sent.Count==relayMessages+1,"Unchanged projectile is not broadcast every tick");relayProjectile.netUpdate=true;relay.PostAI(relayProjectile);Check(Terraria.NetMessage.Sent.Count==relayMessages+2&&!relayProjectile.netUpdate,"Server sends dirty state even though projectile belongs to a player");
 relay.OnKill(relayProjectile,100);Check(Terraria.NetMessage.Sent.Last()==(Terraria.ID.MessageID.KillProjectile,321,0f),"Relay destruction uses identity plus owner rather than native array slot");

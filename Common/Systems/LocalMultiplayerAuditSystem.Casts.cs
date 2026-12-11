@@ -150,6 +150,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
             }
         }
+        if (stable == 60 && !server)
+        {
+            if (active != 3) { FailWipe($"missing array before removal probe {sample.Name}"); return false; }
+            NetMessage.SendData(MessageID.KillProjectile, -1, -1, null, castIds[Main.myPlayer], Main.myPlayer);
+            Report($"Loopback removal probe {role} step={castStep} id={castIds[Main.myPlayer]}");
+        }
         if (stable == 350 && !server)
         {
             var actor = Main.LocalPlayer;

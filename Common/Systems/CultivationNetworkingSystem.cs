@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -44,6 +45,24 @@ public class CultivationNetworkingSystem : ModSystem
 
     public override bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber)
     {
+        // Vanilla owner expiry can arrive before the server's last field update.
+        // Only the server decides when a deployed field expires or loses its owner.
+        if (Main.netMode == NetmodeID.Server && messageType == MessageID.KillProjectile &&
+            (uint)playerNumber < Main.maxPlayers)
+        {
+            var input = reader.BaseStream;
+            if (!input.CanSeek || input.Length - input.Position < 3) return false;
+            long start = input.Position;
+            int identity = reader.ReadInt16();
+            input.Position = start;
+            // The server uses the sending connection as owner, not the payload byte.
+            foreach (var shot in Main.projectile)
+            {
+                if (shot is not { active: true } || shot.owner != playerNumber || shot.identity != identity) continue;
+                return shot.ModProjectile is GreenwoodArrayField or MedicineCauldronField or ThunderTalismanArray;
+            }
+            return false;
+        }
         if (Main.netMode != NetmodeID.MultiplayerClient || playerNumber != Main.maxPlayers + 1
             || messageType != MessageID.PlayerActive) return false;
 

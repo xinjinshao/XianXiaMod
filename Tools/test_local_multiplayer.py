@@ -245,6 +245,10 @@ def verify_casts(logs, arrays=False, stress=False, array_range=False):
             fields = re.findall(rf"Loopback field {role} step=(\d+) lifetime=(\d+),(\d+) cooldown=(\d+)", logs[role])
             if len(fields) != 6 or [r[1] for r in rows] != names or any(r[4] != "True" for r in rows):
                 raise RuntimeError(f"Incomplete array cycles on {role}")
+            if role != "server":
+                probes = re.findall(rf"Loopback removal probe {role} step=(\d+) id=(\d+)", logs[role])
+                if probes != [(row[0], row[2].split(",")[int(role[-1])]) for row in rows]:
+                    raise RuntimeError(f"Missing or incorrect array removal probe on {role}")
             if array_range and role == "server":
                 exits = re.findall(r"Loopback range step=(\d+) owner=(\d+) distance=(\d+)", logs[role])
                 if len(exits) != 6 or any(int(s) != i or int(o) != i % 2 or int(d) <= 1600
