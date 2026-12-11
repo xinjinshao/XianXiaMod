@@ -180,6 +180,14 @@ class AuditWaitTests(unittest.TestCase):
             runner.validate_generated_world(report, 1, require_moonbone_connector=True)
         terrace["Connector"] = dict(X=147, Y=115, Width=8, Height=5, Supported=True, Dry=True, Clear=True)
         self.assertEqual(runner.validate_generated_world(report, 1, require_moonbone_connector=True)["MoonboneTerraces"], 1)
+        required = {"require_walkable": ("MoonboneTerraces",)}
+        with self.assertRaisesRegex(ValueError, "No supported route"):
+            runner.validate_generated_world(report, 1, **required)
+        terrace["Connector"]["CaveToLandingWalkable"] = True
+        self.assertEqual(runner.validate_generated_world(report, 1, **required)["MoonboneTerraces"], 1)
+        blocked = {**terrace, "Connector": {**terrace["Connector"], "CaveToLandingWalkable": False}}
+        with self.assertRaisesRegex(ValueError, "No supported route"):
+            runner.validate_reload(report, {**report, "MoonboneTerraces": [blocked]}, 1, **required)
         with self.assertRaisesRegex(ValueError, "changed after reload"):
             runner.validate_reload(report, {**report, "MoonboneTerraces": [{**terrace, "Connector": None}]}, 1)
 
