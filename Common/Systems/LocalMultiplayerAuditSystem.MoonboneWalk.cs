@@ -401,6 +401,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
+        if (site == ChestSite.GreenwoodGarden && reload)
+        {
+            if (!CheckGardenLedgerNotice(local, chestX, chestY)) return;
+            Report($"{log} {role} read ledger hint for empty chest");
+        }
         bool saveSectWinner = false;
         if (site == ChestSite.SectRuin) supplies = SectRuinChestSupplies(chest);
         if (!reload && supplies != null && ChestHasSupplies(chest, supplies))
@@ -489,6 +494,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private int moonboneChestIndex;
+    private string expectedSupplyNotice;
+    private int supplyNoticeCount;
     private bool greenwoodBrewing;
     private bool workshopSmelting, workshopSmithing;
     private bool moonboneChestWalking, moonboneChestReached;
@@ -496,6 +503,30 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool shallowMineReady, shallowMineStruck;
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
+
+    private bool CheckGardenLedgerNotice(Player player, int chestX, int chestY)
+    {
+        var ledger = new Item(ModContent.ItemType<Content.Items.Guides.SectLedger>()).ModItem;
+        var origin = player.Center.ToTileCoordinates();
+        string offset = NearbySupplyGuide.RelativeLocation(origin, new Point(chestX, chestY));
+        expectedSupplyNotice = ledger.GetLocalization("Guidance.SupplyGarden").Format(offset);
+        supplyNoticeCount = 0;
+        int previous = player.altFunctionUse;
+        try
+        {
+            if (!ledger.AltFunctionUse(player)) { FailWipe("Sect Ledger did not accept its alternate use"); return false; }
+            player.altFunctionUse = 2;
+            ledger.UseItem(player);
+            if (supplyNoticeCount == 1) return true;
+            FailWipe($"Sect Ledger emitted {supplyNoticeCount} matching garden supply hints");
+            return false;
+        }
+        finally
+        {
+            expectedSupplyNotice = null;
+            player.altFunctionUse = previous;
+        }
+    }
 
     private void SmeltWorkshopSupplies(Player player, int chestX, int chestY, string log, bool smith)
     {
