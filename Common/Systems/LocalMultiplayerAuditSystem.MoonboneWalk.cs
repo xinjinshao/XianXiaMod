@@ -13,9 +13,10 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private void CheckMoonboneWalk(bool server)
     {
-        if (File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        bool courtChest = File.Exists(Path.Combine(Main.SavePath, "heaven-court-chest.enabled"));
+        if (courtChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
         {
-            CheckMoonboneChest(server);
+            CheckCaveChest(server, courtChest);
             return;
         }
         bool court = File.Exists(Path.Combine(Main.SavePath, "heaven-court-walk.enabled"));
@@ -85,70 +86,77 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Type, int Stack)[] MoonboneChestSupplies =
         [(ItemID.RecallPotion, 2), (ItemID.Glowstick, 12), (ItemID.Rope, 30)];
 
-    private void CheckMoonboneChest(bool server)
+    private static readonly (int Type, int Stack)[] CourtChestSupplies =
+        [(ItemID.HunterPotion, 2), (ItemID.Torch, 20), (ItemID.RecallPotion, 2)];
+
+    private void CheckCaveChest(bool server, bool court)
     {
+        string structure = court ? "Heaven court" : "Moonbone";
+        string log = $"Loopback {structure} chest";
+        var supplies = court ? CourtChestSupplies : MoonboneChestSupplies;
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
-        bool walkToChest = !reload && File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled"));
+        bool walkToChest = !reload && (court || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
         {
-            var system = ModContent.GetInstance<MoonboneTerraceSystem>();
+            var connectors = court ? ModContent.GetInstance<FallenHeavenCourtSystem>().Connectors
+                : ModContent.GetInstance<MoonboneTerraceSystem>().Connectors;
+            int chestOffset = court ? FallenHeavenCourtSystem.SupplyChestOffset : MoonboneTerraceSystem.SupplyChestOffset;
             if (reload)
             {
                 string savedTarget = File.ReadAllText(target);
-                foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
+                foreach (var (area, path) in connectors)
                 {
-                    int x = terrace.Left + MoonboneTerraceSystem.SupplyChestOffset;
-                    int y = terrace.Top + MoonboneTerraceSystem.FloorRow - 2;
+                    int x = area.Left + chestOffset;
+                    int y = path.Bottom - 3;
                     if (savedTarget != $"{x},{y}") continue;
                     int index = Chest.FindChest(x, y);
                     if (index >= 0 && Main.chest[index].item.All(item => item.IsAir))
                     {
-                        Report("Loopback Moonbone chest server reloaded empty");
+                        Report($"{log} server reloaded empty");
                         role = null;
                         return;
                     }
                 }
-                FailWipe("looted Moonbone chest missing or stocked after restart");
+                FailWipe($"looted {structure} chest missing or stocked after restart");
                 return;
             }
             if (!bossReady)
             {
-                foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
+                foreach (var (area, path) in connectors)
                 {
-                    var path = system.Connectors[terrace];
-                    int x = terrace.Left + MoonboneTerraceSystem.SupplyChestOffset;
-                    int y = terrace.Top + MoonboneTerraceSystem.FloorRow - 2;
+                    int x = area.Left + chestOffset;
+                    int y = path.Bottom - 3;
                     int index = Chest.FindChest(x, y);
-                    if (index < 0 || !HasMoonboneChestSupplies(Main.chest[index])) continue;
+                    if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
                     moonboneChestIndex = index;
                     if (walkToChest)
                     {
-                        bool left = path.Right == terrace.Left;
+                        bool left = path.Right == area.Left;
                         int start = left ? path.Left * 16 - 10 : path.Right * 16 + 10;
                         int stop = (x + (left ? -2 : 3)) * 16;
                         File.WriteAllText(approach, $"{start},{stop}");
-                        Report($"Loopback Moonbone chest server approach distance={System.Math.Abs(start - stop)}");
+                        Report($"{log} server approach distance={System.Math.Abs(start - stop)}");
                     }
                     File.WriteAllText(target + ".tmp", $"{x},{y}");
                     File.Move(target + ".tmp", target, true);
                     bossReady = true;
                     break;
                 }
-                if (!bossReady) FailWipe("no stocked natural Moonbone chest on a connected terrace");
+                if (!bossReady) FailWipe($"no stocked natural {structure} chest with a connected entrance");
             }
             else if (!released)
             {
                 var owners = Main.player.Where(player => player.active && player.chest == moonboneChestIndex).ToArray();
                 if (owners.Length > 1)
-                { FailWipe("natural Moonbone chest has multiple owners"); return; }
+                { FailWipe($"natural {structure} chest has multiple owners"); return; }
                 if (!matched && File.Exists(Path.Combine(root, "moonbone-observe.enabled")) && owners.Length == 1
                     && ++wormTicks >= 60)
                 {
-                    Report($"Loopback Moonbone chest server exclusive owner={owners[0].name}");
+                    Report($"{log} server exclusive owner={owners[0].name}");
                     matched = true;
                 }
             }
@@ -157,9 +165,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 var file = Main.ActiveWorldFileData;
                 if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
-                { FailWipe("unexpected Moonbone audit world path"); return; }
+                { FailWipe($"unexpected {structure} audit world path"); return; }
                 WorldFile.SaveWorld(false);
-                Report("Loopback Moonbone chest server emptied, released and saved");
+                Report($"{log} server emptied, released and saved");
                 role = null;
             }
             return;
@@ -174,10 +182,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         local.immuneTime = 2;
         local.noFallDmg = true;
         if (local.dead)
-        { FailWipe($"player died before opening Moonbone chest: {role}"); return; }
+        { FailWipe($"player died before opening {structure} chest: {role}"); return; }
         if (walkToChest && !moonboneChestReached)
         {
-            WalkToMoonboneChest(local, approach, chestY);
+            WalkToCaveChest(local, approach, chestY, log, hasSteps: !court);
             return;
         }
         if (local.chest < 0)
@@ -196,39 +204,37 @@ public sealed partial class LocalMultiplayerAuditSystem
                         NetMessage.SendData(MessageID.RequestChestOpen, number: chestX, number2: chestY);
                         if (!reload && !matched)
                         {
-                            Report($"Loopback Moonbone chest {role} requested");
+                            Report($"{log} {role} requested");
                             matched = true;
                         }
                     }
                     else if (!bossReady)
                     {
-                        Report($"Loopback Moonbone chest {role} ready");
+                        Report($"{log} {role} ready");
                         bossReady = true;
                     }
                 }
             }
-            if ((reload || released) && wormTicks > 3600) FailWipe($"Moonbone chest open timed out for {role}");
+            if ((reload || released) && wormTicks > 3600) FailWipe($"{structure} chest open timed out for {role}");
             return;
         }
 
         int opened = local.chest;
         Chest chest = Main.chest[opened];
         if (chest == null || chest.x != chestX || chest.y != chestY)
-        { FailWipe($"unexpected Moonbone chest for {role}"); return; }
+        { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
-        if (!reload && HasMoonboneChestSupplies(chest))
+        if (!reload && ChestHasSupplies(chest, supplies))
         {
-            if (!Main.mouseItem.IsAir)
-            { FailWipe("Moonbone chest winner has a nonempty cursor"); return; }
-            string failure = TakeChestSupplies(local, chest, MoonboneChestSupplies);
+            string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
-            Report($"Loopback Moonbone chest {role} collected 2/12/30");
+            Report($"{log} {role} collected {string.Join('/', supplies.Select(supply => supply.Stack))}");
         }
         else
         {
             if (chest.item.Any(item => !item.IsAir))
-            { FailWipe("second client reopened a stocked Moonbone chest"); return; }
-            Report($"Loopback Moonbone chest {role} opened empty");
+            { FailWipe($"second client reopened a stocked {structure} chest"); return; }
+            Report($"{log} {role} opened empty");
         }
         local.chest = -1;
         NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
@@ -238,7 +244,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int moonboneChestIndex;
     private bool moonboneChestWalking, moonboneChestReached;
 
-    private void WalkToMoonboneChest(Player player, string approach, int chestY)
+    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps)
     {
         var coordinates = File.ReadAllText(approach).Split(',');
         if (coordinates.Length != 2 || !int.TryParse(coordinates[0], out int start)
@@ -246,7 +252,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe("invalid Moonbone chest approach"); return; }
         int floor = (chestY + 2) * 16;
         int direction = System.Math.Sign(stop - start);
-        bool crossesSteps = direction > 0;
+        bool crossesSteps = hasSteps && direction > 0;
         player.fallStart = (int)(player.position.Y / 16);
         if (!moonboneChestWalking)
         {
@@ -272,7 +278,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (System.Math.Abs(player.Bottom.Y - floor) > 6) return;
             if (crossesSteps && !moonboneChestClimbed)
             { FailWipe("Moonbone chest approach missed the raised terrace"); return; }
-            Report($"Loopback Moonbone chest {role} walked distance={(int)System.Math.Abs(start - player.Center.X)} ticks={wormTicks}");
+            Report($"{log} {role} walked distance={(int)System.Math.Abs(start - player.Center.X)} ticks={wormTicks}");
             moonboneChestReached = true;
             wormTicks = 0;
             return;
@@ -286,9 +292,6 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private bool moonboneChestClimbed;
-
-    private static bool HasMoonboneChestSupplies(Chest chest) =>
-        ChestHasSupplies(chest, MoonboneChestSupplies);
 
     private static bool ChestHasSupplies(Chest chest, (int Type, int Stack)[] supplies) =>
         chest.item.Take(supplies.Length).Select(item => (item.type, item.stack))

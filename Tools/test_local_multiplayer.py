@@ -297,8 +297,10 @@ def verify_cave_walk(logs, structure="moonbone"):
             raise RuntimeError(f"Incomplete {structure} walk on {name}: {rows}")
 
 
-def verify_moonbone_chest(logs, walk=False):
-    owners = re.findall(r"Loopback Moonbone chest server exclusive owner=(Reader[01])", logs["server"])
+def verify_moonbone_chest(logs, walk=False, court=False):
+    prefix = "Loopback Heaven court chest" if court else "Loopback Moonbone chest"
+    bundle = "2/20/2" if court else "2/12/30"
+    owners = re.findall(rf"{prefix} server exclusive owner=(Reader[01])", logs["server"])
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
     winner = owners[0]
@@ -308,21 +310,21 @@ def verify_moonbone_chest(logs, walk=False):
         "Reader1-reload": ["Reader1 opened empty"],
     }
     for name in ("Reader0", "Reader1"):
-        outcome = "collected 2/12/30" if name == winner else "opened empty"
+        outcome = f"collected {bundle}" if name == winner else "opened empty"
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     if walk:
-        distances = re.findall(r"Loopback Moonbone chest server approach distance=(\d+)", logs["server"])
+        distances = re.findall(rf"{prefix} server approach distance=(\d+)", logs["server"])
         if len(distances) != 1 or not 100 <= int(distances[0]) <= 1024:
             raise RuntimeError(f"Invalid Moonbone chest route: {distances}")
         distance = int(distances[0])
         evidence["server"].insert(0, f"server approach distance={distance}")
         for name in ("Reader0", "Reader1"):
-            rows = re.findall(rf"Loopback Moonbone chest {name} walked distance=(\d+) ticks=(\d+)", logs[name])
+            rows = re.findall(rf"{prefix} {name} walked distance=(\d+) ticks=(\d+)", logs[name])
             if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 600:
                 raise RuntimeError(f"Invalid Moonbone chest walk on {name}: {rows}")
             evidence[name].insert(0, f"{name} walked distance={rows[0][0]} ticks={rows[0][1]}")
     for name, expected in evidence.items():
-        rows = re.findall(r"Loopback Moonbone chest ([^\r\n]+)", logs[name])
+        rows = re.findall(rf"{prefix} ([^\r\n]+)", logs[name])
         if rows != expected:
             raise RuntimeError(f"Invalid Moonbone chest evidence on {name}: {rows}")
 
@@ -669,10 +671,12 @@ def run(engine, dotnet, package, readers, world):
     processes = []
     moonbone_chest_walk = "--moonbone-chest-walk" in sys.argv
     moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
+    court_chest = "--heaven-court-chest" in sys.argv
+    cave_chest = moonbone_chest or court_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
     court_walk = "--heaven-court-walk" in sys.argv
-    cave_walk = star_rope or moonbone_chest or court_walk or "--moonbone-walk" in sys.argv
+    cave_walk = star_rope or cave_chest or court_walk or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -714,6 +718,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "moonbone-walk.enabled").touch()
             if court_walk:
                 (save / "heaven-court-walk.enabled").touch()
+            if court_chest:
+                (save / "heaven-court-chest.enabled").touch()
             if star_rope:
                 (save / "star-rope.enabled").touch()
             if star_chest:
@@ -850,20 +856,22 @@ def run(engine, dotnet, package, readers, world):
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not cave_walk:
                 wait_for("server", "Loopback seeded " + name)
-        if moonbone_chest:
+        if cave_chest:
+            structure = "Heaven court" if court_chest else "Moonbone"
+            chest_log = f"Loopback {structure} chest"
             for name in clients:
-                wait_for(name, f"Loopback Moonbone chest {name} ready")
+                wait_for(name, f"{chest_log} {name} ready")
             (root / "moonbone-contend.enabled").touch()
             for name in clients:
-                wait_for(name, f"Loopback Moonbone chest {name} requested")
+                wait_for(name, f"{chest_log} {name} requested")
             (root / "moonbone-observe.enabled").touch()
-            wait_for("server", "Loopback Moonbone chest server exclusive owner=")
+            wait_for("server", f"{chest_log} server exclusive owner=")
             (root / "moonbone-release.enabled").touch()
-            wait_for("server", "Loopback Moonbone chest server emptied, released and saved")
+            wait_for("server", f"{chest_log} server emptied, released and saved")
             for name in clients:
-                wait_for(name, f"Loopback Moonbone chest {name} collected" if
+                wait_for(name, f"{chest_log} {name} collected" if
                          f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace")
-                         else f"Loopback Moonbone chest {name} opened empty")
+                         else f"{chest_log} {name} opened empty")
             for proc in reversed(processes):
                 proc.terminate()
                 proc.wait(timeout=10)
@@ -874,12 +882,12 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server-reload", "Server started")
             player = root / "Reader1" / "Players" / "Reader1.plr"
             launch("Reader1", ["-join", "127.0.0.1", "-player", player], "Reader1-reload")
-            wait_for("server-reload", "Loopback Moonbone chest server reloaded empty")
-            wait_for("Reader1-reload", "Loopback Moonbone chest Reader1 opened empty")
+            wait_for("server-reload", f"{chest_log} server reloaded empty")
+            wait_for("Reader1-reload", f"{chest_log} Reader1 opened empty")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                    for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")},
-                                  walk=moonbone_chest_walk)
-            print("Verified natural Moonbone chest transfer and empty reopen before and after restart", flush=True)
+                                  walk=moonbone_chest_walk or court_chest, court=court_chest)
+            print(f"Verified natural {structure} chest transfer and empty reopen before and after restart", flush=True)
             return
         if star_rope:
             if star_chest:
@@ -1347,4 +1355,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
