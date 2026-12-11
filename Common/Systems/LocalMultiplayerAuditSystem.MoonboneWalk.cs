@@ -84,10 +84,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string target = Path.Combine(root, "moonbone-chest.txt");
+        bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
+        bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
         {
             var system = ModContent.GetInstance<MoonboneTerraceSystem>();
-            if (File.Exists(Path.Combine(Main.SavePath, "moonbone-reload.enabled")))
+            if (reload)
             {
                 string savedTarget = File.ReadAllText(target);
                 foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
@@ -122,6 +124,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 if (!bossReady) FailWipe("no stocked natural Moonbone chest on a connected terrace");
             }
+            else if (!released)
+            {
+                var owners = Main.player.Where(player => player.active && player.chest == moonboneChestIndex).ToArray();
+                if (owners.Length > 1)
+                { FailWipe("natural Moonbone chest has multiple owners"); return; }
+                if (!matched && File.Exists(Path.Combine(root, "moonbone-observe.enabled")) && owners.Length == 1
+                    && ++wormTicks >= 60)
+                {
+                    Report($"Loopback Moonbone chest server exclusive owner={owners[0].name}");
+                    matched = true;
+                }
+            }
             else if (Main.chest[moonboneChestIndex].item.All(item => item.IsAir)
                 && !Main.player.Any(player => player.active && player.chest == moonboneChestIndex))
             {
@@ -153,9 +167,24 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
                 if (Main.tile[chestX, chestY].HasTile)
-                    NetMessage.SendData(MessageID.RequestChestOpen, number: chestX, number2: chestY);
+                {
+                    if (reload || File.Exists(Path.Combine(root, "moonbone-contend.enabled")))
+                    {
+                        NetMessage.SendData(MessageID.RequestChestOpen, number: chestX, number2: chestY);
+                        if (!reload && !matched)
+                        {
+                            Report($"Loopback Moonbone chest {role} requested");
+                            matched = true;
+                        }
+                    }
+                    else if (!bossReady)
+                    {
+                        Report($"Loopback Moonbone chest {role} ready");
+                        bossReady = true;
+                    }
+                }
             }
-            if (wormTicks > 600) FailWipe($"Moonbone chest open timed out for {role}");
+            if ((reload || released) && wormTicks > 3600) FailWipe($"Moonbone chest open timed out for {role}");
             return;
         }
 
@@ -163,10 +192,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         Chest chest = Main.chest[opened];
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected Moonbone chest for {role}"); return; }
-        if (role == "Reader0")
+        if (!reload && !released) return;
+        if (!reload && HasMoonboneChestSupplies(chest))
         {
-            if (!HasMoonboneChestSupplies(chest) || !Main.mouseItem.IsAir)
-            { FailWipe("first client did not receive the natural Moonbone chest inventory"); return; }
+            if (!Main.mouseItem.IsAir)
+            { FailWipe("Moonbone chest winner has a nonempty cursor"); return; }
             for (int slot = 0; slot < MoonboneChestSupplies.Length; slot++)
             {
                 int destination = System.Array.FindIndex(local.inventory, 0, 50, item => item.IsAir);
@@ -180,13 +210,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                     || (supply.type, supply.stack) != MoonboneChestSupplies[slot])
                 { FailWipe($"Moonbone chest supply transfer failed at slot {slot}"); return; }
             }
-            Report("Loopback Moonbone chest Reader0 collected 2/12/30");
+            Report($"Loopback Moonbone chest {role} collected 2/12/30");
         }
         else
         {
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe("second client reopened a stocked Moonbone chest"); return; }
-            Report("Loopback Moonbone chest Reader1 opened empty");
+            Report($"Loopback Moonbone chest {role} opened empty");
         }
         local.chest = -1;
         NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);

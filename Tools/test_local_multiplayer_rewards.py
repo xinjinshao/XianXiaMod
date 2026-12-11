@@ -45,9 +45,12 @@ class RewardTests(unittest.TestCase):
             verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
 
     def test_moonbone_chest(self):
-        logs = {"server": "Loopback Moonbone chest server emptied, released and saved",
-                "Reader0": "Loopback Moonbone chest Reader0 collected 2/12/30",
-                "Reader1": "Loopback Moonbone chest Reader1 opened empty",
+        logs = {"server": "Loopback Moonbone chest server exclusive owner=Reader0\n"
+                          "Loopback Moonbone chest server emptied, released and saved",
+                "Reader0": "Loopback Moonbone chest Reader0 ready\nLoopback Moonbone chest Reader0 requested\n"
+                           "Loopback Moonbone chest Reader0 collected 2/12/30",
+                "Reader1": "Loopback Moonbone chest Reader1 ready\nLoopback Moonbone chest Reader1 requested\n"
+                           "Loopback Moonbone chest Reader1 opened empty",
                 "server-reload": "Loopback Moonbone chest server reloaded empty",
                 "Reader1-reload": "Loopback Moonbone chest Reader1 opened empty"}
         verify_moonbone_chest(logs)
@@ -57,6 +60,11 @@ class RewardTests(unittest.TestCase):
                     verify_moonbone_chest({**logs, role: invalid})
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**logs, "Reader0": logs["Reader0"].replace("2/12/30", "2/12/29")})
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**logs, "Reader1": logs["Reader1"].replace("opened empty", "collected 2/12/30")})
+        verify_moonbone_chest({**logs, "server": logs["server"].replace("Reader0", "Reader1"),
+                               "Reader0": logs["Reader0"].replace("collected 2/12/30", "opened empty"),
+                               "Reader1": logs["Reader1"].replace("opened empty", "collected 2/12/30")})
 
     def test_tide(self):
         logs = {}

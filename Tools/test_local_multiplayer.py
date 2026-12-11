@@ -257,16 +257,21 @@ def verify_moonbone_walk(logs):
 
 
 def verify_moonbone_chest(logs):
+    owners = re.findall(r"Loopback Moonbone chest server exclusive owner=(Reader[01])", logs["server"])
+    if len(owners) != 1:
+        raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
+    winner = owners[0]
     evidence = {
-        "server": "server emptied, released and saved",
-        "Reader0": "Reader0 collected 2/12/30",
-        "Reader1": "Reader1 opened empty",
-        "server-reload": "server reloaded empty",
-        "Reader1-reload": "Reader1 opened empty",
+        "server": [f"server exclusive owner={winner}", "server emptied, released and saved"],
+        "server-reload": ["server reloaded empty"],
+        "Reader1-reload": ["Reader1 opened empty"],
     }
+    for name in ("Reader0", "Reader1"):
+        outcome = "collected 2/12/30" if name == winner else "opened empty"
+        evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     for name, expected in evidence.items():
         rows = re.findall(r"Loopback Moonbone chest ([^\r\n]+)", logs[name])
-        if rows != [expected]:
+        if rows != expected:
             raise RuntimeError(f"Invalid Moonbone chest evidence on {name}: {rows}")
 
 
@@ -774,9 +779,6 @@ def run(engine, dotnet, package, readers, world):
             wait_for("server", f"Loopback difficulty server master={master}")
         clients = {}
         for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
-            if moonbone_chest and name == "Reader1":
-                wait_for("Reader0", "Loopback Moonbone chest Reader0 collected")
-                wait_for("server", "Loopback Moonbone chest server emptied, released and saved")
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             clients[name] = joined
@@ -785,7 +787,19 @@ def run(engine, dotnet, package, readers, world):
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not moonbone_walk:
                 wait_for("server", "Loopback seeded " + name)
         if moonbone_chest:
-            wait_for("Reader1", "Loopback Moonbone chest Reader1 opened empty")
+            for name in clients:
+                wait_for(name, f"Loopback Moonbone chest {name} ready")
+            (root / "moonbone-contend.enabled").touch()
+            for name in clients:
+                wait_for(name, f"Loopback Moonbone chest {name} requested")
+            (root / "moonbone-observe.enabled").touch()
+            wait_for("server", "Loopback Moonbone chest server exclusive owner=")
+            (root / "moonbone-release.enabled").touch()
+            wait_for("server", "Loopback Moonbone chest server emptied, released and saved")
+            for name in clients:
+                wait_for(name, f"Loopback Moonbone chest {name} collected" if
+                         f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace")
+                         else f"Loopback Moonbone chest {name} opened empty")
             for proc in reversed(processes):
                 proc.terminate()
                 proc.wait(timeout=10)
