@@ -45,7 +45,8 @@ public sealed partial class ClientSaveAuditSystem
         {
             if (!wormHead.active || segments.Length != bodies + 1 || segments[^1].type != tail
                 || segments.Take(bodies).Any(n => n.type != body)
-                || segments.Where((n, i) => n.ai[2] != i + 1 || !SegmentedWormAI.HasValidLinks(n, out NPC owner)
+                || segments.Where((n, i) => n.ai[2] != i + 1 || n.target != wormHead.target
+                    || !SegmentedWormAI.HasValidLinks(n, out NPC owner)
                     || owner != wormHead).Any())
                 return BagFailure(label + $" chain size={segments.Length}");
             if (frame == 1 && !CheckPiercingHit(player, segments, label)) return false;

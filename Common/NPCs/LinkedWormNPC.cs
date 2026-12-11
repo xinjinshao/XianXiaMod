@@ -34,7 +34,8 @@ public abstract class LinkedWormNPC : ModNPC
     {
         head = NPC;
         if (IsWormHead) return ContactEnabled && BossTargeting.HasLivingTarget(NPC);
-        return SegmentedWormAI.HasValidLinks(NPC, out head) && BossTargeting.HasLivingTarget(head)
+        return SegmentedWormAI.HasValidLinks(NPC, out head) && NPC.target == head.target
+            && BossTargeting.HasLivingTarget(head)
             && head.ModNPC is LinkedWormNPC linked && linked.ContactEnabled;
     }
     private static bool Finite(Microsoft.Xna.Framework.Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);

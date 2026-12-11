@@ -120,4 +120,47 @@ foreach (int mode in new[] { 0, 1, 2 })
     Check(middle.CanBeHitByProjectile(shot) == false, "head hit protects body");
     Check(new TestHead().CanBeHitByProjectile(shot) == null, "different worm remains eligible");
 }
+foreach (int mode in new[] { 0, 1, 2 })
+{
+    head = Setup();
+    head.target = 1;
+    Check(SegmentedWormAI.TrySpawnChain(head, 11, 12, 2), "spawn with nonzero player slot");
+    var chain = Main.npc.Skip(1).Take(3).ToArray();
+    foreach (var segment in chain)
+    {
+        Save(segment.ModNPC);
+        segment.netUpdate = false;
+        Check(segment.target == 1, "spawn follows head instead of slot zero");
+    }
+    Main.netMode = mode;
+    Main.player[1].dead = true;
+    head.target = 0;
+    int cooldown = 0;
+    foreach (var segment in chain)
+    {
+        Check(!segment.ModNPC.CanHitPlayer(Main.player[0], ref cooldown)
+            && !segment.ModNPC.CanHitNPC(new NPC { active = true, life = 100 }), "stale target blocks contact before AI");
+        SegmentedWormAI.FollowPreviousSegment(segment, 16, 0, 0, 0, 10);
+        if (mode == NetmodeID.MultiplayerClient)
+        {
+            Check(segment.target == 1 && !segment.netUpdate && segment.damage == 0, "client waits for segment target");
+            segment.target = 0;
+        }
+        else Check(segment.target == 0 && segment.netUpdate, "authority propagates replacement target");
+        segment.netUpdate = false;
+        SegmentedWormAI.FollowPreviousSegment(segment, 16, 0, 0, 0, 10);
+        Check(segment.damage == head.damage && !segment.netUpdate
+            && segment.ModNPC.CanHitPlayer(Main.player[0], ref cooldown), "matching target restores damage without repeat broadcast");
+    }
+    Main.player[0].dead = true;
+    foreach (var segment in chain)
+    {
+        SegmentedWormAI.FollowPreviousSegment(segment, 16, 0, 0, 0, 10);
+        Check(segment.active && segment.damage == 0 && segment.target == (mode == 1 ? 0 : Main.maxPlayers)
+            && segment.netUpdate == (mode != 1), "all players dead clears authority target and contact");
+        segment.netUpdate = false;
+        SegmentedWormAI.FollowPreviousSegment(segment, 16, 0, 0, 0, 10);
+        Check(!segment.netUpdate, "withdrawal does not spam updates");
+    }
+}
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");

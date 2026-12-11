@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using System.Collections.Generic;
 using XianXia.Common.NPCs;
+using XianXia.Common.Systems;
 
 namespace XianXia.Content.NPCs.Bosses;
 
@@ -23,7 +24,15 @@ internal static class SegmentedWormAI
         npc.realLife = head.whoAmI;
         npc.life = head.life;
         npc.lifeMax = head.lifeMax;
-        npc.damage = global::XianXia.Common.Systems.BossTargeting.HasLivingTarget(head) ? head.damage : 0;
+        bool engaged = BossTargeting.HasLivingTarget(head);
+        int target = engaged ? head.target : Main.maxPlayers;
+        if (Main.netMode != NetmodeID.MultiplayerClient && npc.target != target)
+        {
+            npc.target = target;
+            npc.netUpdate = true;
+        }
+        // A client can receive the head and segment updates in either order.
+        npc.damage = engaged && npc.target == head.target ? head.damage : 0;
         npc.defense = head.defense;
         npc.timeLeft = 300;
 
@@ -58,6 +67,7 @@ internal static class SegmentedWormAI
         if (Main.npc[id].ModNPC is not LinkedWormNPC createdLink) { Deactivate(Main.npc[id]); return -1; }
         createdLink.Bind(headLink, previousLink);
         Main.npc[id].realLife = head.whoAmI;
+        Main.npc[id].target = BossTargeting.HasLivingTarget(head) ? head.target : Main.maxPlayers;
         Main.npc[id].netUpdate = true;
         return id;
     }
