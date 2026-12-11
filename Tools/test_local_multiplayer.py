@@ -181,7 +181,7 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
-def verify_casts(logs, arrays=False, stress=False):
+def verify_casts(logs, arrays=False, stress=False, array_range=False):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+,\d+) cost=(\d+) array=(True|False)", logs[role])
@@ -190,10 +190,17 @@ def verify_casts(logs, arrays=False, stress=False):
             fields = re.findall(rf"Loopback field {role} step=(\d+) lifetime=(\d+),(\d+) cooldown=(\d+)", logs[role])
             if len(fields) != 6 or [r[1] for r in rows] != names or any(r[4] != "True" for r in rows):
                 raise RuntimeError(f"Incomplete array cycles on {role}")
+            if array_range and role == "server":
+                exits = re.findall(r"Loopback range step=(\d+) owner=(\d+) distance=(\d+)", logs[role])
+                if len(exits) != 6 or any(int(s) != i or int(o) != i % 2 or int(d) <= 1600
+                                          for i, (s, o, d) in enumerate(exits)):
+                    raise RuntimeError(f"Invalid array departures: {exits}")
             for i, (step, left, right, cooldown) in enumerate(fields):
                 lifetime = 240 if i % 3 == 2 else 300
                 tolerance = 1 if role == "server" else 10
-                if int(step) != i or any(abs(int(n) - lifetime) > tolerance for n in (left, right)) or not 460 <= int(cooldown) <= 520:
+                invalid = any(not 95 <= int(n) <= 145 if array_range and owner == i % 2
+                              else abs(int(n) - lifetime) > tolerance for owner, n in enumerate((left, right)))
+                if int(step) != i or invalid or not 460 <= int(cooldown) <= 520:
                     raise RuntimeError(f"Invalid array timing on {role}: {fields[i]}")
         elif stress:
             sequence = [(r[1], r[4]) for r in rows]
@@ -334,7 +341,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    arrays = "--arrays" in sys.argv
+    array_range = "--array-range" in sys.argv
+    arrays = array_range or "--arrays" in sys.argv
     stress = "--cast-stress" in sys.argv
     casts = arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
@@ -368,6 +376,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "stress.enabled").touch()
             if arrays:
                 (save / "arrays.enabled").touch()
+                if array_range:
+                    (save / "range.enabled").touch()
         elif summons:
             (save / "summons.enabled").touch()
             if unlocked:
@@ -487,7 +497,7 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(name, f"Loopback cast {name} step={step} ")
             logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                     for name in roles}
-            verify_casts(logs, arrays, stress)
+            verify_casts(logs, arrays, stress, array_range)
             if stress and not arrays:
                 verify_cast_trace(logs)
             print("Verified six array cycles" if arrays else
@@ -745,4 +755,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--cast-stress")))

@@ -30,6 +30,20 @@ class RewardTests(unittest.TestCase):
                 f"Loopback cast {role} step={i} item={name} ids=1,2 cost={0 if role == 'server' else 13} array=True"
                 for i, (name, life) in enumerate(zip(items, [300, 300, 240] * 2)))
         verify_casts(logs, arrays=True)
+        departures = {}
+        for role, log in logs.items():
+            for i, life in enumerate([300, 300, 240] * 2):
+                pair = (120, life) if i % 2 == 0 else (life, 120)
+                log = log.replace(f"step={i} lifetime={life},{life}", f"step={i} lifetime={pair[0]},{pair[1]}")
+                if role == "server":
+                    log += f"\nLoopback range step={i} owner={i % 2} distance=1800"
+            departures[role] = log
+        verify_casts(departures, arrays=True, array_range=True)
+        for role, old, new in (("server", "distance=1800", "distance=1600"), ("server", "owner=1", "owner=0"),
+                               ("server", "range step=5", "range step=4"), ("Reader0", "120,300", "300,120"),
+                               ("Reader1", "240,120", "120,120"), ("Reader1", "120,300", "146,300")):
+            with self.subTest(role=role, new=new), self.assertRaises(RuntimeError):
+                verify_casts({**departures, role: departures[role].replace(old, new, 1)}, arrays=True, array_range=True)
         for old, new in (("300,300", "298,300"), ("240,240", "240,300"), ("480", "350"),
                          ("array=True", "array=False"), ("step=5", "step=4"), (items[0], items[1])):
             with self.assertRaises(RuntimeError):

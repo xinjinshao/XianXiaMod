@@ -43,7 +43,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private CultivationWeaponItem[] castItems;
     private int castStep, castCost, castWarmup;
     private readonly int[] castIds = new int[2];
-    private bool castPaid, arrayCycles;
+    private bool castPaid, arrayCycles, arrayRange, nearSeen;
+    private Vector2 rangeOrigin;
     private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
     private int retryMask;
 
@@ -55,13 +56,26 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((active & (1 << i)) != 0)
             {
                 if (fieldStart[i] == 0) fieldStart[i] = stable;
+                if (arrayRange && server && i == castStep % 2 &&
+                    Vector2.Distance(Main.player[i].Center, rangeOrigin) is >= 1400 and <= 1600)
+                    nearSeen = true;
                 if (fieldEnd[i] != 0) { FailWipe($"array reappeared {sample.Name}"); return false; }
             }
             else if (fieldStart[i] != 0 && fieldEnd[i] == 0)
             {
                 fieldEnd[i] = stable;
                 int elapsed = stable - fieldStart[i];
-                if (System.Math.Abs(elapsed - lifetime) > (server ? 1 : 10))
+                if (arrayRange && i == castStep % 2)
+                {
+                    float distance = Vector2.Distance(Main.player[i].Center, rangeOrigin);
+                    if (elapsed is < 95 or > 145 || server && (!nearSeen || !(distance > 1600)))
+                    {
+                        FailWipe($"array range {sample.Name} owner={i} ticks={elapsed} near={nearSeen} distance={distance}");
+                        return false;
+                    }
+                    if (server) Report($"Loopback range step={castStep} owner={i} distance={(int)distance}");
+                }
+                else if (System.Math.Abs(elapsed - lifetime) > (server ? 1 : 10))
                 {
                     FailWipe($"array lifetime {sample.Name} owner={i} ticks={elapsed}");
                     return false;
@@ -103,6 +117,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             var local = Main.LocalPlayer;
             local.Center = new Vector2((Main.spawnTileX + Main.myPlayer * 5) * 16, (Main.spawnTileY - 24) * 16);
+            if (arrayRange && Main.myPlayer == castStep % 2 && stable is >= 60 and < 180)
+                local.Center -= Vector2.UnitY * (stable < 120 ? 1450 : 1800);
             local.velocity = Vector2.Zero;
             local.fallStart = Main.spawnTileY - 24;
             if (wormTicks % 5 == 0)
@@ -130,6 +146,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             castIds[0] = castIds[1] = -1;
             castPaid = false;
             retryMask = 0;
+            nearSeen = false;
             System.Array.Clear(fieldStart);
             System.Array.Clear(fieldEnd);
             if (server)
@@ -199,6 +216,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (shot.owner is not (0 or 1) || shot.type != Main.player[shot.owner].HeldItem.shoot) continue;
             active |= 1 << shot.owner;
+            if (arrayRange && shot.owner == castStep % 2 && castIds[shot.owner] < 0)
+                rangeOrigin = shot.Center;
             if (castIds[shot.owner] >= 0 && castIds[shot.owner] != shot.identity)
             {
                 FailWipe($"duplicate cast {sample.Name}");
