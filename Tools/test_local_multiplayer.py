@@ -82,8 +82,8 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
-def verify_late_timers(samples):
-    if len(samples) != 3 or min(samples) <= 0 or max(samples) >= 4680 or max(samples) - min(samples) > 60:
+def verify_late_timers(samples, duration=4680):
+    if len(samples) != 3 or min(samples) <= 0 or max(samples) >= duration or max(samples) - min(samples) > 60:
         raise RuntimeError(f"Late trial timer disagreement {samples}")
 
 
@@ -264,31 +264,45 @@ def run(engine, dotnet, package, readers, world):
         wait_for("server", "Server started")
         if bosses:
             wait_for("server", f"Loopback difficulty server master={master}")
-        for name in ("Reader0", "Reader1"):
+        for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if late_trial and name == "Reader0":
-                wait_for("server", "Loopback late trial started")
             if not catalog and not bosses and not progression and not late_trial:
                 wait_for("server", "Loopback seeded " + name)
         if late_trial:
-            roles = ("server", "Reader0", "Reader1")
-            for name in roles:
-                wait_for(name, f"Loopback late trial observed {name} remaining=")
-            for name in roles:
-                (root / name / "sample.enabled").touch()
-            samples = []
-            for name in roles:
-                prefix = f"Loopback late trial sampled {name} remaining="
-                wait_for(name, prefix)
-                log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                samples.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
-            verify_late_timers(samples)
-            for name in roles:
-                wait_for(name, f"Loopback late trial cleared {name} masks=504,0")
-            print(f"Verified late trial, observer isolation and completion. Timers {samples}", flush=True)
+            guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
+            for stage, duration, mask in ((3, 1560, 8), (5, 2520, 56), (6, 3300, 120), (8, 4680, 504)):
+                label = f"observer-{stage}"
+                peers = (("server", "server"), ("Reader0", "Reader0"), ("Reader1", label))
+                marker = root / "Reader1" / f"observe-{stage}.enabled"
+                marker.touch()
+                observer = launch("Reader1", ["-join", "127.0.0.1", "-player", guest], label)
+                # Allow process startup without consuming the short trial. The server rejects an active guest.
+                wait_for(label, "Sandboxing: XianXia")
+                (root / "server" / f"start-{stage}.enabled").touch()
+                wait_for("server", f"Loopback late trial started stage={stage}")
+                wait_for(label, "Entering world with player: Reader1, IsCloud=False")
+                for name, log in peers:
+                    wait_for(log, f"Loopback late trial observed {name} stage={stage} remaining=")
+                for name, _ in peers:
+                    (root / name / f"sample-{stage}.enabled").touch()
+                samples = []
+                for name, log in peers:
+                    prefix = f"Loopback late trial sampled {name} stage={stage} remaining="
+                    wait_for(log, prefix)
+                    data = (root / (log + ".log")).read_text(encoding="utf8", errors="replace")
+                    samples.append(int(re.search(re.escape(prefix) + r"(\d+)", data)[1]))
+                verify_late_timers(samples, duration)
+                for name, log in peers:
+                    wait_for(log, f"Loopback late trial cleared {name} stage={stage} masks={mask},0")
+                print(f"Verified late trial stage {stage}, timers {samples}", flush=True)
+                observer.kill()
+                observer.wait(timeout=10)
+                observer.stdin.close()
+                processes.remove(observer)
+                marker.unlink()
             return
         if progression:
             roles = ("server", "Reader0", "Reader1")

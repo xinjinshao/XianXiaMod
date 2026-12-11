@@ -8,6 +8,10 @@ class RewardTests(unittest.TestCase):
     def test_late_trial_needs_three_live_synchronized_timers(self):
         verify_late_timers([3203, 3212, 3212])
         verify_late_timers([1, 61, 60])
+        for duration in (1560, 2520, 3300, 4680):
+            verify_late_timers([duration - 1] * 3, duration)
+            with self.assertRaises(RuntimeError):
+                verify_late_timers([duration - 1, duration, duration - 1], duration)
         for samples in ([], [30, 30], [0, 1, 1], [4680, 4679, 4678], [120, 120, 181]):
             with self.assertRaises(RuntimeError):
                 verify_late_timers(samples)

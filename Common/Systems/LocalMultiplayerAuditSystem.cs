@@ -105,7 +105,10 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "late-trial.enabled")))
         {
             phase = Phase.LateTrial;
-            previousTrialTimer = 0;
+            previousTrialTimer = lateIndex = 0;
+            if (role == "Reader1")
+                lateIndex = Array.FindIndex(LateStages, stage => File.Exists(Path.Combine(root, $"observe-{stage}.enabled")));
+            if (lateIndex < 0) FailWipe("missing observer stage");
             return;
         }
         if (File.Exists(Path.Combine(root, "progression.enabled")))
