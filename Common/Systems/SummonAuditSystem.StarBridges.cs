@@ -17,7 +17,7 @@ public partial class SummonAuditSystem
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,45,27);
         var previousChests = (Chest[])Main.chest.Clone();
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
-        for (int x = area.Left - 30; x < area.Right + 30; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
+        for (int x = area.Left - 30; x < area.Right + 30; x++) for (int y = area.Top - 4; y < area.Bottom + 34; y++) {
             saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
         }
         var system = ModContent.GetInstance<StarAbyssBridgeSystem>(); var original = new TagCompound(); system.SaveWorldData(original);
@@ -160,6 +160,15 @@ public partial class SummonAuditSystem
                     var preferred = StarAbyssBridgeSystem.PreferConnectedSite(fallback, search, new StructureMap());
                     check(preferred == area && Main.tile[area.Right, landing - 2].HasTile,
                         "native bridge prefers a nearby connected site without carving during the search");
+                    var distant = new Rectangle(area.X, area.Y + 30, area.Width, area.Height);
+                    var column = new Rectangle(area.X, area.Y, area.Width, area.Height + 30);
+                    check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, new StructureMap()) == area
+                        && Main.tile[area.Right, landing - 2].HasTile,
+                        "native bridge finds a connected site outside the local search radius without carving");
+                    var reservedCave = new StructureMap();
+                    reservedCave.AddProtectedStructure(new Rectangle(area.Right, landing - 6, 20, 7));
+                    check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, reservedCave) == distant,
+                        "native bridge retains its fallback when the wider search only finds a protected approach");
 
                     void OpenDrop()
                     {

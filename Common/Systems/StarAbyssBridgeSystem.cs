@@ -94,6 +94,15 @@ public class StarAbyssBridgeSystem : ModSystem
                 && path.Width > 0)
                 return candidate;
         }
+        // A dry cave may be farther from the fallback room or between the local search rows.
+        for (int y = search.Top; y <= search.Bottom - Height; y += 3)
+        for (int x = search.Left; x <= search.Right - Width; x += 3)
+        {
+            var candidate = new Rectangle(x, y, Width, Height);
+            if (candidate != fallback && TryBuild(candidate, structures, out var path, out _, preview: true)
+                && path.Width > 0)
+                return candidate;
+        }
         return fallback;
     }
     internal static bool IsCrystal(int x,int y)
