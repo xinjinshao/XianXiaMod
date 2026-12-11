@@ -42,6 +42,8 @@
         MaterialDrop: "Enemy drop for {0}: {1}"
         ByHand: "By hand"
         SpecialStation: "Special crafting station (ask the Guide)"
+        Carried: "You carry {1}. Details below use the copy in inventory slot {0}."
+        CarriedSpirit: "Current energy cost per use: {0}."
         Spirit: "Current energy per use for a newly crafted item: {0} (includes character modifiers and heritage; check upgraded equipment tooltips)"
         Arrows: "Ordinary attacks use native arrows without spiritual energy; awakened active skills have a separate energy cost."
         Summon: "Base summoning mana: {0}; minion slots: {1}. Equipping a contract does not summon it; use it from your hand."

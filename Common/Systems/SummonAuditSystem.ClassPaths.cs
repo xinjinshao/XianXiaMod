@@ -259,6 +259,7 @@ public partial class SummonAuditSystem
                     && actor.statLife == health && Main.projectile.Count(p => p.active) == active && actor.inventory.All(i => i.IsAir),
                     "native Four Paths guidance is read-only and does not claim candidate readiness");
             }
+            AuditCarriedClassPaths(check);
             AuditClassPathPreference(check, manual);
             AuditClassPathRecipeText(check, Main.player[0]);
             AuditClassPathBossMaterials(check);
@@ -275,6 +276,55 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedSpiritVeinWyrm = wyrm; Main.netMode = mode; Main.myPlayer = local; Main.player[0] = previous;
         }
     }
+    private static void AuditCarriedClassPaths(Action<bool, string> check)
+    {
+        const string prefix = "Mods.XianXia.ClassPaths.";
+        var actor = new Player { active = true };
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.spiritualEnergy = 0;
+        for (int stage = 0; stage < 6; stage++)
+        for (int path = 0; path < 4; path++)
+        {
+            var item = new Item(ClassPathManual.Candidate(stage, path));
+            actor.inventory[57] = item;
+            string[] lines = ClassPathManual.Guidance(actor, stage, path).ToArray();
+            check(lines[1] == Language.GetTextValue(prefix + "Carried", 58, item.AffixName())
+                && !lines.Contains(Language.GetTextValue(prefix + "Caution"))
+                && !lines.Any(line => line.Contains("[i:") || line.Contains("Mods.XianXia."))
+                && actor.inventory[57] == item && item.stack == 1 && state.spiritualEnergy == 0,
+                $"carried candidate omits crafting and keeps inventory unchanged: {stage}/{path}");
+            if (item.ModItem is CultivationWeaponItem weapon)
+            {
+                int cost = state.GetSpiritualEnergyCost(weapon.GetSpiritCost(actor));
+                check(lines.Contains(Language.GetTextValue(prefix + "CarriedSpirit", cost))
+                    && lines.Contains(Language.GetTextValue(prefix + "WeaponEnergy", 0, cost)),
+                    "carried equipment still reports its actual resource blocker");
+            }
+            else if (item.useAmmo == AmmoID.Arrow)
+                check(lines.Contains(Language.GetTextValue(prefix + "NoArrows")), "carried bow still requires ammunition");
+            else check(lines.Contains(Language.GetTextValue(prefix + "Summon", item.mana,
+                ContentSamples.ProjectilesByType[item.shoot].minionSlots)), "carried contract retains summon requirements");
+            actor.inventory[57] = new Item();
+        }
+        var upgraded = new Item(ClassPathManual.Candidate(0, 0));
+        var refinement = upgraded.GetGlobalItem<RefinedArtifact>();
+        refinement.SetLevel(3);
+        check(refinement.TryAwaken(), "awakened Four Paths fixture");
+        actor.inventory[0] = upgraded;
+        actor.inventory[1] = new Item(upgraded.type);
+        int actual = state.GetSpiritualEnergyCost(((CultivationWeaponItem)upgraded.ModItem).GetSpiritCost(actor));
+        int basic = state.GetSpiritualEnergyCost(((CultivationWeaponItem)actor.inventory[1].ModItem).GetSpiritCost(actor));
+        check(actual != basic && ClassPathManual.Guidance(actor, 0, 0).Contains(Language.GetTextValue(prefix + "CarriedSpirit", actual)),
+            "first copy uses its awakened cost instead of the fresh duplicate");
+        actor.inventory[0] = new Item();
+        check(ClassPathManual.Guidance(actor, 0, 0).Contains(Language.GetTextValue(prefix + "CarriedSpirit", basic)),
+            "removing first copy selects the remaining copy");
+        actor.inventory[1] = new Item();
+        actor.inventory[58] = upgraded;
+        check(ClassPathManual.Guidance(actor, 0, 0).Contains(Language.GetTextValue(prefix + "Spirit", basic)),
+            "cursor copy does not hide the acquisition guide");
+    }
+
     private static void AuditClassPathWeaponBlockers(Action<bool, string> check)
     {
         var flags = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);

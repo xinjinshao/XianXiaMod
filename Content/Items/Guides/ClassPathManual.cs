@@ -262,12 +262,9 @@ public class ClassPathManual : ModItem
         (5,2) => ModContent.ItemType<ArchiveStarCodex>(), (5,3) => ModContent.ItemType<ArchivedImmortalSoulContract>(),
         _ => 0
     };
-    internal static IEnumerable<string> Guidance(Player player,int stage,int path)
+    private static IEnumerable<string> CraftingGuidance(Player player, int type)
     {
-        int type = Candidate(stage,path); if (type == 0) yield break;
-        var item = new Item(type);
         var explainedMaterials = new HashSet<int>();
-        yield return Text("Header",Text("Stage" + stage),Text("Path" + path),Lang.GetItemNameValue(type));
         Recipe[] recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled).ToArray();
         // Alternative recipes are independent plans. Within each one, reserve equipment first,
         // then spend the remaining counts on missing stations in prerequisite order.
@@ -290,12 +287,27 @@ public class ClassPathManual : ModItem
                 if (MaterialSource(player, material, false) is string source)
                     yield return source;
         }
+    }
+
+    internal static IEnumerable<string> Guidance(Player player, int stage, int path)
+    {
+        int type = Candidate(stage, path);
+        if (type == 0) yield break;
+        int slot = Array.FindIndex(player.inventory, 0, Math.Min(58, player.inventory.Length),
+            entry => entry is { IsAir: false } && entry.type == type);
+        Item item = slot >= 0 ? player.inventory[slot] : new Item(type);
+        yield return Text("Header", Text("Stage" + stage), Text("Path" + path), Lang.GetItemNameValue(type));
+        if (slot >= 0)
+            yield return Text("Carried", slot + 1, item.AffixName());
+        else
+            foreach (string hint in CraftingGuidance(player, type)) yield return hint;
+
         if (item.ModItem is CultivationWeaponItem weapon)
         {
             var state = player.GetModPlayer<XianXiaPlayer>();
             int baseCost = weapon.GetSpiritCost(player);
             int cost = state.GetSpiritualEnergyCost(baseCost);
-            yield return Text("Spirit", cost);
+            yield return Text(slot >= 0 ? "CarriedSpirit" : "Spirit", cost);
             if (weapon.RequiredRealm != CultivationStage.None)
             {
                 if (state.cultivationStage < weapon.RequiredRealm)
@@ -332,6 +344,6 @@ public class ClassPathManual : ModItem
             if (blocker.Length > 0)
                 yield return blocker;
         }
-        yield return Text("Caution");
+        if (slot < 0) yield return Text("Caution");
     }
 }
