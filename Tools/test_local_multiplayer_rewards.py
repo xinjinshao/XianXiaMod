@@ -32,12 +32,17 @@ class RewardTests(unittest.TestCase):
 
     def test_moonbone_walk(self):
         logs = {"server": "Loopback moonbone route distance=202",
-                "Reader0": "Loopback moonbone walk Reader0 distance=203 ticks=105",
-                "Reader1": "Loopback moonbone walk Reader1 distance=202 ticks=110"}
+                "Reader0": "Loopback moonbone walk Reader0 leg=in distance=203 ticks=105\n"
+                           "Loopback moonbone walk Reader0 leg=out distance=202 ticks=105",
+                "Reader1": "Loopback moonbone walk Reader1 leg=in distance=202 ticks=110\n"
+                           "Loopback moonbone walk Reader1 leg=out distance=202 ticks=110"}
         verify_moonbone_walk(logs)
         for change in ("distance=201 ticks=110", "distance=255 ticks=110", "distance=202 ticks=1"):
             with self.assertRaises(RuntimeError):
-                verify_moonbone_walk({**logs, "Reader1": "Loopback moonbone walk Reader1 " + change})
+                verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace(
+                    "leg=out distance=202 ticks=110", "leg=out " + change)})
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
 
     def test_tide(self):
         logs = {}

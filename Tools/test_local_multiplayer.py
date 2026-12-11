@@ -249,8 +249,10 @@ def verify_moonbone_walk(logs):
         raise RuntimeError(f"Invalid Moonbone route: {routes}")
     distance = int(routes[0])
     for name in ("Reader0", "Reader1"):
-        rows = re.findall(rf"Loopback moonbone walk {name} distance=(\d+) ticks=(\d+)", logs[name])
-        if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 240:
+        rows = re.findall(rf"Loopback moonbone walk {name} leg=(in|out) distance=(\d+) ticks=(\d+)", logs[name])
+        if ([row[0] for row in rows] != ["in", "out"]
+                or any(not distance <= int(length) <= distance + 4 or not 20 <= int(ticks) <= 240
+                       for _, length, ticks in rows)):
             raise RuntimeError(f"Incomplete Moonbone walk on {name}: {rows}")
 
 
@@ -764,7 +766,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):
-                wait_for(name, f"Loopback moonbone walk {name} ")
+                wait_for(name, f"Loopback moonbone walk {name} leg=out ")
             verify_moonbone_walk({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                   for name in ("server", "Reader0", "Reader1")})
             print("Verified Moonbone cave to landing traversal on both clients", flush=True)

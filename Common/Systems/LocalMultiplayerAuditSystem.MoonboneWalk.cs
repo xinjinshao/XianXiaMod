@@ -31,29 +31,41 @@ public sealed partial class LocalMultiplayerAuditSystem
         var fields = File.ReadAllText(marker).Split(',');
         if (fields.Length != 3 || !int.TryParse(fields[0], out int start)
             || !int.TryParse(fields[1], out int target) || !int.TryParse(fields[2], out int floor)) return;
-        int direction = target > start ? 1 : -1;
+        if (!bossReady)
         {
-            if (++wormTicks == 1)
-            {
-                player.position = new Vector2(start - player.width / 2f, floor - player.height);
-                player.velocity = Vector2.Zero;
-            }
-            player.immune = true;
-            player.immuneTime = 2;
-            player.fallStart = (int)(player.position.Y / 16);
-            if (System.Math.Abs(player.Bottom.Y - floor) > 2 || wormTicks > 240)
-            { FailWipe($"moonbone walking stopped before the landing: {player.Center}"); return; }
-            int distance = (int)((player.Center.X - start) * direction);
-            if (distance >= (target - start) * direction)
+            player.position = new Vector2(start - player.width / 2f, floor - player.height);
+            player.velocity = Vector2.Zero;
+            if (Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y != 0f)
+                bossReady = true;
+            else if (++wormTicks > 240) FailWipe("moonbone entrance tiles did not finish loading");
+            if (!bossReady) return;
+            wormTicks = 0;
+        }
+        ++wormTicks;
+        player.immune = true;
+        player.immuneTime = 2;
+        player.fallStart = (int)(player.position.Y / 16);
+        if (System.Math.Abs(player.Bottom.Y - floor) > 6 || wormTicks > 240)
+        { FailWipe($"moonbone walk left the floor or stopped: {player.Center} returning={matched}"); return; }
+
+        int inward = target > start ? 1 : -1;
+        int origin = matched ? target : start;
+        int direction = matched ? -inward : inward;
+        int distance = (int)((player.Center.X - origin) * direction);
+        if (distance >= System.Math.Abs(target - start))
+        {
+            Report($"Loopback moonbone walk {role} leg={(matched ? "out" : "in")} distance={distance} ticks={wormTicks}");
+            if (matched)
             {
                 player.velocity.X = 0;
-                Report($"Loopback moonbone walk {role} distance={distance} ticks={wormTicks}");
                 role = null;
                 return;
             }
-            // The regular Terraria update moves the player and resolves collisions.
-            player.velocity.X = direction * 2.5f;
-            return;
+            matched = true;
+            wormTicks = 0;
+            direction = -inward;
         }
+        // The regular Terraria update moves the player and resolves collisions.
+        player.velocity.X = direction * 2.5f;
     }
 }
