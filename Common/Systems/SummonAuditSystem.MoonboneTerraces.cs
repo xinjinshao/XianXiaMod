@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using Terraria.UI;
 using Terraria.WorldBuilding;
 using XianXia.Content.Tiles;
 
@@ -12,6 +13,40 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static readonly (int Type, int Stack)[] MoonboneTravelKit =
+        [(ItemID.RecallPotion, 2), (ItemID.Glowstick, 12), (ItemID.Rope, 30)];
+
+    private static bool HasMoonboneTravelKit(Chest chest)
+    {
+        for (int slot = 0; slot < MoonboneTravelKit.Length; slot++)
+            if ((chest.item[slot].type, chest.item[slot].stack) != MoonboneTravelKit[slot])
+                return false;
+        return true;
+    }
+
+    private static void AuditMoonboneSupplyTransfer(Action<bool, string> check, int index)
+    {
+        Chest original = Main.chest[index];
+        WithSupplyChest(index, (actor, chest, click) =>
+        {
+            for (int slot = 0; slot < MoonboneTravelKit.Length; slot++)
+            {
+                var supply = MoonboneTravelKit[slot];
+                click(chest.item, ItemSlot.Context.ChestItem, slot);
+                check(chest.item[slot].IsAir && (Main.mouseItem.type, Main.mouseItem.stack) == supply,
+                    $"native moonbone supply slot {slot} transfers the exact stack to the cursor");
+                click(actor.inventory, ItemSlot.Context.InventoryItem, slot);
+                check(Main.mouseItem.IsAir && (actor.inventory[slot].type, actor.inventory[slot].stack) == supply,
+                    $"native moonbone supply slot {slot} enters the inventory intact");
+                click(chest.item, ItemSlot.Context.ChestItem, slot);
+                check(Main.mouseItem.IsAir && chest.item[slot].IsAir,
+                    $"native moonbone supply slot {slot} cannot be collected twice");
+            }
+        });
+        check(ReferenceEquals(Main.chest[index], original) && HasMoonboneTravelKit(original),
+            "native moonbone supply transfer preserves the source chest");
+    }
+
     private static void AuditMoonboneTerraces(Action<bool,string> check)
     {
         var area = new Rectangle(Main.maxTilesX / 2 + 80,30,47,23);
@@ -131,10 +166,9 @@ public partial class SummonAuditSystem
                 "native moonbone exploration chest uses actual engine placement");
             AuditSupplyGuide(check, chestX, chestY, "Terrace");
             Chest supplyChest = Main.chest[chestIndex];
-            check(supplyChest.item[0].type == ItemID.RecallPotion && supplyChest.item[0].stack == 2
-                && supplyChest.item[1].type == ItemID.Glowstick && supplyChest.item[1].stack == 12
-                && supplyChest.item[2].type == ItemID.Rope && supplyChest.item[2].stack == 30,
+            check(HasMoonboneTravelKit(supplyChest),
                 "native moonbone chest contains bounded travel supplies");
+            AuditMoonboneSupplyTransfer(check, chestIndex);
             for (int slot = 3; slot < supplyChest.item.Length; slot++)
                 check(supplyChest.item[slot].IsAir, "native moonbone chest contains no progression-gated loot");
             foreach (Item stack in supplyChest.item)
