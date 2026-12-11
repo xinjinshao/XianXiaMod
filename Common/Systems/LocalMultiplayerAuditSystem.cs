@@ -107,6 +107,9 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.Bosses;
             bossIndex = bossAttempt = 0;
             handoff = File.Exists(Path.Combine(root, "handoff.enabled"));
+            reconnect = File.Exists(Path.Combine(root, "reconnect.enabled"));
+            returning = reconnect && File.Exists(Path.Combine(root, "watch.enabled"));
+            if (returning && File.Exists(Path.Combine(root, "retry.enabled"))) bossAttempt = 1;
             released = credited = false;
             return;
         }

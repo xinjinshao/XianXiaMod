@@ -8,7 +8,7 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private bool handoff, released, credited;
+    private bool handoff, released, credited, reconnect, returning;
     private int bossIndex, bossAttempt;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
@@ -38,8 +38,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!released)
             {
+                if (server)
+                {
+                    NPC active = Main.npc.FirstOrDefault(n => n.active && n.type == Mod.Find<ModNPC>(Encounters[bossIndex].Name).Type);
+                    if (!credited || active == null || active.playerInteraction[1] || active.lastInteraction == 1
+                        || !active.playerInteraction[0])
+                    {
+                        FailWipe("invalid credit at vacancy");
+                        return;
+                    }
+                }
                 released = true;
-                Report($"Loopback vacancy {role}");
+                Report($"Loopback vacancy {role} round={bossAttempt}");
             }
             return;
         }
@@ -52,7 +62,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (++stable == 30)
             {
-                if (!Main.expertMode || DownedBossSystem.DownedBosses.Count != 0 || DownedBossSystem.SectReputation != 0
+                bool retry = reconnect && bossAttempt == 1;
+                if (!Main.expertMode || DownedBossSystem.DownedBosses.Count != (retry ? 1 : 0)
+                    || DownedBossSystem.SectReputation != (retry ? 5 : 0)
                     || (!server && Main.LocalPlayer.inventory.Any(i => i.ModItem is CultivationBossBag)))
                 {
                     FailWipe("unclean boss fixture");
@@ -63,6 +75,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var encounter = Encounters[bossIndex];
+        bool disconnectRound = handoff && (bossAttempt == 0 || reconnect);
         string attempt = handoff ? (bossAttempt == 0 ? "swap" : "rejoin") : Attempts[bossAttempt];
         if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
         int type = Mod.Find<ModNPC>(encounter.Name).Type;
@@ -80,23 +93,24 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!server)
             {
                 // The spectator must see the live boss too, without sending any hit.
-                if (handoff ? role != "Reader2" || bossAttempt == 1 : bossAttempt == 0 || Main.myPlayer == bossAttempt - 1)
+                bool spectator = (returning || role == "Reader2") && bossAttempt == 0;
+                if (handoff ? !spectator : bossAttempt == 0 || Main.myPlayer == bossAttempt - 1)
                     NetMessage.SendStrikeNPC(boss, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
                 matched = true;
                 if (handoff) Report($"Loopback observed {role} slot={Main.myPlayer} round={bossAttempt}");
             }
-            else if (handoff && bossAttempt == 0 && !credited)
+            else if (disconnectRound && !credited)
             {
                 if (boss.playerInteraction[0] && boss.playerInteraction[1])
                 {
                     credited = true;
-                    Report("Loopback both credited before disconnect");
+                    Report($"Loopback both credited before disconnect round={bossAttempt}");
                 }
             }
-            else if (handoff && bossAttempt == 0 && (!released || !File.Exists(Path.Combine(Main.SavePath, "finish.enabled"))))
+            else if (disconnectRound && (!released || !File.Exists(Path.Combine(Main.SavePath, $"finish-{bossAttempt}.enabled"))))
                 return;
-            else if (handoff && bossAttempt == 0 && (boss.playerInteraction[1] || !boss.playerInteraction[0]
-                || Main.player[1].name != "Reader2"))
+            else if (disconnectRound && ((bossAttempt == 0 && boss.playerInteraction[1]) || !boss.playerInteraction[0]
+                || Main.player[1].name != (reconnect ? "Reader1" : "Reader2")))
             {
                 FailWipe($"handoff credit retained={boss.playerInteraction[1]} original={boss.playerInteraction[0]}");
                 return;
@@ -146,7 +160,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 bossAttempt = 0;
                 if (handoff || ++bossIndex == Encounters.Length) role = null;
             }
-            matched = false;
+            released = credited = matched = false;
             matching = wormTicks = 0;
         }
         else if (wormTicks > 900)
