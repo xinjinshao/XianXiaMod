@@ -10,7 +10,7 @@ using XianXia.Content.Items.Materials;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public class TalismanBat : ModNPC
+public class TalismanBat : SpiritTideEligibleEnemy
 {
     private const int BaseDamage = 13;
     private Player shotTarget;

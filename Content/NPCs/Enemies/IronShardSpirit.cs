@@ -14,7 +14,7 @@ using Terraria.ModLoader;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public partial class IronShardSpirit : ModNPC
+public partial class IronShardSpirit : SpiritTideEligibleEnemy
 
 {
     private Player dashTarget;

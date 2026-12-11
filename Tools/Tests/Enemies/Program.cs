@@ -7,6 +7,18 @@ int checks=0;
 void Check(bool value,string text){checks++;if(!value)throw new Exception(text);}
 foreach (var candidate in new Terraria.ModLoader.ModNPC[]
 {
+    new WanderingSpiritSlime(), new ShatteredJadeWorm(), new TalismanBat(),
+    new IronShardSpirit(), new MiasmaFlowerMoth(), new ThunderPatternHawk()
+})
+{
+    candidate.Type = 777;
+    int slot = candidate.SpawnNPC(14, 23);
+    var spawn = NPC.LastNaturalSpawn;
+    Check(slot == 19 && spawn.Source != null && spawn.X == 232 && spawn.Y == 368 && spawn.Type == 777,
+        "Natural tide-capable enemies preserve the engine's coordinates, type and spawn result with explicit provenance.");
+}
+foreach (var candidate in new Terraria.ModLoader.ModNPC[]
+{
     new ShatteredJadeWorm(), new TalismanBat(), new MiasmaFlowerMoth(), new StarAbyssLarva(),
     new StarEclipsedCultivator(), new ScriptureArchiveEcho(), new HeavenTabletGuard(), new MoonboneCultivator()
 })

@@ -69,8 +69,20 @@ public class SpiritTideEnemies : GlobalNPC
         maxSpawns = (int)Math.Min(int.MaxValue, (long)maxSpawns + wave);
     }
 
+    internal static Action<NPCSpawnInfo, string> InspectSpawnCandidate;
+    internal static Action<NPC, IEntitySource> InspectSpawn;
+
     public override void EditSpawnPool(IDictionary<int,float> pool,NPCSpawnInfo info)
     {
+        if (InspectSpawnCandidate is { } inspect)
+        {
+            string reason = !SpiritTideSystem.IsLiving(info.Player) ? "inactive"
+                : info.PlayerInTown ? "town" : info.PlayerSafe ? "safe"
+                : info.Water ? "water" : info.Sky ? "sky"
+                : info.SpawnTileY < 0 || info.SpawnTileY > Main.worldSurface ? "height"
+                : SpiritTideSystem.LocationBlocker(info.Player) ?? (SpiritTideSystem.CanProgress ? "eligible" : "paused");
+            inspect(info, reason);
+        }
         if (Main.netMode == NetmodeID.MultiplayerClient || !SpiritTideSystem.IsLiving(info.Player)
             || info.PlayerInTown || info.PlayerSafe || info.Water || info.Sky || info.SpawnTileY < 0 || info.SpawnTileY > Main.worldSurface
             || SpiritTideSystem.LocationBlocker(info.Player) != null || !SpiritTideSystem.CanProgress)
@@ -81,6 +93,7 @@ public class SpiritTideEnemies : GlobalNPC
     }
     public override void OnSpawn(NPC npc,IEntitySource source)
     {
+        InspectSpawn?.Invoke(npc, source);
         if (npc.boss)
         {
             SpiritTideSystem.InvalidateAttackScan();

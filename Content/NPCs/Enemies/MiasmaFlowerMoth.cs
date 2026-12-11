@@ -15,7 +15,7 @@ using Terraria.ModLoader;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public class MiasmaFlowerMoth : ModNPC
+public class MiasmaFlowerMoth : SpiritTideEligibleEnemy
 
 {
     private const float PoisonRadius = 128f;

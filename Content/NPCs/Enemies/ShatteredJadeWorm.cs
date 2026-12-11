@@ -10,7 +10,7 @@ using XianXia.Content.Items.Materials;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public class ShatteredJadeWorm : ModNPC
+public class ShatteredJadeWorm : SpiritTideEligibleEnemy
 {
     private byte dashSequence;
     private Player dashTarget;

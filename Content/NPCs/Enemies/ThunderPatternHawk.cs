@@ -15,7 +15,7 @@ using Terraria.ModLoader;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public class ThunderPatternHawk : ModNPC
+public class ThunderPatternHawk : SpiritTideEligibleEnemy
 
 {
     private const int DiveInterval = 140;

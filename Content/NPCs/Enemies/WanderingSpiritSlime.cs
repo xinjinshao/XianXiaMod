@@ -8,7 +8,7 @@ using XianXia.Content.Items.Materials;
 
 namespace XianXia.Content.NPCs.Enemies;
 
-public class WanderingSpiritSlime : ModNPC
+public class WanderingSpiritSlime : SpiritTideEligibleEnemy
 {
     public override void SetStaticDefaults()
     {

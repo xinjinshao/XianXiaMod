@@ -92,6 +92,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
 
     public override void OnWorldLoad()
     {
+        SpiritTideEnemies.InspectSpawnCandidate = null;
+        SpiritTideEnemies.InspectSpawn = null;
         role = null;
         seeded = stable = wormTicks = matching = 0;
         matched = awaitingCleanup = jiao = false;

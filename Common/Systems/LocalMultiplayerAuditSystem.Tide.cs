@@ -122,6 +122,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                     drops = $"surface={Main.worldSurface} " + string.Join(",", Main.player.Take(2).Select(p => $"{p.Center}/{p.ZoneOverworldHeight}/{p.townNPCs}"));
                     foreach (var npc in Main.ActiveNPCs) drops += $" npc={npc.type}/{npc.Center.Y}";
                 }
+            if (natural)
+            {
+                SpiritTideEnemies.InspectSpawnCandidate = null;
+                SpiritTideEnemies.InspectSpawn = null;
+            }
             FailWipe($"tide timeout {tideStep} wave={SpiritTideSystem.Wave} kills={SpiritTideSystem.Kills} day={Main.dayTime} blood={Main.bloodMoon} drops={drops}");
             return;
         }
@@ -134,6 +139,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (tideStep == 0)
             {
+                if (natural)
+                {
+                    var observed = new System.Collections.Generic.HashSet<string>();
+                    SpiritTideEnemies.InspectSpawn = (npc, source) =>
+                    {
+                        string sourceName = source?.GetType().Name ?? "none";
+                        string name = npc.ModNPC?.Name ?? npc.type.ToString();
+                        if (observed.Add(name + "/" + sourceName))
+                            Report($"Loopback tide created npc={name} source={sourceName} y={npc.Center.Y}");
+                    };
+                    SpiritTideEnemies.InspectSpawnCandidate = (candidate, reason) =>
+                    {
+                        if (observed.Add(reason))
+                            Report($"Loopback tide candidate reason={reason} tile={candidate.SpawnTileY} surface={Main.worldSurface}");
+                    };
+                }
                 Main.hardMode = true;
                 foreach (var npc in Main.ActiveNPCs)
                 {
@@ -247,7 +268,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 { FailWipe($"tide HUD layout outside viewport {width}x{height} scale={scale}"); return; }
             }
         }
-        if (natural && tideStep == 0) Report($"Loopback tide natural spawn {role}");
+        if (natural && tideStep == 0)
+        {
+            SpiritTideEnemies.InspectSpawnCandidate = null;
+            SpiritTideEnemies.InspectSpawn = null;
+            Report($"Loopback tide natural spawn {role}");
+        }
         Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills} stoneReward={(tideStep == 8 ? stones - tideStoneBaseline : 0)}");
         if (tideStep == 7)
         {
