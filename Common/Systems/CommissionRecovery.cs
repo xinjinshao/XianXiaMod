@@ -57,12 +57,31 @@ public sealed class CommissionRecovery : ModSystem
         return false;
     }
 
+    // A later merge must never replenish the part already picked up by the claimant.
+    // Called under the Drops lock before vanilla merges and before persisting a snapshot.
+    private static void ReconcileGroundDrops()
+    {
+        for (int i = Drops.Count - 1; i >= 0; i--)
+        {
+            Drop drop = Drops[i];
+            if (drop.Ground is not Item ground) continue;
+            if (!ground.active || ground.IsAir || ground.type != drop.Reward.type
+                || !ReferenceEquals(Main.item[drop.Slot], ground))
+            {
+                Drops.RemoveAt(i);
+                continue;
+            }
+            drop.Reward.stack = Math.Min(drop.Reward.stack, ground.stack);
+        }
+    }
+
     public override void PreUpdateItems()
     {
         if (Main.netMode != NetmodeID.Server) return;
         KeyValuePair<int, (Drop, Player, int, int)>[] updates;
         lock (Drops)
         {
+            ReconcileGroundDrops();
             if (pendingOwners.Count == 0) return;
             updates = pendingOwners.ToArray();
             pendingOwners.Clear();
@@ -85,16 +104,10 @@ public sealed class CommissionRecovery : ModSystem
         var saved = new List<TagCompound>();
         lock (Drops)
         {
+            ReconcileGroundDrops();
             foreach (var drop in Drops)
             {
                 Item reward = drop.Reward.Clone();
-                if (drop.Ground is Item ground)
-                {
-                    // Never restore a collected stack, a replacement in its slot, or extra merged items.
-                    if (!ground.active || ground.IsAir || ground.type != reward.type
-                        || !ReferenceEquals(Main.item[drop.Slot], ground)) continue;
-                    reward.stack = Math.Min(ground.stack, reward.stack);
-                }
                 saved.Add(new TagCompound { ["owner"] = drop.Owner, ["resident"] = drop.Resident, ["reward"] = ItemIO.Save(reward) });
             }
         }

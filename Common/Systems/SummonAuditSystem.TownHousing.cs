@@ -491,6 +491,17 @@ public partial class SummonAuditSystem
                 check(partial.GetList<TagCompound>("drops").Count == 1, "collected stack is omitted on the next save");
                 var remaining = restored[0];
                 int remainingSlot = Array.FindIndex(Main.item, item => ReferenceEquals(item, remaining));
+                if (remaining.stack > 1)
+                {
+                    remaining.stack--;
+                    var reduced = new TagCompound();
+                    ModContent.GetInstance<CommissionRecovery>().SaveWorldData(reduced);
+                    remaining.stack++;
+                    var merged = new TagCompound();
+                    ModContent.GetInstance<CommissionRecovery>().SaveWorldData(merged);
+                    check(ItemIO.Load(merged.GetList<TagCompound>("drops").Single().GetCompound("reward")).stack == remaining.stack - 1,
+                        "native consecutive world saves preserve the lowest observed outstanding quantity");
+                }
                 Main.item[remainingSlot] = remaining.Clone();
                 var reused = new TagCompound();
                 ModContent.GetInstance<CommissionRecovery>().SaveWorldData(reused);
@@ -750,6 +761,19 @@ public partial class SummonAuditSystem
                 $"partial sync preserves original stack identity and ownership: same={ReferenceEquals(Main.item[a], server[a])}, owner={Main.item[a].playerIndexTheItemIsReservedFor}, peer={peer}");
             check(Main.item[a].active && Main.item[a].type == first && Main.item[a].stack == left && !Main.item[b].active,
                 $"server applies the client's actual partial stack and full removal: {trace}, left={Main.item[a].stack}, active={Main.item[b].active}");
+            // Simulate an unrelated unit merging after the real partial pickup was acknowledged.
+            Main.item[a].stack++;
+            try
+            {
+                recovery.PreUpdateItems();
+                var mergedSnapshot = new TagCompound();
+                recovery.SaveWorldData(mergedSnapshot);
+                var recorded = mergedSnapshot.GetList<TagCompound>("drops")
+                    .Select(entry => ItemIO.Load(entry.GetCompound("reward"))).Single(item => item.type == first);
+                check(recorded.stack == left && Main.item[a].stack == left + 1,
+                    "native partial pickup followed by a merge cannot refill the saved commission balance");
+            }
+            finally { Main.item[a].stack = left; }
             byte[] partial = updates.First(p => BitConverter.ToInt16(p, 3) == a);
             foreach (bool replace in new[] { false, true })
             {
