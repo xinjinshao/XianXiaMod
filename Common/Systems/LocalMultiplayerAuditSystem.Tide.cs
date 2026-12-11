@@ -7,6 +7,8 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Accessories;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
 
 namespace XianXia.Common.Systems;
@@ -59,6 +61,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (npc.active) { FailWipe("underground tide enemy survived"); return; }
                     continue;
                 }
+                if (tideStep == 8 && i == count - 1)
+                {
+                    npc.StrikeInstantKill();
+                    if (npc.active) { FailWipe("final tide enemy survived"); return; }
+                    continue;
+                }
                 var hook = npc.GetGlobalNPC<SpiritTideEnemies>();
                 hook.OnKill(npc);
                 hook.OnKill(npc);
@@ -76,17 +84,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         string hud = tide.HudText();
         string prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.Progress", wave, kills, SpiritTideSystem.KillTarget(wave));
         if (tideStep == 2) prefix = Language.GetTextValue("Mods.XianXia.SpiritTide.PausedByEvent", prefix);
-        int pearls = 0;
+        int pearls = 0, seeds = 0, pills = 0;
         foreach (var item in Main.ActiveItems)
+        {
             if (item.type == ModContent.ItemType<SpiritTidePearl>()) pearls += item.stack;
+            else if (item.type == ModContent.ItemType<SpiritHerbSeeds>()) seeds += item.stack;
+            else if (item.type == ModContent.ItemType<QiRecoveryPill>()) pills += item.stack;
+        }
         bool valid = SpiritTideSystem.Active == (wave > 0) && SpiritTideSystem.Wave == wave &&
             SpiritTideSystem.Kills == kills && Main.dayTime == (tideStep == 6) && Main.bloodMoon == (tideStep == 2) &&
             SpiritTideSystem.CanProgress == (wave > 0 && tideStep != 2) &&
             (wave == 0 ? hud == null : hud != null && hud.StartsWith(prefix + "\n", System.StringComparison.Ordinal)) &&
-            pearls == (tideStep == 8 ? 1 : 0);
+            pearls == (tideStep == 8 ? 1 : 0) &&
+            seeds == (tideStep == 8 ? 5 : 0) && pills == (tideStep == 8 ? 2 : 0);
         stable = valid ? stable + 1 : 0;
         if (stable < 35) return;
-        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls}");
+        Report($"Loopback tide {role} step={tideStep} wave={wave} kills={kills} paused={Main.bloodMoon} pearls={pearls} seeds={seeds} pills={pills}");
         stable = wormTicks = 0;
         if (++tideStep == TideSteps.Length) role = null;
     }

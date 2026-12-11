@@ -37,12 +37,12 @@ class RewardTests(unittest.TestCase):
             for step, wave in enumerate((1, 1, 1, 1, 2, 3, 0, 1, 0)):
                 kills = 5 if step in (1, 2, 3) else 0
                 lines.append(f"Loopback tide {role} step={step} wave={wave} kills={kills} "
-                             f"paused={step == 2} pearls={int(step == 8)}")
+                             f"paused={step == 2} pearls={int(step == 8)} seeds={5 if step == 8 else 0} pills={2 if step == 8 else 0}")
             logs[role] = "\n".join(lines)
         verify_tide(logs)
         for old, new in (("paused=True", "paused=False"), ("kills=5", "kills=6"),
                          ("step=6 wave=0", "step=6 wave=3"), ("step=7", "missing"),
-                         ("pearls=1", "pearls=2"), ("pearls=0", "pearls=1")):
+                         ("seeds=5", "seeds=10"), ("pills=2", "pills=0"), ("pearls=1", "pearls=2"), ("pearls=0", "pearls=1")):
             with self.subTest(new=new), self.assertRaises(RuntimeError):
                 verify_tide({**logs, "Reader0": logs["Reader0"].replace(old, new)})
         with self.assertRaises(RuntimeError):

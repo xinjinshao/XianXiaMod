@@ -246,8 +246,8 @@ def verify_paid_skills(logs):
 def verify_tide(logs):
     stages = [(1, 0), (1, 5), (1, 5), (1, 5), (2, 0), (3, 0), (0, 0), (1, 0), (0, 0)]
     for role in ("server", "Reader0", "Reader1"):
-        rows = re.findall(rf"Loopback tide {role} step=(\d+) wave=(\d+) kills=(\d+) paused=(True|False) pearls=(\d+)", logs[role])
-        expected = [(str(i), str(wave), str(kills), str(i == 2), str(int(i == 8)))
+        rows = re.findall(rf"Loopback tide {role} step=(\d+) wave=(\d+) kills=(\d+) paused=(True|False) pearls=(\d+) seeds=(\d+) pills=(\d+)", logs[role])
+        expected = [(str(i), str(wave), str(kills), str(i == 2), str(int(i == 8)), str(5 if i == 8 else 0), str(2 if i == 8 else 0))
                     for i, (wave, kills) in enumerate(stages)]
         if rows != expected:
             raise RuntimeError(f"Invalid Spirit Tide history on {role}: {rows}")
