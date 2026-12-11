@@ -1,0 +1,91 @@
+"""Start a private tModLoader server and two disposable clients on loopback."""
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def run(engine, dotnet, package, readers, world):
+    if world.name != "SummonProbe.wld":
+        raise ValueError("Expected SummonProbe.wld fixture")
+    for file in (engine / "tModLoader.dll", dotnet, package, world, world.with_suffix(".twld"),
+                 *(readers / f"Reader{i}.{ext}" for i in range(2) for ext in ("plr", "tplr"))):
+        if not file.is_file():
+            raise FileNotFoundError(file)
+    Path(".tml-test").mkdir(exist_ok=True)
+    root = Path(tempfile.mkdtemp(prefix="dual-", dir=".tml-test")).resolve()
+    print(root, flush=True)
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        port = str(sock.getsockname()[1])
+    password = secrets.token_hex(12)
+    processes = []
+
+    def launch(role, extra):
+        save = root / role
+        mods = save / "Mods"
+        mods.mkdir(parents=True)
+        shutil.copyfile(package, mods / "XianXia.tmod")
+        (mods / "enabled.json").write_text('["XianXia"]')
+        (save / "config.json").write_text(json.dumps(dict(
+            Language="en-US", LastLaunchedTModLoaderVersion="1.0",
+            UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
+        (save / "loopback.enabled").touch()
+        args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
+                "-modpath", mods, "-port", port, "-pass", password, *extra]
+        with (root / (role + ".log")).open("wb") as log:
+            proc = subprocess.Popen(args, cwd=engine, stdin=subprocess.PIPE, stdout=log,
+                stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                env=dict(os.environ, FNA3D_FORCE_DRIVER="OpenGL", SDL_AUDIODRIVER="dummy"))
+        processes.append(proc)
+
+    def wait_for(role, text):
+        deadline = time.monotonic() + 100
+        while time.monotonic() < deadline:
+            if any(proc.poll() is not None for proc in processes):
+                raise RuntimeError("process exited before " + text)
+            log = (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
+            if "/ERROR]" in log or "/FATAL]" in log:
+                raise RuntimeError("runtime error in " + role)
+            if text in log:
+                return
+            time.sleep(0.5)
+        raise TimeoutError(text)
+
+    def fixture(source, folder, sidecar):
+        folder.mkdir(parents=True)
+        shutil.copy2(source, folder)
+        shutil.copy2(source.with_suffix(sidecar), folder)
+        return folder / source.name
+
+    try:
+        copy = fixture(world, root / "server" / "Worlds", ".twld")
+        launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy])
+        wait_for("server", "Server started")
+        for name in ("Reader0", "Reader1"):
+            player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
+            launch(name, ["-join", "127.0.0.1", "-player", player])
+            wait_for("server", name + " has joined")
+            wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
+            wait_for("server", "Loopback seeded " + name)
+        for role in ("server", "Reader0", "Reader1"):
+            wait_for(role, f"Loopback verified {role} Reader0=4/8 Reader1=5/24")
+        print("Two clients and server verified cultivation snapshots", flush=True)
+    finally:
+        for marker in root.glob("*/loopback.enabled"):
+            marker.unlink(missing_ok=True)
+        for proc in reversed(processes):
+            if proc.poll() is None:
+                proc.terminate()
+            proc.wait(timeout=10)
+            proc.stdin.close()
+
+
+if __name__ == "__main__":
+    run(*(Path(arg).resolve() for arg in sys.argv[1:]))
