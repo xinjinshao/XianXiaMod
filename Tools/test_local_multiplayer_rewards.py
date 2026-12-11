@@ -1,10 +1,17 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history
+from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_late_trial_needs_three_live_synchronized_timers(self):
+        verify_late_timers([3203, 3212, 3212])
+        verify_late_timers([1, 61, 60])
+        for samples in ([], [30, 30], [0, 1, 1], [4680, 4679, 4678], [120, 120, 181]):
+            with self.assertRaises(RuntimeError):
+                verify_late_timers(samples)
+
     def test_trial_progress_and_server_clock(self):
         log = "\n".join(f"Loopback progression cleared server stage={stage} masks={mask},{mask} ticks={ticks}"
                         for stage, (mask, ticks) in enumerate(zip((8, 24, 56, 120, 248, 504),

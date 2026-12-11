@@ -82,6 +82,11 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
+def verify_late_timers(samples):
+    if len(samples) != 3 or min(samples) <= 0 or max(samples) >= 4680 or max(samples) - min(samples) > 60:
+        raise RuntimeError(f"Late trial timer disagreement {samples}")
+
+
 def verify_trial_history(log, role):
     rows = re.findall(re.escape(f"Loopback progression cleared {role} ") +
                       r"stage=(\d+) masks=(\d+),(\d+) ticks=(\d+)", log)
@@ -160,6 +165,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    late_trial = "--late-trial" in sys.argv
     progression = "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
     reconnect = "--reconnect" in sys.argv
@@ -177,7 +183,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if progression:
+        if late_trial:
+            (save / "late-trial.enabled").touch()
+        elif progression:
             (save / "progression.enabled").touch()
         elif bosses:
             (save / "bosses.enabled").touch()
@@ -261,8 +269,27 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression:
+            if late_trial and name == "Reader0":
+                wait_for("server", "Loopback late trial started")
+            if not catalog and not bosses and not progression and not late_trial:
                 wait_for("server", "Loopback seeded " + name)
+        if late_trial:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback late trial observed {name} remaining=")
+            for name in roles:
+                (root / name / "sample.enabled").touch()
+            samples = []
+            for name in roles:
+                prefix = f"Loopback late trial sampled {name} remaining="
+                wait_for(name, prefix)
+                log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                samples.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
+            verify_late_timers(samples)
+            for name in roles:
+                wait_for(name, f"Loopback late trial cleared {name} masks=504,0")
+            print(f"Verified late trial, observer isolation and completion. Timers {samples}", flush=True)
+            return
         if progression:
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
@@ -433,4 +460,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial")))
