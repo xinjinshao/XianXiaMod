@@ -182,6 +182,8 @@ public partial class SummonAuditSystem
             for (int row = 0; row < height; row++)
                 tiles[column, row] = AuditTileSnapshot.Capture(Main.tile[x + column, y + row]);
         int mode = Main.netMode, local = Main.myPlayer;
+        Item[] savedItems = (Item[])Main.item.Clone();
+        int[] savedReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         int collected = 0;
         var biomeState = player.GetModPlayer<ServerBiomePlayer>();
         try
@@ -207,6 +209,11 @@ public partial class SummonAuditSystem
                 "native Moon Lord unlocks moonbone-dropping cultivators before the Inspector defeat");
 
             const int required = 21; // One for the breakthrough, three talismans at four each, and eight for the altar.
+            // The progression audit can run in a loaded world with unrelated drops already occupying the pool.
+            for (int itemSlot = 0; itemSlot < Main.item.Length; itemSlot++)
+                Main.item[itemSlot] = new Item { whoAmI = itemSlot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            int byproducts = 0;
             for (int attempt = 0; attempt < 64 && collected < required; attempt++)
             {
                 var existing = Main.item.Where(item => item.active).ToHashSet();
@@ -227,6 +234,8 @@ public partial class SummonAuditSystem
                         check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                             "native inventory accepts the pre-Inspector moonbone drop");
                     }
+                    else
+                        byproducts++;
                     drop.TurnToAir();
                 }
                 check(Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
@@ -236,7 +245,9 @@ public partial class SummonAuditSystem
             }
             int carriedSlot = Array.FindIndex(player.inventory, 0, 58, item => item.type == moonbone && item.stack >= required);
             check(collected >= required && carriedSlot >= 0 && player.inventory[carriedSlot].stack == collected,
-                $"native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar (collected={collected}, slot={carriedSlot})");
+                $"native Moonbone Abyss loot supplies the breakthrough, ritual talisman, and later altar (collected={collected}, slot={carriedSlot}, "
+                + $"byproducts={byproducts}, active slots={Main.item.Take(Main.maxItems).Count(item => item.active)}, "
+                + $"actor active={player.active}, actor dead={player.dead}, actor life={player.statLife}, spawn={Main.spawnTileX},{Main.spawnTileY})");
             if (carriedSlot < 10)
                 return carriedSlot;
             int hotbar = summonSlot == 0 ? 1 : 0;
@@ -247,6 +258,10 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            savedItems.CopyTo(Main.item, 0);
+            savedReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+            check(Main.item.SequenceEqual(savedItems) && Main.timeItemSlotCannotBeReusedFor.SequenceEqual(savedReuse),
+                "native Moonbone harvest restores every world item slot and reuse timer");
             for (int column = 0; column < width; column++)
                 for (int row = 0; row < height; row++)
                     tiles[column, row].Restore(Main.tile[x + column, y + row]);
