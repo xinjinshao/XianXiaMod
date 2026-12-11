@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Common.Systems;
 
@@ -40,19 +41,51 @@ public sealed class ClientSaveAuditSystem : ModSystem
             restored ??= Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
     }
 
+    // Allow a full native equipment update between changes. Never reset jump flags manually.
+    private bool CheckCloudBottles(Player player)
+    {
+        bool jump = player.GetJumpState(ExtraJump.CloudInABottle).Enabled;
+        bool immune = player.buffImmune[BuffID.Electrified];
+        if (jump != (ticks < 63) || immune != (ticks < 62)
+            || (ticks == 60 && player.armor[3].type != ModContent.ItemType<TribulationCloudBottle>()))
+        {
+            phase = null;
+            Mod.Logger.Error($"XianXia cloud probe mismatch at {ticks}: jump={jump}, immune={immune}");
+            return false;
+        }
+        switch (ticks)
+        {
+            case 60: player.armor[4] = new Item(ItemID.CloudinaBottle); break;
+            case 61: player.armor[3].TurnToAir(); break;
+            case 62: player.armor[4].TurnToAir(); break;
+            case 63:
+                Mod.Logger.Info("XianXia cloud probe equipment cycle passed");
+                return true;
+        }
+        return false;
+    }
+
     public override void PostUpdateEverything()
     {
         if (phase == null || Main.gameMenu || Main.netMode != NetmodeID.SinglePlayer
             || !Main.LocalPlayer.active || ++ticks < 60) return;
         bool write = phase == "write";
-        phase = null;
         if (Main.ActivePlayerFileData.IsCloudSave || Main.ActiveWorldFileData.IsCloudSave
             || Main.LocalPlayer.name != "Reader0" || Main.worldName != "SummonProbe") return;
-        var reader = Main.LocalPlayer.GetModPlayer<ClassPathReader>();
+        Player player = Main.LocalPlayer;
+        if (!write && !CheckCloudBottles(player)) return;
+        phase = null;
+        var reader = player.GetModPlayer<ClassPathReader>();
         string result = Path.Combine(Main.SavePath, "save-probe.txt");
         if (write)
         {
-            Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().ApplySnapshot(Sample);
+            if (!player.armor[3].IsAir || !player.armor[4].IsAir)
+            {
+                Mod.Logger.Error("XianXia cloud probe requires two empty accessory slots");
+                return;
+            }
+            player.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>());
+            player.GetModPlayer<XianXiaPlayer>().ApplySnapshot(Sample);
             int selected = reader.Read(true);
             DownedBossSystem.DownedSpiritVeinWyrm = !DownedBossSystem.DownedSpiritVeinWyrm;
             string expected = $"{selected},{DownedBossSystem.DownedSpiritVeinWyrm}";

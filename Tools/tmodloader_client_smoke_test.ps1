@@ -153,7 +153,8 @@ try {
                     Test-Path -LiteralPath (Join-Path $runRoot "save-probe.txt") -PathType Leaf
                 } else {
                     $log.Contains("XianXia save probe restored $expectedState") -and
-                        $log.Contains("XianXia cultivation probe restored ")
+                        $log.Contains("XianXia cultivation probe restored ") -and
+                        $log.Contains("XianXia cloud probe equipment cycle passed")
                 }
             }
         }
