@@ -186,6 +186,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string miningInventory = Path.Combine(root, "shallow-mining-inventory.txt");
         bool reload = File.Exists(Path.Combine(root, "server", "moonbone-reload.enabled"));
         bool mine = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-mine.enabled"));
+        bool contend = mine && File.Exists(Path.Combine(Main.SavePath, "shallow-mine-contend.enabled"));
         bool shallowRight = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled"));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
@@ -249,6 +250,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 var file = Main.ActiveWorldFileData;
                 Chest savedChest = Main.chest[moonboneChestIndex];
+                if (contend)
+                {
+                    if (!ShallowMineIsSpent(savedChest.x, savedChest.y)) return;
+                    Report($"{log} server confirmed one mined cell and empty chest");
+                    role = null;
+                    return;
+                }
                 if (mine && (!ShallowMineIsSpent(savedChest.x, savedChest.y) || !File.Exists(miningInventory))) return;
                 if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
                 { FailWipe($"unexpected {structure} audit world path"); return; }
@@ -271,7 +279,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe($"player died before opening {structure} chest: {role}"); return; }
         if (shallowMining)
         {
-            CheckShallowMining(local, chestX, chestY, log, miningInventory);
+            if (contend)
+                CheckShallowMiningContest(local, chestX, chestY, log, root);
+            else
+                CheckShallowMining(local, chestX, chestY, log, miningInventory);
             return;
         }
         if (walkToChest && !moonboneChestReached)
@@ -347,6 +358,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         local.chest = -1;
         NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
+        if (contend && !reload)
+        {
+            shallowMining = true;
+            shallowMineStoneBefore = CountShallowStones(local);
+            wormTicks = 0;
+        }
         if (!shallowMining)
         {
             if (mine && !reload)
@@ -363,6 +380,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int moonboneChestIndex;
     private bool moonboneChestWalking, moonboneChestReached;
     private bool shallowMining;
+    private bool shallowMineReady, shallowMineStruck;
+    private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
 
     private static bool HasShallowOre(int x, int y) =>
@@ -373,6 +392,44 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private static int CountShallowStones(Player player) =>
         player.inventory.Where(item => item.type == ModContent.ItemType<LowGradeSpiritStone>()).Sum(item => item.stack);
+
+    private void CheckShallowMiningContest(Player player, int chestX, int chestY, string log, string root)
+    {
+        int x = chestX - 6, y = chestY + 2;
+        bool orePresent = HasShallowOre(x, y);
+        float target = x * 16 + (orePresent ? 24 : 8);
+        player.velocity.X = System.Math.Clamp((target - player.Center.X) * 0.3f, -2.5f, 2.5f);
+        if (++wormTicks > 3600)
+        { FailWipe("shallow mining contest timed out"); return; }
+        if (System.Math.Abs(player.Center.X - target) > 3) return;
+        if (!shallowMineReady)
+        {
+            if (!orePresent) { FailWipe("contested ore was already mined"); return; }
+            Report($"{log} {role} mine ready");
+            shallowMineReady = true;
+        }
+        if (!File.Exists(Path.Combine(root, "shallow-first-strikes.enabled"))) return;
+        if (!shallowMineStruck)
+        {
+            if (!orePresent) { FailWipe("contested ore disappeared before both initial strikes"); return; }
+            player.PickTile(x, y, new Item(ItemID.CopperPickaxe).pick);
+            Report($"{log} {role} struck intact ore");
+            shallowMineStruck = true;
+            return;
+        }
+        if (!File.Exists(Path.Combine(root, "shallow-finish-mining.enabled"))) return;
+        if (orePresent)
+        {
+            if (wormTicks % 12 == 0) player.PickTile(x, y, new Item(ItemID.CopperPickaxe).pick);
+            return;
+        }
+        if (!ShallowMineIsSpent(chestX, chestY))
+        { FailWipe("adjacent shallow ore changed during the contest"); return; }
+        if (++shallowMineSettledTicks < 90) return;
+        int received = CountShallowStones(player) - shallowMineStoneBefore;
+        Report($"{log} {role} contested stones={received}");
+        role = null;
+    }
 
     private void CheckShallowMining(Player player, int chestX, int chestY, string log, string miningInventory)
     {

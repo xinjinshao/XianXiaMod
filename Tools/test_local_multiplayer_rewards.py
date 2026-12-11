@@ -154,6 +154,16 @@ class RewardTests(unittest.TestCase):
         shallow = {role: log.replace("Heaven court", "Shallow chamber").replace("2/20/2", "12/25/1")
                    for role, log in court.items()}
         verify_moonbone_chest(shallow, walk=True, structure="Shallow chamber")
+        contest = {**shallow, "server": shallow["server"].replace("emptied, released and saved",
+                                                                  "confirmed one mined cell and empty chest")}
+        for name, stones in (("Reader0", 0), ("Reader1", 1)):
+            prefix = f"Loopback Shallow chamber chest {name}"
+            contest[name] += f"\n{prefix} mine ready\n{prefix} struck intact ore\n{prefix} contested stones={stones}"
+        verify_moonbone_chest(contest, walk=True, structure="Shallow chamber", contest=True)
+        for altered in (contest["Reader0"].replace("stones=0", "stones=1"),
+                        contest["Reader0"].replace("struck intact ore", "missing strike")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**contest, "Reader0": altered}, walk=True, structure="Shallow chamber", contest=True)
         mined = {**shallow, "Reader0": shallow["Reader0"] + "\nLoopback Shallow chamber chest Reader0 mined and picked up 1 stone",
                  "server-reload": shallow["server-reload"] + "\nLoopback Shallow chamber chest server reloaded mined cell",
                  "miner-reload": "Loopback Shallow chamber chest Reader0 opened empty\n"

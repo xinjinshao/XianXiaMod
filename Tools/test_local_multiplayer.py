@@ -316,7 +316,7 @@ def verify_cave_walk(logs, structure="moonbone", court_number=None):
             raise RuntimeError(f"Incomplete {structure} walk on {name}: {rows}")
 
 
-def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False):
+def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, shallow_right=False, contest=False):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
               "Shallow chamber": "12/25/1"}[structure]
@@ -335,7 +335,20 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
     for name in ("Reader0", "Reader1"):
         outcome = f"collected {bundle}" if name == winner else "opened empty"
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
-    if mine:
+    if contest:
+        del evidence["server-reload"], evidence[reconnect_log]
+        evidence["server"][-1] = "server confirmed one mined cell and empty chest"
+        received = []
+        for name in ("Reader0", "Reader1"):
+            totals = re.findall(rf"{prefix} {name} contested stones=(\d+)", logs[name])
+            if len(totals) != 1:
+                raise RuntimeError(f"Missing unique contested mining result for {name}")
+            received.append(int(totals[0]))
+            evidence[name].extend([f"{name} mine ready", f"{name} struck intact ore",
+                                   f"{name} contested stones={totals[0]}"])
+        if sorted(received) != [0, 1]:
+            raise RuntimeError(f"Expected exactly one contested stone: {received}")
+    elif mine:
         totals = re.findall(rf"{prefix} {winner} saved mining inventory stones=(\d+)", logs[winner])
         if len(totals) != 1 or int(totals[0]) <= 0:
             raise RuntimeError(f"Invalid saved mining inventory on {winner}: {totals}")
@@ -710,7 +723,8 @@ def run(engine, dotnet, package, readers, world):
     moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
     court_chest = "--heaven-court-chest" in sys.argv
     thunder_chest = "--thunder-shrine-chest" in sys.argv
-    shallow_mine = "--shallow-chamber-mine" in sys.argv
+    shallow_contest = "--shallow-mine-contend" in sys.argv
+    shallow_mine = shallow_contest or "--shallow-chamber-mine" in sys.argv
     shallow_right = "--shallow-chamber-right" in sys.argv
     shallow_chest = shallow_mine or shallow_right or "--shallow-chamber-chest" in sys.argv
     cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest
@@ -776,6 +790,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "shallow-chamber-mine.enabled").touch()
             if shallow_right:
                 (save / "shallow-chamber-right.enabled").touch()
+            if shallow_contest:
+                (save / "shallow-mine-contend.enabled").touch()
             if court_walk:
                 (save / "heaven-court-walk.enabled").write_text(str(court_number), encoding="ascii")
             if court_chest:
@@ -933,6 +949,21 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"{chest_log} {name} collected" if
                          f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace")
                          else f"{chest_log} {name} opened empty")
+            if shallow_contest:
+                for name in clients:
+                    wait_for(name, f"{chest_log} {name} mine ready")
+                (root / "shallow-first-strikes.enabled").touch()
+                for name in clients:
+                    wait_for(name, f"{chest_log} {name} struck intact ore")
+                (root / "shallow-finish-mining.enabled").touch()
+                for name in clients:
+                    wait_for(name, f"{chest_log} {name} contested stones=")
+                wait_for("server", f"{chest_log} server confirmed one mined cell and empty chest")
+                verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                                       for name in ("server", "Reader0", "Reader1")},
+                                      walk=True, structure=structure, contest=True, shallow_right=shallow_right)
+                print("Verified exactly one stone from competing natural ore strikes", flush=True)
+                return
             reconnect, reconnect_log = "Reader1", "Reader1-reload"
             if shallow_mine:
                 reconnect = next(name for name in clients
@@ -1433,4 +1464,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

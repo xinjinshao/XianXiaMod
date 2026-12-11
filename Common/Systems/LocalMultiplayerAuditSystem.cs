@@ -109,6 +109,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.MoonboneWalk;
             moonboneChestWalking = moonboneChestReached = moonboneChestClimbed = false;
             shallowMining = false;
+            shallowMineReady = shallowMineStruck = false;
+            shallowMineSettledTicks = 0;
             starRopeClimbing = false;
             starRopeReturning = starRopeReturnAttached = false;
             starRopeVisitingChest = starRopeChestVisited = false;
