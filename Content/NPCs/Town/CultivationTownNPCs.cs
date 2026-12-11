@@ -154,7 +154,7 @@ public abstract class CultivationTownNPC : ModNPC
     private static string CommissionHint(string npc, Player player)
     {
         var initial = GetInitialCommission(npc);
-        if (initial == null || player == null || !player.active || player.dead)
+        if (initial == null || player == null || !player.active || player.dead || player.ghost)
             return "";
         if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
             return FollowupCommissions.Hint(npc, player);
@@ -165,7 +165,7 @@ public abstract class CultivationTownNPC : ModNPC
 
     internal static string InitialCommissionLedgerGuidance(Player player)
     {
-        if (player == null || !player.active || player.dead)
+        if (player == null || !player.active || player.dead || player.ghost)
             return "";
         foreach (string npc in CommissionOrder)
         {
@@ -347,7 +347,7 @@ public abstract class CultivationTownNPC : ModNPC
 
     internal bool CanInteractForCommission(Player player)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead
+        if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead || player.ghost
             || player.noItems || player.CCed || NPC == null || !NPC.active || player.talkNPC != NPC.whoAmI)
             return false;
         float distance = Microsoft.Xna.Framework.Vector2.DistanceSquared(player.Center, NPC.Center);

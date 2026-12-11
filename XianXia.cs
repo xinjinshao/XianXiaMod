@@ -35,7 +35,7 @@ public class XianXia : Mod
     private static bool TryGetCommissionConversation(Player player, int npcIndex, out CultivationTownNPC town)
     {
         town = null;
-        if (!player.active || player.dead || player.talkNPC != npcIndex
+        if (!player.active || player.dead || player.ghost || player.talkNPC != npcIndex
             || Main.npc == null || npcIndex < 0 || npcIndex >= Main.maxNPCs || npcIndex >= Main.npc.Length
             || Main.npc[npcIndex] is not { active: true, ModNPC: CultivationTownNPC current } npc)
             return false;

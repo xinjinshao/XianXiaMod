@@ -201,6 +201,11 @@ Game.player[0].Center = new(); Game.player[0].dead = true;
 Claim(0);
 Check(town.Claims == 0, "Reject distant or dead players.");
 Game.player[0].dead = false;
+Game.player[0].ghost = true;
+int beforeGhostClaim = ModPacket.Sent.Count;
+Claim(0);
+Check(town.Claims == 0 && ModPacket.Sent.Count == beforeGhostClaim, "Ghost claims cannot consume the sequence or send rewards");
+Game.player[0].ghost = false;
 Claim(0);
 Check(town.Claims == 1 && ModPacket.Sent.Last().Recipient == 0, "Valid commission runs on server and responds only to requester.");
 int commissionReplies = ModPacket.Sent.Count;
@@ -1012,7 +1017,7 @@ foreach(byte route in new byte[]{1,2,3}) {
  Game.player[0].inventory[0]=new Terraria.Item {type=200,stack=1};ChooseRoute((byte)(route%3+1));
  Check((byte)DownedBossSystem.ChosenRoute==route && Game.player[0].inventory[0].stack==1,"Conflicting subsequent selections neither overwrite the world nor consume another material.");
 }
-foreach(Action invalid in new Action[]{()=>ChooseRoute(0),()=>ChooseRoute(4),()=>ChooseRoute(255),()=>ChooseRoute(sender:1),()=>ChooseRoute(sender:-1),()=>ChooseRoute(slot:1),()=>ChooseRoute(type:201),()=>{Game.player[0].dead=true;ChooseRoute();},()=>{Game.player[0].CCed=true;ChooseRoute();},()=>{Game.player[0].State.NetworkInitialized=false;ChooseRoute();},()=>{Game.player[0].State.cultivationStage=CultivationStage.NascentSoul;ChooseRoute();},()=>{DownedBossSystem.DownedBosses.Clear();ChooseRoute();},()=>{Game.tile[0,0].TileType=1;ChooseRoute();},()=>{Game.player[0].inventory[0].type=201;ChooseRoute();}}) {
+foreach(Action invalid in new Action[]{()=>ChooseRoute(0),()=>ChooseRoute(4),()=>ChooseRoute(255),()=>ChooseRoute(sender:1),()=>ChooseRoute(sender:-1),()=>ChooseRoute(slot:1),()=>ChooseRoute(type:201),()=>{Game.player[0].dead=true;ChooseRoute();},()=>{Game.player[0].ghost=true;ChooseRoute();},()=>{Game.player[0].CCed=true;ChooseRoute();},()=>{Game.player[0].State.NetworkInitialized=false;ChooseRoute();},()=>{Game.player[0].State.cultivationStage=CultivationStage.NascentSoul;ChooseRoute();},()=>{DownedBossSystem.DownedBosses.Clear();ChooseRoute();},()=>{Game.tile[0,0].TileType=1;ChooseRoute();},()=>{Game.player[0].inventory[0].type=201;ChooseRoute();}}) {
  SetupRoute();invalid();Check(DownedBossSystem.ChosenRoute==DownedBossSystem.EndgameRoute.None && Game.player[0].inventory[0].stack==1,"Invalid route requests and unmet gates cannot change the world or spend material.");
 }
 using(var bytes=new MemoryStream()) {

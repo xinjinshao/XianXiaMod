@@ -113,7 +113,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
 }
 for(int i=0;i<entries.Length;i++){
  var entry=entries[i];
- foreach(Action blocker in new Action[]{()=>Main.netMode=1,()=>Main.LocalPlayer.active=false,()=>Main.LocalPlayer.dead=true,()=>Main.LocalPlayer.noItems=true,()=>Main.LocalPlayer.CCed=true,()=>entry.Town.NPC.active=false,()=>Main.LocalPlayer.talkNPC=-1,()=>Main.LocalPlayer.Center=new(601,0)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Unavailable")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before,"Invalid requester/context cannot claim");}
+ foreach(Action blocker in new Action[]{()=>Main.netMode=1,()=>Main.LocalPlayer.active=false,()=>Main.LocalPlayer.dead=true,()=>Main.LocalPlayer.ghost=true,()=>Main.LocalPlayer.noItems=true,()=>Main.LocalPlayer.CCed=true,()=>entry.Town.NPC.active=false,()=>Main.LocalPlayer.talkNPC=-1,()=>Main.LocalPlayer.Center=new(601,0)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Unavailable")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before,"Invalid requester/context cannot claim");}
  Prepare(i);Main.netMode=1;Main.npc[i]=entry.Town.NPC;ModPacket.Sent.Clear();string shop="";entry.Town.OnChatButtonClicked(false,ref shop);
  byte[] request = ModPacket.Sent.Single();
  Check(request.Length == 39 && request[0] == 18 && BitConverter.ToInt16(request, 1) == i
@@ -131,6 +131,10 @@ for(int i=0;i<entries.Length;i++) {
  Check(DownedBossSystem.SectReputation==reputation&&Main.LocalPlayer.Rewards.Count==rewards&&DownedBossSystem.ClaimedCommissions.Count==claimed,"Reading ready guidance grants no reputation items or claim flags");
  DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ledger guidance");
  Prepare(i,false); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Guidance requires the primary commission first");
+ Prepare(i); Main.LocalPlayer.ghost=true; Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Ghost readers cannot produce ledger guidance");
+ Check(FollowupCommissions.Hint(entry.Town.Name,Main.LocalPlayer)=="","Ghost cannot see a claimable followup in dialogue");
+ Prepare(i,false); Main.LocalPlayer.ghost=true;
+ Check(CultivationTownNPC.InitialCommissionLedgerGuidance(Main.LocalPlayer)=="","Ghost cannot see a claimable primary commission");
  Prepare(i); Main.LocalPlayer.dead=true; Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Dead readers cannot produce ledger guidance");
 }
 Check(FollowupCommissions.LedgerGuidance(null)=="","Absent reader has no ledger guidance");
@@ -142,13 +146,14 @@ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedLedger(1, 
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i];
  foreach(bool primaryBossDown in new[]{false,true})
- foreach(string invalid in new[]{"client","inactive","dead","blocked","controlled","wrong talk","far","nan"}) {
+ foreach(string invalid in new[]{"client","inactive","dead","ghost","blocked","controlled","wrong talk","far","nan"}) {
   Prepare(i,false); var actor=Main.LocalPlayer;
   if(!primaryBossDown) DownedBossSystem.DownedBosses.Remove(entry.PrimaryBoss);
   switch(invalid) {
    case "client": Main.netMode=1; break;
    case "inactive": actor.active=false; break;
    case "dead": actor.dead=true; break;
+   case "ghost": actor.ghost=true; break;
    case "blocked": actor.noItems=true; break;
    case "controlled": actor.CCed=true; break;
    case "wrong talk": actor.talkNPC=-1; break;

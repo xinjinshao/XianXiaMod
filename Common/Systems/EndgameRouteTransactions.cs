@@ -17,7 +17,7 @@ public static class EndgameRouteTransactions
     internal const string WorldRouteLocked = "Mods.XianXia.Routes.WorldRouteLocked";
     internal const string LockedRewardNeedsCore = "Mods.XianXia.Routes.LockedRewardNeedsCore";
 
-    private static bool CanAct(Player player) => player.active && !player.dead && !player.noItems && !player.CCed;
+    private static bool CanAct(Player player) => player.active && !player.dead && !player.ghost && !player.noItems && !player.CCed;
 
     public static DownedBossSystem.EndgameRoute AdjacentPreview(DownedBossSystem.EndgameRoute current, bool previous) =>
         (DownedBossSystem.EndgameRoute)(previous ? current <= DownedBossSystem.EndgameRoute.RebuildHeaven || current > DownedBossSystem.EndgameRoute.AcceptStarAbyss ? 3 : (int)current - 1

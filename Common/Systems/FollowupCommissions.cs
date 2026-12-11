@@ -45,7 +45,7 @@ public static class FollowupCommissions
 
     public static string LedgerGuidance(Player player)
     {
-        if (player == null || !player.active || player.dead) return "";
+        if (player == null || !player.active || player.dead || player.ghost) return "";
         string blocked = "";
         foreach (string npc in new[] { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver", "ArchiveScrollSpirit", "FallenHeavenMessenger" }) {
             Entry entry = Find(npc);
@@ -64,7 +64,7 @@ public static class FollowupCommissions
     public static string Hint(string npc, Player player)
     {
         Entry entry = Find(npc);
-        if (entry == null || player == null || !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)) return "";
+        if (entry == null || player == null || player.ghost || !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)) return "";
         string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
         if (DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) return "\n\n" + Language.GetTextValue(key + "Completed");
         NetworkText reason = Blocker(player, entry);
@@ -74,7 +74,7 @@ public static class FollowupCommissions
     {
         response = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
         Entry entry = Find(npcName);
-        if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead
+        if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead || player.ghost
             || player.CCed || player.noItems || npc == null || !npc.active || npc.ModNPC?.Name != npcName
             || player.talkNPC != npc.whoAmI
             || entry == null || !DownedBossSystem.ClaimedCommissions.Contains(entry.Prior)) return false;

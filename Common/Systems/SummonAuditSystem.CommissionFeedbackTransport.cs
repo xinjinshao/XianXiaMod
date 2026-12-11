@@ -201,6 +201,8 @@ public partial class SummonAuditSystem
                 actor.Center = previousCenter;
                 DeliverLate(() => actor.dead = true, "native late commission feedback cannot update chat for a dead reader");
                 actor.dead = false;
+                DeliverLate(() => actor.ghost = true, "native delayed commission reply leaves ghost chat untouched");
+                actor.ghost = false;
                 DeliverLate(() => Main.npc[slot].active = false, "native late commission feedback cannot update chat for a vanished NPC");
                 Main.npc[slot].active = true;
                 if (i == 0)
