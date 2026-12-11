@@ -256,6 +256,16 @@ foreach(float y in new[] { float.NaN, float.PositiveInfinity, float.NegativeInfi
     Check(!invalidSpawn.netUpdate && invalidSpawn.lifeMax == 40 && SpiritTideSystem.Kills == killsBeforeSpawn,
         "Invalid or below-surface positions cannot receive tide stats or credit.");
 }
+var descendedEnemy = new NPC();
+var descendedHook = new SpiritTideEnemies();
+descendedHook.OnSpawn(descendedEnemy, new EntitySource_SpawnNPC());
+int killsBeforeDescent = SpiritTideSystem.Kills;
+descendedEnemy.Center = new(0, (float)Main.worldSurface * 16);
+descendedHook.OnKill(descendedEnemy);
+descendedEnemy.Center = new(0, 100);
+descendedHook.OnKill(descendedEnemy);
+Check(descendedEnemy.lifeMax > 40 && SpiritTideSystem.Kills == killsBeforeDescent,
+    "A tide enemy that dies underground cannot advance the event, even if its kill hook repeats at the surface.");
 int before=SpiritTideSystem.Kills;foreach(var n in new[]{new NPC{SpawnedFromStatue=true},new NPC{Center=new(0,2000)},new NPC{type=99}}){var h=new SpiritTideEnemies();h.OnSpawn(n,new EntitySource_SpawnNPC());h.OnKill(n);}hook.OnSpawn(new NPC(),new OtherSource());hook.OnKill(new NPC());Check(SpiritTideSystem.Kills==before,"Statues underground unrelated and artificial enemies excluded");
 var reused = new NPC();
 var reusedHook = new SpiritTideEnemies();

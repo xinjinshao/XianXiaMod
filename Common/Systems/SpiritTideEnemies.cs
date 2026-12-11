@@ -88,8 +88,7 @@ public class SpiritTideEnemies : GlobalNPC
         }
         if(tideSpawnApplied||Main.netMode==NetmodeID.MultiplayerClient||!SpiritTideSystem.Active
             || source is not EntitySource_SpawnNPC || npc.SpawnedFromStatue) return;
-        float spawnY = npc.Center.Y;
-        if (!float.IsFinite(spawnY) || spawnY < 0 || spawnY >= Main.worldSurface * 16) return;
+        if (!IsSurfaceHeight(npc.Center.Y)) return;
         int reinforcementWave = FirstReinforcementWave(npc.type);
         if (npc.type != Slime && npc.type != Worm && npc.type != Bat
             && (reinforcementWave == 0 || SpiritTideSystem.Wave < reinforcementWave)) return;
@@ -100,9 +99,15 @@ public class SpiritTideEnemies : GlobalNPC
         npc.defDefense = npc.defense = npc.defense + SpiritTideSystem.Wave * 3;
         npc.netUpdate = true;
     }
+    private static bool IsSurfaceHeight(float y) =>
+        float.IsFinite(y) && y >= 0 && y < Main.worldSurface * 16;
+
     public override void OnKill(NPC npc)
     {
-        if(tideEnemy) { tideEnemy=false;if(tideRun==SpiritTideSystem.RunId)SpiritTideSystem.RegisterKill(npc); }
+        if (!tideEnemy) return;
+        tideEnemy = false;
+        if (tideRun == SpiritTideSystem.RunId && IsSurfaceHeight(npc.Center.Y))
+            SpiritTideSystem.RegisterKill(npc);
     }
 
     private bool TideEnded => tideEnemy && (!SpiritTideSystem.Active || Main.dayTime
