@@ -297,6 +297,7 @@ namespace Terraria.ModLoader
     {
         public Mod Mod=new(); public virtual void Load() { } public virtual void Unload() { }
         public virtual void ClearWorld() { }
+        public virtual void OnWorldUnload() { }
         public virtual void PostUpdatePlayers() { }
         public virtual void SaveWorldData(IO.TagCompound tag) { }
         public virtual void LoadWorldData(IO.TagCompound tag) { }
@@ -416,6 +417,7 @@ namespace XianXia.Common.Players
         {
             var packet = new Terraria.ModLoader.ModPacket();
             packet.Write((byte)4); packet.Write((byte)0); CaptureSnapshot().Write(packet);
+            packet.Write(global::XianXia.Common.Systems.CultivationNetworkingSystem.NextSnapshot());
             packet.Send(toWho, fromWho);
         }
     }

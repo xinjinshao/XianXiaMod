@@ -105,8 +105,8 @@ Check(Game.player[0].State.spiritualEnergy == 0 && ModPacket.Sent.Count == 0, "R
 for (int length = 0; length < 16; length++) Packet(0, writer => writer.Write(new byte[length]));
 Check(Game.player[0].State.spiritualEnergy == 0 && ModPacket.Sent.Count == 0, "Truncated packets must be harmless.");
 CultivationSnapshot initial = new(40, 1, true, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-void FullState(int sender, byte message, byte index, CultivationSnapshot state) => Packet(sender, writer =>
-{ writer.Write(message); writer.Write(index); state.Write(writer); });
+void FullState(int sender, byte message, byte index, CultivationSnapshot state, long order = 1) => Packet(sender, writer =>
+{ writer.Write(message); writer.Write(index); state.Write(writer); if (message == 4) writer.Write(order); });
 State(0, 0, 40, 1);
 Check(Game.player[0].State.spiritualEnergy == 0, "Runtime reports cannot initialize a realm.");
 FullState(0, 3, 1, initial);
@@ -138,6 +138,19 @@ Check(Game.player[0].State.spiritualEnergy == 40 && ModPacket.Sent.Count == 1, "
 Game.netMode = NetmodeID.MultiplayerClient;
 FullState(256, 4, 0, initial with { Stage = 3, Timer = 100, TrialStage = 3, Intensity = 2, Kind = 1 });
 Check(Game.player[0].State.Snapshot.Timer == 100, "Client receives complete canonical trial state.");
+FullState(256, 4, 0, initial with { Energy = 31 }, 3);
+foreach (long order in new long[] { 2, 3, 0, -1 })
+{
+    FullState(256, 4, 0, initial with { Energy = 1 }, order);
+    Check(Game.player[0].State.spiritualEnergy == 31, "Stale, duplicate and invalid snapshots cannot roll back a newer state");
+}
+FullState(256, 4, 0, initial with { Energy = 999 }, 6);
+Packet(256, w => { w.Write((byte)4); w.Write((byte)0); initial.Write(w); w.Write(4); });
+Check(Game.player[0].State.spiritualEnergy == 31, "Truncated order and invalid state leave the recipient unchanged");
+FullState(256, 4, 0, initial with { Energy = 32 }, 4);
+FullState(256, 4, 1, initial with { Energy = 24 }, 1);
+Check(Game.player[0].State.spiritualEnergy == 32 && Game.player[1].State.spiritualEnergy == 24,
+    "Invalid messages do not advance order and each player receives an independent sequence");
 Game.netMode = NetmodeID.Server;
 
 // Actual inventory transaction code; only the Terraria item effect is stubbed.
@@ -1973,6 +1986,9 @@ foreach(int sender in new[]{-1,0,1,255}) {
  FullState(sender,4,0,initial);
  Check(Game.player[0].State.spiritualEnergy==0,"Only server-origin client snapshots can replace state");
 }
+FullState(256,4,0,initial);
+Check(Game.player[0].State.spiritualEnergy==0,"Replacing the player object does not erase the slot replay guard");
+new CultivationNetworkingSystem().ClearWorld();
 FullState(256,4,0,initial);
 Check(Game.player[0].State.spiritualEnergy==40,"Canonical server snapshot still applies on ready owner");
 foreach(int shape in Enumerable.Range(0,4)) {

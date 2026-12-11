@@ -157,6 +157,7 @@ public class XianXia : Mod
             }
             else if (message == 4 && Main.netMode == NetmodeID.MultiplayerClient)
             {
+                if (!CultivationNetworkingSystem.AcceptSnapshot(index, reader.ReadInt64())) return;
                 target.NotifySnapshot(state);
                 target.ApplySnapshot(state);
             }

@@ -12,6 +12,7 @@ public partial class SummonAuditSystem
 {
     private static void AuditPacketDispatch(Action<bool, string> check)
     {
+        long previousOrder = CultivationNetworkingSystem.ClientSnapshots[0];
         var oldPlayers = Main.player; var oldNpcs = Main.npc; var oldClients = (RemoteClient[])Netplay.Clients.Clone();
         int oldMode = Main.netMode, oldLocal = Main.myPlayer; bool oldBroadcast = NetMessage.buffer[0].broadcast;
         Player unready = oldPlayers.FirstOrDefault(player => player != null && !player.TryGetModPlayer<XianXiaPlayer>(out _));
@@ -77,14 +78,22 @@ public partial class SummonAuditSystem
                 && inscription.BeginTransaction() && inscription.TryReportRouteLocked(),
                 "native reconnect on the same player object starts with fresh inscription and route state");
             Main.netMode = NetmodeID.MultiplayerClient; Main.myPlayer = 0;
+            CultivationNetworkingSystem.ClientSnapshots[0] = 0;
             var recipient = new Player { whoAmI = 0, active = true }; Main.player = new Player[] { recipient };
             recipient.GetModPlayer<XianXiaPlayer>().ApplySnapshot(initial);
             foreach (int sender in new[] { -1, 0, 1, 255 }) {
-                Deliver(4, sender, writer => { writer.Write((byte)0); (initial with { Energy = 30 }).Write(writer); });
+                Deliver(4, sender, writer => { writer.Write((byte)0); (initial with { Energy = 30 }).Write(writer); writer.Write(10L); });
                 check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 40, "native client rejects snapshot without server origin");
             }
-            Deliver(4, 256, writer => { writer.Write((byte)0); (initial with { Energy = 20 }).Write(writer); });
+            Deliver(4, 256, writer => { writer.Write((byte)0); (initial with { Energy = 20 }).Write(writer); writer.Write(3L); });
             check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 20, "native client still applies canonical server snapshot");
+            foreach (long order in new long[] { 2, 3, 0, -1 })
+            {
+                Deliver(4, 256, writer => { writer.Write((byte)0); initial.Write(writer); writer.Write(order); });
+                check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 20, "native client rejects stale snapshot order");
+            }
+            Deliver(4, 256, writer => { writer.Write((byte)0); initial.Write(writer); writer.Write(4L); });
+            check(recipient.GetModPlayer<XianXiaPlayer>().spiritualEnergy == 40, "native newer delivery with unchanged resource revision applies");
             foreach (int shape in Enumerable.Range(0, 4)) {
                 Main.player = shape == 0 ? null : shape == 1 ? Array.Empty<Player>() : new Player[] { shape == 2 ? null : unready };
                 Deliver(4, 256, writer => { writer.Write((byte)0); initial.Write(writer); });
@@ -97,6 +106,7 @@ public partial class SummonAuditSystem
                 check(true, "native commission dispatch skips missing NPC table or slot");
             }
         } finally {
+            CultivationNetworkingSystem.ClientSnapshots[0] = previousOrder;
             Main.player = oldPlayers; Main.npc = oldNpcs; oldClients.CopyTo(Netplay.Clients, 0);
             Main.netMode = oldMode; Main.myPlayer = oldLocal; NetMessage.buffer[0].broadcast = oldBroadcast;
         }

@@ -960,6 +960,8 @@ public class XianXiaPlayer : ModPlayer
         packet.Write((byte)Player.whoAmI);
         CultivationSnapshot state = CaptureSnapshot();
         state.Write(packet);
+        if (Main.netMode == NetmodeID.Server)
+            packet.Write(global::XianXia.Common.Systems.CultivationNetworkingSystem.NextSnapshot());
         packet.Send(toWho, fromWho);
         if (toWho == -1) lastSentSnapshot = state;
     }
