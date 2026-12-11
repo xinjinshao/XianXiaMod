@@ -182,7 +182,9 @@ def verify_cast_trace(logs):
 
 
 def verify_skill_denials(logs):
-    expected = (("NeedArtifact", "NeedSpiritSevering"), ("NeedWard", "NeedTribulation"))
+    shared = ("BreakthroughRequiresHardmode", "BreakthroughRequiresPlantera", "BreakthroughRequiresGolem")
+    expected = (("NeedArtifact", "NeedSpiritSevering", *shared, "NeedEnergy", "NeedEnergy"),
+                ("NeedWard", "NeedTribulation", *shared, "BreakthroughRequiresMoonLord", "NeedEnergy"))
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback denial {role} owner=(\d+) index=(\d+) reason=(\w+)", logs[role])
         counts = re.findall(rf"Loopback denial complete {role} count=(\d+)", logs[role])
@@ -191,7 +193,7 @@ def verify_skill_denials(logs):
             if rows or counts != ["0"]:
                 raise RuntimeError("Unexpected server notification")
             continue
-        if len(inputs) != 1 or counts != ["2"] or rows != [
+        if len(inputs) != 1 or counts != ["7"] or rows != [
                 (inputs[0], str(i), name) for i, name in enumerate(expected[int(inputs[0])])]:
             raise RuntimeError(f"Unexpected skill feedback on {role}: {rows}")
 
@@ -671,6 +673,11 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback denial ready {name}")
             for name in roles:
                 (root / name / "request-skills.enabled").touch()
+            for index in range(2, 7):
+                for name in roles:
+                    wait_for(name, f"Loopback gate checked {name} index={index - 1}")
+                for name in roles:
+                    (root / name / f"world-gate-{index}.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback denial complete {name} count=")
             logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")

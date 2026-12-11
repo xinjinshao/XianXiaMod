@@ -10,15 +10,19 @@ class RewardTests(unittest.TestCase):
     def test_skill_denials(self):
         logs = {"server": "Loopback denial complete server count=0"}
         for owner, reasons in enumerate((("NeedArtifact", "NeedSpiritSevering"), ("NeedWard", "NeedTribulation"))):
+            reasons += ("BreakthroughRequiresHardmode", "BreakthroughRequiresPlantera", "BreakthroughRequiresGolem",
+                        "BreakthroughRequiresMoonLord" if owner else "NeedEnergy", "NeedEnergy")
             role = f"Reader{1-owner}"
             lines = [f"Loopback input {role} step=0 available=True owner={owner}"]
             lines.extend(f"Loopback denial {role} owner={owner} index={i} reason={reason}"
                          for i, reason in enumerate(reasons))
-            lines.append(f"Loopback denial complete {role} count=2")
+            lines.append(f"Loopback denial complete {role} count=7")
             logs[role] = "\n".join(lines)
         verify_skill_denials(logs)
         for old, new in (("NeedWard", "NeedArtifact"), ("NeedTribulation", "NeedSpiritSevering"),
-                         ("index=1", "index=0"), ("count=2", "count=1"), ("owner=1", "owner=0"),
+                         ("BreakthroughRequiresMoonLord", "NeedEnergy"), ("NeedEnergy", "BreakthroughRequiresMoonLord"),
+                         ("BreakthroughRequiresGolem", "BreakthroughRequiresPlantera"),
+                         ("index=1", "index=0"), ("count=7", "count=6"), ("owner=1", "owner=0"),
                          ("Loopback denial Reader0", "missing")):
             with self.subTest(new=new), self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, "Reader0": logs["Reader0"].replace(old, new)})

@@ -105,7 +105,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "ammo.enabled")))
         {
             phase = Phase.Ammo;
-            ammoStep = denialCount = 0;
+            ammoStep = denialCount = worldGate = 0;
             ammoInput = false;
             return;
         }

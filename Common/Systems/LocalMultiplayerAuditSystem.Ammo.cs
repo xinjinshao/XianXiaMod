@@ -119,13 +119,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++ammoStep == 4) wormTicks = 0;
     }
 
-    private int denialCount;
+    private int denialCount, worldGate;
+    private static string DenialKey(string reason) =>
+        (reason.StartsWith("BreakthroughRequires", System.StringComparison.Ordinal)
+            ? "Mods.XianXia.Progression." : "Mods.XianXia.Skills.") + reason;
+
     private static string ExpectedDenial(int owner, int index) => (owner, index) switch
     {
         (0, 0) => "NeedArtifact",
         (1, 0) => "NeedWard",
         (0, 1) => "NeedSpiritSevering",
         (1, 1) => "NeedTribulation",
+        (_, 2) => "BreakthroughRequiresHardmode",
+        (_, 3) => "BreakthroughRequiresPlantera",
+        (_, 4) => "BreakthroughRequiresGolem",
+        (1, 5) => "BreakthroughRequiresMoonLord",
+        (0, 5) or (_, 6) => "NeedEnergy",
         _ => null
     };
 
@@ -133,8 +142,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         int owner = Main.myPlayer;
         string expected = ExpectedDenial(owner, denialCount);
-        string key = "Mods.XianXia.Skills." + expected;
-        if (expected == null || !Language.Exists(key) || text != Language.GetTextValue(key) || text.Contains("{$"))
+        if (expected == null) { FailWipe("extra skill feedback"); return; }
+        string key = DenialKey(expected);
+        if (!Language.Exists(key) || text != Language.GetTextValue(key) || text.Contains("{$"))
         { FailWipe($"unexpected skill feedback {text}"); return; }
         Report($"Loopback denial {role} owner={owner} index={denialCount} reason={expected}");
         denialCount++;
@@ -154,7 +164,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             actor.inventory[0] = item;
             NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
         }
-        if (stable > 360) { FailWipe("skill denial timeout"); return; }
+        if (stable > 1200) { FailWipe($"skill denial timeout gate={worldGate} count={denialCount}"); return; }
         if (!matched)
         {
             if (!Main.player.Take(2).All(p => p.HeldItem.type == TypeFor(p.whoAmI) && RefinedArtifact.IsAwakened(p.HeldItem))) return;
@@ -162,6 +172,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback denial ready {role}");
         }
         if (!File.Exists(Path.Combine(Main.SavePath, "request-skills.enabled"))) return;
+        if (worldGate >= 2)
+        {
+            CheckWorldGate(server);
+            return;
+        }
         if (++wormTicks == 1 || wormTicks == 61)
         {
             if (!server)
@@ -178,6 +193,39 @@ public sealed partial class LocalMultiplayerAuditSystem
             p.GetModPlayer<XianXiaPlayer>().activeSkillCooldown != 0))
         { FailWipe("denied skill changed resources or cooldown"); return; }
         if (wormTicks < 150 || !server && denialCount != 2) return;
+        Report($"Loopback gate checked {role} index=1");
+        worldGate = 2;
+        wormTicks = 0;
+    }
+
+    private void CheckWorldGate(bool server)
+    {
+        if (!File.Exists(Path.Combine(Main.SavePath, $"world-gate-{worldGate}.enabled"))) return;
+        if (++wormTicks == 1 && server)
+        {
+            Main.hardMode = worldGate >= 3;
+            NPC.downedPlantBoss = worldGate >= 4;
+            NPC.downedGolemBoss = worldGate >= 5;
+            NPC.downedMoonlord = worldGate >= 6;
+            NetMessage.SendData(MessageID.WorldData);
+            SetCommissionStage((int)CultivationStage.Tribulation);
+        }
+        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision != 0 ||
+            p.GetModPlayer<XianXiaPlayer>().activeSkillCooldown != 0))
+        { FailWipe("world gate changed resources or cooldown"); return; }
+        if (wormTicks == 30 && !server)
+        {
+            int owner = Main.myPlayer;
+            var skill = owner == 0 ? ArtifactSkill.HeavenLawVolley : ArtifactSkill.CodexConstellation;
+            string reason = ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer, skill);
+            if (reason != DenialKey(ExpectedDenial(owner, worldGate)))
+            { FailWipe($"gate {worldGate} preview mismatch: {reason}"); return; }
+            ArtifactSkillTransactions.Request(Main.LocalPlayer, skill);
+        }
+        if (wormTicks < 90 || !server && denialCount != worldGate + 1) return;
+        Report($"Loopback gate checked {role} index={worldGate}");
+        wormTicks = 0;
+        if (++worldGate <= 6) return;
         Report($"Loopback denial complete {role} count={denialCount}");
         role = null;
     }
