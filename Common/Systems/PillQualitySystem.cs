@@ -73,8 +73,8 @@ public class PillQualitySystem : GlobalItem
     }
     public override void LoadData(Item item, TagCompound tag)
     {
-        Quality = PillQualityRules.Normalize(tag.GetInt("quality"));
-        Crafted = tag.GetBool("crafted");
+        Quality = PillQualityRules.Normalize(tag.ReadInteger("quality"));
+        Crafted = tag.ReadFlag("crafted");
     }
     public override void NetSend(Item item, BinaryWriter writer)
     {

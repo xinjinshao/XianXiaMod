@@ -26,7 +26,7 @@ public class InscribedEquipment : GlobalItem
         tag["inscriptionVersion"] = 1;
         tag["inscription"] = (int)Kind;
     }
-    public override void LoadData(Item item, TagCompound tag) => Kind = InscriptionRules.Normalize(tag.GetInt("inscription"));
+    public override void LoadData(Item item, TagCompound tag) => Kind = InscriptionRules.Normalize(tag.ReadInteger("inscription"));
     public override void NetSend(Item item, BinaryWriter writer) => writer.Write((byte)Kind);
     public override void NetReceive(Item item, BinaryReader reader) => Kind = InscriptionRules.Normalize(reader.ReadByte());
     public override void UpdateAccessory(Item item, Player player, bool hideVisual) =>

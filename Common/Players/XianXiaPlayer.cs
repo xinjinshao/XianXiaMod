@@ -731,40 +731,28 @@ public class XianXiaPlayer : ModPlayer
 
     public override void LoadData(TagCompound tag)
     {
-        // Inspect raw NBT first. Typed getters throw on incompatible data and
-        // one damaged field must not prevent loading the rest of the character.
-        object Raw(string key) => tag.ContainsKey(key) ? tag[key] : null;
-        int ReadInteger(string key) => Raw(key) switch
-        {
-            byte value => value,
-            short value => value,
-            int value => value,
-            long value when value is >= int.MinValue and <= int.MaxValue => (int)value,
-            _ => 0
-        };
-
         // A save restores persistent timers, never in-flight requests or temporary protection.
         // Keep the current connection's import guard and resource revision intact.
         ResetTransientActions();
-        activeSkillCooldown = Math.Clamp(ReadInteger("activeSkillCooldown"), 0, ArtifactSkillRules.MaximumCooldown);
-        tribulationWeakness = Math.Clamp(ReadInteger("tribulationWeakness"), 0, 10800);
-        int savedStage = ReadInteger("cultivationStage");
+        activeSkillCooldown = Math.Clamp(tag.ReadInteger("activeSkillCooldown"), 0, ArtifactSkillRules.MaximumCooldown);
+        tribulationWeakness = Math.Clamp(tag.ReadInteger("tribulationWeakness"), 0, 10800);
+        int savedStage = tag.ReadInteger("cultivationStage");
         cultivationStage = savedStage >= 0 && savedStage <= 8 ? (CultivationStage)savedStage : CultivationStage.None;
-        spiritPressure = Math.Clamp(ReadInteger("spiritPressure"), 0, 100);
-        tribulationTimer = Math.Clamp(ReadInteger("tribulationTimer"), 0, 6000);
-        tribulationStage = ReadInteger("tribulationStage");
-        tribulationAttempts = Math.Clamp(ReadInteger("tribulationAttempts"), 0, 10);
+        spiritPressure = Math.Clamp(tag.ReadInteger("spiritPressure"), 0, 100);
+        tribulationTimer = Math.Clamp(tag.ReadInteger("tribulationTimer"), 0, 6000);
+        tribulationStage = tag.ReadInteger("tribulationStage");
+        tribulationAttempts = Math.Clamp(tag.ReadInteger("tribulationAttempts"), 0, 10);
         clearedTribulationStages.Clear();
-        foreach (int stage in Raw("clearedTribulationStages") as IEnumerable<int> ?? Array.Empty<int>())
+        foreach (int stage in tag.Raw("clearedTribulationStages") as IEnumerable<int> ?? Array.Empty<int>())
         {
             if (stage >= (int)CultivationStage.Foundation && stage <= (int)cultivationStage)
                 clearedTribulationStages.Add(stage);
         }
         tribulationComprehension = clearedTribulationStages.Count;
         maxSpiritualEnergy = GetMaxSpiritualEnergy(cultivationStage) + tribulationComprehension * 5;
-        spiritualEnergy = Math.Clamp(ReadInteger("spiritualEnergy"), 0, maxSpiritualEnergy);
-        discoveredSpiritualEnergy = Raw("discoveredSpiritualEnergy") is true or (byte)1 || cultivationStage > CultivationStage.None;
-        arrayDeploymentCooldown = Math.Clamp(ReadInteger("arrayDeploymentCooldown"), 0, 60 * 8);
+        spiritualEnergy = Math.Clamp(tag.ReadInteger("spiritualEnergy"), 0, maxSpiritualEnergy);
+        discoveredSpiritualEnergy = tag.ReadFlag("discoveredSpiritualEnergy") || cultivationStage > CultivationStage.None;
+        arrayDeploymentCooldown = Math.Clamp(tag.ReadInteger("arrayDeploymentCooldown"), 0, 60 * 8);
         if (tribulationStage != (int)cultivationStage || cultivationStage < CultivationStage.Foundation
             || clearedTribulationStages.Contains(tribulationStage))
             tribulationTimer = 0;

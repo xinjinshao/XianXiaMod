@@ -288,6 +288,32 @@ using(var data=new MemoryStream()) {
 }
 refinedType.GetMethod("LoadData").Invoke(refinedLoaded,new[]{refinementOwner,Tag(("refinement",999))});
 Check(Refinement(refinedLoaded)==0,"Invalid real item save cannot grant excessive refinement.");
+void CheckArtifactSave(object level, object awake, object route, int expectedLevel, bool expectedAwake, int expectedRoute)
+{
+    var metadata = Tag(("refinement", level), ("awakened", awake), ("daoRoute", route));
+    refinedType.GetMethod("LoadData").Invoke(refinedLoaded, new[] { refinementOwner, metadata });
+    Check(Refinement(refinedLoaded) == expectedLevel
+        && (bool)refinedType.GetProperty("Awakened").GetValue(refinedLoaded) == expectedAwake
+        && Convert.ToInt32(refinedType.GetProperty("DaoRoute").GetValue(refinedLoaded)) == expectedRoute,
+        "Artifact load retains only valid metadata with satisfied dependencies.");
+}
+CheckArtifactSave((short)3, (byte)1, 2L, 3, true, 2);
+CheckArtifactSave(3, true, "2", 3, true, 0);
+CheckArtifactSave(3, "true", 2, 3, false, 0);
+CheckArtifactSave(3, (byte)2, 2, 3, false, 0);
+CheckArtifactSave(4294967299L, true, 2, 0, false, 0);
+CheckArtifactSave("3", true, 2, 0, false, 0);
+CheckArtifactSave(2, true, 3, 2, false, 0);
+LoadInscription(copiedInscription, Tag(("inscription", (byte)5)));
+Check(Inscription(copiedInscription) == 5, "Legacy numeric inscription survives.");
+LoadInscription(copiedInscription, Tag(("inscription", "5")));
+Check(Inscription(copiedInscription) == 0, "Malformed inscription clears the previous value.");
+LoadQuality(loadedQuality, Tag(("quality", "4"), ("crafted", true)));
+Check(Grade(loadedQuality) == 2 && (bool)qualityType.GetProperty("Crafted").GetValue(loadedQuality),
+    "Malformed quality falls back to standard without losing crafting provenance.");
+LoadQuality(loadedQuality, Tag(("quality", 4L), ("crafted", "true")));
+Check(Grade(loadedQuality) == 4 && !(bool)qualityType.GetProperty("Crafted").GetValue(loadedQuality),
+    "Invalid crafting flag cannot erase valid quality or grant provenance.");
 Console.WriteLine($"Gameplay/save/refinement regression passed: {assertions} assertions against compiled mod and official engine.");
 
 // Actual compiled character state persists skill cooldown but never resumes ward protection.

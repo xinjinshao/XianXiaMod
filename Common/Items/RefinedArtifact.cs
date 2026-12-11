@@ -42,7 +42,14 @@ public class RefinedArtifact : GlobalItem
         tag["awakened"] = SupportsAwakening(item) && Awakened;
         tag["daoRoute"] = SupportsDaoTransformation(item) ? (int)DaoRoute : 0;
     }
-    public override void LoadData(Item item, TagCompound tag) { SetLevel(tag.GetInt("refinement")); Awakened = SupportsAwakening(item) && Level == 3 && tag.GetBool("awakened"); DaoRoute = SupportsDaoTransformation(item) && Awakened ? DaoArtifactRules.Normalize(tag.GetInt("daoRoute")) : DownedBossSystem.EndgameRoute.None; }
+    public override void LoadData(Item item, TagCompound tag)
+    {
+        SetLevel(tag.ReadInteger("refinement"));
+        Awakened = SupportsAwakening(item) && Level == 3 && tag.ReadFlag("awakened");
+        DaoRoute = SupportsDaoTransformation(item) && Awakened
+            ? DaoArtifactRules.Normalize(tag.ReadInteger("daoRoute"))
+            : DownedBossSystem.EndgameRoute.None;
+    }
     public override void NetSend(Item item, BinaryWriter writer) { writer.Write(Level); writer.Write(SupportsAwakening(item) && Awakened); writer.Write(SupportsDaoTransformation(item) ? (byte)DaoRoute : (byte)0); }
     public override void NetReceive(Item item, BinaryReader reader)
     {
