@@ -108,8 +108,21 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (!ThunderCloudShrineSystem.StoneIntact(shrine)) continue;
                 int x = shrine.Left + ThunderCloudShrineSystem.SupplyChestOffset;
+                // Approach from the clear floor between the stone and the chest when possible.
+                int landing = shrine.Left + 29;
+                while (landing >= shrine.Left + 27 && !ThunderCloudShrineSystem.HasExteriorLandingClearance(shrine, landing))
+                    landing--;
+                int stop = x - 2;
+                if (landing < shrine.Left + 27)
+                {
+                    stop = x + 3;
+                    landing = stop + 3;
+                    while (landing < shrine.Right - 1 && !ThunderCloudShrineSystem.HasExteriorLandingClearance(shrine, landing))
+                        landing++;
+                    if (landing >= shrine.Right - 1) continue;
+                }
                 yield return (x, shrine.Bottom - ThunderCloudShrineSystem.FloorDepth - 2,
-                    (shrine.Left + 29) * 16 + 8, (x - 2) * 16);
+                    landing * 16 + 8, stop * 16);
             }
             yield break;
         }

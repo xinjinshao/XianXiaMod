@@ -292,7 +292,7 @@ def verify_thunder_landing(logs):
         thunder_landing_evidence(logs[name], name, "Loopback Thunder shrine", 192)
 
 
-def thunder_landing_evidence(log, name, prefix, distance=112):
+def thunder_landing_evidence(log, name, prefix, distance):
     rows = re.findall(rf"{prefix} {name} landed distance=(\d+) ticks=(\d+)", log)
     if len(rows) != 1 or not distance - 3 <= int(rows[0][0]) <= distance + 3 or not 10 <= int(rows[0][1]) <= 180:
         raise RuntimeError(f"Invalid Thunder shrine landing on {name}: {rows}")
@@ -334,7 +334,7 @@ def verify_moonbone_chest(logs, walk=False, court=False, thunder=False):
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     if walk:
         distances = re.findall(rf"{prefix} server approach distance=(\d+)", logs["server"])
-        if len(distances) != 1 or not 100 <= int(distances[0]) <= 1024:
+        if len(distances) != 1 or not (56 if thunder else 100) <= int(distances[0]) <= 1024:
             raise RuntimeError(f"Invalid Moonbone chest route: {distances}")
         distance = int(distances[0])
         evidence["server"].insert(0, f"server approach distance={distance}")
@@ -345,7 +345,7 @@ def verify_moonbone_chest(logs, walk=False, court=False, thunder=False):
             evidence[name].insert(0, f"{name} walked distance={rows[0][0]} ticks={rows[0][1]}")
     if thunder:
         for name in ("Reader0", "Reader1"):
-            evidence[name].insert(0, thunder_landing_evidence(logs[name], name, prefix))
+            evidence[name].insert(0, thunder_landing_evidence(logs[name], name, prefix, 192))
     for name, expected in evidence.items():
         rows = re.findall(rf"{prefix} ([^\r\n]+)", logs[name])
         if rows != expected:

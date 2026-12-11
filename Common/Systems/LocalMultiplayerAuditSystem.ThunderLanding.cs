@@ -11,7 +11,6 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool thunderDescending, thunderLanded;
-    private const int ThunderDescent = 112;
 
     private void CheckThunderLanding(bool server)
     {
@@ -46,12 +45,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (player.dead) { FailWipe("player died during thunder shrine landing"); return; }
         player.immune = true;
         player.immuneTime = 2;
-        if (TryThunderLanding(player, tileX, tileY, "Loopback Thunder shrine", ThunderCloudShrineSystem.ExteriorDescent))
+        if (TryThunderLanding(player, tileX, tileY, "Loopback Thunder shrine"))
             role = null;
     }
 
-    private bool TryThunderLanding(Player player, int tileX, int tileY, string log, int descent = ThunderDescent)
+    private bool TryThunderLanding(Player player, int tileX, int tileY, string log)
     {
+        const int descent = ThunderCloudShrineSystem.ExteriorDescent;
         float xCenter = tileX * 16 + 8;
         int floorY = tileY * 16;
         int cloud = ModContent.TileType<ThunderCloudTile>();
