@@ -11,6 +11,7 @@
         "LocalCrate": "Fish in water in {1} for a chance to catch {0}.",
         "NextUnlock": "Next crate biomes: {0}. {1}",
         "LockedLocalCrate": "{0} is locked in {1}.",
+        "NextLocalCrate": "First local unlock: {0} in {1}. {2}",
         "NoLocalCrate": "There is no unlocked cultivation crate for your current biome.",
         "Ready": "Current world: ready to open.",
         "CrateRequirements0": "Catch and open: No additional progression requirement",

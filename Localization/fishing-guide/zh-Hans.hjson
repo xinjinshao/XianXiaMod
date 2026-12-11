@@ -11,6 +11,7 @@
         "LocalCrate": "在{1}的水中钓鱼，有机会钓到{0}。",
         "NextUnlock": "下一批生态匣来自{0}。{1}",
         "LockedLocalCrate": "{1}的{0}尚未解锁。",
+        "NextLocalCrate": "当地最先解锁：{1}的{0}。{2}",
         "NoLocalCrate": "当前生态没有已解锁的修行钓鱼匣。",
         "Ready": "当前世界：可以开启。",
         "CrateRequirements0": "获取和开启：无额外阶段限制",

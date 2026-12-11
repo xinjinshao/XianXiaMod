@@ -19,33 +19,41 @@ public class CultivationFishingPlayer : ModPlayer
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
-        var (crate, _) = GetLocalCrate(out _);
+        var (crate, _) = GetLocalCrate(out _, out _);
         if (crate != null && Main.rand.NextBool()) itemDrop = crate.Type;
     }
 
     internal string GetLocalCrateGuidance()
     {
-        var (crate, biome) = GetLocalCrate(out var locked);
-        string LockedHint() => Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
-            Lang.GetItemNameValue(locked.Crate.Type), locked.Biome.DisplayName.Value)
-            + " " + locked.Crate.OpeningStatusText();
+        var (crate, biome) = GetLocalCrate(out var locked, out var highest);
+        static string LockedHint((CultivationFishingCrate Crate, ModBiome Biome) site) =>
+            Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
+                Lang.GetItemNameValue(site.Crate.Type), site.Biome.DisplayName.Value)
+            + " " + site.Crate.OpeningStatusText();
 
         if (crate == null)
-            return locked.Crate == null
-                ? Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate")
-                : LockedHint() + " " + locked.Crate.ContentsText();
+        {
+            if (locked.Crate == null)
+                return Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate");
+
+            string preview = LockedHint(highest) + " " + highest.Crate.ContentsText();
+            if (highest.Crate == locked.Crate) return preview;
+            return preview + "\n" + Language.GetTextValue("Mods.XianXia.FishingGuide.NextLocalCrate",
+                Lang.GetItemNameValue(locked.Crate.Type), locked.Biome.DisplayName.Value,
+                Language.GetTextValue($"Mods.XianXia.FishingGuide.CrateRequirements{locked.Crate.ProgressionTier}"));
+        }
 
         string available = Language.GetTextValue(CultivationFishingRules.AllowsHoney
             ? "Mods.XianXia.FishingGuide.HoneyLocalCrate" : "Mods.XianXia.FishingGuide.LocalCrate",
             Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value) + " " + crate.ContentsText();
-        return locked.Crate == null ? available : available + "\n" + LockedHint();
+        return locked.Crate == null ? available : available + "\n" + LockedHint(locked);
     }
 
     private (CultivationFishingCrate Crate, ModBiome Biome) GetLocalCrate(
-        out (CultivationFishingCrate Crate, ModBiome Biome) locked)
+        out (CultivationFishingCrate Crate, ModBiome Biome) locked,
+        out (CultivationFishingCrate Crate, ModBiome Biome) highest)
     {
-        locked = default;
-        (CultivationFishingCrate Crate, ModBiome Biome) highest = default;
+        locked = highest = default;
         foreach (var (biome, crate) in CultivationFishingRules.CrateSites())
         {
             if (!Player.InModBiome(biome)) continue;
@@ -55,8 +63,6 @@ public class CultivationFishingPlayer : ModPlayer
             if (locked.Crate == null || crate.ProgressionTier < locked.Crate.ProgressionTier)
                 locked = (crate, biome);
         }
-        // With no eligible catch, preserve the full preview of the highest local crate.
-        locked = highest;
         return default;
     }
 }

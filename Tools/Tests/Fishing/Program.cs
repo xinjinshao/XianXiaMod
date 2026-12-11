@@ -107,6 +107,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  Check(hook.GetLocalCrateGuidance()==Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)))
   + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresGolem")
   + " " + ExpectedContents(entries.Single(entry => entry.Crate is MoonboneFishingCrate).Material)
+  + "\n" + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NextLocalCrate",
+      Lang.GetItemNameValue(ModContent.ItemType<HeavenFishingCrate>()),BiomeName(typeof(FallenHeavenPalaceBiome)),
+      Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateRequirements3"))
   && Catch(normal)==ItemID.WoodenCrate && Main.rand.Calls==beforeRead,
   "Overlapping locked biomes report the highest local crate without replacing a catch or rolling RNG");
  for(int tier=0;tier<=4;tier++) {
@@ -134,6 +137,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(overlap[1]==Terraria.Localization.Language.GetTextValue(prefix+"LockedLocalCrate",
        Lang.GetItemNameValue(locked.Crate.Type),BiomeName(locked.Biome))+" "+locked.Crate.OpeningStatusText(),
        "Overlap shows the closest locked local tier with the same priority as future catches");
+  }
+  hook.Player.Biomes.Clear();
+  foreach(var site in entries.Where(x=>!x.Crate.CanRightClick())) hook.Player.Biomes.Add(site.Biome);
+  if(next!=0) {
+   var nearest=entries.Last(x=>x.Crate.ProgressionTier==next);
+   var preview=hook.GetLocalCrateGuidance().Split('\n');
+   Check(preview.Length==(next==4?1:2) && preview[0].Contains(ExpectedContents(entries.Last().Material))
+       && (next==4 || preview[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextLocalCrate",
+          Lang.GetItemNameValue(nearest.Crate.Type),BiomeName(nearest.Biome),
+          Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements"+next)))
+       && Main.rand.Calls==priorRolls && Catch(normal)==ItemID.WoodenCrate && Main.rand.Calls==priorRolls,
+       "Fully locked overlap previews the earliest catch with complete requirements, once and without RNG");
   }
   string[] guidance=CultivationFishingRules.GetGuidance(before.Item1,before.Item2,before.Item3,before.Item4).Split('\n');
   string[] gates={"","RequiresHardmode","RequiresPlantera","RequiresGolem","RequiresMoonLord"};
