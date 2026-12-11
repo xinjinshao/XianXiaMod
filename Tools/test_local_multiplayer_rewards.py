@@ -1,11 +1,36 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
+from test_local_multiplayer import verify_commissions
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_commission_race(self):
+        contracts = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
+                     ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
+                     ("FallenHeavenMessenger", 24, "6,1")]
+        logs = {}
+        for role in ("server", "Reader0", "Reader1"):
+            rows = []
+            for i, (name, gain, reward) in enumerate(contracts):
+                pair = f"{reward}/0,0" if i % 2 == 0 else f"0,0/{reward}"
+                rows.append(f"Loopback visit {role} step={i} npc={10+i}")
+                if role != "server":
+                    rows.append(f"Loopback settled {role} step={i}")
+                rows.append(f"Loopback commission {role} step={i} contact={name} rep=0,{gain} rewards={pair}")
+            logs[role] = "\n".join(rows)
+        verify_commissions(logs)
+        for old, new in (("rep=0,8", "rep=0,16"), ("10,3/0,0", "10,3/10,3"),
+                         ("0,0/10,3", "0,3/10,0"), ("6,1/0,0", "0,0/0,0"),
+                         ("step=3 contact", "step=2 contact"), ("step=4 npc", "missing")):
+            with self.subTest(new=new), self.assertRaises(RuntimeError):
+                verify_commissions({k: v.replace(old, new, 1) for k, v in logs.items()})
+        for old, new in (("npc=11", "npc=12"), ("10,3/0,0", "0,0/10,3"), ("settled Reader1 step=2", "missing")):
+            with self.assertRaises(RuntimeError):
+                verify_commissions({**logs, "Reader1": logs["Reader1"].replace(old, new, 1)})
+
     def test_array_handoff(self):
         logs = {key: "" for key in ("server", "Reader0", "Reader1", "Reader2", "return")}
         for i, item in enumerate(("GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate")):

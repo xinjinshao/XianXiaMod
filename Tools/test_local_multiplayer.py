@@ -181,6 +181,28 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_commissions(logs):
+    expected = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
+                ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
+                ("FallenHeavenMessenger", 24, "6,1")]
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        visits = re.findall(rf"Loopback visit {role} step=(\d+) npc=(\d+)", logs[role])
+        if role != "server" and re.findall(rf"Loopback settled {role} step=(\d+)", logs[role]) != list("01234"):
+            raise RuntimeError(f"Missing settled commission replies on {role}")
+        rows = re.findall(rf"Loopback commission {role} step=(\d+) contact=(\w+) rep=(\d+),(\d+) rewards=(-?\d+,-?\d+)/(-?\d+,-?\d+)", logs[role])
+        if len(rows) != 5 or [s for s, _ in visits] != list("01234"):
+            raise RuntimeError(f"Incomplete commissions on {role}")
+        if baseline is not None and (visits, rows) != baseline:
+            raise RuntimeError(f"Commission results disagree on {role}: {rows}")
+        baseline = (visits, rows)
+        for i, (name, gain, reward) in enumerate(expected):
+            step, contact, before, after, left, right = rows[i]
+            if (int(step) != i or contact != name or int(after) - int(before) != gain
+                    or sorted((left, right)) != ["0,0", reward]):
+                raise RuntimeError(f"Invalid commission on {role}: {rows[i]}")
+
+
 def verify_array_handoff(logs):
     names = ["GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate"]
     baseline = {}
@@ -410,6 +432,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    commissions = "--commissions" in sys.argv
     array_range = "--array-range" in sys.argv
     arrays = array_range or "--arrays" in sys.argv
     stress = "--cast-stress" in sys.argv
@@ -441,7 +464,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if casts:
+        if commissions:
+            (save / "commissions.enabled").touch()
+        elif casts:
             (save / "casts.enabled").touch()
             if array_handoff:
                 (save / "array-handoff.enabled").touch()
@@ -555,8 +580,20 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions:
                 wait_for("server", "Loopback seeded " + name)
+        if commissions:
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(5):
+                for action, result in (("visit", "visit"), ("claim", "commission")):
+                    for name in roles:
+                        (root / name / f"{action}-{step}.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback {result} {name} step={step} ")
+            verify_commissions({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                                for name in roles})
+            print("Verified five contested initial commissions", flush=True)
+            return
         if array_handoff:
             peer_proc = clients["Reader1"]
             for step, (peer, log) in enumerate((("Reader1", "Reader1"), ("Reader2", "Reader2"), ("Reader1", "return"))):
@@ -877,4 +914,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--cast-stress")))
