@@ -325,8 +325,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
     if len(owners) != 1:
         raise RuntimeError(f"Invalid Moonbone chest ownership: {owners}")
     winner = owners[0]
-    reconnect = winner if mine else "Reader1"
-    reconnect_log = "miner-reload" if mine else "Reader1-reload"
+    reconnect = winner if mine or brew else "Reader1"
+    reconnect_log = "brewer-reload" if brew else "miner-reload" if mine else "Reader1-reload"
     evidence = {
         "server": [f"server exclusive owner={winner}", "server emptied, released and saved"],
         "server-reload": ["server reloaded empty"],
@@ -337,6 +337,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     if brew:
         evidence[winner].append(f"{winner} brewed 2 regeneration potions at bottle station")
+        evidence[winner].append(f"{winner} saved brewing inventory")
+        evidence[reconnect_log].append(f"{winner} reloaded brewing inventory potions=2 ingredients=0")
         if any(" brewed " in logs[name] for name in ("Reader0", "Reader1") if name != winner):
             raise RuntimeError("Greenwood chest observer reported brewing")
     if contest:
@@ -988,7 +990,8 @@ def run(engine, dotnet, package, readers, world):
             if greenwood_brew:
                 owner = next(name for name in clients
                              if f"owner={name}" in (root / "server.log").read_text(encoding="utf8", errors="replace"))
-                wait_for(owner, f"{chest_log} {owner} brewed 2 regeneration potions at bottle station")
+                wait_for(owner, f"{chest_log} {owner} saved brewing inventory")
+                reconnects = [(owner, "brewer-reload")]
             wait_for("server", f"{chest_log} server emptied, released and saved")
             for proc in reversed(processes):
                 proc.terminate()
@@ -1005,6 +1008,8 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(reconnect_log, f"{chest_log} {reconnect} opened empty")
                 if shallow_mine:
                     wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded mining inventory")
+                if greenwood_brew:
+                    wait_for(reconnect_log, f"{chest_log} {reconnect} reloaded brewing inventory potions=2 ingredients=0")
             log_names = ["server", "Reader0", "Reader1", "server-reload", *(label for _, label in reconnects)]
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                    for name in log_names},

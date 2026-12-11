@@ -372,6 +372,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe($"second client reopened a stocked {structure} chest"); return; }
             Report($"{log} {role} opened empty");
+            if (reload && site == ChestSite.GreenwoodGarden
+                && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-brew.enabled")))
+            {
+                if (CountCarriedItem(local, ItemID.RegenerationPotion) != 2
+                    || GreenwoodChestSupplies.Any(supply => CountCarriedItem(local, supply.Type) != 0))
+                { FailWipe($"Greenwood brewer reloaded with unexpected potions or ingredients: {role}"); return; }
+                Report($"{log} {role} reloaded brewing inventory potions=2 ingredients=0");
+            }
             if (mine && reload)
             {
                 if (!ShallowMineIsSpent(chestX, chestY))
@@ -433,7 +441,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 .FirstOrDefault(recipe => recipe.createItem.type == ItemID.RegenerationPotion);
         }
 
-        int Count(int type) => player.inventory.Where(item => item.type == type).Sum(item => item.stack);
+        int Count(int type) => CountCarriedItem(player, type);
         int slot = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
         if (slot < 0 || !player.adjTile[TileID.Bottles] || !Main.mouseItem.IsAir
             || Count(ItemID.RegenerationPotion) != 0 || GreenwoodChestSupplies.Any(supply => Count(supply.Type) != supply.Stack))
@@ -453,8 +461,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (Available() != null) { FailWipe("Greenwood supplied an unexpected third batch"); return; }
         Report($"{log} {role} brewed 2 regeneration potions at bottle station");
+        if (!SaveChestAuditCharacter(player)) return;
+        Report($"{log} {role} saved brewing inventory");
         role = null;
     }
+
+    private static int CountCarriedItem(Player player, int type) =>
+        player.inventory.Where(item => item.type == type).Sum(item => item.stack);
 
     private static bool HasShallowOre(int x, int y) =>
         Main.tile[x, y].HasTile && Main.tile[x, y].TileType == ModContent.TileType<SpiritOreTile>();
@@ -532,18 +545,24 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void SaveShallowMiner(Player player, int total, string log, string miningInventory)
     {
-        var file = Main.ActivePlayerFileData;
-        string expectedPath = Path.GetFullPath(Path.Combine(Main.SavePath, "Players", role + ".plr"));
-        if (file.IsCloudSave || file.Player != player || (role != "Reader0" && role != "Reader1")
-            || Path.GetFullPath(file.Path) != expectedPath)
-        { FailWipe("unexpected shallow mining character path"); return; }
-        Player.SavePlayer(file);
-        if (!File.Exists(expectedPath) || !File.Exists(Path.ChangeExtension(expectedPath, ".tplr")))
-        { FailWipe("shallow mining character save files are missing"); return; }
+        if (!SaveChestAuditCharacter(player)) return;
         File.WriteAllText(miningInventory + ".tmp", $"{role},{total}");
         File.Move(miningInventory + ".tmp", miningInventory, true);
         Report($"{log} {role} saved mining inventory stones={total}");
         role = null;
+    }
+
+    private bool SaveChestAuditCharacter(Player player)
+    {
+        var file = Main.ActivePlayerFileData;
+        string expectedPath = Path.GetFullPath(Path.Combine(Main.SavePath, "Players", role + ".plr"));
+        if (file.IsCloudSave || file.Player != player || (role != "Reader0" && role != "Reader1")
+            || Path.GetFullPath(file.Path) != expectedPath)
+        { FailWipe("unexpected chest audit character path"); return false; }
+        Player.SavePlayer(file);
+        if (!File.Exists(expectedPath) || !File.Exists(Path.ChangeExtension(expectedPath, ".tplr")))
+        { FailWipe("chest audit character save files are missing"); return false; }
+        return true;
     }
 
     private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend)

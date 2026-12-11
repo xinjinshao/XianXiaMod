@@ -155,11 +155,19 @@ class RewardTests(unittest.TestCase):
                   for role, log in court.items()}
         verify_moonbone_chest(garden, walk=True, structure="Greenwood garden")
         brewed = "Loopback Greenwood garden chest Reader0 brewed 2 regeneration potions at bottle station"
-        verify_moonbone_chest({**garden, "Reader0": garden["Reader0"] + "\n" + brewed},
-                              walk=True, structure="Greenwood garden", brew=True)
+        saved = "Loopback Greenwood garden chest Reader0 saved brewing inventory"
+        reloaded = "Loopback Greenwood garden chest Reader0 reloaded brewing inventory potions=2 ingredients=0"
+        brewing = {**garden, "Reader0": "\n".join((garden["Reader0"], brewed, saved)),
+                   "brewer-reload": garden["Reader1-reload"].replace("Reader1", "Reader0") + "\n" + reloaded}
+        verify_moonbone_chest(brewing, walk=True, structure="Greenwood garden", brew=True)
         for wrong in ("", brewed.replace("2 regeneration", "3 regeneration")):
             with self.assertRaises(RuntimeError):
-                verify_moonbone_chest({**garden, "Reader0": garden["Reader0"] + "\n" + wrong},
+                verify_moonbone_chest({**brewing, "Reader0": "\n".join((garden["Reader0"], wrong, saved))},
+                                      walk=True, structure="Greenwood garden", brew=True)
+        for wrong in ("", reloaded.replace("potions=2", "potions=1"),
+                      reloaded.replace("ingredients=0", "ingredients=1"), reloaded.replace("Reader0", "Reader1")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**brewing, "brewer-reload": brewing["brewer-reload"].replace(reloaded, wrong)},
                                       walk=True, structure="Greenwood garden", brew=True)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({**garden, "Reader0": garden["Reader0"].replace("2/2/2", "2/2/1")},
