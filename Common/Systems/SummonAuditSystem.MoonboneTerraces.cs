@@ -56,6 +56,10 @@ public partial class SummonAuditSystem
             try { check(!MoonboneTerraceSystem.TryBuild(area, new StructureMap()) && approachObstacle.BlueWire,
                 "native moonbone approach preserves wiring outside the terrace footprint"); }
             finally { approachObstacle.BlueWire = false; }
+            Tile untouched = Main.tile[area.Left, area.Top];
+            check(!MoonboneTerraceSystem.TryBuildConnected(area, new StructureMap(), out var sealedConnector)
+                && sealedConnector == Rectangle.Empty && untouched.HasTile && untouched.TileType == TileID.Stone,
+                "native connected terrace search leaves sealed natural terrain unmodified");
             int connectorFloor = area.Top + MoonboneTerraceSystem.FloorRow;
             var connector = new Rectangle(area.Right, connectorFloor - 4, 8, 5);
             for (int x = connector.Right; x < connector.Right + 12; x++)
@@ -64,7 +68,7 @@ public partial class SummonAuditSystem
                 Tile tile = Main.tile[x, y];
                 tile.HasTile = false;
             }
-            var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuild(area,map,out var generatedConnector) && generatedConnector == connector,"native moonbone terrace builds in approved natural terrain and records the selected passage");
+            var map = new StructureMap(); check(MoonboneTerraceSystem.TryBuildConnected(area,map,out var generatedConnector) && generatedConnector == connector,"native moonbone terrace builds in approved natural terrain and records the selected passage");
             int bone = ModContent.TileType<MoonboneTile>(), count = 0; bool shape = true;
             for (int dx = 0; dx < 47; dx++) for (int dy = 0; dy < 23; dy++) {
                 Tile tile = Main.tile[area.X + dx,area.Y + dy];

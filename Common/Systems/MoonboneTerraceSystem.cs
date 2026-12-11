@@ -72,14 +72,14 @@ public class MoonboneTerraceSystem : ModSystem
             return Rectangle.Intersect(source, cavern);
         }
 
-        bool TryPlace(Rectangle search, Rectangle alreadySearched)
+        bool TryPlace(Rectangle search, Rectangle alreadySearched, bool requireConnector = false)
         {
             for (int y = search.Top; y <= search.Bottom - Height; y += 3)
             for (int x = search.Left; x <= search.Right - Width; x += 3)
             {
                 var area = new Rectangle(x, y, Width, Height);
                 if (alreadySearched.Contains(area)) continue;
-                if (!TryBuild(area, GenVars.structures, out var connector, out string reason))
+                if (!TryBuild(area, GenVars.structures, out var connector, out string reason, requireConnector))
                 {
                     refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
                     continue;
@@ -94,6 +94,12 @@ public class MoonboneTerraceSystem : ModSystem
             return false;
         }
 
+        // Prefer one terrace that opens onto a dry natural cave before filling
+        // the remaining quota with otherwise safe sites.
+        foreach (Rectangle source in regions)
+        {
+            if (TryPlace(SearchBounds(source, localMargin), Rectangle.Empty, requireConnector: true)) break;
+        }
         foreach (Rectangle source in regions)
         {
             if (Terraces.Count == 2) break;
@@ -140,7 +146,11 @@ public class MoonboneTerraceSystem : ModSystem
     internal static bool TryBuild(Rectangle area,StructureMap structures) => TryBuild(area, structures, out _, out _);
     internal static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector)
         => TryBuild(area, structures, out connector, out _);
-    private static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector, out string reason)
+    internal static bool TryBuildConnected(Rectangle area, StructureMap structures, out Rectangle connector)
+        => TryBuild(area, structures, out connector, out _, requireConnector: true);
+
+    private static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector, out string reason,
+        bool requireConnector = false)
     {
         connector = default;
         reason = "configuration mode or bounds";
@@ -166,6 +176,11 @@ public class MoonboneTerraceSystem : ModSystem
         }
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + FloorRow, LandingWidth + 1,
             ConnectorLimit, structures, allowed);
+        if (requireConnector && connector.Width == 0)
+        {
+            reason = "no dry cave connector";
+            return false;
+        }
         for (int x = 0; x < Width; x++) for (int y = 0; y < Height; y++) {
             Tile tile = Main.tile[area.X + x,area.Y + y]; tile.HasTile = IsBone(x,y);
             if (tile.HasTile) tile.TileType = (ushort)bone;
