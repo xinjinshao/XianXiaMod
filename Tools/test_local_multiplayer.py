@@ -338,7 +338,7 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
         "server-reload": ["server reloaded empty"],
         reconnect_log: [f"{reconnect} opened empty"],
     }
-    if structure in ("Greenwood garden", "Furnace workshop", "Sect ruin"):
+    if structure in ("Greenwood garden", "Furnace workshop", "Sect ruin", "Shallow chamber"):
         evidence[reconnect_log].insert(0, f"{reconnect} read ledger hint for empty chest")
     for name in ("Reader0", "Reader1"):
         outcome = f"collected {bundle}" if name == winner else "opened empty"
@@ -371,7 +371,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
             received.append(int(totals[0]))
             evidence[name].extend([f"{name} mine ready", f"{name} struck intact ore",
                                    f"{name} contested stones={totals[0]}", f"{name} saved mining inventory stones={saved[0]}"])
-            evidence[name + "-reload"] = [f"{name} opened empty", f"{name} confirmed mined cell after restart",
+            evidence[name + "-reload"] = [f"{name} read ledger hint for empty chest", f"{name} opened empty",
+                                          f"{name} confirmed mined cell after restart",
                                           f"{name} reloaded mining inventory stones={saved[0]}"]
         if sorted(received) != [0, 1]:
             raise RuntimeError(f"Expected exactly one contested stone: {received}")
