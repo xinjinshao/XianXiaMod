@@ -50,15 +50,28 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
 
     private void GenerateCultivationBiomes(GenerationProgress progress, GameConfiguration configuration)
     {
-        progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationDomains");
+        void Report(string biome, int completed)
+        {
+            progress.Message = Language.GetTextValue("Mods.XianXia.WorldGeneration.CultivationDomains",
+                Language.GetTextValue($"Mods.XianXia.Biomes.{biome}.DisplayName"));
+            progress.Set(completed / 7d);
+        }
 
+        Report("GreenwoodHerbGardenBiome", 0);
         greenwood = GenerateGroundPatches(ModContent.TileType<GreenwoodSoilTile>(), ModContent.TileType<SpiritHerbTile>(), 3, (int)Main.worldSurface - 80, (int)Main.worldSurface + 40, 34, 16);
+        Report("SunkenFurnaceVeinBiome", 1);
         furnace = GenerateGroundPatches(ModContent.TileType<FurnaceSlagTile>(), ModContent.TileType<FurnaceSlagTile>(), 3, (int)Main.rockLayer, Main.maxTilesY - 260, 42, 22, ModContent.WallType<BlackFurnaceWall>());
+        Report("ThunderMarshCloudsBiome", 2);
         thunder = GenerateCloudFields(ModContent.TileType<ThunderCloudTile>(), 4, 160, (int)Main.worldSurface - 160, 46, 12);
+        Report("StarAbyssRiftBiome", 3);
         star = GenerateGroundPatches(ModContent.TileType<StarAbyssCrystalTile>(), ModContent.TileType<StarAbyssCrystalTile>(), 3, Main.maxTilesY - 420, Main.maxTilesY - 180, 38, 24);
+        Report("TenThousandSectsRuinsBiome", 4);
         sect = GenerateGroundPatches(ModContent.TileType<SectRuinBrickTile>(), ModContent.TileType<SectRuinBrickTile>(), 2, (int)Main.rockLayer - 80, Main.maxTilesY - 360, 50, 18);
+        Report("FallenHeavenPalaceBiome", 5);
         heaven = GenerateGroundPatches(ModContent.TileType<FallenHeavenJadeTile>(), ModContent.TileType<FallenHeavenJadeTile>(), 2, Main.maxTilesY - 520, Main.maxTilesY - 260, 44, 24);
+        Report("MoonboneAbyssBiome", 6);
         moonbone = GenerateGroundPatches(ModContent.TileType<MoonboneTile>(), ModContent.TileType<MoonboneTile>(), 2, Main.maxTilesY - 360, Main.maxTilesY - 140, 54, 28);
+        progress.Set(1d);
     }
 
     private void PlaceCultivationObjects(GenerationProgress progress, GameConfiguration configuration)

@@ -1,7 +1,7 @@
 Mods: {
  XianXia: {
   WorldGeneration: {
-   CultivationDomains: Carving cultivation domains
+   CultivationDomains: "Carving cultivation domains ({0})"
    ShallowSpiritVeins: Awakening shallow spirit veins
    CultivationStructure: "Placing cultivation structures ({0})"
    SectRuins: Sect ruins

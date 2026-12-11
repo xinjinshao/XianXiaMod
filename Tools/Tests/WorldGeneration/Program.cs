@@ -31,15 +31,26 @@ Check(veinProgress.Message == "Mods.XianXia.WorldGeneration.ShallowSpiritVeins",
 Check(veinProgress.Updates.Select(update => update.Value).SequenceEqual(new[] { 1d }),
     "A world with zero patch attempts still completes the generation pass.");
 var patchProgress = new Terraria.GameContent.Generation.GenerationProgress();
+var biomeProgress = new Terraria.GameContent.Generation.GenerationProgress();
 int worldWidth = Main.maxTilesX;
+int worldHeight = Main.maxTilesY;
 try
 {
     Main.maxTilesX = 660;
+    Main.maxTilesY = 1200;
     generateVeins.Invoke(veins, new object[] { patchProgress, new Terraria.IO.GameConfiguration() });
+    type.GetMethod("GenerateCultivationBiomes", BindingFlags.NonPublic | BindingFlags.Instance)
+        .Invoke(new GeneratedBiomeWorldGenSystem(), new object[] { biomeProgress, new Terraria.IO.GameConfiguration() });
 }
-finally { Main.maxTilesX = worldWidth; }
+finally { Main.maxTilesX = worldWidth; Main.maxTilesY = worldHeight; }
 Check(veins.Regions.Count == 0 && patchProgress.Updates.Select(update => update.Value).SequenceEqual(new[] { 0d, 1d / 3, 2d / 3, 1d }),
     "Progress counts attempted patches even when none falls inside the available tile fixture.");
+string[] terrainBiomes = ["GreenwoodHerbGardenBiome", "SunkenFurnaceVeinBiome", "ThunderMarshCloudsBiome",
+    "StarAbyssRiftBiome", "TenThousandSectsRuinsBiome", "FallenHeavenPalaceBiome", "MoonboneAbyssBiome"];
+Check(biomeProgress.Updates.SequenceEqual(terrainBiomes.Select((biome, index) =>
+    ($"Mods.XianXia.WorldGeneration.CultivationDomains (Mods.XianXia.Biomes.{biome}.DisplayName)", index / 7d))
+    .Append(("Mods.XianXia.WorldGeneration.CultivationDomains (Mods.XianXia.Biomes.MoonboneAbyssBiome.DisplayName)", 1d))),
+    "Terrain generation reports each localized biome in order and completes even when all candidate cells are unavailable.");
 var structureProgress = new Terraria.GameContent.Generation.GenerationProgress();
 type.GetMethod("PlaceCultivationObjects", BindingFlags.NonPublic | BindingFlags.Instance)
     .Invoke(new GeneratedBiomeWorldGenSystem(), new object[] { structureProgress, new Terraria.IO.GameConfiguration() });

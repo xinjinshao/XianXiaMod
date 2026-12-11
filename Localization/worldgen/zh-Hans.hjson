@@ -1,7 +1,7 @@
 Mods: {
  XianXia: {
   WorldGeneration: {
-   CultivationDomains: 开辟修行秘境
+   CultivationDomains: "开辟修行秘境（{0}）"
    ShallowSpiritVeins: 唤醒浅层灵脉
    CultivationStructure: "布置修行遗迹（{0}）"
    SectRuins: 万宗遗址
