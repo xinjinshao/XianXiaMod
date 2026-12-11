@@ -46,7 +46,7 @@ class BiomeLocalizationTests(unittest.TestCase):
         for culture, separator in (("en-US", ", "), ("zh-Hans", "、")):
             resource = json.loads((localization / "fishing-guide" / f"{culture}.hjson").read_text(encoding="utf-8"))
             guide = resource["Mods"]["XianXia"]["FishingGuide"]
-            self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("012345"))
+            self.assertCountEqual(re.findall(r"\{(\d+)\}", guide["Guide"]), list("0123456"))
             self.assertEqual(re.findall(r"\{(\d+)\}", guide["CrateCatchSite"]), ["0"])
             requirements = [guide[f"CrateRequirements{tier}"] for tier in range(5)]
             self.assertEqual(len(set(requirements)), 5)
@@ -56,9 +56,12 @@ class BiomeLocalizationTests(unittest.TestCase):
             ):
                 self.assertIn(phrase, requirements[tier])
             self.assertEqual(guide["BiomeSeparator"], separator)
+            for key in ("WaterOnly", "WaterOrHoney"):
+                self.assertIn("honey" if culture == "en-US" else "蜂蜜", guide[key].lower())
+            self.assertNotEqual(guide["WaterOnly"], guide["WaterOrHoney"])
             self.assertFalse(any(re.fullmatch(r"(?:Next)?Tier\d+", key) for key in guide))
             for phrase in (("eligible vanilla crate rolls", "Wooden Crate", "Golden Crates")
-                           if culture == "en-US" else ("原版匣判定", "木匣", "金匣")):
+                           if culture == "en-US" else ("符合条件的原版匣", "木匣", "金匣")):
                 self.assertIn(phrase, guide["Guide"])
 
     def test_chinese_location_references_match_ecology_display_names(self):
@@ -68,7 +71,7 @@ class BiomeLocalizationTests(unittest.TestCase):
                 "boss-checklist", "breakthrough-guide", "generated",
                 "generated_bestiary", "guides", "missing-materials",
             )),
-            "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides",)),
+            "ShallowSpiritVeinsBiome": ("浅层灵脉", "浅灵脉", ("guides", "worldgen")),
         }
         generated = (localization / "generated/zh-Hans.hjson").read_text(encoding="utf-8")
         for biome, (name, previous, folders) in expected.items():
@@ -76,7 +79,10 @@ class BiomeLocalizationTests(unittest.TestCase):
             for folder in folders:
                 with self.subTest(biome=biome, resource=folder):
                     text = (localization / folder / "zh-Hans.hjson").read_text(encoding="utf-8")
-                    self.assertIn(name, text)
+                    if folder == "boss-checklist":
+                        self.assertEqual(text.count("{$Mods.XianXia.Biomes." + biome + ".DisplayName}"), 2)
+                    else:
+                        self.assertIn(name, text)
                     self.assertNotIn(previous, text)
 
     def test_existing_map_labels_have_one_owner_per_culture(self):
