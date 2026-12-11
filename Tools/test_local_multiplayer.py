@@ -181,8 +181,9 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
-def verify_recovery(logs, reloaded):
-    owner, amounts = ("0", "10,3") if reloaded else ("1", "0,0")
+def verify_recovery(logs, reloaded, partial=False, drained=False):
+    owner = "0" if reloaded and not drained else "1"
+    amounts = "10,3" if reloaded else "4,0" if partial else "0,0"
     for role in ("server", "Reader0", "Reader1"):
         ready = re.findall(rf"Loopback recovery ready {role} owner=(\d+)", logs[role])
         rows = re.findall(rf"Loopback recovery complete {role} owner=(\d+) rewards=(\d+,\d+) rep=(\d+)", logs[role])
@@ -447,7 +448,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    recovery = "--commission-recovery" in sys.argv
+    partial_recovery = "--commission-partial" in sys.argv
+    recovery = partial_recovery or "--commission-recovery" in sys.argv
     commissions = recovery or "--commissions" in sys.argv
     array_range = "--array-range" in sys.argv
     arrays = array_range or "--arrays" in sys.argv
@@ -484,6 +486,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "commissions.enabled").touch()
             if recovery:
                 (save / "recovery.enabled").touch()
+                if partial_recovery:
+                    (save / "recover-partial.enabled").touch()
         elif casts:
             (save / "casts.enabled").touch()
             if array_handoff:
@@ -602,7 +606,11 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if recovery:
             roles = ("server", "Reader0", "Reader1")
-            for suffix, owner in (("", 1), ("-reload", 0)):
+            phases = [("", 1), ("-reload", 0)]
+            if partial_recovery:
+                phases.append(("-drained", 1))
+            for suffix, owner in phases:
+                drained = suffix == "-drained"
                 if suffix:
                     for proc in reversed(processes):
                         proc.kill()
@@ -613,9 +621,11 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / "recovery-run.enabled").unlink()
                         (root / name / "recovery-visit.enabled").unlink()
                         (root / name / "recover-loaded.enabled").touch()
+                        if drained:
+                            (root / name / "recover-drained.enabled").touch()
                     launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy], "server" + suffix)
                     wait_for("server" + suffix, "Server started")
-                    for name in ("Reader1", "Reader0"):
+                    for name in (("Reader0", "Reader1") if drained else ("Reader1", "Reader0")):
                         saved = root / name / "Players" / (name + ".plr")
                         launch(name, ["-join", "127.0.0.1", "-player", saved], name + suffix)
                         wait_for("server" + suffix, name + " has joined")
@@ -629,8 +639,8 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     wait_for(name + suffix, f"Loopback recovery complete {name} ")
                 verify_recovery({name: (root / (name + suffix + ".log")).read_text(encoding="utf8", errors="replace")
-                                 for name in roles}, bool(suffix))
-                print("Verified recovery after slot reversal" if suffix else "Verified full inventory and saved rewards", flush=True)
+                                 for name in roles}, bool(suffix), partial_recovery, drained)
+                print("Verified no reissue after second restart" if drained else "Verified recovery after slot reversal" if suffix else "Verified full inventory and saved rewards", flush=True)
             return
         if commissions:
             roles = ("server", "Reader0", "Reader1")
@@ -967,4 +977,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--commission-recovery", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--commission-recovery", "--commission-partial", "--cast-stress")))

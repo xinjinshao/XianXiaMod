@@ -108,6 +108,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             commissionStep = 0;
             recoveryProbe = File.Exists(Path.Combine(root, "recovery.enabled"));
             recoveryReload = recoveryProbe && File.Exists(Path.Combine(root, "recover-loaded.enabled"));
+            partialRecovery = recoveryProbe && File.Exists(Path.Combine(root, "recover-partial.enabled"));
+            recoveryDrained = recoveryReload && File.Exists(Path.Combine(root, "recover-drained.enabled"));
             return;
         }
         if (File.Exists(Path.Combine(root, "casts.enabled")))
