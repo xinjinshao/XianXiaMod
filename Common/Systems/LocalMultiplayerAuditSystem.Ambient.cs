@@ -64,10 +64,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (warnings.Length == 1)
         {
             var warning = warnings[0];
-            if (warning.ModProjectile.CanDamage() != false || warning.damage != 30 || boltId >= 0
+            if (warning.ModProjectile.CanDamage() != false || warning.damage != 30 || warning.ModProjectile is not TribulationWarningLineProjectile { PreviewExtension: 300 } || boltId >= 0
                 || warningId >= 0 && (warningId != warning.identity || warning.Center.X != strikeX || wormTicks - warningTick > 40))
             {
-                FailWipe("invalid ambient warning");
+                FailWipe($"invalid ambient warning y={warning.Center.Y} damage={warning.damage}");
                 return;
             }
             if (warningId < 0)

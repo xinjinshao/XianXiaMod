@@ -22,6 +22,7 @@ internal sealed class HostileSourceBinding
     private long sourcePlayerSession;
     private Player sourcePlayer;
 
+    internal bool HasParent => sourceSlot != -1 || sourcePlayerSlot != -1;
     public bool IsCancelled => sourceCancelled || invalidLifetime;
 
     public void Capture(IEntitySource source)

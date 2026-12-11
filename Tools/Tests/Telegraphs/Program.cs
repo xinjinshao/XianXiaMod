@@ -41,6 +41,12 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     var preview = new TribulationWarningLineProjectile();
     preview.SetDefaults();
     preview.Projectile.Center = new(200, warningY);
+    var personal = new TribulationWarningLineProjectile();
+    personal.OnSpawn(Main.player[0].GetSource_FromThis());
+    Check(personal.PreviewExtension == 0, "Personal warning keeps its own marker endpoint");
+    var enemy = new TribulationWarningLineProjectile();
+    enemy.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(new NPC()));
+    Check(enemy.PreviewExtension == 0, "NPC warning keeps its own marker endpoint");
     using var warningWire = new MemoryStream();
     preview.SendExtraAI(new BinaryWriter(warningWire));
     Main.netMode = NetmodeID.MultiplayerClient;
@@ -52,7 +58,7 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     warningWire.Position = 0;
     preview.ReceiveExtraAI(new BinaryReader(warningWire));
     int top = (int)spawnY - 32 - 30;
-    int height = (int)(warningY - spawnY) + 64;
+    int height = (int)(warningY - spawnY) + 64 + 300;
     Check(preview.PreDraw(ref warningTint) && Main.spriteBatch.Boxes.Single() == new Microsoft.Xna.Framework.Rectangle(171, top, 18, height),
         "Warning shows the strike width and the approach from the actual spawn altitude");
     Main.dedServ = true;
