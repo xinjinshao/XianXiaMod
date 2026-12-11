@@ -241,6 +241,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         bool smelt = site == ChestSite.FurnaceWorkshop && File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-smelt.enabled"));
         bool smith = smelt && File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-chain.enabled"));
+        bool saveSectSupplies = site == ChestSite.SectRuin && File.Exists(Path.Combine(Main.SavePath, "sect-ruin-stock.enabled"));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
@@ -401,12 +402,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
+        bool saveSectWinner = false;
         if (site == ChestSite.SectRuin) supplies = SectRuinChestSupplies(chest);
         if (!reload && supplies != null && ChestHasSupplies(chest, supplies))
         {
             string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
             Report($"{log} {role} collected {string.Join('/', supplies.Select(supply => supply.Stack))}");
+            saveSectWinner = saveSectSupplies;
             if (smelt)
             {
                 workshopSmelting = true;
@@ -429,6 +432,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (chest.item.Any(item => !item.IsAir))
             { FailWipe($"second client reopened a stocked {structure} chest"); return; }
             Report($"{log} {role} opened empty");
+            if (reload && saveSectSupplies)
+                Report($"{log} {role} reloaded sect inventory {string.Join('/', SectRuinInventory(local))}");
             if (reload && smelt)
             {
                 if (!HasWorkshopInventory(local, bars: smith ? 2 : 3, ore: 0, chain: smith ? 15 : 0))
@@ -457,6 +462,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         local.chest = -1;
         NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
+        if (saveSectWinner)
+        {
+            int[] inventory = SectRuinInventory(local);
+            if (!inventory.SequenceEqual(supplies.Select(supply => supply.Stack)))
+            { FailWipe("Sect ruin winner has unexpected inventory before saving"); return; }
+            if (!SaveChestAuditCharacter(local)) return;
+            Report($"{log} {role} saved sect inventory {string.Join('/', inventory)}");
+        }
         if (contend && !reload)
         {
             shallowMining = true;
@@ -781,6 +794,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 (ItemID.RecallPotion, recall), (ItemID.Torch, 10)];
         return ChestHasSupplies(chest, bundle) ? bundle : null;
     }
+
+    private static int[] SectRuinInventory(Player player) =>
+        [CountCarriedItem(player, ModContent.ItemType<LowGradeSpiritStone>()),
+            CountCarriedItem(player, ModContent.ItemType<ArtifactBlankShard>()),
+            CountCarriedItem(player, ItemID.RecallPotion), CountCarriedItem(player, ItemID.Torch)];
 
     private static string TakeChestSupplies(Player player, Chest chest, (int Type, int Stack)[] supplies)
     {

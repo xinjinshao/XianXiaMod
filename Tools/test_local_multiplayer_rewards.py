@@ -182,6 +182,14 @@ class RewardTests(unittest.TestCase):
                 for role, log in court.items()}
         sect["server"] = "Loopback Sect ruin chest server bundle=10/2/2/10\n" + sect["server"]
         verify_moonbone_chest(sect, walk=True, structure="Sect ruin")
+        restored = "Loopback Sect ruin chest Reader0 reloaded sect inventory 10/2/2/10"
+        sect_stock = {**sect, "Reader0": sect["Reader0"] + "\nLoopback Sect ruin chest Reader0 saved sect inventory 10/2/2/10",
+                      "sect-reload": sect["Reader1-reload"].replace("Reader1", "Reader0") + "\n" + restored}
+        verify_moonbone_chest(sect_stock, walk=True, structure="Sect ruin", sect_stock=True)
+        for wrong in ("", restored.replace("Reader0", "Reader1"), restored.replace("10/2/2/10", "9/2/2/10")):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**sect_stock, "sect-reload": sect_stock["sect-reload"].replace(restored, wrong)},
+                                      walk=True, structure="Sect ruin", sect_stock=True)
         with self.assertRaises(RuntimeError):
             verify_moonbone_chest({role: log.replace("10/2/2/10", "11/2/2/10") for role, log in sect.items()},
                                   walk=True, structure="Sect ruin")
