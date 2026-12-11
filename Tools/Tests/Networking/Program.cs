@@ -1905,6 +1905,26 @@ string ReadCommissionReply(short slot, uint? id = null)
 }
 commissionReader.Center = new(600, 0);
 Check(ReadCommissionReply(0) == "commission response", "Commission reply applies at the exact interaction boundary.");
+void DeliverRecoveryHint(uint id) => Packet(256, writer =>
+{
+    writer.Write((byte)20);
+    writer.Write((short)0);
+    writer.Write(id);
+    writer.Write("outstanding rewards");
+});
+Game.npcChatText = "resident dialogue";
+uint previewId = CommissionRequests.Begin(commissionReader, 0);
+DeliverRecoveryHint(previewId);
+DeliverRecoveryHint(previewId);
+Check(Game.npcChatText == "outstanding rewards\n\nresident dialogue", "Recovery preview preserves dialogue and is displayed once.");
+uint delayedPreview = CommissionRequests.Begin(commissionReader, 0);
+uint activeClaim = CommissionRequests.Begin(commissionReader, 0);
+Game.npcChatText = "waiting";
+DeliverRecoveryHint(delayedPreview);
+Check(Game.npcChatText == "waiting" && ReadCommissionReply(0, activeClaim) == "commission response",
+    "A delayed preview cannot replace the conversation or consume a newer claim.");
+DeliverRecoveryHint(delayedPreview);
+Check(Game.npcChatText == "commission response", "A late hint cannot cover a delivered claim receipt.");
 uint superseded = CommissionRequests.Begin(commissionReader, 0);
 uint latest = CommissionRequests.Begin(commissionReader, 0);
 Check(ReadCommissionReply(0, superseded) == "previous", "A superseded reply cannot update the same NPC conversation.");

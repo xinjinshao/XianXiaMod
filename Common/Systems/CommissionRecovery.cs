@@ -116,6 +116,21 @@ public sealed class CommissionRecovery : ModSystem
         }
     }
 
+    private static Drop[] Outstanding(string digest, string resident) =>
+        Drops.Where(d => d.Ground == null && d.Owner == digest && d.Resident == resident).ToArray();
+
+    internal static NetworkText Preview(Player player, CultivationTownNPC town, byte[] token)
+    {
+        if (Main.netMode != NetmodeID.Server || !town.CanInteractForCommission(player)) return null;
+        lock (Drops)
+        {
+            var pending = Outstanding(Convert.ToHexString(SHA256.HashData(token)), town.Name);
+            return pending.Length == 0 ? null : NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RecoveryHint",
+                CommissionRewards.Describe(pending.Select(d => (d.Reward.type, d.Reward.stack)).ToArray()),
+                NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Button"));
+        }
+    }
+
     internal static NetworkText Handle(Player player, CultivationTownNPC town, byte[] token)
     {
         const string prefix = "Mods.XianXia.NPCs.Commission.";
@@ -127,7 +142,7 @@ public sealed class CommissionRecovery : ModSystem
             owner = Convert.ToHexString(SHA256.HashData(token));
             try
             {
-                var pending = Drops.Where(d => d.Ground == null && d.Owner == owner && d.Resident == town.Name).ToArray();
+                var pending = Outstanding(owner, town.Name);
                 if (pending.Length == 0) return town.ClaimCommissionOnServer(player);
                 int missing = CommissionRewards.MissingDeliverySlots(player, pending.Length);
                 if (missing > 0) return NetworkText.FromKey(prefix + "RecoveryBusy", missing);

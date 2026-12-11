@@ -464,11 +464,11 @@ public partial class SummonAuditSystem
                 check(!claimant.GetModPlayer<CommissionRewardPlayer>().WorldToken().SequenceEqual(
                     visitor.GetModPlayer<CommissionRewardPlayer>().WorldToken()), "loaded and unrelated characters have distinct credentials");
                 Array.Fill(Main.timeItemSlotCannotBeReusedFor, 10);
-                string busy = AuditRecoveryClick(check, resident, claimant);
+                string busy = AuditRecoveryClick(check, resident, claimant, expected.ToArray());
                 check(!Main.item.Any(item => item.active) && busy == Language.GetTextValue("Mods.XianXia.NPCs.Commission.RecoveryBusy", expected.Count),
                     "blocked recovery preserves every pending stack and reports the exact deficit");
                 Array.Clear(Main.timeItemSlotCannotBeReusedFor);
-                string recovered = AuditRecoveryClick(check, resident, claimant);
+                string recovered = AuditRecoveryClick(check, resident, claimant, expected.ToArray());
                 var restored = Main.item.Where(item => item.active).ToArray();
                 check(Matches(restored) && restored.All(item => item.playerIndexTheItemIsReservedFor == peer)
                     && expected.All(stack => recovered.Contains($"{Lang.GetItemNameValue(stack.Type)} ×{stack.Stack}")),
@@ -763,7 +763,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static string AuditRecoveryClick(Action<bool, string> check, CultivationTownNPC resident, Player claimant)
+    private static string AuditRecoveryClick(Action<bool, string> check, CultivationTownNPC resident, Player claimant,
+        params (int Type, int Stack)[] pending)
     {
         int peer = claimant.whoAmI;
         var before = (Main.netMode, Main.myPlayer, Main.player[peer], Netplay.Connection, Netplay.Clients[peer],
@@ -779,6 +780,34 @@ public partial class SummonAuditSystem
             Main.myPlayer = peer;
             Main.player[peer] = claimant;
             Netplay.Connection = new RemoteServer { Socket = outbound };
+            claimant.SetTalkNPC(-1, false);
+            claimant.SetTalkNPC(resident.NPC.whoAmI, false);
+            claimant.SetTalkNPC(resident.NPC.whoAmI, false);
+            byte[] query = outbound.Sent.Single(p => p.Length > offset && p[2] == kind && p[offset] == 19)[offset..];
+            outbound.Sent.Clear();
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Netplay.Clients[peer] = new RemoteClient { Id = peer, State = 10, IsActive = true, Socket = inbound };
+            NetMessage.buffer[peer].broadcast = true;
+            int reputation = DownedBossSystem.SectReputation;
+            int drops = Main.item.Count(item => item.active);
+            using (var preview = new BinaryReader(new MemoryStream(query))) resident.Mod.HandlePacket(preview, peer);
+            check(inbound.Sent.Count == (pending.Length == 0 ? 0 : 1) && DownedBossSystem.SectReputation == reputation
+                && Main.item.Count(item => item.active) == drops, "opening chat previews only outstanding stacks without issuing rewards");
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = peer;
+            Main.npcChatText = "Original dialogue";
+            if (pending.Length > 0)
+            {
+                byte[] hint = inbound.Sent.Single()[offset..];
+                using var previewReply = new BinaryReader(new MemoryStream(hint));
+                resident.Mod.HandlePacket(previewReply, 256);
+                check(hint[0] == 20 && Main.npcChatText.EndsWith("Original dialogue")
+                    && Main.npcChatText.Contains(Language.GetTextValue("Mods.XianXia.NPCs.Commission.Button"))
+                    && pending.All(stack => Main.npcChatText.Contains($"{Lang.GetItemNameValue(stack.Type)} ×{stack.Stack}")),
+                    "private recovery hint shows the actual localized stacks and button while retaining resident dialogue");
+            }
+            inbound.Sent.Clear();
             string shop = null;
             resident.OnChatButtonClicked(false, ref shop);
             byte[] request = outbound.Sent.Single()[offset..];

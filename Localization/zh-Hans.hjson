@@ -568,6 +568,7 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: 灵脉幼节
 
 			Commission: {
+				RecoveryHint: 上次未拾取的奖励：{0}。点击「{1}」优先补领。
 				Recovered: 已补发上次未拾取的奖励：{0}。请及时拾取。
 				RecoveryBusy: 地面还需腾出 {0} 个掉落位置，稍后可再来补领。
 				Dropped: 若有掉落，请在离开世界前拾取。

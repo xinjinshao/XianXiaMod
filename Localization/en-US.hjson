@@ -568,6 +568,7 @@ Mods: {
 			ShatteredJadeWyrmMinion.DisplayName: Spirit Vein Segment
 
 			Commission: {
+				RecoveryHint: Uncollected rewards: {0}. Select “{1}” to recover them first.
 				Recovered: Reissued uncollected rewards: {0}. Please pick them up now.
 				RecoveryBusy: Free {0} more world item slots and try recovering your rewards again.
 				Dropped: Pick up any dropped rewards before leaving the world.

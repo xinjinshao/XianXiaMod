@@ -171,11 +171,11 @@ public class XianXia : Mod
                 Common.Systems.CultivationItemTransactions.HandleRequest(Main.player[whoAmI], slot, type);
             return;
         }
-        if (message is 1 or 18)
+        if (message is 1 or 18 or 19)
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
-            byte[] token = message == 18 ? reader.ReadBytes(32) : null;
+            byte[] token = message == 1 ? null : reader.ReadBytes(32);
             if (token != null && (token.Length != 32 || System.Array.TrueForAll(token, b => b == 0))) return;
             if (Main.netMode != NetmodeID.Server)
                 return;
@@ -183,10 +183,15 @@ public class XianXia : Mod
             if (!TryGetCommissionConversation(player, npcIndex, out var town)
                 || !CommissionRequests.TryAcceptOnServer(player, request))
                 return;
-            NetworkText response = token == null ? town.ClaimCommissionOnServer(player)
-                : CommissionRecovery.Handle(player, town, token);
+            NetworkText response = message switch
+            {
+                19 => CommissionRecovery.Preview(player, town, token),
+                18 => CommissionRecovery.Handle(player, town, token),
+                _ => town.ClaimCommissionOnServer(player)
+            };
+            if (response == null) return;
             ModPacket reply = GetPacket();
-            reply.Write((byte)2);
+            reply.Write((byte)(message == 19 ? 20 : 2));
             reply.Write(npcIndex);
             reply.Write(request);
             response.Serialize(reply);
@@ -194,7 +199,7 @@ public class XianXia : Mod
             return;
         }
 
-        if (message == 2)
+        if (message is 2 or 20)
         {
             if (Main.netMode != NetmodeID.MultiplayerClient)
                 return;
@@ -204,7 +209,7 @@ public class XianXia : Mod
             if (TryGetPacketPlayer(Main.myPlayer, out Player local)
                 && CommissionRequests.TryConsume(local, npcIndex, request)
                 && TryGetCommissionConversation(local, npcIndex, out _))
-                Main.npcChatText = response.ToString();
+                Main.npcChatText = message == 20 ? response + "\n\n" + Main.npcChatText : response.ToString();
             return;
         }
 
