@@ -184,14 +184,20 @@ def verify_cast_trace(logs):
 def verify_commissions(logs):
     expected = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
                 ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
-                ("FallenHeavenMessenger", 24, "6,1")]
+                ("FallenHeavenMessenger", 24, "6,1"), ("HerbSectApprentice", 12, "5,3"),
+                ("WanderingArtificer", 16, "2,6"), ("TribulationObserver", 18, "3,4"),
+                ("ArchiveScrollSpirit", 24, "4,6"), ("FallenHeavenMessenger", 30, "8,6")]
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
         visits = re.findall(rf"Loopback visit {role} step=(\d+) npc=(\d+)", logs[role])
-        if role != "server" and re.findall(rf"Loopback settled {role} step=(\d+)", logs[role]) != list("01234"):
+        for phase, offset in (("blocked", -1), ("unlocked", 0)):
+            stages = re.findall(rf"Loopback {phase} {role} step=(\d+) stage=(\d+)", logs[role])
+            if stages != [(str(i), str(stage + offset)) for i, stage in enumerate((5, 5, 6, 7, 7), 5)]:
+                raise RuntimeError(f"Invalid {phase} commission stages on {role}")
+        if role != "server" and re.findall(rf"Loopback settled {role} step=(\d+)", logs[role]) != list("0123456789"):
             raise RuntimeError(f"Missing settled commission replies on {role}")
         rows = re.findall(rf"Loopback commission {role} step=(\d+) contact=(\w+) rep=(\d+),(\d+) rewards=(-?\d+,-?\d+)/(-?\d+,-?\d+)", logs[role])
-        if len(rows) != 5 or [s for s, _ in visits] != list("01234"):
+        if len(rows) != len(expected) or [s for s, _ in visits] != list("0123456789"):
             raise RuntimeError(f"Incomplete commissions on {role}")
         if baseline is not None and (visits, rows) != baseline:
             raise RuntimeError(f"Commission results disagree on {role}: {rows}")
@@ -584,15 +590,18 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if commissions:
             roles = ("server", "Reader0", "Reader1")
-            for step in range(5):
-                for action, result in (("visit", "visit"), ("claim", "commission")):
+            for step in range(10):
+                actions = [("visit", "visit")]
+                if step >= 5:
+                    actions.extend([("blocked", "blocked"), ("unlock", "unlocked")])
+                for action, result in actions + [("claim", "commission")]:
                     for name in roles:
                         (root / name / f"{action}-{step}.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback {result} {name} step={step} ")
             verify_commissions({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                 for name in roles})
-            print("Verified five contested initial commissions", flush=True)
+            print("Verified five initial and five realm-gated followup commissions", flush=True)
             return
         if array_handoff:
             peer_proc = clients["Reader1"]

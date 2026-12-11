@@ -10,13 +10,19 @@ class RewardTests(unittest.TestCase):
     def test_commission_race(self):
         contracts = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
                      ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
-                     ("FallenHeavenMessenger", 24, "6,1")]
+                     ("FallenHeavenMessenger", 24, "6,1"), ("HerbSectApprentice", 12, "5,3"),
+                     ("WanderingArtificer", 16, "2,6"), ("TribulationObserver", 18, "3,4"),
+                     ("ArchiveScrollSpirit", 24, "4,6"), ("FallenHeavenMessenger", 30, "8,6")]
         logs = {}
         for role in ("server", "Reader0", "Reader1"):
             rows = []
             for i, (name, gain, reward) in enumerate(contracts):
                 pair = f"{reward}/0,0" if i % 2 == 0 else f"0,0/{reward}"
                 rows.append(f"Loopback visit {role} step={i} npc={10+i}")
+                if i >= 5:
+                    stage = (5, 5, 6, 7, 7)[i - 5]
+                    rows.append(f"Loopback blocked {role} step={i} stage={stage-1}")
+                    rows.append(f"Loopback unlocked {role} step={i} stage={stage}")
                 if role != "server":
                     rows.append(f"Loopback settled {role} step={i}")
                 rows.append(f"Loopback commission {role} step={i} contact={name} rep=0,{gain} rewards={pair}")
@@ -24,6 +30,8 @@ class RewardTests(unittest.TestCase):
         verify_commissions(logs)
         for old, new in (("rep=0,8", "rep=0,16"), ("10,3/0,0", "10,3/10,3"),
                          ("0,0/10,3", "0,3/10,0"), ("6,1/0,0", "0,0/0,0"),
+                         ("step=5 stage=4", "step=5 stage=5"), ("step=9 stage=7", "step=9 stage=8"),
+                         ("step=7 stage=5", "missing"), ("0,0/8,6", "8,6/8,6"), ("rep=0,30", "rep=0,60"),
                          ("step=3 contact", "step=2 contact"), ("step=4 npc", "missing")):
             with self.subTest(new=new), self.assertRaises(RuntimeError):
                 verify_commissions({k: v.replace(old, new, 1) for k, v in logs.items()})

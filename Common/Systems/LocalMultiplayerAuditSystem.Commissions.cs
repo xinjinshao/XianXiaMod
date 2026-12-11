@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ModLoader;
 using Terraria.ID;
 using XianXia.Content.NPCs.Town;
+using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 
@@ -16,8 +17,24 @@ public sealed partial class LocalMultiplayerAuditSystem
         ("WanderingArtificer", "black_furnace_iron_golem", 8, "FurnaceSlagIron", 10, "ArtifactBlankShard", 3),
         ("TribulationObserver", "thunder_marsh_jiao", 12, "TribulationCloudDew", 8, "TribulationResistingPill", 3),
         ("ArchiveScrollSpirit", "formless_sword_soul", 16, "SectTrialToken", 2, "OldHeavenDaoScroll", 1),
-        ("FallenHeavenMessenger", "heaven_tablet_guardian", 24, "HeavenDaoFragment", 6, "BrokenHeavenDecree", 1)
+        ("FallenHeavenMessenger", "heaven_tablet_guardian", 24, "HeavenDaoFragment", 6, "BrokenHeavenDecree", 1),
+        ("HerbSectApprentice", "greenwood_medicine_king_echo", 12, "QiRecoveryPill", 5, "WindStepPill", 3),
+        ("WanderingArtificer", "formless_sword_soul", 16, "ArtifactQuenchingCrystal", 2, "ArtifactBlankShard", 6),
+        ("TribulationObserver", "broken_heaven_inspector", 18, "ThunderBurstPill", 3, "TribulationResistingPill", 4),
+        ("ArchiveScrollSpirit", "moonbone_immortal", 24, "ArchiveRemnantLight", 4, "ColdMoonDust", 6),
+        ("FallenHeavenMessenger", "old_heaven_dao_core", 30, "HeavenDaoFragment", 8, "QiRecoveryPill", 6)
     };
+    private static readonly int[] CommissionStages = { 5, 5, 6, 7, 7 };
+    private static void SetCommissionStage(int stage)
+    {
+        foreach (var player in Main.player.Take(2))
+        {
+            var state = player.GetModPlayer<XianXiaPlayer>();
+            state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true,
+                Energy = 0, ClearedStages = (ushort)((1 << (stage + 1)) - 8) });
+            state.SyncPlayer(-1, -1, false);
+        }
+    }
     private int commissionStep, commissionRep, rewardA, rewardB;
     private readonly int[,] originalRewards = new int[2, 2];
     private static int RewardCount(int owner, int type) =>
@@ -27,6 +44,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (Main.player.Take(2).Any(p => !p.active || p.dead)) return;
         var c = Contracts[commissionStep];
+        bool followup = commissionStep >= 5;
+        int stage = followup ? CommissionStages[commissionStep - 5] : 0;
         Vector2 center = new(Main.spawnTileX * 16, (Main.spawnTileY - 12) * 16);
         if (!server)
         {
@@ -48,6 +67,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (DownedBossSystem.ClaimedCommissions.Count != commissionStep)
                 { FailWipe("unexpected commission ledger"); return; }
+                if (followup)
+                {
+                    Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                    SetCommissionStage(stage - 1);
+                }
                 DownedBossSystem.MarkDowned(c.Boss);
                 if (!NPC.AnyNPCs(type))
                 {
@@ -70,7 +94,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!matched)
         {
             if (wormTicks < 180 || server && Main.player.Take(2).Any(p => !town.CanInteractForCommission(p))) return;
-            if (town.InitialClaimed) { FailWipe("commission already claimed"); return; }
+            if (town.InitialClaimed != followup) { FailWipe("unexpected initial commission state"); return; }
             for (int i = 0; i < 2; ++i)
             {
                 originalRewards[i, 0] = RewardCount(i, rewardA);
@@ -80,10 +104,42 @@ public sealed partial class LocalMultiplayerAuditSystem
             matched = true;
             Report($"Loopback visit {role} step={commissionStep} npc={npc.whoAmI}");
         }
+        if (followup && seeded < 2)
+        {
+            if (!File.Exists(Path.Combine(Main.SavePath, $"blocked-{commissionStep}.enabled"))) return;
+            if (seeded == 0)
+            {
+                if (++stable == 1 && !server)
+                {
+                    Main.npcChatText = "Loopback pending";
+                    string pendingShop = null;
+                    town.OnChatButtonClicked(false, ref pendingShop);
+                }
+                if (stable < 60) return;
+                if (DownedBossSystem.SectReputation != commissionRep || DownedBossSystem.ClaimedCommissions.Count != commissionStep ||
+                    Main.player.Take(2).Any(p => (int)p.GetModPlayer<XianXiaPlayer>().cultivationStage != stage - 1 ||
+                        RewardCount(p.whoAmI, rewardA) != originalRewards[p.whoAmI, 0] ||
+                        RewardCount(p.whoAmI, rewardB) != originalRewards[p.whoAmI, 1]))
+                { FailWipe($"premature commission {c.Contact}"); return; }
+                if (!server && Main.npcChatText != FollowupCommissions.Hint(c.Contact, Main.LocalPlayer).Trim())
+                {
+                    if (stable > 240) FailWipe($"commission denial {c.Contact} text={Main.npcChatText}");
+                    return;
+                }
+                Report($"Loopback blocked {role} step={commissionStep} stage={stage-1}");
+                seeded = 1;
+            }
+            if (!File.Exists(Path.Combine(Main.SavePath, $"unlock-{commissionStep}.enabled"))) return;
+            if (server) SetCommissionStage(stage);
+            if (Main.player.Take(2).Any(p => (int)p.GetModPlayer<XianXiaPlayer>().cultivationStage != stage)) return;
+            seeded = 2;
+            stable = 0;
+            Report($"Loopback unlocked {role} step={commissionStep} stage={stage}");
+        }
         if (!File.Exists(Path.Combine(Main.SavePath, $"claim-{commissionStep}.enabled"))) return;
         if (++stable == 1 && !server)
         {
-            if (town.InitialClaimed) { FailWipe("late initial request"); return; }
+            if (town.InitialClaimed != followup) { FailWipe("late initial request"); return; }
             Main.npcChatText = "Loopback pending";
             string shop = null;
             town.OnChatButtonClicked(false, ref shop);
@@ -93,7 +149,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         // The second request supersedes the first locally. Both clients must see a settled claim.
         if (!server)
         {
-            if (Main.npcChatText != Terraria.Localization.Language.GetTextValue("Mods.XianXia.NPCs.Commission.AlreadyClaimed"))
+            string reply = followup ? $"Mods.XianXia.FollowupCommissions.{c.Contact}.Completed" : "Mods.XianXia.NPCs.Commission.AlreadyClaimed";
+            if (Main.npcChatText != Terraria.Localization.Language.GetTextValue(reply))
             {
                 if (stable > 300) FailWipe($"commission reply {c.Contact} text={Main.npcChatText}");
                 return;
@@ -106,7 +163,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string Counts(int i) => $"{RewardCount(i, rewardA) - originalRewards[i, 0]},{RewardCount(i, rewardB) - originalRewards[i, 1]}";
         Report($"Loopback commission {role} step={commissionStep} contact={c.Contact} rep={commissionRep},{DownedBossSystem.SectReputation} rewards={Counts(0)}/{Counts(1)}");
         if (!server) Main.LocalPlayer.SetTalkNPC(-1);
-        stable = wormTicks = 0;
+        stable = wormTicks = seeded = 0;
         matched = false;
         if (++commissionStep == Contracts.Length) role = null;
     }
