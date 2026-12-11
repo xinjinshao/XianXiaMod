@@ -141,6 +141,7 @@ Mods: {
 					RouteMaterialFromCursor: "将光标上的{0}放入快捷栏，再选中并使用，即可预览终局路线。"
 					CommissionNoneReady: "当前没有待领取宗门委托。"
 					CommissionProgress: "本世界宗门委托已领取 {0}/{1} 项。"
+					CommissionLocation: "领取委托奖励：{0}（{1}）。"
 					CommissionAllClaimed: "本世界的 {0} 项宗门委托均已领取。"
 				}
 			}

@@ -91,6 +91,37 @@ public partial class SummonAuditSystem
                 if(capacity>=3)Main.timeItemSlotCannotBeReusedFor[0]=10;if(capacity==4)Main.timeItemSlotCannotBeReusedFor[1]=10;
                 bool ready=netMode==NetmodeID.SinglePlayer||capacity==2||capacity==5;
                 Main.myPlayer=netMode==NetmodeID.SinglePlayer?0:Main.maxPlayers;
+                if (capacity == 0 && netMode == NetmodeID.SinglePlayer && !fullInventory)
+                {
+                    var priorClaims = DownedBossSystem.ClaimedCommissions.ToArray();
+                    var contactNpc = Main.npc[slot];
+                    var position = contactNpc.Center;
+                    try
+                    {
+                        if (q.Prior.Length > 0)
+                            foreach (var initial in quests.Where(c => c.Prior.Length == 0))
+                                DownedBossSystem.ClaimedCommissions.Add(initial.Id);
+                        const string prefix = "Mods.XianXia.Items.SectLedger.Guidance.";
+                        string Location(string direction) => Language.GetTextValue(prefix + "CommissionLocation",
+                            Lang.GetNPCNameValue(town.Type), direction);
+                        string here = Location(Language.GetTextValue(prefix + "SupplyHere"));
+                        string right = Location(Language.GetTextValue(prefix + "SupplyRight", 12));
+                        check(!here.Contains("Mods.") && SectLedger.GetNextGuidance(actor).Contains(here),
+                            $"native commission locates ready contact {q.Id}");
+                        contactNpc.Center = position + new Microsoft.Xna.Framework.Vector2(192, 0);
+                        string moved = SectLedger.GetNextGuidance(actor);
+                        check(moved.Contains(right) && !moved.Contains(here), $"native commission tracks movement {q.Id}");
+                        contactNpc.active = false;
+                        check(!SectLedger.GetNextGuidance(actor).Contains(right), $"native commission clears absent contact {q.Id}");
+                    }
+                    finally
+                    {
+                        contactNpc.active = true;
+                        contactNpc.Center = position;
+                        DownedBossSystem.ClaimedCommissions.Clear();
+                        DownedBossSystem.ClaimedCommissions.UnionWith(priorClaims);
+                    }
+                }
                 if (capacity == 0 && netMode == NetmodeID.SinglePlayer && !fullInventory && q.Prior.Length > 0)
                 {
                     var originalCulture = Language.ActiveCulture;

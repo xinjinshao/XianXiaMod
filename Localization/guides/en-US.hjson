@@ -141,6 +141,7 @@ Mods: {
 					RouteMaterialFromCursor: "Put the {0} on your cursor into the hotbar, then select and use it to preview the routes."
 					CommissionNoneReady: "No sect commissions are ready to claim."
 					CommissionProgress: "{0}/{1} sect commissions claimed in this world."
+					CommissionLocation: "Collect your reward from {0} ({1})."
 					CommissionAllClaimed: "All {0} sect commissions in this world have been claimed."
 				}
 			}

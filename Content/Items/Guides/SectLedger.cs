@@ -156,10 +156,8 @@ public class SectLedger : ModItem
     private static string ScrollSellerGuidance(Player player, int item)
     {
         int type = ModContent.NPCType<ArchiveScrollSpirit>();
-        NPC seller = Main.npc.Take(Main.maxNPCs).Where(n => n.active && n.type == type && n.life > 0)
-            .MinBy(n => Vector2.DistanceSquared(player.Center, n.Center));
-        if (seller == null) return "";
-        string location = NearbySupplyGuide.RelativeLocation(player.Center.ToTileCoordinates(), seller.Center.ToTileCoordinates());
+        string location = TownLocation(player, type);
+        if (location == null) return "";
         string key = CultivationTownNPC.InitialCommissionReady(nameof(ArchiveScrollSpirit)) ? "ScrollCommission" : "ScrollShop";
         return "\n" + Guidance(key).Format(Lang.GetNPCNameValue(type), location, Lang.GetItemNameValue(item));
     }
@@ -1058,15 +1056,26 @@ public class SectLedger : ModItem
         return $"{guidance} {GetCommissionGuidance(player)}";
     }
 
+    private static string TownLocation(Player player, int type)
+    {
+        NPC contact = Main.npc.Take(Main.maxNPCs).Where(n => n.active && n.type == type && n.life > 0)
+            .MinBy(n => Vector2.DistanceSquared(player.Center, n.Center));
+        return contact == null ? null : NearbySupplyGuide.RelativeLocation(
+            player.Center.ToTileCoordinates(), contact.Center.ToTileCoordinates());
+    }
+
     private static string GetCommissionGuidance(Player player)
     {
         var (claimed, total) = DownedBossSystem.CommissionProgress;
         if (claimed == total)
             return Guidance("CommissionAllClaimed").Format(total);
 
-        string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player);
+        string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact);
         if (next.Length == 0)
-            next = FollowupCommissions.LedgerGuidance(player);
+            next = FollowupCommissions.LedgerGuidance(player, out contact);
+        if (contact != null && ModContent.GetInstance<SectLedger>().Mod.TryFind<ModNPC>(contact, out var town)
+            && TownLocation(player, town.Type) is string location)
+            next += "\n" + Guidance("CommissionLocation").Format(Lang.GetNPCNameValue(town.Type), location);
         if (next.Length == 0)
             next = GuidanceValue("CommissionNoneReady");
         return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next;

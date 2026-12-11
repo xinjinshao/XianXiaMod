@@ -126,7 +126,9 @@ def main() -> None:
     require_text(
         "Content/Items/Guides/SectLedger.cs",
         "GetCommissionGuidance",
-        "CultivationTownNPC.InitialCommissionLedgerGuidance(player)",
+        "CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact)",
+        "FollowupCommissions.LedgerGuidance(player, out contact)",
+        'Guidance("CommissionLocation")',
         "TribulationCloud",
         "StarWomb",
         "MoonboneImmortal",

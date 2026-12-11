@@ -98,7 +98,7 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
     && blocked.ToString().Contains(rewardText)
     && (key != feedback + "NeedBoss" || reason.ToString().Contains($"{lang} {bossNames[i]}"))
     && entry.Town.GetChat().Contains(reason.ToString())
-    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer) == ExpectedLedger(i, blocked.ToString()),
+    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer, out string blockedContact) == ExpectedLedger(i, blocked.ToString()) && blockedContact == null,
     "Ledger, chat and claim agree on the localized first unmet requirement");
    Check(Main.LocalPlayer.Rewards.Count == 0 && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
     "Specific blocker feedback cannot mutate commission rewards or progress");
@@ -126,7 +126,7 @@ for(int i=0;i<entries.Length;i++){
 for(int i=0;i<entries.Length;i++) {
  var entry=entries[i]; Prepare(i);
  int reputation=DownedBossSystem.SectReputation,rewards=Main.LocalPlayer.Rewards.Count,claimed=DownedBossSystem.ClaimedCommissions.Count;
- Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)==ExpectedLedger(i, ExpectedReady(i)),
+ Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer, out string contact)==ExpectedLedger(i, ExpectedReady(i)) && contact == entry.Town.Name,
   "Ledger-ready guidance identifies the NPC and uses its actual localized hint");
  Check(DownedBossSystem.SectReputation==reputation&&Main.LocalPlayer.Rewards.Count==rewards&&DownedBossSystem.ClaimedCommissions.Count==claimed,"Reading ready guidance grants no reputation items or claim flags");
  DownedBossSystem.ClaimedCommissions.Add(entry.Id); Check(FollowupCommissions.LedgerGuidance(Main.LocalPlayer)=="","Claimed followup disappears from ledger guidance");

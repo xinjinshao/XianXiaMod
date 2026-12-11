@@ -43,8 +43,11 @@ public static class FollowupCommissions
     private static string Ready(string key, Entry entry) =>
         NetworkText.FromKey(key + "Ready", CommissionRewards.Describe(entry.Rewards), entry.Reputation).ToString();
 
-    public static string LedgerGuidance(Player player)
+    public static string LedgerGuidance(Player player) => LedgerGuidance(player, out _);
+
+    public static string LedgerGuidance(Player player, out string contact)
     {
+        contact = null;
         if (player == null || !player.active || player.dead || player.ghost) return "";
         string blocked = "";
         foreach (string npc in new[] { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver", "ArchiveScrollSpirit", "FallenHeavenMessenger" }) {
@@ -52,7 +55,11 @@ public static class FollowupCommissions
             if (!DownedBossSystem.ClaimedCommissions.Contains(entry.Prior) || DownedBossSystem.ClaimedCommissions.Contains(entry.Id)) continue;
             string key = $"Mods.XianXia.FollowupCommissions.{npc}.";
             NetworkText reason = Blocker(player, entry);
-            if (reason == null) return LedgerEntry(npc, Ready(key, entry));
+            if (reason == null)
+            {
+                contact = npc;
+                return LedgerEntry(npc, Ready(key, entry));
+            }
             if (blocked.Length == 0) blocked = LedgerEntry(npc, Locked(key, entry, reason).ToString());
         }
         return blocked;

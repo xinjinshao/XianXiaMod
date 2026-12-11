@@ -169,13 +169,17 @@ public abstract class CultivationTownNPC : ModNPC
         return Downed(initial.Boss) && !DownedBossSystem.ClaimedCommissions.Contains(initial.Id);
     }
 
-    internal static string InitialCommissionLedgerGuidance(Player player)
+    internal static string InitialCommissionLedgerGuidance(Player player) => InitialCommissionLedgerGuidance(player, out _);
+
+    internal static string InitialCommissionLedgerGuidance(Player player, out string contact)
     {
+        contact = null;
         if (player == null || !player.active || player.dead || player.ghost)
             return "";
         foreach (string npc in CommissionOrder)
         {
             if (!InitialCommissionReady(npc)) continue;
+            contact = npc;
             var initial = GetInitialCommission(npc);
             string name = Language.GetTextValue($"Mods.XianXia.NPCs.{npc}.DisplayName");
             return Language.GetTextValue(CommissionPrefix + "LedgerInitialReady", name, InitialRewardPreview(initial));
