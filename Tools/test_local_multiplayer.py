@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import secrets
 import shutil
 import socket
@@ -59,11 +60,23 @@ def run(engine, dotnet, package, readers, world):
             time.sleep(0.5)
         raise TimeoutError(text)
 
+    def children(role, target):
+        prefix = f"Loopback children {role} target={target} slots="
+        log = (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
+        matches = re.findall(re.escape(prefix) + r"([0-9,]+)", log)
+        if len(matches) != 1 or len(set(matches[0].split(","))) not in (2, 3):
+            raise RuntimeError("Missing or invalid child chains on " + role)
+        return matches[0]
+
     def disconnect(proc, next_phase):
         boss = "SpiritVeinWyrm" if next_phase == "Replacement" else "ThunderMarshJiao"
         peer = "Reader1" if next_phase == "Replacement" else "Reader2"
         for role in ("server", "Reader0", peer):
             wait_for(role, f"Loopback chain verified {role} {boss} target=1")
+        if next_phase == "Replacement":
+            slots = children("server", 1)
+            if any(children(role, 1) != slots for role in ("Reader0", peer)):
+                raise RuntimeError("Child chains disagree before disconnect")
         proc.kill()
         proc.wait(timeout=10)
         proc.stdin.close()
@@ -73,6 +86,10 @@ def run(engine, dotnet, package, readers, world):
         for role in ("server", "Reader0"):
             wait_for(role, f"Loopback chain verified {role} {boss} target=0")
             wait_for(role, f"Loopback released {role} slot=1 next={next_phase}")
+            if next_phase == "Replacement":
+                if children(role, 0) != slots:
+                    raise RuntimeError("Child slots changed during retargeting")
+                wait_for(role, f"Loopback family cleared {role}")
 
     def fixture(source, folder, sidecar):
         folder.mkdir(parents=True)

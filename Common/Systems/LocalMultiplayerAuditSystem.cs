@@ -19,6 +19,28 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
     private Phase phase;
     private int wormTicks, matching;
     private bool matched;
+    private bool awaitingCleanup;
+
+    private static bool IsChild(NPC npc) => npc.ModNPC is ShatteredJadeWyrmMinion
+        or ShatteredJadeWyrmMinionBody or ShatteredJadeWyrmMinionTail;
+
+    private static bool CheckChildren(int expected, out string slots)
+    {
+        var family = Main.npc.Where(n => n.active && IsChild(n)).ToArray();
+        var heads = family.Where(n => n.ModNPC is ShatteredJadeWyrmMinion).OrderBy(n => n.whoAmI).ToArray();
+        slots = string.Join(",", heads.Select(n => n.whoAmI));
+        if (heads.Length is < 2 or > 3 || family.Length != heads.Length * 6) return false;
+        foreach (NPC head in heads)
+        {
+            if (head.target != expected || !((ShatteredJadeWyrmMinion)head.ModNPC).HasSummonTarget()) return false;
+            var parts = family.Where(n => n.realLife == head.whoAmI && n != head).OrderBy(n => n.ai[2]).ToArray();
+            if (parts.Length != 5 || parts[4].ModNPC is not ShatteredJadeWyrmMinionTail
+                || parts.Take(4).Any(n => n.ModNPC is not ShatteredJadeWyrmMinionBody)
+                || parts.Where((n, i) => n.ai[2] != i + 1 || n.target != expected
+                    || !SegmentedWormAI.HasValidLinks(n, out NPC owner) || owner != head).Any()) return false;
+        }
+        return true;
+    }
 
     private bool CheckChain(bool server, bool departed)
     {
@@ -31,7 +53,11 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
             Player target = Main.player[1];
             int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackWorm"), (int)target.Center.X + 1000,
                 (int)target.Center.Y, headType, Target: 1);
-            if (slot < Main.maxNPCs) Main.npc[slot].netUpdate = true;
+            if (slot < Main.maxNPCs)
+            {
+                if (phase == Phase.Departing) Main.npc[slot].life = Main.npc[slot].lifeMax / 2 - 1;
+                Main.npc[slot].netUpdate = true;
+            }
         }
         NPC head = Main.npc.FirstOrDefault(n => n.active && n.type == headType);
         var chain = Main.npc.Where(n => n.active && (n.type == body || n.type == tail)).ToArray();
@@ -39,6 +65,8 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
         bool valid = head != null && head.target == expected && chain.Length == (phase == Phase.Departing ? 8 : 14)
             && chain.Count(n => n.type == tail) == 1
             && chain.All(n => n.target == expected && SegmentedWormAI.HasValidLinks(n, out NPC owner) && owner == head);
+        string children = "";
+        if (phase == Phase.Departing) valid &= CheckChildren(expected, out children);
         if (!departed && matched) return false;
         if (server && departed && matching >= 10)
             return File.Exists(Path.Combine(Main.SavePath, name + ".observed"));
@@ -47,6 +75,8 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
             Report($"Loopback chain {role} {name} head={head?.whoAmI}/{head?.target} count={chain.Length} first={chain.FirstOrDefault()?.realLife}/{chain.FirstOrDefault()?.target}");
         if (matching == 10)
         {
+            if (phase == Phase.Departing)
+                Report($"Loopback children {role} target={expected} slots={children}");
             Report($"Loopback chain verified {role} {name} target={expected}");
             if (departed) return !server;
             matching = 0;
@@ -64,7 +94,7 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
     {
         role = null;
         seeded = stable = wormTicks = matching = 0;
-        matched = false;
+        matched = awaitingCleanup = false;
         phase = Phase.First;
         string root = Path.TrimEndingDirectorySeparator(Main.SavePath);
         if (Array.IndexOf(Environment.GetCommandLineArgs(), "-xianxia-loopback") < 0
@@ -86,6 +116,16 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
         if (role == null || Main.worldName != "SummonProbe" || Main.netMode == NetmodeID.SinglePlayer) return;
         bool server = Main.netMode == NetmodeID.Server;
         if (server ? role != "server" : Main.gameMenu || Main.LocalPlayer.name != role) return;
+        if (awaitingCleanup)
+        {
+            bool remaining = Main.npc.Any(n => n.active && (IsChild(n)
+                || n.ModNPC is SpiritVeinWyrm or SpiritVeinWyrmBody or SpiritVeinWyrmTail));
+            stable = remaining ? 0 : stable + 1;
+            if (stable < 10) return;
+            Report($"Loopback family cleared {role}");
+            awaitingCleanup = false;
+            stable = 0;
+        }
         if (phase is Phase.Departing or Phase.Vacating)
         {
             Player old = Main.player[1];
@@ -103,6 +143,7 @@ public sealed class LocalMultiplayerAuditSystem : ModSystem
             }
             wormTicks = matching = 0;
             matched = false;
+            awaitingCleanup = phase == Phase.Departing;
             phase = phase == Phase.Departing ? Phase.Replacement : Phase.Return;
             stable = 0;
             Report($"Loopback released {role} slot=1 next={phase}");
