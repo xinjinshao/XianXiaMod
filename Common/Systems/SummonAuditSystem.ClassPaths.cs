@@ -677,6 +677,41 @@ public partial class SummonAuditSystem
                     check(!FishPlan(0).Contains(openCrate), $"native fully funded forge omits slag crate: {language}");
                 }
                 finally { (Main.netMode, Main.myPlayer, Main.mouseItem) = fishingContext; }
+                var thunder = ModContent.GetInstance<Content.Items.Fishing.ThunderFishingCrate>();
+                string feather = Lang.GetItemNameValue(thunder.BiomeMaterialType);
+                string thunderName = Lang.GetItemNameValue(thunder.Type);
+                string gate = Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode");
+                string future = Language.GetTextValue(prefix + "FutureFishing", feather, thunderName, thunder.CatchBiome().DisplayName.Value, gate);
+                string lockedBag = Language.GetTextValue(fishingPrefix + "LockedCrate", feather, thunderName, gate);
+                string lockedMouse = Language.GetTextValue(fishingPrefix + "LockedCursorCrate", feather, thunderName, gate);
+                string openThunder = Language.GetTextValue(fishingPrefix + "CarriedCrate", feather, thunderName);
+                string[] ThunderPlan() => ClassPathManual.Guidance(angler, 2, 0).ToArray();
+                var worldContext = (Main.hardMode, Main.netMode, Main.myPlayer, Main.mouseItem);
+                try
+                {
+                    Main.hardMode = false;
+                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.myPlayer = angler.whoAmI;
+                    Main.mouseItem = new Item();
+                    check(ThunderPlan().Contains(future) && future.Contains(gate) && future.Contains(feather),
+                        $"native Four Paths describes the future fishing gate and biome: {language}");
+                    Main.mouseItem = new Item(thunder.Type);
+                    check(ThunderPlan().Contains(lockedMouse) && !ThunderPlan().Contains(future),
+                        $"native Four Paths distinguishes a locked cursor crate: {language}");
+                    angler.inventory[1] = new Item(thunder.Type);
+                    string[] imported = ThunderPlan();
+                    string stoneOpen = Language.GetTextValue(fishingPrefix + "CarriedCrate",
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>()), crateName);
+                    check(imported.Contains(lockedBag) && !imported.Contains(lockedMouse) && !imported.Contains(openThunder)
+                        && imported.Contains(stoneOpen), $"native imported crate keeps the usable stone alternative: {language}");
+                    Main.hardMode = true;
+                    check(ThunderPlan().Contains(openThunder) && !ThunderPlan().Contains(lockedBag),
+                        $"native Hardmode immediately unlocks an imported crate: {language}");
+                    Main.hardMode = false;
+                    check(ThunderPlan().Contains(lockedBag) && Main.mouseItem.stack == 1 && angler.inventory[1].stack == 1,
+                        $"native earlier world relocks without consuming either crate: {language}");
+                }
+                finally { (Main.hardMode, Main.netMode, Main.myPlayer, Main.mouseItem) = worldContext; }
                 var crafter = new Player { active = true };
                 string NameOf(int type) => Lang.GetItemNameValue(type);
                 foreach (var (level, path, a, b) in new[] {

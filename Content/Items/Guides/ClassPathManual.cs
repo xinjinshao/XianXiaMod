@@ -159,7 +159,8 @@ public class ClassPathManual : ModItem
         const string prefix = "Mods.XianXia.Items.SectLedger.Guidance.SummonMaterial";
         string material = Lang.GetItemNameValue(type);
         var unlocked = crates.Where(crate => crate.CanRightClick()).ToArray();
-        var carried = unlocked.FirstOrDefault(crate => player.inventory.Take(58).Any(i => i.type == crate.Type && i.stack > 0));
+        bool Carried(CultivationFishingCrate crate) => player.inventory.Take(58).Any(i => i.type == crate.Type && i.stack > 0);
+        var carried = unlocked.FirstOrDefault(Carried);
         if (carried != null)
             return Language.GetTextValue(prefix + "CarriedCrate", material, Lang.GetItemNameValue(carried.Type));
         var cursor = unlocked.FirstOrDefault(crate => OnLocalCursor(player, crate.Type));
@@ -171,7 +172,17 @@ public class ClassPathManual : ModItem
         foreach (var crate in unlocked)
             if (crate.CatchBiome() is { } biome)
                 return Language.GetTextValue(prefix + "Crate", material, Lang.GetItemNameValue(crate.Type), biome.DisplayName.Value);
-        return null;
+
+        // An imported crate is still gated by this world's progression.
+        var locked = crates.FirstOrDefault(Carried) ?? crates.FirstOrDefault(crate => OnLocalCursor(player, crate.Type))
+            ?? crates.MinBy(crate => crate.ProgressionTier);
+        string name = Lang.GetItemNameValue(locked.Type);
+        if (Carried(locked) || OnLocalCursor(player, locked.Type))
+            return Language.GetTextValue(prefix + (Carried(locked) ? "LockedCrate" : "LockedCursorCrate"),
+                material, name, locked.OpeningStatusText());
+        return locked.CatchBiome() is { } site
+            ? Text("FutureFishing", material, name, site.DisplayName.Value, locked.OpeningStatusText())
+            : null;
     }
 
     private static IEnumerable<string> MaterialSources(Player player, int type, bool station)
