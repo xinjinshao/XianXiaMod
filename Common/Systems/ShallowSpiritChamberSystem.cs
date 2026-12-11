@@ -30,17 +30,43 @@ public class ShallowSpiritChamberSystem : ModSystem
     }
     internal void Generate(List<Rectangle> regions)
     {
-        Chambers.Clear();
+        var searches = new List<Rectangle>();
         foreach (Rectangle source in regions) {
-            if (Chambers.Count == 3) break;
             int minY = (int)Main.worldSurface + 20, maxY = System.Math.Min((int)Main.rockLayer + 80,Main.maxTilesY - 200);
             Rectangle search = Rectangle.Intersect(new Rectangle(source.X - 24,source.Y - 12,source.Width + 48,source.Height + 24),
                 new Rectangle(12,minY,Main.maxTilesX - 24,System.Math.Max(0,maxY - minY)));
-            Rectangle area = FindSite(search, GenVars.structures);
-            if (area.Width > 0 && TryBuild(area, GenVars.structures))
-                Chambers.Add(area);
+            searches.Add(search);
         }
+        BuildPreferred(searches, GenVars.structures);
         Mod.Logger.Info($"Shallow spirit chambers: {Chambers.Count}/{regions.Count} safely placed.");
+    }
+
+    internal void BuildPreferred(List<Rectangle> searches, StructureMap structures)
+    {
+        Chambers.Clear();
+        var deferred = new List<Rectangle>();
+        foreach (Rectangle search in searches)
+        {
+            if (Chambers.Count == 3) return;
+            Rectangle area = FindSite(search, structures);
+            if (area.Width == 0 || !TryPlan(area, structures, out int ore, out Rectangle connector, out bool natural))
+                continue;
+            if (!natural && connector.Width == 0)
+            {
+                deferred.Add(search);
+                continue;
+            }
+            Build(area, structures, ore, connector);
+            Chambers.Add(area);
+        }
+
+        // Later connected rooms may now protect part of a deferred vein. Re-plan before digging.
+        foreach (Rectangle search in deferred)
+        {
+            if (Chambers.Count == 3) break;
+            Rectangle area = FindSite(search, structures);
+            if (area.Width > 0 && TryBuild(area, structures)) Chambers.Add(area);
+        }
     }
 
     internal static int TryPlaceSupplyChest(Rectangle area)

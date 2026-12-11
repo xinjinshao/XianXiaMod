@@ -172,6 +172,18 @@ public partial class SummonAuditSystem
                 "native shallow chamber retains its first safe site when every candidate is closed");
             OpenNaturalCave(floorOffset: 1);
             var betweenRows = new Rectangle(area.X, area.Y + 1, area.Width, area.Height);
+            system.BuildPreferred(new List<Rectangle> { area, area, area, betweenRows }, new StructureMap());
+            check(system.Chambers.SequenceEqual(new[] { betweenRows })
+                && ShallowSpiritChamberSystem.HasClearEntranceSweep(betweenRows, false) && OreCount(betweenRows) == 12,
+                "native later connected vein takes priority and protects itself against deferred overlapping sites");
+            Reset();
+            system.BuildPreferred(new List<Rectangle> { area }, new StructureMap());
+            check(system.Chambers.SequenceEqual(new[] { area }) && OreCount() == 12
+                && !ShallowSpiritChamberSystem.HasOpenEntranceApproach(area, false),
+                "native sealed vein remains available when no connected site exists");
+            system.Chambers.Clear();
+            Reset();
+            OpenNaturalCave(floorOffset: 1);
             check(ShallowSpiritChamberSystem.FindSite(search, siteMap) == betweenRows
                 && siteMap.CanPlace(betweenRows, 2) && OreCount() == 12,
                 "native shallow chamber finds an odd-row cave without reserving or mining it");

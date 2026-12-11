@@ -1,0 +1,220 @@
+[
+  {
+    "Run": "summons-bf02db30f7b4409e9576c73a85078902",
+    "WorldSeed": 20261211,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 1,
+    "Checks": 143053,
+    "ChangedFieldsSince1943": [
+      "ShallowSpiritChambers",
+      "ModTiles"
+    ],
+    "Chambers": [
+      {
+        "X": 1073,
+        "Y": 364,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 26,
+        "MossTiles": 93,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      },
+      {
+        "X": 2208,
+        "Y": 362,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 56,
+        "MossTiles": 63,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      },
+      {
+        "X": 3781,
+        "Y": 387,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 19,
+        "MossTiles": 100,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      }
+    ]
+  },
+  {
+    "Run": "summons-4f3df5faacd94be2b7b9f35b3471a224",
+    "WorldSeed": 20261213,
+    "ReloadIdentical": true,
+    "WorldDifficulty": 2,
+    "Checks": 143025,
+    "ChangedFieldsSince1943": [
+      "ShallowSpiritChambers",
+      "ModTiles"
+    ],
+    "Chambers": [
+      {
+        "X": 4561,
+        "Y": 808,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 10,
+        "MossTiles": 109,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      },
+      {
+        "X": 1080,
+        "Y": 861,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 51,
+        "MossTiles": 68,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": false,
+        "RightApproachOpen": true,
+        "LeftSweepClear": false,
+        "RightSweepClear": true
+      },
+      {
+        "X": 8064,
+        "Y": 708,
+        "Width": 29,
+        "Height": 15,
+        "BiomeActive": true,
+        "OreTiles": 63,
+        "MossTiles": 56,
+        "ExposedOreTiles": 6,
+        "GeometryIntact": true,
+        "InteriorClear": true,
+        "Dry": true,
+        "MiningSupplies": [
+          {
+            "Name": "Torch",
+            "stack": 12
+          },
+          {
+            "Name": "Rope",
+            "stack": 25
+          },
+          {
+            "Name": "MiningPotion",
+            "stack": 1
+          }
+        ],
+        "OreSeamIntact": true,
+        "LeftApproachOpen": true,
+        "RightApproachOpen": false,
+        "LeftSweepClear": true,
+        "RightSweepClear": false
+      }
+    ]
+  }
+]
