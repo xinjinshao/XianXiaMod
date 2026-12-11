@@ -1,7 +1,7 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 from test_local_multiplayer import verify_moonbone_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
-from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest
+from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff, verify_moonbone_chest, verify_star_rope
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
@@ -29,6 +29,17 @@ class RewardTests(unittest.TestCase):
         for role, log in logs.items():
             with self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, role: log + "\n" + log})
+
+    def test_star_rope(self):
+        logs = {"server": "Loopback Star rope server drop=6",
+                "Reader0": "Loopback Star rope Reader0 climbed rise=55 ticks=21\nLoopback Star rope Reader0 landed ticks=40",
+                "Reader1": "Loopback Star rope Reader1 climbed rise=56 ticks=22\nLoopback Star rope Reader1 landed ticks=41"}
+        verify_star_rope(logs)
+        for invalid in ("", logs["Reader1"].replace("rise=56", "rise=53"),
+                        logs["Reader1"].replace("ticks=22", "ticks=1"),
+                        logs["Reader1"].splitlines()[0]):
+            with self.assertRaises(RuntimeError):
+                verify_star_rope({**logs, "Reader1": invalid})
 
     def test_moonbone_walk(self):
         logs = {"server": "Loopback moonbone route distance=202",

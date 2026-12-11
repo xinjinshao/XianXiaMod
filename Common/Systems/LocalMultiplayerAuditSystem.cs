@@ -108,6 +108,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.MoonboneWalk;
             moonboneChestWalking = moonboneChestReached = moonboneChestClimbed = false;
+            starRopeClimbing = false;
+            starRopeExitDirection = 0;
             return;
         }
         if (File.Exists(Path.Combine(root, "tide.enabled")))
@@ -245,7 +247,10 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         }
         if (phase == Phase.MoonboneWalk)
         {
-            CheckMoonboneWalk(server);
+            if (File.Exists(Path.Combine(Main.SavePath, "star-rope.enabled")))
+                CheckStarRope(server);
+            else
+                CheckMoonboneWalk(server);
             return;
         }
         if (phase == Phase.Tide)

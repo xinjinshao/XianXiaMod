@@ -243,6 +243,19 @@ def verify_paid_skills(logs):
                 raise RuntimeError(f"Unexpected skill payment on {role}: {paid}")
 
 
+def verify_star_rope(logs):
+    drops = re.findall(r"Loopback Star rope server drop=(\d+)", logs["server"])
+    if len(drops) != 1 or not 4 <= int(drops[0]) <= 8:
+        raise RuntimeError(f"Invalid Star Abyss rope drop: {drops}")
+    climb = int(drops[0]) * 16 - 42
+    for name in ("Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback Star rope {name} climbed rise=(\d+) ticks=(\d+)", logs[name])
+        landings = re.findall(rf"Loopback Star rope {name} landed ticks=(\d+)", logs[name])
+        if (len(rows) != 1 or not climb <= int(rows[0][0]) <= climb + 8 or not 5 <= int(rows[0][1]) <= 240
+                or len(landings) != 1 or not 1 <= int(landings[0]) <= 240):
+            raise RuntimeError(f"Invalid Star Abyss climb on {name}: {rows}")
+
+
 def verify_moonbone_walk(logs):
     routes = re.findall(r"Loopback moonbone route distance=(\d+)", logs["server"])
     if len(routes) != 1 or not 100 <= int(routes[0]) <= 500:
@@ -628,7 +641,8 @@ def run(engine, dotnet, package, readers, world):
     processes = []
     moonbone_chest_walk = "--moonbone-chest-walk" in sys.argv
     moonbone_chest = moonbone_chest_walk or "--moonbone-chest" in sys.argv
-    moonbone_walk = moonbone_chest or "--moonbone-walk" in sys.argv
+    star_rope = "--star-rope" in sys.argv
+    moonbone_walk = star_rope or moonbone_chest or "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -668,6 +682,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if moonbone_walk:
             (save / "moonbone-walk.enabled").touch()
+            if star_rope:
+                (save / "star-rope.enabled").touch()
             if moonbone_chest:
                 (save / "moonbone-chest.enabled").touch()
             if moonbone_chest_walk:
@@ -830,6 +846,13 @@ def run(engine, dotnet, package, readers, world):
                                    for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")},
                                   walk=moonbone_chest_walk)
             print("Verified natural Moonbone chest transfer and empty reopen before and after restart", flush=True)
+            return
+        if star_rope:
+            for name in clients:
+                wait_for(name, f"Loopback Star rope {name} landed")
+            verify_star_rope({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                              for name in ("server", "Reader0", "Reader1")})
+            print("Verified native Star Abyss rope climb on both clients", flush=True)
             return
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):
@@ -1264,4 +1287,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--star-rope", "--moonbone-walk", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
