@@ -1,0 +1,127 @@
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ModLoader;
+using XianXia.Common.Players;
+using XianXia.Content.Biomes;
+using XianXia.Content.Projectiles;
+using XianXia.Content.Tiles;
+
+namespace XianXia.Common.Systems;
+
+public sealed partial class LocalMultiplayerAuditSystem
+{
+    private int warningId, boltId, warningTick, boltTick, startLife;
+    private float strikeX;
+    private int lightningLoss;
+
+    private void CheckAmbient(bool server)
+    {
+        if (Main.player.Take(2).Any(p => !p.active || p.dead))
+        {
+            if (wormTicks > 0) FailWipe("ambient participant lost or killed");
+            return;
+        }
+        int x = Main.spawnTileX, y = Main.spawnTileY - 24;
+        if (server && wormTicks == 0 && !System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "start-ambient.enabled"))) return;
+        if (++wormTicks == 1)
+        {
+            if (server)
+            {
+                for (int i = x - 18; i <= x + 24; i++)
+                    for (int j = y - 58; j <= y + 5; j++)
+                        Main.tile[i, j].ClearEverything();
+                NetMessage.SendTileSquare(-1, x - 18, y - 58, 43, 64);
+                // Build the shared biome only in the disposable world, below the strike path.
+                for (int i = x - 6; i < x + 6; i++)
+                    for (int j = y + 10; j < y + 20; j++)
+                        Main.tile[i, j].ResetToType((ushort)ModContent.TileType<ThunderCloudTile>());
+                NetMessage.SendTileSquare(-1, x - 6, y + 10, 12, 10);
+            }
+            else
+            {
+                // Survive an expert hit without granting immunity or changing the bolt.
+                Main.LocalPlayer.ConsumedLifeCrystals = 15;
+                Main.LocalPlayer.statLife = startLife = 400;
+                lightningLoss = 0;
+            }
+        }
+        var warnings = Main.projectile.Where(p => p.active && p.ModProjectile is TribulationWarningLineProjectile).ToArray();
+        var bolts = Main.projectile.Where(p => p.active && p.ModProjectile is TribulationLightningProjectile).ToArray();
+        if (warnings.Length > 1 || bolts.Length > 1 || warnings.Length + bolts.Length > 1)
+        {
+            FailWipe("duplicate ambient strike");
+            return;
+        }
+        if (warnings.Length == 1)
+        {
+            var warning = warnings[0];
+            if (warning.ModProjectile.CanDamage() != false || warning.damage != 30 || boltId >= 0
+                || warningId >= 0 && (warningId != warning.identity || warning.Center.X != strikeX || wormTicks - warningTick > 40))
+            {
+                FailWipe("invalid ambient warning");
+                return;
+            }
+            if (warningId < 0)
+            {
+                warningId = warning.identity;
+                warningTick = wormTicks;
+                strikeX = warning.Center.X;
+                Report($"Loopback ambient warning {role} id={warningId} owner={warning.owner} x={strikeX:F1} life={warning.timeLeft}");
+            }
+        }
+        if (!server)
+        {
+            Player local = Main.LocalPlayer;
+            float targetX = warningId < 0 ? x * 16 : strikeX + (Main.myPlayer == 1 ? 0 : 120);
+            local.Center = new Vector2(targetX, y * 16);
+            local.velocity = Vector2.Zero;
+            local.fallStart = y;
+            if (wormTicks == 30 || wormTicks == 1 || wormTicks == warningTick + 1)
+                NetMessage.SendData(Terraria.ID.MessageID.PlayerControls, number: Main.myPlayer);
+            if (wormTicks == 30) Report($"Loopback ambient ready {role}");
+            if (wormTicks < 60) startLife = local.statLife;
+            if (local.statLife < startLife && lightningLoss == 0)
+            {
+                if (boltId < 0 || !local.HasBuff<global::XianXia.Content.Buffs.SpiritualPressureDisorderBuff>())
+                {
+                    FailWipe($"unexpected damage life={local.statLife} bolt={boltId}");
+                    return;
+                }
+                lightningLoss = startLife - local.statLife;
+                Report($"Loopback ambient hit {role} loss={lightningLoss} elapsed={wormTicks - boltTick}");
+            }
+        }
+        bool inBiome = server ? Main.player.Take(2).All(p => p.InModBiome<ThunderMarshCloudsBiome>())
+            : Main.LocalPlayer.InModBiome<ThunderMarshCloudsBiome>();
+        if (inBiome && ++stable == 30) Report($"Loopback ambient biome {role}");
+        if (bolts.Length == 1)
+        {
+            var bolt = bolts[0];
+            if (warningId < 0 || bolt.ModProjectile.CanDamage() != true || bolt.damage != 30
+                || System.Math.Abs(bolt.Center.X - strikeX) > 1 || boltId >= 0 && boltId != bolt.identity)
+            {
+                FailWipe($"invalid bolt {bolt.identity} warning={warningId} damage={bolt.damage} x={bolt.Center.X} valid={bolt.ModProjectile.CanDamage()} elapsed={wormTicks-warningTick}");
+                return;
+            }
+            if (boltId < 0)
+            {
+                boltId = bolt.identity;
+                boltTick = wormTicks;
+                Report($"Loopback ambient bolt {role} id={boltId} delay={boltTick - warningTick} y={bolt.Center.Y} target={y*16}");
+            }
+        }
+        if (boltId >= 0 && wormTicks - boltTick == 100)
+        {
+            int loss = server ? 0 : lightningLoss;
+            if (stable < 30 || (role == "Reader1" ? loss <= 0 : loss != 0))
+            {
+                FailWipe($"ambient biome={stable} loss={loss}");
+                return;
+            }
+            Report($"Loopback ambient complete {role} loss={loss}");
+            role = null;
+        }
+        else if (wormTicks > 1000) FailWipe($"ambient timeout biome={stable} warning={warningId} bolt={boltId}");
+    }
+}

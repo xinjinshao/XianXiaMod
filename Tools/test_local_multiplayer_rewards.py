@@ -1,10 +1,22 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
+from test_local_multiplayer import BAG_RULES, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_ambient_warning_and_strike(self):
+        logs = {role: (f"Loopback ambient warning {role} id=0 owner=0 x=300.5 life=35\n"
+                       f"Loopback ambient bolt {role} id=1 delay=35\n"
+                       f"Loopback ambient complete {role} loss={80 if role == 'Reader1' else 0}")
+                for role in ("server", "Reader0", "Reader1")}
+        verify_ambient(logs)
+        for role, old, new in (("Reader0", "loss=0", "loss=10"), ("Reader1", "loss=80", "loss=0"),
+                               ("Reader1", "300.5", "301.5"), ("server", "delay=35", "delay=34"),
+                               ("Reader0", "id=1", "id=2"), ("Reader1", "life=35", "life=0")):
+            with self.assertRaises(RuntimeError):
+                verify_ambient({**logs, role: logs[role].replace(old, new)})
+
     def test_late_trial_needs_three_live_synchronized_timers(self):
         verify_late_timers([3203, 3212, 3212])
         verify_late_timers([1, 61, 60])

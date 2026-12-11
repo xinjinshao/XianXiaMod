@@ -82,6 +82,24 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
+def verify_ambient(logs):
+    strikes = set()
+    for name in ("server", "Reader0", "Reader1"):
+        log = logs[name]
+        warning, = re.findall(rf"Loopback ambient warning {name} id=(\d+) owner=(\d+) x=([0-9.]+) life=(\d+)", log)
+        bolt, = re.findall(rf"Loopback ambient bolt {name} id=(\d+) delay=(\d+)", log)
+        loss, = re.findall(rf"Loopback ambient complete {name} loss=(\d+)", log)
+        strikes.add((*warning[:3], bolt[0]))
+        if not 0 < int(warning[3]) <= 36 or not 0 < int(bolt[1]) <= 37:
+            raise RuntimeError(f"Invalid warning duration on {name}: {warning}, {bolt}")
+        if name == "server" and int(bolt[1]) != int(warning[3]):
+            raise RuntimeError("Server released lightning before warning expiry")
+        if (int(loss) > 0) != (name == "Reader1"):
+            raise RuntimeError(f"Unexpected damage on {name}")
+    if len(strikes) != 1:
+        raise RuntimeError(f"Inconsistent ambient strike {strikes}")
+
+
 def verify_late_timers(samples, duration=4680):
     if len(samples) != 3 or min(samples) <= 0 or max(samples) >= duration or max(samples) - min(samples) > 60:
         raise RuntimeError(f"Late trial timer disagreement {samples}")
@@ -165,6 +183,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    ambient = "--ambient" in sys.argv
     late_trial = "--late-trial" in sys.argv
     progression = "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
@@ -183,7 +202,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if late_trial:
+        if ambient:
+            (save / "ambient.enabled").touch()
+        elif late_trial:
             (save / "late-trial.enabled").touch()
         elif progression:
             (save / "progression.enabled").touch()
@@ -269,8 +290,19 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial:
+            if not catalog and not bosses and not progression and not late_trial and not ambient:
                 wait_for("server", "Loopback seeded " + name)
+        if ambient:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles[1:]:
+                wait_for(name, f"Loopback ambient ready {name}")
+            (root / "server" / "start-ambient.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback ambient complete {name} loss=")
+            verify_ambient({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                            for name in roles})
+            print("Verified shared ambient lightning and localized damage", flush=True)
+            return
         if late_trial:
             guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
             for stage, duration, mask in ((3, 1560, 8), (5, 2520, 56), (6, 3300, 120), (8, 4680, 504)):
@@ -474,4 +506,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient")))
