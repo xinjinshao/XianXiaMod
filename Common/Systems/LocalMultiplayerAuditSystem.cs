@@ -111,6 +111,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
                 .Where(item => !arrayCycles || item.DeploysArray)
                 .OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
             if (arrayCycles) castItems = castItems.Concat(castItems).ToArray();
+            else if (File.Exists(Path.Combine(root, "stress.enabled")))
+                castItems = Enumerable.Repeat(castItems, 3).SelectMany(batch => batch).ToArray();
             return;
         }
         if (File.Exists(Path.Combine(root, "summons.enabled")))

@@ -24,6 +24,14 @@ class RewardTests(unittest.TestCase):
                                 f"cost={0 if role == 'server' else 5} array={i < 3}" for i in range(18))
                 for role in ("server", "Reader0", "Reader1")}
         verify_casts(logs)
+        repeated = {role: "\n".join(line.replace(f"step={i} ", f"step={i + offset} ")
+                                    for offset in (0, 18, 36) for i, line in enumerate(log.splitlines()))
+                    for role, log in logs.items()}
+        verify_casts(repeated, stress=True)
+        for old, new in (("step=18 ", "step=0 "), ("step=36 item=Cast0", "step=36 item=Cast1"),
+                         ("step=53 ", ""), ("array=True", "array=False")):
+            with self.assertRaises(RuntimeError):
+                verify_casts({role: log.replace(old, new, 1) for role, log in repeated.items()}, stress=True)
         for old, new in (("step=0 ", "step=1 "), ("ids=2,3", "ids=3,2"), ("cost=5", "cost=0"),
                          ("array=True", "array=False"), ("item=Cast0 ", "item=Cast2 "), ("step=0 ", "")):
             with self.assertRaises(RuntimeError):

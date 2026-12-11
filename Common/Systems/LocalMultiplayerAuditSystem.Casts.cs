@@ -80,6 +80,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = 2;
         }
+        // Capture unexpected payments before the next setup overwrites energy and cooldown.
+        int ceiling = castStep + (matched ? 1 : 0);
+        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision > ceiling))
+        {
+            FailWipe($"cast revision step={castStep} matched={matched} tick={stable} {CastStatus()}");
+            return;
+        }
         if (!File.Exists(Path.Combine(Main.SavePath, $"equip-{castStep}.enabled"))) return;
         var sample = castItems[castStep];
         if (++wormTicks == 1)

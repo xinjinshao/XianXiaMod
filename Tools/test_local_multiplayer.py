@@ -150,7 +150,7 @@ def verify_warning_frame(root, name):
         print(f"{name}: verified bottom {32 * zoom}px of warning", flush=True)
 
 
-def verify_casts(logs, arrays=False):
+def verify_casts(logs, arrays=False, stress=False):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
         rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+,\d+) cost=(\d+) array=(True|False)", logs[role])
@@ -164,6 +164,11 @@ def verify_casts(logs, arrays=False):
                 tolerance = 1 if role == "server" else 10
                 if int(step) != i or any(abs(int(n) - lifetime) > tolerance for n in (left, right)) or not 460 <= int(cooldown) <= 520:
                     raise RuntimeError(f"Invalid array timing on {role}: {fields[i]}")
+        elif stress:
+            sequence = [(r[1], r[4]) for r in rows]
+            if (len(rows) != 54 or len({r[1] for r in rows[:18]}) != 18 or sequence != sequence[:18] * 3
+                    or sum(r[4] == "True" for r in rows) != 9):
+                raise RuntimeError(f"Incomplete repeated casts on {role}")
         elif len(rows) != 18 or len({row[1] for row in rows}) != 18 or sum(row[4] == "True" for row in rows) != 3:
             raise RuntimeError(f"Incomplete cast coverage on {role}")
         if any(int(row[0]) != i or (int(row[3]) == 0) != (role == "server") for i, row in enumerate(rows)):
@@ -299,7 +304,8 @@ def run(engine, dotnet, package, readers, world):
     password = secrets.token_hex(12)
     processes = []
     arrays = "--arrays" in sys.argv
-    casts = arrays or "--casts" in sys.argv
+    stress = "--cast-stress" in sys.argv
+    casts = arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
     unlocked = last_summon or "--summons-unlocked" in sys.argv
@@ -327,6 +333,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if casts:
             (save / "casts.enabled").touch()
+            if stress:
+                (save / "stress.enabled").touch()
             if arrays:
                 (save / "arrays.enabled").touch()
         elif summons:
@@ -435,7 +443,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if casts:
             roles = ("server", "Reader0", "Reader1")
-            for step in range(6 if arrays else 18):
+            for step in range(6 if arrays else 54 if stress else 18):
                 for name in roles:
                     (root / name / f"equip-{step}.enabled").touch()
                 for name in roles:
@@ -445,8 +453,9 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     wait_for(name, f"Loopback cast {name} step={step} ")
             verify_casts({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                          for name in roles}, arrays)
-            print("Verified six array cycles" if arrays else "Verified 18 concurrent spirit casts", flush=True)
+                          for name in roles}, arrays, stress)
+            print("Verified six array cycles" if arrays else
+                  f"Verified {54 if stress else 18} concurrent spirit casts", flush=True)
             return
         if summons:
             roles = ("server", "Reader0", "Reader1")
@@ -700,4 +709,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--cast-stress")))
