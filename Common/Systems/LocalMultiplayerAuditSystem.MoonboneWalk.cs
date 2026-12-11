@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.IO;
 using Terraria.ModLoader;
 using Terraria.UI;
 
@@ -86,6 +87,25 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server)
         {
             var system = ModContent.GetInstance<MoonboneTerraceSystem>();
+            if (File.Exists(Path.Combine(Main.SavePath, "moonbone-reload.enabled")))
+            {
+                string savedTarget = File.ReadAllText(target);
+                foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
+                {
+                    int x = terrace.Left + MoonboneTerraceSystem.SupplyChestOffset;
+                    int y = terrace.Top + MoonboneTerraceSystem.FloorRow - 2;
+                    if (savedTarget != $"{x},{y}") continue;
+                    int index = Chest.FindChest(x, y);
+                    if (index >= 0 && Main.chest[index].item.All(item => item.IsAir))
+                    {
+                        Report("Loopback Moonbone chest server reloaded empty");
+                        role = null;
+                        return;
+                    }
+                }
+                FailWipe("looted Moonbone chest missing or stocked after restart");
+                return;
+            }
             if (!bossReady)
             {
                 foreach (var terrace in system.Terraces.Where(system.Connectors.ContainsKey))
@@ -105,7 +125,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             else if (Main.chest[moonboneChestIndex].item.All(item => item.IsAir)
                 && !Main.player.Any(player => player.active && player.chest == moonboneChestIndex))
             {
-                Report("Loopback Moonbone chest server emptied and released");
+                var file = Main.ActiveWorldFileData;
+                if (file.IsCloudSave || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Worlds", "SummonProbe.wld")))
+                { FailWipe("unexpected Moonbone audit world path"); return; }
+                WorldFile.SaveWorld(false);
+                Report("Loopback Moonbone chest server emptied, released and saved");
                 role = null;
             }
             return;

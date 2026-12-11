@@ -258,9 +258,11 @@ def verify_moonbone_walk(logs):
 
 def verify_moonbone_chest(logs):
     evidence = {
-        "server": "server emptied and released",
+        "server": "server emptied, released and saved",
         "Reader0": "Reader0 collected 2/12/30",
         "Reader1": "Reader1 opened empty",
+        "server-reload": "server reloaded empty",
+        "Reader1-reload": "Reader1 opened empty",
     }
     for name, expected in evidence.items():
         rows = re.findall(r"Loopback Moonbone chest ([^\r\n]+)", logs[name])
@@ -774,7 +776,7 @@ def run(engine, dotnet, package, readers, world):
         for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
             if moonbone_chest and name == "Reader1":
                 wait_for("Reader0", "Loopback Moonbone chest Reader0 collected")
-                wait_for("server", "Loopback Moonbone chest server emptied and released")
+                wait_for("server", "Loopback Moonbone chest server emptied, released and saved")
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             clients[name] = joined
@@ -784,9 +786,21 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if moonbone_chest:
             wait_for("Reader1", "Loopback Moonbone chest Reader1 opened empty")
+            for proc in reversed(processes):
+                proc.terminate()
+                proc.wait(timeout=10)
+                proc.stdin.close()
+            processes.clear()
+            (root / "server" / "moonbone-reload.enabled").touch()
+            launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy], "server-reload")
+            wait_for("server-reload", "Server started")
+            player = root / "Reader1" / "Players" / "Reader1.plr"
+            launch("Reader1", ["-join", "127.0.0.1", "-player", player], "Reader1-reload")
+            wait_for("server-reload", "Loopback Moonbone chest server reloaded empty")
+            wait_for("Reader1-reload", "Loopback Moonbone chest Reader1 opened empty")
             verify_moonbone_chest({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                                   for name in ("server", "Reader0", "Reader1")})
-            print("Verified natural Moonbone chest transfer and empty reopen", flush=True)
+                                   for name in ("server", "Reader0", "Reader1", "server-reload", "Reader1-reload")})
+            print("Verified natural Moonbone chest transfer and empty reopen before and after restart", flush=True)
             return
         if moonbone_walk:
             for name in ("Reader0", "Reader1"):

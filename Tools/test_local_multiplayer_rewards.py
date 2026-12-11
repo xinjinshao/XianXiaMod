@@ -45,9 +45,11 @@ class RewardTests(unittest.TestCase):
             verify_moonbone_walk({**logs, "Reader1": logs["Reader1"].replace("leg=out", "leg=in")})
 
     def test_moonbone_chest(self):
-        logs = {"server": "Loopback Moonbone chest server emptied and released",
+        logs = {"server": "Loopback Moonbone chest server emptied, released and saved",
                 "Reader0": "Loopback Moonbone chest Reader0 collected 2/12/30",
-                "Reader1": "Loopback Moonbone chest Reader1 opened empty"}
+                "Reader1": "Loopback Moonbone chest Reader1 opened empty",
+                "server-reload": "Loopback Moonbone chest server reloaded empty",
+                "Reader1-reload": "Loopback Moonbone chest Reader1 opened empty"}
         verify_moonbone_chest(logs)
         for role, line in logs.items():
             for invalid in ("", line + "\n" + line):
