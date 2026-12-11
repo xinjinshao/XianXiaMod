@@ -63,6 +63,19 @@ class RewardTests(unittest.TestCase):
                  "Reader1": "Loopback Star rope Reader1 jumped from short drop\nLoopback Star rope Reader1 landed ticks=36\n"
                             "Loopback Star rope Reader1 returned ticks=16 attached=False"}
         verify_star_rope(short)
+        short_chest = {**stocked, "server": stocked["server"].replace("drop=6", "drop=2").replace("owner=Reader0", "owner=Reader1")}
+        for role, log_name in (("Reader0", "Reader0"), ("Reader1", "Reader1"), ("Reader1", "Reader1-reload")):
+            entry, landing, returned = short[role].splitlines()
+            events = stocked[log_name].splitlines()[2:-1]
+            if log_name == "Reader0":
+                events[-1] = events[-1].replace("collected 40/20/1", "opened empty")
+            elif log_name == "Reader1":
+                events[-1] = events[-1].replace("opened empty", "collected 40/20/1")
+            short_chest[log_name] = "\n".join([entry, landing, *events, returned])
+        verify_star_rope(short_chest, chest=True)
+        with self.assertRaises(RuntimeError):
+            verify_star_rope({**short_chest, "Reader1-reload": short_chest["Reader1-reload"].replace(
+                "opened empty", "collected 40/20/1")}, chest=True)
         with self.assertRaises(RuntimeError):
             verify_star_rope({**short, "Reader1": short["Reader1"].splitlines()[1]})
         with self.assertRaises(RuntimeError):
