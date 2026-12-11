@@ -15,6 +15,14 @@ class RewardTests(unittest.TestCase):
                                     for i, item in enumerate(items))
                     for role in ("server", "Reader0", "Reader1")}
             verify_summons(logs)
+            unlocked = {k: v.replace("2,2 bosses=0", winner + " bosses=1") for k, v in logs.items()}
+            verify_summons(unlocked, unlocked=True)
+            with self.assertRaises(RuntimeError):
+                verify_summons(logs, unlocked=True)
+            with self.assertRaises(RuntimeError):
+                verify_summons(unlocked)
+            with self.assertRaises(RuntimeError):
+                verify_summons({**unlocked, "Reader0": unlocked["Reader0"].replace(winner, "1,1", 1)}, unlocked=True)
             for old, new in (("step=0 ", "step=1 "), ("2,2", "1,2"), ("bosses=1", "bosses=2"),
                              (winner, winner[::-1]), (winner, "1,1"), (items[0], items[1])):
                 with self.assertRaises(RuntimeError):

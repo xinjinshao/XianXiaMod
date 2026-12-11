@@ -11,6 +11,45 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int summonStep;
+    private bool unlocked, prepared;
+    private static readonly string[] SummonSites =
+    {
+        "Greenwood", "Furnace", "Thunder", "Thunder", "StarAbyss", "SectRuin",
+        "Greenwood", "FallenHeaven", "FallenHeaven", "Moonbone", "Moonbone", ""
+    };
+
+    private void PrepareSummonSite()
+    {
+        // Stand down the previous encounter without awarding kills or dropping loot.
+        foreach (var npc in Main.ActiveNPCs)
+            if (npc.ModNPC?.Mod == Mod && !npc.friendly)
+            {
+                npc.active = false;
+                NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
+            }
+        if (summonStep == 0)
+        {
+            Main.dayTime = false;
+            Main.time = 7200;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            foreach (var encounter in Encounters) DownedBossSystem.DownedBosses.Add(encounter.Flag);
+            NetMessage.SendData(MessageID.WorldData);
+            foreach (var actor in Main.player.Take(2))
+            {
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.ApplySnapshot(state.CaptureSnapshot() with { Stage = 8, Discovered = true, ClearedStages = 504 });
+                state.SyncPlayer(-1, -1, false);
+            }
+        }
+        string site = SummonSites[summonStep];
+        if (site.Length == 0) return;
+        ushort tile = (ushort)Mod.Find<ModTile>(site + "ConstructedTile").Type;
+        int x = Main.spawnTileX - 10, y = Main.spawnTileY + 6;
+        for (int i = x; i < x + 20; i++)
+            for (int j = y; j < y + 12; j++)
+                Main.tile[i, j].ResetToType(tile);
+        NetMessage.SendTileSquare(-1, x, y, 20, 12);
+    }
     private static readonly string[] SummonItems =
     {
         "SummonGardenBrokenKey", "SummonOldFurnaceEmber", "SummonThunderCallingJade",
@@ -25,14 +64,36 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (Main.player.Take(2).Any(p => !p.active || p.dead ||
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
+        if (!server)
+        {
+            Main.LocalPlayer.immune = true;
+            Main.LocalPlayer.immuneTime = 2;
+        }
         if (++stable <= 30)
         {
             if (stable == 30) Report($"Loopback summons ready {role}");
             return;
         }
         if (!matched && !File.Exists(Path.Combine(Main.SavePath, $"summon-{summonStep}.enabled"))) return;
-        bool allowed = summonStep == SummonItems.Length - 1;
-        int type = Mod.Find<ModItem>(SummonItems[summonStep]).Type;
+        bool allowed = unlocked || summonStep == SummonItems.Length - 1;
+        var summon = (CultivationBossSummonItem)Mod.Find<ModItem>(SummonItems[summonStep]);
+        int type = summon.Type;
+        if (unlocked && !prepared)
+        {
+            if (server && wormTicks == 0) PrepareSummonSite();
+            if (++wormTicks > 600)
+            {
+                FailWipe($"summon site timeout {summonStep} night={!Main.dayTime} stage={Main.player[0].GetModPlayer<XianXiaPlayer>().cultivationStage}");
+                return;
+            }
+            if (wormTicks < 30 || Main.npc.Any(n => n.active && n.boss)) return;
+            if (server ? Main.player.Take(2).Any(p => !summon.CanUseItem(p))
+                : BossSummonTransactions.PreviewEligibilityFailure(Main.LocalPlayer, summon) != null) return;
+            prepared = true;
+            wormTicks = 0;
+            Report($"Loopback summon site {role} step={summonStep} ready");
+        }
+        if (unlocked && !matched && !File.Exists(Path.Combine(Main.SavePath, $"cast-{summonStep}.enabled"))) return;
         if (!matched && !server)
         {
             var actor = Main.LocalPlayer;
@@ -68,14 +129,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                 cooldownSeen |= 1 << i;
         Item a = Main.player[0].inventory[0], b = Main.player[1].inventory[0];
         bool valid = a.type == type && b.type == type && (!server || cooldownSeen == 3)
-            && (allowed ? bosses == 1 && NPC.AnyNPCs(Mod.Find<ModNPC>("SpiritVeinWyrm").Type)
+            && (allowed ? bosses == 1 && NPC.AnyNPCs(Mod.Find<ModNPC>(Encounters[(summonStep + 1) % Encounters.Length].Name).Type)
                 && (a.stack, b.stack) is (1, 2) or (2, 1) : a.stack == 2 && b.stack == 2);
         matching = valid ? matching + 1 : 0;
         if (matching == 60)
         {
             Report($"Loopback summons {role} step={summonStep} item={SummonItems[summonStep]} stacks={a.stack},{b.stack} bosses={bosses}");
             if (++summonStep == SummonItems.Length) role = null;
-            matched = false;
+            matched = prepared = false;
             matching = cooldownSeen = wormTicks = 0;
         }
         else if (++wormTicks > 360)

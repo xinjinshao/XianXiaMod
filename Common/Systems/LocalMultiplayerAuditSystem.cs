@@ -106,6 +106,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Summons;
             summonStep = cooldownSeen = 0;
+            unlocked = File.Exists(Path.Combine(root, "unlocked.enabled"));
+            prepared = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "ambient.enabled")))
