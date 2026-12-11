@@ -92,6 +92,7 @@ public partial class SummonAuditSystem {
                 && FurnaceWorkshopSystem.HasClearEntranceSweep(area, true)
                 && FurnaceWorkshopSystem.HasClearEntranceSweep(area, false),
                 "native central workshop chest leaves both stations and approaches usable");
+            AuditSupplyGuide(check, chestX, area.Bottom - 6, "Workshop");
             Item[] items = Main.chest[index].item;
             check(items[0].type == ItemID.IronOre && items[0].stack == 9
                 && items[1].type == ItemID.Wood && items[1].stack == 10

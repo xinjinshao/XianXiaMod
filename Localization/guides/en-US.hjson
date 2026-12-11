@@ -3,8 +3,17 @@ Mods: {
 		Items: {
 			SectLedger: {
 				DisplayName: Sect Ledger
-				Tooltip: Craft at a Work Bench with 10 Wood and 1 Fallen Star. Use to read your realm, energy, pressure, trial status and next cultivation objective. Right-click for biome fishing supplies.
+				Tooltip: Craft at a Work Bench with 10 Wood and 1 Fallen Star. Use to read your realm, energy, pressure, trial status and next cultivation objective. Right-click for fishing tips and the nearest garden, workshop or shallow vein chest within 48 tiles. Offsets are in tiles.
 				Guidance: {
+					SupplyLeft: "Left {0}"
+					SupplyRight: "Right {0}"
+					SupplyUp: "Up {0}"
+					SupplyDown: "Down {0}"
+					SupplyOffset: "{0}, {1}"
+					SupplyHere: "within reach"
+					SupplyGarden: "Greenwood garden chest ({0}). Brew Regeneration Potions with Bottled Water, Daybloom and Mushrooms at the placed bottle."
+					SupplyWorkshop: "Furnace workshop chest ({0}). Smelt Iron Ore at the Furnace, then make Chain at the Anvil."
+					SupplyChamber: "Shallow spirit chamber chest ({0}). Torches and Rope help you explore. Mining Potions speed up digging."
 					Recipe: "{0} recipe: {1}; station: {2}."
 					ArtificialArena: "To build this biome from scratch, group at least {1} {0} blocks together and stand near the center. Craft {2} batches of {3}."
 					ArtificialArenaNearby: "Nearby biome tiles: {0}/{1}. Group {2} more {3} blocks with them and stand near the center."

@@ -10,6 +10,36 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditSupplyGuide(Action<bool, string> check, int x, int y, string kind)
+    {
+        const string prefix = "Mods.XianXia.Items.SectLedger.Guidance.Supply";
+        string Text(string key, params object[] args) => Terraria.Localization.Language.GetTextValue(prefix + key, args);
+        string here = Text(kind, Text("Here"));
+        check(!here.Contains(prefix) && NearbySupplyGuide.Find(new Point(x, y)) == here,
+            $"native {kind} chest guide identifies the nearby landmark");
+        check(NearbySupplyGuide.Find(new Point(x + 3, y - 4)) == Text(kind, Text("Offset", Text("Left", 3), Text("Down", 4))),
+            $"native {kind} chest guide reports both offsets");
+        check(NearbySupplyGuide.Find(new Point(x - NearbySupplyGuide.Radius, y)) == Text(kind, Text("Right", NearbySupplyGuide.Radius))
+            && NearbySupplyGuide.Find(new Point(x - NearbySupplyGuide.Radius, y - 1)) == "",
+            $"native {kind} chest guide uses a circular inclusive boundary");
+        Tile corner = Main.tile[x + 1, y + 1];
+        short frame = corner.TileFrameX;
+        try
+        {
+            corner.TileFrameX = 0;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide rejects a broken chest frame");
+        }
+        finally { corner.TileFrameX = frame; }
+        Tile ground = Main.tile[x, y + 2];
+        ushort support = ground.TileType;
+        try
+        {
+            ground.TileType = TileID.Stone;
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} guide ignores mismatched chest supports");
+        }
+        finally { ground.TileType = support; }
+    }
+
     private static void AuditWorkshopCrafting(Action<bool, string> check)
     {
         var rooms = ModContent.GetInstance<FurnaceWorkshopSystem>().Workshops;
@@ -19,6 +49,9 @@ public partial class SummonAuditSystem
             int index = Chest.FindChest(room.X + FurnaceWorkshopSystem.SupplyChestOffset, room.Bottom - 6);
             check(index >= 0 && FurnaceWorkshopSystem.StationsIntact(room), "saved workshop has a chest and both stations");
             Chest source = Main.chest[index];
+            check(NearbySupplyGuide.Find(new Point(source.x, source.y)).Contains(
+                Terraria.Localization.Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.SupplyHere")),
+                "saved workshop chest appears in the ledger");
             bool Stocked() => source.item[0].type == ItemID.IronOre && source.item[0].stack == 9
                 && source.item[1].type == ItemID.Wood && source.item[1].stack == 10
                 && source.item[2].type == ItemID.RecallPotion && source.item[2].stack == 1;

@@ -227,6 +227,7 @@ public partial class SummonAuditSystem
                 && GreenwoodGardenSystem.CropOffsets.All(dx => Main.tile[area.X + dx, floor - 1].HasTile
                     && Main.tile[area.X + dx, floor - 1].TileType == crop),
                 "native garden supply chest leaves all six herbs and the walk to the shelter intact");
+            AuditSupplyGuide(check, chestX, floor - 2, "Garden");
             Item[] items = Main.chest[index].item;
             check(items[0].type == ItemID.BottledWater && items[1].type == ItemID.Daybloom
                 && items[2].type == ItemID.Mushroom && items.Take(3).All(item => item.stack == 2)

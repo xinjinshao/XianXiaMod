@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -53,6 +54,8 @@ public class SectLedger : ModItem
             if (player.altFunctionUse == 2) {
                 Main.NewText(player.GetModPlayer<CultivationFishingPlayer>().GetLocalCrateGuidance(), 120, 245, 220);
                 Main.NewText(CultivationFishingRules.GetGuidance(Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord), 120, 245, 220);
+                string supplies = NearbySupplyGuide.Find(player.Center.ToTileCoordinates());
+                if (supplies.Length > 0) Main.NewText(supplies, 245, 211, 127);
                 return true;
             }
             Main.NewText(CultivationStatusText.Summary(player.GetModPlayer<XianXiaPlayer>()), 120, 245, 220);

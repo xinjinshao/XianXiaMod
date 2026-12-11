@@ -265,6 +265,13 @@ public partial class SummonAuditSystem
                 && OreCount() == 12 && ShallowSpiritChamberSystem.OreSeamIntact(area)
                 && ShallowSpiritChamberSystem.HasClearEntranceSweep(area, false),
                 "native mining chest keeps the ore seam and passage intact");
+            AuditSupplyGuide(check, chestX, entranceFloor - 2, "Chamber");
+            Tile mined = Main.tile[area.X + ShallowSpiritChamberSystem.OreOffsets[0], entranceFloor];
+            mined.HasTile = false;
+            try {
+                check(NearbySupplyGuide.Find(new Point(chestX, entranceFloor - 2)).Length > 0,
+                    "native ledger keeps the mining chest visible after harvesting ore");
+            } finally { mined.HasTile = true; }
             Item[] supplies = Main.chest[index].item;
             check(supplies[0].type == ItemID.Torch && supplies[0].stack == 12
                 && supplies[1].type == ItemID.Rope && supplies[1].stack == 25
