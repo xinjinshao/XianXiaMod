@@ -145,6 +145,14 @@ public partial class SummonAuditSystem
                     && Main.tile[blockX, landing - 2].RedWire,
                     "native star bridge omits a cable-obstructed connector without changing the wiring");
                 ResetCave();
+                int outside = left ? -1 : 1;
+                int exit = left ? area.Left - 9 : area.Right + 8;
+                Tile pinch = Main.tile[exit + outside, landing - 3];
+                pinch.HasTile = true;
+                check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var wider)
+                    && wider.Width == 10 && WorldGenerationAccess.HasLevelLanding(wider, area),
+                    "native star bridge skips an exit that blocks the trailing edge of the player hitbox");
+                ResetCave();
                 if (!left)
                 {
                     var fallback = new Rectangle(area.X, area.Y - 6, area.Width, area.Height);
@@ -200,7 +208,9 @@ public partial class SummonAuditSystem
                 var connectedMap = new StructureMap();
                 var expected = new Rectangle(left ? area.Left - 8 : area.Right, landing - 4, 8, 5);
                 check(StarAbyssBridgeSystem.TryBuild(area, connectedMap, out var connector) && connector == expected
-                    && WorldGenerationAccess.HasPathClearance(connector) && !connectedMap.CanPlace(connector, 2),
+                    && WorldGenerationAccess.HasPathClearance(connector) && !connectedMap.CanPlace(connector, 2)
+                    && WorldGenerationAccess.CanWalkFromEdge(left ? connector.Left : connector.Right, left,
+                        left ? area.Left + 3 : area.Right - 3, landing),
                     "native star bridge protects the shortest dry, walkable side connector");
                 int flatExit = left ? connector.Left - 1 : connector.Right;
                 check(!Main.tile[flatExit, landing - 1].HasTile, "native flat star bridge exit has no climbing rope");

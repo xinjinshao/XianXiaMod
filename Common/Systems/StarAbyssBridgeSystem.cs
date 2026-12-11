@@ -151,7 +151,7 @@ public class StarAbyssBridgeSystem : ModSystem
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + LowerLandingRow, 3,
-            ConnectorLimit, structures, allowed, MaximumExitDrop);
+            ConnectorLimit, structures, allowed, MaximumExitDrop, requireOuterClearance: true);
         if (preview)
         {
             reason = "candidate";
