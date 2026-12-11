@@ -380,6 +380,51 @@ Check(IntField("activeSkillCooldown")==0,"Legacy saves safely default to no acti
 Console.WriteLine($"Gameplay/save/skill regression passed: {assertions} assertions against compiled mod and official engine.");
 
 Type routeType=type.Assembly.GetType("XianXia.Common.Systems.DownedBossSystem+EndgameRoute",true);
+{
+    var worldType = routeType.DeclaringType;
+    var world = Activator.CreateInstance(worldType);
+    var bosses = (HashSet<string>)worldType.GetProperty("DownedBosses").GetValue(null);
+    var claims = (HashSet<string>)worldType.GetProperty("ClaimedCommissions").GetValue(null);
+    int WorldNumber(string key) => Convert.ToInt32(worldType.GetProperty(key).GetValue(null));
+    void RestoreWorld(object data) => worldType.GetMethod("LoadWorldData").Invoke(world, new[] { data });
+    var backup = Tag();
+    worldType.GetMethod("SaveWorldData").Invoke(world, new[] { backup });
+    try {
+        RestoreWorld(Tag(("downedBosses", new List<string> { "spirit_vein_wyrm", "spirit_vein_wyrm", "garden_warden" }),
+            ("claimedCommissions", new List<string> { "herb_sect_apprentice_garden", "herb_sect_apprentice_garden" }),
+            ("sectReputation", 9999)));
+        Check(WorldNumber("DownedSpiritVeinWyrm") == 1 && WorldNumber("SectReputation") == 23,
+            "List-only world restores wyrm flag and counts each boss and commission once.");
+        using (var wire = new MemoryStream()) {
+            using (var writer = new BinaryWriter(wire, System.Text.Encoding.UTF8, true))
+                worldType.GetMethod("NetSend").Invoke(world, new object[] { writer });
+            RestoreWorld(Tag());
+            wire.Position = 0;
+            using var reader = new BinaryReader(wire);
+            worldType.GetMethod("NetReceive").Invoke(world, new object[] { reader });
+            Check(wire.Length == 5 && WorldNumber("DownedSpiritVeinWyrm") == 1 && bosses.Count == 2 &&
+                claims.Contains("herb_sect_apprentice_garden") && WorldNumber("SectReputation") == 23,
+                "Migrated boss and commission data agree with the fixed world packet.");
+        }
+        RestoreWorld(Tag(("downedSpiritVeinWyrm", true), ("downedBosses", new List<int> { 1 }),
+            ("claimedCommissions", new List<string> { "herb_sect_apprentice_garden" }), ("chosenRoute", "3")));
+        Check(bosses.SetEquals(new[] { "spirit_vein_wyrm" }) && claims.Count == 1 && WorldNumber("SectReputation") == 13
+            && WorldNumber("ChosenRoute") == 0, "Legacy wyrm flag and claims survive malformed boss list and route.");
+        RestoreWorld(Tag(("downedSpiritVeinWyrm", "true"), ("downedBosses", new List<string> { "old_heaven_dao_core", "future_boss", " " }),
+            ("claimedCommissions", "invalid"), ("chosenRoute", (short)2)));
+        Check(WorldNumber("DownedSpiritVeinWyrm") == 0 && claims.Count == 0 && bosses.Count == 2 && bosses.Contains("future_boss")
+            && WorldNumber("SectReputation") == 80 && WorldNumber("ChosenRoute") == 2,
+            "Bad flags and claim list cannot retain stale state or discard unrelated future IDs and route.");
+        var recovered = Tag();
+        worldType.GetMethod("SaveWorldData").Invoke(world, new[] { recovered });
+        RestoreWorld(Tag(("chosenRoute", 4294967297L)));
+        Check(WorldNumber("ChosenRoute") == 0 && bosses.Count == 0 && claims.Count == 0 && WorldNumber("SectReputation") == 0,
+            "Overflow cannot unlock a route or leak the previous world.");
+        RestoreWorld(recovered);
+        Check(bosses.Contains("future_boss") && WorldNumber("ChosenRoute") == 2 && WorldNumber("SectReputation") == 80,
+            "World migration preserves unknown nonempty IDs across resave without granting reputation.");
+    } finally { RestoreWorld(backup); }
+}
 object rebuild=Enum.ToObject(routeType,1);
 Check((bool)refinedType.GetMethod("TryTransform").Invoke(refined,new[]{rebuild}),"Actual awakened artifact can receive its permanent Dao route.");
 Check(!(bool)refinedType.GetMethod("TryTransform").Invoke(refined,new[]{Enum.ToObject(routeType,2)}),"Actual artifact cannot replace an existing Dao route.");

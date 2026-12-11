@@ -96,22 +96,21 @@ public class DownedBossSystem : ModSystem
 
     public override void LoadWorldData(TagCompound tag)
     {
-        DownedSpiritVeinWyrm = tag.GetBool("downedSpiritVeinWyrm");
-        DownedBosses.Clear();
-        foreach (string boss in tag.GetList<string>("downedBosses"))
+        void RestoreIds(string key, HashSet<string> target)
         {
-            DownedBosses.Add(boss);
+            target.Clear();
+            if (tag.Raw(key) is not IEnumerable<string> ids) return;
+            // Preserve unknown IDs for later versions without awarding reputation.
+            foreach (string id in ids)
+                if (!string.IsNullOrWhiteSpace(id)) target.Add(id);
         }
-        ClaimedCommissions.Clear();
-        foreach (string commission in tag.GetList<string>("claimedCommissions"))
-        {
-            ClaimedCommissions.Add(commission);
-        }
-        if (DownedSpiritVeinWyrm)
-        {
+
+        RestoreIds("downedBosses", DownedBosses);
+        RestoreIds("claimedCommissions", ClaimedCommissions);
+        if (tag.ReadFlag("downedSpiritVeinWyrm"))
             DownedBosses.Add("spirit_vein_wyrm");
-        }
-        int route = tag.GetInt("chosenRoute");
+        DownedSpiritVeinWyrm = DownedBosses.Contains("spirit_vein_wyrm");
+        int route = tag.ReadInteger("chosenRoute");
         ChosenRoute = route >= 0 && route <= (int)EndgameRoute.AcceptStarAbyss
             ? (EndgameRoute)route : EndgameRoute.None;
         RecalculateSectReputation();
