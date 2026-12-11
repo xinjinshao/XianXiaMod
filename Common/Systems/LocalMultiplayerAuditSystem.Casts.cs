@@ -47,6 +47,56 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Vector2 rangeOrigin;
     private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
     private int retryMask;
+    private bool arrayExit, watchingExit, exitRequested;
+    private int exitType, exitTick, clearedTick;
+
+    private void CheckArrayExit(bool server)
+    {
+        bool disconnect = castStep == 3;
+        int owner = castStep % 2;
+        var actor = Main.player[owner];
+        if (!disconnect && !server && Main.myPlayer == owner && !exitRequested &&
+            File.Exists(Path.Combine(Main.SavePath, $"death-{castStep}.enabled")))
+        {
+            exitRequested = true;
+            actor.KillMe(PlayerDeathReason.ByCustomReason(Terraria.Localization.NetworkText.FromLiteral("Loopback array")), 9999, 0);
+        }
+        if (!server && !Main.LocalPlayer.dead)
+        {
+            var local = Main.LocalPlayer;
+            local.Center = new Vector2((Main.spawnTileX + Main.myPlayer * 5) * 16, (Main.spawnTileY - 24) * 16);
+            local.velocity = Vector2.Zero;
+            local.fallStart = Main.spawnTileY - 24;
+            local.immune = true;
+            local.immuneTime = 2;
+        }
+        ++stable;
+        if ((disconnect ? !actor.active : actor.active && actor.dead) && exitTick == 0) exitTick = stable;
+        int mask = 0;
+        foreach (var shot in Main.ActiveProjectiles)
+        {
+            if (shot.type != exitType || shot.owner is not (0 or 1)) continue;
+            if (shot.identity != castIds[shot.owner] || (mask & (1 << shot.owner)) != 0)
+            { FailWipe("replacement array during departure"); return; }
+            mask |= 1 << shot.owner;
+        }
+        int other = 1 - owner;
+        if ((mask & (1 << other)) == 0 || !Main.player[other].active || Main.player[other].dead ||
+            Main.player[other].GetModPlayer<XianXiaPlayer>().ResourceRevision != castStep + 1)
+        { FailWipe($"surviving array lost step={castStep} tick={stable}"); return; }
+        if ((mask & (1 << owner)) == 0)
+        {
+            if (clearedTick == 0) clearedTick = stable;
+        }
+        else if (clearedTick != 0) { FailWipe("departed array returned"); return; }
+        if (stable > 210 || exitTick != 0 && stable - exitTick > 15 && clearedTick == 0)
+        { FailWipe($"array exit timeout step={castStep} exit={exitTick} clear={clearedTick}"); return; }
+        if (exitTick == 0 || clearedTick == 0 || stable - System.Math.Max(exitTick, clearedTick) < 45) return;
+        Report($"Loopback departure {role} step={castStep} owner={owner} disconnect={disconnect} delta={clearedTick-exitTick} survivor={castIds[other]}");
+        watchingExit = matched = false;
+        stable = wormTicks = 0;
+        if (++castStep == castItems.Length) role = null;
+    }
 
     private bool ArrayCycleComplete(bool server, CultivationWeaponItem sample, int active)
     {
@@ -111,6 +161,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckCasts(bool server)
     {
+        if (watchingExit) { CheckArrayExit(server); return; }
         if (Main.player.Take(2).Any(p => !p.active || p.dead ||
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!server)
@@ -244,6 +295,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (done && stable >= 45)
         {
             Report($"Loopback cast {role} step={castStep} item={sample.Name} ids={castIds[0]},{castIds[1]} cost={castCost} array={sample.DeploysArray}");
+            if (arrayExit)
+            {
+                exitType = Main.player[0].HeldItem.shoot;
+                exitTick = clearedTick = 0;
+                exitRequested = false;
+                watchingExit = true;
+                return;
+            }
             if (++castStep == castItems.Length) role = null;
             stable = wormTicks = 0;
             matched = false;

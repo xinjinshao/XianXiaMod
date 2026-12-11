@@ -181,6 +181,27 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_array_exit(logs):
+    names = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate", "GreenwoodArrayPlate"]
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback cast {role} step=(\d+) item=(\w+) ids=(\d+),(\d+) cost=(\d+) array=True", logs[role])
+        exits = re.findall(rf"Loopback departure {role} step=(\d+) owner=(\d+) disconnect=(True|False) delta=(-?\d+) survivor=(\d+)", logs[role])
+        if [r[1] for r in rows] != names or len(exits) != (3 if role == "Reader1" else 4):
+            raise RuntimeError(f"Incomplete array departures on {role}")
+        ids = [r[:4] for r in rows]
+        if baseline is not None and baseline != ids:
+            raise RuntimeError(f"Array identities differ on {role}")
+        baseline = ids
+        for i, row in enumerate(rows):
+            if int(row[0]) != i or (int(row[4]) == 0) != (role == "server"):
+                raise RuntimeError(f"Invalid array payment on {role}")
+        for i, (step, owner, dropped, delta, survivor) in enumerate(exits):
+            if (int(step) != i or int(owner) != i % 2 or (dropped == "True") != (i == 3)
+                    or abs(int(delta)) > 15 or survivor != rows[i][3 - i % 2]):
+                raise RuntimeError(f"Invalid departure on {role}: {exits[i]}")
+
+
 def verify_casts(logs, arrays=False, stress=False, array_range=False):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
@@ -344,7 +365,8 @@ def run(engine, dotnet, package, readers, world):
     array_range = "--array-range" in sys.argv
     arrays = array_range or "--arrays" in sys.argv
     stress = "--cast-stress" in sys.argv
-    casts = arrays or stress or "--casts" in sys.argv
+    array_exit = "--array-exit" in sys.argv
+    casts = array_exit or arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
     unlocked = last_summon or "--summons-unlocked" in sys.argv
@@ -372,6 +394,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if casts:
             (save / "casts.enabled").touch()
+            if array_exit:
+                (save / "array-exit.enabled").touch()
             if stress:
                 (save / "stress.enabled").touch()
             if arrays:
@@ -486,7 +510,7 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
                 wait_for(name, f"Loopback cast ready {name}")
-            for step in range(6 if arrays else 54 if stress else 18):
+            for step in range(4 if array_exit else 6 if arrays else 54 if stress else 18):
                 for name in roles:
                     (root / name / f"equip-{step}.enabled").touch()
                 for name in roles:
@@ -495,8 +519,23 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"fire-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback cast {name} step={step} ")
+                if array_exit:
+                    if step == 3:
+                        proc = clients["Reader1"]
+                        proc.kill()
+                        proc.wait(timeout=10)
+                        proc.stdin.close()
+                        processes.remove(proc)
+                    else:
+                        (root / f"Reader{step % 2}" / f"death-{step}.enabled").touch()
+                    for name in roles[:2] if step == 3 else roles:
+                        wait_for(name, f"Loopback departure {name} step={step} ")
             logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                     for name in roles}
+            if array_exit:
+                verify_array_exit(logs)
+                print("Verified three array deaths and one disconnect", flush=True)
+                return
             verify_casts(logs, arrays, stress, array_range)
             if stress and not arrays:
                 verify_cast_trace(logs)
@@ -755,4 +794,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--cast-stress")))

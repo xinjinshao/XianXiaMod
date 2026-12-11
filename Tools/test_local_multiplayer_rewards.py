@@ -1,11 +1,30 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_cast_trace
+from test_local_multiplayer import verify_cast_trace, verify_array_exit
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_array_departures(self):
+        logs = {}
+        for role in ("server", "Reader0", "Reader1"):
+            rows = []
+            for i, name in enumerate(("GreenwoodArrayPlate", "GreenwoodMedicineCauldron",
+                                      "ThunderTalismanArrayPlate", "GreenwoodArrayPlate")):
+                rows.append(f"Loopback cast {role} step={i} item={name} ids=2,5 cost={0 if role == 'server' else 8} array=True")
+                if role != "Reader1" or i != 3:
+                    rows.append(f"Loopback departure {role} step={i} owner={i % 2} disconnect={i == 3} "
+                                f"delta={-1 if role == 'Reader0' else 1} survivor={2 if i % 2 else 5}")
+            logs[role] = "\n".join(rows)
+        verify_array_exit(logs)
+        for role, old, new in (("server", "delta=1", "delta=16"), ("Reader0", "delta=-1", "delta=-16"),
+                               ("Reader1", "owner=0", "owner=1"), ("Reader0", "disconnect=True", "disconnect=False"),
+                               ("Reader1", "cost=8", "cost=0"), ("server", "survivor=5", "survivor=2"),
+                               ("Reader0", "departure Reader0 step=3", "missing"), ("Reader1", "ids=2,5", "ids=5,2")):
+            with self.subTest(role=role, new=new), self.assertRaises(RuntimeError):
+                verify_array_exit({**logs, role: logs[role].replace(old, new, 1)})
+
     def test_cast_trace(self):
         logs = {role: "\n".join(
             f"Loopback observed {role} Test owner={i} pos={{X:1 Y:2}} step=0 id={i} type=7 tick={tick}"

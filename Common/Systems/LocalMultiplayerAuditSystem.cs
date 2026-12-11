@@ -107,11 +107,14 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.Casts;
             castStep = castWarmup = 0;
             arrayCycles = File.Exists(Path.Combine(root, "arrays.enabled"));
+            arrayExit = File.Exists(Path.Combine(root, "array-exit.enabled"));
+            watchingExit = false;
             arrayRange = arrayCycles && File.Exists(Path.Combine(root, "range.enabled"));
             castItems = Mod.GetContent<ModItem>().OfType<global::XianXia.Common.Items.CultivationWeaponItem>()
-                .Where(item => !arrayCycles || item.DeploysArray)
+                .Where(item => !(arrayCycles || arrayExit) || item.DeploysArray)
                 .OrderBy(item => item.Name, StringComparer.Ordinal).ToArray();
-            if (arrayCycles) castItems = castItems.Concat(castItems).ToArray();
+            if (arrayExit) castItems = castItems.Append(castItems.First()).ToArray();
+            else if (arrayCycles) castItems = castItems.Concat(castItems).ToArray();
             else if (File.Exists(Path.Combine(root, "stress.enabled")))
                 castItems = Enumerable.Repeat(castItems, 3).SelectMany(batch => batch).ToArray();
             return;
