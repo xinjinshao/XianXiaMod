@@ -80,9 +80,63 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (stable == 15)
         {
             Report($"Loopback wipe cleared {role} ticks={matching}");
-            role = null;
+            phase = Phase.Rematch;
+            stable = wormTicks = 0;
+            matched = false;
         }
         else if (matching > 150) FailWipe($"remaining={family.Length}");
+    }
+
+    private void CheckRematch(bool server)
+    {
+        Player target = Main.player[1];
+        if (!Main.player.Take(2).All(p => p.active && !p.dead && p.statLife > 0))
+        {
+            if (matched) FailWipe("lost a rematch participant");
+            stable = 0;
+            return;
+        }
+        var family = Main.npc.Where(IsWipeNpc).ToArray();
+        NPC head = family.FirstOrDefault(n => n.ModNPC is SpiritVeinWyrm);
+        int bag = ModContent.ItemType<SpiritVeinWyrmBag>();
+        if (++wormTicks == 1) Report($"Loopback revived {role}");
+        if (server && wormTicks == 30)
+        {
+            if (family.Length != 0) { FailWipe("stale chain"); return; }
+            int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackRematch"), (int)target.Center.X + 400,
+                (int)target.Center.Y, ModContent.NPCType<SpiritVeinWyrm>(), Target: 1);
+            if (slot >= Main.maxNPCs) { FailWipe("rematch spawn"); return; }
+            Main.npc[slot].netUpdate = true;
+        }
+        if (!matched && head != null)
+        {
+            if (!server && CompleteChain<SpiritVeinWyrm>(family, 8))
+            {
+                NetMessage.SendStrikeNPC(head, new NPC.HitInfo { Damage = 10, HitDirection = 1 });
+                matched = true;
+            }
+            else if (server && head.playerInteraction[0] && head.playerInteraction[1])
+            {
+                Report("Loopback rematch both participants");
+                var hit = new NPC.HitInfo { Damage = head.life + 100, HitDirection = 1 };
+                head.StrikeNPC(hit, noPlayerInteraction: true);
+                NetMessage.SendStrikeNPC(head, hit);
+                matched = true;
+            }
+        }
+        int held = server ? 0 : Main.LocalPlayer.inventory.Where(i => i.type == bag).Sum(i => i.stack);
+        var drops = Main.item.Where(i => i.active && i.type == bag).ToArray();
+        if (!server && held + drops.Sum(i => i.stack) > 1) { FailWipe("duplicate bag"); return; }
+        if (!server && drops.Length == 1) Main.LocalPlayer.Center = drops[0].Center;
+        bool downed = DownedBossSystem.DownedSpiritVeinWyrm && DownedBossSystem.DownedBosses.Contains("spirit_vein_wyrm");
+        stable = matched && downed && family.Length == 0 && (server || held == 1) ? stable + 1 : 0;
+        if (stable == 30)
+        {
+            Report($"Loopback rematch complete {role} held={held}");
+            role = null;
+        }
+        else if (wormTicks > 600)
+            FailWipe($"rematch matched={matched} downed={downed} family={family.Length} held={held} drops={drops.Length}");
     }
 
     private void FailWipe(string reason)

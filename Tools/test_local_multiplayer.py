@@ -135,7 +135,12 @@ def run(engine, dotnet, package, readers, world):
             log = "return" if role == "Reader1" else role
             wait_for(log, f"Loopback both dead {role}")
             wait_for(log, f"Loopback wipe cleared {role} ticks=")
-        print("Verified reconnect and reward-free worm cleanup after both players died", flush=True)
+        wait_for("server", "Loopback rematch both participants")
+        for role in ("server", "Reader0", "Reader1"):
+            log = "return" if role == "Reader1" else role
+            wait_for(log, f"Loopback revived {role}")
+            wait_for(log, f"Loopback rematch complete {role} held={int(role != 'server')}")
+        print("Verified reconnect, wipe cleanup, respawn and one rematch bag per client", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)
