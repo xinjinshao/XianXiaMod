@@ -242,6 +242,32 @@ public partial class SummonAuditSystem
                         "native defeated or despawned boss leaves the original tide free to resume");
                 }
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
+                if (wave == 3 && before == 0)
+                {
+                    foreach (int attackerType in new[] { types[2], ModContent.NPCType<MiasmaFlowerMoth>() })
+                    {
+                        NPC attacker = Spawn(attackerType, new EntitySource_SpawnNPC());
+                        var savedPosition = Main.player[0].position;
+                        attacker.target = 0;
+                        Main.player[0].Center = attacker.Center;
+                        attacker.ModNPC.PostAI();
+                        check(attacker.localAI[0] == 1f, $"native tide {attacker.ModNPC.Name} starts charging");
+                        Main.bloodMoon = true;
+                        try
+                        {
+                            attacker.localAI[0] = attackerType == types[2] ? 119f : 44f;
+                            attacker.ModNPC.PostAI();
+                            attacker.ModNPC.PostAI();
+                            check(attacker.localAI[0] == 0f && attacker.active,
+                                $"native tide {attacker.ModNPC.Name} cancels charge throughout pause");
+                        }
+                        finally { Main.bloodMoon = false; }
+                        attacker.ModNPC.PostAI();
+                        check(attacker.localAI[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
+                        Main.player[0].position = savedPosition;
+                        attacker.active = false;
+                    }
+                }
                 if (before == 0)
                 {
                     check(NativeSpawnPressure(surface) == (510 - 60 * wave, 5 + wave),

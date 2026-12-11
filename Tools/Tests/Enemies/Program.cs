@@ -140,6 +140,18 @@ Check(vine.NPC.localAI[1] == 0 && Projectile.Spawns == vineBolts + 2, "Losing al
 Main.player[0].dead = false;
 Main.player[0].Center = new(0, 0);
 var moth=new MiasmaFlowerMoth();moth.SetDefaults();Main.player[1].active=true;Main.player[1].dead=true;Main.player[1].Center=new(0,0);moth.NPC.localAI[0]=44;int dust=Dust.Calls;moth.PostAI();Check(Main.player[0].Buffs==1&&Main.player[1].Buffs==0&&Dust.Calls==dust,"Server poison affects nearby living players and no particles");
+var mothTide = moth.NPC.GetGlobalNPC<SpiritTideEnemies>();
+mothTide.CanAttack = false;
+moth.NPC.localAI[0] = 44;
+moth.NPC.netUpdate = false;
+moth.PostAI();
+Check(moth.NPC.netUpdate && moth.NPC.localAI[0] == 0 && Main.player[0].Buffs == 1, "Pause cancels imminent poison and syncs reset.");
+moth.NPC.netUpdate = false;
+for (int tick = 0; tick < 45; tick++) moth.PostAI();
+Check(!moth.NPC.netUpdate && Main.player[0].Buffs == 1, "No repeated pause sync or hidden poison cycle.");
+mothTide.CanAttack = true;
+for (int tick = 0; tick < 44; tick++) moth.PostAI();
+Check(moth.NPC.localAI[0] == 44 && Main.player[0].Buffs == 1, "Resumed moth waits for a fresh pulse.");
 Main.player[0].Center=new(129,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==1,"Outside radius no poison");
 Main.player[0].Center = new(128, 0);
 Collision.LineBlocked = true;
@@ -667,6 +679,12 @@ Check(Main.rand.Calls == 0 && Projectile.Spawns == projectiles && bat.NPC.localA
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 119; frame++) bat.PostAI();
 Check(Main.rand.Calls == 0 && bat.NPC.localAI[0] == 119, "The bat waits a full interval after sight returns.");
+bat.NPC.GetGlobalNPC<SpiritTideEnemies>().CanAttack = false;
+for (int tick = 0; tick < 121; tick++) bat.PostAI();
+Check(bat.NPC.localAI[0] == 0 && Main.rand.Calls == 0 && Projectile.Spawns == projectiles, "Tide pause cancels a prepared bolt before RNG.");
+bat.NPC.GetGlobalNPC<SpiritTideEnemies>().CanAttack = true;
+for (int tick = 0; tick < 119; tick++) bat.PostAI();
+Check(bat.NPC.localAI[0] == 119 && Main.rand.Calls == 0, "Resumed bat requires a fresh windup.");
 Main.rand.Value = 0.15f;
 bat.PostAI();
 Check(Main.rand.Calls == 1 && bat.NPC.localAI[0] == 0 && Projectile.Spawns == projectiles,

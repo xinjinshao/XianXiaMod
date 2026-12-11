@@ -87,6 +87,13 @@ public class MiasmaFlowerMoth : ModNPC
     public override void PostAI()
     {
         NPC.velocity *= 0.985f;
+        if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack)
+        {
+            if (Main.netMode == NetmodeID.Server && NPC.localAI[0] != 0f) NPC.netUpdate = true;
+            NPC.localAI[0] = 0f;
+            warningShown = false;
+            return;
+        }
         NPC.localAI[0]++;
         if (NPC.localAI[0] == WarningFrame && Main.netMode == NetmodeID.Server) NPC.netUpdate = true;
         if (NPC.localAI[0] < PulseInterval)

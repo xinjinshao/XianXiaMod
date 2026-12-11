@@ -100,8 +100,9 @@ public class SpiritTideEnemies : GlobalNPC
     private bool TideEnded => tideEnemy && (!SpiritTideSystem.Active || Main.dayTime
         || (Main.netMode != NetmodeID.MultiplayerClient && tideRun != SpiritTideSystem.RunId));
 
-    public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) =>
-        !tideEnemy || (!TideEnded && SpiritTideSystem.CanProgress);
+    internal bool CanAttack => !tideEnemy || (!TideEnded && SpiritTideSystem.CanProgress);
+
+    public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) => CanAttack;
 
     public override bool PreAI(NPC npc)
     {
