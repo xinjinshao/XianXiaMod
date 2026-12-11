@@ -114,17 +114,20 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden }
 
-    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(ChestSite site, bool lootedMine)
+    private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(
+        ChestSite site, bool lootedMine, bool rightEntrance)
     {
         if (site == ChestSite.GreenwoodGarden)
         {
             foreach (var garden in ModContent.GetInstance<GreenwoodGardenSystem>().Gardens)
             {
-                if (!GreenwoodGardenSystem.HasLevelApproach(garden, left: true)
-                    || !GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: true)) continue;
+                if (!GreenwoodGardenSystem.HasLevelApproach(garden, left: !rightEntrance)) continue;
+                if (rightEntrance ? !GreenwoodGardenSystem.CanWalkToShelter(garden, left: false)
+                    : !GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: true)) continue;
                 int x = garden.Left + GreenwoodGardenSystem.SupplyChestOffset;
                 yield return (x, garden.Bottom - GreenwoodGardenSystem.SoilDepth - 2,
-                    (garden.Left - 1) * 16, (x - 2) * 16);
+                    (rightEntrance ? garden.Right + 1 : garden.Left - 1) * 16,
+                    (x + (rightEntrance ? 3 : -2)) * 16);
             }
             yield break;
         }
@@ -205,7 +208,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool mine = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-mine.enabled"));
         bool contend = mine && File.Exists(Path.Combine(Main.SavePath, "shallow-mine-contend.enabled"));
         string miningInventory = Path.Combine(root, contend ? $"shallow-mining-{role}.txt" : "shallow-mining-inventory.txt");
-        bool shallowRight = site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled"));
+        bool rightEntrance = (site == ChestSite.ShallowChamber && File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-right.enabled")))
+            || (site == ChestSite.GreenwoodGarden && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-right.enabled")));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
@@ -214,7 +218,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (reload)
             {
                 string savedTarget = File.ReadAllText(target);
-                foreach (var (x, y, _, _) in ChestSites(site, lootedMine: mine))
+                foreach (var (x, y, _, _) in ChestSites(site, lootedMine: mine, rightEntrance))
                 {
                     if (savedTarget != $"{x},{y}") continue;
                     int index = Chest.FindChest(x, y);
@@ -231,9 +235,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (!bossReady)
             {
-                foreach (var (x, y, start, stop) in ChestSites(site, lootedMine: false))
+                foreach (var (x, y, start, stop) in ChestSites(site, lootedMine: false, rightEntrance))
                 {
-                    if (shallowRight && start <= stop) continue;
+                    if (rightEntrance && start <= stop) continue;
                     int index = Chest.FindChest(x, y);
                     if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
                     if (mine && (!HasShallowOre(x - 6, y + 2) || !HasShallowOre(x - 2, y + 2))) continue;
@@ -241,7 +245,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     if (walkToChest)
                     {
                         File.WriteAllText(approach, $"{start},{stop}");
-                        if (shallowRight) Report($"{log} server entrance=right");
+                        if (rightEntrance) Report($"{log} server entrance=right");
                         Report($"{log} server approach distance={System.Math.Abs(start - stop)}");
                     }
                     File.WriteAllText(target + ".tmp", $"{x},{y}");

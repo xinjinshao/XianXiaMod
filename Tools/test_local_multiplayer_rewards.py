@@ -160,6 +160,10 @@ class RewardTests(unittest.TestCase):
         brewing = {**garden, "Reader0": "\n".join((garden["Reader0"], brewed, saved)),
                    "brewer-reload": garden["Reader1-reload"].replace("Reader1", "Reader0") + "\n" + reloaded}
         verify_moonbone_chest(brewing, walk=True, structure="Greenwood garden", brew=True)
+        right = {**brewing, "server": "Loopback Greenwood garden chest server entrance=right\n" + brewing["server"]}
+        verify_moonbone_chest(right, walk=True, structure="Greenwood garden", brew=True, greenwood_right=True)
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest(brewing, walk=True, structure="Greenwood garden", brew=True, greenwood_right=True)
         for wrong in ("", brewed.replace("2 regeneration", "3 regeneration")):
             with self.assertRaises(RuntimeError):
                 verify_moonbone_chest({**brewing, "Reader0": "\n".join((garden["Reader0"], wrong, saved))},
