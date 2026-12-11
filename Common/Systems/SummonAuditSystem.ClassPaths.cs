@@ -429,6 +429,40 @@ public partial class SummonAuditSystem
                     }
                     crafter.inventory[57] = new Item();
                 }
+                foreach (var (level, path, anvil, metal, mineral) in new[] {
+                    (0, 1, ItemID.IronAnvil, ItemID.IronBar, ItemID.IronOre),
+                    (0, 1, ItemID.LeadAnvil, ItemID.LeadBar, ItemID.LeadOre),
+                    (2, 0, ItemID.MythrilAnvil, ItemID.MythrilBar, ItemID.MythrilOre),
+                    (2, 0, ItemID.OrichalcumAnvil, ItemID.OrichalcumBar, ItemID.OrichalcumOre) })
+                {
+                    int Cost(int output, int ingredient) => Main.recipe.Take(Recipe.numRecipes)
+                        .First(r => !r.Disabled && r.createItem.type == output && r.requiredItem.Any(i => i.type == ingredient))
+                        .requiredItem.Single(i => i.type == ingredient).stack;
+                    int bars = Cost(anvil, metal), orePerBar = Cost(metal, mineral);
+                    // A group label such as "Iron or Lead Anvil" also ends in "Lead Anvil ×1".
+                    string step = Language.GetTextValue(prefix + "Component", NameOf(anvil), 1, "#", "#", "#").Split('#')[0];
+                    string OreLine() => ClassPathManual.Guidance(crafter, level, path)
+                        .Single(line => line.Contains(step));
+                    string oreIcon = $"[i:{mineral}]";
+                    string empty = OreLine();
+                    check(empty.Contains($"{oreIcon} {NameOf(mineral)} ×{bars * orePerBar}")
+                        && empty.IndexOf(oreIcon, StringComparison.Ordinal) < empty.IndexOf(step, StringComparison.Ordinal),
+                        $"Four Paths puts the full smelting cost before the anvil: {metal}/{language}");
+                    crafter.inventory[0] = new Item(metal, bars - 2);
+                    crafter.inventory[57] = new Item(mineral, orePerBar * 2 - 1);
+                    string partial = OreLine();
+                    check(partial.Contains($"{oreIcon} {NameOf(mineral)} ×{orePerBar * 2}")
+                        && partial.Contains(Language.GetTextValue(prefix + "InventoryMissing", NameOf(mineral) + " ×1")),
+                        $"Four Paths subtracts carried bars and ore from the chosen branch: {metal}/{language}");
+                    crafter.inventory[57].stack++;
+                    check(!OreLine().Contains(Language.GetTextValue(prefix + "InventoryMissing", NameOf(mineral) + " ×1"))
+                        && crafter.inventory[0].stack == bars - 2 && crafter.inventory[57].stack == orePerBar * 2,
+                        "exact ore coverage clears its shortage without consuming the inventory");
+                    crafter.inventory[0].stack = bars;
+                    check(!OreLine().Contains(oreIcon), "a full set of bars suppresses that anvil's smelting step");
+                    crafter.inventory[0] = new Item();
+                    crafter.inventory[57] = new Item();
+                }
                 crafter.inventory[0] = new Item(ItemID.HellstoneBar, 7);
                 crafter.inventory[1] = new Item(ItemID.Hellstone, 8);
                 crafter.inventory[2] = new Item(ItemID.Obsidian, 3);

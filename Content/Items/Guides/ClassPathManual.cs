@@ -146,6 +146,10 @@ public class ClassPathManual : ModItem
             int input = type switch
             {
                 ItemID.HellstoneBar => ItemID.Hellstone,
+                ItemID.IronBar => ItemID.IronOre,
+                ItemID.LeadBar => ItemID.LeadOre,
+                ItemID.MythrilBar => ItemID.MythrilOre,
+                ItemID.OrichalcumBar => ItemID.OrichalcumOre,
                 ItemID.IronAnvil => ItemID.IronBar,
                 ItemID.LeadAnvil => ItemID.LeadBar,
                 ItemID.MythrilAnvil => ItemID.MythrilBar,
@@ -161,8 +165,19 @@ public class ClassPathManual : ModItem
             int batches = 1 + (deficit.Count - 1) / recipe.createItem.stack;
             var remaining = (int[])available.Clone();
             var missing = MissingIngredients(player, recipe, remaining, batches);
-            options.Add(Text("Component", Lang.GetItemNameValue(type), recipe.createItem.stack * batches,
-                RecipeIngredients(recipe, batches), RecipeStations(recipe), InventoryGuidance(recipe, missing)));
+            string step = Text("Component", Lang.GetItemNameValue(type), recipe.createItem.stack * batches,
+                RecipeIngredients(recipe, batches), RecipeStations(recipe), InventoryGuidance(recipe, missing));
+            // Follow only a missing bar on the chosen anvil route. Never expand ore back into bars.
+            if (type is ItemID.IronAnvil or ItemID.LeadAnvil or ItemID.MythrilAnvil or ItemID.OrichalcumAnvil)
+            {
+                var bars = missing.FirstOrDefault(entry => entry.Type == input);
+                if (bars.Count > 0)
+                {
+                    string smelting = ComponentGuidance(player, recipes, recipe, bars, remaining);
+                    if (smelting.Length > 0) step = smelting + " " + step;
+                }
+            }
+            options.Add(step);
         }
         return string.Join(" " + Text("Alternative") + " ", options);
     }
