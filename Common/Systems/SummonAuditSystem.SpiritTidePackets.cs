@@ -47,19 +47,24 @@ public partial class SummonAuditSystem
             Main.dayTime = false;
             foreach (var boss in bosses) boss.active = false;
             AuditSpiritTideClock(system, check);
+            int shard = ModContent.NPCType<IronShardSpirit>();
             int moth = ModContent.NPCType<MiasmaFlowerMoth>();
             int hawk = ModContent.NPCType<ThunderPatternHawk>();
-            for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>(),moth,hawk }) {
-                if ((type == moth || type == hawk) && wave != 3) continue;
+            for (int wave = 1; wave <= 3; wave++) foreach (int type in new[] { ModContent.NPCType<WanderingSpiritSlime>(),ModContent.NPCType<ShatteredJadeWorm>(),ModContent.NPCType<TalismanBat>(),shard,moth,hawk }) {
+                if (wave < SpiritTideEnemies.FirstReinforcementWave(type)) continue;
                 Main.netMode = NetmodeID.Server; Main.myPlayer = Main.maxPlayers;
                 for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id=i,Socket=i == 0 ? output : new AuditOutputSocket(),State=i == 0 ? 10 : 0,IsActive=i == 0 };
                 system.LoadWorldData(new TagCompound { ["spiritTideActive"]=true,["spiritTideWave"]=wave,["spiritTideKills"]=0 });
                 Main.npc[slot] = new NPC { whoAmI=slot }; NPC authority = Main.npc[slot]; authority.SetDefaults(type); authority.active=true; authority.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8,100);
                 check(authority.TypeName == Lang.GetNPCNameValue(type), "native ordinary NPC retains its name before tide tagging");
+                int baseDefense = authority.defense;
                 int baseline = authority.lifeMax; authority.GetGlobalNPC<SpiritTideEnemies>().OnSpawn(authority,new EntitySource_SpawnNPC());
                 if (type == moth) authority.localAI[0] = 30;
                 check(authority.lifeMax == baseline * (wave + 1),"native tide fixture boosts actual registered enemy by wave");
+                check(authority.defDefense == baseDefense + 3 * wave && authority.defense == authority.defDefense,
+                    "tide wave sets current and default defense on the server");
                 foreach (bool wounded in new[] { false,true }) {
+                    authority.defense = wounded ? -5 : authority.defDefense;
                     Main.netMode=NetmodeID.Server; Main.myPlayer=Main.maxPlayers; Main.npc[slot]=authority;
                     authority.life = wounded ? Math.Max(1,authority.lifeMax / 3) : authority.lifeMax; output.Sent.Clear();
                     NetMessage.SendData(MessageID.SyncNPC,0,-1,null,slot);
@@ -69,7 +74,7 @@ public partial class SummonAuditSystem
                     var buffer=new MessageBuffer { whoAmI=256,readBuffer=payload,reader=new BinaryReader(new MemoryStream(payload)) };
                     try { buffer.GetData(0,payload.Length,out int kind); check(kind == MessageID.SyncNPC,"official client decoder accepts captured native tide NPC packet"); } finally { buffer.reader.Dispose(); }
                     NPC receiver=Main.npc[slot];
-                    check(receiver.active && receiver.type == type && receiver.lifeMax == authority.lifeMax && receiver.damage == authority.damage && receiver.defense == authority.defense,"official tide NPC decoding preserves boosted type and combat stats");
+                    check(receiver.active && receiver.type == type && receiver.lifeMax == authority.lifeMax && receiver.damage == authority.damage && receiver.defense == authority.defDefense && receiver.defDefense == authority.defDefense,"official tide NPC decoding preserves boosted type and combat stats");
                     check(receiver.life == authority.life,"official tide NPC decoding preserves current life for full and wounded enemies: " + type + "/" + wave + "/" + wounded + $" actual={receiver.life} expected={authority.life}");
                     var previousCulture = Language.ActiveCulture;
                     try

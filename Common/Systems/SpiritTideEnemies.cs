@@ -95,7 +95,7 @@ public class SpiritTideEnemies : GlobalNPC
         tideSpawnApplied = tideEnemy = true; tideRun=SpiritTideSystem.RunId;
         npc.lifeMax*=1+SpiritTideSystem.Wave;npc.life=npc.lifeMax;
         npc.defDamage = npc.damage = (int)Math.Ceiling(npc.damage * (1f + .25f * SpiritTideSystem.Wave));
-        npc.defense += SpiritTideSystem.Wave * 3;
+        npc.defDefense = npc.defense = npc.defense + SpiritTideSystem.Wave * 3;
         npc.netUpdate = true;
     }
     public override void OnKill(NPC npc)
@@ -127,7 +127,7 @@ public class SpiritTideEnemies : GlobalNPC
     {
         writer.Write(tideEnemy);
         if(!tideEnemy)return;
-        writer.Write(tideRun);writer.Write(npc.lifeMax);writer.Write(npc.defDamage);writer.Write(npc.defense);writer.Write(npc.life);
+        writer.Write(tideRun);writer.Write(npc.lifeMax);writer.Write(npc.defDamage);writer.Write(npc.defDefense);writer.Write(npc.life);
     }
     public override void ReceiveExtraAI(NPC npc,BitReader bitReader,BinaryReader reader)
     {
@@ -138,7 +138,7 @@ public class SpiritTideEnemies : GlobalNPC
         int current = reader.ReadInt32();
         if (life <= 0 || damage < 0 || defense < 0 || current < 0 || current > life) return;
         tideEnemy = true; tideRun = run;
-        npc.lifeMax = life; npc.defDamage = npc.damage = damage; npc.defense = defense;
+        npc.lifeMax = life; npc.defDamage = npc.damage = damage; npc.defDefense = npc.defense = defense;
         // Native SyncNPC can encode full life relative to the unboosted local maximum.
         npc.life = current;
     }

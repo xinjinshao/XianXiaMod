@@ -203,14 +203,16 @@ system.PostUpdateWorld();
 hook.EditSpawnPool(bossPool, new());
 Check(SpiritTideSystem.CanProgress && bossPool.Count == 3, "An inactive boss does not block the tide from resuming.");
 Main.npc = Array.Empty<NPC>();
-var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defDamage==13&&boosted.defense==3&&boosted.netUpdate,"Wave one updates both current and default damage");
+var boosted=new NPC();var boostedHook=new SpiritTideEnemies();boostedHook.OnSpawn(boosted,new EntitySource_SpawnNPC());Check(boosted.lifeMax==80&&boosted.damage==13&&boosted.defDamage==13&&boosted.defense==3&&boosted.defDefense==3&&boosted.netUpdate,"Wave one updates current and default damage and defense");
+boosted.defense = -5;
 boosted.damage = 0; // Temporary AI state must not lower the next replica's default damage.
 using(var memory=new MemoryStream()) {
  using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))boostedHook.SendExtraAI(boosted,new BitWriter(),writer);
  memory.Position=0;var remoteNpc=new NPC();var remoteHook=new SpiritTideEnemies();remoteHook.ReceiveExtraAI(remoteNpc,new BitReader(),new BinaryReader(memory));
- Check(remoteNpc.lifeMax==80&&remoteNpc.damage==13&&remoteNpc.defDamage==13&&remoteNpc.defense==3,"Boosted default damage reaches clients even during a temporary damage change");
+ Check(remoteNpc.lifeMax==80&&remoteNpc.damage==13&&remoteNpc.defDamage==13&&remoteNpc.defense==3&&remoteNpc.defDefense==3,"Temporary damage and negative defense do not replace synced wave defaults");
  Main.netMode=1;remoteHook.OnKill(remoteNpc);Check(SpiritTideSystem.Kills==0,"Synced enemy cannot credit client-side death");Main.netMode=2;
 }
+boosted.defense = boosted.defDefense;
 boosted.life = 31;
 boostedHook.OnSpawn(boosted, new EntitySource_SpawnNPC());
 Check(boosted.life == 31 && boosted.lifeMax == 80 && boosted.defDamage == 13 && boosted.defense == 3,
