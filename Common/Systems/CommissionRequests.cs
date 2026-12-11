@@ -8,6 +8,8 @@ internal static class CommissionRequests
 {
     // Same payload as the legacy claim, but never advance to the next commission on arrival.
     internal const byte InitialClaim = 21;
+    internal const byte BoundClaim = 22;
+    internal const byte FollowupFlag = 0x80;
 
     private sealed class Pending
     {

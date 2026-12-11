@@ -116,14 +116,14 @@ for(int i=0;i<entries.Length;i++){
  foreach(Action blocker in new Action[]{()=>Main.netMode=1,()=>Main.LocalPlayer.active=false,()=>Main.LocalPlayer.dead=true,()=>Main.LocalPlayer.ghost=true,()=>Main.LocalPlayer.noItems=true,()=>Main.LocalPlayer.CCed=true,()=>entry.Town.NPC.active=false,()=>Main.LocalPlayer.talkNPC=-1,()=>Main.LocalPlayer.Center=new(601,0)}){Prepare(i);blocker();int before=DownedBossSystem.SectReputation;var result=entry.Town.ClaimCommissionOnServer(Main.LocalPlayer);Check(result.Key.EndsWith(".Unavailable")&&Main.LocalPlayer.Rewards.Count==0&&DownedBossSystem.SectReputation==before,"Invalid requester/context cannot claim");}
  Prepare(i);Main.netMode=1;Main.npc[i]=entry.Town.NPC;ModPacket.Sent.Clear();string shop="";entry.Town.OnChatButtonClicked(false,ref shop);
  byte[] request = ModPacket.Sent.Single();
- Check(request.Length == 39 && request[0] == 18 && BitConverter.ToInt16(request, 1) == i
+ Check(request.Length == 40 && request[0] == CommissionRequests.BoundClaim && request[39] == (i + 1 | CommissionRequests.FollowupFlag) && BitConverter.ToInt16(request, 1) == i
   && CommissionRequests.TryConsume(Main.LocalPlayer, (short)i, BitConverter.ToUInt32(request, 3))
   && Main.LocalPlayer.Rewards.Count == 0 && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
   "Actual client button sends a correlated request without awarding anything locally");
  Prepare(i,false);Main.netMode=1;Main.npc[i]=entry.Town.NPC;ModPacket.Sent.Clear();
  entry.Town.OnChatButtonClicked(false,ref shop);
  byte[] initialRequest=ModPacket.Sent.Single();
- Check(initialRequest.Length==39 && initialRequest[0]==CommissionRequests.InitialClaim
+ Check(initialRequest.Length==40 && initialRequest[0]==CommissionRequests.BoundClaim && initialRequest[39]==i+1
   && CommissionRequests.TryConsume(Main.LocalPlayer,(short)i,BitConverter.ToUInt32(initialRequest,3)),
   "An initial claim binds the request to the first commission without changing the credential layout.");
  Prepare(i);Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,"WrongNPC",out _),"Unknown or mismatched NPC rejected");DownedBossSystem.ClaimedCommissions.Clear();Check(!FollowupCommissions.TryClaim(Main.LocalPlayer,entry.Town.NPC,entry.Town.Name,out _),"Prior completion is mandatory");

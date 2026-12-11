@@ -171,7 +171,7 @@ public class XianXia : Mod
                 Common.Systems.CultivationItemTransactions.HandleRequest(Main.player[whoAmI], slot, type);
             return;
         }
-        if (message is 1 or 18 or 19 or CommissionRequests.InitialClaim)
+        if (message is 1 or 18 or 19 or CommissionRequests.InitialClaim or CommissionRequests.BoundClaim)
         {
             short npcIndex = reader.ReadInt16();
             uint request = reader.ReadUInt32();
@@ -180,9 +180,16 @@ public class XianXia : Mod
             if (Main.netMode != NetmodeID.Server)
                 return;
             Player player = Main.player[whoAmI];
-            if (!TryGetCommissionConversation(player, npcIndex, out var town)
-                || !CommissionRequests.TryAcceptOnServer(player, request))
-                return;
+            if (!TryGetCommissionConversation(player, npcIndex, out var town)) return;
+            if (message == CommissionRequests.BoundClaim)
+            {
+                byte target = reader.ReadByte();
+                bool followup = (target & CommissionRequests.FollowupFlag) != 0;
+                if (town.CommissionContact == 0 || (target & ~CommissionRequests.FollowupFlag) != town.CommissionContact
+                    || (followup && !town.InitialClaimed)) return;
+                message = followup ? (byte)18 : CommissionRequests.InitialClaim;
+            }
+            if (!CommissionRequests.TryAcceptOnServer(player, request)) return;
             NetworkText response = message switch
             {
                 19 => CommissionRecovery.Preview(player, town, token),

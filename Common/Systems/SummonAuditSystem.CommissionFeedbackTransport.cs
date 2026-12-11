@@ -65,8 +65,9 @@ public partial class SummonAuditSystem
             check(outbound.Sent.Count == 1 && shopName == null && Main.npcChatText == previousChat,
                 "native commission button sends one request and waits for the server reply");
             byte[] packet = outbound.Sent.Single();
-            check(packet.Length == offset + 39 && packet[2] == packetKind
-                && packet[offset] == (((CultivationTownNPC)service).InitialClaimed ? 18 : CommissionRequests.InitialClaim) && BitConverter.ToInt16(packet, offset + 1) == slot,
+            check(packet.Length == offset + 40 && packet[2] == packetKind
+                && packet[offset] == CommissionRequests.BoundClaim
+                && packet[offset + 39] == (4 | (((CultivationTownNPC)service).InitialClaimed ? CommissionRequests.FollowupFlag : 0)) && BitConverter.ToInt16(packet, offset + 1) == slot,
                 "native commission button addresses the same NPC in the actual mod packet");
 
             Main.netMode = NetmodeID.Server;
@@ -368,6 +369,20 @@ public partial class SummonAuditSystem
             foreach (var output in reconnected) output.Sent.Clear();
             Request(0, defer: true);
             byte[] delayed = lastRequest;
+            NPC originalContact = Main.npc[slot];
+            try
+            {
+                NPC replacement = Main.npc[slot] = new NPC { whoAmI = slot };
+                replacement.SetDefaults(ModContent.NPCType<HerbSectApprentice>());
+                replacement.active = true;
+                replacement.Center = originalContact.Center;
+                using var wrongContact = new BinaryReader(new MemoryStream(delayed));
+                mod.HandlePacket(wrongContact, 0);
+                check(!reconnected[0].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.Count == 0
+                    && DownedBossSystem.SectReputation == initialReputation && !Main.item.Any(item => item.active),
+                    "native recycled town slot rejects a different contact without spending the request ID");
+            }
+            finally { Main.npc[slot] = originalContact; }
             Request(1);
             byte[] initialRequest = lastRequest;
             var initialDrops = Main.item.Where(item => item.active).ToArray();
@@ -392,7 +407,7 @@ public partial class SummonAuditSystem
             DownedBossSystem.MarkDowned(boss);
             int beforeDelayed = DownedBossSystem.SectReputation;
             using (var late = new BinaryReader(new MemoryStream(delayed))) mod.HandlePacket(late, 0);
-            check(delayed[0] == CommissionRequests.InitialClaim
+            check(delayed[0] == CommissionRequests.BoundClaim && delayed[39] == 4
                 && Reply(reconnected[0]) == Language.GetTextValue("Mods.XianXia.NPCs.Commission.AlreadyClaimed")
                 && !reconnected[1].Sent.Any(IsReply) && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { prior })
                 && DownedBossSystem.SectReputation == beforeDelayed

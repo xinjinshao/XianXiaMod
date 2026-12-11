@@ -599,7 +599,7 @@ public partial class SummonAuditSystem
                 string shop = null;
                 resident.OnChatButtonClicked(false, ref shop);
                 requests[peer] = outgoing.Sent.Single()[offset..];
-                check(requests[peer].Length == 39 && requests[peer][0] == CommissionRequests.InitialClaim
+                check(requests[peer].Length == 40 && requests[peer][0] == CommissionRequests.BoundClaim && requests[peer][39] == resident.CommissionContact
                     && BitConverter.ToInt16(requests[peer], 1) == resident.NPC.whoAmI,
                     "both visitors address the cold-reloaded NPC through the actual commission button");
             }
@@ -608,13 +608,13 @@ public partial class SummonAuditSystem
             Main.myPlayer = Main.maxPlayers;
             int winner = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese) ? 1 : 0;
             int otherPeer = 1 - winner;
-            check(!requests[0][7..].SequenceEqual(requests[1][7..]), "different characters send distinct recovery credentials");
+            check(!requests[0][7..39].SequenceEqual(requests[1][7..39]), "different characters send distinct recovery credentials");
             if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_TOWN_CLAIM") == "1")
             {
                 string folder = Path.Combine(Main.SavePath, "XianXia", "TownClaims");
                 Directory.CreateDirectory(folder);
                 WriteCultivationPlayerFiles(Main.player[winner], Path.Combine(folder, resident.Name + ".plr"));
-                check(requests[winner][7..].SequenceEqual(Main.player[winner].GetModPlayer<CommissionRewardPlayer>().WorldToken()),
+                check(requests[winner][7..39].SequenceEqual(Main.player[winner].GetModPlayer<CommissionRewardPlayer>().WorldToken()),
                     "native winning packet uses the archived character's world credential");
             }
             using (var first = new BinaryReader(new MemoryStream(requests[winner]))) resident.Mod.HandlePacket(first, winner);
@@ -820,7 +820,7 @@ public partial class SummonAuditSystem
             string shop = null;
             resident.OnChatButtonClicked(false, ref shop);
             byte[] request = outbound.Sent.Single()[offset..];
-            check(request.Length == 39 && request[0] == 18, "reloaded claimant sends a credentialed request from a different slot");
+            check(request.Length == 40 && request[0] == CommissionRequests.BoundClaim && request[39] == (resident.CommissionContact | CommissionRequests.FollowupFlag), "reloaded claimant sends a credentialed request from a different slot");
 
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;

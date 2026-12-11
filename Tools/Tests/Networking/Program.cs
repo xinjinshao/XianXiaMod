@@ -223,6 +223,16 @@ foreach (int size in Enumerable.Range(0, 33))
     Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
         "Incomplete or zero recovery credential cannot claim rewards or consume a request ID.");
 }
+foreach (int target in new[] { -1, 0, 2, 129, 255 })
+{
+    Packet(0, writer => {
+        writer.Write(CommissionRequests.BoundClaim); writer.Write((short)0); writer.Write(3u);
+        writer.Write(Enumerable.Repeat((byte)1, 32).ToArray());
+        if (target >= 0) writer.Write((byte)target);
+    });
+    Check(town.Claims == 2 && ModPacket.Sent.Count == commissionReplies + 1,
+        "Missing, mismatched or premature commission target cannot claim or consume the sequence.");
+}
 Check(CommissionRequests.TryAcceptOnServer(Game.player[0], 3), "Malformed recovery requests leave their sequence available.");
 var wraparound = new Terraria.Player();
 Check(CommissionRequests.TryAcceptOnServer(wraparound, uint.MaxValue)

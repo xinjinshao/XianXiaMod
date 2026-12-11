@@ -163,6 +163,17 @@ public abstract class CultivationTownNPC : ModNPC
             : InitialBlocked(npc, initial).ToString());
     }
 
+    // Stable wire IDs, independent of NPC slot, mod load order and display language.
+    internal byte CommissionContact => Name switch
+    {
+        nameof(HerbSectApprentice) => 1,
+        nameof(WanderingArtificer) => 2,
+        nameof(TribulationObserver) => 3,
+        nameof(ArchiveScrollSpirit) => 4,
+        nameof(FallenHeavenMessenger) => 5,
+        _ => 0
+    };
+
     internal bool InitialClaimed => DownedBossSystem.ClaimedCommissions.Contains(GetInitialCommission(Name).Id);
 
     internal static bool InitialCommissionReady(string npc)
@@ -315,11 +326,12 @@ public abstract class CultivationTownNPC : ModNPC
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             ModPacket packet = Mod.GetPacket();
-            packet.Write(InitialClaimed ? (byte)18 : CommissionRequests.InitialClaim);
+            packet.Write(CommissionRequests.BoundClaim);
             short npc = (short)NPC.whoAmI;
             packet.Write(npc);
             packet.Write(CommissionRequests.Begin(Main.LocalPlayer, npc));
             packet.Write(Main.LocalPlayer.GetModPlayer<CommissionRewardPlayer>().WorldToken());
+            packet.Write((byte)(CommissionContact | (InitialClaimed ? CommissionRequests.FollowupFlag : 0)));
             packet.Send();
             return;
         }

@@ -425,6 +425,8 @@ namespace XianXia.Content.NPCs.Town
 {
     public class CultivationTownNPC
     {
+        public byte CommissionContact = 1;
+        public bool InitialClaimed;
         public int Claims;
         public Terraria.Localization.NetworkText ClaimCommissionOnServer(Terraria.Player player)
         {
