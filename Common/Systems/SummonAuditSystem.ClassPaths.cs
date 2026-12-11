@@ -305,6 +305,51 @@ public partial class SummonAuditSystem
             else check(lines.Contains(Language.GetTextValue(prefix + "Summon", item.mana,
                 ContentSamples.ProjectilesByType[item.shoot].minionSlots)), "carried contract retains summon requirements");
             actor.inventory[57] = new Item();
+            if (path != 3) continue;
+
+            actor.armor[3] = item;
+            string[] worn = ClassPathManual.Guidance(actor, stage, path).ToArray();
+            check(worn[1] == Language.GetTextValue(prefix + "EquippedContract", item.AffixName())
+                && worn.Skip(2).SequenceEqual(lines.Skip(2)) && actor.armor[3] == item && actor.inventory[57].IsAir,
+                $"equipped contract retains summon guidance without crafting or moving items: {stage}");
+            actor.inventory[57] = new Item(item.type);
+            check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(lines),
+                $"carried contract takes precedence over equipped copy: {stage}");
+            actor.inventory[57] = new Item();
+            actor.armor[3] = new Item();
+            actor.armor[13] = item;
+            string[] stored = (string[])worn.Clone();
+            stored[1] = Language.GetTextValue(prefix + "StoredContract", item.AffixName());
+            check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(stored),
+                $"vanity contract is owned but inactive: {stage}");
+            actor.armor[13] = new Item();
+            actor.armor[9] = item;
+            check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(actor.IsItemSlotUnlockedAndUsable(9) ? worn : stored),
+                $"contract respects difficulty slot availability: {stage}");
+            actor.armor[9] = new Item();
+
+            var extra = ModContent.GetInstance<RouteRewardAuditAccessorySlot>();
+            using (new Main.CurrentPlayerOverride(actor))
+            {
+                var previous = (extra.FunctionalItem, extra.VanityItem, extra.Enabled);
+                try
+                {
+                    extra.VanityItem = item;
+                    check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(stored), $"extra vanity contract: {stage}");
+                    extra.FunctionalItem = new Item(item.type);
+                    extra.Enabled = false;
+                    extra.VanityItem = new Item();
+                    check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(stored), $"disabled extra contract: {stage}");
+                    extra.Enabled = true;
+                    actor.armor[13] = item;
+                    check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(worn), $"active extra beats vanity: {stage}");
+                }
+                finally
+                {
+                    actor.armor[13] = new Item();
+                    (extra.FunctionalItem, extra.VanityItem, extra.Enabled) = previous;
+                }
+            }
         }
         var upgraded = new Item(ClassPathManual.Candidate(0, 0));
         var refinement = upgraded.GetGlobalItem<RefinedArtifact>();

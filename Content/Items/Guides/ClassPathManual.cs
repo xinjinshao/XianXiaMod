@@ -289,16 +289,48 @@ public class ClassPathManual : ModItem
         }
     }
 
+    private static (Item Item, bool Active) FindContract(Player player, int type)
+    {
+        bool Matches(Item item) => item is { IsAir: false } && item.type == type;
+        Item stored = null;
+        for (int slot = 3; slot < 10; slot++)
+        {
+            if (Matches(player.armor[slot]))
+            {
+                if (player.IsItemSlotUnlockedAndUsable(slot)) return (player.armor[slot], true);
+                stored ??= player.armor[slot];
+            }
+            if (Matches(player.armor[slot + 10])) stored ??= player.armor[slot + 10];
+        }
+
+        using var playerContext = new Main.CurrentPlayerOverride(player);
+        var loader = LoaderManager.Get<AccessorySlotLoader>();
+        foreach (ModAccessorySlot slot in ModContent.GetContent<ModAccessorySlot>())
+        {
+            if (Matches(slot.FunctionalItem))
+            {
+                if (loader.ModdedIsSpecificItemSlotUnlockedAndUsable(slot.Type, player, vanity: false))
+                    return (slot.FunctionalItem, true);
+                stored ??= slot.FunctionalItem;
+            }
+            if (Matches(slot.VanityItem)) stored ??= slot.VanityItem;
+        }
+        return (stored, false);
+    }
+
     internal static IEnumerable<string> Guidance(Player player, int stage, int path)
     {
         int type = Candidate(stage, path);
         if (type == 0) yield break;
         int slot = Array.FindIndex(player.inventory, 0, Math.Min(58, player.inventory.Length),
             entry => entry is { IsAir: false } && entry.type == type);
-        Item item = slot >= 0 ? player.inventory[slot] : new Item(type);
+        var (equipped, active) = slot < 0 && path == 3 ? FindContract(player, type) : (null, false);
+        Item item = slot >= 0 ? player.inventory[slot] : equipped ?? new Item(type);
         yield return Text("Header", Text("Stage" + stage), Text("Path" + path), Lang.GetItemNameValue(type));
         if (slot >= 0)
             yield return Text("Carried", slot + 1, item.AffixName());
+        else if (equipped != null)
+            yield return Text(active ? "EquippedContract" : "StoredContract", item.AffixName());
         else
             foreach (string hint in CraftingGuidance(player, type)) yield return hint;
 
@@ -344,6 +376,6 @@ public class ClassPathManual : ModItem
             if (blocker.Length > 0)
                 yield return blocker;
         }
-        if (slot < 0) yield return Text("Caution");
+        if (slot < 0 && equipped == null) yield return Text("Caution");
     }
 }

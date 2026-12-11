@@ -42,6 +42,8 @@
         MaterialDrop: "{0}的敌怪掉落来源：{1}"
         ByHand: "徒手"
         SpecialStation: "特殊制作站（可向向导查询）"
+        EquippedContract: "{0} 已装备。移到快捷栏后，请重新确认剩余仆从位。"
+        StoredContract: "{0} 在时装栏或停用的饰品栏中。请移到快捷栏使用。"
         Carried: "已携带{1}，以下按背包第 {0} 格的这件装备计算。"
         CarriedSpirit: "当前每次使用消耗 {0} 点灵气。"
         Spirit: "新制物品当前每次灵耗：{0}（含角色倍率与传承；强化后以装备提示为准）"
