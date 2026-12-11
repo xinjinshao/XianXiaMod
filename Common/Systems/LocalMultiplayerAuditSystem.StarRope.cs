@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -24,11 +25,20 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool starRopeClimbing;
     private bool starRopeReturning, starRopeReturnAttached;
+    private bool starRopeVisitingChest, starRopeChestVisited;
+    private int starRopeChestIndex;
+    private static readonly (int Type, int Stack)[] StarBridgeSupplies =
+        [(ItemID.Rope, 40), (ItemID.Glowstick, 20), (ItemID.RecallPotion, 1)];
     private int starRopeExitDirection;
 
     internal void SetStarRopeControls(Player player)
     {
         if (role == null || !starRopeClimbing || Main.worldName != "SummonProbe") return;
+        if (starRopeVisitingChest)
+        {
+            player.controlUp = player.controlDown = player.controlJump = player.controlLeft = player.controlRight = false;
+            return;
+        }
         if (starRopeReturning)
         {
             player.controlUp = player.controlJump = player.controlLeft = player.controlRight = false;
@@ -46,8 +56,19 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         string root = Directory.GetParent(Path.TrimEndingDirectorySeparator(Main.SavePath)).FullName;
         string marker = Path.Combine(root, "star-rope.txt");
+        bool visitChest = File.Exists(Path.Combine(Main.SavePath, "star-rope-chest.enabled"));
         if (server)
         {
+            if (bossReady)
+            {
+                if (Main.chest[starRopeChestIndex].item.All(item => item.IsAir)
+                    && !Main.player.Any(player => player.active && player.chest == starRopeChestIndex))
+                {
+                    Report("Loopback Star rope server chest emptied and released");
+                    role = null;
+                }
+                return;
+            }
             foreach (var (area, path) in ModContent.GetInstance<StarAbyssBridgeSystem>().Connectors)
             {
                 bool left = path.Right == area.Left;
@@ -56,10 +77,17 @@ public sealed partial class LocalMultiplayerAuditSystem
                 int drop = WorldGenerationAccess.GetDryExitDrop(exit, floor, left ? -1 : 1,
                     StarAbyssBridgeSystem.MaximumExitDrop, allowRope: true);
                 if (drop <= 0 || !StarAbyssBridgeSystem.HasExitRope(exit, floor, drop)) continue;
-                File.WriteAllText(marker + ".tmp", $"{exit},{floor},{drop},{(left ? 1 : -1)}");
+                int chestX = area.Left + StarAbyssBridgeSystem.SupplyChestOffset;
+                if (visitChest)
+                {
+                    starRopeChestIndex = Chest.FindChest(chestX, floor - 2);
+                    if (starRopeChestIndex < 0 || !ChestHasSupplies(Main.chest[starRopeChestIndex], StarBridgeSupplies)) continue;
+                }
+                File.WriteAllText(marker + ".tmp", $"{exit},{floor},{drop},{(left ? 1 : -1)},{chestX}");
                 File.Move(marker + ".tmp", marker, true);
                 Report($"Loopback Star rope server drop={drop}");
-                role = null;
+                if (visitChest) bossReady = true;
+                else role = null;
                 return;
             }
             FailWipe("no intact native Star Abyss rope");
@@ -68,9 +96,9 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (!File.Exists(marker)) return;
         string[] values = File.ReadAllText(marker).Split(',');
-        if (values.Length != 4 || !int.TryParse(values[0], out int x)
+        if (values.Length != 5 || !int.TryParse(values[0], out int x)
             || !int.TryParse(values[1], out int floorY) || !int.TryParse(values[2], out int height)
-            || !int.TryParse(values[3], out int inward))
+            || !int.TryParse(values[3], out int inward) || !int.TryParse(values[4], out int supplyX))
         { FailWipe("invalid Star Abyss rope coordinates"); return; }
         var player = Main.LocalPlayer;
         if (!player.active) return;
@@ -102,6 +130,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         player.fallStart = (int)(player.position.Y / 16);
+        if (starRopeVisitingChest)
+        {
+            VisitStarBridgeChest(player, supplyX, floorY, inward);
+            return;
+        }
         if (starRopeReturning)
         {
             ReturnToStarRopeFloor(player, x, baseY, inward);
@@ -121,12 +154,54 @@ public sealed partial class LocalMultiplayerAuditSystem
             && Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f)
         {
             Report($"Loopback Star rope {role} landed ticks={wormTicks}");
-            starRopeReturning = true;
+            starRopeVisitingChest = visitChest;
+            starRopeReturning = !visitChest;
             wormTicks = 0;
             return;
         }
         if (++wormTicks > 240)
             FailWipe($"Star Abyss climb or landing stopped rise={rise} attached={player.pulley} center={player.Center}");
+    }
+
+    private void VisitStarBridgeChest(Player player, int x, int floorY, int inward)
+    {
+        if (++wormTicks > 600 || Math.Abs(player.Bottom.Y - floorY * 16) > 6)
+        { FailWipe($"Star Abyss chest approach stopped at {player.Center}"); return; }
+        float target = (x + 1) * 16 - inward * 44;
+        player.velocity.X = Math.Clamp((target - player.Center.X) * 0.3f, -2.5f, 2.5f);
+        if (Math.Abs(player.Center.X - target) > 3) return;
+        player.velocity.X = 0;
+        if (player.chest < 0)
+        {
+            if (wormTicks % 30 == 0)
+            {
+                NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
+                NetMessage.SendData(MessageID.RequestChestOpen, number: x, number2: floorY - 2);
+            }
+            return;
+        }
+        Chest chest = Main.chest[player.chest];
+        if (chest == null || chest.x != x || chest.y != floorY - 2)
+        { FailWipe("wrong chest opened on Star Abyss bridge"); return; }
+        if (role == "Reader0")
+        {
+            if (!ChestHasSupplies(chest, StarBridgeSupplies))
+            { FailWipe("Star Abyss chest supplies missing"); return; }
+            string failure = TakeChestSupplies(player, chest, StarBridgeSupplies);
+            if (failure != null) { FailWipe(failure); return; }
+            Report($"Loopback Star rope {role} collected 40/20/1");
+        }
+        else
+        {
+            if (chest.item.Any(item => !item.IsAir))
+            { FailWipe("Star Abyss chest was stocked for the second player"); return; }
+            Report($"Loopback Star rope {role} opened empty");
+        }
+        player.chest = -1;
+        NetMessage.SendData(MessageID.SyncPlayerChest, number: -1);
+        starRopeVisitingChest = false;
+        starRopeChestVisited = starRopeReturning = true;
+        wormTicks = 0;
     }
 
     private void ReturnToStarRopeFloor(Player player, int x, int baseY, int inward)
@@ -143,7 +218,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             role = null;
             return;
         }
-        if (++wormTicks > 240)
+        if (++wormTicks > (starRopeChestVisited ? 600 : 240))
             FailWipe($"Star Abyss return stopped attached={player.pulley} seen={starRopeReturnAttached} center={player.Center}");
     }
 }

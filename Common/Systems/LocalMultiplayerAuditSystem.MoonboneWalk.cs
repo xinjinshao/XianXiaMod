@@ -215,19 +215,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!Main.mouseItem.IsAir)
             { FailWipe("Moonbone chest winner has a nonempty cursor"); return; }
-            for (int slot = 0; slot < MoonboneChestSupplies.Length; slot++)
-            {
-                int destination = System.Array.FindIndex(local.inventory, 0, 50, item => item.IsAir);
-                if (destination < 0) { FailWipe("no free inventory space for Moonbone supplies"); return; }
-                Main.mouseLeft = Main.mouseLeftRelease = true;
-                ItemSlot.LeftClick(chest.item, ItemSlot.Context.ChestItem, slot);
-                Main.mouseLeft = Main.mouseLeftRelease = true;
-                ItemSlot.LeftClick(local.inventory, ItemSlot.Context.InventoryItem, destination);
-                Item supply = local.inventory[destination];
-                if (!chest.item[slot].IsAir || !Main.mouseItem.IsAir
-                    || (supply.type, supply.stack) != MoonboneChestSupplies[slot])
-                { FailWipe($"Moonbone chest supply transfer failed at slot {slot}"); return; }
-            }
+            string failure = TakeChestSupplies(local, chest, MoonboneChestSupplies);
+            if (failure != null) { FailWipe(failure); return; }
             Report($"Loopback Moonbone chest {role} collected 2/12/30");
         }
         else
@@ -294,6 +283,28 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool moonboneChestClimbed;
 
     private static bool HasMoonboneChestSupplies(Chest chest) =>
-        chest.item.Take(MoonboneChestSupplies.Length).Select(item => (item.type, item.stack))
-            .SequenceEqual(MoonboneChestSupplies) && chest.item.Skip(MoonboneChestSupplies.Length).All(item => item.IsAir);
+        ChestHasSupplies(chest, MoonboneChestSupplies);
+
+    private static bool ChestHasSupplies(Chest chest, (int Type, int Stack)[] supplies) =>
+        chest.item.Take(supplies.Length).Select(item => (item.type, item.stack))
+            .SequenceEqual(supplies) && chest.item.Skip(supplies.Length).All(item => item.IsAir);
+
+    private static string TakeChestSupplies(Player player, Chest chest, (int Type, int Stack)[] supplies)
+    {
+        if (!Main.mouseItem.IsAir) return "chest transfer requires an empty cursor";
+        for (int slot = 0; slot < supplies.Length; slot++)
+        {
+            int destination = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
+            if (destination < 0) return "no free inventory space for chest supplies";
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(chest.item, ItemSlot.Context.ChestItem, slot);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, destination);
+            Item supply = player.inventory[destination];
+            if (!chest.item[slot].IsAir || !Main.mouseItem.IsAir
+                || (supply.type, supply.stack) != supplies[slot])
+                return $"chest supply transfer failed at slot {slot}";
+        }
+        return null;
+    }
 }

@@ -110,6 +110,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             moonboneChestWalking = moonboneChestReached = moonboneChestClimbed = false;
             starRopeClimbing = false;
             starRopeReturning = starRopeReturnAttached = false;
+            starRopeVisitingChest = starRopeChestVisited = false;
             starRopeExitDirection = 0;
             return;
         }
