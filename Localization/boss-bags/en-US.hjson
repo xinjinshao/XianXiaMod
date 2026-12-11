@@ -2,7 +2,9 @@
   "Mods": {
     "XianXia": {
       "BossBags": {
-        "GuaranteedExpertReward": "Always contains the Expert accessory {0}."
+        "GuaranteedExpertReward": "Always contains the Expert accessory {0}.",
+        "Pending": "Treasure bag rewards waiting: {0} stacks. Free up inventory space to receive them automatically.",
+        "Delivered": "All pending treasure bag rewards are now in your inventory."
       },
       "Items": {
         "SpiritVeinWyrmBag": {

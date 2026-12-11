@@ -3,6 +3,7 @@ using System.Linq;
 using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Items;
@@ -13,6 +14,9 @@ public sealed class BossBagRewardPlayer : ModPlayer
 {
     private const string SaveKey = "pendingBossBagRewards";
     private readonly List<Item> pending = new();
+    private int announcedStacks;
+
+    public override void OnEnterWorld() => announcedStacks = 0;
 
     public override void Load() => On_CommonCode.DropItem_DropAttemptInfo_int_int_bool += DeliverBagDrop;
     public override void Unload() => On_CommonCode.DropItem_DropAttemptInfo_int_int_bool -= DeliverBagDrop;
@@ -66,7 +70,20 @@ public sealed class BossBagRewardPlayer : ModPlayer
     public override void PostUpdate()
     {
         if (pending.Count == 0 || Main.netMode == NetmodeID.Server || Player.whoAmI != Main.myPlayer
-            || !Player.active || Player.dead || Main.GameUpdateCount % 60 != 0) return;
+            || !Player.active || Player.dead || Main.gameMenu) return;
+        if (Main.GameUpdateCount % 60 == 0) TryDeliver();
+
+        // Aggregate one bag's rolls and suppress unchanged retries.
+        if (announcedStacks == pending.Count) return;
+        announcedStacks = pending.Count;
+        if (announcedStacks == 0)
+            Main.NewText(Language.GetTextValue("Mods.XianXia.BossBags.Delivered"), 120, 245, 220);
+        else
+            Main.NewText(Language.GetTextValue("Mods.XianXia.BossBags.Pending", announcedStacks), 255, 210, 120);
+    }
+
+    private void TryDeliver()
+    {
         for (int i = 0; i < pending.Count;)
         {
             Item remaining = Receive(pending[i]);

@@ -132,6 +132,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (role == "Reader1" && File.Exists(Path.Combine(root, "reload.enabled")))
         {
             jiao = true;
+            lastNotice = noticeCount = deliveryCount = 0;
             phase = Phase.Reload;
         }
     }

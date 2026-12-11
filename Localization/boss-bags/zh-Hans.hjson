@@ -2,7 +2,9 @@
   "Mods": {
     "XianXia": {
       "BossBags": {
-        "GuaranteedExpertReward": "必定包含专家饰品：{0}。"
+        "GuaranteedExpertReward": "必定包含专家饰品：{0}。",
+        "Pending": "还有 {0} 组宝藏袋奖励待领取。腾出背包空间后会自动补发。",
+        "Delivered": "待领取的宝藏袋奖励已全部放入背包。"
       },
       "Items": {
         "SpiritVeinWyrmBag": {

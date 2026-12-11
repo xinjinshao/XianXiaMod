@@ -38,4 +38,7 @@ for locale in ("en-US", "zh-Hans"):
     translations = json.loads((ROOT / f"Localization/boss-bags/{locale}.hjson").read_text(encoding="utf-8-sig"))
     tooltip = translations["Mods"]["XianXia"]["BossBags"]["GuaranteedExpertReward"]
     assert "EXPERT_ACCESSORY" in tooltip.format("EXPERT_ACCESSORY"), locale
+    messages = translations["Mods"]["XianXia"]["BossBags"]
+    assert messages["Pending"].count("{0}") == 1 and "17" in messages["Pending"].format(17), locale
+    assert messages["Delivered"].strip() and "{" not in messages["Delivered"], locale
 print("Boss bag routing and identical normal/bag loot verified: 12 bosses.")

@@ -17,6 +17,43 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int[] bagBaseline;
+    private int lastNotice, noticeCount, deliveryCount;
+
+    public override void Load()
+    {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0)
+            On_Main.NewText_string_byte_byte_byte += ObserveBagNotice;
+    }
+
+    public override void Unload()
+    {
+        if (Array.IndexOf(Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0)
+            On_Main.NewText_string_byte_byte_byte -= ObserveBagNotice;
+    }
+
+    private void ObserveBagNotice(On_Main.orig_NewText_string_byte_byte_byte original, string text, byte r, byte g, byte b)
+    {
+        original(text, r, g, b);
+        if (phase != Phase.Reload || role != "Reader1" || Main.gameMenu) return;
+        const string prefix = "Mods.XianXia.BossBags.";
+        if (text == Terraria.Localization.Language.GetTextValue(prefix + "Delivered"))
+        {
+            deliveryCount++;
+            Report($"Loopback delivered notice {text}");
+        }
+        else
+        {
+            for (int count = 1; count <= 20; count++)
+            {
+                if (text != Terraria.Localization.Language.GetTextValue(prefix + "Pending", count)) continue;
+                noticeCount++;
+                if (lastNotice == count) { FailWipe("duplicate pending notice"); return; }
+                lastNotice = count;
+                Report($"Loopback pending notice {count} {text}");
+                break;
+            }
+        }
+    }
 
     private int[] RewardCounts()
     {
@@ -71,6 +108,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++wormTicks is not (130 or 260)) return;
         var tag = new TagCompound();
         Main.LocalPlayer.GetModPlayer<BossBagRewardPlayer>().SaveData(tag);
+        int waiting = tag.GetList<TagCompound>("pendingBossBagRewards").Count;
+        if (waiting > 0 && (lastNotice != waiting || deliveryCount != 0))
+        {
+            FailWipe($"pending notice mismatch {lastNotice}/{waiting}");
+            return;
+        }
         var inventory = Main.LocalPlayer.inventory;
         bool partial = File.Exists(Path.Combine(Main.SavePath, "partial.enabled"));
         bool drained = File.Exists(Path.Combine(Main.SavePath, "drained.enabled"));
@@ -106,6 +149,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (tag.ContainsKey("pendingBossBagRewards")) { FailWipe("undelivered after reload"); return; }
+        if (drained ? noticeCount != 0 || deliveryCount != 0 : noticeCount == 0 || deliveryCount != 1)
+        {
+            FailWipe($"unexpected notices {noticeCount}/{deliveryCount}");
+            return;
+        }
         if (!SaveBagCharacter()) return;
         ReportQueue(drained ? "drained" : "recovered", tag);
         Report($"Loopback reload complete totals={string.Join(",", RewardCounts())}");
