@@ -44,6 +44,8 @@
         SpecialStation: "Special crafting station (ask the Guide)"
         EquippedContract: "{0} is equipped. Check your free minion slots again after moving it to the hotbar."
         StoredContract: "{0} is in a vanity or disabled accessory slot. Move it to the hotbar to use it."
+        LoadoutContract: "{0} is in an accessory or vanity slot on loadout {1}. Switch to it and move the contract to your hotbar."
+        BankEquipment: "{0} is in {1}, slot {2}. Retrieve it to use it. Estimates use your current stats."
         Carried: "You carry {1}. Details below use the copy in inventory slot {0}."
         CarriedSpirit: "Current energy cost per use: {0}."
         Spirit: "Current energy per use for a newly crafted item: {0} (includes character modifiers and heritage; check upgraded equipment tooltips)"

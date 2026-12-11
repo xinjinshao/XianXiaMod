@@ -305,8 +305,33 @@ public partial class SummonAuditSystem
             else check(lines.Contains(Language.GetTextValue(prefix + "Summon", item.mana,
                 ContentSamples.ProjectilesByType[item.shoot].minionSlots)), "carried contract retains summon requirements");
             actor.inventory[57] = new Item();
+            foreach (var (bank, name) in new[] { (actor.bank, ItemID.PiggyBank), (actor.bank2, ItemID.Safe),
+                (actor.bank3, ItemID.DefendersForge), (actor.bank4, ItemID.VoidVault) })
+            {
+                bank.item[^1] = item;
+                string[] bankLines = ClassPathManual.Guidance(actor, stage, path).ToArray();
+                check(bankLines[1] == Language.GetTextValue(prefix + "BankEquipment", item.AffixName(),
+                    Lang.GetItemNameValue(name), bank.item.Length) && bankLines.Skip(2).SequenceEqual(lines.Skip(2))
+                    && bank.item[^1] == item && actor.inventory[57].IsAir, $"personal storage guidance {stage}/{path}/{name}");
+                actor.inventory[57] = new Item(item.type);
+                check(ClassPathManual.Guidance(actor, stage, path).SequenceEqual(lines), "inventory precedes storage");
+                actor.inventory[57] = new Item();
+                bank.item[^1] = new Item();
+            }
             if (path != 3) continue;
 
+            foreach (int page in new[] { 1, 2 })
+            foreach (int position in new[] { 3, 9, 13, 19 })
+            {
+                actor.Loadouts[page].Armor[position] = item;
+                actor.bank.item[0] = new Item(item.type);
+                string[] other = ClassPathManual.Guidance(actor, stage, path).ToArray();
+                check(other[1] == Language.GetTextValue(prefix + "LoadoutContract", item.AffixName(), page + 1)
+                    && other.Skip(2).SequenceEqual(lines.Skip(2)) && actor.CurrentLoadoutIndex == 0
+                    && actor.Loadouts[page].Armor[position] == item, $"inactive loadout before bank {stage}/{page}/{position}");
+                actor.bank.item[0] = new Item();
+                actor.Loadouts[page].Armor[position] = new Item();
+            }
             actor.armor[3] = item;
             string[] worn = ClassPathManual.Guidance(actor, stage, path).ToArray();
             check(worn[1] == Language.GetTextValue(prefix + "EquippedContract", item.AffixName())

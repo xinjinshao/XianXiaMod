@@ -318,19 +318,51 @@ public class ClassPathManual : ModItem
         return (stored, false);
     }
 
+    private static (Item Item, string Hint) FindStoredEquipment(Player player, int type, int path)
+    {
+        if (path == 3)
+        {
+            var (contract, active) = FindContract(player, type);
+            if (contract != null)
+                return (contract, Text(active ? "EquippedContract" : "StoredContract", contract.AffixName()));
+
+            for (int page = 0; page < player.Loadouts.Length; page++)
+            {
+                if (page == player.CurrentLoadoutIndex) continue;
+                var armor = player.Loadouts[page].Armor;
+                for (int slot = 3; slot < 20; slot++)
+                {
+                    if (slot is >= 10 and < 13) continue;
+                    if (armor[slot] is { IsAir: false } item && item.type == type)
+                        return (item, Text("LoadoutContract", item.AffixName(), page + 1));
+                }
+            }
+        }
+
+        foreach (var (bank, name) in new[] { (player.bank, ItemID.PiggyBank), (player.bank2, ItemID.Safe),
+            (player.bank3, ItemID.DefendersForge), (player.bank4, ItemID.VoidVault) })
+        {
+            int index = Array.FindIndex(bank.item, entry => entry is { IsAir: false } && entry.type == type);
+            if (index < 0) continue;
+            Item found = bank.item[index];
+            return (found, Text("BankEquipment", found.AffixName(), Lang.GetItemNameValue(name), index + 1));
+        }
+        return default;
+    }
+
     internal static IEnumerable<string> Guidance(Player player, int stage, int path)
     {
         int type = Candidate(stage, path);
         if (type == 0) yield break;
         int slot = Array.FindIndex(player.inventory, 0, Math.Min(58, player.inventory.Length),
             entry => entry is { IsAir: false } && entry.type == type);
-        var (equipped, active) = slot < 0 && path == 3 ? FindContract(player, type) : (null, false);
-        Item item = slot >= 0 ? player.inventory[slot] : equipped ?? new Item(type);
+        var (stored, hintText) = slot < 0 ? FindStoredEquipment(player, type, path) : default;
+        Item item = slot >= 0 ? player.inventory[slot] : stored ?? new Item(type);
         yield return Text("Header", Text("Stage" + stage), Text("Path" + path), Lang.GetItemNameValue(type));
         if (slot >= 0)
             yield return Text("Carried", slot + 1, item.AffixName());
-        else if (equipped != null)
-            yield return Text(active ? "EquippedContract" : "StoredContract", item.AffixName());
+        else if (stored != null)
+            yield return hintText;
         else
             foreach (string hint in CraftingGuidance(player, type)) yield return hint;
 
@@ -339,7 +371,7 @@ public class ClassPathManual : ModItem
             var state = player.GetModPlayer<XianXiaPlayer>();
             int baseCost = weapon.GetSpiritCost(player);
             int cost = state.GetSpiritualEnergyCost(baseCost);
-            yield return Text(slot >= 0 ? "CarriedSpirit" : "Spirit", cost);
+            yield return Text(slot >= 0 || stored != null ? "CarriedSpirit" : "Spirit", cost);
             if (weapon.RequiredRealm != CultivationStage.None)
             {
                 if (state.cultivationStage < weapon.RequiredRealm)
@@ -376,6 +408,6 @@ public class ClassPathManual : ModItem
             if (blocker.Length > 0)
                 yield return blocker;
         }
-        if (slot < 0 && equipped == null) yield return Text("Caution");
+        if (slot < 0 && stored == null) yield return Text("Caution");
     }
 }
