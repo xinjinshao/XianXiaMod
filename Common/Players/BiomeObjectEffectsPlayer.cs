@@ -38,7 +38,7 @@ public class BiomeObjectEffectsPlayer : ModPlayer
 
     public override void PostUpdateEquips()
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || !ServerBiomePlayer.TryScanCenter(Player, out Point center) || Player.dead)
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ServerBiomePlayer.TryScanCenter(Player, out Point center))
         {
             ResetScan();
             return;

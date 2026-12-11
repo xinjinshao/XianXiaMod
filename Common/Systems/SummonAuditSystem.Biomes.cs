@@ -234,7 +234,7 @@ public partial class SummonAuditSystem
             buffActor.buffImmune[buff] = false;
             for (int i = 0; i < 6; i++) { Tile tile = Main.tile[tx + i, ty]; tile.HasTile = false; }
             check(Main.player[0].GetModPlayer<ServerBiomePlayer>().Count(types[0]) == 2, "native tile counts retain the normal same-tick scan cache");
-            foreach (string reset in new[] { "load", "unload", "disconnect", "initialize", "enter", "death" }) {
+            foreach (string reset in new[] { "load", "unload", "disconnect", "initialize", "enter", "death", "ghost" }) {
                 Player actor = Main.player[0]; var effects = actor.GetModPlayer<BiomeObjectEffectsPlayer>(); var scan = actor.GetModPlayer<ServerBiomePlayer>();
                 // Prime with actual loaded tile storage, then remove without advancing the world clock.
                 for (int i = 0; i < 6; i++) { Tile tile = Main.tile[tx + i, ty]; tile.HasTile = true; }
@@ -247,6 +247,11 @@ public partial class SummonAuditSystem
                     case "disconnect": actor.active = false; caches.PostUpdatePlayers(); actor.active = true; break;
                     case "initialize": scan.Initialize(); effects.Initialize(); break;
                     case "enter": scan.OnEnterWorld(); effects.OnEnterWorld(); break;
+                    case "ghost":
+                        actor.ghost = true;
+                        caches.PostUpdatePlayers();
+                        actor.ghost = false;
+                        break;
                     case "death":
                         actor.dead = true;
                         scan.UpdateDead(); effects.UpdateDead();
@@ -264,7 +269,21 @@ public partial class SummonAuditSystem
             subject.GetModPlayer<BiomeObjectEffectsPlayer>().Initialize(); subject.GetModPlayer<ServerBiomePlayer>().Initialize();
             subject.dead = true; subject.GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
             check(subject.GetModPlayer<XianXiaPlayer>().spiritualEnergyRegenBonus == 0 && !subject.HasBuff(buff), "native dead player receives no nearby object effects");
-            subject.dead = false; Main.netMode = NetmodeID.MultiplayerClient;
+            subject.dead = false;
+            subject.ghost = true;
+            var exposure = subject.GetModPlayer<BiomeEffectsPlayer>();
+            exposure.starAbyssCorruption = 1799;
+            exposure.thunderCloudTimer = 419;
+            exposure.PostUpdate();
+            subject.GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
+            check(subject.GetModPlayer<ServerBiomePlayer>().Count(types[0]) == 0
+                && subject.GetModPlayer<XianXiaPlayer>().spiritualEnergyRegenBonus == 0 && !subject.HasBuff(buff)
+                && exposure.starAbyssCorruption == 0 && exposure.thunderCloudTimer == 0,
+                "native active ghost skips nearby effects and clears both exposure timers before a strike");
+            subject.ghost = false;
+            check(subject.GetModPlayer<ServerBiomePlayer>().Count(types[0]) == 2,
+                "native leaving ghost mode scans the current terrain immediately");
+            Main.netMode = NetmodeID.MultiplayerClient;
             subject.GetModPlayer<BiomeObjectEffectsPlayer>().PostUpdateEquips();
             check(subject.GetModPlayer<ServerBiomePlayer>().Count(types[0]) == 0 && subject.GetModPlayer<XianXiaPlayer>().spiritualEnergyRegenBonus == 0 && !subject.HasBuff(buff), "native client cannot apply server biome scans or object effects");
         } finally {

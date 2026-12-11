@@ -24,7 +24,7 @@ public class BiomeEffectsPlayer : ModPlayer
 
     public override void PostUpdate()
     {
-        if (Player == null || !Player.active || Player.dead) { ResetExposure(); return; }
+        if (!ServerBiomePlayer.CanReceiveBiomeEffects(Player)) { ResetExposure(); return; }
         bool authority = Main.netMode != NetmodeID.MultiplayerClient;
         bool visuals = !Main.dedServ && Main.myPlayer == Player.whoAmI;
 

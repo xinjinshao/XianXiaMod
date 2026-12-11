@@ -22,10 +22,13 @@ public class ServerBiomePlayer : ModPlayer
 
     // Validate in world space before Terraria converts coordinates to tile-sized integers.
     // Non-finite/huge inputs can otherwise wrap, overflow distance checks or scan unrelated tiles.
+    internal static bool CanReceiveBiomeEffects(Player player) =>
+        player is { active: true, dead: false, ghost: false };
+
     internal static bool TryScanCenter(Player player, out Point center)
     {
         center = default;
-        if (player == null || !player.active || Main.maxTilesX <= 0 || Main.maxTilesY <= 0) return false;
+        if (!CanReceiveBiomeEffects(player) || Main.maxTilesX <= 0 || Main.maxTilesY <= 0) return false;
         Vector2 position = player.Center;
         if (!float.IsFinite(position.X) || !float.IsFinite(position.Y)
             || position.X < 0 || position.Y < 0
@@ -36,7 +39,7 @@ public class ServerBiomePlayer : ModPlayer
 
     public int Count(int tileType)
     {
-        if (Main.netMode != NetmodeID.Server || !TryScanCenter(Player, out Point center) || Player.dead)
+        if (Main.netMode != NetmodeID.Server || !TryScanCenter(Player, out Point center))
         {
             ResetScan();
             return 0;

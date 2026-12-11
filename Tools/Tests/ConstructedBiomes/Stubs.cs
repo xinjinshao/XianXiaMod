@@ -13,7 +13,7 @@ namespace Terraria {
  public static class NPC { public static bool downedPlantBoss,downedGolemBoss,downedMoonlord; }
  public struct Tile { public bool HasTile; public ushort TileType; }
  public class Player {
-  public bool active=true, dead; public Microsoft.Xna.Framework.Vector2 Center=new(480,480);
+  public bool active=true, ghost, dead; public Microsoft.Xna.Framework.Vector2 Center=new(480,480);
   public XianXia.Common.Players.ServerBiomePlayer Biome;
   public T GetModPlayer<T>()=>(T)(object)Biome;
  }

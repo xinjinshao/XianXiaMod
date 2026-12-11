@@ -50,7 +50,7 @@ namespace Terraria
     }
     public class Player
     {
-        public bool active = true, dead, Rift, Thunder, Moonbone; public int AddedBuffs; public bool LastBuffQuiet; public int[] buffType=new int[3],buffTime=new int[3];
+        public bool active = true, ghost, dead, Rift, Thunder, Moonbone; public int AddedBuffs; public bool LastBuffQuiet; public int[] buffType=new int[3],buffTime=new int[3];
         public int FindBuffIndex(int type)
         {
             for (int i = 0; i < buffType.Length; i++)

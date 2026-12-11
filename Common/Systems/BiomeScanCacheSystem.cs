@@ -26,6 +26,6 @@ public class BiomeScanCacheSystem : ModSystem
     {
         if (Main.player == null) return;
         for (int i = 0; i < System.Math.Min(Main.maxPlayers, Main.player.Length); i++)
-            if (Main.player[i] != null && !Main.player[i].active) Reset(Main.player[i]);
+            if (Main.player[i] != null && (!Main.player[i].active || Main.player[i].ghost)) Reset(Main.player[i]);
     }
 }

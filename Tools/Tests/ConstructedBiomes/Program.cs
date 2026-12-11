@@ -124,6 +124,10 @@ foreach(var domain in domains){
   "Scan ignores an unregistered active type and an empty cell retaining the constructed type");
  Game.tile[10, 10] = new Tile { HasTile = true, TileType = (ushort)natural };
  Game.tile[lastX, lastY] = lastTile;
+ mixedPlayer.ghost = true;
+ Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Ghost cannot activate a constructed biome with a warm scan");
+ mixedPlayer.ghost = false;
+ Check(domain.Biome.IsBiomeActive(mixedPlayer), "Leaving ghost mode restores biome detection");
  mixedPlayer.dead = true;
  mixedPlayer.Biome.UpdateDead();
  Check(!domain.Biome.IsBiomeActive(mixedPlayer), "Dead server player cannot activate a constructed biome");
