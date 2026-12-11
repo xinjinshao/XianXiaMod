@@ -109,6 +109,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             unlocked = File.Exists(Path.Combine(root, "unlocked.enabled"));
             lastSummon = unlocked && File.Exists(Path.Combine(root, "last-summon.enabled"));
             prepared = false;
+            persistSummons = lastSummon && File.Exists(Path.Combine(root, "persist-summons.enabled"));
+            reloadSummons = persistSummons && File.Exists(Path.Combine(root, "reload-summons.enabled"));
             return;
         }
         if (File.Exists(Path.Combine(root, "ambient.enabled")))

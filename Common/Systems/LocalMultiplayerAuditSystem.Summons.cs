@@ -11,6 +11,41 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int summonStep;
+    private bool persistSummons, reloadSummons;
+
+    private bool ValidSummonSave(Player actor, int step)
+    {
+        if (actor == null || actor.name != role) return false;
+        Item slot = actor.inventory[0];
+        return role == "Reader" + step % 2
+            ? slot.IsAir && slot.type == 0 && slot.stack == 0 && slot.ModItem == null && !slot.favorited
+            : slot.ModItem?.Name == SummonItems[step] && slot.stack == 1 && slot.favorited;
+    }
+
+    private void CheckSummonReload()
+    {
+        if (Main.player.Take(2).Any(p => !p.active)) return;
+        if (++stable < 60) return;
+        if (Main.player[0].name != "Reader1" || Main.player[1].name != "Reader0"
+            || !ValidSummonSave(Main.LocalPlayer, SummonItems.Length - 1)
+            || !Main.player[0].inventory[0].IsAir || Main.player[1].inventory[0].ModItem?.Name != SummonItems[^1]
+            || Main.player[1].inventory[0].stack != 1)
+        {
+            FailWipe("rejoined summon inventory or slot mismatch");
+            return;
+        }
+        for (int step = 0; step < SummonItems.Length; step++)
+        {
+            string path = Path.Combine(Main.SavePath, "snapshots", step.ToString(), role + ".plr");
+            if (!ValidSummonSave(Player.LoadPlayer(path, false).Player, step))
+            {
+                FailWipe($"invalid summon save {step}");
+                return;
+            }
+        }
+        Report($"Loopback summon reload {role} slot={Main.myPlayer} snapshots={SummonItems.Length}");
+        role = null;
+    }
     private bool unlocked, prepared, lastSummon;
     private static readonly string[] SummonSites =
     {
@@ -62,6 +97,11 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckSummonItems(bool server)
     {
+        if (reloadSummons && !server)
+        {
+            CheckSummonReload();
+            return;
+        }
         if (Main.player.Take(2).Any(p => !p.active || p.dead ||
             server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
         if (!server)
@@ -144,6 +184,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         matching = valid ? matching + 1 : 0;
         if (matching == 60)
         {
+            if (persistSummons && !server)
+            {
+                var file = Main.ActivePlayerFileData;
+                string path = Path.Combine(Main.SavePath, "Players", role + ".plr");
+                if (file.IsCloudSave || file.Player != Main.LocalPlayer || Path.GetFullPath(file.Path) != Path.GetFullPath(path)
+                    || !ValidSummonSave(file.Player, summonStep))
+                {
+                    FailWipe("invalid summon save target");
+                    return;
+                }
+                Player.SavePlayer(file);
+                string folder = Path.Combine(Main.SavePath, "snapshots", summonStep.ToString());
+                Directory.CreateDirectory(folder);
+                foreach (string extension in new[] { ".plr", ".tplr" })
+                    File.Copy(Path.ChangeExtension(path, extension), Path.Combine(folder, role + extension));
+            }
             Report($"Loopback summons {role} step={summonStep} item={SummonItems[summonStep]} stacks={a.stack},{b.stack} bosses={bosses}");
             if (++summonStep == SummonItems.Length) role = null;
             matched = prepared = false;

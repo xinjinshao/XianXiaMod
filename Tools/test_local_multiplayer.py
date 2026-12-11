@@ -274,7 +274,8 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
-    last_summon = "--summons-last" in sys.argv
+    persist = "--summons-reload" in sys.argv
+    last_summon = persist or "--summons-last" in sys.argv
     unlocked = last_summon or "--summons-unlocked" in sys.argv
     summons = unlocked or "--summons" in sys.argv
     roof = "--ambient-roof" in sys.argv
@@ -302,6 +303,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "summons.enabled").touch()
             if unlocked:
                 (save / "unlocked.enabled").touch()
+            if persist:
+                (save / "persist-summons.enabled").touch()
             if last_summon:
                 (save / "last-summon.enabled").touch()
         elif ambient:
@@ -391,9 +394,11 @@ def run(engine, dotnet, package, readers, world):
         wait_for("server", "Server started")
         if bosses:
             wait_for("server", f"Loopback difficulty server master={master}")
+        clients = {}
         for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
+            clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons:
@@ -414,6 +419,22 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(name, f"Loopback summons {name} step={step} ")
             verify_summons({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                             for name in roles}, unlocked, last_summon)
+            if persist:
+                for name, client in clients.items():
+                    client.kill()
+                    client.wait(timeout=10)
+                    client.stdin.close()
+                    processes.remove(client)
+                for name in clients:
+                    wait_for("server", name + " has left")
+                for name in reversed(clients):
+                    (root / name / "reload-summons.enabled").touch()
+                    saved = root / name / "Players" / (name + ".plr")
+                    launch(name, ["-join", "127.0.0.1", "-player", saved], name + "-reload")
+                    wait_for(name + "-reload", "Entering world with player: " + name + ", IsCloud=False")
+                for slot, name in enumerate(reversed(clients)):
+                    wait_for(name + "-reload", f"Loopback summon reload {name} slot={slot} snapshots=12")
+                print("Verified 24 summon saves and reversed player slots", flush=True)
             print("Verified 12 final-item summons" if last_summon else "Verified 12 contested summons" if unlocked else "Verified 11 denied summons and one contested summon", flush=True)
             return
         if ambient:
@@ -634,4 +655,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload")))
