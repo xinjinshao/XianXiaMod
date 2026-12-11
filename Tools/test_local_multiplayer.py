@@ -243,6 +243,17 @@ def verify_paid_skills(logs):
                 raise RuntimeError(f"Unexpected skill payment on {role}: {paid}")
 
 
+def verify_moonbone_walk(logs):
+    routes = re.findall(r"Loopback moonbone route distance=(\d+)", logs["server"])
+    if len(routes) != 1 or not 100 <= int(routes[0]) <= 500:
+        raise RuntimeError(f"Invalid Moonbone route: {routes}")
+    distance = int(routes[0])
+    for name in ("Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback moonbone walk {name} distance=(\d+) ticks=(\d+)", logs[name])
+        if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 240:
+            raise RuntimeError(f"Incomplete Moonbone walk on {name}: {rows}")
+
+
 def verify_tide(logs, natural=False):
     natural_kills = re.findall(r"Loopback tide natural kill server count=(\d+)", logs["server"])
     if natural_kills != ([str(i) for i in range(1, 85)] if natural else []):
@@ -583,6 +594,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    moonbone_walk = "--moonbone-walk" in sys.argv
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
@@ -620,7 +632,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if tide:
+        if moonbone_walk:
+            (save / "moonbone-walk.enabled").touch()
+        elif tide:
             (save / "tide.enabled").touch()
             if tide_natural:
                 (save / "tide-natural.enabled").touch()
@@ -746,8 +760,15 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not moonbone_walk:
                 wait_for("server", "Loopback seeded " + name)
+        if moonbone_walk:
+            for name in ("Reader0", "Reader1"):
+                wait_for(name, f"Loopback moonbone walk {name} ")
+            verify_moonbone_walk({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                                  for name in ("server", "Reader0", "Reader1")})
+            print("Verified Moonbone cave to landing traversal on both clients", flush=True)
+            return
         if tide:
             roles = ("server", "Reader0", "Reader1")
             for step in range(10 if tide_natural else 9):
@@ -1174,4 +1195,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--moonbone-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

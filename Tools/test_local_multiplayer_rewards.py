@@ -1,6 +1,6 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
+from test_local_multiplayer import verify_moonbone_walk, verify_tide, verify_session_reload, verify_ammo, verify_paid_skills, verify_skill_denials, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
@@ -29,6 +29,15 @@ class RewardTests(unittest.TestCase):
         for role, log in logs.items():
             with self.assertRaises(RuntimeError):
                 verify_skill_denials({**logs, role: log + "\n" + log})
+
+    def test_moonbone_walk(self):
+        logs = {"server": "Loopback moonbone route distance=202",
+                "Reader0": "Loopback moonbone walk Reader0 distance=203 ticks=105",
+                "Reader1": "Loopback moonbone walk Reader1 distance=202 ticks=110"}
+        verify_moonbone_walk(logs)
+        for change in ("distance=201 ticks=110", "distance=255 ticks=110", "distance=202 ticks=1"):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_walk({**logs, "Reader1": "Loopback moonbone walk Reader1 " + change})
 
     def test_tide(self):
         logs = {}
