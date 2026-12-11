@@ -22,6 +22,29 @@ public partial class SummonAuditSystem
         check(NearbySupplyGuide.Find(new Point(x - NearbySupplyGuide.Radius, y)) == Text(kind, Text("Right", NearbySupplyGuide.Radius))
             && NearbySupplyGuide.Find(new Point(x - NearbySupplyGuide.Radius, y - 1)) == "",
             $"native {kind} chest guide uses a circular inclusive boundary");
+        int mode = Main.netMode;
+        var sections = Main.sectionManager;
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.sectionManager = new WorldSections(Main.maxSectionsX, Main.maxSectionsY);
+            check(NearbySupplyGuide.Find(new Point(x, y)) == "", $"native {kind} ignores stale tiles before section load");
+            if (kind == "Workshop")
+            {
+                // The chest and its floor straddle four sections.
+                int west = Netplay.GetSectionX(x), north = Netplay.GetSectionY(y);
+                Main.sectionManager.SetSectionLoaded(west, north);
+                Main.sectionManager.SetSectionLoaded(west + 1, north + 1);
+                check(NearbySupplyGuide.Find(new Point(x, y)) == "", "native workshop ignores diagonal-only sections");
+                Main.sectionManager.SetSectionLoaded(west + 1, north);
+                check(NearbySupplyGuide.Find(new Point(x, y)) == "", "native workshop waits for the entire chest floor");
+            }
+            for (int sx = Netplay.GetSectionX(x - 48); sx <= Netplay.GetSectionX(x + 48); sx++)
+            for (int sy = Netplay.GetSectionY(Math.Max(0, y - 48)); sy <= Netplay.GetSectionY(y + 48); sy++)
+                Main.sectionManager.SetSectionLoaded(sx, sy);
+            check(NearbySupplyGuide.Find(new Point(x, y)) == here, $"native {kind} returns after client section delivery");
+        }
+        finally { Main.sectionManager = sections; Main.netMode = mode; }
         Tile corner = Main.tile[x + 1, y + 1];
         short frame = corner.TileFrameX;
         try

@@ -11,7 +11,8 @@ using XianXia.Content.Tiles;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem {
     private static void AuditFurnaceWorkshops(Action<bool,string> check) {
-        var area = new Rectangle(Main.maxTilesX / 2,100,FurnaceWorkshopSystem.Width,FurnaceWorkshopSystem.Height);
+        var area = new Rectangle(Main.maxTilesX / 400 * 200 - FurnaceWorkshopSystem.SupplyChestOffset - 1,
+            148 + 6 - FurnaceWorkshopSystem.Height,FurnaceWorkshopSystem.Width,FurnaceWorkshopSystem.Height);
         var saved = new List<(int X, int Y, AuditTileSnapshot Tile)>();
         for (int x = area.Left - 3; x < area.Right + 3; x++) for (int y = area.Top - 3; y < area.Bottom + 3; y++) {
             saved.Add((x, y, AuditTileSnapshot.Capture(Main.tile[x, y])));
