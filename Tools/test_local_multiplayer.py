@@ -181,6 +181,21 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_ammo(logs):
+    baseline = None
+    for role in ("server", "Reader0", "Reader1"):
+        if role != "server":
+            inputs = re.findall(rf"Loopback input {role} step=(\d+) available=(True|False)", logs[role])
+            if inputs != [("0", "True"), ("1", "True"), ("2", "False")]:
+                raise RuntimeError(f"Unexpected ammo inputs on {role}: {inputs}")
+        rows = re.findall(rf"Loopback ammo result {role} step=(\d+) ids=(-?\d+),(-?\d+) wood=(\d+,\d+)", logs[role])
+        if (len(rows) != 3 or [r[0] for r in rows] != list("012") or
+                [r[3] for r in rows] != ["1,1", "0,0", "0,0"] or rows[2][1:3] != ("-1", "-1") or
+                any(int(n) < 0 for row in rows[:2] for n in row[1:3]) or baseline is not None and baseline != rows):
+            raise RuntimeError(f"Invalid arrow results on {role}: {rows}")
+        baseline = rows
+
+
 def verify_recovery(logs, reloaded, partial=False, drained=False):
     owner = "0" if reloaded and not drained else "1"
     amounts = "10,3" if reloaded else "4,0" if partial else "0,0"
@@ -461,6 +476,7 @@ def run(engine, dotnet, package, readers, world):
         port = str(sock.getsockname()[1])
     password = secrets.token_hex(12)
     processes = []
+    ammo = "--ammo" in sys.argv
     partial_recovery = "--commission-partial" in sys.argv
     recovery = partial_recovery or "--commission-recovery" in sys.argv
     commissions = recovery or "--commissions" in sys.argv
@@ -495,7 +511,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if commissions:
+        if ammo:
+            (save / "ammo.enabled").touch()
+        elif commissions:
             (save / "commissions.enabled").touch()
             if recovery:
                 (save / "recovery.enabled").touch()
@@ -615,8 +633,21 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo:
                 wait_for("server", "Loopback seeded " + name)
+        if ammo:
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(3):
+                for name in roles:
+                    wait_for(name, f"Loopback ammo ready {name} step={step} ok")
+                for name in roles:
+                    (root / name / f"arrow-{step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback ammo result {name} step={step} ")
+            verify_ammo({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                         for name in roles})
+            print("Verified native arrow priority, fallback and empty inventory", flush=True)
+            return
         if recovery:
             roles = ("server", "Reader0", "Reader1")
             phases = [("", 1), ("-reload", 0)]
@@ -990,4 +1021,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

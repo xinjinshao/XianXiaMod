@@ -1,12 +1,31 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_commissions, verify_recovery
+from test_local_multiplayer import verify_ammo, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_native_ammo(self):
+        logs = {}
+        for role in ("server", "Reader0", "Reader1"):
+            lines = []
+            for step, ids in enumerate(("0,1", "2,3", "-1,-1")):
+                if role != "server":
+                    lines.append(f"Loopback input {role} step={step} available={step < 2}")
+                wood = "1,1" if step == 0 else "0,0"
+                lines.append(f"Loopback ammo result {role} step={step} ids={ids} wood={wood}")
+            logs[role] = "\n".join(lines)
+        verify_ammo(logs)
+        first = logs["Reader1"].splitlines()[0]
+        for old, new in (("ids=0,1", "ids=-1,1"), ("ids=2,3", "ids=2,4"),
+                         ("ids=-1,-1", "ids=-1,0"), ("wood=1,1", "wood=1,0"),
+                         ("result Reader1 step=1", "missing"), ("available=False", "available=True"),
+                         (first, first + "\n" + first)):
+            with self.subTest(new=new), self.assertRaises(RuntimeError):
+                verify_ammo({**logs, "Reader1": logs["Reader1"].replace(old, new)})
+
     def test_commission_recovery(self):
         for loaded, partial, drained, owner, amounts in (
                 (False, False, False, 1, "0,0"), (True, False, False, 0, "10,3"),
