@@ -317,6 +317,30 @@ public class SectLedger : ModItem
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,
         player.inventory.Take(58).Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
 
+    private static string BottlePreparation(Player player, bool local)
+    {
+        if (CarriedCount(player, ItemID.Bottle, 1) > 0 || (local && HasLocalItemOnCursor(player, ItemID.Bottle))) return "";
+        Recipe Smelt(int output, int input) => Main.recipe.Take(Recipe.numRecipes).FirstOrDefault(r =>
+            !r.Disabled && r.createItem.type == output && r.requiredTile.Count == 1 && r.HasTile(TileID.Furnaces)
+            && r.requiredItem.Count == 1 && r.HasIngredient(input) && r.Conditions.Count == 0);
+        Recipe bottles = Smelt(ItemID.Bottle, ItemID.Glass);
+        if (bottles == null) return "";
+        string furnace = Lang.GetItemNameValue(ItemID.Furnace);
+        string Step(Recipe r, int batches) => "\n" + Guidance("SmeltForAlchemy").Format(furnace,
+            FormatIngredient(r, r.requiredItem[0], batches), r.createItem.Name, r.createItem.stack * batches);
+        int needed = bottles.requiredItem[0].stack;
+        int missing = needed - CarriedCount(player, ItemID.Glass, needed);
+        string steps = Step(bottles, 1);
+        if (missing > 0)
+        {
+            if (local && HasLocalItemOnCursor(player, ItemID.Glass) && Main.mouseItem.stack >= missing)
+                return "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, bottles.createItem.Name) + steps;
+            Recipe glass = Smelt(ItemID.Glass, ItemID.SandBlock);
+            if (glass != null) steps = Step(glass, (missing + glass.createItem.stack - 1) / glass.createItem.stack) + steps;
+        }
+        return steps;
+    }
+
     private static string AlchemyStationPreparation(Player player, Recipe recipe, bool local)
     {
         string station = recipe.createItem.Name;
@@ -335,6 +359,8 @@ public class SectLedger : ModItem
         }
 
         string progress = "\n" + Guidance("StationInventory").Format(station, string.Join(", ", materials));
+        if (!ready && recipe.HasIngredient(ItemID.Bottle))
+            progress += BottlePreparation(player, local);
         if (!ready)
             return withCursor ? progress + "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, station) : progress;
         if (recipe.requiredTile.Count != 1 || !recipe.HasTile(TileID.WorkBenches)) return progress;

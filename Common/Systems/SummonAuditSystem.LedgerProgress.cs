@@ -1604,6 +1604,50 @@ public partial class SummonAuditSystem
                     Item input = build.requiredItem[i];
                     actor.inventory[i] = input.type == ItemID.Wood ? new Item(ItemID.BorealWood, input.stack) : input.Clone();
                 }
+                if (build.HasIngredient(ItemID.Bottle))
+                {
+                    int bottleSlot = Array.FindIndex(actor.inventory, item => item.type == ItemID.Bottle);
+                    actor.inventory[bottleSlot].TurnToAir();
+                    Recipe Smelt(int output, int input) => Main.recipe.Take(Recipe.numRecipes).First(r =>
+                        !r.Disabled && r.createItem.type == output && r.HasTile(TileID.Furnaces)
+                        && r.requiredItem.Count == 1 && r.HasIngredient(input) && r.Conditions.Count == 0);
+                    Recipe glass = Smelt(ItemID.Glass, ItemID.SandBlock);
+                    Recipe bottles = Smelt(ItemID.Bottle, ItemID.Glass);
+                    string Step(Recipe r)
+                    {
+                        Item input = r.requiredItem.Single();
+                        string material = r.ProcessGroupsForText(input.type, out string group) ? group : input.Name;
+                        return ledger.GetLocalization("Guidance.SmeltForAlchemy").Format(Lang.GetItemNameValue(ItemID.Furnace),
+                            $"{material} ×{input.stack}", r.createItem.Name, r.createItem.stack);
+                    }
+                    string sandStep = Step(glass), bottleStep = Step(bottles);
+                    check(before.Contains(sandStep + "\n" + bottleStep) && !sandStep.Contains("Mods.XianXia."),
+                        "native cauldron guidance explains both furnace batches in order");
+                    WorldGen.PlaceObject(x, y, TileID.Furnaces);
+                    actor.AdjTiles();
+                    actor.inventory[bottleSlot] = glass.requiredItem.Single().Clone();
+                    foreach (Recipe batch in new[] { glass, bottles })
+                    {
+                        Recipe.FindRecipes();
+                        check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(batch.RecipeIndex),
+                            $"native furnace lists advised alchemy input {batch.createItem.type}");
+                        Main.CraftItem(batch);
+                        string result = SectLedger.GetPreparation(actor);
+                        check(Main.mouseItem.type == batch.createItem.type && Main.mouseItem.stack == batch.createItem.stack
+                            && !result.Contains(sandStep) && result.Contains(bottleStep) == (batch == glass),
+                            $"native smelting advances cursor guidance for {batch.createItem.type}");
+                        actor.inventory[bottleSlot] = Main.mouseItem;
+                        Main.mouseItem = new Item();
+                        string stored = SectLedger.GetPreparation(actor);
+                        check(!stored.Contains(sandStep) && stored.Contains(bottleStep) == (batch == glass),
+                            $"native stored furnace output skips completed step {batch.createItem.type}");
+                    }
+                    for (int dx = -2; dx <= 2; dx++)
+                        for (int dy = -1; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
+                    actor.AdjTiles();
+                    actor.inventory[8] = new Item(ItemID.Bottle, actor.inventory[bottleSlot].stack - 1);
+                    actor.inventory[bottleSlot].stack = 1;
+                }
                 string BenchHint(string key) => ledger.GetLocalization("Guidance." + key).Format(benchDisplay, build.createItem.Name);
                 check(SectLedger.GetPreparation(actor).Contains(BenchHint("TalismanNeedsWorkbench")),
                     "native funded alchemy station needs a workbench before placement");
@@ -1751,6 +1795,15 @@ public partial class SummonAuditSystem
                     for (int dy = 0; dy < height; dy++)
                         Main.tile[x + dx, y - dy].ClearEverything();
                 actor.AdjTiles();
+                if (build.HasIngredient(ItemID.Bottle))
+                {
+                    check(actor.inventory[8].type == ItemID.Bottle && actor.inventory[8].stack == 1
+                        && !SectLedger.GetPreparation(actor).Contains(ledger.GetLocalization("Guidance.SmeltForAlchemy")
+                            .Format(Lang.GetItemNameValue(ItemID.Furnace), $"{Lang.GetItemNameValue(ItemID.Glass)} ×1",
+                                Lang.GetItemNameValue(ItemID.Bottle), 2)),
+                        "native spare bottle skips smelting when the cauldron is removed");
+                    actor.inventory[8].TurnToAir();
+                }
                 check(!actor.adjTile[tileType] && SectLedger.GetPreparation(actor) == before,
                     "native removing the station restores crafting preparation after the engine scan");
                 actor.inventory[pillSlot] = craftedPill;

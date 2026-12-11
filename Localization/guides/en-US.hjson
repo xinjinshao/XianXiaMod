@@ -93,6 +93,7 @@ Mods: {
 					PillMaterials: "Materials in your inventory for one {0}: {1}."
 					PillAlternativeMaterials: "Spirit Core recipe materials in your inventory: {0}."
 					StationInventory: "Materials on hand for {0}: {1}."
+					SmeltForAlchemy: "At a {0}, use {1} to make {2} ×{3}."
 					PillWithStation: "One {0}, including roots and stones for the cauldron: {1}."
 					CorePillWithStation: "Spirit Core alternative, including roots and stones for the cauldron: {0}."
 					FoundationReadyWithCore: "The Spirit Core recipe is available and will consume the {0}."
