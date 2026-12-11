@@ -2693,18 +2693,37 @@ EpochPacket(256,107);EpochPacket(256,-108);EpochPacket(256,107);
 Game.player[0].ModPlayersReady=true;epochSystem.PostUpdatePlayers();
 Check(Game.player[0].State.TribulationSession==0 && TribulationEpochSystem.ClientLastSeen[0]==108,"Deferred retirement beats delayed activity");
 Game.player[0]=null;EpochPacket(256,109);
+sessions.ClearWorld();
+FullState(256,4,0,activeEpochState,21);
 byte activityKind=MessageID.PlayerActive;
 using(var activityReader=new BinaryReader(new MemoryStream(new byte[]{0,0}))) {
  var packetReader = activityReader;
- Check(!epochSystem.HijackGetData(ref activityKind,ref packetReader,Game.maxPlayers+1) && activityReader.BaseStream.Position==0,
+ Check(!sessions.HijackGetData(ref activityKind,ref packetReader,Game.maxPlayers+1) && activityReader.BaseStream.Position==0,
     "Deactivation preserves the vanilla packet even when the slot is absent");
 }
 Game.player[0]=new Terraria.Player {active=true,whoAmI=0};
-Game.player[0].State.ApplySnapshot(activeEpochState);epochSystem.PostUpdatePlayers();EpochPacket(256,109);
+sessions.PostUpdatePlayers();
+FullState(256,4,0,activeEpochState,21);
+Check(Game.player[0].State.spiritualEnergy==0 && CultivationNetworkingSystem.ClientSnapshots[0]==21,
+    "Vanilla deactivation discards a queued cultivation snapshot while retaining replay protection");
+FullState(256,4,0,activeEpochState,22);
+Check(Game.player[0].State.Snapshot==activeEpochState,"A fresh snapshot still reaches the reused slot");
+epochSystem.PostUpdatePlayers();EpochPacket(256,109);
 Check(Game.player[0].State.TribulationSession==0,"Deactivation cancels pending epoch and blocks its replay");
 Game.player[0].ModPlayersReady=false;EpochPacket(256,110);epochSystem.OnWorldUnload();
 Game.player[0].ModPlayersReady=true;epochSystem.PostUpdatePlayers();EpochPacket(256,1);
 Check(Game.player[0].State.TribulationSession==1,"World unload clears queued epoch and previous ordering");
+foreach(var (sender,slot,active) in new[]{(0,0,0),(256,1,0),(256,0,1)}) {
+ sessions.ClearWorld();
+ Game.player[0]=null;
+ FullState(256,4,0,initial,1);
+ using var input=new BinaryReader(new MemoryStream(new byte[]{(byte)slot,(byte)active}));
+ var dataReader=input;
+ sessions.HijackGetData(ref activityKind,ref dataReader,sender);
+ Game.player[0]=new Terraria.Player{active=true,whoAmI=0};
+ sessions.PostUpdatePlayers();
+ Check(Game.player[0].State.spiritualEnergy==40,"Foreign sender, unrelated slot and activation cannot discard pending data");
+}
 Game.netMode=NetmodeID.Server;
 Console.WriteLine($"Including trial metadata dispatch/replay: {assertions} assertions; runtime player transport mocked.");
 

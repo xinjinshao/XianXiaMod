@@ -148,6 +148,8 @@ public partial class SummonAuditSystem
                 NetMessage.SendData(MessageID.SyncProjectile, remoteClient: peer, number: nextShot.whoAmI);
             var expectedShots = new[] { (firstShot.identity, firstShot.owner, firstShot.type, Damaging: false),
                 (nextShot.identity, nextShot.owner, nextShot.type, Damaging: true) };
+            state.SyncPlayer(1, -1, false);
+            byte[] beforeDeactivate = outputs[1].Sent.Last();
             NetMessage.SendData(MessageID.PlayerActive, remoteClient: 1, number: 0, number2: 0);
             byte[] deactivate = outputs[1].Sent.Last(packet => packet[2] == MessageID.PlayerActive);
             NetMessage.SendData(MessageID.PlayerActive, remoteClient: 1, number: 0, number2: 1);
@@ -222,11 +224,23 @@ public partial class SummonAuditSystem
                     Array.Clear(TribulationEpochSystem.ClientLastSeen);
                     Decode(retry);
                     check(receiver.ModProjectile.CanDamage() == true, "native observer initially sees active trial before slot packet transition");
+                    var installed = Main.player[0];
+                    Main.player[0] = null;
+                    CultivationNetworkingSystem.ClientSnapshots[0] = 0;
+                    Decode(beforeDeactivate);
+                    Main.player[0] = installed;
                     check(Decode(deactivate) == MessageID.PlayerActive && !Main.player[0].active && slotReplica.TribulationSession == 0,
                         "native slot deactivation clears trial metadata immediately and vanilla still marks the slot inactive");
                     check(Decode(activate) == MessageID.PlayerActive && Main.player[0].active,
                         "native slot activation still reaches vanilla in the same update");
-                    Main.player[0].GetModPlayer<XianXiaPlayer>().ApplySnapshot(active);
+                    var replacement = Main.player[0].GetModPlayer<XianXiaPlayer>();
+                    var fresh = active with { Energy = 7 };
+                    replacement.ApplySnapshot(fresh);
+                    new CultivationNetworkingSystem().PostUpdatePlayers();
+                    Decode(beforeDeactivate);
+                    check(replacement.CaptureSnapshot() == fresh && CultivationNetworkingSystem.ClientSnapshots[0]
+                        == BitConverter.ToInt64(beforeDeactivate, beforeDeactivate.Length - sizeof(long)),
+                        "native vanilla disconnect drops pending cultivation state and rejects its replay on immediate slot reuse");
                     Decode(retry);
                     check(receiver.ModProjectile.CanDamage() == false, "native same-update slot reuse rejects the old trial before the next world tick");
                 }

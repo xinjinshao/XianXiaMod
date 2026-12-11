@@ -1,3 +1,4 @@
+using System.IO;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -39,6 +40,28 @@ public class CultivationNetworkingSystem : ModSystem
         target.NotifySnapshot(snapshot);
         target.ApplySnapshot(snapshot);
         return true;
+    }
+
+    public override bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber)
+    {
+        if (Main.netMode != NetmodeID.MultiplayerClient || playerNumber != Main.maxPlayers + 1
+            || messageType != MessageID.PlayerActive) return false;
+
+        Stream stream = reader.BaseStream;
+        long position = stream.Position;
+        if (stream.Length - position < 2) return false;
+        int slot = reader.ReadByte();
+        bool active = reader.ReadBoolean();
+        stream.Position = position;
+
+        if (!active && slot < ClientSnapshots.Length && slot != Main.myPlayer)
+        {
+            // Preserve the order watermark when vanilla reuses this slot before
+            // the server's empty snapshot arrives.
+            pending.Remove(slot);
+            TribulationEpochSystem.DeactivateReplica(slot);
+        }
+        return false;
     }
 
     public override void ClearWorld()

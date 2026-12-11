@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -39,28 +38,15 @@ public class TribulationEpochSystem : ModSystem
         pending[slot] = 0;
     }
 
-    public override bool HijackGetData(ref byte messageType, ref BinaryReader reader, int playerNumber)
+    internal static void DeactivateReplica(int slot)
     {
-        if (Main.netMode != NetmodeID.MultiplayerClient || playerNumber != Main.maxPlayers + 1
-            || messageType != MessageID.PlayerActive) return false;
-
-        Stream stream = reader.BaseStream;
-        long position = stream.Position;
-        if (stream.Length - position < 2) return false;
-        int slot = reader.ReadByte();
-        bool active = reader.ReadBoolean();
-        stream.Position = position;
-
-        if (!active && slot < pending.Length && slot != Main.myPlayer)
-        {
-            ClientLastSeen[slot] = Math.Max(ClientLastSeen[slot], Math.Abs(pending[slot]));
-            pending[slot] = 0;
-            if (Main.player != null && slot < Main.player.Length && Main.player[slot] is { active: true } actor
-                && actor.TryGetModPlayer<XianXiaPlayer>(out var state))
-                state.InvalidateTribulationEpochReplica();
-        }
-        return false;
+        ClientLastSeen[slot] = Math.Max(ClientLastSeen[slot], Math.Abs(pending[slot]));
+        pending[slot] = 0;
+        if (Main.player != null && slot < Main.player.Length && Main.player[slot] is { active: true } actor
+            && actor.TryGetModPlayer<XianXiaPlayer>(out var state))
+            state.InvalidateTribulationEpochReplica();
     }
+
     public override void PostUpdatePlayers()
     {
         if (Main.netMode == NetmodeID.SinglePlayer || Main.player == null) return;
