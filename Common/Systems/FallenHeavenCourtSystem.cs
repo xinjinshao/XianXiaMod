@@ -50,29 +50,45 @@ public class FallenHeavenCourtSystem : ModSystem
     internal void Generate(List<Rectangle> regions)
     {
         ClearWorld();
-        var refusals = new Dictionary<string,int>();
-        foreach (Rectangle source in regions) {
-            if (Courts.Count == 2) break;
-            Rectangle search = Rectangle.Intersect(new Rectangle(source.X - 80,source.Y - 40,source.Width + 160,source.Height + 80),
-                new Rectangle(12,(int)Main.rockLayer,Main.maxTilesX - 24,Main.maxTilesY - 200 - (int)Main.rockLayer));
-            bool built = false;
-            for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
-                for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
-                    var area = new Rectangle(x,y,Width,Height);
-                    if (TryBuild(area, GenVars.structures, out var connector, out string reason, preview: true))
-                    {
-                        if (connector.Width == 0)
-                            area = PreferConnectedSite(area, search, GenVars.structures);
-                        if (!TryBuild(area, GenVars.structures, out connector, out reason))
-                            continue;
-                        Courts.Add(area);
-                        if (connector.Width > 0)
-                            Connectors.Add(area, connector);
-                        TryPlaceSupplyChest(area);
-                        built = true;
-                    }
-                    else refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
+        var refusals = new Dictionary<string, int>();
+        var cavern = new Rectangle(12, (int)Main.rockLayer, Main.maxTilesX - 24,
+            Main.maxTilesY - 200 - (int)Main.rockLayer);
+
+        bool TryPlace(Rectangle search, Rectangle searched)
+        {
+            for (int y = search.Top; y <= search.Bottom - Height; y += 3)
+            for (int x = search.Left; x <= search.Right - Width; x += 3)
+            {
+                var area = new Rectangle(x, y, Width, Height);
+                if (searched.Contains(area)) continue;
+                if (!TryBuild(area, GenVars.structures, out var connector, out string reason, preview: true))
+                {
+                    refusals[reason] = refusals.GetValueOrDefault(reason) + 1;
+                    continue;
                 }
+                if (connector.Width == 0)
+                    area = PreferConnectedSite(area, search, GenVars.structures);
+                if (!TryBuild(area, GenVars.structures, out connector, out _))
+                    continue;
+                Courts.Add(area);
+                if (connector.Width > 0)
+                    Connectors.Add(area, connector);
+                TryPlaceSupplyChest(area);
+                return true;
+            }
+            return false;
+        }
+
+        foreach (Rectangle source in regions)
+        {
+            if (Courts.Count == 2) break;
+            Rectangle local = source;
+            local.Inflate(80, 40);
+            local = Rectangle.Intersect(local, cavern);
+            if (TryPlace(local, Rectangle.Empty)) continue;
+            Rectangle expanded = source;
+            expanded.Inflate(160, 100);
+            TryPlace(Rectangle.Intersect(expanded, cavern), local);
         }
         Mod.Logger.Info($"Fallen heaven courts: {Courts.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Heaven court rejected {refusal.Key}: {refusal.Value}");
@@ -87,6 +103,13 @@ public class FallenHeavenCourtSystem : ModSystem
             if (offsetX == 0 && offsetY == 0) continue;
             var candidate = new Rectangle(fallback.X + offsetX, fallback.Y + offsetY, Width, Height);
             if (search.Contains(candidate) && TryBuild(candidate, structures, out var path, out _, preview: true) && path.Width > 0)
+                return candidate;
+        }
+        for (int y = search.Top; y <= search.Bottom - Height; y += 6)
+        for (int x = search.Left; x <= search.Right - Width; x += 6)
+        {
+            var candidate = new Rectangle(x, y, Width, Height);
+            if (candidate != fallback && TryBuild(candidate, structures, out var path, out _, preview: true) && path.Width > 0)
                 return candidate;
         }
         return fallback;

@@ -69,6 +69,10 @@ public partial class SummonAuditSystem
             var search = new Rectangle(area.X, area.Y - 6, area.Width, area.Height + 6);
             check(FallenHeavenCourtSystem.PreferConnectedSite(fallback, search, new StructureMap()) == area && wired.HasTile,
                 "native heaven court prefers the connected candidate without carving during the search");
+            var distantFallback = new Rectangle(area.X, area.Y + 30, area.Width, area.Height);
+            var widerSearch = new Rectangle(area.X, area.Y, area.Width, area.Height + 30);
+            check(FallenHeavenCourtSystem.PreferConnectedSite(distantFallback, widerSearch, new StructureMap()) == area && wired.HasTile,
+                "native heaven court can find a connected candidate outside the nearby search window without carving");
             var map = new StructureMap();
             check(FallenHeavenCourtSystem.TryBuild(area, map, out var connector) && connector == expected
                 && !map.CanPlace(connector, 0)
