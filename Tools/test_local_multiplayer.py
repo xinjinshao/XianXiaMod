@@ -12,6 +12,21 @@ import tempfile
 import time
 
 
+def verify_rewards(log, role):
+    snapshots = []
+    for event in ("opened", "final inventory"):
+        prefix = re.escape(f"Loopback {event} {role} rewards=")
+        matches = re.findall(prefix + r"([0-9,]+)", log)
+        if len(matches) != 1:
+            raise RuntimeError(f"{role}: expected one {event} report")
+        snapshots.append(tuple(map(int, matches[0].split(","))))
+    if snapshots[0] != snapshots[1]:
+        raise RuntimeError(f"{role}: rewards changed after opening {snapshots}")
+    stones, gel, cores, scales, charms = snapshots[0]
+    if not (12 <= stones <= 18 and 20 <= gel <= 35 and cores == charms == 1 and 12 <= scales <= 18):
+        raise RuntimeError(f"{role}: unexpected rewards {snapshots[0]}")
+
+
 def run(engine, dotnet, package, readers, world):
     if world.name != "SummonProbe.wld":
         raise ValueError("Expected SummonProbe.wld fixture")
@@ -140,7 +155,15 @@ def run(engine, dotnet, package, readers, world):
             log = "return" if role == "Reader1" else role
             wait_for(log, f"Loopback revived {role}")
             wait_for(log, f"Loopback rematch complete {role} held={int(role != 'server')}")
-        print("Verified reconnect, wipe cleanup, respawn and one rematch bag per client", flush=True)
+        clients = (("Reader0", "Reader0"), ("Reader1", "return"))
+        for role, log in clients:
+            (root / role / "open.enabled").touch()
+            wait_for(log, f"Loopback opened {role} rewards=")
+        for role, log in clients:
+            (root / role / "finish.enabled").touch()
+            wait_for(log, f"Loopback final inventory {role} rewards=")
+            verify_rewards((root / (log + ".log")).read_text(encoding="utf8", errors="replace"), role)
+        print("Verified reconnect, wipe, respawn and individual rematch bag rewards", flush=True)
     finally:
         for marker in root.glob("*/*.enabled"):
             marker.unlink(missing_ok=True)

@@ -26,6 +26,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckWipe(bool server)
     {
+        if (wormTicks == 0 && !Main.player.Take(2).All(p => p.active && !p.dead && p.statLife > 0)) return;
         if (++wormTicks == 1 && server)
         {
             Player target = Main.player[1];
@@ -58,7 +59,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"Loopback wipe ready {role} children={slots}");
                 matched = true;
             }
-            else if (wormTicks > 300) FailWipe($"incomplete chains: {family.Length}");
+            else if (wormTicks > 300)
+            {
+                string heads = string.Join(",", family.Where(n => n.ModNPC is SpiritVeinWyrm or ThunderMarshJiao
+                    or ShatteredJadeWyrmMinion).Select(n => $"{n.ModNPC.Name}/{n.whoAmI}->{n.target}"));
+                FailWipe($"incomplete chains: {family.Length} heads={heads} children={CheckChildren(1, out _)}");
+            }
             return;
         }
         // The runner signals both clients only after all three processes see the encounter.
@@ -133,7 +139,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (stable == 30)
         {
             Report($"Loopback rematch complete {role} held={held}");
-            role = null;
+            if (server) role = null;
+            else BeginBags();
         }
         else if (wormTicks > 600)
             FailWipe($"rematch matched={matched} downed={downed} family={family.Length} held={held} drops={drops.Length}");

@@ -15,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags }
     private Phase phase;
     private int wormTicks, matching;
     private bool matched;
@@ -116,6 +116,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (role == null || Main.worldName != "SummonProbe" || Main.netMode == NetmodeID.SinglePlayer) return;
         bool server = Main.netMode == NetmodeID.Server;
         if (server ? role != "server" : Main.gameMenu || Main.LocalPlayer.name != role) return;
+        if (phase == Phase.Bags)
+        {
+            CheckBags();
+            return;
+        }
         if (phase == Phase.Rematch)
         {
             CheckRematch(server);
