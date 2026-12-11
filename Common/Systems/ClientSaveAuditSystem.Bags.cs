@@ -4,6 +4,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Items;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 
@@ -11,6 +12,64 @@ public sealed partial class ClientSaveAuditSystem
 {
     private int bagFrame;
     private int killFrame;
+    private int wormFrame;
+    private NPC wormHead;
+
+    private bool CheckWormDeaths(Player player)
+    {
+        // Let normal NPC updates construct and retire the entire chain. Keep
+        // these four drops separate from the subsequent direct-head cases.
+        int trial = wormFrame / 8, frame = wormFrame++ % 8;
+        string name = trial < 2 ? "SpiritVeinWyrm" : "ThunderMarshJiao";
+        int bodies = trial < 2 ? 7 : 13;
+        bool tailHit = trial % 2 == 1;
+        int head = Mod.Find<ModNPC>(name).Type;
+        int body = Mod.Find<ModNPC>(name + "Body").Type;
+        int tail = Mod.Find<ModNPC>(name + "Tail").Type;
+        int bag = Mod.Find<ModItem>(name + "Bag").Type;
+        string label = $"{name} tail={tailHit} frame={frame}";
+        if (frame == 0)
+        {
+            if (Main.npc.Any(n => n.active && (n.type == head || n.type == body || n.type == tail))
+                || Main.item.Any(item => item.active && item.type == bag) || player.HasItem(bag))
+                return BagFailure(label + " occupied fixture");
+            int slot = NPC.NewNPC(player.GetSource_Misc("ClientWormAudit"), (int)player.Center.X + 240,
+                (int)player.Center.Y, head, Target: player.whoAmI);
+            if (slot >= Main.maxNPCs) return BagFailure(label + " spawn");
+            wormHead = Main.npc[slot];
+            return false;
+        }
+        var segments = Main.npc.Where(n => n.active && (n.type == body || n.type == tail))
+            .OrderBy(n => n.ai[2]).ToArray();
+        if (frame <= 2)
+        {
+            if (!wormHead.active || segments.Length != bodies + 1 || segments[^1].type != tail
+                || segments.Take(bodies).Any(n => n.type != body)
+                || segments.Where((n, i) => n.ai[2] != i + 1 || !SegmentedWormAI.HasValidLinks(n, out NPC owner)
+                    || owner != wormHead).Any())
+                return BagFailure(label + $" chain size={segments.Length}");
+            NPC target = tailHit ? segments[^1] : segments[bodies / 2];
+            int life = wormHead.life;
+            player.ApplyDamageToNPC(target, frame == 1 ? 100 : life + 1000, 0f, 1, false, DamageClass.Generic);
+            if (frame == 1)
+            {
+                if (!wormHead.active || wormHead.life >= life || life - wormHead.life > 100)
+                    return BagFailure(label + $" shared damage={life - wormHead.life}");
+                return false;
+            }
+        }
+        if (wormHead.active || (frame > 2 && segments.Length != 0))
+            return BagFailure(label + $" remaining={segments.Length}");
+        var drops = Main.item.Where(item => item.active && item.type == bag).ToArray();
+        if (drops.Length != 1 || drops[0].stack != 1 || player.HasItem(bag))
+            return BagFailure(label + $" drops={drops.Length}");
+        if (frame != 7) return false;
+        drops[0].TurnToAir();
+        wormHead = null;
+        if (trial != 3) return false;
+        Mod.Logger.Info("XianXia worm body and tail kills passed four chains");
+        return true;
+    }
     private bool restoredWyrm;
 
     private bool CheckBossKills(Player player)

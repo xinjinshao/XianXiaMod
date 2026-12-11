@@ -54,7 +54,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
     {
         decorationDrops.Clear();
         savedInventory = null;
-        bagFrame = killFrame = 0;
+        bagFrame = killFrame = wormFrame = 0;
         restoredWyrm = false;
         petFrame = 0;
         jumpFrame = cloudStarts = 0;
@@ -340,11 +340,12 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
             }
             if (ticks <= 75) return;
             if (flightLimit == 0 && !CheckJump(player)) return;
-            if (killFrame == 0)
+            if (wormFrame == 0)
             {
                 if (petFrame == 0 && !CheckFlight(player)) return;
                 if (!CheckPets(player)) return;
             }
+            if (killFrame == 0 && !CheckWormDeaths(player)) return;
             if (bagFrame == 0 && !CheckBossKills(player)) return;
             if (!CheckBagRewards(player)) return;
         }

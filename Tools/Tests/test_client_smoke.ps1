@@ -38,7 +38,7 @@ function Start-Process {
             $enabled -ne '["BossChecklist","XianXia"]') {
             throw "Compatibility run must stage and enable both packages"
         }
-    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10 -or $fixture.Launches -in (12..43)) {
+    } elseif ($fixture.Launches -le 4 -or $fixture.Launches -in 9,10 -or $fixture.Launches -in (12..45)) {
         if ((Get-Content -Raw -LiteralPath $staged).Trim() -ne "fixture package" -or $enabled -ne '["XianXia"]') {
             throw "The requested package was not staged and enabled"
         }
@@ -71,7 +71,7 @@ function Start-Process {
         if ($fixture.Launches -eq 20) { $messages += "[Main Thread/ERROR] [tML]: fixture error" }
         if ($fixture.Launches -eq 21) { $messages[-1] = "Entering world with player: ReaderExtra, IsCloud=False, Width: 4200" }
     }
-    if ($fixture.Launches -in (22..43)) {
+    if ($fixture.Launches -in (22..45)) {
         $phase = if ($fixture.Launches % 2 -eq 0) { "write" } else { "read" }
         if ($ArgumentList[-1] -ne $phase -or $ArgumentList[-2] -ne "-xianxia-save-probe" -or
             !(Test-Path -LiteralPath (Join-Path $run "save-probe.enabled"))) { throw "Incorrect save probe launch" }
@@ -83,6 +83,7 @@ function Start-Process {
         } else {
             if ($run -ne $fixture.Run) { throw "Reload used a different directory" }
             $messages += "XianXia save probe restored 1,True"
+            if ($fixture.Launches -ne 45) { $messages += "XianXia worm body and tail kills passed four chains" }
             if ($fixture.Launches -ne 43) { $messages += "XianXia 12 expert boss kills and bag pickups passed" }
             if ($fixture.Launches -ne 41) { $messages += "XianXia 12 bag rewards passed full inventory and pickup" }
             if ($fixture.Launches -ne 39) { $messages += "XianXia decoration pickup passed full, single slot and all: 17" }
@@ -222,14 +223,15 @@ try {
         @{ Launch = 37; Proof = "decorations" },
         @{ Launch = 39; Proof = "pickup" },
         @{ Launch = 41; Proof = "bags" },
-        @{ Launch = 43; Proof = "kills" }
+        @{ Launch = 43; Proof = "kills" },
+        @{ Launch = 45; Proof = "worm deaths" }
     )) {
         $missingEvidence = $false
         try { & $tool @options @entry -SaveRoundTrip | Out-Null }
         catch { $missingEvidence = $_.Exception.Message -like "Client load did not complete within *" }
         if (!$missingEvidence -or $fixture.Launches -ne $case.Launch) { throw "Missing $($case.Proof) proof accepted" }
     }
-    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 32) { throw "Runs shared a save directory" }
+    if ((Get-ChildItem -LiteralPath $root -Directory -Filter "client-*").Count -ne 33) { throw "Runs shared a save directory" }
     if ((Get-Content -LiteralPath $engineLog) -ne "unrelated log") { throw "Unrelated log was modified" }
     Write-Output "Client smoke isolation, errors, baseline and complete/incomplete Boss Checklist registration verified."
 } finally {

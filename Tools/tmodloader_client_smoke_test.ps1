@@ -162,7 +162,8 @@ try {
                         $log.Contains("XianXia decorations restored and recovered once: ") -and
                         $log.Contains("XianXia decoration pickup passed full, single slot and all: ") -and
                         $log.Contains("XianXia 12 bag rewards passed full inventory and pickup") -and
-                        $log.Contains("XianXia 12 expert boss kills and bag pickups passed")
+                        $log.Contains("XianXia 12 expert boss kills and bag pickups passed") -and
+                        $log.Contains("XianXia worm body and tail kills passed four chains")
                 }
             }
         }
