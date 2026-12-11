@@ -617,6 +617,29 @@ Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 Main.player[0].dead = false;
 Main.player[0].Center = new(100, 0);
+var pausedHawk = new ThunderPatternHawk();
+pausedHawk.SetDefaults();
+var tideHawk = pausedHawk.NPC.GetGlobalNPC<SpiritTideEnemies>();
+for (int tick = 0; tick < 139; tick++) pausedHawk.PostAI();
+tideHawk.CanAttack = false;
+pausedHawk.NPC.netUpdate = false;
+pausedHawk.PostAI();
+using (var cancel = new MemoryStream())
+{
+    pausedHawk.SendExtraAI(new BinaryWriter(cancel));
+    Check(cancel.ToArray().SequenceEqual(new byte[] { 0, 0 }) && pausedHawk.NPC.netUpdate,
+        "Tide pause cancels locked warning and sends an idle flight snapshot.");
+}
+tideHawk.CanAttack = true;
+for (int tick = 0; tick < 139; tick++) pausedHawk.PostAI();
+Check(pausedHawk.NPC.localAI[1] == 0, "Resumed hawk waits through the new warning.");
+pausedHawk.PostAI();
+Check(pausedHawk.NPC.localAI[1] == 1, "Resumed hawk dives after 140 ticks.");
+tideHawk.CanAttack = false;
+pausedHawk.NPC.netUpdate = false;
+pausedHawk.PostAI();
+Check(pausedHawk.NPC.localAI[1] == 0 && pausedHawk.NPC.netUpdate && pausedHawk.NPC.velocity.LengthSquared() < 21,
+    "A pause brakes an active dive and synchronizes the cancellation.");
 var worm = new ShatteredJadeWorm();
 worm.SetDefaults();
 dust = Dust.Calls;

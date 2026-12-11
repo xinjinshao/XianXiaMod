@@ -244,26 +244,35 @@ public partial class SummonAuditSystem
                 int wave=SpiritTideSystem.Wave, before=SpiritTideSystem.Kills, target=SpiritTideSystem.RequiredKills;
                 if (wave == 3 && before == 0)
                 {
-                    foreach (int attackerType in new[] { types[2], ModContent.NPCType<MiasmaFlowerMoth>() })
+                    foreach (var (attackerType, windup) in new[] {
+                        (types[1], 120), (types[2], 120), (ModContent.NPCType<MiasmaFlowerMoth>(), 45),
+                        (ModContent.NPCType<IronShardSpirit>(), 75), (ModContent.NPCType<ThunderPatternHawk>(), 140) })
                     {
                         NPC attacker = Spawn(attackerType, new EntitySource_SpawnNPC());
                         var savedPosition = Main.player[0].position;
+                        bool worm = attacker.ModNPC is ShatteredJadeWorm;
+                        float[] timer = worm ? attacker.ai : attacker.localAI;
+                        void TickAttack()
+                        {
+                            if (worm) attacker.ModNPC.AI();
+                            else attacker.ModNPC.PostAI();
+                        }
                         attacker.target = 0;
                         Main.player[0].Center = attacker.Center;
-                        attacker.ModNPC.PostAI();
-                        check(attacker.localAI[0] == 1f, $"native tide {attacker.ModNPC.Name} starts charging");
+                        TickAttack();
+                        check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} starts charging");
                         Main.bloodMoon = true;
                         try
                         {
-                            attacker.localAI[0] = attackerType == types[2] ? 119f : 44f;
-                            attacker.ModNPC.PostAI();
-                            attacker.ModNPC.PostAI();
-                            check(attacker.localAI[0] == 0f && attacker.active,
+                            timer[0] = windup - 1;
+                            TickAttack();
+                            TickAttack();
+                            check(timer[0] == 0f && attacker.active,
                                 $"native tide {attacker.ModNPC.Name} cancels charge throughout pause");
                         }
                         finally { Main.bloodMoon = false; }
-                        attacker.ModNPC.PostAI();
-                        check(attacker.localAI[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
+                        TickAttack();
+                        check(timer[0] == 1f, $"native tide {attacker.ModNPC.Name} restarts charge after pause");
                         Main.player[0].position = savedPosition;
                         attacker.active = false;
                     }

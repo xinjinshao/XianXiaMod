@@ -111,7 +111,8 @@ public class ThunderPatternHawk : ModNPC
             return;
         }
         bool diving = NPC.localAI[1] > 0f;
-        if ((diving && (NPC.collideX || NPC.collideY))
+        if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
+            || (diving && (NPC.collideX || NPC.collideY))
             || !global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height)
             || (diveTarget != null && !ReferenceEquals(diveTarget, target)))

@@ -57,7 +57,8 @@ public class ShatteredJadeWorm : ModNPC
             NPC.rotation = NPC.velocity.LengthSquared() > 16f ? NPC.velocity.ToRotation() : NPC.velocity.X * 0.05f;
             return;
         }
-        if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
+        if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
+            || !global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target))
         {
             if (NPC.ai[0] != 0f || NPC.velocity.X != 0f) NPC.netUpdate = true;
             NPC.ai[0] = 0f;
