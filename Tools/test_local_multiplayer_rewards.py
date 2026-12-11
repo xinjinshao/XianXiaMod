@@ -1,10 +1,26 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
+from test_local_multiplayer import verify_cast_trace
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_cast_trace(self):
+        logs = {role: "\n".join(
+            f"Loopback observed {role} Test owner={i} pos={{X:1 Y:2}} step=0 id={i} type=7 tick={tick}"
+            for i in range(2)) for role, tick in (("server", 20), ("Reader0", 4), ("Reader1", 6))}
+        spawn = "Loopback trace server step=0 event=spawn owner=0 id=0 type=7 tick=20"
+        logs["server"] += "\n" + spawn + "\n" + spawn.replace("owner=0 id=0", "owner=1 id=1")
+        logs["server"] += "\nLoopback cast server step=0 item=Test ids=0,1 cost=0 array=False"
+        verify_cast_trace(logs)
+        for role, old, new in (("server", spawn, ""), ("server", spawn, spawn + "\n" + spawn),
+                               ("server", spawn, spawn.replace("tick=20", "tick=21")),
+                               ("server", "ids=0,1", "ids=1,0"), ("Reader0", "type=7", "type=8"),
+                               ("Reader1", "owner=1", "owner=0"), ("Reader1", "id=0", "id=1")):
+            with self.subTest(role=role, new=new), self.assertRaises(RuntimeError):
+                verify_cast_trace({**logs, role: logs[role].replace(old, new, 1)})
+
     def test_array_cycles(self):
         items = ["GreenwoodArrayPlate", "GreenwoodMedicineCauldron", "ThunderTalismanArrayPlate"] * 2
         logs = {}

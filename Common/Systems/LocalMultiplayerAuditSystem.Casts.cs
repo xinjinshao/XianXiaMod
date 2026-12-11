@@ -3,15 +3,45 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.ModLoader;
+using Terraria.DataStructures;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
 
 namespace XianXia.Common.Systems;
 
+public sealed class LoopbackCastTrace : GlobalProjectile
+{
+    public override bool IsLoadingEnabled(Mod mod) =>
+        System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0
+        && File.Exists(Path.Combine(Main.SavePath, "casts.enabled"));
+
+    public override bool InstancePerEntity => true;
+    private bool seen;
+    private static void Trace(Projectile shot, string action) =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().TraceCast(shot, action);
+
+    public override void OnSpawn(Projectile shot, IEntitySource source) => Trace(shot, "spawn");
+    public override void PostAI(Projectile shot)
+    {
+        if (seen) return;
+        seen = true;
+        Trace(shot, "ai");
+    }
+    public override void OnKill(Projectile shot, int timeLeft) => Trace(shot, "kill");
+}
+
 public sealed partial class LocalMultiplayerAuditSystem
 {
+    internal void TraceCast(Projectile shot, string action)
+    {
+        if (role == null || phase != Phase.Casts || shot.owner is not (0 or 1) ||
+            shot.ModProjectile?.Mod != Mod) return;
+        Report($"Loopback trace {role} step={castStep} event={action} owner={shot.owner} id={shot.identity} type={shot.type} tick={Main.GameUpdateCount} slot={shot.whoAmI} left={shot.timeLeft} pos={shot.Center}");
+    }
+
     private CultivationWeaponItem[] castItems;
-    private int castStep, castCost;
+    private int castStep, castCost, castWarmup;
     private readonly int[] castIds = new int[2];
     private bool castPaid, arrayCycles;
     private readonly int[] fieldStart = new int[2], fieldEnd = new int[2];
@@ -79,6 +109,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = 2;
+        }
+        // Wait for all three game loops to advance after the second player joins.
+        if (castWarmup < 180)
+        {
+            if (++castWarmup == 180) Report($"Loopback cast ready {role}");
+            return;
         }
         // Capture unexpected payments before the next setup overwrites energy and cooldown.
         int ceiling = castStep + (matched ? 1 : 0);
@@ -169,7 +205,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (castIds[shot.owner] < 0)
-                Report($"Loopback observed {role} {sample.Name} owner={shot.owner} pos={shot.Center}");
+                Report($"Loopback observed {role} {sample.Name} owner={shot.owner} pos={shot.Center} step={castStep} id={shot.identity} type={shot.type} tick={Main.GameUpdateCount}");
             castIds[shot.owner] = shot.identity;
         }
         if (!server)

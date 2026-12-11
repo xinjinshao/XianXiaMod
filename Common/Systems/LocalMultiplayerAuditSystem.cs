@@ -105,7 +105,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "casts.enabled")))
         {
             phase = Phase.Casts;
-            castStep = 0;
+            castStep = castWarmup = 0;
             arrayCycles = File.Exists(Path.Combine(root, "arrays.enabled"));
             castItems = Mod.GetContent<ModItem>().OfType<global::XianXia.Common.Items.CultivationWeaponItem>()
                 .Where(item => !arrayCycles || item.DeploysArray)

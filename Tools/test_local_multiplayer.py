@@ -150,6 +150,37 @@ def verify_warning_frame(root, name):
         print(f"{name}: verified bottom {32 * zoom}px of warning", flush=True)
 
 
+def verify_cast_trace(logs):
+    spawns = {}
+    for step, owner, identity, kind, tick in re.findall(
+            r"Loopback trace server step=(\d+) event=spawn owner=(\d+) id=(\d+) type=(\d+) tick=(\d+)", logs["server"]):
+        spawns.setdefault((step, owner, kind), []).append((identity, int(tick)))
+    expected = {}
+    for role in ("server", "Reader0", "Reader1"):
+        observations = re.findall(
+            rf"Loopback observed {role} (\w+) owner=(\d+) pos=.*? step=(\d+) id=(\d+) type=(\d+) tick=(\d+)", logs[role])
+        seen = {}
+        for item, owner, step, identity, kind, tick in observations:
+            key = (step, owner)
+            if key in seen:
+                raise RuntimeError(f"Repeated observation on {role}: {key}")
+            seen[key] = (item, identity, kind)
+            if role == "server":
+                events = spawns.get((step, owner, kind), [])
+                if len(events) != 1 or events[0][0] != identity or events[0][1] > int(tick):
+                    raise RuntimeError(f"Invalid spawn history at {key}: {events}")
+        if role == "server":
+            for step, item, left, right in re.findall(
+                    r"Loopback cast server step=(\d+) item=(\w+) ids=(\d+),(\d+)", logs[role]):
+                for owner, identity in enumerate((left, right)):
+                    key = (step, str(owner))
+                    if seen.get(key, ())[:2] != (item, identity):
+                        raise RuntimeError(f"Missing matching observation at {key}")
+                    expected[key] = seen[key]
+        if not expected or seen != expected:
+            raise RuntimeError(f"Inconsistent projectile observations on {role}")
+
+
 def verify_casts(logs, arrays=False, stress=False):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
@@ -443,6 +474,8 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", "Loopback seeded " + name)
         if casts:
             roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback cast ready {name}")
             for step in range(6 if arrays else 54 if stress else 18):
                 for name in roles:
                     (root / name / f"equip-{step}.enabled").touch()
@@ -452,8 +485,11 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"fire-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback cast {name} step={step} ")
-            verify_casts({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                          for name in roles}, arrays, stress)
+            logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                    for name in roles}
+            verify_casts(logs, arrays, stress)
+            if stress and not arrays:
+                verify_cast_trace(logs)
             print("Verified six array cycles" if arrays else
                   f"Verified {54 if stress else 18} concurrent spirit casts", flush=True)
             return
