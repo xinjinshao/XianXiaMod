@@ -271,13 +271,13 @@ def verify_moonbone_chest(logs, walk=False):
         evidence[name] = [f"{name} ready", f"{name} requested", f"{name} {outcome}"]
     if walk:
         distances = re.findall(r"Loopback Moonbone chest server approach distance=(\d+)", logs["server"])
-        if len(distances) != 1 or not 100 <= int(distances[0]) <= 500:
+        if len(distances) != 1 or not 100 <= int(distances[0]) <= 1024:
             raise RuntimeError(f"Invalid Moonbone chest route: {distances}")
         distance = int(distances[0])
         evidence["server"].insert(0, f"server approach distance={distance}")
         for name in ("Reader0", "Reader1"):
             rows = re.findall(rf"Loopback Moonbone chest {name} walked distance=(\d+) ticks=(\d+)", logs[name])
-            if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 240:
+            if len(rows) != 1 or not distance <= int(rows[0][0]) <= distance + 4 or not 20 <= int(rows[0][1]) <= 600:
                 raise RuntimeError(f"Invalid Moonbone chest walk on {name}: {rows}")
             evidence[name].insert(0, f"{name} walked distance={rows[0][0]} ticks={rows[0][1]}")
     for name, expected in evidence.items():

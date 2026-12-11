@@ -107,7 +107,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "moonbone-walk.enabled")))
         {
             phase = Phase.MoonboneWalk;
-            moonboneChestWalking = moonboneChestReached = false;
+            moonboneChestWalking = moonboneChestReached = moonboneChestClimbed = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "tide.enabled")))

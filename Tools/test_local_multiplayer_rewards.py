@@ -69,6 +69,9 @@ class RewardTests(unittest.TestCase):
         for role in ("Reader0", "Reader1"):
             walked[role] = f"Loopback Moonbone chest {role} walked distance=219 ticks=96\n" + logs[role]
         verify_moonbone_chest(walked, walk=True)
+        verify_moonbone_chest({role: log.replace("distance=218", "distance=682")
+                               .replace("distance=219 ticks=96", "distance=683 ticks=330")
+                               for role, log in walked.items()}, walk=True)
         for invalid in (logs["Reader1"], walked["Reader1"].replace("distance=219", "distance=217"),
                         walked["Reader1"].replace("ticks=96", "ticks=1")):
             with self.assertRaises(RuntimeError):
