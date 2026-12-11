@@ -14,6 +14,7 @@ public class FallenHeavenCourtSystem : ModSystem
 {
     internal const int Width = 49, Height = 23, FloorDepth = 3, TabletOffset = 10, PillarOffset = 35, SupplyChestOffset = 21;
     private const int ConnectorLimit = 24;
+    private const int SiteSearchStep = 3;
     internal readonly List<Rectangle> Courts = new();
     internal readonly Dictionary<Rectangle, Rectangle> Connectors = new();
     public override void ClearWorld()
@@ -56,8 +57,8 @@ public class FallenHeavenCourtSystem : ModSystem
 
         bool TryPlace(Rectangle search, Rectangle searched)
         {
-            for (int y = search.Top; y <= search.Bottom - Height; y += 3)
-            for (int x = search.Left; x <= search.Right - Width; x += 3)
+            for (int y = search.Top; y <= search.Bottom - Height; y += SiteSearchStep)
+            for (int x = search.Left; x <= search.Right - Width; x += SiteSearchStep)
             {
                 var area = new Rectangle(x, y, Width, Height);
                 if (searched.Contains(area)) continue;
@@ -105,8 +106,8 @@ public class FallenHeavenCourtSystem : ModSystem
             if (search.Contains(candidate) && TryBuild(candidate, structures, out var path, out _, preview: true) && path.Width > 0)
                 return candidate;
         }
-        for (int y = search.Top; y <= search.Bottom - Height; y += 6)
-        for (int x = search.Left; x <= search.Right - Width; x += 6)
+        for (int y = search.Top; y <= search.Bottom - Height; y += SiteSearchStep)
+        for (int x = search.Left; x <= search.Right - Width; x += SiteSearchStep)
         {
             var candidate = new Rectangle(x, y, Width, Height);
             if (candidate != fallback && TryBuild(candidate, structures, out var path, out _, preview: true) && path.Width > 0)
