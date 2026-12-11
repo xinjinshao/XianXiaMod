@@ -24,6 +24,12 @@ public partial class SummonAuditSystem
         int mode = Main.netMode; var config = ModContent.GetInstance<XianXiaConfig>(); bool enabled = config.EnableWorldGeneration;
         try {
             Main.netMode = NetmodeID.Server; config.EnableWorldGeneration = true; system.ClearWorld();
+            var edgeSource = new Rectangle(120, (int)Main.rockLayer + 55, 70, 40);
+            Rectangle ordinarySearch = StarAbyssBridgeSystem.BridgeSearchBounds(edgeSource, fallback: false);
+            Rectangle fallbackSearch = StarAbyssBridgeSystem.BridgeSearchBounds(edgeSource, fallback: true);
+            check(fallbackSearch.Contains(ordinarySearch) && fallbackSearch.Right > ordinarySearch.Right
+                && fallbackSearch.Left == 12 && fallbackSearch.Top == (int)Main.rockLayer,
+                "native fallback bridge search widens without passing above the cavern bounds or outside world margins");
             foreach (var cell in saved)
             {
                 Tile tile = Main.tile[cell.X, cell.Y];

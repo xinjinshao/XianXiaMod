@@ -54,10 +54,12 @@ public class StarAbyssBridgeSystem : ModSystem
     {
         ClearWorld();
         var refusals = new Dictionary<string,int>();
+        // Only widen the search when the ordinary pass failed in every source region.
+        for (int pass = 0; pass < 2 && Bridges.Count == 0; pass++)
         foreach (Rectangle source in regions) {
-            if (Bridges.Count == 3) break;
-            Rectangle search = Rectangle.Intersect(new Rectangle(source.X - 80,source.Y - 40,source.Width + 160,source.Height + 80),
-                new Rectangle(12,(int)Main.rockLayer,Main.maxTilesX - 24,Main.maxTilesY - 180 - (int)Main.rockLayer));
+            bool fallback = pass == 1;
+            if (Bridges.Count >= (fallback ? 1 : 3)) break;
+            Rectangle search = BridgeSearchBounds(source, fallback);
             bool built = false;
             for (int y = search.Top; y <= search.Bottom - Height && !built; y += 3)
                 for (int x = search.Left; x <= search.Right - Width && !built; x += 3) {
@@ -79,6 +81,14 @@ public class StarAbyssBridgeSystem : ModSystem
         }
         Mod.Logger.Info($"Star abyss bridges: {Bridges.Count}/{regions.Count} safely placed.");
         foreach (var refusal in refusals) Mod.Logger.Debug($"Star bridge rejected {refusal.Key}: {refusal.Value}");
+    }
+
+    internal static Rectangle BridgeSearchBounds(Rectangle source, bool fallback)
+    {
+        int horizontal = fallback ? 176 : 80, vertical = fallback ? 88 : 40;
+        source.Inflate(horizontal, vertical);
+        int rock = (int)Main.rockLayer;
+        return Rectangle.Intersect(source, new Rectangle(12, rock, Main.maxTilesX - 24, Main.maxTilesY - 180 - rock));
     }
 
     internal static Rectangle PreferConnectedSite(Rectangle fallback, Rectangle search, StructureMap structures)
