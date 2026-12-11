@@ -52,6 +52,8 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
 
     public override void OnWorldLoad()
     {
+        decorationDrops.Clear();
+        savedInventory = null;
         petFrame = 0;
         jumpFrame = cloudStarts = 0;
         stacked = false;
@@ -317,6 +319,11 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
         Player player = Main.LocalPlayer;
         if (!write)
         {
+            if (ticks <= 75 && !CheckDecorationPickup(player))
+            {
+                phase = null;
+                return;
+            }
             if (ticks <= 63)
             {
                 if (CheckCloudBottles(player))
@@ -328,6 +335,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
                 CheckVanity(player);
                 return;
             }
+            if (ticks <= 75) return;
             if (flightLimit == 0 && !CheckJump(player)) return;
             if (petFrame == 0 && !CheckFlight(player)) return;
             if (!CheckPets(player)) return;

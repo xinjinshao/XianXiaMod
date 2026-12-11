@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -9,10 +10,14 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class ClientSaveAuditSystem
 {
+    private readonly Dictionary<int, Item> decorationDrops = new();
+    private Item[] savedInventory;
+
     // Use a clear sky row on the disposable world copy. The same coordinates
     // must survive an independent process, including the lamp's off frames.
     private bool CheckDecorations(bool write)
     {
+        decorationDrops.Clear();
         var rewards = Mod.GetContent<MasterBossMonument>().Select(item => item.Name)
             .Concat(new[] { "SpiritVeinWyrmTrophy", "AbyssalStarWombLamp",
                 "MedicineKingCauldronDecoration", "SilentTabletDecoration", "EndgameRouteFrame" })
@@ -58,8 +63,54 @@ public sealed partial class ClientSaveAuditSystem
             var drops = Main.item.Where(drop => drop.active && !existing.Contains(drop)).ToArray();
             if (drops.Length != 1 || drops[0].type != item || drops[0].stack != 1)
                 return DecorationFailure($"{name} drops={drops.Length}");
+            decorationDrops.Add(item, drops[0]);
         }
         if (!write) Mod.Logger.Info($"XianXia decorations restored and recovered once: {rewards.Length}");
+        return true;
+    }
+
+    // Move the actual drops into reach. Only normal player updates can collect them.
+    private bool CheckDecorationPickup(Player player)
+    {
+        if (ticks == 60)
+        {
+            savedInventory = player.inventory.Take(50).ToArray();
+            for (int i = 0; i < 50; i++)
+                player.inventory[i] = new Item(ItemID.DirtBlock, 9999);
+            foreach (Item drop in decorationDrops.Values)
+            {
+                drop.Center = player.Center;
+                drop.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+                drop.noGrabDelay = 0;
+            }
+            return true;
+        }
+
+        int collected = 0;
+        foreach (var (type, drop) in decorationDrops)
+        {
+            int held = player.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            int remaining = 0;
+            foreach (Item item in Main.ActiveItems)
+                if (item.type == type) remaining += item.stack;
+            if (held + remaining != 1 || (remaining == 1 && (!drop.active || drop.type != type)))
+                return DecorationFailure($"pickup type={type}, held={held}, remaining={remaining}, tick={ticks}");
+            collected += held;
+        }
+
+        int capacity = ticks <= 63 ? 0 : ticks <= 66 ? 1 : decorationDrops.Count;
+        if (collected > capacity || ((ticks is 63 or 66 or 72 or 75) && collected != capacity))
+            return DecorationFailure($"pickup tick={ticks}, collected={collected}, capacity={capacity}");
+        if (ticks == 63) player.inventory[10] = new Item();
+        if (ticks == 66)
+            for (int i = 11; i < 10 + decorationDrops.Count; i++) player.inventory[i] = new Item();
+        if (ticks == 75)
+        {
+            savedInventory.CopyTo(player.inventory, 0);
+            savedInventory = null;
+            decorationDrops.Clear();
+            Mod.Logger.Info($"XianXia decoration pickup passed full, single slot and all: {collected}");
+        }
         return true;
     }
 
