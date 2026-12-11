@@ -620,7 +620,38 @@ Main.player[0].Center = new(100, 0);
 var pausedHawk = new ThunderPatternHawk();
 pausedHawk.SetDefaults();
 var tideHawk = pausedHawk.NPC.GetGlobalNPC<SpiritTideEnemies>();
-for (int tick = 0; tick < 139; tick++) pausedHawk.PostAI();
+void CheckInterruptedReplica(bool diving)
+{
+    using var snapshot = new MemoryStream();
+    pausedHawk.SendExtraAI(new BinaryWriter(snapshot));
+    snapshot.Position = 0;
+    var replica = new ThunderPatternHawk();
+    replica.SetDefaults();
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.dedServ = false;
+    replica.ReceiveExtraAI(new BinaryReader(snapshot));
+    replica.NPC.velocity = pausedHawk.NPC.velocity;
+    replica.NPC.netUpdate = false;
+    var tide = replica.NPC.GetGlobalNPC<SpiritTideEnemies>();
+    tide.CanAttack = false;
+    int beforeTrail = Dust.Calls;
+    replica.PostAI();
+    using var idle = new MemoryStream();
+    replica.SendExtraAI(new BinaryWriter(idle));
+    Check(idle.ToArray().SequenceEqual(new byte[] { 0, 0 }) && Dust.Calls == beforeTrail && !replica.NPC.netUpdate,
+        $"Client clears stale tide prediction before cancellation arrives, diving={diving}");
+    float speed = replica.NPC.velocity.LengthSquared();
+    Check(!diving || (speed > 20 && speed < 21), "Client brakes the interrupted dive once.");
+    replica.PostAI();
+    tide.CanAttack = true;
+    replica.PostAI();
+    Check(replica.NPC.velocity.LengthSquared() == speed, "No repeated braking or stale launch on resume.");
+    Main.netMode = NetmodeID.Server;
+    Main.dedServ = true;
+}
+for (int tick = 0; tick < 110; tick++) pausedHawk.PostAI();
+CheckInterruptedReplica(false);
+for (int tick = 110; tick < 139; tick++) pausedHawk.PostAI();
 tideHawk.CanAttack = false;
 pausedHawk.NPC.netUpdate = false;
 pausedHawk.PostAI();
@@ -635,6 +666,7 @@ for (int tick = 0; tick < 139; tick++) pausedHawk.PostAI();
 Check(pausedHawk.NPC.localAI[1] == 0, "Resumed hawk waits through the new warning.");
 pausedHawk.PostAI();
 Check(pausedHawk.NPC.localAI[1] == 1, "Resumed hawk dives after 140 ticks.");
+CheckInterruptedReplica(true);
 tideHawk.CanAttack = false;
 pausedHawk.NPC.netUpdate = false;
 pausedHawk.PostAI();

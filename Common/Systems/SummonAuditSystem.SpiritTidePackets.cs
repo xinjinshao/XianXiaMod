@@ -76,6 +76,34 @@ public partial class SummonAuditSystem
                     NPC receiver=Main.npc[slot];
                     check(receiver.active && receiver.type == type && receiver.lifeMax == authority.lifeMax && receiver.damage == authority.damage && receiver.defense == authority.defDefense && receiver.defDefense == authority.defDefense,"official tide NPC decoding preserves boosted type and combat stats");
                     check(receiver.life == authority.life,"official tide NPC decoding preserves current life for full and wounded enemies: " + type + "/" + wave + "/" + wounded + $" actual={receiver.life} expected={authority.life}");
+                    if (type == hawk)
+                    {
+                        bool priorMoon = Main.bloodMoon;
+                        try
+                        {
+                            using var delayed = new MemoryStream();
+                            using var writer = new BinaryWriter(delayed);
+                            writer.Write((byte)(wounded ? 0 : 30));
+                            writer.Write((byte)(wounded ? 30 : 0));
+                            writer.Write(1f);
+                            writer.Write(0f);
+                            delayed.Position = 0;
+                            using var reader = new BinaryReader(delayed);
+                            receiver.ModNPC.ReceiveExtraAI(reader);
+                            receiver.velocity = new Microsoft.Xna.Framework.Vector2(wounded ? 15 : 2, 0);
+                            Main.bloodMoon = true;
+                            receiver.ModNPC.PostAI();
+                            Main.bloodMoon = false;
+                            receiver.ModNPC.PostAI();
+                            using var idle = new MemoryStream();
+                            using var outputWriter = new BinaryWriter(idle);
+                            receiver.ModNPC.SendExtraAI(outputWriter);
+                            check(idle.ToArray().SequenceEqual(new byte[] { 0, 0 })
+                                && receiver.velocity.X == (wounded ? 4.5f : 2f),
+                                "native tide hawk clears delayed warning or dive across blood moon pause and resume");
+                        }
+                        finally { Main.bloodMoon = priorMoon; }
+                    }
                     var previousCulture = Language.ActiveCulture;
                     try
                     {

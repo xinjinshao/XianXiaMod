@@ -92,6 +92,15 @@ public class ThunderPatternHawk : ModNPC
 
     public override void PostAI()
     {
+        // A world pause can reach the client before the server's idle NPC snapshot.
+        if (Main.netMode == NetmodeID.MultiplayerClient && (diveWarning > 0 || clientDiveRemaining > 0)
+            && !NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack)
+        {
+            if (clientDiveRemaining > 0) NPC.velocity *= 0.3f;
+            diveWarning = clientDiveRemaining = 0;
+            diveDirection = flightDirection = Vector2.Zero;
+            return;
+        }
         if (!Main.dedServ && NPC.velocity.LengthSquared() > 80f)
             Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, -NPC.velocity.X * 0.1f, -NPC.velocity.Y * 0.1f);
         if (Main.netMode == NetmodeID.MultiplayerClient)
