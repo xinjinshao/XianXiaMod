@@ -11,6 +11,8 @@ Mods: {
 					SupplyDown: "Down {0}"
 					SupplyOffset: "{0}, {1}"
 					SupplyHere: "within reach"
+					ScrollShop: "{0} ({1}) sells {2}."
+					ScrollCommission: "{0} ({1}) has an unclaimed first commission reward in this world. Claim it for {2}."
 					SupplyHall: "Sect ruins chest ({0}). Look for spirit stones and refining materials in the hall."
 					SupplyShrine: "Thunder cloud shrine chest ({0}). A Featherfall Potion slows your descent from the clouds."
 					SupplyCourt: "Fallen Heaven court chest ({0}). A Hunter Potion highlights nearby enemies."

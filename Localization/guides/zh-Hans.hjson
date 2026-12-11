@@ -11,6 +11,8 @@ Mods: {
 					SupplyDown: "下方 {0} 格"
 					SupplyOffset: "{0}，{1}"
 					SupplyHere: "就在身边"
+					ScrollShop: "{0}（{1}）：可在商店购买{2}。"
+					ScrollCommission: "{0}（{1}）：本世界的首次委托奖励尚未领取，可先去领取{2}。"
 					SupplyHall: "万宗遗址木箱（{0}）。探索厅堂时留意下品灵石和炼器材料。"
 					SupplyShrine: "雷泽云台木箱（{0}）。离开云台前可用羽落药水减缓下落。"
 					SupplyCourt: "坠天玉庭木箱（{0}）。狩猎药水能让附近的敌怪更醒目。"

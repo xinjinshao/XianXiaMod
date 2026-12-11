@@ -163,15 +163,20 @@ public abstract class CultivationTownNPC : ModNPC
             : InitialBlocked(npc, initial).ToString());
     }
 
+    internal static bool InitialCommissionReady(string npc)
+    {
+        var initial = GetInitialCommission(npc);
+        return Downed(initial.Boss) && !DownedBossSystem.ClaimedCommissions.Contains(initial.Id);
+    }
+
     internal static string InitialCommissionLedgerGuidance(Player player)
     {
         if (player == null || !player.active || player.dead || player.ghost)
             return "";
         foreach (string npc in CommissionOrder)
         {
+            if (!InitialCommissionReady(npc)) continue;
             var initial = GetInitialCommission(npc);
-            if (!Downed(initial.Boss) || DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
-                continue;
             string name = Language.GetTextValue($"Mods.XianXia.NPCs.{npc}.DisplayName");
             return Language.GetTextValue(CommissionPrefix + "LedgerInitialReady", name, InitialRewardPreview(initial));
         }

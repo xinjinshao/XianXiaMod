@@ -148,8 +148,20 @@ public class SectLedger : ModItem
         {
             CultivationStage.QiAwakening => FirstTalismanPreparation(player, item, local),
             CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local),
+            CultivationStage.NascentSoul => ScrollSellerGuidance(player, item),
             _ => BreakthroughBagPreparation(player, item, local)
         });
+    }
+
+    private static string ScrollSellerGuidance(Player player, int item)
+    {
+        int type = ModContent.NPCType<ArchiveScrollSpirit>();
+        NPC seller = Main.npc.Take(Main.maxNPCs).Where(n => n.active && n.type == type && n.life > 0)
+            .MinBy(n => Vector2.DistanceSquared(player.Center, n.Center));
+        if (seller == null) return "";
+        string location = NearbySupplyGuide.RelativeLocation(player.Center.ToTileCoordinates(), seller.Center.ToTileCoordinates());
+        string key = CultivationTownNPC.InitialCommissionReady(nameof(ArchiveScrollSpirit)) ? "ScrollCommission" : "ScrollShop";
+        return "\n" + Guidance(key).Format(Lang.GetNPCNameValue(type), location, Lang.GetItemNameValue(item));
     }
 
     private static string BreakthroughBagPreparation(Player player, int item, bool local)

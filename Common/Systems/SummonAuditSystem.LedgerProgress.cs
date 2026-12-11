@@ -827,6 +827,7 @@ public partial class SummonAuditSystem
                 AuditPlacedAlchemyStationGuidance(check, ledger);
                 AuditSpiritCoreTooltip(check);
                 AuditCarriedLateBreakthroughItems(check, ledger);
+                AuditScrollSeller(check, ledger);
                 AuditCarriedRetryToken(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
@@ -2185,6 +2186,51 @@ public partial class SummonAuditSystem
                 Lang.GetItemNameValue(pill), Lang.GetItemNameValue(ModContent.ItemType<AlchemyCauldron>()), savings, Lang.GetItemNameValue(stone))
             && lines.All(line => !line.Text.Contains("Mods.XianXia.") && !line.Text.Contains("{")),
             "native bilingual Spirit Core tooltip names the registered boss and bag and matches the actual recipe savings");
+    }
+
+    private static void AuditScrollSeller(Action<bool, string> check, SectLedger ledger)
+    {
+        const string boss = "formless_sword_soul", claim = "archive_scroll_spirit_trial";
+        int type = ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>();
+        int scroll = ModContent.ItemType<OldHeavenDaoScroll>();
+        var actor = new Player { active = true, Center = new Vector2(1600, 1600) };
+        actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.GoldenCore;
+        int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        var saved = Main.npc[slot];
+        bool defeated = DownedBossSystem.DownedBosses.Contains(boss);
+        bool claimed = DownedBossSystem.ClaimedCommissions.Contains(claim);
+        try
+        {
+            DownedBossSystem.DownedBosses.Remove(boss);
+            DownedBossSystem.ClaimedCommissions.Remove(claim);
+            NPC seller = Main.npc[slot] = new NPC { whoAmI = slot };
+            seller.SetDefaults(type);
+            seller.active = true;
+            seller.Center = actor.Center + new Vector2(-160, 80);
+            string offset = ledger.GetLocalization("Guidance.SupplyOffset").Format(
+                ledger.GetLocalization("Guidance.SupplyLeft").Format(10), ledger.GetLocalization("Guidance.SupplyDown").Format(5));
+            string Hint(string key) => ledger.GetLocalization("Guidance." + key).Format(
+                Lang.GetNPCNameValue(type), offset, Lang.GetItemNameValue(scroll));
+            string shop = Hint("ScrollShop"), reward = Hint("ScrollCommission");
+            check(!shop.Contains("Mods.") && !reward.Contains("Mods.") && shop != reward
+                && SectLedger.GetPreparation(actor).Contains(shop), "native scroll seller shows purchase and both tile offsets before victory");
+            DownedBossSystem.DownedBosses.Add(boss);
+            check(SectLedger.GetPreparation(actor).Contains(reward) && !DownedBossSystem.ClaimedCommissions.Contains(claim),
+                "native scroll seller prioritizes the unclaimed world reward without claiming it");
+            DownedBossSystem.ClaimedCommissions.Add(claim);
+            check(SectLedger.GetPreparation(actor).Contains(shop), "native scroll seller returns to shop after world claim");
+            actor.inventory[0] = new Item(scroll);
+            check(!SectLedger.GetPreparation(actor).Contains(shop), "native carried scroll suppresses shop directions");
+            actor.inventory[0].TurnToAir();
+            seller.active = false;
+            check(!SectLedger.GetPreparation(actor).Contains(shop), "native inactive seller leaves no stale directions");
+        }
+        finally
+        {
+            Main.npc[slot] = saved;
+            if (!defeated) DownedBossSystem.DownedBosses.Remove(boss); else DownedBossSystem.DownedBosses.Add(boss);
+            if (!claimed) DownedBossSystem.ClaimedCommissions.Remove(claim); else DownedBossSystem.ClaimedCommissions.Add(claim);
+        }
     }
 
     private static void AuditCarriedLateBreakthroughItems(Action<bool, string> check, SectLedger ledger)

@@ -43,13 +43,17 @@ internal static class NearbySupplyGuide
             target = new Point(x, y);
         }
         if (kind == null) return "";
+        return Language.GetTextValue(Prefix + kind, RelativeLocation(origin, target));
+    }
+
+    internal static string RelativeLocation(Point origin, Point target)
+    {
         int horizontal = target.X - origin.X, vertical = target.Y - origin.Y;
         string direction = Language.GetTextValue(Prefix + (horizontal < 0 ? "Left" : "Right"), Math.Abs(horizontal));
         string elevation = Language.GetTextValue(Prefix + (vertical < 0 ? "Up" : "Down"), Math.Abs(vertical));
-        string location = best <= 4 ? Language.GetTextValue(Prefix + "Here")
+        return horizontal * horizontal + vertical * vertical <= 4 ? Language.GetTextValue(Prefix + "Here")
             : horizontal == 0 ? elevation : vertical == 0 ? direction
             : Language.GetTextValue(Prefix + "Offset", direction, elevation);
-        return Language.GetTextValue(Prefix + kind, location);
     }
 
     private static string Identify(int x, int y)
