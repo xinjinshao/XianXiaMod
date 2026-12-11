@@ -82,6 +82,50 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
+def verify_warning_pixels(pixel, x, y, zoom):
+    from statistics import median
+
+    # Compare cyan contrast across both edges, above the player's head and below the HUD.
+    def contrast(column):
+        samples = []
+        for row in range(y - 90 * zoom, y - 35 * zoom):
+            red, green, blue = pixel((column, row))[:3]
+            samples.append((green + blue) / 2 - red)
+        return median(samples)
+
+    half = 9 * zoom
+    margin = 4 * zoom
+    profile = {col: contrast(col) for col in range(x - half - margin, x + half + margin + 1)}
+    edges = []
+    for sign in (-1, 1):
+        expected = x + sign * half
+        changes = [(profile[i] - profile[i - sign], i) for i in
+                   range(expected - margin + 1, expected + margin)]
+        delta, edge = min(changes)
+        if delta > -20 or abs(edge - expected) > zoom + 1:
+            raise RuntimeError(f"Missing or displaced warning edge at {expected}: {edge}, contrast {delta}")
+        edges.append(edge)
+    width = edges[1] - edges[0] - 1
+    if abs(width - 18 * zoom) > 1:
+        raise RuntimeError(f"Incorrect warning width {width} at zoom {zoom}")
+    return width
+
+
+def verify_warning_frame(root, name):
+    from PIL import Image
+
+    log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+    zoom, x, y = re.findall(rf"Loopback warning frame {name} zoom=([12])[.,]0 x=(\d+) y=(\d+)", log)[0]
+    zoom, x, y = int(zoom), int(x), int(y)
+    if zoom != (1 if name == "Reader0" else 2):
+        raise RuntimeError(f"Unexpected zoom on {name}")
+    with Image.open(root / name / "warning.png") as frame:
+        if not 13 * zoom <= x < frame.width - 13 * zoom or not 90 * zoom <= y < frame.height:
+            raise RuntimeError(f"Warning sample outside frame on {name}")
+        width = verify_warning_pixels(frame.getpixel, x, y, zoom)
+        print(f"{name}: {zoom}x warning at x={x}, width={width}px", flush=True)
+
+
 def verify_ambient(logs, roof=False):
     strikes = set()
     for name in ("server", "Reader0", "Reader1"):
@@ -188,7 +232,8 @@ def run(engine, dotnet, package, readers, world):
     password = secrets.token_hex(12)
     processes = []
     roof = "--ambient-roof" in sys.argv
-    ambient = roof or "--ambient" in sys.argv
+    visual = "--ambient-visual" in sys.argv
+    ambient = visual or roof or "--ambient" in sys.argv
     late_trial = "--late-trial" in sys.argv
     progression = "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
@@ -209,6 +254,8 @@ def run(engine, dotnet, package, readers, world):
         (save / "loopback.enabled").touch()
         if ambient:
             (save / "ambient.enabled").touch()
+            if visual:
+                (save / "visual.enabled").touch()
             if roof:
                 (save / "roof.enabled").touch()
         elif late_trial:
@@ -308,6 +355,10 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback ambient complete {name} loss=")
             verify_ambient({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                             for name in roles}, roof)
+            if visual:
+                for name in roles[1:]:
+                    wait_for(name, f"Loopback warning frame {name}")
+                    verify_warning_frame(root, name)
             print("Verified ambient roof interception" if roof else "Verified shared ambient lightning and localized damage", flush=True)
             return
         if late_trial:
@@ -513,4 +564,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual")))

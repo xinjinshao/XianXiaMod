@@ -17,6 +17,33 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool roof;
     private float roofGap;
 
+    private bool captureWarning, capturedWarning;
+
+    public override void ModifyTransformMatrix(ref Terraria.Graphics.SpriteViewMatrix transform)
+    {
+        if (captureWarning && role != null && phase == Phase.Ambient)
+            transform.Zoom = new Vector2(role == "Reader0" ? 1f : 2f);
+    }
+
+    public override void PostDrawInterface(Microsoft.Xna.Framework.Graphics.SpriteBatch spriteBatch)
+    {
+        if (!captureWarning || capturedWarning || role == null || phase != Phase.Ambient
+            || warningId < 0 || boltId >= 0 || wormTicks - warningTick < 12 || wormTicks - warningTick > 30) return;
+        var device = spriteBatch.GraphicsDevice;
+        int width = device.PresentationParameters.BackBufferWidth;
+        int height = device.PresentationParameters.BackBufferHeight;
+        var pixels = new Color[width * height];
+        device.GetBackBufferData(pixels);
+        using var frame = new Microsoft.Xna.Framework.Graphics.Texture2D(device, width, height);
+        frame.SetData(pixels);
+        using var output = System.IO.File.Create(System.IO.Path.Combine(Main.SavePath, "warning.png"));
+        frame.SaveAsPng(output, width, height);
+        capturedWarning = true;
+        var point = Vector2.Transform(Main.LocalPlayer.Center - Main.screenPosition, Main.GameViewMatrix.TransformationMatrix);
+        float zoom = Main.GameViewMatrix.Zoom.X;
+        Report($"Loopback warning frame {role} zoom={zoom:F1} x={(int)(point.X + (strikeX - Main.LocalPlayer.Center.X) * zoom)} y={(int)point.Y}");
+    }
+
     private void CheckAmbient(bool server)
     {
         if (Main.player.Take(2).Any(p => !p.active || p.dead))
@@ -29,6 +56,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++wormTicks == 1)
         {
             roof = System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "roof.enabled"));
+            captureWarning = !server && System.IO.File.Exists(System.IO.Path.Combine(Main.SavePath, "visual.enabled"));
+            capturedWarning = false;
             biomeTick = 0;
             roofGap = float.PositiveInfinity;
             if (server)

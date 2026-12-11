@@ -1,10 +1,19 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
 
-from test_local_multiplayer import BAG_RULES, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
+from test_local_multiplayer import BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_warning_frame_edges(self):
+        for zoom in (1, 2):
+            def sample(center, half):
+                return lambda pos: (40, 180, 180) if center - half <= pos[0] < center + half else (65, 140, 145)
+            self.assertEqual(verify_warning_pixels(sample(200, 9 * zoom), 200, 300, zoom), 18 * zoom)
+            for center, half in ((200, 0), (210, 9 * zoom), (200, 7 * zoom), (200, 11 * zoom)):
+                with self.assertRaises(RuntimeError):
+                    verify_warning_pixels(sample(center, half), 200, 300, zoom)
+
     def test_ambient_warning_and_strike(self):
         logs = {role: (f"Loopback ambient warning {role} id=0 owner=0 x=300.5 life=35\n"
                        f"Loopback ambient bolt {role} id=1 delay=35\n"
