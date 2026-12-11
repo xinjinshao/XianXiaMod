@@ -190,9 +190,14 @@ public class SpiritTideSystem : ModSystem
         syncedRewardPending = false;
         announcedPause = null;
         rewardRetryTimer = 0;
-        Apply(tag.GetBool("spiritTideActive"), tag.GetInt("spiritTideWave"), tag.GetInt("spiritTideKills"));
-        if (Active) RunId = 1;
-        pendingReward = !Active && tag.GetBool("spiritTideRewardPending") ? LoadRewardPosition(tag) : null;
+        ResetAttackScan();
+        dirty = false;
+        syncTimer = 0;
+        wasDay = Main.dayTime;
+        Apply(tag.ReadFlag("spiritTideActive"), tag.ReadInteger("spiritTideWave"), tag.ReadInteger("spiritTideKills"));
+        // Reloading into a live system must not reattach survivors from an older wave.
+        if (Active) RunId++;
+        pendingReward = !Active && tag.ReadFlag("spiritTideRewardPending") ? LoadRewardPosition(tag) : null;
     }
 
     private static Rectangle LoadRewardPosition(TagCompound tag)

@@ -293,6 +293,14 @@ Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper
     && third.Args.Cast<Terraria.Localization.NetworkText>().Select(n => n.Key).SequenceEqual(new[] { $"NPC.{mothType}", $"NPC.{hawkType}" }),
  "Wave three announcement sends the new wave and its target.");
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==1,"Saved wave progress restored");
+var staleTideNpc = new NPC();
+var staleTideHook = new SpiritTideEnemies();
+staleTideHook.OnSpawn(staleTideNpc, new EntitySource_SpawnNPC());
+uint priorRun = SpiritTideSystem.RunId;
+system.LoadWorldData(tag);
+staleTideHook.OnKill(staleTideNpc);
+Check(SpiritTideSystem.RunId != priorRun && SpiritTideSystem.Kills == 1,
+    "Reloaded tide ignores kills from enemies belonging to the previous run.");
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
 Main.netMode=1;Kill();system.PostUpdateWorld();Check(SpiritTideSystem.Kills==1,"Clients cannot progress event");Main.netMode=2;
 Item.Drops.Clear();for(int i=0;i<24;i++)Kill();Check(!SpiritTideSystem.Active&&Item.Drops.Count==4&&Item.Drops.Any(d=>d.Type==4&&d.Amount==1),"Final wave drops unique pearl and supplies once");
@@ -584,6 +592,25 @@ foreach (var location in new[] { (X: (object)null, Y: (object)16), (X: (object)1
         && normalized.GetInt("spiritTideRewardY") == (origin ? 0 : (Main.spawnTileY - 2) * 16),
         "Pending payout recovers bad coordinates near spawn and preserves a valid origin");
 }
+system.LoadWorldData(new TagCompound { ["spiritTideActive"] = (byte)1, ["spiritTideWave"] = (short)3,
+    ["spiritTideKills"] = 23L, ["spiritTideRewardPending"] = true });
+Check(ExportWorld().SequenceEqual(WorldPacket(true,3,23)), "Valid active progress wins over a conflicting pending flag.");
+system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 2,
+    ["spiritTideKills"] = "17", ["spiritTideRewardPending"] = "true" });
+Check(ExportWorld().SequenceEqual(WorldPacket(true,2,0)), "Bad kill count cannot advance the wave.");
+system.LoadWorldData(new TagCompound { ["spiritTideActive"] = true, ["spiritTideWave"] = 4294967299L,
+    ["spiritTideRewardPending"] = "true" });
+Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "Invalid wave and pending metadata grant no reward.");
+system.LoadWorldData(new TagCompound { ["spiritTideWave"] = "bad", ["spiritTideRewardPending"] = (byte)1 });
+Check(ExportWorld().SequenceEqual(WorldPacket(false,4,0)), "A valid pending payout survives an unrelated malformed wave.");
+Item.Drops.Clear();
+system.PostUpdateWorld();
+var recoveredPayout = new TagCompound();
+system.SaveWorldData(recoveredPayout);
+system.LoadWorldData(recoveredPayout);
+system.PostUpdateWorld();
+Check(Item.Drops.SequenceEqual(new[] { (4, 1), (5, 20), (6, 5), (7, 2) })
+    && ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "Recovered pending rewards pay exactly once across a second load.");
 system.LoadWorldData(new TagCompound { ["spiritTideRewardX"] = "bad" });
 Check(ExportWorld().SequenceEqual(WorldPacket(false,0,0)), "Coordinates alone do not create a payout");
 system.LoadWorldData(new TagCompound { ["spiritTideRewardPending"] = true });
