@@ -6,6 +6,7 @@ namespace XianXia.Content.Projectiles;
 
 public partial class TribulationWarningLineProjectile
 {
+    internal const int PersonalMarkerOffset = 96;
     internal const int MarkerWidth = 64, MarkerHeight = 16;
     private const float MarginX = MarkerWidth / 2f + 16f, MarginY = MarkerHeight / 2f + 16f;
 

@@ -626,7 +626,7 @@ public class XianXiaPlayer : ModPlayer
         }
         if (tribulationIntensity >= 5
             && global::XianXia.Content.Projectiles.TribulationWarningLineProjectile.TryFitMarker(
-                Player.Center + new Vector2(0f, -96f), out Vector2 marker))
+                Player.Center + new Vector2(0f, -global::XianXia.Content.Projectiles.TribulationWarningLineProjectile.PersonalMarkerOffset), out Vector2 marker))
             Projectile.NewProjectile(Player.GetSource_FromThis(),
                 marker, Vector2.Zero,
                 ModContent.ProjectileType<global::XianXia.Content.Projectiles.TribulationWarningLineProjectile>(),
@@ -658,7 +658,7 @@ public class XianXiaPlayer : ModPlayer
 
         float offsetX = Main.rand.NextFloat(-240f, 240f);
         if (!global::XianXia.Content.Projectiles.TribulationWarningLineProjectile.TryFitMarker(
-            Player.Center + new Vector2(offsetX, -96f), out Vector2 position)) return;
+            Player.Center + new Vector2(offsetX, -global::XianXia.Content.Projectiles.TribulationWarningLineProjectile.PersonalMarkerOffset), out Vector2 position)) return;
         Microsoft.Xna.Framework.Vector2 velocity = Microsoft.Xna.Framework.Vector2.Zero;
         int damage = 18 + tribulationIntensity * 7;
         Projectile.NewProjectile(

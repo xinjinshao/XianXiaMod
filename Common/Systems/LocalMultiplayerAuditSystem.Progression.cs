@@ -11,6 +11,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int progressionStep, cooldownSeen;
     private bool awaitingTrial;
+    private int previewOwners;
     private static readonly (string Boss, int Kind, int Duration)[] Trials =
     {
         ("TribulationCloudAvatar", 1, 1560),
@@ -60,6 +61,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         var trialSpec = progressionStep >= 4 ? Trials[progressionStep - 4] : default;
         if (awaitingTrial)
         {
+            if (trialSpec.Kind == 1 && previewOwners != 3)
+            {
+                foreach (var projectile in Main.ActiveProjectiles)
+                    if (projectile.owner is 0 or 1 && projectile.ModProjectile is
+                        global::XianXia.Content.Projectiles.TribulationWarningLineProjectile { PreviewExtension: 96 })
+                        previewOwners |= 1 << projectile.owner;
+                if (previewOwners == 3) Report($"Loopback personal previews {role} stage={stage} owners=3");
+            }
             int mask = (1 << (stage + 1)) - 8;
             bool cleared = Main.player.Take(2).All(p =>
             {
@@ -72,6 +81,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             matching = cleared ? matching + 1 : 0;
             if (matching == 45)
             {
+                if (trialSpec.Kind == 1 && previewOwners != 3)
+                {
+                    FailWipe($"missing personal previews stage={stage} owners={previewOwners}");
+                    return;
+                }
+                previewOwners = 0;
                 Report($"Loopback progression cleared {role} stage={stage} masks={mask},{mask} ticks={wormTicks}");
                 if (++progressionStep == Steps.Length) role = null;
                 credited = awaitingTrial = false;

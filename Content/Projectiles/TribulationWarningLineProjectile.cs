@@ -84,7 +84,8 @@ public partial class TribulationWarningLineProjectile : ModProjectile
     private bool HasVisibleWarning() => !strikeReleased && !invalidGeometry
         && Projectile.timeLeft > 0 && Projectile.timeLeft <= Lifetime && sourceBinding.IsValid();
 
-    internal int PreviewExtension => sourceBinding.HasParent ? 0 : 300;
+    internal int PreviewExtension => sourceBinding.HasPlayerParent ? PersonalMarkerOffset
+        : sourceBinding.HasNpcParent ? 0 : 300;
 
     public override bool PreDraw(ref Color lightColor)
     {
@@ -95,7 +96,7 @@ public partial class TribulationWarningLineProjectile : ModProjectile
         int halfHeight = TribulationLightningProjectile.StrikeHeight / 2;
         double left = System.Math.Floor(spawn.X - TribulationLightningProjectile.StrikeWidth / 2f);
         double top = System.Math.Floor(System.Math.Min(spawn.Y, markerY) - halfHeight);
-        // Only environmental warnings originate 300 pixels above the threatened player.
+        // NPCs mark the target directly. Personal and ambient markers sit above it.
         double bottom = System.Math.Ceiling(System.Math.Max(spawn.Y, markerY + PreviewExtension) + halfHeight);
         if (!(left >= int.MinValue && left <= int.MaxValue - TribulationLightningProjectile.StrikeWidth
             && top >= int.MinValue && bottom <= int.MaxValue && bottom - top is > 0d and <= int.MaxValue))

@@ -43,7 +43,7 @@ foreach (var (warningY, spawnY) in new[] { (200f, 48f), (588f, 48f), (640f, 100f
     preview.Projectile.Center = new(200, warningY);
     var personal = new TribulationWarningLineProjectile();
     personal.OnSpawn(Main.player[0].GetSource_FromThis());
-    Check(personal.PreviewExtension == 0, "Personal warning keeps its own marker endpoint");
+    Check(personal.PreviewExtension == 96, "Personal warning reaches the threatened player");
     var enemy = new TribulationWarningLineProjectile();
     enemy.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(new NPC()));
     Check(enemy.PreviewExtension == 0, "NPC warning keeps its own marker endpoint");
@@ -144,6 +144,26 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in Enumerable.Range(0,8)){
 foreach(bool playerOrigin in new[]{false,true})foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2}){
  Main.netMode=0;Main.player=[new(),new()];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i,active=false}).ToArray();var owner=Main.player[0];owner.Cultivation.tribulationTimer=120;owner.Cultivation.TribulationSession=50;var parent=Main.npc[3];parent.active=true;PrimeIdentity(parent);
  var marker=new TribulationWarningLineProjectile();marker.SetDefaults();marker.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(playerOrigin?(object)owner:parent));Main.netMode=mode;
+ using (var wire = new MemoryStream())
+ {
+     marker.Projectile.Center = new(200, 640);
+     marker.SendExtraAI(new BinaryWriter(wire));
+     wire.Position = 0;
+     var remoteWarning = new TribulationWarningLineProjectile();
+     remoteWarning.SetDefaults();
+     remoteWarning.Projectile.Center = marker.Projectile.Center;
+     Main.netMode = 1;
+     Main.dedServ = false;
+     remoteWarning.ReceiveExtraAI(new BinaryReader(wire));
+     Main.screenPosition = new(20, 30);
+     Main.spriteBatch.Boxes.Clear();
+     var remoteTint = default(Microsoft.Xna.Framework.Color);
+     Check(remoteWarning.PreDraw(ref remoteTint) && Main.spriteBatch.Boxes.Single() ==
+         new Microsoft.Xna.Framework.Rectangle(171, 38, 18, playerOrigin ? 700 : 604),
+         "Synced personal warning covers owner altitude while NPC marker stays fixed");
+     Main.dedServ = true;
+     Main.netMode = mode;
+ }
  if(playerOrigin){if(reason==0)owner.dead=true;else if(reason==1)owner.Cultivation.tribulationTimer=0;else owner.Cultivation.TribulationSession++;}else{if(reason==0)parent.active=false;else if(reason==1)parent.target=255;else parent.ModNPC=new();}
  marker.AI();Check(marker.Projectile.timeLeft==(mode==1?36:6),"warning authority cancellation has six-tick fade");int before=Projectile.Spawned;marker.OnKill(0);Check(Projectile.Spawned==before,"canceled warning expiry never releases strike");
  Check(marker.CanDamage()==false&&!marker.CanHitPlayer(owner),"warning always harmless");
