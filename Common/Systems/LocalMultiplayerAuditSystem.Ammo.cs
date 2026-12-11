@@ -5,6 +5,8 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
+using Terraria.Localization;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.Projectiles;
 
@@ -55,6 +57,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             actor.immuneTime = 2;
         }
         if (Main.player.Take(2).Any(p => !p.active || p.dead || server && !p.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
+        if (ammoStep == 4)
+        {
+            CheckSkillDenials(server);
+            return;
+        }
         int bow = ModContent.ItemType<TalismanCrossbow>(), arrow = ModContent.ItemType<CinnabarTalismanArrow>();
         int special = ModContent.ProjectileType<CinnabarArrowProjectile>();
         if (++wormTicks == 1 && !server)
@@ -109,6 +116,69 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report($"Loopback ammo result {role} step={ammoStep} ids={arrowIds[0]},{arrowIds[1]} wood={RewardCount(0, ItemID.WoodenArrow)},{RewardCount(1, ItemID.WoodenArrow)}");
         matched = false;
         stable = 0;
-        if (++ammoStep == 4) role = null;
+        if (++ammoStep == 4) wormTicks = 0;
+    }
+
+    private int denialCount;
+    private static string ExpectedDenial(int owner, int index) => (owner, index) switch
+    {
+        (0, 0) => "NeedArtifact",
+        (1, 0) => "NeedWard",
+        (0, 1) => "NeedSpiritSevering",
+        (1, 1) => "NeedTribulation",
+        _ => null
+    };
+
+    private void ObserveSkillDenial(string text)
+    {
+        int owner = Main.myPlayer;
+        string expected = ExpectedDenial(owner, denialCount);
+        string key = "Mods.XianXia.Skills." + expected;
+        if (expected == null || !Language.Exists(key) || text != Language.GetTextValue(key) || text.Contains("{$"))
+        { FailWipe($"unexpected skill feedback {text}"); return; }
+        Report($"Loopback denial {role} owner={owner} index={denialCount} reason={expected}");
+        denialCount++;
+    }
+
+    private void CheckSkillDenials(bool server)
+    {
+        if (!File.Exists(Path.Combine(Main.SavePath, "denials.enabled"))) return;
+        int TypeFor(int owner) => owner == 0 ? ModContent.ItemType<HeavenLawArbalest>() : ModContent.ItemType<ArchiveStarCodex>();
+        if (++stable == 1 && !server)
+        {
+            var actor = Main.LocalPlayer;
+            var item = new Item(TypeFor(actor.whoAmI));
+            var growth = item.GetGlobalItem<RefinedArtifact>();
+            growth.SetLevel(3);
+            growth.TryAwaken();
+            actor.inventory[0] = item;
+            NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
+        }
+        if (stable > 360) { FailWipe("skill denial timeout"); return; }
+        if (!matched)
+        {
+            if (!Main.player.Take(2).All(p => p.HeldItem.type == TypeFor(p.whoAmI) && RefinedArtifact.IsAwakened(p.HeldItem))) return;
+            matched = true;
+            Report($"Loopback denial ready {role}");
+        }
+        if (!File.Exists(Path.Combine(Main.SavePath, "request-skills.enabled"))) return;
+        if (++wormTicks == 1 || wormTicks == 61)
+        {
+            if (!server)
+            {
+                int owner = Main.myPlayer, index = wormTicks == 1 ? 0 : 1;
+                var skill = index == 0 ? (owner == 0 ? ArtifactSkill.SwordBurst : ArtifactSkill.WardGuard)
+                    : (owner == 0 ? ArtifactSkill.HeavenLawVolley : ArtifactSkill.CodexConstellation);
+                if (ArtifactSkillTransactions.UnavailableReason(Main.LocalPlayer, skill) != "Mods.XianXia.Skills." + ExpectedDenial(owner, index))
+                { FailWipe("skill preview mismatch"); return; }
+                ArtifactSkillTransactions.Request(Main.LocalPlayer, skill);
+            }
+        }
+        if (Main.player.Take(2).Any(p => p.GetModPlayer<XianXiaPlayer>().ResourceRevision != 0 ||
+            p.GetModPlayer<XianXiaPlayer>().activeSkillCooldown != 0))
+        { FailWipe("denied skill changed resources or cooldown"); return; }
+        if (wormTicks < 150 || !server && denialCount != 2) return;
+        Report($"Loopback denial complete {role} count={denialCount}");
+        role = null;
     }
 }

@@ -1,12 +1,31 @@
 """Offline checks for the two-client reward log verifier."""
 import unittest
-from test_local_multiplayer import verify_ammo, verify_commissions, verify_recovery
+from test_local_multiplayer import verify_ammo, verify_skill_denials, verify_commissions, verify_recovery
 from test_local_multiplayer import verify_cast_trace, verify_array_exit, verify_array_handoff
 
 from test_local_multiplayer import verify_casts, verify_summons, BAG_RULES, verify_warning_pixels, verify_ambient, verify_boss_history, verify_catalog, verify_monuments, verify_queue, verify_rewards, verify_trial_history, verify_late_timers
 
 
 class RewardTests(unittest.TestCase):
+    def test_skill_denials(self):
+        logs = {"server": "Loopback denial complete server count=0"}
+        for owner, reasons in enumerate((("NeedArtifact", "NeedSpiritSevering"), ("NeedWard", "NeedTribulation"))):
+            role = f"Reader{1-owner}"
+            lines = [f"Loopback input {role} step=0 available=True owner={owner}"]
+            lines.extend(f"Loopback denial {role} owner={owner} index={i} reason={reason}"
+                         for i, reason in enumerate(reasons))
+            lines.append(f"Loopback denial complete {role} count=2")
+            logs[role] = "\n".join(lines)
+        verify_skill_denials(logs)
+        for old, new in (("NeedWard", "NeedArtifact"), ("NeedTribulation", "NeedSpiritSevering"),
+                         ("index=1", "index=0"), ("count=2", "count=1"), ("owner=1", "owner=0"),
+                         ("Loopback denial Reader0", "missing")):
+            with self.subTest(new=new), self.assertRaises(RuntimeError):
+                verify_skill_denials({**logs, "Reader0": logs["Reader0"].replace(old, new)})
+        for role, log in logs.items():
+            with self.assertRaises(RuntimeError):
+                verify_skill_denials({**logs, role: log + "\n" + log})
+
     def test_native_ammo(self):
         logs = {}
         for role in ("server", "Reader0", "Reader1"):

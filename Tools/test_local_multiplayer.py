@@ -181,6 +181,21 @@ def verify_cast_trace(logs):
             raise RuntimeError(f"Inconsistent projectile observations on {role}")
 
 
+def verify_skill_denials(logs):
+    expected = (("NeedArtifact", "NeedSpiritSevering"), ("NeedWard", "NeedTribulation"))
+    for role in ("server", "Reader0", "Reader1"):
+        rows = re.findall(rf"Loopback denial {role} owner=(\d+) index=(\d+) reason=(\w+)", logs[role])
+        counts = re.findall(rf"Loopback denial complete {role} count=(\d+)", logs[role])
+        inputs = re.findall(rf"Loopback input {role} step=0 available=True owner=([01])", logs[role])
+        if role == "server":
+            if rows or counts != ["0"]:
+                raise RuntimeError("Unexpected server notification")
+            continue
+        if len(inputs) != 1 or counts != ["2"] or rows != [
+                (inputs[0], str(i), name) for i, name in enumerate(expected[int(inputs[0])])]:
+            raise RuntimeError(f"Unexpected skill feedback on {role}: {rows}")
+
+
 def verify_ammo(logs):
     baseline = None
     owners = set()
@@ -650,9 +665,19 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"arrow-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback ammo result {name} step={step} ")
-            verify_ammo({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                         for name in roles})
-            print("Verified native arrow priority, fallback and empty inventory", flush=True)
+            for name in roles:
+                (root / name / "denials.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback denial ready {name}")
+            for name in roles:
+                (root / name / "request-skills.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback denial complete {name} count=")
+            logs = {name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                    for name in roles}
+            verify_ammo(logs)
+            verify_skill_denials(logs)
+            print("Verified native arrow priority, fallback, empty inventory and private skill feedback", flush=True)
             return
         if recovery:
             roles = ("server", "Reader0", "Reader1")

@@ -34,6 +34,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void ObserveBagNotice(On_Main.orig_NewText_string_byte_byte_byte original, string text, byte r, byte g, byte b)
     {
         original(text, r, g, b);
+        if (phase == Phase.Ammo && ammoStep == 4 && role != null && !Main.gameMenu && r == 255 && g == 210 && b == 120)
+            ObserveSkillDenial(text);
         if (phase != Phase.Reload || role != "Reader1" || Main.gameMenu) return;
         const string prefix = "Mods.XianXia.BossBags.";
         if (text == Terraria.Localization.Language.GetTextValue(prefix + "Delivered"))
