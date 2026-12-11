@@ -1596,8 +1596,45 @@ public partial class SummonAuditSystem
                 actor.AdjTiles();
                 string before = SectLedger.GetPreparation(actor);
                 check(!actor.adjTile[tileType], "native cleared site has no relevant alchemy station");
-                var stationOnCursor = new Item(station);
-                Main.mouseItem = stationOnCursor;
+                Recipe build = Main.recipe.Take(Recipe.numRecipes).Single(r => !r.Disabled
+                    && r.createItem.type == station && r.HasTile(TileID.WorkBenches));
+                Main.mouseItem = new Item();
+                for (int i = 0; i < build.requiredItem.Count; i++)
+                {
+                    Item input = build.requiredItem[i];
+                    actor.inventory[i] = input.type == ItemID.Wood ? new Item(ItemID.BorealWood, input.stack) : input.Clone();
+                }
+                string BenchHint(string key) => ledger.GetLocalization("Guidance." + key).Format(benchDisplay, build.createItem.Name);
+                check(SectLedger.GetPreparation(actor).Contains(BenchHint("TalismanNeedsWorkbench")),
+                    "native funded alchemy station needs a workbench before placement");
+                actor.inventory[9] = new Item(ItemID.WorkBench);
+                check(SectLedger.GetPreparation(actor).Contains(BenchHint("TalismanPlaceWorkbench")),
+                    "native alchemy station points to the carried workbench");
+                actor.inventory[9].TurnToAir();
+                WorldGen.PlaceObject(x, y, TileID.WorkBenches);
+                actor.AdjTiles();
+                Main.mouseItem = actor.inventory[0].Clone();
+                actor.inventory[0].TurnToAir();
+                string transfer = ledger.GetLocalization("Guidance.RecipeIngredientFromCursor").Format(Main.mouseItem.Name, build.createItem.Name);
+                check(SectLedger.GetPreparation(actor).Contains(transfer), "native cursor completes the station recipe");
+                actor.inventory[1].stack--;
+                check(!SectLedger.GetPreparation(actor).Contains(transfer), "native second station deficit suppresses transfer");
+                actor.inventory[1].stack++;
+                actor.inventory[0] = Main.mouseItem;
+                Main.mouseItem = new Item(ItemID.StoneBlock);
+                check(SectLedger.GetPreparation(actor).Contains(BenchHint("ClearCursorAtWorkbench")),
+                    "native funded station needs a free cursor at the workbench");
+                Main.mouseItem = new Item();
+                Recipe.FindRecipes();
+                check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(build.RecipeIndex)
+                    && SectLedger.GetPreparation(actor).Contains(BenchHint("ReadyToCraftAtStation")),
+                    "native station guidance agrees with available workbench recipe");
+                Main.CraftItem(build);
+                var stationOnCursor = Main.mouseItem;
+                check(stationOnCursor.type == station && actor.inventory.Take(build.requiredItem.Count).All(i => i.IsAir),
+                    "native workbench creates the advised alchemy station and spends exact inputs");
+                for (int dx = -1; dx <= 1; dx++) Main.tile[x + dx, y].ClearEverything();
+                actor.AdjTiles();
                 string moveStation = ledger.GetLocalization("Guidance.PlaceAlchemyStationFromCursor").Format(stationOnCursor.Name);
                 string placeStation = ledger.GetLocalization("Guidance.PlaceCarriedAlchemyStation").Format(stationOnCursor.Name);
                 string cursorStationPreparation = SectLedger.GetPreparation(actor);

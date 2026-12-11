@@ -317,6 +317,34 @@ public class SectLedger : ModItem
     private static int CarriedCount(Player player, int type, int required) => System.Math.Min(required,
         player.inventory.Take(58).Where(item => item.type == type && item.stack > 0).Sum(item => System.Math.Min(required, item.stack)));
 
+    private static string AlchemyStationPreparation(Player player, Recipe recipe, bool local)
+    {
+        string station = recipe.createItem.Name;
+        bool ready = true, withCursor = local && !Main.mouseItem.IsAir;
+        var materials = new List<string>();
+        foreach (Item input in recipe.requiredItem)
+        {
+            var group = recipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
+                .FirstOrDefault(g => g.ValidItems.Contains(input.type));
+            bool Matches(Item item) => !item.IsAir && (item.type == input.type || group?.ValidItems.Contains(item.type) == true);
+            int count = player.inventory.Take(58).Where(Matches).Sum(i => i.stack);
+            materials.Add($"{group?.GetText() ?? input.Name} {System.Math.Min(count, input.stack)}/{input.stack}");
+            if (count >= input.stack) continue;
+            ready = false;
+            withCursor = withCursor && Matches(Main.mouseItem) && Main.mouseItem.stack >= input.stack - count;
+        }
+
+        string progress = "\n" + Guidance("StationInventory").Format(station, string.Join(", ", materials));
+        if (!ready)
+            return withCursor ? progress + "\n" + Guidance("RecipeIngredientFromCursor").Format(Main.mouseItem.Name, station) : progress;
+        if (recipe.requiredTile.Count != 1 || !recipe.HasTile(TileID.WorkBenches)) return progress;
+        string placement = WorkbenchPlacementGuidance(player, station);
+        if (placement.Length > 0) return progress + placement;
+        string key = !player.adjTile[TileID.WorkBenches] ? "TalismanNeedsWorkbench"
+            : local && !Main.mouseItem.IsAir ? "ClearCursorAtWorkbench" : "ReadyToCraftAtStation";
+        return progress + "\n" + Guidance(key).Format(Lang.GetItemNameValue(ItemID.WorkBench), station);
+    }
+
     private static string EarlyPillPreparation(Player player, CultivationStage target, int pill, bool local)
     {
         string name = Lang.GetItemNameValue(pill);
@@ -352,16 +380,7 @@ public class SectLedger : ModItem
                     : FormatRecipe(station, out stationRecipe);
         if (stationRecipe != null)
         {
-            string StationProgress(Item input)
-            {
-                var group = stationRecipe.acceptedGroups.Select(id => RecipeGroup.recipeGroups[id])
-                    .FirstOrDefault(g => g.ValidItems.Contains(input.type));
-                int count = player.inventory.Take(58).Where(i => !i.IsAir
-                    && (i.type == input.type || group?.ValidItems.Contains(i.type) == true)).Sum(i => i.stack);
-                return $"{group?.GetText() ?? input.Name} {System.Math.Min(count, input.stack)}/{input.stack}";
-            }
-            stationPreparation += "\n" + Guidance("StationInventory").Format(Lang.GetItemNameValue(station),
-                string.Join(", ", stationRecipe.requiredItem.Select(StationProgress)));
+            stationPreparation += AlchemyStationPreparation(player, stationRecipe, local);
         }
         int root = ModContent.ItemType<GreenwoodRoot>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
