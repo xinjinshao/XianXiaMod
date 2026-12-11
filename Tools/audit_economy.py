@@ -5,6 +5,7 @@ coin conversion audit, not proof of progression, harvesting or in-game economics
 """
 from __future__ import annotations
 import argparse
+from collections import defaultdict, deque
 from fractions import Fraction
 import json
 from pathlib import Path
@@ -49,6 +50,10 @@ def sale_candidates(mod_items: dict, costs: dict, prices: dict, routes: dict) ->
 def crate_sales(snapshot, scenarios, items):
     if "fishingCrates" not in snapshot:
         return None
+    # Keep vanilla intermediates, even when neither endpoint belongs to the mod.
+    predecessors = defaultdict(list)
+    for edge in snapshot.get("shimmer") or []:
+        predecessors[edge["output"]].append(edge["input"])
     rows = []
     seen = set()
     for crate in snapshot["fishingCrates"]:
@@ -58,14 +63,27 @@ def crate_sales(snapshot, scenarios, items):
                 or not 0 < r["min"] <= r["max"] for r in rewards):
             raise ValueError("Invalid fishing crate registration")
         seen.add(key)
-        # A shop or recipe can also supply the input of a direct shimmer transform.
-        inputs = [key] + [edge["input"] for edge in snapshot.get("shimmer") or [] if edge["output"] == key]
+        # Each registered transformation is 1:1. Breadth-first insertion order
+        # breaks equal-cost ties by hop count and a visited node ends a cycle.
+        next_step = {key: None}
+        queue = deque([key])
+        while queue:
+            target = queue.popleft()
+            for previous in predecessors[target]:
+                if previous not in next_step:
+                    next_step[previous] = target
+                    queue.append(previous)
         for buy in scenarios:
-            source = min((i for i in inputs if i in buy["costs"]), key=buy["costs"].get, default=None)
+            source = min((i for i in next_step if i in buy["costs"]), key=buy["costs"].get, default=None)
             cost = buy["costs"].get(source)
             route = buy["routes"].get(source, "")
             if source is not None and source != key:
-                route += " -> shimmer " + items[source]["name"]
+                path = []
+                step = source
+                while step is not None:
+                    path.append(items[step]["name"])
+                    step = next_step[step]
+                route += " -> shimmer " + " -> ".join(path)
             for sell in scenarios:
                 low, high = (sum(sell["prices"][r["id"]]["selling"] * r[bound] for r in rewards)
                              for bound in ("min", "max"))
@@ -300,7 +318,7 @@ def report(snapshot: dict, result: dict) -> str:
     if result["crate_sales"] is None:
         lines.append("旧快照缺少修行匣奖励数据，未检查。")
     else:
-        lines.append("按注册数量范围计算铜币收益。检查商店、购料制作及其后一次直接微光转化。最高收益超过成本即列为候选，不代表平均盈利。")
+        lines.append("按注册数量范围计算铜币收益。检查商店、购料制作及其后的连续一对一微光转化。最高收益超过成本即列为候选，不代表平均盈利。")
         lines.extend(["", "| 匣子 | 买入 → 卖出 | 成本 | 材料卖价 | 判定 | 路径 |", "|---|---|---:|---:|---|---|"])
         for row in result["crate_sales"]:
             cost = row["cost"]

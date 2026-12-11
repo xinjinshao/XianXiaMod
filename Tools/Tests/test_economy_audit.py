@@ -25,6 +25,39 @@ def fixture():
 
 
 class EconomyAuditTests(unittest.TestCase):
+    def test_crate_chain_keeps_vanilla_edges_and_terminates_on_cycles(self):
+        data = fixture()
+        data["items"].append({"id": 4, "name": "Terraria/Bridge", "value": 500, "material": False})
+        for price in data["prices"]:
+            price["items"].append({"id": 4, "buying": 500, "selling": 100})
+        data["recipes"].clear()
+        data["fishingCrates"] = [{"id": 2, "rewards": [{"id": 1, "min": 4, "max": 6}]}]
+        data["shimmer"] = [{"input": 4, "output": 2}, {"input": 3, "output": 4},
+                           {"input": 2, "output": 3}, {"input": 1, "output": 3}]
+        data["shops"][0]["entries"].append({"id": 4, "currency": -1, "price": 500})
+        rows = audit.analyze(data)["crate_sales"]
+        self.assertEqual(len(rows), 9)
+        for row in rows:
+            self.assertEqual(row["cost"], 100)
+            self.assertTrue(row["candidate"])
+            self.assertIn("XianXia/Material -> Terraria/Substitute -> Terraria/Bridge -> XianXia/Product", row["route"])
+        data["shops"].clear()
+        self.assertTrue(all(row["cost"] is None for row in audit.analyze(data)["crate_sales"]))
+
+    def test_crate_chain_prefers_shortest_tie_and_cheaper_recipe_batch(self):
+        data = fixture()
+        data["fishingCrates"] = [{"id": 2, "rewards": [{"id": 1, "min": 1, "max": 2}]}]
+        data["shimmer"] = [{"input": 1, "output": 3}, {"input": 3, "output": 2}]
+        self.assertTrue(all(row["route"] == "recipe 1" for row in audit.analyze(data)["crate_sales"]))
+        data["recipes"][0].update(output=3, quantity=3)
+        for row in audit.analyze(data)["crate_sales"]:
+            self.assertEqual(row["cost"] * 3, 100)
+            self.assertTrue(row["candidate"])
+            self.assertIn("recipe 1", row["route"])
+            self.assertIn("Terraria/Substitute -> XianXia/Product", row["route"])
+        data["shimmer"] = [{"input": 2, "output": 2}]
+        self.assertTrue(all(row["cost"] is None for row in audit.analyze(data)["crate_sales"]))
+
     def test_crate_sale_paths_and_cli(self):
         data = fixture()
         self.assertIsNone(audit.analyze(data)["crate_sales"])
