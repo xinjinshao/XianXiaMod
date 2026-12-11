@@ -237,7 +237,13 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
         if supplies or any(counts.values()):
             raise ValueError("Expected no mod-generated supplies or registered structures")
     for name in require_walkable:
-        if not any(path.get("CavityToCenterWalkable") is True for path in report[name]):
+        if name == "GreenwoodGardens":
+            if not report[name]:
+                raise ValueError("No Greenwood gardens generated for shelter access checks")
+            for garden in report[name]:
+                if not any(garden.get(side + "ShelterWalkable") is True for side in ("Left", "Right")):
+                    raise ValueError(f"No supported route to Greenwood shelter at ({garden['X']}, {garden['Y']})")
+        elif not any(path.get("CavityToCenterWalkable") is True for path in report[name]):
             raise ValueError(f"No continuously supported route from cave to room: {name}")
     for structure in required:
         if counts[structure] == 0:
@@ -328,8 +334,8 @@ def main():
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-greenwood-approach", action="store_true",
                         help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
-    parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES), default=[],
-                        help="Require a continuously supported cave-to-center route for each named path type on generation and reload")
+    parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES | {"GreenwoodGardens"}), default=[],
+                        help="Require one supported route per selected cave path type or access to every Greenwood shelter on generation and reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",

@@ -186,7 +186,28 @@ class AuditWaitTests(unittest.TestCase):
                       Crops=6, CropFrames=[0, 18, 36, 0, 18, 36], BiomeActive=True,
                       BedIntact=True, WalkwayClear=True, Dry=True, ShelterIntact=True,
                       LeftApproachOpen=True, RightApproachOpen=False, LeftSweepClear=True, RightSweepClear=False)
+        gate = ("GreenwoodGardens",)
+        with self.assertRaisesRegex(ValueError, "No Greenwood gardens"):
+            runner.validate_generated_world(report, 2, require_walkable=gate)
+        left = dict(garden, LeftShelterWalkable=True, RightShelterWalkable=False)
+        right = dict(left, X=2600, LeftApproachOpen=False, LeftSweepClear=False, RightApproachOpen=True,
+                     RightSweepClear=True, LeftShelterWalkable=False, RightShelterWalkable=True)
+        pair = dict(report, GreenwoodGardens=[left, right])
+        runner.validate_generated_world(pair, 2, require_walkable=gate)
+        runner.validate_reload(pair, dict(pair), 2, require_walkable=gate)
+        cliff = dict(pair, GreenwoodGardens=[left, dict(right, RightShelterWalkable=False)])
+        runner.validate_generated_world(cliff, 2, require_greenwood_approach=True)
+        with self.assertRaisesRegex(ValueError, "No supported route.*2600, 473"):
+            runner.validate_generated_world(cliff, 2, require_walkable=gate)
+        with self.assertRaisesRegex(ValueError, "No supported route.*2600, 473"):
+            runner.validate_reload(pair, cliff, 2, require_walkable=gate)
+        for invalid in (dict(garden, LeftShelterWalkable=True), dict(left, RightShelterWalkable=0),
+                        dict(left, RightShelterWalkable=True)):
+            with self.assertRaisesRegex(AssertionError, "garden"):
+                runner.validate_generated_world(dict(report, GreenwoodGardens=[invalid]), 2)
         report["GreenwoodGardens"] = [garden]
+        with self.assertRaisesRegex(ValueError, "No supported route"):
+            runner.validate_generated_world(report, 2, require_walkable=gate)
         self.assertEqual(runner.validate_generated_world(report, 2, require_greenwood_approach=True)["GreenwoodGardens"], 1)
         runner.validate_reload(report, dict(report), 2, require_greenwood_approach=True)
         blocked = dict(garden, LeftApproachOpen=False, LeftSweepClear=False)

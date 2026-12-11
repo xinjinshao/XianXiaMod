@@ -88,6 +88,12 @@ def verify_gardens(report):
         assert all(garden.get(flag) is True for flag in ("BedIntact", "WalkwayClear", "Dry", "ShelterIntact")), garden
         verify_approaches(garden)
         verify_sweeps(garden)
+        # Older audits lack both fields. Never accept a partial or contradictory pair.
+        if "LeftShelterWalkable" in garden or "RightShelterWalkable" in garden:
+            for side in ("Left", "Right"):
+                walkable = garden.get(side + "ShelterWalkable")
+                assert type(walkable) is bool, f"Invalid garden shelter footing: {garden}"
+                assert not walkable or garden.get(side + "ApproachOpen") is True, f"Walkable through closed garden entrance: {garden}"
 
 
 def verify_thunder_shrines(report):
