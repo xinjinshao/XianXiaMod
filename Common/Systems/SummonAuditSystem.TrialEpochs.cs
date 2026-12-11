@@ -14,6 +14,78 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private static void AuditSnapshotDelivery(Action<bool, string> check, AuditOutputSocket[] sockets,
+        XianXiaPlayer authority, Func<byte[], int> decode)
+    {
+        var original = authority.CaptureSnapshot();
+        var player = Main.player[0];
+        var connection = Netplay.Connection;
+        var context = (Main.netMode, Main.myPlayer, CultivationNetworkingSystem.ClientSnapshots[0]);
+        try
+        {
+            byte[] Send(int destination, int energy)
+            {
+                int[] before = sockets.Select(socket => socket.Sent.Count).ToArray();
+                authority.spiritualEnergy = energy;
+                authority.SyncPlayer(destination, -1, false);
+                byte[] frame = sockets[Math.Max(destination, 0)].Sent.Last();
+                for (int peer = 0; peer < sockets.Length; peer++)
+                {
+                    bool receives = destination == -1 || destination == peer;
+                    check(sockets[peer].Sent.Count == before[peer] + (receives ? 1 : 0)
+                        && (!receives || sockets[peer].Sent.Last().SequenceEqual(frame)),
+                        $"native cultivation snapshot reaches only intended clients: {destination}/{peer}");
+                }
+                return frame;
+            }
+
+            byte[] first = Send(-1, 21);
+            byte[] directed = Send(2, 22);
+            byte[] latest = Send(-1, 23);
+            long Order(byte[] frame) => BitConverter.ToInt64(frame, frame.Length - sizeof(long));
+            check(Order(first) > 0 && Order(first) < Order(directed) && Order(directed) < Order(latest),
+                "native directed and broadcast snapshots share increasing delivery order");
+            foreach (int peer in new[] { 0, 1, 2 })
+            {
+                Main.netMode = NetmodeID.MultiplayerClient;
+                Main.myPlayer = peer;
+                Netplay.Connection = new RemoteServer();
+                CultivationNetworkingSystem.ClientSnapshots[0] = 0;
+                XianXiaPlayer Replica()
+                {
+                    Main.player[0] = new Player { whoAmI = 0, active = true, statLife = 100 };
+                    var copy = Main.player[0].GetModPlayer<XianXiaPlayer>();
+                    copy.ApplySnapshot(original);
+                    return copy;
+                }
+                var replica = Replica();
+                byte[] start = peer == 2 ? directed : first;
+                check(decode(start) == MessageID.ModPacket
+                    && replica.CaptureSnapshot() == (original with { Energy = peer == 2 ? 22 : 21 }),
+                    $"native snapshot decoder accepts first delivery for peer {peer}");
+                check(decode(latest) == MessageID.ModPacket
+                    && replica.CaptureSnapshot() == (original with { Energy = 23 }),
+                    $"native snapshot decoder accepts a newer broadcast across sequence gaps for peer {peer}");
+                decode(start);
+                check(replica.CaptureSnapshot() == (original with { Energy = 23 }),
+                    $"native delayed snapshot cannot roll back peer {peer}");
+                var replacement = Replica();
+                decode(latest);
+                decode(first);
+                check(replacement.CaptureSnapshot() == original
+                    && CultivationNetworkingSystem.ClientSnapshots[0] == Order(latest),
+                    $"native duplicate and delayed packets cannot overwrite a replacement slot for peer {peer}");
+            }
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, CultivationNetworkingSystem.ClientSnapshots[0]) = context;
+            Main.player[0] = player;
+            Netplay.Connection = connection;
+            authority.ApplySnapshot(original);
+        }
+    }
+
     private static void AuditTrialEpochs(Action<bool,string> check)
     {
         Player previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer;
@@ -49,6 +121,7 @@ public partial class SummonAuditSystem
             var state = authority.GetModPlayer<XianXiaPlayer>();
             var active = new CultivationSnapshot(20,3,true,5,120,2,3,1,0,0,0,0);
             check(state.TryInitializeNetwork(active),"native trial epoch fixture imports actual active trial state");
+            AuditSnapshotDelivery(check, outputs, state, Decode);
             long firstSession = state.TribulationSession; var system = new TribulationEpochSystem(); system.PostUpdatePlayers();
             byte[] first = LastEpoch(outputs[0]);
             check(BitConverter.ToInt64(first,first.Length - 8) == firstSession && firstSession > 0,
