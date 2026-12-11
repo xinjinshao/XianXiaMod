@@ -158,7 +158,12 @@ class RewardTests(unittest.TestCase):
         verify_moonbone_chest(court, walk=True, structure="Heaven court")
         furnace = {role: log.replace("Heaven court", "Furnace workshop").replace("2/20/2", "9/10/1")
                    for role, log in court.items()}
+        furnace_hint = "Loopback Furnace workshop chest Reader1 read ledger hint for empty chest"
+        furnace["Reader1-reload"] = furnace_hint + "\n" + furnace["Reader1-reload"]
         verify_moonbone_chest(furnace, walk=True, structure="Furnace workshop")
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**furnace, "Reader1-reload": furnace["Reader1-reload"].replace(furnace_hint, "")},
+                                  walk=True, structure="Furnace workshop")
         inventory = "bars=3 ore=0 wood=10 recall=1"
         saved_workshop = "Loopback Furnace workshop chest Reader0 saved workshop inventory " + inventory
         reloaded_workshop = "Loopback Furnace workshop chest Reader0 reloaded workshop inventory " + inventory
@@ -185,8 +190,13 @@ class RewardTests(unittest.TestCase):
                                   walk=True, structure="Furnace workshop")
         sect = {role: log.replace("Heaven court", "Sect ruin").replace("2/20/2", "10/2/2/10")
                 for role, log in court.items()}
+        sect_hint = "Loopback Sect ruin chest Reader1 read ledger hint for empty chest"
+        sect["Reader1-reload"] = sect_hint + "\n" + sect["Reader1-reload"]
         sect["server"] = "Loopback Sect ruin chest server bundle=10/2/2/10\n" + sect["server"]
         verify_moonbone_chest(sect, walk=True, structure="Sect ruin")
+        with self.assertRaises(RuntimeError):
+            verify_moonbone_chest({**sect, "Reader1-reload": sect["Reader1-reload"].replace(sect_hint, "")},
+                                  walk=True, structure="Sect ruin")
         restored = "Loopback Sect ruin chest Reader0 reloaded sect inventory 10/2/2/10"
         sect_stock = {**sect, "Reader0": sect["Reader0"] + "\nLoopback Sect ruin chest Reader0 saved sect inventory 10/2/2/10",
                       "sect-reload": sect["Reader1-reload"].replace("Reader1", "Reader0") + "\n" + restored}

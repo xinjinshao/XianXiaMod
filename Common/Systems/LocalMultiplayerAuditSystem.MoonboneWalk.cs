@@ -401,11 +401,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
-        if (site == ChestSite.GreenwoodGarden && reload)
-        {
-            if (!CheckGardenLedgerNotice(local, chestX, chestY)) return;
-            Report($"{log} {role} read ledger hint for empty chest");
-        }
+        if (reload && !CheckSupplyLedgerNotice(local, chestX, chestY, site, log)) return;
         bool saveSectWinner = false;
         if (site == ChestSite.SectRuin) supplies = SectRuinChestSupplies(chest);
         if (!reload && supplies != null && ChestHasSupplies(chest, supplies))
@@ -504,12 +500,20 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
 
-    private bool CheckGardenLedgerNotice(Player player, int chestX, int chestY)
+    private bool CheckSupplyLedgerNotice(Player player, int chestX, int chestY, ChestSite site, string log)
     {
+        string kind = site switch
+        {
+            ChestSite.GreenwoodGarden => "Garden",
+            ChestSite.FurnaceWorkshop => "Workshop",
+            ChestSite.SectRuin => "Hall",
+            _ => null
+        };
+        if (kind == null) return true;
         var ledger = new Item(ModContent.ItemType<Content.Items.Guides.SectLedger>()).ModItem;
         var origin = player.Center.ToTileCoordinates();
         string offset = NearbySupplyGuide.RelativeLocation(origin, new Point(chestX, chestY));
-        expectedSupplyNotice = ledger.GetLocalization("Guidance.SupplyGarden").Format(offset);
+        expectedSupplyNotice = ledger.GetLocalization("Guidance.Supply" + kind).Format(offset);
         supplyNoticeCount = 0;
         int previous = player.altFunctionUse;
         try
@@ -517,8 +521,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!ledger.AltFunctionUse(player)) { FailWipe("Sect Ledger did not accept its alternate use"); return false; }
             player.altFunctionUse = 2;
             ledger.UseItem(player);
-            if (supplyNoticeCount == 1) return true;
-            FailWipe($"Sect Ledger emitted {supplyNoticeCount} matching garden supply hints");
+            if (supplyNoticeCount == 1)
+            {
+                Report($"{log} {role} read ledger hint for empty chest");
+                return true;
+            }
+            FailWipe($"Sect Ledger emitted {supplyNoticeCount} matching {kind} supply hints");
             return false;
         }
         finally
