@@ -54,6 +54,7 @@ public class StarAbyssBridgeSystem : ModSystem
     {
         ClearWorld();
         var refusals = new Dictionary<string,int>();
+        bool preferRope = ModCompatibilitySystem.CalamityLoaded;
         // Only widen the search when the ordinary pass failed in every source region.
         for (int pass = 0; pass < 2 && Bridges.Count == 0; pass++)
         foreach (Rectangle source in regions) {
@@ -66,13 +67,28 @@ public class StarAbyssBridgeSystem : ModSystem
                     var area = new Rectangle(x,y,Width,Height);
                     if (TryBuild(area, GenVars.structures, out var connector, out string reason, preview: true))
                     {
-                        if (connector.Width == 0)
+                        bool useRope = false;
+                        if (preferRope)
+                        {
+                            if (TryBuild(area, GenVars.structures, out var rope, out _, preview: true, requireDrop: true) && rope.Width > 0)
+                                useRope = true;
+                            else
+                            {
+                                Rectangle ropeSite = PreferConnectedSite(area, BridgeSearchBounds(source, fallback: true),
+                                    GenVars.structures, requireDrop: true);
+                                useRope = ropeSite != area;
+                                area = ropeSite;
+                            }
+                        }
+                        if (!useRope && connector.Width == 0)
                             area = PreferConnectedSite(area, search, GenVars.structures);
-                        if (!TryBuild(area, GenVars.structures, out connector, out reason))
+                        if (!TryBuild(area, GenVars.structures, out connector, out reason, requireDrop: useRope))
                             continue;
                         Bridges.Add(area);
                         if (connector.Width > 0)
                             Connectors.Add(area, connector);
+                        if (useRope && connector.Width > 0)
+                            preferRope = false;
                         TryPlaceSupplyChest(area);
                         built = true;
                     }
@@ -91,7 +107,7 @@ public class StarAbyssBridgeSystem : ModSystem
         return Rectangle.Intersect(source, new Rectangle(12, rock, Main.maxTilesX - 24, Main.maxTilesY - 180 - rock));
     }
 
-    internal static Rectangle PreferConnectedSite(Rectangle fallback, Rectangle search, StructureMap structures)
+    internal static Rectangle PreferConnectedSite(Rectangle fallback, Rectangle search, StructureMap structures, bool requireDrop = false)
     {
         foreach (int offsetY in new[] { 0, 6, -6, 12, -12, 18, -18, 24, -24 })
         foreach (int offsetX in new[] { 0, 6, -6, 12, -12, 18, -18, 24, -24 })
@@ -100,7 +116,7 @@ public class StarAbyssBridgeSystem : ModSystem
                 continue;
 
             var candidate = new Rectangle(fallback.X + offsetX, fallback.Y + offsetY, Width, Height);
-            if (search.Contains(candidate) && TryBuild(candidate, structures, out var path, out _, preview: true)
+            if (search.Contains(candidate) && TryBuild(candidate, structures, out var path, out _, preview: true, requireDrop: requireDrop)
                 && path.Width > 0)
                 return candidate;
         }
@@ -109,7 +125,7 @@ public class StarAbyssBridgeSystem : ModSystem
         for (int x = search.Left; x <= search.Right - Width; x += 3)
         {
             var candidate = new Rectangle(x, y, Width, Height);
-            if (candidate != fallback && TryBuild(candidate, structures, out var path, out _, preview: true)
+            if (candidate != fallback && TryBuild(candidate, structures, out var path, out _, preview: true, requireDrop: requireDrop)
                 && path.Width > 0)
                 return candidate;
         }
@@ -144,7 +160,7 @@ public class StarAbyssBridgeSystem : ModSystem
     internal static bool TryBuild(Rectangle area,StructureMap structures) => TryBuild(area, structures, out _, out _);
     internal static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector)
         => TryBuild(area, structures, out connector, out _);
-    private static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector, out string reason, bool preview = false)
+    private static bool TryBuild(Rectangle area, StructureMap structures, out Rectangle connector, out string reason, bool preview = false, bool requireDrop = false)
     {
         connector = default;
         reason = "configuration mode or bounds";
@@ -170,7 +186,7 @@ public class StarAbyssBridgeSystem : ModSystem
                 || (tile.HasTile && (tile.TileType >= allowed.Length || !allowed[tile.TileType]))) return false;
         }
         connector = WorldGenerationAccess.FindDrySideConnector(area, area.Top + LowerLandingRow, 3,
-            ConnectorLimit, structures, allowed, MaximumExitDrop, requireOuterClearance: true);
+            ConnectorLimit, structures, allowed, MaximumExitDrop, requireOuterClearance: true, requireDrop: requireDrop);
         if (preview)
         {
             reason = "candidate";

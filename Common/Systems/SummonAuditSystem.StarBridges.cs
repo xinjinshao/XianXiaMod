@@ -171,6 +171,8 @@ public partial class SummonAuditSystem
                     check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, new StructureMap()) == area
                         && Main.tile[area.Right, landing - 2].HasTile,
                         "native bridge finds a connected site outside the local search radius without carving");
+                    check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, new StructureMap(), requireDrop: true) == distant,
+                        "native rope search skips exits that lead to level ground");
                     var reservedCave = new StructureMap();
                     reservedCave.AddProtectedStructure(new Rectangle(area.Right, landing - 6, 20, 7));
                     check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, reservedCave) == distant,
@@ -201,6 +203,8 @@ public partial class SummonAuditSystem
                         "native star bridge respects structure protection below the connector");
                     ResetCave();
                     OpenDrop();
+                    check(StarAbyssBridgeSystem.PreferConnectedSite(distant, column, new StructureMap(), requireDrop: true) == area,
+                        "native rope search accepts the same cavity after a safe dry drop opens");
                     check(StarAbyssBridgeSystem.TryBuild(area, new StructureMap(), out var dryPath)
                         && dryPath.Width == 8 && WorldGenerationAccess.HasPathClearance(dryPath)
                         && WorldGenerationAccess.GetDryExitDrop(dryPath.Right, landing, 1,

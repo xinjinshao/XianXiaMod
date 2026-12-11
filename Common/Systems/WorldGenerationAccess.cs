@@ -88,7 +88,8 @@ internal static class WorldGenerationAccess
     }
 
     internal static Rectangle FindDrySideConnector(Rectangle area, int floor, int minimumWidth, int maximumWidth,
-        StructureMap structures, bool[] allowed, int maximumExitDrop = 0, bool[] exteriorTiles = null, bool requireOuterClearance = false)
+        StructureMap structures, bool[] allowed, int maximumExitDrop = 0, bool[] exteriorTiles = null, bool requireOuterClearance = false,
+        bool requireDrop = false)
     {
         for (int width = minimumWidth; width <= maximumWidth; width++)
         foreach (bool left in new[] { true, false })
@@ -101,7 +102,7 @@ internal static class WorldGenerationAccess
             var path = new Rectangle(left ? exit + 1 : entrance, floor - 4, width, 5);
             int outward = left ? -1 : 1;
             int exitDrop = GetDryExitDrop(exit, floor, outward, maximumExitDrop);
-            if (exitDrop < 0 || (requireOuterClearance && !HasOuterClearance(path, area)))
+            if (exitDrop < (requireDrop ? 1 : 0) || (requireOuterClearance && !HasOuterClearance(path, area)))
                 continue;
 
             bool safe = structures.CanPlace(path, allowed, 2)
