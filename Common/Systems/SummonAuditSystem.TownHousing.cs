@@ -736,6 +736,11 @@ public partial class SummonAuditSystem
             foreach (var packet in inbound.Sent.Where(p => p[2] is MessageID.SyncItem or MessageID.ItemOwner))
                 Decode(packet, 256);
             CheckGroundIsolation("decoded owner");
+            Item detached = Main.item[a].Clone();
+            check(ItemLoader.CanStackInWorld(detached, new Item(first))
+                && ItemLoader.CanStackInWorld(new Item(first), detached)
+                && !ItemLoader.CanStackInWorld(Main.item[a], detached),
+                "a detached clone can merge without clearing protection on the original reward");
             for (int i = 0; i < 58; i++) claimant.inventory[i] = new Item(ItemID.DirtBlock, 9999);
             claimant.inventory[0] = new Item(first);
             claimant.inventory[0].stack = claimant.inventory[0].maxStack - 1;
@@ -752,6 +757,9 @@ public partial class SummonAuditSystem
             grab.Invoke(claimant, new object[] { peer });
             check(claimant.inventory[1].type == second && claimant.inventory[1].stack == taken && !Main.item[b].active,
                 "freeing a separate slot picks up the complete second reward");
+            check(ItemLoader.CanStackInWorld(claimant.inventory[1].Clone(), new Item(second))
+                && !ItemLoader.CanStackInWorld(Main.item[a], new Item(first)),
+                "a re-dropped inventory copy can merge while the partially collected reward stays isolated");
             var updates = outbound.Sent.Where(p => p[2] == MessageID.SyncItem).ToArray();
             string trace = string.Join(",", updates.Select(p => $"{BitConverter.ToInt16(p, 3)}:{BitConverter.ToInt16(p, 21)}"));
             check(updates.Any(p => BitConverter.ToInt16(p, 3) == a) && updates.Any(p => BitConverter.ToInt16(p, 3) == b),

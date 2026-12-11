@@ -11,6 +11,14 @@ public sealed class CommissionGroundReward : GlobalItem
     public override bool InstancePerEntity => true;
     private bool reservedReward;
 
+    // The network flag belongs to the decoded ground instance, never its inventory or drop copies.
+    public override GlobalItem Clone(Item from, Item to)
+    {
+        var copy = (CommissionGroundReward)base.Clone(from, to);
+        copy.reservedReward = false;
+        return copy;
+    }
+
     public override bool AppliesToEntity(Item item, bool lateInstantiation) =>
         item.ModItem?.Mod is global::XianXia.XianXia && item.maxStack > 1;
 
