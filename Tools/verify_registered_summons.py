@@ -296,8 +296,19 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
                     and type(x) is int and (x + width == bridge["X"] or x == bridge["X"] + bridge["Width"])
                     and path.get("Y") == bridge["Y"] + 21 and path.get("Height") == 5
                     and all(path.get(flag) is True for flag in ("Supported", "Dry", "Clear", "OpenCavityExit", "RopeIntact")))
-        if not any(has_star_rope(bridge) for bridge in report["StarAbyssBridges"]):
-            raise ValueError("No safe Star Abyss rope connector")
+        bridges = report["StarAbyssBridges"]
+        if not any(has_star_rope(bridge) for bridge in bridges):
+            if not bridges:
+                raise ValueError("No safe Star Abyss rope connector: no bridges generated")
+            candidates = []
+            for bridge in bridges:
+                path = bridge.get("Connector")
+                location = f"({bridge['X']}, {bridge['Y']})"
+                candidates.append(
+                    f"{location} drop={path.get('ExitDrop')}, rope={path.get('RopeIntact')}"
+                    if isinstance(path, dict) else f"{location} no connector"
+                )
+            raise ValueError("No safe Star Abyss rope connector: " + "; ".join(candidates))
     for name in require_walkable:
         if name in ("MoonboneTerraces", "FallenHeavenCourts"):
             if not any((site.get("Connector") or {}).get("CaveToLandingWalkable") is True

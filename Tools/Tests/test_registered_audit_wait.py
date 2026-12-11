@@ -244,14 +244,19 @@ class AuditWaitTests(unittest.TestCase):
                       ])
         bridge = dict(X=100, Y=100, Width=45, Height=27, CrystalTiles=252, GeometryIntact=True,
                       InteriorClear=True, Dry=True, BiomeActive=True, MembraneIntact=True, Connector=None)
+        with self.assertRaisesRegex(ValueError, "no bridges generated"):
+            runner.validate_generated_world(report, 1, require_star_rope=True)
         report["StarAbyssBridges"] = [bridge]
         runner.validate_generated_world(report, 1)
-        with self.assertRaisesRegex(ValueError, "No safe Star Abyss rope connector"):
+        with self.assertRaisesRegex(ValueError, r"\(100, 100\) no connector"):
             runner.validate_generated_world(report, 1, require_star_rope=True)
         path = dict(X=97, Y=121, Width=3, Height=5, Supported=True, Dry=True, Clear=True,
                     OpenCavityExit=True, RopeIntact=True, ExitDrop=8)
         bridge["Connector"] = path
         runner.validate_reload(report, report, 1, require_star_rope=True)
+        with self.assertRaisesRegex(ValueError, "drop=0, rope=False"):
+            flat = {**report, "StarAbyssBridges": [{**bridge, "Connector": {**path, "ExitDrop": 0, "RopeIntact": False}}]}
+            runner.validate_generated_world(flat, 1, require_star_rope=True)
         for change in (dict(X=98), dict(RopeIntact=False), dict(Dry=False), dict(ExitDrop=0), dict(ExitDrop=9)):
             with self.subTest(change=change), self.assertRaisesRegex(ValueError, "No safe Star Abyss rope connector"):
                 reloaded = {**report, "StarAbyssBridges": [{**bridge, "Connector": {**path, **change}}]}
