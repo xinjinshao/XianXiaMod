@@ -240,6 +240,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             || (site == ChestSite.GreenwoodGarden && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-right.enabled")));
         bool walkToChest = !reload && (site != ChestSite.Moonbone || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest-walk.enabled")));
         bool smelt = site == ChestSite.FurnaceWorkshop && File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-smelt.enabled"));
+        bool smith = smelt && File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-chain.enabled"));
         string approach = Path.Combine(root, "moonbone-chest-approach.txt");
         bool released = File.Exists(Path.Combine(root, "moonbone-release.enabled"));
         if (server)
@@ -343,7 +344,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (workshopSmelting)
         {
-            SmeltWorkshopSupplies(local, chestX, chestY, log);
+            if (workshopSmithing)
+                SmithWorkshopChain(local, chestX, chestY, log);
+            else
+                SmeltWorkshopSupplies(local, chestX, chestY, log, smith);
             return;
         }
         if (shallowMining)
@@ -427,9 +431,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"{log} {role} opened empty");
             if (reload && smelt)
             {
-                if (!HasWorkshopInventory(local, bars: 3, ore: 0))
+                if (!HasWorkshopInventory(local, bars: smith ? 2 : 3, ore: 0, chain: smith ? 15 : 0))
                 { FailWipe($"workshop smelter reloaded with unexpected inventory: {role}"); return; }
-                Report($"{log} {role} reloaded workshop inventory bars=3 ore=0 wood=10 recall=1");
+                Report($"{log} {role} reloaded workshop inventory {WorkshopInventoryEvidence(smith)}");
             }
             if (reload && site == ChestSite.GreenwoodGarden
                 && File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-brew.enabled")))
@@ -474,14 +478,14 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private int moonboneChestIndex;
     private bool greenwoodBrewing;
-    private bool workshopSmelting;
+    private bool workshopSmelting, workshopSmithing;
     private bool moonboneChestWalking, moonboneChestReached;
     private bool shallowMining;
     private bool shallowMineReady, shallowMineStruck;
     private int shallowMineSettledTicks;
     private int shallowMineStoneBefore;
 
-    private void SmeltWorkshopSupplies(Player player, int chestX, int chestY, string log)
+    private void SmeltWorkshopSupplies(Player player, int chestX, int chestY, string log, bool smith)
     {
         int destination = (chestX - 5) * 16;
         if (++wormTicks > 240 || System.Math.Abs(player.Bottom.Y - (chestY + 2) * 16) > 6)
@@ -510,14 +514,56 @@ public sealed partial class LocalMultiplayerAuditSystem
             { FailWipe($"workshop inventory mismatch after batch {batch}"); return; }
         }
         if (AvailableChestRecipe(ItemID.IronBar) != null) { FailWipe("workshop supplied a fourth iron bar"); return; }
+        if (smith)
+        {
+            if (AvailableChestRecipe(ItemID.Chain) != null) { FailWipe("workshop chain available before reaching the anvil"); return; }
+            workshopSmithing = true;
+            wormTicks = 0;
+            return;
+        }
+        SaveWorkshopCrafter(player, log, smith: false);
+    }
+
+    private void SmithWorkshopChain(Player player, int chestX, int chestY, string log)
+    {
+        int destination = (chestX + 9) * 16;
+        if (++wormTicks > 300 || System.Math.Abs(player.Bottom.Y - (chestY + 2) * 16) > 6)
+        { FailWipe($"workshop smith could not reach the anvil: {player.Center}"); return; }
+        if (player.Center.X < destination)
+        {
+            player.velocity.X = 2.5f;
+            return;
+        }
+        player.velocity.X = 0;
+        player.AdjTiles();
+        int slot = System.Array.FindIndex(player.inventory, 0, 50, item => item.IsAir);
+        Recipe recipe = AvailableChestRecipe(ItemID.Chain);
+        if (slot < 0 || !player.adjTile[TileID.Anvils] || recipe == null || !Main.mouseItem.IsAir)
+        { FailWipe("workshop chain recipe unavailable at the anvil"); return; }
+        Main.CraftItem(recipe);
+        if (Main.mouseItem.type != ItemID.Chain || Main.mouseItem.stack != 15)
+        { FailWipe("workshop chain recipe did not produce fifteen chains"); return; }
+        Main.mouseLeft = Main.mouseLeftRelease = true;
+        ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
+        if (!Main.mouseItem.IsAir || !HasWorkshopInventory(player, bars: 2, ore: 0, chain: 15))
+        { FailWipe("workshop inventory mismatch after crafting chain"); return; }
+        SaveWorkshopCrafter(player, log, smith: true);
+    }
+
+    private void SaveWorkshopCrafter(Player player, string log, bool smith)
+    {
         if (!SaveChestAuditCharacter(player)) return;
-        Report($"{log} {role} saved workshop inventory bars=3 ore=0 wood=10 recall=1");
+        Report($"{log} {role} saved workshop inventory {WorkshopInventoryEvidence(smith)}");
         role = null;
     }
 
-    private static bool HasWorkshopInventory(Player player, int bars, int ore) =>
+    private static string WorkshopInventoryEvidence(bool smith) =>
+        smith ? "bars=2 ore=0 wood=10 recall=1 chain=15" : "bars=3 ore=0 wood=10 recall=1";
+
+    private static bool HasWorkshopInventory(Player player, int bars, int ore, int chain = 0) =>
         CountCarriedItem(player, ItemID.IronBar) == bars && CountCarriedItem(player, ItemID.IronOre) == ore
-        && CountCarriedItem(player, ItemID.Wood) == 10 && CountCarriedItem(player, ItemID.RecallPotion) == 1;
+        && CountCarriedItem(player, ItemID.Wood) == 10 && CountCarriedItem(player, ItemID.RecallPotion) == 1
+        && CountCarriedItem(player, ItemID.Chain) == chain;
 
     private static Recipe AvailableChestRecipe(int type)
     {

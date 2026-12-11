@@ -160,6 +160,14 @@ class RewardTests(unittest.TestCase):
         smelted = {**furnace, "Reader0": furnace["Reader0"] + "\n" + saved_workshop,
                    "smelter-reload": furnace["Reader1-reload"].replace("Reader1", "Reader0") + "\n" + reloaded_workshop}
         verify_moonbone_chest(smelted, walk=True, structure="Furnace workshop", smelt=True)
+        forged = {role: log.replace(inventory, "bars=2 ore=0 wood=10 recall=1 chain=15")
+                  for role, log in smelted.items()}
+        verify_moonbone_chest(forged, walk=True, structure="Furnace workshop", smelt=True, smith=True)
+        for wrong in ("bars=3 ore=0 wood=10 recall=1 chain=15", "bars=2 ore=0 wood=10 recall=1 chain=14", inventory):
+            with self.assertRaises(RuntimeError):
+                verify_moonbone_chest({**forged, "smelter-reload": forged["smelter-reload"].replace(
+                    "bars=2 ore=0 wood=10 recall=1 chain=15", wrong)},
+                    walk=True, structure="Furnace workshop", smelt=True, smith=True)
         for incorrect in ("bars=2", "ore=3", "wood=9", "recall=0"):
             field = incorrect.split("=")[0]
             original = next(entry for entry in inventory.split() if entry.startswith(field + "="))
