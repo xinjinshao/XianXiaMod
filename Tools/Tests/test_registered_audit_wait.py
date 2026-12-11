@@ -341,6 +341,16 @@ class AuditWaitTests(unittest.TestCase):
         def route(clear, walkable):
             return dict(positive, SectRuinPaths=[dict(path, CavityToCenterClear=clear, CavityToCenterWalkable=walkable)])
         runner.validate_reload(route(True, False), route(True, False), 2)
+        gate = ("SectRuinPaths",)
+        runner.validate_generated_world(route(True, True), 2, require_walkable=gate)
+        runner.validate_reload(route(True, True), route(True, True), 2, require_walkable=gate)
+        for unsupported in (connected, route(True, False), dict(positive, SectRuinPaths=[])):
+            with self.assertRaisesRegex(ValueError, "supported route.*SectRuinPaths"):
+                runner.validate_generated_world(unsupported, 2, require_walkable=gate)
+        with self.assertRaisesRegex(ValueError, "supported route.*FurnaceWorkshopPaths"):
+            runner.validate_generated_world(route(True, True), 2, require_walkable=gate + ("FurnaceWorkshopPaths",))
+        with self.assertRaisesRegex(ValueError, "supported route.*SectRuinPaths"):
+            runner.validate_reload(route(True, True), route(True, False), 2, require_walkable=gate)
         with self.assertRaisesRegex(AssertionError, "Invalid footing"):
             runner.validate_generated_world(route(True, 1), 2)
         with self.assertRaisesRegex(AssertionError, "Walkable without clearance"):
@@ -446,6 +456,8 @@ class AuditWaitTests(unittest.TestCase):
                 (["--world", "unused.wld", "--world-size", "3"], "--world-size"),
                 (["--generate-world", "--world-size", "4"], "--world-size"),
                 (["--world", "unused.wld", "--require-structure", "SectRuinPaths"], "--require-structure"),
+                (["--world", "unused.wld", "--require-walkable", "SectRuinPaths"], "--require-walkable"),
+                (["--generate-world", "--disable-mod-worldgen", "--require-walkable", "FurnaceWorkshopPaths"], "--disable-mod-worldgen"),
                 (["--world", "unused.wld", "--require-gold-supplies"], "--require-gold-supplies")):
             with self.subTest(options=options):
                 result = subprocess.run(base + options, capture_output=True, text=True)

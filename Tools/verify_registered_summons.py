@@ -10,7 +10,7 @@ import socket
 import subprocess
 import time
 import uuid
-from verify_saved_world_audit import STRUCTURES, verify_all_structures, verify_objects
+from verify_saved_world_audit import PATH_STRUCTURES, STRUCTURES, verify_all_structures, verify_objects
 
 
 FATAL_MARKERS = ("Load failed!  No backup found.", "Main engine crash")
@@ -180,7 +180,7 @@ SPECIAL_WORLD_FLAGS = (
 
 
 def validate_generated_world(report, size, required=(), *, require_gold_supplies=False, require_moonbone_connector=False,
-                             require_greenwood_approach=False, empty_world_generation_setting=None, expected_difficulty=None,
+                             require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None, expected_difficulty=None,
                              expected_seed=None):
     if expected_difficulty is not None:
         validate_world_difficulty(report, expected_difficulty, field="WorldDifficulty")
@@ -236,6 +236,9 @@ def validate_generated_world(report, size, required=(), *, require_gold_supplies
                 raise ValueError(f"Expected no mod-generated content: {field}")
         if supplies or any(counts.values()):
             raise ValueError("Expected no mod-generated supplies or registered structures")
+    for name in require_walkable:
+        if not any(path.get("CavityToCenterWalkable") is True for path in report[name]):
+            raise ValueError(f"No continuously supported route from cave to room: {name}")
     for structure in required:
         if counts[structure] == 0:
             raise ValueError(f"Required structure did not generate: {structure}")
@@ -248,9 +251,10 @@ def describe_gold_chest_budget(supplies):
             f"Total lower-grade spirit stones: {sum(quantities)}.")
 
 
-def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, empty_world_generation_setting=None,
+def validate_reload(generated, reloaded, size, *, require_greenwood_approach=False, require_walkable=(), empty_world_generation_setting=None,
                     expected_difficulty=None, expected_seed=None):
     validate_generated_world(reloaded, size, require_greenwood_approach=require_greenwood_approach,
+                             require_walkable=require_walkable,
                              empty_world_generation_setting=empty_world_generation_setting,
                              expected_difficulty=expected_difficulty, expected_seed=expected_seed)
     for field in ("Width", "Height", "Surface", "ModTiles", "ModWalls", "Objects", "GoldChestSupplies",
@@ -324,6 +328,8 @@ def main():
                         help="Require at least one verified Moonbone terrace connector in the generated world")
     parser.add_argument("--require-greenwood-approach", action="store_true",
                         help="Require at least one Greenwood garden entrance to pass the player collision sweep before and after reload")
+    parser.add_argument("--require-walkable", action="append", choices=sorted(PATH_STRUCTURES), default=[],
+                        help="Require a continuously supported cave-to-center route for each named path type on generation and reload")
     parser.add_argument("--require-structure", action="append", choices=tuple(STRUCTURES), default=[],
                         help="Require at least one valid generated structure of this type; repeat as needed")
     parser.add_argument("--require-gold-supplies", action="store_true",
@@ -414,12 +420,14 @@ def main():
         parser.error("--require-moonbone-connector requires --generate-world")
     if args.require_greenwood_approach and not args.generate_world:
         parser.error("--require-greenwood-approach requires --generate-world")
+    if args.require_walkable and not args.generate_world:
+        parser.error("--require-walkable requires --generate-world")
     if args.require_structure and not args.generate_world:
         parser.error("--require-structure requires --generate-world")
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
     if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies
-                                      or args.require_moonbone_connector or args.require_greenwood_approach):
+                                      or args.require_moonbone_connector or args.require_greenwood_approach or args.require_walkable):
         parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
@@ -591,6 +599,7 @@ def main():
                                           require_gold_supplies=args.require_gold_supplies,
                                           require_moonbone_connector=args.require_moonbone_connector,
                                           require_greenwood_approach=args.require_greenwood_approach,
+                                          require_walkable=args.require_walkable,
                                           empty_world_generation_setting=empty_world_generation_setting,
                                           expected_difficulty=expected_difficulty, expected_seed=args.seed)
         print(f"Generated world dimensions, object frames and registered structures passed: {counts}")
@@ -604,6 +613,7 @@ def main():
                                  verify_gold_chest=args.require_gold_supplies)
         validate_reload(generated, reloaded, args.world_size or 1,
                         require_greenwood_approach=args.require_greenwood_approach,
+                        require_walkable=args.require_walkable,
                         empty_world_generation_setting=empty_world_generation_setting, expected_difficulty=expected_difficulty,
                         expected_seed=args.seed)
         validate_special_world(reloaded, args.require_special_world)
