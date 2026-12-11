@@ -116,6 +116,7 @@ def run(engine, dotnet, package, readers, world):
     password = secrets.token_hex(12)
     processes = []
     catalog = "--catalog" in sys.argv
+    bosses = "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -127,7 +128,9 @@ def run(engine, dotnet, package, readers, world):
             Language="en-US", LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
-        if catalog:
+        if bosses:
+            (save / "bosses.enabled").touch()
+        elif catalog:
             (save / "catalog.enabled").touch()
         args = [dotnet, "tModLoader.dll", "-nosteam", "-xianxia-loopback", "-tmlsavedirectory", save,
                 "-modpath", mods, "-port", port, "-pass", password, *extra]
@@ -197,8 +200,23 @@ def run(engine, dotnet, package, readers, world):
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog:
+            if not catalog and not bosses:
                 wait_for("server", "Loopback seeded " + name)
+        if bosses:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback bosses ready {name}")
+            encounters = ("SpiritVeinWyrm", "GardenWarden", "BlackFurnaceIronGolem", "TribulationCloudAvatar",
+                          "ThunderMarshJiao", "AbyssalStarWomb", "FormlessSwordSoul", "GreenwoodMedicineKingEcho",
+                          "HeavenTabletGuardian", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore")
+            if {boss + "Bag" for boss in encounters} != BAG_RULES.keys():
+                raise RuntimeError("Encounter list differs from registered bag expectations")
+            for count, boss in enumerate(encounters, 1):
+                (root / "server" / (boss + ".enabled")).touch()
+                for name in roles:
+                    wait_for(name, f"Loopback defeated {name} {boss} count={count} reputation=")
+            print("Verified twelve boss deaths, progression and one bag per participant", flush=True)
+            return
         if catalog:
             peers = ("Reader0", "Reader1")
             for name in peers:
@@ -299,4 +317,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg != "--catalog"))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if arg not in ("--catalog", "--bosses")))
