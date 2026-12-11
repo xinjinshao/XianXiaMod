@@ -20,9 +20,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool shallowChest = File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-chest.enabled"));
         bool greenwoodChest = File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-chest.enabled"));
         bool sectChest = File.Exists(Path.Combine(Main.SavePath, "sect-ruin-chest.enabled"));
-        if (sectChest || greenwoodChest || courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        bool furnaceChest = File.Exists(Path.Combine(Main.SavePath, "furnace-workshop-chest.enabled"));
+        if (furnaceChest || sectChest || greenwoodChest || courtChest || thunderChest || shallowChest
+            || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
         {
-            CheckCaveChest(server, sectChest ? ChestSite.SectRuin : greenwoodChest ? ChestSite.GreenwoodGarden
+            CheckCaveChest(server, furnaceChest ? ChestSite.FurnaceWorkshop
+                : sectChest ? ChestSite.SectRuin : greenwoodChest ? ChestSite.GreenwoodGarden
                 : shallowChest ? ChestSite.ShallowChamber : thunderChest ? ChestSite.ThunderShrine
                 : courtChest ? ChestSite.HeavenCourt : ChestSite.Moonbone);
             return;
@@ -113,20 +116,29 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Type, int Stack)[] GreenwoodChestSupplies =
         [(ItemID.BottledWater, 2), (ItemID.Daybloom, 2), (ItemID.Mushroom, 2)];
 
-    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden, SectRuin }
+    private static readonly (int Type, int Stack)[] FurnaceChestSupplies =
+        [(ItemID.IronOre, 9), (ItemID.Wood, 10), (ItemID.RecallPotion, 1)];
+
+    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden, SectRuin, FurnaceWorkshop }
 
     private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(
         ChestSite site, bool lootedMine, bool rightEntrance)
     {
-        if (site == ChestSite.SectRuin)
+        if (site is ChestSite.SectRuin or ChestSite.FurnaceWorkshop)
         {
-            foreach (var hall in ModContent.GetInstance<SectRuinHallSystem>().Halls)
-            foreach (var path in ModContent.GetInstance<SectRuinPathSystem>().Paths)
+            bool furnace = site == ChestSite.FurnaceWorkshop;
+            var rooms = furnace ? ModContent.GetInstance<FurnaceWorkshopSystem>().Workshops
+                : ModContent.GetInstance<SectRuinHallSystem>().Halls;
+            var paths = furnace ? ModContent.GetInstance<FurnaceWorkshopPathSystem>().Paths
+                : ModContent.GetInstance<SectRuinPathSystem>().Paths;
+            int roomChestOffset = furnace ? FurnaceWorkshopSystem.SupplyChestOffset : SectRuinHallSystem.SupplyChestOffset;
+            foreach (var room in rooms)
+            foreach (var path in paths)
             {
-                if (!WorldGenerationAccess.HasCavityToCenterClearance(path, hall, requireFooting: true)) continue;
-                bool left = path.Right == hall.Left;
-                int x = hall.Left + SectRuinHallSystem.SupplyChestOffset;
-                yield return (x, hall.Bottom - 5, left ? path.Left * 16 - 10 : path.Right * 16 + 10,
+                if (!WorldGenerationAccess.HasCavityToCenterClearance(path, room, requireFooting: true)) continue;
+                bool left = path.Right == room.Left;
+                int x = room.Left + roomChestOffset;
+                yield return (x, path.Bottom - 3, left ? path.Left * 16 - 10 : path.Right * 16 + 10,
                     (x + (left ? -2 : 3)) * 16);
             }
             yield break;
@@ -209,6 +221,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         var (structure, supplies) = site switch
         {
+            ChestSite.FurnaceWorkshop => ("Furnace workshop", FurnaceChestSupplies),
             ChestSite.SectRuin => ("Sect ruin", null),
             ChestSite.GreenwoodGarden => ("Greenwood garden", GreenwoodChestSupplies),
             ChestSite.ShallowChamber => ("Shallow chamber", ShallowChestSupplies),
@@ -339,7 +352,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
                 descend: site == ChestSite.ThunderShrine,
-                loadedChestX: site is ChestSite.GreenwoodGarden or ChestSite.SectRuin ? chestX : null);
+                loadedChestX: site is ChestSite.GreenwoodGarden or ChestSite.SectRuin or ChestSite.FurnaceWorkshop ? chestX : null);
             return;
         }
         if (local.chest < 0)
