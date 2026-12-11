@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.ID;
+using Terraria.Localization;
 using XianXia.Content.NPCs.Town;
 using XianXia.Common.Players;
 
@@ -36,6 +37,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
     private int commissionStep, commissionRep, rewardA, rewardB;
+    private bool bossChecked, bossReady;
     private readonly int[,] originalRewards = new int[2, 2];
     private static int RewardCount(int owner, int type) =>
         Main.player[owner].inventory.Take(58).Where(i => i.type == type).Sum(i => i.stack);
@@ -61,6 +63,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int type = Mod.Find<ModNPC>(c.Contact).Type;
         if (++wormTicks == 1)
         {
+            bossChecked = bossReady = false;
             rewardA = Mod.Find<ModItem>(c.A).Type;
             rewardB = Mod.Find<ModItem>(c.B).Type;
             if (server)
@@ -74,7 +77,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                     SetCommissionStage(stage - 1);
                 }
-                DownedBossSystem.MarkDowned(c.Boss);
+                if (recoveryProbe) DownedBossSystem.MarkDowned(c.Boss);
+                else NetMessage.SendData(MessageID.WorldData);
                 if (!NPC.AnyNPCs(type))
                 {
                     int slot = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("LoopbackCommission"), (int)center.X, (int)center.Y, type);
@@ -85,7 +89,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         var npc = Main.npc.FirstOrDefault(n => n.active && n.type == type);
         if (wormTicks > 1800) { FailWipe($"commission timeout {c.Contact} npc={npc?.whoAmI} chats={Main.player[0].talkNPC},{Main.player[1].talkNPC} rep={DownedBossSystem.SectReputation}"); return; }
-        if (npc?.ModNPC is not CultivationTownNPC town || !DownedBossSystem.DownedBosses.Contains(c.Boss)) return;
+        if (npc?.ModNPC is not CultivationTownNPC town || recoveryProbe && !DownedBossSystem.DownedBosses.Contains(c.Boss)) return;
         npc.Center = center;
         npc.velocity = Vector2.Zero;
         if (!server && Main.LocalPlayer.talkNPC != npc.whoAmI)
@@ -138,6 +142,48 @@ public sealed partial class LocalMultiplayerAuditSystem
             seeded = 2;
             stable = 0;
             Report($"Loopback unlocked {role} step={commissionStep} stage={stage}");
+        }
+        if (!bossReady)
+        {
+            if (!File.Exists(Path.Combine(Main.SavePath, $"gate-{commissionStep}.enabled"))) return;
+            // The artificer's follow-up shares the archive's first boss in this world.
+            bool shared = commissionStep == 6;
+            if (!bossChecked)
+            {
+                if (DownedBossSystem.DownedBosses.Contains(c.Boss) != shared)
+                { FailWipe($"unexpected boss state {c.Boss}"); return; }
+                if (++stable == 1 && !server && !shared)
+                {
+                    Main.npcChatText = "Loopback pending";
+                    string pendingShop = null;
+                    town.OnChatButtonClicked(false, ref pendingShop);
+                }
+                if (stable < 60) return;
+                if (DownedBossSystem.SectReputation != commissionRep || DownedBossSystem.ClaimedCommissions.Count != commissionStep ||
+                    Main.player.Take(2).Any(p => RewardCount(p.whoAmI, rewardA) != originalRewards[p.whoAmI, 0] ||
+                        RewardCount(p.whoAmI, rewardB) != originalRewards[p.whoAmI, 1]))
+                { FailWipe($"premature boss reward {c.Contact}"); return; }
+                if (!server && !shared)
+                {
+                    string boss = Language.GetTextValue(CultivationBossNames.DisplayKey(c.Boss));
+                    string reason = followup ? Language.GetTextValue("Mods.XianXia.FollowupCommissions.Feedback.NeedBoss", boss)
+                        : Language.GetTextValue($"Mods.XianXia.NPCs.Commission.{c.Contact}.Locked", boss);
+                    if (!Main.npcChatText.Contains(reason))
+                    {
+                        if (stable > 240) FailWipe($"boss denial {c.Contact} text={Main.npcChatText}");
+                        return;
+                    }
+                }
+                Report($"Loopback gate {role} step={commissionStep} boss={c.Boss} shared={shared} rep={commissionRep}");
+                bossChecked = true;
+            }
+            if (!File.Exists(Path.Combine(Main.SavePath, $"defeat-{commissionStep}.enabled"))) return;
+            if (server) DownedBossSystem.MarkDowned(c.Boss);
+            if (!DownedBossSystem.DownedBosses.Contains(c.Boss)) return;
+            commissionRep = DownedBossSystem.SectReputation;
+            stable = 0;
+            bossReady = true;
+            Report($"Loopback defeated {role} step={commissionStep} rep={commissionRep}");
         }
         if (!File.Exists(Path.Combine(Main.SavePath, $"claim-{commissionStep}.enabled"))) return;
         if (++stable == 1 && !server)

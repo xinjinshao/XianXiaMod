@@ -30,6 +30,10 @@ class RewardTests(unittest.TestCase):
                      ("FallenHeavenMessenger", 24, "6,1"), ("HerbSectApprentice", 12, "5,3"),
                      ("WanderingArtificer", 16, "2,6"), ("TribulationObserver", 18, "3,4"),
                      ("ArchiveScrollSpirit", 24, "4,6"), ("FallenHeavenMessenger", 30, "8,6")]
+        bosses = ("garden_warden", "black_furnace_iron_golem", "thunder_marsh_jiao", "formless_sword_soul",
+                  "heaven_tablet_guardian", "greenwood_medicine_king_echo", "formless_sword_soul",
+                  "broken_heaven_inspector", "moonbone_immortal", "old_heaven_dao_core")
+        before = (10, 28, 54, 90, 142, 190, 202, 254, 332, 436)
         logs = {}
         for role in ("server", "Reader0", "Reader1"):
             rows = []
@@ -40,15 +44,21 @@ class RewardTests(unittest.TestCase):
                     stage = (5, 5, 6, 7, 7)[i - 5]
                     rows.append(f"Loopback blocked {role} step={i} stage={stage-1}")
                     rows.append(f"Loopback unlocked {role} step={i} stage={stage}")
+                prior = before[i-1] + contracts[i-1][1] if i else 0
+                rows.append(f"Loopback gate {role} step={i} boss={bosses[i]} shared={i == 6} rep={prior}")
+                rows.append(f"Loopback defeated {role} step={i} rep={before[i]}")
                 if role != "server":
                     rows.append(f"Loopback settled {role} step={i}")
-                rows.append(f"Loopback commission {role} step={i} contact={name} rep=0,{gain} rewards={pair}")
+                rows.append(f"Loopback commission {role} step={i} contact={name} rep={before[i]},{before[i]+gain} rewards={pair}")
             logs[role] = "\n".join(rows)
         verify_commissions(logs)
-        for old, new in (("rep=0,8", "rep=0,16"), ("10,3/0,0", "10,3/10,3"),
+        for old, new in (("rep=10,18", "rep=10,26"), ("10,3/0,0", "10,3/10,3"),
+                         ("shared=True", "shared=False"), ("boss=garden_warden", "boss=wrong"),
+                         ("step=6 rep=202", "step=6 rep=226"), ("step=7 boss", "missing"),
+                         ("shared=False rep=18", "shared=False rep=19"),
                          ("0,0/10,3", "0,3/10,0"), ("6,1/0,0", "0,0/0,0"),
                          ("step=5 stage=4", "step=5 stage=5"), ("step=9 stage=7", "step=9 stage=8"),
-                         ("step=7 stage=5", "missing"), ("0,0/8,6", "8,6/8,6"), ("rep=0,30", "rep=0,60"),
+                         ("step=7 stage=5", "missing"), ("0,0/8,6", "8,6/8,6"), ("rep=436,466", "rep=436,496"),
                          ("step=3 contact", "step=2 contact"), ("step=4 npc", "missing")):
             with self.subTest(new=new), self.assertRaises(RuntimeError):
                 verify_commissions({k: v.replace(old, new, 1) for k, v in logs.items()})

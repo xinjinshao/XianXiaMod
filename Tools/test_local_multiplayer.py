@@ -192,6 +192,10 @@ def verify_recovery(logs, reloaded, partial=False, drained=False):
 
 
 def verify_commissions(logs):
+    bosses = [("garden_warden", 10), ("black_furnace_iron_golem", 10), ("thunder_marsh_jiao", 18),
+              ("formless_sword_soul", 24), ("heaven_tablet_guardian", 36), ("greenwood_medicine_king_echo", 24),
+              ("formless_sword_soul", 0), ("broken_heaven_inspector", 36), ("moonbone_immortal", 60),
+              ("old_heaven_dao_core", 80)]
     expected = [("HerbSectApprentice", 8, "10,3"), ("WanderingArtificer", 8, "10,3"),
                 ("TribulationObserver", 12, "8,3"), ("ArchiveScrollSpirit", 16, "2,1"),
                 ("FallenHeavenMessenger", 24, "6,1"), ("HerbSectApprentice", 12, "5,3"),
@@ -200,6 +204,10 @@ def verify_commissions(logs):
     baseline = None
     for role in ("server", "Reader0", "Reader1"):
         visits = re.findall(rf"Loopback visit {role} step=(\d+) npc=(\d+)", logs[role])
+        gates = re.findall(rf"Loopback gate {role} step=(\d+) boss=(\w+) shared=(True|False) rep=(\d+)", logs[role])
+        defeats = re.findall(rf"Loopback defeated {role} step=(\d+) rep=(\d+)", logs[role])
+        if len(gates) != len(expected) or len(defeats) != len(expected):
+            raise RuntimeError(f"Incomplete boss gates on {role}")
         for phase, offset in (("blocked", -1), ("unlocked", 0)):
             stages = re.findall(rf"Loopback {phase} {role} step=(\d+) stage=(\d+)", logs[role])
             if stages != [(str(i), str(stage + offset)) for i, stage in enumerate((5, 5, 6, 7, 7), 5)]:
@@ -214,6 +222,11 @@ def verify_commissions(logs):
         baseline = (visits, rows)
         for i, (name, gain, reward) in enumerate(expected):
             step, contact, before, after, left, right = rows[i]
+            boss, points = bosses[i]
+            previous = rows[i-1][3] if i else "0"
+            if (gates[i] != (str(i), boss, str(points == 0), previous) or defeats[i] != (str(i), before)
+                    or int(before) != int(previous) + points):
+                raise RuntimeError(f"Incorrect boss progression on {role}: {gates[i]}, {defeats[i]}")
             if (int(step) != i or contact != name or int(after) - int(before) != gain
                     or sorted((left, right)) != ["0,0", reward]):
                 raise RuntimeError(f"Invalid commission on {role}: {rows[i]}")
@@ -648,7 +661,7 @@ def run(engine, dotnet, package, readers, world):
                 actions = [("visit", "visit")]
                 if step >= 5:
                     actions.extend([("blocked", "blocked"), ("unlock", "unlocked")])
-                for action, result in actions + [("claim", "commission")]:
+                for action, result in actions + [("gate", "gate"), ("defeat", "defeated"), ("claim", "commission")]:
                     for name in roles:
                         (root / name / f"{action}-{step}.enabled").touch()
                     for name in roles:
