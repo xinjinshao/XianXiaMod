@@ -19,9 +19,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool thunderChest = File.Exists(Path.Combine(Main.SavePath, "thunder-shrine-chest.enabled"));
         bool shallowChest = File.Exists(Path.Combine(Main.SavePath, "shallow-chamber-chest.enabled"));
         bool greenwoodChest = File.Exists(Path.Combine(Main.SavePath, "greenwood-garden-chest.enabled"));
-        if (greenwoodChest || courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
+        bool sectChest = File.Exists(Path.Combine(Main.SavePath, "sect-ruin-chest.enabled"));
+        if (sectChest || greenwoodChest || courtChest || thunderChest || shallowChest || File.Exists(Path.Combine(Main.SavePath, "moonbone-chest.enabled")))
         {
-            CheckCaveChest(server, greenwoodChest ? ChestSite.GreenwoodGarden
+            CheckCaveChest(server, sectChest ? ChestSite.SectRuin : greenwoodChest ? ChestSite.GreenwoodGarden
                 : shallowChest ? ChestSite.ShallowChamber : thunderChest ? ChestSite.ThunderShrine
                 : courtChest ? ChestSite.HeavenCourt : ChestSite.Moonbone);
             return;
@@ -112,11 +113,24 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly (int Type, int Stack)[] GreenwoodChestSupplies =
         [(ItemID.BottledWater, 2), (ItemID.Daybloom, 2), (ItemID.Mushroom, 2)];
 
-    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden }
+    private enum ChestSite { Moonbone, HeavenCourt, ThunderShrine, ShallowChamber, GreenwoodGarden, SectRuin }
 
     private static System.Collections.Generic.IEnumerable<(int X, int Y, int Start, int Stop)> ChestSites(
         ChestSite site, bool lootedMine, bool rightEntrance)
     {
+        if (site == ChestSite.SectRuin)
+        {
+            foreach (var hall in ModContent.GetInstance<SectRuinHallSystem>().Halls)
+            foreach (var path in ModContent.GetInstance<SectRuinPathSystem>().Paths)
+            {
+                if (!WorldGenerationAccess.HasCavityToCenterClearance(path, hall, requireFooting: true)) continue;
+                bool left = path.Right == hall.Left;
+                int x = hall.Left + SectRuinHallSystem.SupplyChestOffset;
+                yield return (x, hall.Bottom - 5, left ? path.Left * 16 - 10 : path.Right * 16 + 10,
+                    (x + (left ? -2 : 3)) * 16);
+            }
+            yield break;
+        }
         if (site == ChestSite.GreenwoodGarden)
         {
             foreach (var garden in ModContent.GetInstance<GreenwoodGardenSystem>().Gardens)
@@ -195,6 +209,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         var (structure, supplies) = site switch
         {
+            ChestSite.SectRuin => ("Sect ruin", null),
             ChestSite.GreenwoodGarden => ("Greenwood garden", GreenwoodChestSupplies),
             ChestSite.ShallowChamber => ("Shallow chamber", ShallowChestSupplies),
             ChestSite.ThunderShrine => ("Thunder shrine", ThunderChestSupplies),
@@ -239,7 +254,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                 {
                     if (rightEntrance && start <= stop) continue;
                     int index = Chest.FindChest(x, y);
-                    if (index < 0 || !ChestHasSupplies(Main.chest[index], supplies)) continue;
+                    if (index < 0) continue;
+                    Chest candidate = Main.chest[index];
+                    if (site == ChestSite.SectRuin)
+                    {
+                        var rolled = SectRuinChestSupplies(candidate);
+                        if (rolled == null) continue;
+                        Report($"{log} server bundle={string.Join('/', rolled.Select(supply => supply.Stack))}");
+                    }
+                    else if (!ChestHasSupplies(candidate, supplies)) continue;
                     if (mine && (!HasShallowOre(x - 6, y + 2) || !HasShallowOre(x - 2, y + 2))) continue;
                     moonboneChestIndex = index;
                     if (walkToChest)
@@ -316,7 +339,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             WalkToCaveChest(local, approach, chestY, log, hasSteps: site == ChestSite.Moonbone,
                 descend: site == ChestSite.ThunderShrine,
-                gardenChestX: site == ChestSite.GreenwoodGarden ? chestX : null);
+                loadedChestX: site is ChestSite.GreenwoodGarden or ChestSite.SectRuin ? chestX : null);
             return;
         }
         if (local.chest < 0)
@@ -355,7 +378,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (chest == null || chest.x != chestX || chest.y != chestY)
         { FailWipe($"unexpected {structure} chest for {role}"); return; }
         if (!reload && !released) return;
-        if (!reload && ChestHasSupplies(chest, supplies))
+        if (site == ChestSite.SectRuin) supplies = SectRuinChestSupplies(chest);
+        if (!reload && supplies != null && ChestHasSupplies(chest, supplies))
         {
             string failure = TakeChestSupplies(local, chest, supplies);
             if (failure != null) { FailWipe(failure); return; }
@@ -570,7 +594,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
-    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend, int? gardenChestX)
+    private void WalkToCaveChest(Player player, string approach, int chestY, string log, bool hasSteps, bool descend, int? loadedChestX)
     {
         var coordinates = File.ReadAllText(approach).Split(',');
         if (coordinates.Length != 2 || !int.TryParse(coordinates[0], out int start)
@@ -592,8 +616,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             player.position = new Vector2(start - player.width / 2f, floor - player.height);
             player.velocity = Vector2.Zero;
             player.fallStart = (int)(player.position.Y / 16);
-            // A supported garden landing can block all downward motion as soon as the tiles arrive.
-            bool waitingForTiles = gardenChestX is int x ? !Main.tile[x, chestY].HasTile
+            // A supported landing can block all downward motion as soon as the tiles arrive.
+            bool waitingForTiles = loadedChestX is int x ? !Main.tile[x, chestY].HasTile
                 : Collision.TileCollision(player.position, Vector2.UnitY, player.width, player.height).Y == 0f;
             if (waitingForTiles)
             {
@@ -632,6 +656,16 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static bool ChestHasSupplies(Chest chest, (int Type, int Stack)[] supplies) =>
         chest.item.Take(supplies.Length).Select(item => (item.type, item.stack))
             .SequenceEqual(supplies) && chest.item.Skip(supplies.Length).All(item => item.IsAir);
+
+    private static (int Type, int Stack)[] SectRuinChestSupplies(Chest chest)
+    {
+        int stones = chest.item[0].stack, shards = chest.item[1].stack, recall = chest.item[2].stack;
+        if (stones is < 6 or > 10 || shards is < 2 or > 4 || recall is < 1 or > 2) return null;
+        (int Type, int Stack)[] bundle =
+            [(ModContent.ItemType<LowGradeSpiritStone>(), stones), (ModContent.ItemType<ArtifactBlankShard>(), shards),
+                (ItemID.RecallPotion, recall), (ItemID.Torch, 10)];
+        return ChestHasSupplies(chest, bundle) ? bundle : null;
+    }
 
     private static string TakeChestSupplies(Player player, Chest chest, (int Type, int Stack)[] supplies)
     {

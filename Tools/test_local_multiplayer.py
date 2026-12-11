@@ -320,7 +320,12 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
                           greenwood_right=False):
     prefix = f"Loopback {structure} chest"
     bundle = {"Thunder shrine": "2/2/30", "Heaven court": "2/20/2", "Moonbone": "2/12/30",
-              "Shallow chamber": "12/25/1", "Greenwood garden": "2/2/2"}[structure]
+              "Shallow chamber": "12/25/1", "Greenwood garden": "2/2/2"}.get(structure)
+    if structure == "Sect ruin":
+        rolls = re.findall(rf"{prefix} server bundle=((?:\d+/)+\d+)", logs["server"])
+        if len(rolls) != 1 or not re.fullmatch(r"(?:[6-9]|10)/[2-4]/[12]/10", rolls[0]):
+            raise RuntimeError(f"Invalid Sect ruin chest bundle: {rolls}")
+        bundle = rolls[0]
     thunder = structure == "Thunder shrine"
     owners = re.findall(rf"{prefix} server exclusive owner=(Reader[01])", logs["server"])
     if len(owners) != 1:
@@ -386,6 +391,8 @@ def verify_moonbone_chest(logs, walk=False, structure="Moonbone", mine=False, sh
     if thunder:
         for name in ("Reader0", "Reader1"):
             evidence[name].insert(0, thunder_landing_evidence(logs[name], name, prefix, 192))
+    if structure == "Sect ruin":
+        evidence["server"].insert(0, f"server bundle={bundle}")
     for name, expected in evidence.items():
         rows = re.findall(rf"{prefix} ([^\r\n]+)", logs[name])
         if rows != expected:
@@ -743,7 +750,8 @@ def run(engine, dotnet, package, readers, world):
     greenwood_brew = "--greenwood-garden-brew" in sys.argv
     greenwood_right = "--greenwood-garden-right" in sys.argv
     greenwood_chest = greenwood_brew or greenwood_right or "--greenwood-garden-chest" in sys.argv
-    cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest or greenwood_chest
+    sect_chest = "--sect-ruin-chest" in sys.argv
+    cave_chest = moonbone_chest or court_chest or thunder_chest or shallow_chest or greenwood_chest or sect_chest
     star_chest = "--star-rope-chest" in sys.argv
     star_rope = star_chest or "--star-rope" in sys.argv
     court_options = [arg for arg in sys.argv[1:]
@@ -795,6 +803,8 @@ def run(engine, dotnet, package, readers, world):
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
         if cave_walk:
+            if sect_chest:
+                (save / "sect-ruin-chest.enabled").touch()
             if greenwood_chest:
                 (save / "greenwood-garden-chest.enabled").touch()
             if greenwood_brew:
@@ -960,6 +970,8 @@ def run(engine, dotnet, package, readers, world):
                 structure = "Shallow chamber"
             if greenwood_chest:
                 structure = "Greenwood garden"
+            if sect_chest:
+                structure = "Sect ruin"
             chest_log = f"Loopback {structure} chest"
             for name in clients:
                 wait_for(name, f"{chest_log} {name} ready")
@@ -1495,4 +1507,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith("--heaven-court-walk=") and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
