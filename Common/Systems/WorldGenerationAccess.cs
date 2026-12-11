@@ -15,8 +15,8 @@ internal static class WorldGenerationAccess
         => HasHorizontalClearance(path.Left * 16 + 8, path.Right * 16 - 8, path.Bottom - 1);
 
     // Workstations can support a landing without blocking a player walking past them.
-    internal static bool CanWalkToCenter(Rectangle area, int floor, bool left)
-        => CanWalkHorizontally((left ? area.Left - 1 : area.Right + 1) * 16, area.Center.X * 16, floor);
+    internal static bool CanWalkToCenter(Rectangle area, int floor, bool left, bool requireFooting = false)
+        => CanWalkHorizontally((left ? area.Left - 1 : area.Right + 1) * 16, area.Center.X * 16, floor, requireFooting);
 
     internal static bool HasLevelLanding(Rectangle path, Rectangle room)
     {

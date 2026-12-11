@@ -1,0 +1,237 @@
+{
+  "tModLoader": "2026.10.3.1",
+  "PackageRound": 1937,
+  "Worlds": [
+    {
+      "Run": "summons-085d0b9e907e47caa7b28ab8f9bbd27b",
+      "ReloadIdentical": true,
+      "Checks": 143024,
+      "WorldSeed": "20261211",
+      "WorldDifficulty": 1,
+      "Width": 4200,
+      "Height": 1200,
+      "GreenwoodGardens": [
+        {
+          "X": 1841,
+          "Y": 268,
+          "Width": 31,
+          "Height": 13,
+          "SoilTiles": 124,
+          "Crops": 6,
+          "CropFrames": [
+            0,
+            18,
+            36,
+            0,
+            18,
+            36
+          ],
+          "BiomeActive": true,
+          "BedIntact": true,
+          "WalkwayClear": true,
+          "Dry": true,
+          "ShelterIntact": true,
+          "LeftApproachOpen": false,
+          "RightApproachOpen": true,
+          "LeftSweepClear": false,
+          "RightSweepClear": true,
+          "LeftShelterWalkable": false,
+          "RightShelterWalkable": true
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 2,
+        "FurnaceWorkshops": 1,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 2,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 1
+      },
+      "PriorToBedExtension": [
+        {
+          "X": 1841,
+          "Y": 268,
+          "LeftShelterWalkable": false,
+          "RightShelterWalkable": true
+        }
+      ],
+      "OtherRoutes": {
+        "SectRuinPaths": [
+          2,
+          2
+        ],
+        "FurnaceWorkshopPaths": [
+          1,
+          1
+        ]
+      }
+    },
+    {
+      "Run": "summons-a3415eafd94640a88a498689d2092855",
+      "ReloadIdentical": true,
+      "Checks": 142996,
+      "WorldSeed": "20261212",
+      "WorldDifficulty": 1,
+      "Width": 6400,
+      "Height": 1800,
+      "GreenwoodGardens": [
+        {
+          "X": 1654,
+          "Y": 437,
+          "Width": 31,
+          "Height": 13,
+          "SoilTiles": 124,
+          "Crops": 6,
+          "CropFrames": [
+            0,
+            18,
+            36,
+            0,
+            18,
+            36
+          ],
+          "BiomeActive": true,
+          "BedIntact": true,
+          "WalkwayClear": true,
+          "Dry": true,
+          "ShelterIntact": true,
+          "LeftApproachOpen": true,
+          "RightApproachOpen": false,
+          "LeftSweepClear": true,
+          "RightSweepClear": false,
+          "LeftShelterWalkable": true,
+          "RightShelterWalkable": false
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 1,
+        "FurnaceWorkshops": 3,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 2,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 1
+      },
+      "PriorToBedExtension": [
+        {
+          "X": 1654,
+          "Y": 437,
+          "LeftShelterWalkable": false,
+          "RightShelterWalkable": false
+        }
+      ],
+      "OtherRoutes": {
+        "SectRuinPaths": [
+          1,
+          1
+        ],
+        "FurnaceWorkshopPaths": [
+          3,
+          3
+        ]
+      }
+    },
+    {
+      "Run": "summons-598976a37f0e475cb12b9feb740da54b",
+      "ReloadIdentical": true,
+      "Checks": 142996,
+      "WorldSeed": "20261213",
+      "WorldDifficulty": 2,
+      "Width": 8400,
+      "Height": 2400,
+      "GreenwoodGardens": [
+        {
+          "X": 2554,
+          "Y": 657,
+          "Width": 31,
+          "Height": 13,
+          "SoilTiles": 124,
+          "Crops": 6,
+          "CropFrames": [
+            0,
+            18,
+            36,
+            0,
+            18,
+            36
+          ],
+          "BiomeActive": true,
+          "BedIntact": true,
+          "WalkwayClear": true,
+          "Dry": true,
+          "ShelterIntact": true,
+          "LeftApproachOpen": true,
+          "RightApproachOpen": false,
+          "LeftSweepClear": true,
+          "RightSweepClear": false,
+          "LeftShelterWalkable": true,
+          "RightShelterWalkable": false
+        },
+        {
+          "X": 2685,
+          "Y": 553,
+          "Width": 31,
+          "Height": 13,
+          "SoilTiles": 124,
+          "Crops": 6,
+          "CropFrames": [
+            0,
+            18,
+            36,
+            0,
+            18,
+            36
+          ],
+          "BiomeActive": true,
+          "BedIntact": true,
+          "WalkwayClear": true,
+          "Dry": true,
+          "ShelterIntact": true,
+          "LeftApproachOpen": true,
+          "RightApproachOpen": true,
+          "LeftSweepClear": true,
+          "RightSweepClear": true,
+          "LeftShelterWalkable": true,
+          "RightShelterWalkable": true
+        }
+      ],
+      "Counts": {
+        "SectRuinHalls": 2,
+        "FurnaceWorkshops": 2,
+        "ShallowSpiritChambers": 3,
+        "MoonboneTerraces": 2,
+        "StarAbyssBridges": 3,
+        "FallenHeavenCourts": 2,
+        "ThunderCloudShrines": 3,
+        "GreenwoodGardens": 2
+      },
+      "PriorToBedExtension": [
+        {
+          "X": 2554,
+          "Y": 657,
+          "LeftShelterWalkable": true,
+          "RightShelterWalkable": false
+        },
+        {
+          "X": 2685,
+          "Y": 553,
+          "LeftShelterWalkable": false,
+          "RightShelterWalkable": false
+        }
+      ],
+      "OtherRoutes": {
+        "SectRuinPaths": [
+          2,
+          2
+        ],
+        "FurnaceWorkshopPaths": [
+          2,
+          2
+        ]
+      }
+    }
+  ]
+}

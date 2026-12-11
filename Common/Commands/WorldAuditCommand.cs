@@ -158,7 +158,9 @@ public class WorldAuditCommand : ModCommand
                 LeftApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: true),
                 RightApproachOpen = GreenwoodGardenSystem.HasOpenEntranceApproach(garden, left: false),
                 LeftSweepClear = GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: true),
-                RightSweepClear = GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: false)
+                RightSweepClear = GreenwoodGardenSystem.HasClearEntranceSweep(garden, left: false),
+                LeftShelterWalkable = GreenwoodGardenSystem.CanWalkToShelter(garden, left: true),
+                RightShelterWalkable = GreenwoodGardenSystem.CanWalkToShelter(garden, left: false)
             });
         }
         var workshopReports = new List<object>();

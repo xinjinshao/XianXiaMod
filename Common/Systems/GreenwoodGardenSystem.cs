@@ -45,6 +45,17 @@ public class GreenwoodGardenSystem : ModSystem
     internal static bool HasDryExteriorApproach(Rectangle area, bool left) =>
         HasDryEntranceColumns(area, left ? area.Left - 2 : area.Right, 2);
 
+    internal static bool HasLevelApproach(Rectangle area, bool left)
+    {
+        int edge = left ? area.Left - 1 : area.Right;
+        return HasDryExteriorApproach(area, left)
+            && WorldGenerationAccess.GetDryExitDrop(edge, area.Bottom - SoilDepth, left ? -1 : 1, 0) == 0;
+    }
+
+    internal static bool CanWalkToShelter(Rectangle area, bool left) =>
+        HasOpenEntranceApproach(area, left)
+        && WorldGenerationAccess.CanWalkToCenter(area, area.Bottom - SoilDepth, left, requireFooting: true);
+
     private static bool HasDryEntranceColumns(Rectangle area, int firstColumn, int columns)
     {
         int floor = area.Bottom - SoilDepth;
@@ -119,13 +130,18 @@ public class GreenwoodGardenSystem : ModSystem
     {
         var bounds = new Rectangle(CoastBuffer, MinimumSearchY, Main.maxTilesX - CoastBuffer * 2, Main.maxTilesY - 260);
         Rectangle region = Rectangle.Intersect(search, bounds);
-        for (int y = region.Top; y <= region.Bottom - Height; y += 3)
+        // Prefer a dry, supported entrance, including floor heights skipped by the original grid.
+        // Keep the old dry-only and enclosed fallbacks on their original rows.
+        for (int pass = requireExterior ? 0 : 3; pass <= 3; pass++)
+        for (int y = region.Top + pass % 3; y <= region.Bottom - Height; y += 3)
         for (int x = region.Left; x <= region.Right - Width; x += 3)
         {
             var area = new Rectangle(x, y, Width, Height);
             if (alreadySearched is Rectangle inner && inner.Contains(area))
                 continue;
-            if (requireExterior && !HasDryExteriorApproach(area, left: true) && !HasDryExteriorApproach(area, left: false))
+            if (pass < 3 && !HasLevelApproach(area, left: true) && !HasLevelApproach(area, left: false))
+                continue;
+            if (pass == 3 && requireExterior && !HasDryExteriorApproach(area, left: true) && !HasDryExteriorApproach(area, left: false))
                 continue;
             if (!TryBuild(area, GenVars.structures))
                 continue;
@@ -134,6 +150,27 @@ public class GreenwoodGardenSystem : ModSystem
         }
         return false;
     }
+    // Extend just the top of the bed into an empty entrance within the protected margin.
+    internal static bool TryExtendBed(Rectangle area, bool left, StructureMap structures)
+    {
+        if (Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
+            || !HasOpenEntranceApproach(area, left)) return false;
+        int x = left ? area.Left - 1 : area.Right;
+        int floor = area.Bottom - SoilDepth;
+        Tile bed = Main.tile[left ? area.Left : area.Right - 1, floor];
+        Tile lip = Main.tile[x, floor];
+        if (!bed.HasTile || bed.TileType != ModContent.TileType<GreenwoodSoilTile>()
+            || lip.HasTile || lip.LiquidAmount != 0 || !WorldGenerationProtection.CanChange(x, floor, structures))
+            return false;
+        lip.HasTile = true;
+        lip.TileType = bed.TileType;
+        lip.Slope = SlopeType.Solid;
+        lip.IsHalfBlock = false;
+        lip.TileFrameX = lip.TileFrameY = 0;
+        WorldGen.SquareTileFrame(x, floor);
+        return true;
+    }
+
     internal static bool TryBuild(Rectangle area, StructureMap structures)
     {
         if (structures == null || Main.netMode == NetmodeID.MultiplayerClient || !ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration
@@ -180,6 +217,8 @@ public class GreenwoodGardenSystem : ModSystem
             if (plant.HasTile && plant.TileType == crop) { plant.TileFrameX = (short)((i % 3) * 18); planted++; }
         }
         if (planted != CropOffsets.Length) ModContent.GetInstance<GreenwoodGardenSystem>().Mod.Logger.Warn($"Greenwood garden crops: {planted}/{CropOffsets.Length} placed.");
+        TryExtendBed(area, true, structures);
+        TryExtendBed(area, false, structures);
         structures.AddProtectedStructure(area,2);
         return true;
     }

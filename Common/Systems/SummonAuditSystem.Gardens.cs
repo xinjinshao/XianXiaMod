@@ -130,6 +130,40 @@ public partial class SummonAuditSystem
             check(GreenwoodGardenSystem.HasClearEntranceSweep(area, left: true)
                 && !GreenwoodGardenSystem.HasClearEntranceSweep(area, left: false),
                 "native garden runs a player-sized sweep only through the cleared approach");
+            check(GreenwoodGardenSystem.HasLevelApproach(area, true)
+                && GreenwoodGardenSystem.CanWalkToShelter(area, true)
+                && !GreenwoodGardenSystem.CanWalkToShelter(area, false),
+                "native garden reaches the bottle station through crops and beams from the supported side");
+            Tile near = Main.tile[area.Left - 1, floor], far = Main.tile[area.Left - 2, floor];
+            near.HasTile = far.HasTile = false;
+            try {
+                check(GreenwoodGardenSystem.HasClearEntranceSweep(area, true)
+                    && !GreenwoodGardenSystem.HasLevelApproach(area, true)
+                    && !GreenwoodGardenSystem.CanWalkToShelter(area, true),
+                    "native garden distinguishes a dry cliff from continuous footing");
+                check(!GreenwoodGardenSystem.TryExtendBed(area, true, map) && !near.HasTile,
+                    "native garden does not fill a reserved approach");
+                var free = new StructureMap();
+                near.RedWire = true;
+                try { check(!GreenwoodGardenSystem.TryExtendBed(area, true, free) && !near.HasTile,
+                    "native garden leaves a wired approach empty"); } finally { near.RedWire = false; }
+                check(GreenwoodGardenSystem.TryExtendBed(area, true, free) && near.TileType == soil && !far.HasTile
+                    && GreenwoodGardenSystem.CanWalkToShelter(area, true),
+                    "native garden needs only one soil tile to support the walk to the bottle station");
+                check(!GreenwoodGardenSystem.TryExtendBed(area, true, free),
+                    "native garden never replaces an occupied lip");
+                near.IsHalfBlock = true;
+                check(!GreenwoodGardenSystem.HasLevelApproach(area, true),
+                    "native garden rejects a half-block lip as level ground");
+            } finally { near.HasTile = far.HasTile = true; near.IsHalfBlock = false; }
+            Tile beyondWing = Main.tile[area.Left + 10, floor - 2];
+            beyondWing.HasTile = true;
+            beyondWing.TileType = TileID.Stone;
+            try {
+                check(GreenwoodGardenSystem.HasClearEntranceSweep(area, true)
+                    && !GreenwoodGardenSystem.CanWalkToShelter(area, true),
+                    "native garden detects rock between the planting wing and the workbench");
+            } finally { beyondWing.HasTile = false; }
             Tile insideDoor = Main.tile[area.Left, floor - 1];
             insideDoor.HasTile = true;
             insideDoor.TileType = TileID.Stone;
