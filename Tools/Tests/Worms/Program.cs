@@ -91,4 +91,33 @@ Read(delayedAncestor.ModNPC, ancestorIdentity);
 Check(delayedTail.ModNPC.CanHitPlayer(Main.player[0], ref delayedCooldown)
     && delayedTail.ModNPC.CanBeHitByItem(Main.player[0], new Item()) == null,
     "The original upstream identity restores contact and shared-health eligibility on the same tail");
+foreach (int mode in new[] { 0, 1, 2 })
+{
+    head = Setup();
+    SegmentedWormAI.TrySpawnChain(head, 11, 12, 2);
+    byte[] syncedTail = Save(Main.npc[3].ModNPC);
+    Main.netMode = mode;
+    Read(Main.npc[3].ModNPC, syncedTail);
+    Main.GameUpdateCount = 0;
+    var shot = new Projectile { owner = 0, identity = 71 };
+    var middle = Main.npc[2].ModNPC;
+    var end = Main.npc[3].ModNPC;
+    Check(middle.CanBeHitByProjectile(shot) == null && end.CanBeHitByProjectile(shot) == null, "queries do not reserve a hit");
+    middle.OnHitByProjectile(shot, default, 0);
+    Check(end.CanBeHitByProjectile(shot) == null, "no damage does not block the next segment");
+    middle.OnHitByProjectile(shot, default, 9);
+    Check(head.ModNPC.CanBeHitByProjectile(shot) == false && end.CanBeHitByProjectile(shot) == false, "body hit protects entire shared health pool");
+    Check(end.CanBeHitByProjectile(new Projectile { identity = 71 }) == null, "distinct projectile instance can hit");
+    shot.owner++;
+    Check(end.CanBeHitByProjectile(shot) == null, "different owner reusing a projectile slot can hit");
+    shot.owner--;
+    shot.identity++;
+    Check(end.CanBeHitByProjectile(shot) == null, "new identity in same slot can hit");
+    shot.identity--;
+    Main.GameUpdateCount++;
+    Check(end.CanBeHitByProjectile(shot) == null, "next tick can hit again");
+    head.ModNPC.OnHitByProjectile(shot, default, 8);
+    Check(middle.CanBeHitByProjectile(shot) == false, "head hit protects body");
+    Check(new TestHead().CanBeHitByProjectile(shot) == null, "different worm remains eligible");
+}
 Console.WriteLine($"Actual segmented-worm source regression passed: {assertions} assertions; mocked spawn/network boundary.");

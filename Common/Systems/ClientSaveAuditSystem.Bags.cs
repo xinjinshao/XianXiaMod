@@ -48,6 +48,7 @@ public sealed partial class ClientSaveAuditSystem
                 || segments.Where((n, i) => n.ai[2] != i + 1 || !SegmentedWormAI.HasValidLinks(n, out NPC owner)
                     || owner != wormHead).Any())
                 return BagFailure(label + $" chain size={segments.Length}");
+            if (frame == 1 && !CheckPiercingHit(player, segments, label)) return false;
             NPC target = tailHit ? segments[^1] : segments[bodies / 2];
             int life = wormHead.life;
             player.ApplyDamageToNPC(target, frame == 1 ? 100 : life + 1000, 0f, 1, false, DamageClass.Generic);
@@ -71,6 +72,35 @@ public sealed partial class ClientSaveAuditSystem
         return true;
     }
     private bool restoredWyrm;
+
+    private bool CheckPiercingHit(Player player, NPC[] segments, string label)
+    {
+        int slot = Projectile.NewProjectile(player.GetSource_Misc("WormPiercingAudit"), wormHead.Center,
+            Microsoft.Xna.Framework.Vector2.Zero, ProjectileID.WoodenArrowFriendly, 100, 0f, player.whoAmI);
+        if (slot >= Main.maxProjectiles) return BagFailure(label + " projectile spawn");
+        Projectile shot = Main.projectile[slot];
+        try
+        {
+            shot.width = shot.height = 160;
+            shot.Center = wormHead.Center;
+            shot.tileCollide = false;
+            shot.penetrate = shot.maxPenetrate = 20;
+            shot.usesLocalNPCImmunity = true;
+            shot.localNPCHitCooldown = 10;
+            shot.CritChance = 0;
+            int overlap = segments.Count(n => n.Hitbox.Intersects(shot.Hitbox));
+            int before = wormHead.life;
+            shot.Damage();
+            int loss = before - wormHead.life;
+            int hits = segments.Count(n => shot.localNPCImmunity[n.whoAmI] != 0)
+                + (shot.localNPCImmunity[wormHead.whoAmI] != 0 ? 1 : 0);
+            if (overlap < 2 || hits != 1 || loss is <= 0 or > 130)
+                return BagFailure($"{label} overlap={overlap}, hits={hits}, loss={loss}");
+            Mod.Logger.Info($"Worm piercing {label} overlap={overlap}, hits={hits}, loss={loss}");
+            return true;
+        }
+        finally { shot.active = false; }
+    }
 
     private bool CheckBossKills(Player player)
     {

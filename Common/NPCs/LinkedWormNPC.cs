@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using Terraria;
@@ -50,7 +51,40 @@ public abstract class LinkedWormNPC : ModNPC
     private bool CanReceiveHit() => IsWormHead
         || (SegmentedWormAI.HasValidLinks(NPC, out NPC head) && BossTargeting.HasLivingTarget(head));
     public override bool? CanBeHitByItem(Player player, Item item) => CanReceiveHit() ? null : false;
-    public override bool? CanBeHitByProjectile(Projectile projectile) => CanReceiveHit() ? null : false;
+    // Local projectile immunity is per NPC slot, but the chain has one health pool.
+    // Record successful hits only: collision queries can run before an actual hit.
+    private HashSet<(Projectile Shot, int Owner, int Identity)> hits;
+    private ulong hitTick;
+
+    private LinkedWormNPC DamageOwner()
+    {
+        if (IsWormHead) return this;
+        return SegmentedWormAI.HasValidLinks(NPC, out NPC head) && BossTargeting.HasLivingTarget(head)
+            ? head.ModNPC as LinkedWormNPC : null;
+    }
+
+    public override bool? CanBeHitByProjectile(Projectile projectile)
+    {
+        var owner = DamageOwner();
+        if (owner == null || projectile == null) return false;
+        if (owner.hitTick == Main.GameUpdateCount && owner.hits != null
+            && owner.hits.Contains((projectile, projectile.owner, projectile.identity))) return false;
+        return null;
+    }
+
+    public override void OnHitByProjectile(Projectile projectile, NPC.HitInfo hit, int damageDone)
+    {
+        if (damageDone <= 0 || projectile == null) return;
+        var owner = DamageOwner();
+        if (owner == null) return;
+        owner.hits ??= new();
+        if (owner.hitTick != Main.GameUpdateCount)
+        {
+            owner.hits.Clear();
+            owner.hitTick = Main.GameUpdateCount;
+        }
+        owner.hits.Add((projectile, projectile.owner, projectile.identity));
+    }
     // Segments share head health; only the head can own death rewards/events.
     public override bool PreKill() => IsWormHead;
 

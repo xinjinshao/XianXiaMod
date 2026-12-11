@@ -101,7 +101,7 @@ public partial class ShatteredJadeWyrmMinion
     }
 
     public override bool? CanBeHitByItem(Player player, Item item) => HasSummonTarget() ? null : false;
-    public override bool? CanBeHitByProjectile(Projectile projectile) => HasSummonTarget() ? null : false;
+    public override bool? CanBeHitByProjectile(Projectile projectile) => HasSummonTarget() ? base.CanBeHitByProjectile(projectile) : false;
     public override bool CheckDead()
     {
         if (Main.netMode == NetmodeID.MultiplayerClient) { NPC.life = 1; return false; }
