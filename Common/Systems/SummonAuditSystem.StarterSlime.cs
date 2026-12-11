@@ -8,6 +8,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.Utilities;
 using XianXia.Common.Players;
 using XianXia.Content.Items.BossSummons;
@@ -32,6 +33,9 @@ public partial class SummonAuditSystem
         var originalOtherClient = Netplay.Clients[otherSlot];
         var originalOtherPlayer = Main.player[otherSlot];
         var originalRandom = Main.rand;
+        var progress = ModContent.GetInstance<DownedBossSystem>();
+        var savedProgress = new TagCompound();
+        progress.SaveWorldData(savedProgress);
         int originalMode = Main.netMode, originalLocal = Main.myPlayer;
         Vector2 originalCenter = actor.Center;
         var grab = typeof(Player).GetMethod("GrabItems", BindingFlags.Instance | BindingFlags.NonPublic)!;
@@ -202,6 +206,14 @@ public partial class SummonAuditSystem
                 "native replay cannot consume the incense or grant another awakening after the talisman is spent");
             actor.selectedItem = incenseSlot;
 
+            if (DownedBossSystem.DownedSpiritVeinWyrm)
+            {
+                string condensing = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.QiCondensation").Value;
+                check(SectLedger.GetNextGuidance(actor).Contains(condensing),
+                    "native ledger guides an awakened player to condensation when the loaded world has already defeated the wyrm");
+            }
+            DownedBossSystem.DownedBosses.Remove("spirit_vein_wyrm");
+            DownedBossSystem.DownedSpiritVeinWyrm = false;
             var ledger = ModContent.GetInstance<SectLedger>();
             string summonName = Lang.GetItemNameValue(incenseType);
             string cursorHint = ledger.GetLocalization("Guidance.SummonFromCursor").Format(summonName);
@@ -219,10 +231,14 @@ public partial class SummonAuditSystem
                 Main.mouseLeft = Main.mouseLeftRelease = true;
                 Terraria.UI.ItemSlot.LeftClick(actor.inventory, Terraria.UI.ItemSlot.Context.InventoryItem, incenseSlot);
                 string cursorGuide = SectLedger.GetNextGuidance(actor);
-                check(cursorGuide.Contains(cursorHint) && !cursorGuide.Contains(carriedHint)
+                bool cursorTransfer = cursorGuide.Contains(cursorHint) && !cursorGuide.Contains(carriedHint)
                     && !cursorGuide.Contains("[i:XianXia/SpiritVeinIncense]")
-                    && Main.mouseItem == savedIncense && actor.inventory[incenseSlot].IsAir,
-                    "native ledger replaces incense crafting with a cursor transfer action after actual pickup");
+                    && Main.mouseItem == savedIncense && actor.inventory[incenseSlot].IsAir;
+                const string cursorCheck = "native ledger replaces incense crafting with a cursor transfer action after actual pickup";
+                check(cursorTransfer, cursorTransfer ? cursorCheck :
+                    $"{cursorCheck} (downed={DownedBossSystem.DownedSpiritVeinWyrm}, slot={incenseSlot}, "
+                    + $"slot item={actor.inventory[incenseSlot].type}, cursor={Main.mouseItem.type}, "
+                    + $"same cursor item={ReferenceEquals(Main.mouseItem, savedIncense)}, guidance={cursorGuide})");
                 Main.netMode = NetmodeID.Server;
                 check(!SectLedger.GetNextGuidance(actor).Contains(cursorHint),
                     "native server ledger does not read the local cursor");
@@ -332,6 +348,7 @@ public partial class SummonAuditSystem
             originalItems.CopyTo(Main.item, 0);
             originalNpcs.CopyTo(Main.npc, 0);
             originalKillCounts.CopyTo(NPC.killCount, 0);
+            progress.LoadWorldData(savedProgress);
             Netplay.Clients[actor.whoAmI] = originalClient;
             Main.player[otherSlot] = originalOtherPlayer;
             Netplay.Clients[otherSlot] = originalOtherClient;
