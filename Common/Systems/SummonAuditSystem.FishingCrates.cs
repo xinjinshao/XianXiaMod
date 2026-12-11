@@ -376,7 +376,13 @@ public partial class SummonAuditSystem
     {
         AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
         if (Main.notTheBeesWorld)
-            AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, null, true);
+        {
+            // Fishing and the incense chain leave item-use timers on the player.
+            var angler = new Player { whoAmI = actor.whoAmI, active = true, statLife = 100, Center = actor.Center };
+            Main.player[actor.whoAmI] = angler;
+            try { AuditFishingLiquid<TBiome, TTile, TCrate>(check, angler, requiredTiles, null, true); }
+            finally { Main.player[actor.whoAmI] = actor; }
+        }
     }
 
     private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
@@ -551,10 +557,17 @@ public partial class SummonAuditSystem
             }
 
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
+            int fishingAttempt = 0;
             int LandCrateAttempt(out string retraction)
             {
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
                 Projectile caught = CastIntoPond();
+                // Honey requires repeated catches for incense. Keep each roll stream independent of prior openings.
+                int biteSeed = honey ? 464 + fishingAttempt++ : 464;
+                if (honey) Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed);
+                check(actor.inventory.Any(item => item.type == baitType && item.stack > 0)
+                    && actor.InModBiome<TBiome>() && crate.CanRightClick(),
+                    $"native {liquidName} fishing attempt has bait and eligible {crate.Name}, seed={biteSeed}");
                 int elapsedFrames = 0, bites = 0, casts = 1, dryRecasts = 0;
                 bool biting = false;
                 while (elapsedFrames < fishingFrameLimit && !(caught.active && caught.wet && biting && RolledCrate(caught)))
@@ -579,7 +592,7 @@ public partial class SummonAuditSystem
                     biting = nowBiting;
                 }
                 check(caught.active && caught.wet && biting && RolledCrate(caught),
-                    $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
+                    $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; seed={biteSeed}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
                 string BobberState() =>
                     $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
                 string beforeInput = BobberState();
