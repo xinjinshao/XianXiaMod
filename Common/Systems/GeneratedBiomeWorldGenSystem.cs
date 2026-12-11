@@ -31,6 +31,14 @@ public class GeneratedBiomeWorldGenSystem : ModSystem
 
     public override void ModifyWorldGenTasks(List<GenPass> tasks, ref double totalWeight)
     {
+        // The system survives consecutive world creations, including pipelines that omit a pass.
+        furnace.Clear();
+        greenwood.Clear();
+        thunder.Clear();
+        star.Clear();
+        sect.Clear();
+        heaven.Clear();
+        moonbone.Clear();
         if (!ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration)
         {
             return;

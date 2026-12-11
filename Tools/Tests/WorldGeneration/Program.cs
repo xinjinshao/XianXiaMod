@@ -79,9 +79,18 @@ Check(passes.Select(pass => pass.Name).SequenceEqual(new[] {
     "XianXia Cultivation Biomes", "Cleanup", "XianXia Cultivation Objects"
 }), "An intervening terrain pass does not displace the shallow vein dependency");
 passes = [new() { Name = "Cleanup" }];
+var retainedRegions = new[] { "furnace", "greenwood", "thunder", "star", "sect", "heaven", "moonbone" }
+    .Select(name => (List<Rectangle>)type.GetField(name, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(system))
+    .ToArray();
+foreach (var pending in retainedRegions) pending.Add(new Rectangle(12, 12, 20, 20));
+system.PostWorldGen();
+Check(GreenwoodGardenSystem.LastFinishedRegionCount == 1, "Final placement receives current world terrain regions.");
 system.ModifyWorldGenTasks(passes, ref weight);
 veins.ModifyWorldGenTasks(passes, ref weight);
 Check(passes.Count == 1 && passes[0].Name == "Cleanup", "Neither generation system installs tasks without the ore anchor");
+system.PostWorldGen();
+Check(retainedRegions.All(pending => pending.Count == 0) && GreenwoodGardenSystem.LastFinishedRegionCount == 0,
+    "A second generation pipeline without the ore anchor never hands inherited coordinates to final placement.");
 Reset();SectRuinHallSystem.Fixtures.Add(new Rectangle(12,12,41,19));
 for(int x=12;x<53;x++){Main.tile[x,28].HasTile=true;Main.tile[x,28].TileType=88;}
 system=new();place.Invoke(system,new object[]{42,2,new List<Rectangle>{new(12,12,41,19)},88,3});

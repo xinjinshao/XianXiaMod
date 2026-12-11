@@ -13,7 +13,15 @@ namespace XianXia.Content.Tiles{public class SpiritOreTile{}public class SpiritM
 namespace XianXia.Common.Systems { public class SectRuinHallSystem { public static List<Microsoft.Xna.Framework.Rectangle> Fixtures=new(); public List<Microsoft.Xna.Framework.Rectangle> Halls=>Fixtures; public List<Microsoft.Xna.Framework.Rectangle> Generate(List<Microsoft.Xna.Framework.Rectangle> regions)=>regions; } }
 
 // Garden terrain/crops are verified by the native audit; this harness isolates object placement.
-namespace XianXia.Common.Systems { public class GreenwoodGardenSystem { public void Generate(List<Microsoft.Xna.Framework.Rectangle> regions) {} public void FinishGeneration(List<Microsoft.Xna.Framework.Rectangle> regions) {} } }
+namespace XianXia.Common.Systems
+{
+    public class GreenwoodGardenSystem
+    {
+        public static int LastFinishedRegionCount;
+        public void Generate(List<Microsoft.Xna.Framework.Rectangle> regions) {}
+        public void FinishGeneration(List<Microsoft.Xna.Framework.Rectangle> regions) => LastFinishedRegionCount = regions.Count;
+    }
+}
 
 namespace Terraria.ObjectData { public class TileObjectData {public int Width=2,Height=3,CoordinateWidth=16,CoordinatePadding=0;public (int X,int Y) Origin=(0,2);public static TileObjectData GetTileData(int type,int style)=>new();} }
 
