@@ -49,19 +49,30 @@ public partial class SummonAuditSystem
                 "native pre-active server tick preserves imported character");
             joining.active = true; sessions.PostUpdatePlayers();
             var inscription = joining.GetModPlayer<InscriptionPlayer>();
+            var sessionState = joining.GetModPlayer<XianXiaPlayer>();
+            sessionState.skillRequestCooldown = 8;
+            sessionState.wardGuardTimer = 30;
+            sessionState.ApplyingProgressionItem = true;
+            check(sessionState.TryArrayRecovery(600), "native departing occupant acquires the recovery interval");
             inscription.LastAcceptedRouteRequest = 42;
             check(inscription.BeginTransaction() && inscription.TryReportRouteLocked(),
                 "native active slot starts an inscription transaction and route reply cooldown");
             sessions.PostUpdatePlayers();
             check(!inscription.BeginTransaction() && !inscription.TryReportRouteLocked()
                 && inscription.LastAcceptedRouteRequest == 42, "native active tick preserves transaction state");
+            check(sessionState.skillRequestCooldown == 8 && !sessionState.TryArrayRecovery(601),
+                "native active session keeps its skill and recovery throttles");
             joining.active = false; sessions.PostUpdatePlayers();
+            check(sessionState.skillRequestCooldown == 0 && sessionState.wardGuardTimer == 0 && !sessionState.ApplyingProgressionItem,
+                "native disconnect clears skill requests, transient ward and item execution");
             check(!joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized && !joining.GetModPlayer<XianXiaPlayer>().NetworkWasActive,
                 "native disconnected slot releases its active network session");
             Deliver(3, 0, writer => { writer.Write((byte)0); initial.Write(writer); });
             check(joining.GetModPlayer<XianXiaPlayer>().NetworkInitialized,
                 "native same-player object can re-import after inactive session cleanup");
             joining.active = true; sessions.PostUpdatePlayers();
+            check(sessionState.TryArrayRecovery(602) && !sessionState.TryArrayRecovery(603),
+                "native rejoining occupant receives a fresh recovery interval exactly once");
             check(inscription.LastAcceptedRouteRequest == 0 && inscription.TransactionCooldown == 0
                 && inscription.BeginTransaction() && inscription.TryReportRouteLocked(),
                 "native reconnect on the same player object starts with fresh inscription and route state");

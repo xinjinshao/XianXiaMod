@@ -865,6 +865,10 @@ public class XianXiaPlayer : ModPlayer
         tribulationSession = 0;
         artifactOwnerSession = 0;
         NetworkInitialized = NetworkWasActive = false;
+        // These clocks belong to the departing occupant, not the imported save.
+        lastArrayRecoveryTick = lastStarAbyssPactTick = null;
+        regenTimer = skillRequestCooldown = wardGuardTimer = 0;
+        ApplyingProgressionItem = false;
         ProgressionItemCooldown = networkSyncTimer = 0;
         BossSummonCooldown = WeaponShotCooldown = 0;
         ApplyingWeaponShot = false;

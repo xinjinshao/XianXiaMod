@@ -106,9 +106,24 @@ Console.WriteLine($"Gameplay/save/snapshot regression passed: {assertions} asser
 
 type.GetMethod("AdvanceResourceRevision").Invoke(player, null);
 Check(Convert.ToUInt32(type.GetProperty("ResourceRevision").GetValue(player)) == 1, "Authoritative effects advance the energy report revision.");
+var sessionRecovery = type.GetMethod("TryArrayRecovery");
+var pactClock = type.GetField("lastStarAbyssPactTick", BindingFlags.NonPublic | BindingFlags.Instance);
+Check((bool)sessionRecovery.Invoke(player, new object[] { 120UL }), "Prime recovery timing in the old session.");
+pactClock.SetValue(player, 120u);
+type.GetField("skillRequestCooldown").SetValue(player, 9);
+type.GetProperty("ApplyingProgressionItem").SetValue(player, true);
+Check(!(bool)type.GetMethod("TryInitializeNetwork").Invoke(player, new[] { snapshot })
+    && !(bool)sessionRecovery.Invoke(player, new object[] { 121UL }) && (uint)pactClock.GetValue(player) == 120u
+    && IntField("skillRequestCooldown") == 9, "Duplicate imports cannot bypass active session throttles.");
 type.GetMethod("ResetNetworkSession").Invoke(player, null);
+Check(pactClock.GetValue(player) == null && IntField("skillRequestCooldown") == 0
+    && !(bool)type.GetProperty("ApplyingProgressionItem").GetValue(player), "Slot release clears transient pact, skill and item state.");
 Check(!(bool)type.GetProperty("NetworkInitialized").GetValue(player), "Server slot reset releases the joining import guard.");
 Check((bool)type.GetMethod("TryInitializeNetwork").Invoke(player, new[] { snapshot }), "A new session accepts its character snapshot.");
+Check((bool)sessionRecovery.Invoke(player, new object[] { 121UL })
+    && !(bool)sessionRecovery.Invoke(player, new object[] { 122UL })
+    && IntField("arrayDeploymentCooldown") == 123 && IntField("tribulationTimer") == 600,
+    "New occupant has an independent recovery interval and keeps saved cooldowns.");
 Console.WriteLine($"Gameplay/save/snapshot/session regression passed: {assertions} assertions.");
 
 // Actual resource authority guard is independent of the engine bootstrap.
