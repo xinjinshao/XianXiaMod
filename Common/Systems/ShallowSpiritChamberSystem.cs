@@ -46,9 +46,13 @@ public class ShallowSpiritChamberSystem : ModSystem
     {
         Rectangle fallback = default;
         Rectangle connected = default;
-        for (int y = search.Top; y <= search.Bottom - Height; y += 2)
-        for (int x = search.Left; x <= search.Right - Width; x += 2)
+        // Keep existing connected sites stable. A cave floor can lie between sampled rows.
+        for (int stride = 2; stride >= 1 && connected.Width == 0; stride--)
+        for (int y = search.Top; y <= search.Bottom - Height; y += stride)
+        for (int x = search.Left; x <= search.Right - Width; x += stride)
         {
+            if (stride == 1 && ((x - search.Left) | (y - search.Top)) % 2 == 0)
+                continue;
             var area = new Rectangle(x, y, Width, Height);
             if (!TryPlan(area, structures, out _, out Rectangle connector, out bool naturalEntrance))
                 continue;

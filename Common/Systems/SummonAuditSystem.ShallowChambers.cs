@@ -169,6 +169,15 @@ public partial class SummonAuditSystem
             var siteMap = new StructureMap();
             check(ShallowSpiritChamberSystem.FindSite(search, siteMap) == area,
                 "native shallow chamber retains its first safe site when every candidate is closed");
+            OpenNaturalCave(floorOffset: 1);
+            var betweenRows = new Rectangle(area.X, area.Y + 1, area.Width, area.Height);
+            check(ShallowSpiritChamberSystem.FindSite(search, siteMap) == betweenRows
+                && siteMap.CanPlace(betweenRows, 2) && OreCount() == 12,
+                "native shallow chamber finds an odd-row cave without reserving or mining it");
+            check(ShallowSpiritChamberSystem.TryBuild(betweenRows, new StructureMap())
+                && ShallowSpiritChamberSystem.HasClearEntranceSweep(betweenRows, left: false)
+                && OreCount(betweenRows) == 12, "native odd-row cave admits a player and retains its ore");
+            Reset();
             OpenNaturalCave(floorOffset: 2);
             var expectedSite = new Rectangle(area.X, area.Y + 2, area.Width, area.Height);
             Rectangle site = ShallowSpiritChamberSystem.FindSite(search, siteMap);
