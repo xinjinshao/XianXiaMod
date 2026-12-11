@@ -729,6 +729,26 @@ public partial class SummonAuditSystem
         GameCulture previous = Language.ActiveCulture;
         try
         {
+            foreach (int wave in new[] { 2, 3 })
+            {
+                using var payload = new MemoryStream();
+                using (var writer = new BinaryWriter(payload, System.Text.Encoding.UTF8, leaveOpen: true))
+                    SpiritTideSystem.CreateWaveAnnouncement(wave).Serialize(writer);
+                foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
+                {
+                    LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                    payload.Position = 0;
+                    using var reader = new BinaryReader(payload, System.Text.Encoding.UTF8, leaveOpen: true);
+                    string message = NetworkText.Deserialize(reader).ToString();
+                    string shard = Lang.GetNPCNameValue(ModContent.NPCType<IronShardSpirit>());
+                    string moth = Lang.GetNPCNameValue(ModContent.NPCType<MiasmaFlowerMoth>());
+                    string hawk = Lang.GetNPCNameValue(ModContent.NPCType<ThunderPatternHawk>());
+                    check(message.Contains(shard) == (wave == 2) && message.Contains(moth) == (wave == 3)
+                        && message.Contains(hawk) == (wave == 3) && message.Contains(wave == 2 ? "18" : "24")
+                        && !message.Contains("Mods.") && !message.Contains("{"),
+                        $"native tide wave {wave} announces only new arrivals in {culture}");
+                }
+            }
             foreach (string pause in new[] { "PausedByEvent", "PausedByBoss", null })
             {
                 using var payload = new MemoryStream();

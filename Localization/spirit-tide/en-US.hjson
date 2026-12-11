@@ -3,7 +3,8 @@
     "XianXia": {
       "SpiritTide": {
         "Started": "Spirit Tide Night begins! Defeat {0} tide enemies on the surface to complete wave 1 of 3.",
-        "WaveAdvanced": "Spirit Tide wave {0} of 3 has begun. Defeat {1} tide enemies.",
+        "WaveAdvanced": "Spirit Tide wave {0} of 3 has begun. Defeat {1} tide enemies. New arrivals: {2}.",
+        "NamePair": "{0} and {1}",
         "DawnEnded": "Dawn ended Spirit Tide Night at wave {0} of 3 ({1}/{2} enemies defeated in that wave).",
         "Completed": "The spirit tide settles! The final spirit leaves a Tide Pearl and supplies.",
         "RewardPending": "The Spirit Tide reward is saved. It will drop once a living player is present and there is room for all the items.",

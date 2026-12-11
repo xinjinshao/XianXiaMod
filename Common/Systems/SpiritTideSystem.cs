@@ -237,7 +237,11 @@ public class SpiritTideSystem : ModSystem
         string pause = PauseReason;
         if (pause == announcedPause) return;
         announcedPause = pause;
-        NetworkText announcement = CreatePauseAnnouncement(pause);
+        Broadcast(CreatePauseAnnouncement(pause));
+    }
+
+    private static void Broadcast(NetworkText announcement)
+    {
         if (Main.netMode == NetmodeID.Server) ChatHelper.BroadcastChatMessage(announcement, AnnouncementColor);
         else Main.NewText(announcement.ToString(), 120, 245, 220);
     }
@@ -245,6 +249,15 @@ public class SpiritTideSystem : ModSystem
     internal static NetworkText CreatePauseAnnouncement(string pause) =>
         NetworkText.FromKey("Mods.XianXia.SpiritTide." + (pause ?? "Resumed"),
             NetworkText.FromKey("Mods.XianXia.SpiritTide.Progress", Wave, Kills, RequiredKills));
+    internal static NetworkText CreateWaveAnnouncement(int wave)
+    {
+        var arrivals = SpiritTideEnemies.ReinforcementsForWave(wave)
+            .Where(entry => entry.Wave == wave)
+            .Select(entry => NetworkText.FromKey(Lang.GetNPCName(entry.Type).Key))
+            .Aggregate((left, right) => NetworkText.FromKey("Mods.XianXia.SpiritTide.NamePair", left, right));
+        return NetworkText.FromKey("Mods.XianXia.SpiritTide.WaveAdvanced", wave, KillTarget(wave), arrivals);
+    }
+
     public static void RegisterKill(NPC npc)
     {
         if (!CanProgress || Main.netMode == NetmodeID.MultiplayerClient) return;
@@ -252,7 +265,7 @@ public class SpiritTideSystem : ModSystem
         if(++Kills>=RequiredKills)
         {
             Kills=0;
-            if(Wave<3) { Wave++;Announce("WaveAdvanced",Wave,RequiredKills); }
+            if(Wave<3) { Wave++; Broadcast(CreateWaveAnnouncement(Wave)); }
             else
             {
                 Active=false;Wave=0;

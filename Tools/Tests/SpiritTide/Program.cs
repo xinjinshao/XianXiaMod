@@ -213,7 +213,8 @@ reusedHook.SetDefaults(freshNpc);
 reusedHook.OnSpawn(freshNpc, new EntitySource_SpawnNPC());
 Check(freshNpc.lifeMax == 80 && freshNpc.life == 80, "An engine reset allows the next entity to receive a fresh wave boost");
 for(int i=1;i<12;i++)Kill();Check(SpiritTideSystem.Wave==2&&SpiritTideSystem.Kills==0&&SpiritTideSystem.RequiredKills==18,"Wave two transition");
-Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {2,18}),
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs is [2, 18, Terraria.Localization.NetworkText second]
+    && second.Key == $"NPC.{shardType}",
  "Wave two announcement sends the new wave and its target.");
 hook.EditSpawnPool(pool, new());
 Check(SpawnPressure(Main.player[0]) == (390, 7), "The second tide wave increases spawn pressure.");
@@ -250,7 +251,9 @@ hawkHook.OnKill(finalHawk);
 hawkHook.OnKill(finalHawk);
 Check(finalHawk.lifeMax == 160 && finalHawk.netUpdate && SpiritTideSystem.Kills == 1,
     "The final-wave hawk receives the tide enhancement and counts exactly once.");
-Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs.SequenceEqual(new object[] {3,24}),
+Check(ChatHelper.LastKey == "Mods.XianXia.SpiritTide.WaveAdvanced" && ChatHelper.LastArgs is [3, 24, Terraria.Localization.NetworkText third]
+    && third.Key == "Mods.XianXia.SpiritTide.NamePair"
+    && third.Args.Cast<Terraria.Localization.NetworkText>().Select(n => n.Key).SequenceEqual(new[] { $"NPC.{mothType}", $"NPC.{hawkType}" }),
  "Wave three announcement sends the new wave and its target.");
 var tag=new TagCompound();system.SaveWorldData(tag);Kill();system.LoadWorldData(tag);Check(SpiritTideSystem.Wave==3&&SpiritTideSystem.Kills==1,"Saved wave progress restored");
 using(var memory=new MemoryStream()){using(var writer=new BinaryWriter(memory,System.Text.Encoding.UTF8,true))system.NetSend(writer);system.OnWorldUnload();memory.Position=0;system.NetReceive(new BinaryReader(memory));Check(SpiritTideSystem.Active&&SpiritTideSystem.Wave==3,"World network round trip");}
@@ -322,8 +325,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  var mod=guide.RootElement.GetProperty("Mods").GetProperty("XianXia");
  foreach(var text in mod.GetProperty("SpiritTide").EnumerateObject())Terraria.Localization.Language.Text["Mods.XianXia.SpiritTide."+text.Name]=text.Value.GetString();
  string start = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.Started",12);
- string advance = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.WaveAdvanced",2,18);
- Check(start.Contains("12") && advance.Contains("2") && advance.Contains("18")
+ string advance = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.WaveAdvanced",2,18,"Shard");
+ Check(start.Contains("12") && advance.Contains("2") && advance.Contains("18") && advance.Contains("Shard")
   && !start.Contains("{") && !advance.Contains("{"),"Both languages render the wave announcement parameters.");
  string dawn = Terraria.Localization.Language.GetTextValue("Mods.XianXia.SpiritTide.DawnEnded",2,5,18);
  Check(dawn.Contains("2") && dawn.Contains("5/18") && !dawn.Contains("{"),"Both languages render interrupted wave progress.");
