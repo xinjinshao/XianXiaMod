@@ -325,6 +325,11 @@ def main() -> None:
     for enemy in (ROOT / "Content/NPCs/Enemies").glob("*.cs"):
         name = enemy.stem.split(".")[0]
         primary = enemy.with_name(name + ".cs")
+        if name == "SpiritTideEligibleEnemy":
+            require_text(str(primary.relative_to(ROOT)), "abstract class SpiritTideEligibleEnemy : ModNPC",
+                         "override int SpawnNPC(int tileX, int tileY)", "NPC.NewNPC(new EntitySource_SpawnNPC()",
+                         "tileX * 16 + 8, tileY * 16, Type")
+            continue
         if name in ("HeavenTabletSealNPC", "CoreArchiveLockNPC"):
             # Puzzle targets have no natural spawn or reward path; ordinary enemies
             # must still pass the existing progression-gated spawn contract below.
