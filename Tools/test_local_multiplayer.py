@@ -812,7 +812,8 @@ def run(engine, dotnet, package, readers, world):
     casts = array_handoff or array_exit or arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
-    summon_player_threshold = "--summons-player-threshold" in sys.argv
+    summon_player_recovery = "--summons-player-recovery" in sys.argv
+    summon_player_threshold = summon_player_recovery or "--summons-player-threshold" in sys.argv
     summon_threshold = summon_player_threshold or "--summons-threshold" in sys.argv
     unlocked = summon_threshold or last_summon or "--summons-unlocked" in sys.argv
     summons = unlocked or "--summons" in sys.argv
@@ -926,6 +927,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "summon-site-threshold.enabled").touch()
             if summon_player_threshold:
                 (save / "summon-player-threshold.enabled").touch()
+            if summon_player_recovery:
+                (save / "summon-player-recovery.enabled").touch()
             (save / "summons.enabled").touch()
             if unlocked:
                 (save / "unlocked.enabled").touch()
@@ -1357,10 +1360,15 @@ def run(engine, dotnet, package, readers, world):
                     for phase in range(4):
                         for name in roles:
                             (root / name / f"summon-site-count-{step}-{phase}.enabled").touch()
+                        recovery_phase = summon_player_recovery and step == 0 and phase == 2
+                        if recovery_phase:
+                            for name in roles:
+                                wait_for(name, f"Loopback player arena drop {name} stack=1")
+                            (root / "Reader0" / "summon-site-recover.enabled").touch()
                         for name in roles:
                             wait_for(name, f"Loopback summon threshold {name} step={step} phase={phase} ")
                             if summon_player_threshold and step == 0 and phase > 0:
-                                remaining = 1 if phase < 3 else 0
+                                remaining = 2 if recovery_phase else int(phase < 3 or summon_player_recovery)
                                 wait_for(name, f"Loopback player arena bricks {name} phase={phase} stack={remaining}")
                 if unlocked:
                     for name in roles:
@@ -1643,4 +1651,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
