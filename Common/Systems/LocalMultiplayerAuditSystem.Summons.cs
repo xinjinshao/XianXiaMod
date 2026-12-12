@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
@@ -233,6 +234,20 @@ public sealed partial class LocalMultiplayerAuditSystem
             else siteReady = failure is null;
             if (siteReady != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
+        }
+        if (!server)
+        {
+            var tooltip = new System.Collections.Generic.List<TooltipLine>();
+            new Item(brickType).ModItem.ModifyTooltips(tooltip);
+            string key = active ? "BiomeReady" : "BiomeProgress";
+            string label = Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key, expected, required, required - expected);
+            if (tooltip.Count(line => line.Name == "BiomeProgress" && line.Text == label) != 1
+                || !label.Contains($"{expected}/{required}") || label.Contains("Mods.XianXia."))
+            {
+                FailWipe($"unexpected client construction tooltip for {site} at phase {summonThresholdPhase}");
+                return false;
+            }
+            Report($"Loopback summon construction tooltip {role} step={summonStep} phase={summonThresholdPhase} blocks={expected}/{required}");
         }
         if (clientPlaces)
         {

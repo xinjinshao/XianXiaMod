@@ -1686,6 +1686,8 @@ def run(engine, dotnet, package, readers, world):
                             (root / "Reader0" / f"summon-site-recover-{step}.enabled").touch()
                         for name in roles:
                             wait_for(name, f"Loopback summon threshold {name} step={step} phase={phase} ")
+                            if name != "server":
+                                wait_for(name, f"Loopback summon construction tooltip {name} step={step} phase={phase} blocks=")
                             if summon_player_recovery or summon_player_threshold and step == 0:
                                 remaining = 2 if phase == 0 or recovery_phase else int(phase < 3 or summon_player_recovery)
                                 wait_for(name, f"Loopback player arena bricks {name} step={step} phase={phase} stack={remaining}")
