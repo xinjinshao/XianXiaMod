@@ -243,6 +243,13 @@ public partial class SummonAuditSystem
                 && starGuidance.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarAbyssMembrane>()))
                 && Catch(ItemID.WoodenCrate) == starCrate && ItemLoader.CanRightClick(importedStarCrate),
                 "native Hardmode unlock switches guidance, catch and the imported crate's opening gate together");
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string overlapHint = ledger.GetLocalization("Guidance.TalismanFishingOverlap").Format(
+                Lang.GetItemNameValue(starCrate), Lang.GetItemNameValue(modCrate),
+                ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+            check(SectLedger.GetPreparation(actor).Contains(overlapHint, StringComparison.Ordinal)
+                && !overlapHint.Contains("Mods.XianXia.", StringComparison.Ordinal),
+                "native beginner ledger avoids directing the angler to cast in an overlap with a higher-priority crate");
 
             Main.hardMode = false;
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
@@ -255,6 +262,8 @@ public partial class SummonAuditSystem
                     Language.GetTextValue("Mods.XianXia.FishingGuide.CrateRequirements1")), StringComparison.Ordinal)
                 && Catch(ItemID.WoodenCrate) == modCrate && !ItemLoader.CanRightClick(importedStarCrate),
                 "native return to pre-Hardmode rechecks fishing and opening without refreshing overlapping biome flags");
+            check(!SectLedger.GetPreparation(actor).Contains(overlapHint, StringComparison.Ordinal),
+                "native beginner ledger stops warning when the competing crate is locked again");
 
             int Catch(int item)
             {

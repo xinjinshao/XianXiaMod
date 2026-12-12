@@ -19,9 +19,11 @@ public class CultivationFishingPlayer : ModPlayer
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
-        var (crate, _) = GetLocalCrate(out _, out _);
+        var (crate, _) = CurrentCrateSite();
         if (crate != null && Main.rand.NextBool()) itemDrop = crate.Type;
     }
+
+    internal (CultivationFishingCrate Crate, ModBiome Biome) CurrentCrateSite() => GetLocalCrate(out _, out _);
 
     internal string GetLocalCrateGuidance()
     {

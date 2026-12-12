@@ -225,19 +225,24 @@ public class SectLedger : ModItem
             return materials + "\n" + Guidance("TalismanMaterialFromCursor").Format(Main.mouseItem.Name);
 
         bool inVeins = player.InModBiome<ShallowSpiritVeinsBiome>();
+        var localCrate = inVeins ? player.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate : null;
+        bool otherCrateTakesPriority = localCrate != null && localCrate.Type != crate;
         string fishingKey = inVeins
             ? (Main.notTheBeesWorld ? "TalismanLocalHoneyFishing" : "TalismanLocalFishing")
             : (Main.notTheBeesWorld ? "TalismanHoneyFishingSource" : "TalismanFishingSource");
         string fishing = Guidance(fishingKey).Format(
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+        if (otherCrateTakesPriority)
+            fishing = Guidance("TalismanFishingOverlap").Format(Lang.GetItemNameValue(localCrate.Type), crateName,
+                ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
         int poleSlot = System.Array.FindIndex(player.inventory, 0, 58, item => !item.IsAir && item.fishingPole > 0);
         if (poleSlot < 0)
             fishing += FishingPolePreparation(player, local);
         else if (poleSlot >= 10)
             fishing += "\n" + Guidance("TalismanFishingPoleFromInventory").Format(player.inventory[poleSlot].Name);
         bool hasBait = player.inventory.Take(58).Any(item => !item.IsAir && item.bait > 0);
-        if (inVeins && poleSlot is >= 0 and < 10 && hasBait)
+        if (inVeins && !otherCrateTakesPriority && poleSlot is >= 0 and < 10 && hasBait)
             fishing += "\n" + Guidance("TalismanFishingCastAndReel").Format(player.inventory[poleSlot].Name);
         if (!hasBait)
         {
