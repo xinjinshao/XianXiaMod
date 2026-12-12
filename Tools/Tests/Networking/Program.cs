@@ -1211,6 +1211,34 @@ foreach (int operation in Enumerable.Range(0,4))
         && before == (actor.inventory[0].stack, actor.inventory[2].stack, CurrentInscription(), meta.Level, meta.Awakened, meta.DaoRoute),
         "Delayed equipment requests preserve tools, stones, item metadata and cooldown for ghosts");
 }
+foreach (int localMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
+{
+    SetupInscription();
+    var actor = Game.player[0];
+    var tool = (TestInscriptionTool)actor.inventory[0].ModItem;
+    var inscription = actor.GetModPlayer<InscriptionPlayer>();
+    Game.netMode = localMode;
+    Game.myPlayer = actor.whoAmI;
+    Game.tile[0,0].HasTile = false;
+    var savedTick = Game.GameUpdateCount;
+    Game.GameUpdateCount = uint.MaxValue - 29;
+    int messages = Game.Chat.Count;
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 1, "The first missing forge attempt reports immediately");
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 1, "Repeating the attempt in the same tick is silent");
+    tool.Transforming = true;
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 2 && Game.Chat.Last() == "Mods.XianXia.DaoArtifacts.NeedAltar",
+        "A distinct missing altar message is independent of the forge message");
+    tool.Transforming = false;
+    Game.GameUpdateCount = 29;
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 2, "The 59th tick remains suppressed across tick wraparound");
+    Game.GameUpdateCount++;
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 3, "The message returns at the 60th tick");
+    inscription.ResetSession();
+    Check(tool.UseItem(actor) == false && Game.Chat.Count == messages + 4, "A new session starts with feedback available");
+    Check(actor.inventory[0].stack == 2 && actor.inventory[2].stack == 3 && inscription.TransactionCooldown == 0,
+        "Feedback throttling does not interact with material costs or the transaction cooldown");
+    Game.GameUpdateCount = savedTick;
+}
 foreach (bool transforming in new[] { false, true })
 {
     if (transforming) SetupDao();

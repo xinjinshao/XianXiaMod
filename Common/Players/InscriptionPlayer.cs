@@ -15,6 +15,7 @@ public class InscriptionPlayer : ModPlayer
     private int routeLockedReplyCooldown;
     private int routeMaterialReplyCooldown;
     private int routeRequirementReplyCooldown;
+    private uint? lastForgeNotice, lastAltarNotice;
     private bool routeCooldownReported;
     internal static bool CanTransact(Player player) =>
         player is { active: true, dead: false, ghost: false, noItems: false, CCed: false };
@@ -28,9 +29,19 @@ public class InscriptionPlayer : ModPlayer
         accessoryKinds = activeKinds = pollutionTimer = TransactionCooldown = 0;
         routeUnavailableReplyCooldown = routeLockedReplyCooldown = routeMaterialReplyCooldown = routeRequirementReplyCooldown = 0;
         routeCooldownReported = false;
+        lastForgeNotice = lastAltarNotice = null;
         LastAcceptedRouteRequest = 0;
     }
     internal uint LastAcceptedRouteRequest { get; set; }
+
+    internal bool TryReportMissingStation(bool altar, uint tick)
+    {
+        ref uint? lastNotice = ref (altar ? ref lastAltarNotice : ref lastForgeNotice);
+        if (lastNotice.HasValue && unchecked(tick - lastNotice.Value) < 60)
+            return false;
+        lastNotice = tick;
+        return true;
+    }
     public override void ResetEffects() { accessoryKinds = activeKinds = 0; }
     public void RegisterAccessory(InscriptionKind kind)
     {

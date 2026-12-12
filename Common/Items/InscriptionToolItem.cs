@@ -2,6 +2,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Common.Systems;
 
 namespace XianXia.Common.Items;
@@ -37,7 +38,7 @@ public abstract class InscriptionToolItem : ModItem
         bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
         if (!NearRequiredStation(player))
         {
-            if (local)
+            if (local && player.GetModPlayer<InscriptionPlayer>().TryReportMissingStation(TransformsArtifact, (uint)Main.GameUpdateCount))
                 Main.NewText(Language.GetTextValue(TransformsArtifact
                     ? "Mods.XianXia.DaoArtifacts.NeedAltar"
                     : "Mods.XianXia.Inscriptions.NeedForge"), 220, 210, 120);
