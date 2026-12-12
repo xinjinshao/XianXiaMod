@@ -210,7 +210,9 @@ public partial class SummonAuditSystem
                     var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
                     new Item(entry.Item2).ModItem.ModifyTooltips(tooltipLines);
                     int crate = ModContent.ItemType<Content.Items.Fishing.GreenwoodFishingCrate>();
-                    check(tooltipLines.Count(line => line.Name == "QiCondensationSource" && line.Text == source) == 1
+                    string[] sourceLines = tooltipLines.Where(line => line.Name.StartsWith("QiCondensationSource", StringComparison.Ordinal))
+                        .Select(line => line.Text).ToArray();
+                    check(sourceLines.Length == 4 && string.Join(" ", sourceLines) == source
                         && source.Contains(Lang.GetItemNameValue(crate)) && !source.Contains("Mods.XianXia."),
                         "native Qi-Condensing Pill tooltip matches registered recipe and localized ledger sources");
                 }

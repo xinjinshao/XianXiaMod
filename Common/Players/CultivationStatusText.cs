@@ -65,11 +65,7 @@ public static class CultivationStatusText
             CultivationStage.QiAwakening => Language.GetTextValue(key,
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost, ItemName("SpiritVeinFishingCrate")),
-            CultivationStage.QiCondensation => Language.GetTextValue(key,
-                global::XianXia.Content.Items.Materials.QiCondensingPill.GreenwoodRootCost,
-                global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost, ItemName("GreenwoodFishingCrate"),
-                ItemName("GreenwoodBiomeBlock"), GreenwoodHerbGardenBiome.RequiredTiles, NpcName("HerbGardenVineSpirit"),
-                NpcName("HerbSectApprentice"), StageName(CultivationStage.QiAwakening)),
+            CultivationStage.QiCondensation => string.Join(" ", QiCondensationSources()),
             CultivationStage.Foundation => FoundationRecipeHint() + " " + FoundationCoreSource() + " " + Language.GetTextValue(key,
                 ItemName("GreenwoodFishingCrate"), ItemName("FurnaceFishingCrate"),
                 ItemName("FurnaceBiomeBlock"), SunkenFurnaceVeinBiome.RequiredTiles, NpcName("FurnaceAshGolem"),
@@ -101,6 +97,19 @@ public static class CultivationStatusText
         global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost,
         global::XianXia.Content.Items.Materials.FoundationPill.SpiritStoneCost,
         global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost, ItemName("LowGradeSpiritCore"));
+
+    internal static string[] QiCondensationSources() =>
+    [
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationRecipe",
+            global::XianXia.Content.Items.Materials.QiCondensingPill.GreenwoodRootCost,
+            global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationVendor",
+            NpcName("HerbSectApprentice"), StageName(CultivationStage.QiAwakening)),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationGarden",
+            NpcName("HerbGardenVineSpirit"), ItemName("GreenwoodFishingCrate")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationArtificialGarden",
+            ItemName("GreenwoodBiomeBlock"), GreenwoodHerbGardenBiome.RequiredTiles)
+    ];
 
     internal static string FoundationCoreSource() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationCoreSource",
         NpcName("SpiritVeinWyrm"));

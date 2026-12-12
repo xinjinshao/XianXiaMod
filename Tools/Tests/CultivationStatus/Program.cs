@@ -33,9 +33,15 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string condensation = CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation);
  string gardenBlock = Language.NpcPrefix + "GreenwoodBiomeBlock";
  string gardenEnemy = Language.NpcPrefix + "HerbGardenVineSpirit";
- Check(condensation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensation",
-    3, 5, Language.NpcPrefix + "GreenwoodFishingCrate", gardenBlock, 120, gardenEnemy,
-    Language.NpcPrefix + "HerbSectApprentice", CultivationStatusText.StageName(CultivationStage.QiAwakening)),
+ const string sourceKey = "Mods.XianXia.BreakthroughGuide.Sources.";
+ string[] condensationLines = CultivationStatusText.QiCondensationSources();
+ Check(condensationLines.SequenceEqual(new[] {
+    Language.GetTextValue(sourceKey + "QiCondensationRecipe", 3, 5),
+    Language.GetTextValue(sourceKey + "QiCondensationVendor", Language.NpcPrefix + "HerbSectApprentice",
+        CultivationStatusText.StageName(CultivationStage.QiAwakening)),
+    Language.GetTextValue(sourceKey + "QiCondensationGarden", gardenEnemy, Language.NpcPrefix + "GreenwoodFishingCrate"),
+    Language.GetTextValue(sourceKey + "QiCondensationArtificialGarden", gardenBlock, 120)
+ }) && condensation == string.Join(" ", condensationLines),
     "Condensation source formats shared recipe quantities, localized crate, construction block and enemy");
  Check(condensation.Contains(gardenBlock) && condensation.Contains(gardenEnemy)
     && condensation.Contains(culture == "zh-Hans" ? "至少120块" : "at least 120")
@@ -47,8 +53,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     && !condensation.Contains("{6}") && !condensation.Contains("{7}"),
     "Condensation guide links the root seller to the localized first realm and housing.");
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
- Check(foundation == Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.Foundation",4,4,10,6,
-  Language.NpcPrefix+"LowGradeSpiritCore",Language.NpcPrefix+"SpiritVeinWyrm",
+ Check(foundation == Language.GetTextValue(sourceKey+"FoundationRecipe",4,4,10,6,Language.NpcPrefix+"LowGradeSpiritCore")
+  + " " + Language.GetTextValue(sourceKey+"FoundationCoreSource",Language.NpcPrefix+"SpiritVeinWyrm")
+  + " " + Language.GetTextValue(sourceKey+"Foundation",
   Language.NpcPrefix+"GreenwoodFishingCrate",Language.NpcPrefix+"FurnaceFishingCrate",
   Language.NpcPrefix+"FurnaceBiomeBlock",120,Language.NpcPrefix+"FurnaceAshGolem",
   Language.NpcPrefix+"TribulationCloudAvatar",Language.NpcPrefix+"GardenWarden",Language.NpcPrefix+"SummonThunderCallingJade",

@@ -17,8 +17,9 @@ public class QiCondensingPill : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        tooltips.Add(new TooltipLine(Mod, "QiCondensationSource",
-            CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation)));
+        string[] sources = CultivationStatusText.QiCondensationSources();
+        for (int index = 0; index < sources.Length; index++)
+            tooltips.Add(new TooltipLine(Mod, "QiCondensationSource" + index, sources[index]));
         tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.EarthClayFurnace.RecipeHint()));
     }
 
