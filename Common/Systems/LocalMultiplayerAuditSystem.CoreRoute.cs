@@ -14,14 +14,17 @@ namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private bool coreRouteSitePlaced, coreRouteRequestSent, coreRouteRejected;
+    private bool coreRouteSitePlaced, coreRouteReady, coreRouteRequestSent, coreRouteRejected;
     private int coreRouteStable;
+
+    private static DownedBossSystem.EndgameRoute RequestedCoreRoute(int player) => player == 0
+        ? DownedBossSystem.EndgameRoute.SeverHeaven : DownedBossSystem.EndgameRoute.RebuildHeaven;
+
+    private static uint CoreRouteRequestId(int player) => (uint)(501 + player);
 
     private void CheckCoreRoute(bool server)
     {
         if (!File.Exists(Path.Combine(Main.SavePath, "core-route.enabled"))) return;
-        const uint requestId = 501;
-        const DownedBossSystem.EndgameRoute expected = DownedBossSystem.EndgameRoute.SeverHeaven;
         int x = Main.spawnTileX, y = Main.spawnTileY - 16;
         int material = ModContent.ItemType<RouteMaterial>();
         int Count(Player player) => player.inventory.Take(58).Where(item => item.type == material).Sum(item => item.stack);
@@ -51,10 +54,25 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 coreRouteSitePlaced = true;
             }
-            if (DownedBossSystem.ChosenRoute == expected && Count(Main.player[0]) == 0 && Count(Main.player[1]) == 1
-                && Main.player[0].GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest == requestId)
+            if (!coreRouteReady && Main.player.Take(2).All(player => player.active && Count(player) == 1
+                && EndgameRouteTransactions.NearAltar(player) && player.HeldItem.type == material))
             {
-                Report("Loopback Core route committed server winner=Reader0 material=0/1");
+                coreRouteReady = true;
+                Report("Loopback Core route ready server");
+            }
+            var route = DownedBossSystem.ChosenRoute;
+            if (route == DownedBossSystem.EndgameRoute.None) return;
+            int winner = route == RequestedCoreRoute(0) ? 0 : 1;
+            if (route != RequestedCoreRoute(winner) || Count(Main.player[winner]) != 0 || Count(Main.player[1 - winner]) != 1
+                || Main.player[winner].GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest != CoreRouteRequestId(winner)
+                || Main.player[1 - winner].GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest != 0)
+            {
+                FailWipe("Core route competition did not accept exactly one request");
+                return;
+            }
+            if (++coreRouteStable >= 60)
+            {
+                Report($"Loopback Core route committed server winner=Reader{winner} route={route}");
                 role = null;
             }
             return;
@@ -63,7 +81,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player local = Main.LocalPlayer;
         local.immune = true;
         local.immuneTime = Math.Max(2, local.immuneTime);
-        if (!coreRouteRequestSent && File.Exists(Path.Combine(Main.SavePath, "core-route-submit.enabled")))
+        if (!coreRouteRequestSent)
         {
             local.Center = new Vector2((x - 2) * 16, (y + 1) * 16);
             local.velocity = Vector2.Zero;
@@ -72,15 +90,27 @@ public sealed partial class LocalMultiplayerAuditSystem
             int slot = Array.FindIndex(local.inventory, 0, 58, item => item.type == material && !item.IsAir);
             if (slot < 0 || Count(local) != 1) { FailWipe("unexpected route material before submission"); return; }
             local.selectedItem = slot;
-            NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
-            EndgameRouteTransactions.Request(local, slot, role == "Reader0" ? expected : DownedBossSystem.EndgameRoute.RebuildHeaven, requestId);
+            if (!coreRouteReady)
+            {
+                NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
+                coreRouteReady = true;
+                Report($"Loopback Core route ready {role}");
+            }
+            if (!File.Exists(Path.Combine(Main.SavePath, "..", "core-route-submit.enabled"))) return;
+            EndgameRouteTransactions.Request(local, slot, RequestedCoreRoute(Main.myPlayer), CoreRouteRequestId(Main.myPlayer));
             coreRouteRequestSent = true;
         }
-        if (!coreRouteRequestSent || DownedBossSystem.ChosenRoute != expected || Count(local) != (role == "Reader0" ? 0 : 1)
-            || role == "Reader1" && !coreRouteRejected) return;
+        var chosen = DownedBossSystem.ChosenRoute;
+        if (chosen == DownedBossSystem.EndgameRoute.None) return;
+        bool won = chosen == RequestedCoreRoute(Main.myPlayer);
+        if (Count(local) != (won ? 0 : 1) || coreRouteRejected == won)
+        {
+            coreRouteStable = 0;
+            return;
+        }
         if (++coreRouteStable >= 60)
         {
-            Report($"Loopback Core route stable {role} material={Count(local)} rejected={coreRouteRejected}");
+            Report($"Loopback Core route stable {role} route={chosen} material={Count(local)} rejected={coreRouteRejected}");
             role = null;
         }
     }

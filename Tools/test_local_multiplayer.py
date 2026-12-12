@@ -2044,11 +2044,18 @@ def run(engine, dotnet, package, readers, world):
                         raise RuntimeError(f"{name}: missing or invalid Core bag reward roll")
                 for name in roles:
                     (root / name / "core-route.enabled").touch()
-                (root / "Reader0" / "core-route-submit.enabled").touch()
-                wait_for("server", "Loopback Core route committed server winner=Reader0 material=0/1")
-                (root / "Reader1" / "core-route-submit.enabled").touch()
-                wait_for("Reader0", "Loopback Core route stable Reader0 material=0 rejected=False")
-                wait_for("Reader1", "Loopback Core route stable Reader1 material=1 rejected=True")
+                for name in roles:
+                    wait_for(name, f"Loopback Core route ready {name}")
+                (root / "core-route-submit.enabled").touch()
+                wait_for("server", "Loopback Core route committed server winner=")
+                server_history = (root / "server.log").read_text(encoding="utf8", errors="replace")
+                outcomes = re.findall(r"Loopback Core route committed server winner=(Reader[01]) route=(\w+)", server_history)
+                if len(outcomes) != 1 or outcomes[0] not in (("Reader0", "SeverHeaven"), ("Reader1", "RebuildHeaven")):
+                    raise RuntimeError(f"Inconsistent Core route winner: {outcomes}")
+                winner, route = outcomes[0]
+                for name in roles[1:]:
+                    material, rejected = (0, False) if name == winner else (1, True)
+                    wait_for(name, f"Loopback Core route stable {name} route={route} material={material} rejected={rejected}")
                 print(f"Verified Core bag pickup, opening and route submission on both clients (master={master})", flush=True)
                 return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
