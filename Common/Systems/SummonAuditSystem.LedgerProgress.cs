@@ -1221,7 +1221,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditQiPillStoneSources(Action<bool, string> check, SectLedger ledger)
+    private static void AuditEarlyPillStoneSources(Action<bool, string> check, SectLedger ledger)
     {
         var actor = new Player();
         var state = actor.GetModPlayer<XianXiaPlayer>();
@@ -1242,11 +1242,39 @@ public partial class SummonAuditSystem
         string qiPillFunded = SectLedger.GetPreparation(actor);
         check(qiPillStoneSources.All(source => !qiPillFunded.Contains(source)) && stones.stack == QiCondensingPill.SpiritStoneCost,
             "native qi pill ledger hides stone sources at the exact cost without consuming stones");
+
+        state.cultivationStage = CultivationStage.QiCondensation;
+        int cauldron = ModContent.ItemType<AlchemyCauldron>();
+        int core = ModContent.ItemType<LowGradeSpiritCore>();
+        actor.inventory[2] = new Item(cauldron);
+        bool ShowsStoneSources()
+        {
+            string[] lines = SectLedger.GetPreparation(actor).Split('\n');
+            return qiPillStoneSources.All(source => lines.Count(line => line == source) == 1);
+        }
+        bool HidesStoneSources()
+        {
+            string preparation = SectLedger.GetPreparation(actor);
+            return qiPillStoneSources.All(source => !preparation.Contains(source));
+        }
+        stones.stack = FoundationPill.CoreRecipeStoneCost;
+        check(ShowsStoneSources(), "native foundation pill still needs regular recipe stones when the optional core is missing");
+        actor.inventory[3] = new Item(core);
+        check(HidesStoneSources(), "native foundation pill hides stone sourcing when the core recipe has enough stones");
+        stones.stack--;
+        check(ShowsStoneSources(), "native foundation pill still shows stone sourcing when short by one with the core");
+        stones.stack = FoundationPill.CoreRecipeStoneCost;
+        actor.inventory[2] = new Item();
+        check(ShowsStoneSources(), "native foundation pill includes the missing cauldron's stone cost");
+        stones.stack += AlchemyCauldron.SpiritStoneCost;
+        check(HidesStoneSources() && actor.inventory[3].stack == 1
+            && stones.stack == FoundationPill.CoreRecipeStoneCost + AlchemyCauldron.SpiritStoneCost,
+            "native foundation pill hides stone sourcing at the combined cauldron and core recipe cost without spending materials");
     }
 
     private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
     {
-        AuditQiPillStoneSources(check, ledger);
+        AuditEarlyPillStoneSources(check, ledger);
         var actor = new Player();
         var state = actor.GetModPlayer<XianXiaPlayer>();
         foreach (var (stage, station, breakthroughPill) in new[]

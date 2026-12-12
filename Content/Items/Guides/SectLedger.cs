@@ -477,6 +477,10 @@ public class SectLedger : ModItem
         string Ingredient(int type, int required) => $"{Lang.GetItemNameValue(type)} {CarriedCount(player, type, required)}/{required}";
         int CursorCount(int type) => HasLocalItemOnCursor(player, type) ? Main.mouseItem.stack : 0;
         int Missing(int type, int required) => required - CarriedCount(player, type, required);
+        string StoneSources(int required) => Missing(stone, required) > CursorCount(stone)
+            ? "\n" + SpiritStoneMiningHint() + string.Concat(ModContent.GetInstance<MaterialDropSources>()
+                .SpiritStoneSourceHints().Select(hint => "\n" + hint.Text))
+            : "";
         string CursorHint(int type, int required)
         {
             int count = System.Math.Min(Missing(type, required), CursorCount(type));
@@ -505,14 +509,10 @@ public class SectLedger : ModItem
         }
         if (target == CultivationStage.QiCondensation)
         {
-            string stoneSources = Missing(stone, QiCondensingPill.SpiritStoneCost) > CursorCount(stone)
-                ? "\n" + SpiritStoneMiningHint() + string.Concat(ModContent.GetInstance<MaterialDropSources>()
-                    .SpiritStoneSourceHints().Select(hint => "\n" + hint.Text))
-                : "";
             return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
                 + cursorIngredient + CursorHint(root, QiCondensingPill.GreenwoodRootCost)
-                + CursorHint(stone, QiCondensingPill.SpiritStoneCost) + stoneSources
+                + CursorHint(stone, QiCondensingPill.SpiritStoneCost) + StoneSources(QiCondensingPill.SpiritStoneCost)
                 + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
         }
         int slag = ModContent.ItemType<FurnaceSlagIron>();
@@ -534,14 +534,15 @@ public class SectLedger : ModItem
         }
         string coreSource = "";
         bool needsCoreOption = Missing(stone, stones) > CursorCount(stone);
-        if (needsCoreOption && Missing(core, 1) > CursorCount(core)
+        bool hasCore = Missing(core, 1) <= CursorCount(core);
+        if (needsCoreOption && !hasCore
             && ClassPathManual.BossMaterialGuidance(player, core) is string hint)
             coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance(stationRecipe == null ? "PillMaterials" : "PillWithStation").Format(name, shared + ", " + Ingredient(stone, stones))
             + "\n" + Guidance(stationRecipe == null ? "PillAlternativeMaterials" : "CorePillWithStation").Format(shared + ", " + Ingredient(stone, alternativeStones)
                 + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient
             + CursorHint(root, roots) + CursorHint(slag, FoundationPill.FurnaceSlagCost) + CursorHint(stone, stones)
-            + (needsCoreOption ? CursorHint(core, 1) : "") + coreSource
+            + (needsCoreOption ? CursorHint(core, 1) : "") + coreSource + StoneSources(hasCore ? alternativeStones : stones)
             + IngredientSource(root, roots) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 
