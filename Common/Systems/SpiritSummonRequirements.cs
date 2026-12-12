@@ -11,12 +11,22 @@ public static class SpiritSummonRequirements
     {
         if (player == null || !player.active || player.dead || player.ghost || player.noItems || player.CCed) return "Unavailable";
         if (worldLockReason.Length != 0) return worldLockReason;
-        foreach (Projectile projectile in Main.ActiveProjectiles)
-            if (projectile.owner == player.whoAmI && projectile.type == projectileType) return "AlreadySummoned";
+        if (HasOwnedSpirit(player, projectileType)) return "AlreadySummoned";
         if (player.slotsMinions + slots > player.maxMinions) return "SlotsFull";
         for (int i = 0; i < Main.maxProjectiles; i++) if (!Main.projectile[i].active) return "";
         return "ProjectilesFull";
     }
+
+    internal static bool HasOwnedSpirit(Player player, int projectileType)
+    {
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+            if (projectile.owner == player.whoAmI && projectile.type == projectileType) return true;
+        return false;
+    }
+
+    internal static bool ShouldMaintainBuff(Player player, int projectileType) =>
+        !player.dead && !player.ghost && (player.ownedProjectileCounts[projectileType] > 0
+            || HasOwnedSpirit(player, projectileType));
 
     public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, string worldLockReason = "")
     {

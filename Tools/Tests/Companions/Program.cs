@@ -47,6 +47,28 @@ spirit=Setup();Game.dedServ=true;int lights=Lighting.Calls;spirit.AI();Check(Lig
 var buff=new SmallArtifactSpiritBuff();buff.SetStaticDefaults();Check(Game.buffNoSave[2]&&Game.buffNoTimeDisplay[2],"The minion buff is not persisted or timed visually.");
 Setup();int slot=0;Game.player[0].ownedProjectileCounts[1]=1;buff.Update(Game.player[0],ref slot);Check(Game.player[0].buffTime[0]==18000,"Owned minions maintain the buff.");
 Game.player[0].ownedProjectileCounts[1]=0;buff.Update(Game.player[0],ref slot);Check(!Game.player[0].Buff&&slot==-1,"Missing minions clear their buff correctly.");
+
+foreach (var entry in new (ModBuff Buff, int Type)[] {
+    (buff, ModContent.ProjectileType<SmallArtifactSpirit>()),
+    (new FurnaceAshSpiritBuff(), ModContent.ProjectileType<FurnaceAshSpirit>()),
+    (new ArchivedSoulSpiritBuff(), ModContent.ProjectileType<ArchivedSoulSpirit>()) })
+{
+    Setup();
+    var actor = Game.player[0];
+    Game.projectile[0] = new Projectile { active = true, owner = 0, type = entry.Type };
+    int index = 0;
+    entry.Buff.Update(actor, ref index);
+    Check(index == 0 && actor.buffTime[0] == 18000, "A newly registered spirit maintains its buff before the cached projectile count updates.");
+    Game.projectile[0].owner = 1;
+    entry.Buff.Update(actor, ref index);
+    Check(index == -1 && !actor.Buff, "A different player's spirit cannot preserve a buff with no owned projectile.");
+    actor.Buff = true;
+    actor.ghost = true;
+    Game.projectile[0].owner = 0;
+    index = 0;
+    entry.Buff.Update(actor, ref index);
+    Check(index == -1 && !actor.Buff, "A newly registered spirit cannot maintain a ghost's buff.");
+}
 Setup();var pendant=new SmallArtifactPendant();pendant.SetDefaults();Check(pendant.CanUseItem(Game.player[0]),"A free slot allows summoning.");
 Game.player[0].slotsMinions=1;Check(!pendant.CanUseItem(Game.player[0]),"Full minion capacity prevents summoning.");
 Setup();Game.projectile[0]=new Projectile {active=true,owner=0,type=1};Check(!pendant.CanUseItem(Game.player[0]),"Existing owned spirits prevent duplicates.");

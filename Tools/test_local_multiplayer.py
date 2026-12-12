@@ -1377,7 +1377,7 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"companion-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback companions {name} step={step} owner={owner_count} peer={peer_count}")
-                    if step in (8, 12, 20):
+                    if step % 4 == 0:
                         wait_for(name, f"Loopback companion combat {name} step={step} life=")
                 if step % 4 == 0:
                     for name in roles[1:]:
@@ -1389,7 +1389,7 @@ def run(engine, dotnet, package, readers, world):
                 (root / name / "companion-24.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback spirit bolts {name} owner=3 peer=3")
-            print("Verified six live spirit types, three contract combat encounters, and synchronized spirit bolts", flush=True)
+            print("Verified six live spirit types in combat, with mana and projectile synchronization checks", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")

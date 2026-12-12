@@ -54,7 +54,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
 
     public override void OnHitByProjectile(NPC npc, Projectile projectile, NPC.HitInfo hit, int damageDone)
     {
-        if (IsTarget(npc) && projectile.ModProjectile is ContractSpiritBolt && damageDone > 0)
+        if (IsTarget(npc) && damageDone > 0)
             ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordCompanionHit(npc, projectile);
     }
 }
@@ -74,14 +74,22 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionPreviousMana;
     private Item companionPreviousItem;
     private bool companionWorldUnlocked;
-    private bool companionTargetSpawned, companionHitObserved;
+    private bool companionTargetSpawned, companionHitObserved, companionBurnObserved;
     private Vector2? companionReturnPosition;
 
     internal void RecordCompanionHit(NPC target, Projectile projectile)
     {
-        if (IsCompanionInputPlayer(Main.LocalPlayer) && projectile.owner == Main.myPlayer
-            && target.ai[3] == LoopbackCompanionTarget.Marker + companionStep)
-            companionHitObserved = true;
+        if (!IsCompanionInputPlayer(Main.LocalPlayer) || projectile.owner != Main.myPlayer
+            || target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
+        Item item = companionItems[companionStep / 4];
+        bool contact = item.ModItem is SmallArtifactPendant or FurnaceAshSpiritContract or CelestialPuppetToken;
+        if (contact ? projectile.type != item.shoot : projectile.ModProjectile is not ContractSpiritBolt) return;
+        if (projectile.ModProjectile is CelestialPuppetSpirit && projectile.ai[1] <= 0)
+        {
+            FailWipe("the celestial puppet dealt contact damage outside its dash");
+            return;
+        }
+        companionHitObserved = true;
     }
 
     private bool IsCompanionInputPlayer(Player player) => Main.netMode == NetmodeID.MultiplayerClient
@@ -150,8 +158,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         int expectedOwnerCount = stage is 1 or 3 ? 0 : 1;
         int expectedPeerCount = stage == 3 ? 0 : 1;
         float slots = item.ModItem is ArchivedImmortalSoulContract ? 2f : 1f;
-        bool combat = stage == 0 && item.ModItem is StarAbyssLarvaContract or NascentSoulCloneTalisman or ArchivedImmortalSoulContract;
+        bool combat = stage == 0;
+        bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
+        if (furnace && target != null && target.HasBuff(BuffID.OnFire3)) companionBurnObserved = true;
         if (server && stage == 1 && companionTargetSpawned)
         {
             foreach (NPC fixture in Main.ActiveNPCs)
@@ -236,15 +246,16 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++companionStableFrames < 240) return;
         if (combat)
         {
-            if (target == null || (server ? target.life >= target.lifeMax : !companionHitObserved)) return;
-            Report($"Loopback companion combat {role} step={companionStep} life={target.life}");
+            if (target == null || (server ? target.life >= target.lifeMax : !companionHitObserved)
+                || furnace && !companionBurnObserved) return;
+            Report($"Loopback companion combat {role} step={companionStep} life={target.life} burn={companionBurnObserved}");
         }
         Report($"Loopback companions {role} step={companionStep} owner={ownerCount} peer={peerCount}");
         companionStep++;
         companionStableFrames = 0;
         companionActionTaken = false;
         companionManaChecked = companionDeniedMana = false;
-        companionHitObserved = false;
+        companionHitObserved = companionBurnObserved = false;
         if (local != null && companionReturnPosition is { } returnPosition)
         {
             local.Center = returnPosition;

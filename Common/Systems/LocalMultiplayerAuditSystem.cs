@@ -169,7 +169,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             companionActionTaken = companionAccessoryEquipped = false;
             companionInput = companionInputApplied = companionManaChecked = companionDeniedMana = companionWorldUnlocked = false;
             companionPreviousItem = null;
-            companionTargetSpawned = companionHitObserved = false;
+            companionTargetSpawned = companionHitObserved = companionBurnObserved = false;
             companionReturnPosition = null;
             return;
         }
