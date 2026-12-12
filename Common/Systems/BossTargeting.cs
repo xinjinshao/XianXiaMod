@@ -24,7 +24,7 @@ public static class BossTargeting
     }
 
     private static bool Valid(NPC npc, int index) => Main.player != null && index >= 0 && index < Main.maxPlayers && index < Main.player.Length
-        && Main.player[index] is Player player && player.active && !player.dead
+        && Main.player[index] is Player player && player.active && !player.dead && !player.ghost
         && FinitePosition(player.Center) && Finite(player.velocity)
         && Vector2.DistanceSquared(npc.Center, player.Center) <= MaximumDistance * MaximumDistance;
 

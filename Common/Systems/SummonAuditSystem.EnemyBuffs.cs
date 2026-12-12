@@ -723,6 +723,12 @@ public partial class SummonAuditSystem
             check(gardenAI.HazardSession == 0, "native garden warden cancels hazards when all targets are malformed");
             check(!BossTargeting.HasLivingTarget(null) && !BossTargeting.TryGetLivingTarget(null, out _), "native boss targeting rejects null NPC");
             actor.Center = garden.Center + new Vector2(200, 0); distant.Center = garden.Center + new Vector2(300, 0);
+            garden.target = 0; garden.netUpdate = false; actor.ghost = true;
+            try {
+                check(!BossTargeting.HasLivingTarget(garden), "native boss contact rejects an active ghost");
+                check(BossTargeting.TryGetLivingTarget(garden, out var successor) && ReferenceEquals(successor, distant)
+                    && garden.target == 1 && garden.netUpdate, "native boss authority replaces a ghost with the remaining combatant");
+            } finally { actor.ghost = false; }
             var fullPlayerTable = Main.player; bool missingTableRejected;
             try {
                 Main.player = null;

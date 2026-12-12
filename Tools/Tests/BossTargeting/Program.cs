@@ -12,12 +12,16 @@ foreach(int mode in new[]{0,NetmodeID.Server,NetmodeID.MultiplayerClient}) {
   Check(mode==NetmodeID.MultiplayerClient?target is null&&npc.target==invalid&&!npc.netUpdate:target==Main.player[1]&&npc.target==1&&npc.netUpdate,"Only authority chooses closest living target");
  }
 }
-foreach(Action<Player> invalidate in new Action<Player>[] {p=>p.active=false,p=>p.dead=true,p=>p.Center=new(float.NaN,0),p=>p.Center=new(0,float.PositiveInfinity),p=>p.velocity=new(float.NegativeInfinity,0),p=>p.Center=new(4001,0)}) {
+foreach(Action<Player> invalidate in new Action<Player>[] {p=>p.active=false,p=>p.dead=true,p=>p.ghost=true,p=>p.Center=new(float.NaN,0),p=>p.Center=new(0,float.PositiveInfinity),p=>p.velocity=new(float.NegativeInfinity,0),p=>p.Center=new(4001,0)}) {
  var npc=Setup();invalidate(Main.player[0]);Check(!BossTargeting.HasLivingTarget(npc),"Invalid active target cannot allow contact");
  Check(BossTargeting.TryGetLivingTarget(npc,out var target)&&target==Main.player[1],"Authority skips invalid active target");
  npc=Setup();invalidate(Main.player[0]);Main.netMode=NetmodeID.MultiplayerClient;
  Check(!BossTargeting.TryGetLivingTarget(npc,out target)&&npc.target==0&&!npc.netUpdate,"Client waits for synchronized retarget");
 }
+var spectatorOnly = Setup();
+Main.player[0].ghost = Main.player[1].ghost = Main.player[2].ghost = true;
+Check(!BossTargeting.TryGetLivingTarget(spectatorOnly, out _) && !spectatorOnly.netUpdate,
+    "A boss cannot continue the encounter with spectators alone.");
 foreach(float distance in new[]{0f,3999f,4000f,4001f,float.NaN,float.PositiveInfinity}) {
  var npc=Setup();Main.player[0].Center=new(distance,0);Main.player[1].active=Main.player[2].active=false;
  bool valid=float.IsFinite(distance)&&distance<=4000;
