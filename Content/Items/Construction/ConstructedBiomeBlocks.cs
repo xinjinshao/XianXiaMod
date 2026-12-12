@@ -17,6 +17,7 @@ public abstract class ConstructedBiomeBlock : ModItem
     protected abstract int Ingredient { get; }
     protected abstract int Amount { get; }
     protected abstract int RequiredTiles { get; }
+    protected abstract int CountNearbyTiles(Player player);
     protected virtual Condition Gate => null;
     internal Condition UnmetCraftingGate => Gate is { } gate && !gate.IsMet() ? gate : null;
     protected virtual int CoreIngredient => ModContent.ItemType<LowGradeSpiritStone>();
@@ -49,12 +50,21 @@ public abstract class ConstructedBiomeBlock : ModItem
         if (UnmetCraftingGate is { } gate)
             tooltips.Add(new TooltipLine(Mod, "BiomeRecipeGate",
                 Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecipeGate", gate.Description.Value)));
+        if (!Main.gameMenu && Main.netMode != NetmodeID.Server && ServerBiomePlayer.TryScanCenter(Main.LocalPlayer, out _))
+        {
+            int count = CountNearbyTiles(Main.LocalPlayer);
+            int remaining = System.Math.Max(0, RequiredTiles - count);
+            string key = remaining == 0 ? "BiomeReady" : "BiomeProgress";
+            tooltips.Add(new TooltipLine(Mod, "BiomeProgress",
+                Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key, count, RequiredTiles, remaining)));
+        }
     }
 }
 
 public class SpiritVeinBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => ShallowSpiritVeinsBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => ShallowSpiritVeinsBiome.CountNearbyTiles(player);
     public const int BlocksPerCraft = 40;
 
     public override string Texture => "XianXia/Content/Items/Materials/LowGradeSpiritStone";
@@ -67,6 +77,7 @@ public class SpiritVeinBiomeBlock : ConstructedBiomeBlock
 public class GreenwoodBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => GreenwoodHerbGardenBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => GreenwoodHerbGardenBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/GreenwoodRoot";
     protected override int Tile => ModContent.TileType<GreenwoodConstructedTile>();
     protected override int Ingredient => ItemID.DirtBlock;
@@ -76,6 +87,7 @@ public class GreenwoodBiomeBlock : ConstructedBiomeBlock
 public class FurnaceBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => SunkenFurnaceVeinBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => SunkenFurnaceVeinBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/FurnaceSlagIron";
     protected override int Tile => ModContent.TileType<FurnaceConstructedTile>();
     protected override int Ingredient => ItemID.AshBlock;
@@ -85,6 +97,7 @@ public class FurnaceBiomeBlock : ConstructedBiomeBlock
 public class ThunderBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => ThunderMarshCloudsBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => ThunderMarshCloudsBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/TribulationCloudDew";
     protected override int Tile => ModContent.TileType<ThunderConstructedTile>();
     protected override int Ingredient => ItemID.Cloud;
@@ -94,6 +107,7 @@ public class ThunderBiomeBlock : ConstructedBiomeBlock
 public class StarAbyssBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => StarAbyssRiftBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => StarAbyssRiftBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/StarEclipseCrystal";
     protected override int Tile => ModContent.TileType<StarAbyssConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -104,6 +118,7 @@ public class StarAbyssBiomeBlock : ConstructedBiomeBlock
 public class SectRuinBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => TenThousandSectsRuinsBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => TenThousandSectsRuinsBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/ArtifactBlankShard";
     protected override int Tile => ModContent.TileType<SectRuinConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -114,6 +129,7 @@ public class SectRuinBiomeBlock : ConstructedBiomeBlock
 public class FallenHeavenBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => FallenHeavenPalaceBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => FallenHeavenPalaceBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/HeavenDaoFragment";
     protected override int Tile => ModContent.TileType<FallenHeavenConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -124,6 +140,7 @@ public class FallenHeavenBiomeBlock : ConstructedBiomeBlock
 public class MoonboneBiomeBlock : ConstructedBiomeBlock
 {
     protected override int RequiredTiles => MoonboneAbyssBiome.RequiredTiles;
+    protected override int CountNearbyTiles(Player player) => MoonboneAbyssBiome.CountNearbyTiles(player);
     public override string Texture => "XianXia/Content/Items/Materials/Moonbone";
     protected override int Tile => ModContent.TileType<MoonboneConstructedTile>();
     protected override int Ingredient => ItemID.StoneBlock;
@@ -133,13 +150,6 @@ public class MoonboneBiomeBlock : ConstructedBiomeBlock
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         base.ModifyTooltips(tooltips);
-        if (!Main.gameMenu && Main.netMode != NetmodeID.Server && ServerBiomePlayer.TryScanCenter(Main.LocalPlayer, out _))
-        {
-            int count = MoonboneAbyssBiome.CountNearbyTiles(Main.LocalPlayer);
-            int remaining = System.Math.Max(0, RequiredTiles - count);
-            tooltips.Add(new TooltipLine(Mod, "MoonboneAbyssProgress",
-                this.GetLocalization(remaining == 0 ? "AbyssReady" : "AbyssProgress").Format(count, RequiredTiles, remaining)));
-        }
         tooltips.Add(new TooltipLine(Mod, "MoonboneHunt", this.GetLocalization("Hunt").Format(
             Lang.GetNPCNameValue(ModContent.NPCType<MoonboneCultivator>()),
             Lang.GetItemNameValue(ModContent.ItemType<Moonbone>()))));

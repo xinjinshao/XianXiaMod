@@ -6,6 +6,8 @@
         "HoneyWorldStoneSource": "In this hive world, turn {0} into {1} at a {2}.",
         "Activation": "Group at least {0} blocks together and stand near the center to activate this biome. Craft {1} batches of {2} at a {3}.",
         "Materials": "Total materials from scratch: {1} × {0} and {3} × {2}.",
+        "BiomeProgress": "Nearby biome tiles: {0}/{1}. Place {2} more to reach the threshold.",
+        "BiomeReady": "Nearby biome tiles: {0}/{1}. The biome threshold is met.",
         "RecipeGate": "Crafting requirement: {0}",
         "ObjectFootprint": "Requires a supported space {0} blocks wide and {1} blocks tall.",
         "RecoveryPickPower": "Recover the placed object with at least {0}% pickaxe power."
@@ -42,8 +44,6 @@
         "MoonboneBiomeBlock": {
           "DisplayName": "Moonbone Brick",
           "Tooltip": "Mining returns the placed brick.",
-          "AbyssProgress": "Nearby abyss tiles: {0}/{1}. Place {2} more to reach the threshold.",
-          "AbyssReady": "Nearby abyss tiles: {0}/{1}. The Moonbone Abyss threshold is met.",
           "Hunt": "After defeating Moon Lord, hunt {0} in the artificial Moonbone Abyss for {1}."
         }
       },

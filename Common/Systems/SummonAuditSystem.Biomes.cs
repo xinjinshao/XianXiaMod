@@ -72,6 +72,16 @@ public partial class SummonAuditSystem
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
+                var spiritVein = ModContent.GetInstance<SpiritVeinTileCountSystem>();
+                AuditBiomeBrickProgress<SpiritVeinBiomeBlock>(check, ShallowSpiritVeinsBiome.RequiredTiles, ref spiritVein.spiritVeinTileCount);
+                AuditBiomeBrickProgress<GreenwoodBiomeBlock>(check, GreenwoodHerbGardenBiome.RequiredTiles, ref counts.greenwoodHerbGardenBiomeTileCount);
+                AuditBiomeBrickProgress<FurnaceBiomeBlock>(check, SunkenFurnaceVeinBiome.RequiredTiles, ref counts.sunkenFurnaceVeinBiomeTileCount);
+                AuditBiomeBrickProgress<ThunderBiomeBlock>(check, ThunderMarshCloudsBiome.RequiredTiles, ref counts.thunderMarshCloudsBiomeTileCount);
+                AuditBiomeBrickProgress<StarAbyssBiomeBlock>(check, StarAbyssRiftBiome.RequiredTiles, ref counts.starAbyssRiftBiomeTileCount);
+                AuditBiomeBrickProgress<SectRuinBiomeBlock>(check, TenThousandSectsRuinsBiome.RequiredTiles, ref counts.tenThousandSectsRuinsBiomeTileCount);
+                AuditBiomeBrickProgress<FallenHeavenBiomeBlock>(check, FallenHeavenPalaceBiome.RequiredTiles, ref counts.fallenHeavenPalaceBiomeTileCount);
+                AuditBiomeBrickProgress<MoonboneBiomeBlock>(check, MoonboneAbyssBiome.RequiredTiles, ref counts.moonboneAbyssBiomeTileCount);
                 foreach (int itemType in new[] { ModContent.ItemType<SwordTabletPlaceable>(), ModContent.ItemType<SingingThunderStonePlaceable>(),
                     ModContent.ItemType<RiftMembranePlaceable>(), ModContent.ItemType<BrokenHeavenTabletPlaceable>(),
                     ModContent.ItemType<ArchiveLightPillarPlaceable>() })
@@ -130,8 +140,6 @@ public partial class SummonAuditSystem
                                 && hunt.Text.Contains(gateText, StringComparison.Ordinal)
                                 && !hunt.Text.Contains("Mods.XianXia.") && !hunt.Text.Contains("{"),
                                 "native Moonbone brick tooltip identifies the hunt, material and world gate before and after unlocking");
-                            if (unlocked)
-                                AuditMoonboneBrickProgress(check, item.ModItem);
                         }
                     }
                 }
@@ -144,46 +152,47 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditMoonboneBrickProgress(Action<bool, string> check, ModItem brick)
+    private static void AuditBiomeBrickProgress<TBrick>(Action<bool, string> check, int threshold, ref int tileCount)
+        where TBrick : ConstructedBiomeBlock
     {
-        var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
-        var previous = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], counts.moonboneAbyssBiomeTileCount);
+        var brick = new Item(ModContent.ItemType<TBrick>()).ModItem;
+        var previous = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], tileCount);
         try
         {
             Main.gameMenu = false;
             Main.myPlayer = 0;
             Main.player[0] = new Player { active = true, Center = new Vector2(320, 320) };
-            int threshold = MoonboneAbyssBiome.RequiredTiles;
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
             {
                 Main.netMode = mode;
                 foreach (int count in new[] { 0, threshold - 1, threshold, threshold + 1 })
                 {
-                    counts.moonboneAbyssBiomeTileCount = count;
+                    tileCount = count;
                     var lines = new List<TooltipLine>();
                     brick.ModifyTooltips(lines);
-                    string expected = brick.GetLocalization(count < threshold ? "AbyssProgress" : "AbyssReady")
-                        .Format(count, threshold, Math.Max(0, threshold - count));
-                    check(lines.Single(line => line.Name == "MoonboneAbyssProgress").Text == expected
+                    string key = count < threshold ? "BiomeProgress" : "BiomeReady";
+                    string expected = Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key,
+                        count, threshold, Math.Max(0, threshold - count));
+                    check(lines.Single(line => line.Name == "BiomeProgress").Text == expected
                         && expected.Contains($"{count}/{threshold}") && !expected.Contains("Mods.XianXia."),
-                        "native Moonbone brick reports live local scene counts below, at and above the threshold");
+                        $"native {brick.Name} reports live local scene counts below, at and above the threshold");
                 }
             }
             Main.player[0].ghost = true;
             var hidden = new List<TooltipLine>();
             brick.ModifyTooltips(hidden);
-            check(hidden.All(line => line.Name != "MoonboneAbyssProgress"),
-                "native Moonbone brick suppresses local scene progress for spectators");
+            check(hidden.All(line => line.Name != "BiomeProgress"),
+                $"native {brick.Name} suppresses local scene progress for spectators");
             Main.player[0].ghost = false;
             Main.netMode = NetmodeID.Server;
             hidden.Clear();
             brick.ModifyTooltips(hidden);
-            check(hidden.All(line => line.Name != "MoonboneAbyssProgress"),
-                "native Moonbone brick does not present client scene counts on the server");
+            check(hidden.All(line => line.Name != "BiomeProgress"),
+                $"native {brick.Name} does not present client scene counts on the server");
         }
         finally
         {
-            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], counts.moonboneAbyssBiomeTileCount) = previous;
+            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], tileCount) = previous;
         }
     }
 
