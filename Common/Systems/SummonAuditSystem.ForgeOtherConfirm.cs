@@ -75,13 +75,7 @@ public partial class SummonAuditSystem
                     actor.inventory[57] = new Item(Type("LowGradeSpiritStone"), op.Cost - (exactSplitPayment ? 1 : 2));
                 }
 
-                var ui = new InscriptionUIState();
-                void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags)!.SetValue(ui,value);
-                Set("toolSlot",0); Set("toolType",actor.inventory[0].type); Set("targetSlot",1); Set("targetType",target.type); Set("targetPrefix",target.prefix);
-                Set("selectedTool", actor.inventory[0]);
-                Set("selectedTarget", target);
-                Set("previousKind",(byte)InscribedEquipment.GetKind(target)); Set("previousLevel",RefinedArtifact.GetLevel(target)); Set("previousAwakened",RefinedArtifact.IsAwakened(target));
-                Set("previousDaoRoute",(byte)RefinedArtifact.GetDaoRoute(target)); Set("previousWorldRoute",(byte)DownedBossSystem.ChosenRoute);
+                var ui = CreateForgePreview(actor, 0, 1);
                 byte[] before = Inventory(actor); var resources = state.CaptureSnapshot();
                 typeof(InscriptionUIState).GetMethod("ConfirmSelection",flags)!.Invoke(ui,null);
                 string context = op.Tool + "/" + op.Weapon + "/" + op.Level + "/" + op.Route + "/" + netMode + "/" + scenario;

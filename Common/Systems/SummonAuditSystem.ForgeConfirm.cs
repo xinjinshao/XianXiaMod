@@ -16,6 +16,25 @@ using XianXia.Content.Tiles.Stations;
 namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
+    private static InscriptionUIState CreateForgePreview(Player actor, int toolSlot, int targetSlot)
+    {
+        const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+        var panelType = typeof(InscriptionUIState);
+        var preview = new InscriptionUIState();
+        Item tool = actor.inventory[toolSlot], target = actor.inventory[targetSlot];
+        void Set(string name, object value) =>
+            (panelType.GetField(name, fields) ?? throw new MissingFieldException(panelType.Name, name)).SetValue(preview, value);
+        var readTarget = panelType.GetMethod("ReadTargetState", BindingFlags.Static | BindingFlags.NonPublic)
+            ?? throw new MissingMethodException(panelType.Name, "ReadTargetState");
+        Set("toolSlot", toolSlot);
+        Set("toolType", tool.type);
+        Set("selectedTool", tool);
+        Set("targetSlot", targetSlot);
+        Set("selectedTarget", target);
+        Set("targetState", readTarget.Invoke(null, new object[] { target }));
+        return preview;
+    }
+
     private static void AuditForgeConfirm(Action<bool,string> check)
     {
         var previous = Main.player[0]; int mode = Main.netMode, local = Main.myPlayer;
@@ -56,13 +75,7 @@ public partial class SummonAuditSystem
                         actor.inventory[57] = new Item(ModContent.ItemType<LowGradeSpiritStone>(), payable ? 23 : 22);
                     }
 
-                    var ui = new InscriptionUIState();
-                    void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags)!.SetValue(ui,value);
-                    Set("toolSlot",0); Set("toolType",actor.inventory[0].type); Set("targetSlot",1); Set("targetType",target.type); Set("targetPrefix",target.prefix);
-                    Set("selectedTool", actor.inventory[0]);
-                    Set("selectedTarget", target);
-                    Set("previousKind",(byte)InscribedEquipment.GetKind(target)); Set("previousLevel",RefinedArtifact.GetLevel(target)); Set("previousAwakened",RefinedArtifact.IsAwakened(target));
-                    Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)0);
+                    var ui = CreateForgePreview(actor, 0, 1);
                     var before = state.CaptureSnapshot();
                     int firstStack = actor.inventory[2].stack, lastStack = actor.inventory[57].stack;
                     bool awake = RefinedArtifact.IsAwakened(target);

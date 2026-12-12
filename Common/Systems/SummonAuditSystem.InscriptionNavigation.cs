@@ -32,14 +32,9 @@ public partial class SummonAuditSystem
             var growth = actor.inventory[2].GetGlobalItem<RefinedArtifact>(); growth.SetLevel(3); growth.TryAwaken();
             actor.inventory[2].GetGlobalItem<InscribedEquipment>().SetKind(InscriptionKind.Greenwood);
             Item target = actor.inventory[2].Clone(), tool = actor.inventory[1];
-            var ui = new InscriptionUIState(); const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+            var ui = CreateForgePreview(actor, 1, 2); const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
             void Set(string field,object value) => typeof(InscriptionUIState).GetField(field,flags).SetValue(ui,value);
             bool Read(string method) => (bool)typeof(InscriptionUIState).GetMethod(method,flags).Invoke(ui,new object[] { actor });
-            Set("toolSlot",1); Set("toolType",tool.type); Set("targetSlot",2); Set("targetType",target.type); Set("targetPrefix",target.prefix);
-            Set("selectedTool", tool);
-            Set("selectedTarget", actor.inventory[2]);
-            Set("previousKind",(byte)InscriptionKind.Greenwood); Set("previousLevel",(byte)3); Set("previousAwakened",true);
-            Set("previousDaoRoute",(byte)0); Set("previousWorldRoute",(byte)DownedBossSystem.ChosenRoute);
             check(Read("ToolStillMatches") && Read("TargetStillMatches"),"native forge navigation shares valid tool and equipment preview predicates without activating graphics");
             for (int invalid = 0; invalid < 7; invalid++) {
                 actor.inventory[2] = target.Clone();

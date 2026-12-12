@@ -178,16 +178,10 @@ public partial class SummonAuditSystem
         actor.inventory[0] = needle;
         actor.inventory[1] = weapon;
         actor.inventory[2] = stones;
-        var preview = new InscriptionUIState();
+        var preview = CreateForgePreview(actor, 0, 1);
         const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
         var panelType = typeof(InscriptionUIState);
-        panelType.GetField("toolType", fields)!.SetValue(preview, needle.type);
-        panelType.GetField("selectedTool", fields)!.SetValue(preview, needle);
         var targetSlot = panelType.GetField("targetSlot", fields)!;
-        targetSlot.SetValue(preview, 1);
-        panelType.GetField("targetType", fields)!.SetValue(preview, weapon.type);
-        panelType.GetField("selectedTarget", fields)!.SetValue(preview, weapon);
-        panelType.GetField("previousWorldRoute", fields)!.SetValue(preview, (byte)DownedBossSystem.ChosenRoute);
         var tool = (InscriptionToolItem)needle.ModItem;
         var transactions = actor.GetModPlayer<InscriptionPlayer>();
         string beforeCooldown = InscriptionTransactions.PreviewRequirementFailure(actor, tool, weapon);
