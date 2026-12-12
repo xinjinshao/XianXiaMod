@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -31,6 +32,12 @@ public class QiDrawingTalisman : ModItem
     public override bool CanUseItem(Player player) => player != null && player.active && !player.dead
         && !player.noItems && !player.CCed && player.TryGetModPlayer<XianXiaPlayer>(out var state)
         && state.CanUseBreakthroughItem(CultivationStage.QiAwakening);
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        tooltips.Add(new TooltipLine(Mod, "QiAwakeningSource",
+            CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)));
+    }
 
     public override bool? UseItem(Player player)
     {

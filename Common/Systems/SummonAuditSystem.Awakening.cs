@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
@@ -14,6 +15,14 @@ public partial class SummonAuditSystem
     {
         Player oldPlayer = Main.player[0]; var oldClients = (RemoteClient[])Netplay.Clients.Clone();
         int oldMode = Main.netMode, oldLocal = Main.myPlayer;
+        var tooltipLines = new List<TooltipLine>();
+        new Item(ModContent.ItemType<QiDrawingTalisman>()).ModItem.ModifyTooltips(tooltipLines);
+        string source = CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening);
+        int crate = ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>();
+        check(tooltipLines.Count == 1 && tooltipLines[0].Name == "QiAwakeningSource"
+            && tooltipLines[0].Text == source && source.Contains(Lang.GetItemNameValue(crate))
+            && !source.Contains("Mods.XianXia.") && !source.Contains("{0}"),
+            "native talisman tooltip uses the localized ledger recipe and fishing source");
         try {
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = new AuditOutputSocket(i == 0), State = i == 0 ? 10 : 0, IsActive = i == 0 };
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server }) foreach (int stage in Enumerable.Range(0, 9)) foreach (bool full in new[] { false, true }) {
