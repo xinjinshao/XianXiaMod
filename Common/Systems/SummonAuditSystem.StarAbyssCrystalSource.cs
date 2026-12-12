@@ -19,8 +19,10 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private const int StarAbyssAuditStoneCost = 25;
+    private const int FurnaceAuditStoneCost = 16;
+    private const int FurnaceAuditSlagCost = 4;
 
-    private static int AuditStarAbyssCrystalSource(Action<bool, string> check, Player actor, int crystalType)
+    private static int AuditStarAbyssCrystalSource(Action<bool, string> check, Player actor, int crystalType, bool earnFurnaceVictory)
     {
         const string furnaceGolem = "black_furnace_iron_golem";
         bool wasDay = Main.dayTime, furnaceWasDowned = DownedBossSystem.DownedBosses.Contains(furnaceGolem);
@@ -33,7 +35,10 @@ public partial class SummonAuditSystem
             if (!Main.getGoodWorld && !Main.zenithWorld)
                 Main.GameMode = GameModeID.Normal;
             Main.dayTime = false;
-            DownedBossSystem.DownedBosses.Add(furnaceGolem);
+            if (earnFurnaceVictory)
+                AuditFishedFurnaceVictory(check, actor, furnaceGolem);
+            else
+                DownedBossSystem.DownedBosses.Add(furnaceGolem);
             int x = Main.spawnTileX, y = Main.spawnTileY;
             ushort tileType = (ushort)ModContent.TileType<StarAbyssConstructedTile>();
             for (int column = x + 4; column < x + 18; column++)
@@ -91,6 +96,74 @@ public partial class SummonAuditSystem
             Main.netMode = netMode;
             Main.dayTime = wasDay;
             if (!furnaceWasDowned) DownedBossSystem.DownedBosses.Remove(furnaceGolem);
+        }
+    }
+
+    private static void AuditFishedFurnaceVictory(Action<bool, string> check, Player actor, string furnaceGolem)
+    {
+        const string wyrm = "spirit_vein_wyrm";
+        bool wyrmWasDowned = DownedBossSystem.DownedBosses.Contains(wyrm);
+        int mode = Main.netMode, local = Main.myPlayer;
+        bool bench = actor.adjTile[TileID.WorkBenches];
+        Vector2 center = actor.Center;
+        int x = Main.spawnTileX, y = Main.spawnTileY;
+        const int width = 12;
+        var tiles = new AuditTileSnapshot[SunkenFurnaceVeinBiome.RequiredTiles];
+        int slag = ModContent.ItemType<FurnaceSlagIron>(), stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int slagBefore = Count(slag), stonesBefore = Count(stone);
+        var summon = ModContent.GetInstance<SummonOldFurnaceEmber>();
+        int furnaceTile = ModContent.TileType<FurnaceConstructedTile>();
+        for (int index = 0; index < tiles.Length; index++)
+        {
+            Tile tile = Main.tile[x + 4 + index % width, y + 4 + index / width];
+            tiles[index] = AuditTileSnapshot.Capture(tile);
+            tile.ResetToType((ushort)furnaceTile);
+        }
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        try
+        {
+            DownedBossSystem.DownedBosses.Remove(furnaceGolem);
+            DownedBossSystem.DownedBosses.Add(wyrm);
+            actor.Center = new Vector2(x * 16, y * 16 - 32);
+            scan.ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            check(actor.InModBiome<SunkenFurnaceVeinBiome>() && slagBefore >= FurnaceAuditSlagCost
+                && stonesBefore >= FurnaceAuditStoneCost,
+                "native freshwater character brings enough fished materials to the constructed furnace site");
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            actor.adjTile[TileID.WorkBenches] = true;
+            Main.mouseItem = new Item();
+            CraftProgressionAuditItem(check, actor, ModContent.ItemType<OldFurnaceEmber>());
+            int summonSlot = CraftProgressionAuditItem(check, actor, summon.Type);
+            check(Count(slag) == slagBefore - FurnaceAuditSlagCost && Count(stone) == stonesBefore - FurnaceAuditStoneCost,
+                "native furnace summon consumes the exact fished slag and spirit stones");
+
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            actor.selectedItem = summonSlot;
+            actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(actor, summonSlot, summon.Type);
+            NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
+            check(bosses.Length == 1 && actor.inventory[summonSlot].IsAir,
+                "native furnace summon is spent to spawn the actual Iron Golem");
+            NPC boss = bosses.Single();
+            boss.life = 1;
+            actor.ApplyDamageToNPC(boss, 1000, 0f, 1, false, DamageClass.Generic);
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(furnaceGolem),
+                "native fished Furnace victory earns the required Star Abyss world flag");
+        }
+        finally
+        {
+            for (int index = 0; index < tiles.Length; index++)
+                tiles[index].Restore(Main.tile[x + 4 + index % width, y + 4 + index / width]);
+            actor.Center = center;
+            actor.adjTile[TileID.WorkBenches] = bench;
+            scan.ResetScan();
+            Main.netMode = mode;
+            Main.myPlayer = local;
+            if (!wyrmWasDowned) DownedBossSystem.DownedBosses.Remove(wyrm);
         }
     }
 

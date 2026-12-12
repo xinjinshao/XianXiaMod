@@ -29,7 +29,7 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
-        + GuardianAuditStoneCost + InspectorAuditStoneCost;
+        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost;
 
     private static void AuditFishingCrates(Action<bool,string> check)
     {
@@ -1389,7 +1389,7 @@ public partial class SummonAuditSystem
             reloaded.Center = trialAngler.Center;
             check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve,
                 "native freshwater crate-funded character carries enough fished stones for Star Abyss through Inspector crafting without a fixture grant");
-            AuditReloadedGoldenCore(check, reloaded);
+            AuditReloadedGoldenCore(check, reloaded, earnFurnaceVictory: true);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
             check(reloadedState.cultivationStage == CultivationStage.GoldenCore && !reloadedState.CanRetryTribulation()
                 && goldenCore.Comprehension == completed.Comprehension + 1,
@@ -1397,7 +1397,8 @@ public partial class SummonAuditSystem
 
             int crystal = ModContent.ItemType<StarEclipseCrystal>();
             int crystalsLeft = reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack);
-            expectedMaterials[stone] -= StarAbyssAuditStoneCost;
+            expectedMaterials[stone] -= FurnaceAuditStoneCost + StarAbyssAuditStoneCost;
+            expectedMaterials[ModContent.ItemType<FurnaceSlagIron>()] -= FurnaceAuditSlagCost;
             string goldenPath = Path.Combine(directory, "FreshwaterGoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
             WriteCultivationPlayerFiles(reloaded, goldenPath);
             var goldenSave = Player.LoadPlayer(goldenPath, false);

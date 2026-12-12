@@ -51,7 +51,7 @@ public partial class SummonAuditSystem
         AuditReloadedGoldenCore(check, reloaded);
     }
 
-    private static void AuditReloadedGoldenCore(Action<bool, string> check, Player reloaded)
+    private static void AuditReloadedGoldenCore(Action<bool, string> check, Player reloaded, bool earnFurnaceVictory = false)
     {
         const string abyssalWomb = "abyssal_star_womb";
         int owner = reloaded.whoAmI;
@@ -98,7 +98,7 @@ public partial class SummonAuditSystem
                 "native reloaded Foundation character still needs the first Star Abyss boss");
 
             reloaded.inventory[probeSlot].TurnToAir();
-            int crystalCount = AuditStarAbyssCrystalSource(check, reloaded, crystal);
+            int crystalCount = AuditStarAbyssCrystalSource(check, reloaded, crystal, earnFurnaceVictory);
             int crystalSlot = Array.FindIndex(reloaded.inventory, 0, 58, item => item.type == crystal && !item.IsAir);
             check(crystalSlot >= 0, "native first Star Abyss boss drop is available in the reloaded character's inventory");
             reloaded.selectedItem = crystalSlot;
