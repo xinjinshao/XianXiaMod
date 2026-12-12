@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -13,6 +14,12 @@ public class QiCondensingPill : ModItem
     public const int GreenwoodRootCost = 3, SpiritStoneCost = 5;
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        tooltips.Add(new TooltipLine(Mod, "QiCondensationSource",
+            CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation)));
+    }
 
     public override void SetDefaults()
 

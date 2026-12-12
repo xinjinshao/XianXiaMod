@@ -205,6 +205,15 @@ public partial class SummonAuditSystem
                 string preparation = global::XianXia.Content.Items.Guides.SectLedger.GetPreparation(reader);
                 check(preparation.Split('\n')[2] == source && !source.Contains("{0}") && !source.Contains("{1}") && !source.Contains("{2}") && state.CaptureSnapshot() == beforeGuide,
                     "native ledger preparation uses formatted recipe sources without mutating player state");
+                if (entry.Item1 == CultivationStage.QiCondensation)
+                {
+                    var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
+                    new Item(entry.Item2).ModItem.ModifyTooltips(tooltipLines);
+                    int crate = ModContent.ItemType<Content.Items.Fishing.GreenwoodFishingCrate>();
+                    check(tooltipLines.Count(line => line.Name == "QiCondensationSource" && line.Text == source) == 1
+                        && source.Contains(Lang.GetItemNameValue(crate)) && !source.Contains("Mods.XianXia."),
+                        "native Qi-Condensing Pill tooltip matches registered recipe and localized ledger sources");
+                }
             }
             int firstIncenseType = ModContent.ItemType<global::XianXia.Content.Items.BossSummons.SpiritVeinIncense>();
             int firstIncenseGel = ModContent.ItemType<SpiritGel>();
