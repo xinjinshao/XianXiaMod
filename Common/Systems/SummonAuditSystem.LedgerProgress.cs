@@ -651,12 +651,22 @@ public partial class SummonAuditSystem
                 var moonboneTooltips = new List<TooltipLine>();
                 new Item(ModContent.ItemType<Moonbone>()).ModItem.ModifyTooltips(moonboneTooltips);
                 string[] moonboneSources = CultivationStatusText.MoonboneSources();
-                check(moonboneSources.Length == 2 && moonboneTooltips.Select(line => line.Text).SequenceEqual(moonboneSources)
+                check(moonboneSources.Length == 3 && moonboneTooltips.Select(line => line.Text).SequenceEqual(moonboneSources)
                     && moonboneSources.All(source => !source.Contains("Mods.") && tribulationSource.Contains(source))
                     && moonboneSources[0].Contains(Lang.GetNPCNameValue(ModContent.NPCType<BrokenHeavenInspector>()))
                     && moonboneSources[1].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()))
                     && moonboneSources.All(source => !source.Contains(Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>()))),
                     "native Moonbone tooltip shares the bilingual Tribulation gate and pre-breakthrough abyss source");
+                var moonCrate = ModContent.GetInstance<Content.Items.Fishing.MoonboneFishingCrate>();
+                var moonRecipe = Main.recipe.Take(Recipe.numRecipes)
+                    .Single(recipe => !recipe.Disabled && recipe.createItem.type == ModContent.ItemType<Moonbone>());
+                var dust = moonRecipe.requiredItem.Single();
+                check(dust.type == moonCrate.BiomeMaterialType && dust.stack == 2 && moonRecipe.createItem.stack == 1
+                    && moonRecipe.HasTile(TileID.WorkBenches) && moonRecipe.Conditions.SequenceEqual(new[] { Condition.DownedMoonLord })
+                    && dust.value * dust.stack > moonRecipe.createItem.value
+                    && moonboneSources[2].Contains(dust.Name, StringComparison.Ordinal)
+                    && moonboneSources[2].Contains(Lang.GetItemNameValue(moonCrate.Type), StringComparison.Ordinal),
+                    "native Moonbone recipe converts crate dust after Moon Lord without raising resale value and is listed in both guides");
                 check(tribulationSource.Contains(Lang.GetItemNameValue(abyssBlock))
                     && tribulationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>()))
                     && tribulationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()))

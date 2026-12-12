@@ -67,6 +67,8 @@ public partial class SummonAuditSystem
                     check(Count(stone) is >=4 and <=8,"native actual fishing crate opening yields advertised spirit stone range: "+spec.Item1);
                     check(Count(material) is >=2 and <=4,"native actual fishing crate opening yields independent expected biome material range: "+spec.Item1);
                     check(drops.Length==2&&drops.All(i => i.type==stone||i.type==material),"native actual fishing crate opening emits exactly two intended rewards without extra rare progression loot: "+spec.Item1);
+                    if (sample == 0 && original.ModItem is MoonboneFishingCrate)
+                        AuditFishedMoonboneRecipe(check, actor, drops.Single(item => item.type == material));
                     foreach(var drop in drops)drop.active=false;
                 }
             }
@@ -94,6 +96,44 @@ public partial class SummonAuditSystem
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
         }
         check(ReferenceEquals(Main.player[0],previous)&&Main.item.Where(i => i.active).ToHashSet().SetEquals(existing)&&Main.hardMode==hard&&NPC.downedPlantBoss==plant&&NPC.downedGolemBoss==golem&&NPC.downedMoonlord==moon,"native fishing crate audit restores player rewards randomness and world progression");
+    }
+
+    private static void AuditFishedMoonboneRecipe(Action<bool, string> check, Player actor, Item dust)
+    {
+        int moonbone = ModContent.ItemType<Moonbone>();
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == moonbone && !entry.Disabled);
+        var previous = (NPC.downedMoonlord, actor.adjTile[TileID.WorkBenches], actor.inventory[0], Main.mouseItem,
+            Main.numAvailableRecipes, Main.focusRecipe, Main.showItemText);
+        int[] recipes = (int[])Main.availableRecipe.Clone();
+        bool Available()
+        {
+            Recipe.FindRecipes();
+            return Array.IndexOf(Main.availableRecipe, recipe.RecipeIndex, 0, Main.numAvailableRecipes) >= 0;
+        }
+        try
+        {
+            Main.mouseItem = new Item();
+            Main.showItemText = false;
+            actor.inventory[0] = dust.Clone();
+            actor.adjTile[TileID.WorkBenches] = true;
+            NPC.downedMoonlord = false;
+            check(!Available(), "native carried Cold Moon Dust cannot craft Moonbone before Moon Lord");
+            NPC.downedMoonlord = true;
+            actor.adjTile[TileID.WorkBenches] = false;
+            check(!Available(), "native fishing-to-Moonbone recipe requires the Work Bench");
+            actor.adjTile[TileID.WorkBenches] = true;
+            check(Available(), "native opened Moonbone crate supplies enough dust for the registered conversion");
+            Main.CraftItem(recipe);
+            check(Main.mouseItem.type == moonbone && Main.mouseItem.stack == 1
+                && actor.inventory[0].stack == dust.stack - 2,
+                "native crafting spends exactly two crate dust and delivers one Moonbone to the cursor");
+        }
+        finally
+        {
+            (NPC.downedMoonlord, actor.adjTile[TileID.WorkBenches], actor.inventory[0], Main.mouseItem,
+                Main.numAvailableRecipes, Main.focusRecipe, Main.showItemText) = previous;
+            recipes.CopyTo(Main.availableRecipe, 0);
+        }
     }
 
     private static void AuditFishingGuideText(Action<bool, string> check, int stone)

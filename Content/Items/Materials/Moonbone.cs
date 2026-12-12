@@ -4,12 +4,20 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Common.Items;
+using XianXia.Content.Items.HandGenerated;
 
 namespace XianXia.Content.Items.Materials;
 
 public class Moonbone : ModItem
 
 {
+    internal const int ColdMoonDustCost = 2;
+
+    public override void AddRecipes() => CreateRecipe()
+        .AddIngredient<ColdMoonDust>(ColdMoonDustCost)
+        .AddTile(TileID.WorkBenches)
+        .AddCondition(Condition.DownedMoonLord)
+        .Register();
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
 
