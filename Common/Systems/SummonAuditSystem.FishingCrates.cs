@@ -1371,6 +1371,34 @@ public partial class SummonAuditSystem
                 && reloaded.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1
                 && !reloaded.inventory.Any(item => !item.IsAir && item.type == pill),
                 "native freshwater Foundation save preserves fished material remainders and the unused summon without restoring the spent pill");
+            reloaded.whoAmI = trialAngler.whoAmI;
+            reloaded.active = true;
+            reloaded.Center = trialAngler.Center;
+            AuditReloadedGoldenCore(check, reloaded);
+            var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+            check(reloadedState.cultivationStage == CultivationStage.GoldenCore && !reloadedState.CanRetryTribulation()
+                && goldenCore.Comprehension == completed.Comprehension + 1,
+                "native freshwater Foundation character completes the next realm without losing its first trial reward");
+
+            int crystal = ModContent.ItemType<StarEclipseCrystal>();
+            int crystalsLeft = reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack);
+            // The Star Abyss fixture tops up to 25 stones and spends 25 across the membrane and summon recipes.
+            expectedMaterials[stone] = Math.Max(0, expectedMaterials[stone] - 25);
+            string goldenPath = Path.Combine(directory, "FreshwaterGoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
+            WriteCultivationPlayerFiles(reloaded, goldenPath);
+            var goldenSave = Player.LoadPlayer(goldenPath, false);
+            check(goldenSave?.Player != null && goldenSave.customDataFail == null,
+                "native freshwater successor realm reloads from its own player files");
+            Player goldenPlayer = goldenSave.Player;
+            var goldenState = goldenPlayer.GetModPlayer<XianXiaPlayer>();
+            check(goldenState.CaptureSnapshot() == goldenCore && goldenState.TribulationSession == 0
+                && goldenState.maxSpiritualEnergy == reloadedState.maxSpiritualEnergy && !goldenState.CanRetryTribulation(),
+                "native freshwater successor save retains both completed trials, comprehension and capacity");
+            check(expectedMaterials.All(entry => goldenPlayer.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack) == entry.Value)
+                && goldenPlayer.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1
+                && goldenPlayer.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalsLeft
+                && !goldenPlayer.inventory.Any(item => !item.IsAir && item.type == pill),
+                "native freshwater successor save preserves fished leftovers after Star Abyss crafting and the earned crystal remainder");
         }
         finally
         {
