@@ -78,6 +78,19 @@ public partial class SummonAuditSystem
                 "native route lock consumes the late matching rejection without replacing the locked summary");
             check(!ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),
                 "native repeated route lock does not reset the panel again");
+            var routeContent = new Terraria.UI.UIElement();
+            var choice = new Terraria.UI.UIElement();
+            var close = new Terraria.UI.UIElement();
+            routeContent.Append(choice);
+            routeContent.Append(close);
+            EndgameRouteUIState.SetChoiceVisible(routeContent, choice, false);
+            EndgameRouteUIState.SetChoiceVisible(routeContent, choice, false);
+            check(choice.Parent == null && close.Parent == routeContent,
+                "native locked route controls leave the layout and keep the close control");
+            EndgameRouteUIState.SetChoiceVisible(routeContent, choice, true);
+            EndgameRouteUIState.SetChoiceVisible(routeContent, choice, true);
+            check(choice.Parent == routeContent && close.Parent == routeContent,
+                "native reopening an unlocked route panel restores the choice control");
             locked["chosenRoute"] = 3;
             world.LoadWorldData(locked);
             check(ui.ApplyWorldRouteLock(DownedBossSystem.ChosenRoute),

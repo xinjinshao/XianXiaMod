@@ -142,9 +142,31 @@ public class EndgameRouteUIState : UIState
     {
         title.Recalculate(); summary.Top.Set(Math.Max(36,title.GetOuterDimensions().Height + 8),0); summary.Recalculate();
         float top = summary.Top.Pixels + summary.GetOuterDimensions().Height + 12;
-        for (int i = 1; i <= 3; i++) { routeButtons[(DownedBossSystem.EndgameRoute)i].Top.Set(top,0); top += 44; }
-        confirm.Top.Set(top + 8,0); cancel.Top.Set(top + 54,0); content.Height.Set(top + 98,0);
+        bool showChoices = displayedWorldRoute == DownedBossSystem.EndgameRoute.None;
+        foreach (var button in routeButtons.Values)
+        {
+            SetChoiceVisible(content, button, showChoices);
+            if (!showChoices) continue;
+            button.Top.Set(top,0);
+            top += 44;
+        }
+        SetChoiceVisible(content, confirm, showChoices);
+        if (showChoices)
+        {
+            confirm.Top.Set(top + 8,0);
+            top += 54;
+        }
+        cancel.Top.Set(top,0);
+        content.Height.Set(top + 44,0);
         description.Recalculate(); lastLayoutWidth = content.GetInnerDimensions().Width;
+    }
+
+    internal static void SetChoiceVisible(UIElement container, UIElement choice, bool visible)
+    {
+        if (visible && choice.Parent != container)
+            container.Append(choice);
+        else if (!visible && choice.Parent == container)
+            choice.Remove();
     }
     private void ConfirmSelection()
     {
@@ -234,9 +256,6 @@ public class EndgameRouteUIState : UIState
         if (worldRoute != DownedBossSystem.EndgameRoute.None) {
             if (ApplyWorldRouteLock(worldRoute)) {
                 summary.SetText(LockedRouteSummary(worldRoute));
-                confirm.SetFullText(Text("WorldRouteLocked"));
-                confirm.BackgroundColor = new Color(45, 45, 50);
-                foreach (var button in routeButtons.Values) button.BorderColor = Color.Black;
                 LayoutContent();
                 scrollbar.ViewPosition = 0;
             }
