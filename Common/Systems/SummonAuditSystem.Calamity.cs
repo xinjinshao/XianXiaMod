@@ -2,11 +2,13 @@ using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Town;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -176,26 +178,12 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.IsAir && actor.inventory[1].type == recipe.createItem.type
                 && actor.inventory[1].stack == CalamityRecipeSystem.StonesPerEssence && !IsAvailable(),
                 $"native essence exchange delivers the stones and cannot repeat without another input: {essence.Name}");
-            var seller = new Player();
-            var unconverted = new Item(essence.Type);
-            Item crafted = actor.inventory[1];
-            long SaleValue(Item item)
-            {
-                seller.GetItemExpectedPrice(item, out long value, out _);
-                return (value > 0 ? Math.Max(1, value / 5) : 0) * item.stack;
-            }
-            foreach (double adjustment in new[] { 0.75, 1.0, 1.5 })
-            {
-                seller.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = adjustment };
-                long inputSale = SaleValue(unconverted), outputSale = SaleValue(crafted);
-                check(inputSale > 0 && outputSale > 0 && outputSale <= inputSale,
-                    $"native essence exchange does not improve direct liquidation: {essence.Name}; adjustment={adjustment}; input={inputSale}; output={outputSale}");
-            }
             actor.inventory[0] = new Item(essence.Type);
             WorldGen.KillTile(x + 1, y - 1, noItem: true);
             actor.AdjTiles();
             check(!actor.adjTile[cauldron] && !IsAvailable() && actor.inventory[0].stack == 1,
                 $"native cauldron removal hides the exchange despite having another essence: {essence.Name}");
+            AuditCalamityResale(check, actor, essence.Name);
         }
         finally
         {
@@ -210,6 +198,74 @@ public partial class SummonAuditSystem
             available.CopyTo(Main.availableRecipe, 0);
             (Main.numAvailableRecipes, Main.focusRecipe, Main.netMode, Main.myPlayer) = (count, focus, mode, local);
             (Main.hardMode, Main.mouseLeft, Main.mouseLeftRelease) = (hardmode, mouseLeft, mouseLeftRelease);
+        }
+    }
+
+    private static void AuditCalamityResale(Action<bool, string> check, Player actor, string essenceName)
+    {
+        int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        NPC previousNpc = Main.npc[slot];
+        var previousShops = Main.instance.shop;
+        var previousSellback = Main.shopSellbackHelper;
+        int previousShop = Main.npcShop, previousOldShop = Main.oldNPCShop;
+        var existingDrops = Main.item.Where(item => item.active).ToHashSet();
+        Item essence = actor.inventory[0], crafted = actor.inventory[1];
+        try
+        {
+            var merchant = new NPC { whoAmI = slot };
+            merchant.SetDefaults(ModContent.NPCType<HerbSectApprentice>());
+            merchant.Center = actor.Center;
+            merchant.active = true;
+            Main.npc[slot] = merchant;
+            actor.SetTalkNPC(slot, false);
+            Main.instance.shop = new Chest[100];
+            Main.SetNPCShopIndex(1);
+            var shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                .Single(candidate => candidate.FullName == "XianXia/HerbSectApprentice/Shop");
+            foreach (double adjustment in new[] { 0.75, 1.0, 1.5 })
+            {
+                actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = adjustment };
+                Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                var rows = new System.Collections.Generic.List<Item>();
+                shop.FillShop(rows, merchant);
+                var chest = new Chest();
+                rows.CopyTo(chest.item, 0);
+                NPCLoader.ModifyActiveShop(merchant, "Shop", chest.item);
+                Main.instance.shop[1] = chest;
+                actor.inventory[0] = adjustment == 1.5 ? essence : essence.Clone();
+                actor.inventory[1] = adjustment == 1.5 ? crafted : crafted.Clone();
+
+                long Sell(int index)
+                {
+                    Item stock = actor.inventory[index];
+                    actor.GetItemExpectedPrice(stock, out long value, out _);
+                    long quote = (value > 0 ? Math.Max(1, value / 5) : 0) * stock.stack;
+                    long before = CountAuditCoins(actor);
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, index);
+                    long paid = CountAuditCoins(actor) - before;
+                    check(actor.inventory[index].IsAir && paid > 0 && paid == quote,
+                        $"native sale clears stock and pays the quote: {essenceName}; slot={index}; adjustment={adjustment}; paid={paid}; quote={quote}");
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, index);
+                    check(CountAuditCoins(actor) == before + paid
+                        && existingDrops.SetEquals(Main.item.Where(item => item.active)),
+                        $"native repeat sale pays no extra coins or drops: {essenceName}; slot={index}; adjustment={adjustment}");
+                    return paid;
+                }
+
+                long input = Sell(0), output = Sell(1);
+                check(output <= input,
+                    $"native essence exchange does not improve settled resale: {essenceName}; adjustment={adjustment}; input={input}; output={output}");
+            }
+        }
+        finally
+        {
+            Main.npc[slot] = previousNpc;
+            Main.instance.shop = previousShops;
+            Main.shopSellbackHelper = previousSellback;
+            Main.SetNPCShopIndex(previousShop);
+            Main.oldNPCShop = previousOldShop;
+            foreach (Item drop in Main.item.Where(item => item.active && !existingDrops.Contains(item)))
+                drop.active = false;
         }
     }
 
