@@ -553,6 +553,16 @@ public partial class SummonAuditSystem
                     "native constructed rift uses only stone and spirit stones after Hardmode");
                 int palaceBlock = ModContent.ItemType<FallenHeavenBiomeBlock>();
                 string severingSource = CultivationStatusText.BreakthroughSource(CultivationStage.SpiritSevering);
+                var fragmentTooltips = new List<TooltipLine>();
+                new Item(ModContent.ItemType<HeavenDaoFragment>()).ModItem.ModifyTooltips(fragmentTooltips);
+                string[] fragmentSources = CultivationStatusText.HeavenDaoFragmentSources();
+                check(fragmentSources.Length == 4 && fragmentTooltips.Select(line => line.Text).SequenceEqual(fragmentSources)
+                    && fragmentSources.All(source => !source.Contains("Mods.") && severingSource.Contains(source))
+                    && fragmentSources[0].Contains(Lang.GetNPCNameValue(ModContent.NPCType<HeavenTabletGuardian>()))
+                    && fragmentSources[1].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.CelestialPuppet>()))
+                    && fragmentSources[2].Contains(Lang.GetNPCNameValue(ModContent.NPCType<BrokenHeavenInspector>()))
+                    && fragmentSources[3].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Town.FallenHeavenMessenger>())),
+                    "native fragment tooltip and guide share bilingual gate, palace, boss and commission hints");
                 check(new[] { palaceBlock, ModContent.ItemType<HeavenFishingCrate>(), ModContent.ItemType<HeavenTabletRubbing>(),
                         ModContent.ItemType<SummonHeavenTabletRubbing>() }
                     .All(type => severingSource.Contains(Lang.GetItemNameValue(type)))

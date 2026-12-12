@@ -94,8 +94,8 @@ public static class CultivationStatusText
                 NpcName("FormlessSwordSoul"), StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken"),
                 NpcName("ThunderMarshJiao"), ItemName("SectRuinBiomeBlock"), TenThousandSectsRuinsBiome.RequiredTiles,
                 ItemName("SectFishingCrate"), ItemName("SummonSectTrialToken")),
-            CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet"),
-                NpcName("FormlessSwordSoul"), ItemName("FallenHeavenBiomeBlock"), FallenHeavenPalaceBiome.RequiredTiles,
+            CultivationStage.SpiritSevering => string.Join(" ", HeavenDaoFragmentSources()) + " " + Language.GetTextValue(key,
+                NpcName("HeavenTabletGuardian"), NpcName("FormlessSwordSoul"), ItemName("FallenHeavenBiomeBlock"), FallenHeavenPalaceBiome.RequiredTiles,
                 ItemName("HeavenFishingCrate"), ItemName("HeavenTabletRubbing"), ItemName("SummonHeavenTabletRubbing"),
                 StageName(CultivationStage.NascentSoul)),
             CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator"), NpcName("BrokenHeavenInspector"),
@@ -146,6 +146,16 @@ public static class CultivationStatusText
             NpcName("ArchiveScrollSpirit"), StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulCommission",
             NpcName("FormlessSwordSoul"), NpcName("ArchiveScrollSpirit"))
+    ];
+
+    internal static string[] HeavenDaoFragmentSources() =>
+    [
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringGate", NpcName("HeavenTabletGuardian")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringPalaceSource", NpcName("CelestialPuppet")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringBossSource",
+            NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringVendor",
+            NpcName("FallenHeavenMessenger"), NpcName("HeavenTabletGuardian"))
     ];
 
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");
