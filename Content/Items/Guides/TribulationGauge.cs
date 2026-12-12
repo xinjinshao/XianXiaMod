@@ -72,7 +72,7 @@ public class TribulationGauge : ModItem
         });
         string status = $"{pressure} {warning} {effects}";
         return cultivation.CanRetryTribulation()
-            ? $"{status} {CultivationStatusText.RetryTrialText()}"
+            ? $"{status}\n{SectLedger.RetryTokenGuidance(player, includeRecipe: false)}"
             : status;
     }
 

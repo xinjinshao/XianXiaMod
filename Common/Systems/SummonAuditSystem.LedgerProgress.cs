@@ -2585,6 +2585,8 @@ public partial class SummonAuditSystem
             "native failed trial guidance gives the token recipe only when the player needs a token");
         check(ObserverChat().Contains(acquire) && !ObserverChat().Contains(recipe),
             "native observer recommends crafting or buying when no retry token is available");
+        check(TribulationGauge.GetStatus(actor).Contains(acquire) && !TribulationGauge.GetStatus(actor).Contains(recipe),
+            "native gauge recommends crafting or buying when no retry token is available");
         var retryContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
         string cursorHint = ledger.GetLocalization("Guidance.RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
         try
@@ -2599,6 +2601,8 @@ public partial class SummonAuditSystem
                 "native local retry token on the cursor shows the hotbar instruction without mutating inventory or progress");
             check(ObserverChat().StartsWith(cursorHint, StringComparison.Ordinal) && Main.mouseItem.stack == 1 && state.CaptureSnapshot() == beforeCursor,
                 "native observer recognizes the local cursor token without consuming it");
+            check(TribulationGauge.GetStatus(actor).Contains(cursorHint) && !TribulationGauge.GetStatus(actor).Contains(acquire),
+                "native gauge directs the local cursor token to the hotbar");
             actor.inventory[0] = new Item(token);
             check(SectLedger.GetNextGuidance(actor).Contains(use), "native carried retry token takes priority over cursor token");
             actor.inventory[0].TurnToAir();
@@ -2606,7 +2610,8 @@ public partial class SummonAuditSystem
             bool remoteShowsRecipe = SectLedger.GetNextGuidance(actor) == withoutToken;
             Main.myPlayer = actor.whoAmI;
             Main.netMode = NetmodeID.Server;
-            check(remoteShowsRecipe && SectLedger.GetNextGuidance(actor) == withoutToken,
+            check(remoteShowsRecipe && SectLedger.GetNextGuidance(actor) == withoutToken
+                && TribulationGauge.GetStatus(actor).Contains(acquire) && !TribulationGauge.GetStatus(actor).Contains(cursorHint),
                 "native retry guidance ignores the local cursor on the server and for another player");
         }
         finally
@@ -2670,14 +2675,13 @@ public partial class SummonAuditSystem
                 "native gauge, ledger and energy tooltip agree on active trial advice");
         }
         state.tribulationTimer = 0;
-        string retry = CultivationStatusText.Summary(state).Split('\n')[1];
         foreach (var (pressure, warning) in new[] { (49, "Stable"), (50, "Warning"), (80, "Danger") })
         {
             state.spiritPressure = pressure;
             var snapshot = state.CaptureSnapshot();
             string status = TribulationGauge.GetStatus(actor);
             check(status.Contains(gauge.GetLocalization($"Gauge.{warning}").Value)
-                && status.Contains(retry) && status.Contains(weakness)
+                && status.Contains(use) && status.Contains(weakness)
                 && adviceByKind.Values.All(advice => !status.Contains(advice, StringComparison.Ordinal))
                 && adviceByKind.Values.All(advice => !CultivationStatusText.Summary(state).Contains(advice, StringComparison.Ordinal))
                 && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
@@ -2686,13 +2690,15 @@ public partial class SummonAuditSystem
         }
         state.tribulationWeakness = 0;
         string recovered = TribulationGauge.GetStatus(actor);
-        check(recovered.Contains(retry) && !recovered.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness", 0)),
+        check(recovered.Contains(use) && !recovered.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness", 0)),
             "native gauge keeps retry guidance and omits the weakness countdown after recovery");
         var cleared = new TagCompound();
         state.SaveData(cleared);
         cleared["clearedTribulationStages"] = new List<int> { (int)CultivationStage.Foundation };
         state.LoadData(cleared);
-        check(!TribulationGauge.GetStatus(actor).Contains(retry), "native gauge hides retry guidance after clearing the trial");
+        string clearedGauge = TribulationGauge.GetStatus(actor);
+        check(!clearedGauge.Contains(use) && !clearedGauge.Contains(acquire) && !clearedGauge.Contains(cursorHint),
+            "native gauge hides retry guidance after clearing the trial");
         check(!ObserverChat().Contains(use), "native observer hides retry instructions for a cleared trial");
     }
 
