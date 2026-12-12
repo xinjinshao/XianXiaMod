@@ -83,6 +83,17 @@ def verify_monuments(logs, encounters, master):
             raise RuntimeError(f"{expected[index]}: unexpected shared monument count {total}")
 
 
+def verify_live_boss_scaling(log, encounters):
+    rows = re.findall(r"Loopback boss scaled server (\w+) (\w+) life=(\d+) damage=(\d+) defense=(\d+)", log)
+    expected = [(boss, attempt) for boss in encounters for attempt in ("both", "solo0", "solo1")]
+    if [(boss, attempt) for boss, attempt, *_ in rows] != expected:
+        raise RuntimeError("Missing or repeated live boss scaling samples")
+    for index in range(0, len(rows), 3):
+        first, second, third = rows[index:index + 3]
+        if first[2:] != second[2:] or first[2:] != third[2:]:
+            raise RuntimeError(f"Online boss scaling changed with participation for {first[0]}")
+
+
 def verify_warning_pixels(pixel, x, y, zoom, *, edge_view=False):
     from statistics import median
 
@@ -1819,6 +1830,7 @@ def run(engine, dotnet, package, readers, world):
                                     name, encounters)
             verify_monuments({role: (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
                               for role in roles[1:]}, encounters, master)
+            verify_live_boss_scaling((root / "server.log").read_text(encoding="utf8", errors="replace"), encounters)
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:

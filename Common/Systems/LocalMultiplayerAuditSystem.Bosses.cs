@@ -89,7 +89,20 @@ public sealed partial class LocalMultiplayerAuditSystem
             int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackBosses"), (int)target.Center.X + 360,
                 (int)target.Center.Y - 80, type, Target: 1);
             if (slot >= Main.maxNPCs) { FailWipe("boss spawn"); return; }
-            Main.npc[slot].netUpdate = true;
+            NPC spawned = Main.npc[slot];
+            var onePlayer = new NPC();
+            onePlayer.SetDefaults(type, new NPCSpawnParams { playerCountForMultiplayerDifficultyOverride = 1 });
+            var twoPlayers = new NPC();
+            twoPlayers.SetDefaults(type, new NPCSpawnParams { playerCountForMultiplayerDifficultyOverride = 2 });
+            if (spawned.life != spawned.lifeMax || spawned.lifeMax != twoPlayers.lifeMax
+                || spawned.damage != twoPlayers.damage || spawned.defense != twoPlayers.defense
+                || spawned.lifeMax <= onePlayer.lifeMax || spawned.damage != onePlayer.damage || spawned.defense != onePlayer.defense)
+            {
+                FailWipe($"boss live scaling {encounter.Name}: life={spawned.life}/{spawned.lifeMax} damage={spawned.damage} defense={spawned.defense}, expected {twoPlayers.lifeMax}/{twoPlayers.damage}/{twoPlayers.defense}");
+                return;
+            }
+            Report($"Loopback boss scaled server {encounter.Name} {attempt} life={spawned.lifeMax} damage={spawned.damage} defense={spawned.defense}");
+            spawned.netUpdate = true;
         }
         NPC boss = Main.npc.FirstOrDefault(n => n.active && n.type == type);
         if (boss != null && !matched && !boss.dontTakeDamage && !boss.immortal)
