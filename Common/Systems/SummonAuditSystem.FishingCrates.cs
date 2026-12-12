@@ -31,7 +31,8 @@ public partial class SummonAuditSystem
     private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
         + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + EarlyFishedTrialStoneCost;
     private const int CloudAuditStoneCost = 19;
-    private const int EarlyFishedTrialStoneCost = WyrmAuditStoneCost + GardenAuditStoneCost + 2 * CloudAuditStoneCost;
+    private const int EarlyFishedTrialStoneCost = WyrmAuditStoneCost + GardenAuditStoneCost + 2 * CloudAuditStoneCost
+        + QiDrawingTalisman.SpiritStoneCost + QiCondensingPill.SpiritStoneCost;
 
     private static void AuditFishingCrates(Action<bool,string> check)
     {
@@ -1048,7 +1049,8 @@ public partial class SummonAuditSystem
                 if (crate is GreenwoodFishingCrate)
                 {
                     int roots = ModContent.ItemType<GreenwoodRoot>();
-                    while (ItemIO.Load(carriedRouteIngredients[roots]).stack < FoundationPill.GreenwoodRootCost + GardenAuditRootCost)
+                    while (ItemIO.Load(carriedRouteIngredients[roots]).stack < FoundationPill.GreenwoodRootCost
+                        + GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost)
                         LandAndCarry();
                 }
                 if (crate is FurnaceFishingCrate)
@@ -1377,7 +1379,7 @@ public partial class SummonAuditSystem
                 .Select(_ => new CombatText { active = true }).ToArray();
             AuditFishedGardenPrerequisite(check, trialAngler, x, y + 22);
             expectedMaterials[stone] -= EarlyFishedTrialStoneCost;
-            expectedMaterials[ModContent.ItemType<GreenwoodRoot>()] -= GardenAuditRootCost;
+            expectedMaterials[ModContent.ItemType<GreenwoodRoot>()] -= GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost;
             var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22, earnedGardenPrerequisite: true);
             check(state.cultivationStage == CultivationStage.Foundation && !state.CanRetryTribulation()
                 && trialAngler.inventory[0].IsAir,
@@ -1535,7 +1537,15 @@ public partial class SummonAuditSystem
         UsePill();
         check(state.CaptureSnapshot() == initial && Count(pill) == 1,
             "native use of the earned Foundation Pill at a lower realm leaves the pill and progress intact");
-        state.cultivationStage = CultivationStage.QiCondensation;
+        if (earnedGardenPrerequisite)
+        {
+            int condensing = ModContent.ItemType<QiCondensingPill>();
+            int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.type == condensing && item.stack == 1);
+            check(slot >= 0, "native freshwater attunement carries the crafted Qi Condensing Pill");
+            AuditUseEarlyFishedBreakthrough(check, angler, slot, CultivationStage.QiCondensation);
+        }
+        else
+            state.cultivationStage = CultivationStage.QiCondensation;
         const string trial = "tribulation_cloud_avatar";
         DownedBossSystem.DownedBosses.Remove(trial);
         var beforeTrial = state.CaptureSnapshot();
@@ -1594,13 +1604,12 @@ public partial class SummonAuditSystem
             actor.AdjTiles();
             check(actor.InModBiome<GreenwoodHerbGardenBiome>() && actor.adjTile[TileID.WorkBenches],
                 "native freshwater angler finds the placed workbench inside the constructed garden");
-            actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiAwakening;
             AuditFishedWyrmPrerequisite(check, actor);
             DownedBossSystem.DownedBosses.Remove(garden);
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<GardenBrokenKey>());
             var summon = ModContent.GetInstance<SummonGardenBrokenKey>();
             int slot = CraftProgressionAuditItem(check, actor, summon.Type);
-            check(Count(stone) == stonesBefore - WyrmAuditStoneCost - GardenAuditStoneCost
+            check(Count(stone) == stonesBefore - WyrmAuditStoneCost - GardenAuditStoneCost - QiDrawingTalisman.SpiritStoneCost
                 && Count(root) == rootsBefore - GardenAuditRootCost,
                 "native garden prerequisite uses the exact fished roots and spirit stones");
             AuditUseEarlyFishedSummon(check, actor, slot, summon, garden);
@@ -1620,9 +1629,14 @@ public partial class SummonAuditSystem
             int second = CraftProgressionAuditItem(check, actor, summonType);
             ItemLoader.TryStackItems(actor.inventory[first], actor.inventory[second], out int moved, false);
             check(moved == 1 && actor.inventory[first].stack == 2 && actor.inventory[second].IsAir && Count(ItemID.Cloud) == 0
-                && Count(gel) == gelBefore - 2 * gelCost && Count(stone) == stonesBefore - EarlyFishedTrialStoneCost,
+                && Count(gel) == gelBefore - 2 * gelCost
+                && Count(stone) == stonesBefore - EarlyFishedTrialStoneCost + QiCondensingPill.SpiritStoneCost,
                 "native two cloud trial summons consume exact fished stones and slime gel at the placed workbench");
             actor.inventory[second].TurnToAir();
+            AuditCraftFishedCondensingPill(check, actor, x + 8, y - 2);
+            check(Count(stone) == stonesBefore - EarlyFishedTrialStoneCost
+                && Count(root) == rootsBefore - GardenAuditRootCost - QiCondensingPill.GreenwoodRootCost,
+                "native early fishing progression spends exactly the earned stone and root budget");
         }
         finally
         {
@@ -1635,6 +1649,50 @@ public partial class SummonAuditSystem
             adjacency.CopyTo(actor.adjTile, 0);
             scan.ResetScan();
             Main.netMode = mode;
+        }
+    }
+
+    private static void AuditUseEarlyFishedBreakthrough(Action<bool, string> check, Player actor, int slot, CultivationStage target)
+    {
+        actor.selectedItem = slot;
+        actor.itemAnimation = actor.itemTime = 0;
+        actor.controlUseItem = actor.releaseUseItem = true;
+        actor.ItemCheck();
+        actor.controlUseItem = false;
+        actor.itemAnimation = actor.itemTime = 0;
+        check(actor.GetModPlayer<XianXiaPlayer>().cultivationStage == target && actor.inventory[slot].IsAir,
+            $"native freshwater progression consumes the crafted item to enter {target}");
+    }
+
+    private static void AuditCraftFishedCondensingPill(Action<bool, string> check, Player actor, int x, int y)
+    {
+        int tileType = ModContent.TileType<EarthClayFurnaceTile>();
+        var tiles = new AuditTileSnapshot[3, 4];
+        Vector2 center = actor.Center;
+        var adjacency = (bool[])actor.adjTile.Clone();
+        for (int dx = 0; dx < 3; dx++)
+        for (int dy = -2; dy <= 1; dy++)
+            tiles[dx, dy + 2] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+        try
+        {
+            for (int dx = 0; dx < 3; dx++)
+            {
+                for (int dy = -2; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
+                Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+            }
+            WorldGen.PlaceObject(x, y, tileType);
+            actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
+            actor.AdjTiles();
+            check(actor.adjTile[tileType], "native freshwater condensing recipe uses a physically placed clay furnace");
+            CraftProgressionAuditItem(check, actor, ModContent.ItemType<QiCondensingPill>());
+        }
+        finally
+        {
+            for (int dx = 0; dx < 3; dx++)
+            for (int dy = -2; dy <= 1; dy++)
+                tiles[dx, dy + 2].Restore(Main.tile[x + dx, y + dy]);
+            actor.Center = center;
+            adjacency.CopyTo(actor.adjTile, 0);
         }
     }
 
