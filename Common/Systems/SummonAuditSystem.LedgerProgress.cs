@@ -1086,8 +1086,11 @@ public partial class SummonAuditSystem
         int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
         var saved = Enumerable.Range(0, Main.maxNPCs).Where(i => i == slot || Main.npc[i].type == type)
             .ToDictionary(i => i, i => Main.npc[i]);
+        Player previousTeammate = Main.player[1];
         try
         {
+            var teammate = new Player { whoAmI = 1 };
+            Main.player[1] = teammate;
             foreach (int index in saved.Keys)
                 Main.npc[index] = new NPC { whoAmI = index };
             NPC seller = Main.npc[slot];
@@ -1116,6 +1119,20 @@ public partial class SummonAuditSystem
                 actor.dead = true;
                 check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingLocked, StringComparison.Ordinal)
                     && !housingLocked.Contains("Mods.XianXia."), "native ledger lists apprentice move-in requirements for an ineligible viewer");
+                teammate.active = true;
+                teammate.inventory[0] = new Item(ModContent.ItemType<GreenwoodRoot>());
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingReady, StringComparison.Ordinal),
+                    "native ledger recognizes a different active player's carried apprentice unlock");
+                teammate.ghost = true;
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingLocked, StringComparison.Ordinal),
+                    "native ledger ignores the other player's apprentice unlock while they are a ghost");
+                teammate.ghost = false;
+                teammate.inventory[0].TurnToAir();
+                teammate.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiAwakening;
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingReady, StringComparison.Ordinal),
+                    "native ledger recognizes a different active player's apprentice unlock realm");
+                teammate.active = false;
+                teammate.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.None;
                 actor.dead = false;
                 seller.active = true;
                 check(SectLedger.GetPreparation(actor).EndsWith(directions, StringComparison.Ordinal)
@@ -1128,6 +1145,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            Main.player[1] = previousTeammate;
             foreach (var (index, resident) in saved)
                 Main.npc[index] = resident;
         }

@@ -1110,7 +1110,8 @@ public class SectLedger : ModItem
     {
         if (town is not CultivationTownNPC resident) return "";
         string name = Lang.GetNPCNameValue(town.Type);
-        if (viewer != null && resident.CanMoveInFor(viewer)) return Guidance("CommissionHousingReady").Format(name);
+        if (viewer != null && (resident.CanMoveInFor(viewer) || resident.CanTownNPCSpawn(0)))
+            return Guidance("CommissionHousingReady").Format(name);
         var (stage, item, boss) = resident.MoveInRequirements;
         if (boss == null)
             return Guidance("CommissionStageOrItem").Format(name, CultivationStatusText.StageName(stage.Value),
