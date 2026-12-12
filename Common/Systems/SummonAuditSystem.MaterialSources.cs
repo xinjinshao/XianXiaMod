@@ -339,6 +339,11 @@ public partial class SummonAuditSystem
         check(manualRecipe.DecraftDisabled && manualRecipe.HasTile(TileID.WorkBenches)
             && ItemID.Sets.ShimmerTransformToItem[manual] < 0,
             "native Four Paths keeps its early workbench recipe while disabling both shimmer recovery routes");
+        int moonbone = ModContent.ItemType<Moonbone>();
+        var moonboneRecipe = Main.recipe.Take(Recipe.numRecipes)
+            .Single(candidate => !candidate.Disabled && candidate.createItem.type == moonbone);
+        check(moonboneRecipe.DecraftDisabled && ItemID.Sets.ShimmerTransformToItem[moonbone] < 0,
+            "native Moonbone keeps its fishing conversion recipe without a reverse shimmer path into more valuable dust");
         var shopProducts = new[]
         {
             (ModContent.ItemType<Content.Items.Weapons.BrokenHeavenDecree>(), 3),
@@ -385,6 +390,9 @@ public partial class SummonAuditSystem
                 var book = new Item(manual);
                 check(!book.CanShimmer() && book.type == manual && book.stack == 1,
                     $"native shop-stocked Four Paths manual cannot be converted into fallen stars at either world stage: {lateWorld}");
+                var bones = new Item(moonbone, 2);
+                check(!bones.CanShimmer() && bones.type == moonbone && bones.stack == 2,
+                    $"native Moonbone cannot be decrafted into dust at either world stage: {lateWorld}");
                 foreach (var (type, _) in shopProducts)
                 {
                     var product = new Item(type);

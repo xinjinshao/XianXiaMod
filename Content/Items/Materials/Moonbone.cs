@@ -17,6 +17,7 @@ public class Moonbone : ModItem
         .AddIngredient<ColdMoonDust>(ColdMoonDustCost)
         .AddTile(TileID.WorkBenches)
         .AddCondition(Condition.DownedMoonLord)
+        .DisableDecraft()
         .Register();
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
