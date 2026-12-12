@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 
 namespace XianXia.Content.Items.Materials;
 
@@ -14,9 +15,7 @@ public class DaoSeveringDust : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        string[] sources = CultivationStatusText.DaoSeveringDustSources();
-        for (int index = 0; index < sources.Length; index++)
-            tooltips.Add(new TooltipLine(Mod, "DaoSeveringDustSource" + index, sources[index]));
+        BreakthroughTooltip.AddSources(Mod, tooltips, "DaoSeveringDustSource", CultivationStatusText.DaoSeveringDustSources());
     }
 
     public override void SetDefaults()

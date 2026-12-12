@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 
 namespace XianXia.Content.Items.Weapons;
 
@@ -15,9 +16,7 @@ public class OldHeavenDaoScroll : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        string[] sources = CultivationStatusText.OldHeavenDaoScrollSources();
-        for (int index = 0; index < sources.Length; index++)
-            tooltips.Add(new TooltipLine(Mod, "OldHeavenDaoScrollSource" + index, sources[index]));
+        BreakthroughTooltip.AddSources(Mod, tooltips, "OldHeavenDaoScrollSource", CultivationStatusText.OldHeavenDaoScrollSources());
     }
 
     public override void SetDefaults()

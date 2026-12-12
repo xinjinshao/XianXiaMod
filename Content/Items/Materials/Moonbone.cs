@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 
 namespace XianXia.Content.Items.Materials;
 
@@ -14,9 +15,7 @@ public class Moonbone : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        string[] sources = CultivationStatusText.MoonboneSources();
-        for (int index = 0; index < sources.Length; index++)
-            tooltips.Add(new TooltipLine(Mod, "MoonboneSource" + index, sources[index]));
+        BreakthroughTooltip.AddSources(Mod, tooltips, "MoonboneSource", CultivationStatusText.MoonboneSources());
     }
 
     public override void SetDefaults()

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Terraria;
@@ -7,6 +8,8 @@ using XianXia.Content.Buffs;
 using XianXia.Common.UI;
 using Terraria.GameContent;
 using Terraria.Localization;
+using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Weapons;
 
 namespace XianXia.Common.Systems;
 
@@ -76,6 +79,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: false)) return;
+                if (!server && File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"))
+                    && !CheckBreakthroughTooltipSizes()) return;
                 matched = true;
                 Report($"Loopback late trial sampled {role} stage={stage} remaining={snapshot.Timer}");
             }
@@ -132,6 +137,49 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return false;
             }
             Report($"Loopback late trial energy tooltip {role} stage={stage} culture={Language.ActiveCulture.Name} phase={(cleared ? "cleared" : "sample")} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
+        }
+        return true;
+    }
+
+    private bool CheckBreakthroughTooltipSizes()
+    {
+        var entries = new (int Type, string Prefix, string[] Sources)[]
+        {
+            (ModContent.ItemType<StarEclipseCrystal>(), "GoldenCoreCrystalSource", CultivationStatusText.GoldenCoreCrystalSources()),
+            (ModContent.ItemType<OldHeavenDaoScroll>(), "OldHeavenDaoScrollSource", CultivationStatusText.OldHeavenDaoScrollSources()),
+            (ModContent.ItemType<HeavenDaoFragment>(), "HeavenDaoFragmentSource", CultivationStatusText.HeavenDaoFragmentSources()),
+            (ModContent.ItemType<Moonbone>(), "MoonboneSource", CultivationStatusText.MoonboneSources()),
+            (ModContent.ItemType<DaoSeveringDust>(), "DaoSeveringDustSource", CultivationStatusText.DaoSeveringDustSources())
+        };
+        float actualScale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
+        float[] scales = new[] { actualScale, 1.25f, 1.5f }.Distinct().ToArray();
+        var font = FontAssets.MouseText.Value;
+        static string WithoutWhitespace(string value) => new(value.Where(character => !char.IsWhiteSpace(character)).ToArray());
+        foreach (var (type, prefix, sources) in entries)
+        {
+            var item = new Item(type);
+            var tooltips = new List<TooltipLine>();
+            item.ModItem.ModifyTooltips(tooltips);
+            string[] lines = tooltips.Where(line => line.Name.StartsWith(prefix, System.StringComparison.Ordinal)).Select(line => line.Text).ToArray();
+            if (!lines.Select(WithoutWhitespace).SequenceEqual(sources.Select(WithoutWhitespace))
+                || lines.Any(line => string.IsNullOrWhiteSpace(line) || line.Contains("Mods.XianXia.")))
+            {
+                FailWipe($"breakthrough tooltip lines missing for {item.ModItem.Name}");
+                return false;
+            }
+
+            foreach (float scale in scales)
+            {
+                var shown = scale == actualScale ? lines : sources.Select(source => TooltipTextLayout.Wrap(source, Main.screenWidth, scale)).ToArray();
+                var size = font.MeasureString(string.Join("\n", shown.Prepend(item.Name)));
+                if (!shown.Select(WithoutWhitespace).SequenceEqual(sources.Select(WithoutWhitespace))
+                    || size.X <= 0 || size.Y <= 0 || size.X * scale > Main.screenWidth || size.Y * scale > Main.screenHeight)
+                {
+                    FailWipe($"breakthrough tooltip exceeds viewport for {item.ModItem.Name}: {size} at {scale}");
+                    return false;
+                }
+                Report($"Loopback breakthrough tooltip {role} culture={Language.ActiveCulture.Name} item={item.ModItem.Name} width={size.X:0} height={size.Y:0} scale={scale:0.00}");
+            }
         }
         return true;
     }

@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Common.Items;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Tiles.Stations;
 
@@ -16,9 +17,7 @@ public class StarEclipseCrystal : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        string[] sources = CultivationStatusText.GoldenCoreCrystalSources();
-        for (int index = 0; index < sources.Length; index++)
-            tooltips.Add(new TooltipLine(Mod, "GoldenCoreCrystalSource" + index, sources[index]));
+        BreakthroughTooltip.AddSources(Mod, tooltips, "GoldenCoreCrystalSource", CultivationStatusText.GoldenCoreCrystalSources());
     }
 
     public override void SetDefaults()
