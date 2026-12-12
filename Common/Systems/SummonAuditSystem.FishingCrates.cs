@@ -53,6 +53,18 @@ public partial class SummonAuditSystem
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
                     bool expected=(spec.Item2==0||Main.hardMode)&&(spec.Item2<2||NPC.downedPlantBoss)&&(spec.Item2<3||NPC.downedGolemBoss)&&(spec.Item2<4||NPC.downedMoonlord);
                     check(variants.All(i => ItemLoader.CanRightClick(i)==expected),"native right-click gate rechecks current world progression for original clone and saved crate: "+spec.Item1+"/"+flags);
+                    if ((flags is 0 or 15) && original.ModItem is MoonboneFishingCrate moonCrate)
+                    {
+                        var lines = new List<TooltipLine>();
+                        moonCrate.ModifyTooltips(lines);
+                        string conversion = CultivationStatusText.MoonboneConversionHint();
+                        check(lines.Single(line => line.Name == "MoonboneConversion").Text == conversion
+                            && conversion.Contains(Lang.GetItemNameValue(material), StringComparison.Ordinal)
+                            && conversion.Contains(Lang.GetItemNameValue(ModContent.ItemType<Moonbone>()), StringComparison.Ordinal)
+                            && !conversion.Contains("Mods.XianXia.") && !conversion.Contains("{")
+                            && lines.Single(line => line.Name == "WorldOpeningStatus").Text == moonCrate.OpeningStatusText(),
+                            "native Moonbone crate describes converting its dust while retaining the actual opening status");
+                    }
                     if (!expected)
                     {
                         actor.OpenFishingCrate(type);

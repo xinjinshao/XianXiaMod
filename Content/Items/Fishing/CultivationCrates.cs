@@ -1,6 +1,7 @@
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
+using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
 
@@ -67,4 +68,10 @@ public class MoonboneFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 4;
     protected override int MaterialType => ModContent.ItemType<ColdMoonDust>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(new TooltipLine(Mod, "MoonboneConversion", CultivationStatusText.MoonboneConversionHint()));
+    }
 }
