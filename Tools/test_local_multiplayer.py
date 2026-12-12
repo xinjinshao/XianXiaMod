@@ -1683,23 +1683,44 @@ def run(engine, dotnet, package, readers, world):
                     for name, log in peers[1:]:
                         saved_stage, saved_mask = (stage, mask) if name == "Reader0" else (0, 0)
                         wait_for(log, f"Loopback retry character reloaded {name} stage={saved_stage} mask={saved_mask} tokens=1")
-                    for client in (observer, clients["Reader0"]):
-                        client.kill()
-                        client.wait(timeout=10)
-                        client.stdin.close()
-                        processes.remove(client)
-                    for name, _ in peers[1:]:
-                        wait_for("server", f"{name} has left.")
-                    for name, _ in peers:
-                        (root / name / f"rejoin-retry-{stage}.enabled").touch()
-                    for name, _ in peers[1:]:
-                        player = root / name / "Players" / f"{name}.plr"
-                        launch(name, ["-join", "127.0.0.1", "-player", player], f"{name}-retry-rejoin")
-                        wait_for(f"{name}-retry-rejoin", f"Entering world with player: {name}, IsCloud=False")
-                    for name, _ in peers:
-                        log = "server" if name == "server" else f"{name}-retry-rejoin"
-                        wait_for(log, f"Loopback retry rejoined {name} stage={stage} masks={mask},0 tokens=1,1")
-                    print("Verified training token requests, character reload and both clients rejoining", flush=True)
+                    retry_clients = [observer, clients["Reader0"]]
+                    save_world = root / "server" / "save-retry-world.enabled"
+                    for restart in (False, True):
+                        for client in retry_clients:
+                            client.kill()
+                            client.wait(timeout=10)
+                            client.stdin.close()
+                            processes.remove(client)
+                        if restart:
+                            server_process, = processes
+                            server_process.terminate()
+                            server_process.wait(timeout=10)
+                            server_process.stdin.close()
+                            processes.remove(server_process)
+                            save_world.unlink()
+                            server_log = "server-retry-restart"
+                            launch("server", server_args, server_log)
+                            wait_for(server_log, "Server started")
+                        else:
+                            server_log = "server"
+                            for name, _ in peers[1:]:
+                                wait_for(server_log, f"{name} has left.")
+                            for name, _ in peers:
+                                (root / name / f"rejoin-retry-{stage}.enabled").touch()
+                            save_world.touch()
+                        suffix = "retry-restart" if restart else "retry-rejoin"
+                        retry_clients = []
+                        for name, _ in peers[1:]:
+                            player = root / name / "Players" / f"{name}.plr"
+                            log = f"{name}-{suffix}"
+                            retry_clients.append(launch(name, ["-join", "127.0.0.1", "-player", player], log))
+                            wait_for(log, f"Entering world with player: {name}, IsCloud=False")
+                        for name, _ in peers:
+                            log = server_log if name == "server" else f"{name}-{suffix}"
+                            wait_for(log, f"Loopback retry rejoined {name} stage={stage} masks={mask},0 tokens=1,1")
+                        if not restart:
+                            wait_for(server_log, "Loopback retry world saved server")
+                    print("Verified training token and trial completion after client reconnect and dedicated server restart", flush=True)
                     return
                 observer.kill()
                 observer.wait(timeout=10)

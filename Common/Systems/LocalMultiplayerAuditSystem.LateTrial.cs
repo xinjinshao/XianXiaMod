@@ -190,6 +190,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             && RetryTokensRetained(owner, guest) && IsStarterBenchPlaced(Main.spawnTileX + 10, Main.spawnTileY - 2);
         stable = restored ? stable + 1 : 0;
         if (stable < 45) return;
+        if (server && File.Exists(Path.Combine(Main.SavePath, "save-retry-world.enabled")))
+        {
+            Terraria.IO.WorldFile.SaveWorld(false);
+            Report("Loopback retry world saved server");
+        }
         Report($"Loopback retry rejoined {role} stage={stage} masks={mask},0 tokens=1,1");
         role = null;
     }
