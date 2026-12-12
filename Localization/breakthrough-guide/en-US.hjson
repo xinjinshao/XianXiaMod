@@ -5,6 +5,7 @@
         "Sources": {
           "QiCondensationShop": "Also sold by the {0}.",
           "FoundationShop": "The {0} sells this pill once you reach {1}.",
+          "FoundationShopAvailable": "You can buy this pill from the {0}.",
           "EarthClayFurnaceRecipe": "Craft a {0} at a {1} with {2} × {3}, {4} × {5}, and {6} wood of any type.",
           "AlchemyCauldronRecipe": "Craft an {0} at a {1} with {2} × {3}, {4} × {5}, and 1 × {6}.",
           "QiAwakening": "Qi-Drawing Talisman: craft at a Work Bench with {0} Low-Grade Spirit Stones and {1} Spirit Gel. Hunt spirit-vein enemies or fish for a {2} in the Shallow Spirit Veins.",

@@ -434,6 +434,7 @@ public abstract class CultivationTownNPC : ModNPC
 public class HerbSectApprentice : CultivationTownNPC
 {
     internal const CultivationStage FoundationPillStage = CultivationStage.QiCondensation;
+    internal static bool CanBuyFoundationPill => LocalAtStage(FoundationPillStage);
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 15; }
 
     public override void SetStaticDefaults()
@@ -490,7 +491,7 @@ public class HerbSectApprentice : CultivationTownNPC
 
     public override void ModifyActiveShop(string shopName, Item[] items)
     {
-        if (!LocalAtStage(FoundationPillStage))
+        if (!CanBuyFoundationPill)
         {
             HideShopItem<FoundationPill>(items);
         }

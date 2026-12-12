@@ -5,6 +5,7 @@
         "Sources": {
           "QiCondensationShop": "也可向{0}购买。",
           "FoundationShop": "自身达到{1}后，可向{0}购买此丹。",
+          "FoundationShopAvailable": "当前可向{0}购买此丹。",
           "EarthClayFurnaceRecipe": "在{1}用{3}×{2}、{5}×{4}和任意木材×{6}制作{0}。",
           "AlchemyCauldronRecipe": "在{1}用{3}×{2}、{5}×{4}和{6}×1制作{0}。",
           "QiAwakening": "引气符：工作台制作，需要下品灵石×{0}、灵气凝胶×{1}。可在浅层灵脉击败敌怪或钓取{2}收集材料。",

@@ -19,7 +19,7 @@ public partial class SummonAuditSystem
         try {
             int manual = ModContent.ItemType<ClassPathManual>(); string name = Lang.GetItemNameValue(manual);
             foreach (int authority in new[] { NetmodeID.SinglePlayer,NetmodeID.MultiplayerClient })
-            foreach (int route in new[] { 0,1,2,3 }) foreach (int realm in new[] { 0,5,8 }) foreach (int viewer in new[] { 0,1 })
+            foreach (int route in new[] { 0,1,2,3 }) foreach (int realm in new[] { 0,1,2,5,8 }) foreach (int viewer in new[] { 0,1 })
             foreach (int seller in new[] { ModContent.NPCType<HerbSectApprentice>(),ModContent.NPCType<ArchiveScrollSpirit>() }) {
                 Main.netMode = authority; Main.myPlayer = viewer; world.LoadWorldData(new TagCompound { ["chosenRoute"] = route });
                 for (int i = 0; i < 2; i++) {
@@ -50,10 +50,15 @@ public partial class SummonAuditSystem
                         var pillTooltips = new List<TooltipLine>();
                         new Item(type).ModItem.ModifyTooltips(pillTooltips);
                         string hint = pillTooltips.Single(line => line.Name == "PillShopSource").Text;
-                        check(hint.Contains(Lang.GetNPCNameValue(seller), StringComparison.Ordinal)
+                        bool available = !gated || realm >= (int)HerbSectApprentice.FoundationPillStage;
+                        string vendor = Lang.GetNPCNameValue(seller);
+                        string expected = !gated ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationShop", vendor)
+                            : available ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationShopAvailable", vendor)
+                            : Terraria.Localization.Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationShop", vendor,
+                                CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage));
+                        check(hint == expected && hint.Contains(vendor, StringComparison.Ordinal)
                             && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
-                            && (!gated || hint.Contains(CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage)))
-                            && slots.Count(stock => stock?.type == type) == (!gated || realm >= (int)HerbSectApprentice.FoundationPillStage ? 1 : 0),
+                            && slots.Count(stock => stock?.type == type) == (available ? 1 : 0),
                             $"native pill tooltip identifies the apprentice and matches active shop eligibility: {item}");
                     }
                 }

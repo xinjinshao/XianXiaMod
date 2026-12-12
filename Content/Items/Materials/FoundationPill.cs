@@ -6,6 +6,7 @@ using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Tiles.Stations;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Content.Items.Materials;
 
@@ -23,10 +24,13 @@ public class FoundationPill : ModItem
         tooltips.Add(new TooltipLine(Mod, "FoundationStoneOptions", CultivationStatusText.FoundationStoneOptions()));
         tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
         tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint()));
-        int vendor = ModContent.NPCType<global::XianXia.Content.NPCs.Town.HerbSectApprentice>();
-        tooltips.Add(new TooltipLine(Mod, "PillShopSource", Terraria.Localization.Language.GetTextValue(
-            "Mods.XianXia.BreakthroughGuide.Sources.FoundationShop", Lang.GetNPCNameValue(vendor),
-            CultivationStatusText.StageName(global::XianXia.Content.NPCs.Town.HerbSectApprentice.FoundationPillStage))));
+        string vendor = Lang.GetNPCNameValue(ModContent.NPCType<HerbSectApprentice>());
+        const string source = "Mods.XianXia.BreakthroughGuide.Sources.";
+        string purchase = HerbSectApprentice.CanBuyFoundationPill
+            ? Terraria.Localization.Language.GetTextValue(source + "FoundationShopAvailable", vendor)
+            : Terraria.Localization.Language.GetTextValue(source + "FoundationShop", vendor,
+                CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage));
+        tooltips.Add(new TooltipLine(Mod, "PillShopSource", purchase));
     }
 
     public override void SetDefaults()
