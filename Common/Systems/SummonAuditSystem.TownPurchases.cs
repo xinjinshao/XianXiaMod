@@ -32,16 +32,20 @@ public partial class SummonAuditSystem
             Main.rand=new Terraria.Utilities.UnifiedRandom(319);
             var mod=ModContent.GetInstance<global::XianXia.XianXia>();
             AuditTownNameTransport(check, npcSlot);
-            var sellers=new[]{("HerbSectApprentice","AlchemyCauldron"),("WanderingArtificer","ArtifactForge"),("TribulationObserver","TribulationGauge"),("ArchiveScrollSpirit","SectLedger"),("FallenHeavenMessenger","HeavenDaoFragment"),
-                ("HerbSectApprentice","ClassPathManual"),("ArchiveScrollSpirit","ClassPathManual"),
-                ("HerbSectApprentice","FoundationPill"),("FallenHeavenMessenger","EndgameRouteFrame")};
+            var gates = TownStockGateFixtures().ToDictionary(rule => (rule.Seller, rule.Item));
+            var reputationField = typeof(DownedBossSystem).GetField("<SectReputation>k__BackingField",
+                BindingFlags.Static | BindingFlags.NonPublic)!;
+            var sellers = new[] { ("HerbSectApprentice", "AlchemyCauldron"), ("WanderingArtificer", "ArtifactForge"),
+                ("TribulationObserver", "TribulationGauge"), ("ArchiveScrollSpirit", "SectLedger"),
+                ("FallenHeavenMessenger", "HeavenDaoFragment"), ("HerbSectApprentice", "ClassPathManual"),
+                ("ArchiveScrollSpirit", "ClassPathManual") }.Concat(gates.Keys);
             var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
             foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
 
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
-                if (seller.Item2 == "FoundationPill")
-                    actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiCondensation;
+                gates.TryGetValue(seller, out var gate);
+                actor.GetModPlayer<XianXiaPlayer>().cultivationStage = gate.Stage;
                 string shopName = null;
                 npc.ModNPC.OnChatButtonClicked(true, ref shopName);
                 NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
@@ -64,10 +68,14 @@ public partial class SummonAuditSystem
                 }
                 actor.currentShoppingSettings=new ShoppingSettings { PriceAdjustment=profile.Adjustment };actor.discountEquipped=actor.discountAvailable=profile.Discount;Main.shopSellbackHelper=new ItemShopSellbackHelper();
                 bool routeFrame = seller.Item2 == "EndgameRouteFrame";
-                bool addedMoonbone = routeFrame && DownedBossSystem.DownedBosses.Add("moonbone_immortal");
+                bool addedBoss = gate.Boss != null && DownedBossSystem.DownedBosses.Add(gate.Boss);
+                bool previousWyrm = DownedBossSystem.DownedSpiritVeinWyrm;
+                int previousReputation = DownedBossSystem.SectReputation;
                 var chest = new Chest();
                 try
                 {
+                    if (gate.Boss == "spirit_vein_wyrm") DownedBossSystem.DownedSpiritVeinWyrm = true;
+                    reputationField.SetValue(null, Math.Max(previousReputation, gate.Reputation));
                     var rows = new List<Item>();
                     shop.FillShop(rows, npc);
                     rows.CopyTo(chest.item, 0);
@@ -75,10 +83,16 @@ public partial class SummonAuditSystem
                 }
                 finally
                 {
-                    if (addedMoonbone) DownedBossSystem.DownedBosses.Remove("moonbone_immortal");
+                    if (addedBoss) DownedBossSystem.DownedBosses.Remove(gate.Boss);
+                    DownedBossSystem.DownedSpiritVeinWyrm = previousWyrm;
+                    reputationField.SetValue(null, previousReputation);
                 }
                 Main.instance.shop[1] = chest;
-                int product=mod.Find<ModItem>(seller.Item2).Type,index=Array.FindIndex(chest.item,i=>i!=null&&i.type==product);Item item=chest.item[index];actor.GetItemExpectedPrice(item,out _,out long buying);
+                int product = mod.Find<ModItem>(seller.Item2).Type;
+                int index = Array.FindIndex(chest.item, item => item?.type == product);
+                check(index >= 0, $"native town purchase finds unlocked stock for {seller.Item1}/{seller.Item2}");
+                Item item = chest.item[index];
+                actor.GetItemExpectedPrice(item, out _, out long buying);
                 check(buying>0&&buying<10000000,"native town purchase quote is positive and within funded wallet fixture: "+seller.Item1+"/"+profile);
                 if (routeFrame && profile.Adjustment == 1.0)
                     check(buying == Item.buyPrice(gold: 15), "native neutral messenger quote for the route frame is fifteen gold");

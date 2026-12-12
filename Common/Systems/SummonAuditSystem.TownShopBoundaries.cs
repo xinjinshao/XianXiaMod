@@ -11,9 +11,8 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditTownShopBoundaries(Action<bool,string> check)
-    {
-        var rules=new (string Seller,string Item,CultivationStage Stage,int Reputation,string Boss)[] {
+    private static (string Seller, string Item, CultivationStage Stage, int Reputation, string Boss)[] TownStockGateFixtures() =>
+        new (string Seller,string Item,CultivationStage Stage,int Reputation,string Boss)[] {
             ("HerbSectApprentice","FoundationPill",CultivationStage.QiCondensation,0,null),
             ("WanderingArtificer","CloudpiercerFlyingSword",CultivationStage.None,0,"spirit_vein_wyrm"),
             ("WanderingArtificer","GreenwoodArrayPlate",CultivationStage.None,0,"spirit_vein_wyrm"),
@@ -31,6 +30,10 @@ public partial class SummonAuditSystem
             ("FallenHeavenMessenger","DaoSeveringRing",CultivationStage.Tribulation,160,null),
             ("FallenHeavenMessenger","EndgameRouteFrame",CultivationStage.None,0,"moonbone_immortal"),
         };
+
+    private static void AuditTownShopBoundaries(Action<bool,string> check)
+    {
+        var rules = TownStockGateFixtures();
         Player[] previous=Main.player.Take(2).ToArray();int mode=Main.netMode,local=Main.myPlayer;
         var bosses=DownedBossSystem.DownedBosses.ToArray();bool wyrm=DownedBossSystem.DownedSpiritVeinWyrm;
         var reputation=typeof(DownedBossSystem).GetField("<SectReputation>k__BackingField",BindingFlags.Static|BindingFlags.NonPublic)!;object oldRep=reputation.GetValue(null);
