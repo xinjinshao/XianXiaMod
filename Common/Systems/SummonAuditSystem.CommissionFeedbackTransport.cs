@@ -115,8 +115,16 @@ public partial class SummonAuditSystem
                 check(shopName == "Shop" && outbound.Sent.Count == 0, "native shop button remains independent of the commission click");
             }
             actor.frozen = actor.noItems = false;
+            actor.SetTalkNPC(-1, false);
+            actor.Center = nearby + new Vector2(601, 0);
+            actor.SetTalkNPC(slot, false);
+            check(outbound.Sent.Count == 0, "native out-of-range recovery dialogue does not send a preview request");
+            actor.SetTalkNPC(-1, false);
             actor.Center = nearby;
             actor.SetTalkNPC(slot, false);
+            check(outbound.Sent.Count == 1 && outbound.Sent[0][offset] == CommissionRequests.BoundPreview,
+                "native reopening recovery dialogue within range sends exactly one preview request");
+            outbound.Sent.Clear();
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
             Netplay.Connection = previousConnection;

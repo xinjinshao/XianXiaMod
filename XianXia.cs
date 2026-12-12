@@ -32,7 +32,7 @@ public class XianXia : Mod
         player = candidate; return true;
     }
 
-    private static bool TryGetCommissionConversation(Player player, int npcIndex, out CultivationTownNPC town)
+    internal static bool TryGetCommissionConversation(Player player, int npcIndex, out CultivationTownNPC town)
     {
         town = null;
         if (!player.active || player.dead || player.ghost || player.talkNPC != npcIndex
