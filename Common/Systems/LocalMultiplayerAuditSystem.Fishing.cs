@@ -21,15 +21,23 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks, fishingCrateProgressStep;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
-    private int fishingCastTicks;
+    private bool fishingBobberReported, fishingReelStarted;
+    private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
+    private int fishingWetTicks, fishingBobberIdentity = -1;
+    private int fishingBites;
+    private bool fishingBiting;
 
     private void CheckFishingCast(bool server)
     {
         int x = Main.spawnTileX, y = Main.spawnTileY;
-        const int width = 28, depth = 15, rodSlot = 8, baitSlot = 9;
-        const int bankWidth = 10;
+        const int width = 48, depth = 15, rodSlot = 8, baitSlot = 9;
+        const int bankWidth = 10, aimOffset = 14;
         Player angler = Main.player[0];
         bool localAngler = !server && role == "Reader0";
+        string root = Main.SavePath;
+        bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
+        int rodType = landCrate ? ItemID.GoldenFishingRod : ItemID.WoodFishingPole;
+        int baitType = landCrate ? ItemID.MasterBait : ItemID.Worm;
         Vector2 stand = new((x - 4) * 16 + 8, y * 16 - 22);
         if (server && !fishingPondPrepared)
         {
@@ -62,32 +70,39 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("fishing cast fixture slots are occupied");
                     return;
                 }
-                angler.inventory[rodSlot] = new Item(ItemID.WoodFishingPole);
-                angler.inventory[baitSlot] = new Item(ItemID.Worm, 5);
+                angler.inventory[rodSlot] = new Item(rodType);
+                angler.inventory[baitSlot] = new Item(baitType, landCrate ? 99 : 5);
                 fishingPondPrepared = true;
             }
         }
         if (!fishingPondReported && angler.InModBiome<ShallowSpiritVeinsBiome>()
-            && angler.inventory[rodSlot].type == ItemID.WoodFishingPole
-            && angler.inventory[baitSlot].type == ItemID.Worm
+            && angler.inventory[rodSlot].type == rodType
+            && angler.inventory[baitSlot].type == baitType
             && Main.tile[x + width / 2, y + 4].LiquidAmount > 0)
         {
             fishingPondReported = true;
             Report($"Loopback fishing pond ready {role}");
         }
-        if (!File.Exists(Path.Combine(Main.SavePath, "cast-fishing-rod.enabled"))) return;
+        if (!File.Exists(Path.Combine(root, "cast-fishing-rod.enabled"))) return;
         int bobberType = angler.inventory[rodSlot].shoot;
-        if (localAngler && !fishingRodUsed)
+        if (localAngler && (!fishingRodUsed || (!fishingBobberReported && fishingCastTicks % 120 == 0
+            && !Main.projectile.Any(p => p.active && p.bobber && p.owner == angler.whoAmI))))
         {
-            UseAuditItemOnTile(angler, rodSlot, x + width / 2, y + 4, stand);
+            UseAuditItemOnTile(angler, rodSlot, x + aimOffset, y + 4, stand);
             fishingRodUsed = true;
         }
-        if (++fishingCastTicks > 240)
+        if (fishingBobberReported)
+        {
+            if (File.Exists(Path.Combine(root, "fish-for-crate.enabled")))
+                CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand);
+            return;
+        }
+        if (++fishingCastTicks > 480)
         {
             string bobbers = string.Join(";", Main.projectile
                 .Where(p => p.active && p.bobber && p.owner == angler.whoAmI)
                 .Select(p => $"{p.type}/{p.identity}/{p.Center}/{p.velocity}/wet={p.wet}"));
-            FailWipe($"fishing bobber failed to reach pond: aim={x + width / 2},{y + 4} {bobbers}");
+            FailWipe($"fishing bobber failed to reach pond: aim={x + aimOffset},{y + 4} {bobbers}");
             return;
         }
         foreach (Projectile projectile in Main.ActiveProjectiles)
@@ -96,10 +111,70 @@ public sealed partial class LocalMultiplayerAuditSystem
             Point landing = projectile.Center.ToTileCoordinates();
             if (landing.X < x || landing.X >= x + width || landing.Y < y || landing.Y > y + depth
                 || Main.tile[landing.X, y + 4].LiquidType != LiquidID.Water) continue;
+            if (fishingBobberIdentity != projectile.identity)
+            {
+                fishingBobberIdentity = projectile.identity;
+                fishingWetTicks = 0;
+            }
+            if (++fishingWetTicks < 15) return;
             Report($"Loopback fishing bobber landed {role} identity={projectile.identity}");
-            role = null;
+            fishingBobberReported = true;
+            if (!landCrate) role = null;
             return;
         }
+        fishingWetTicks = 0;
+    }
+
+    private void CheckFishingCatch(Player angler, bool localAngler, int rodSlot, int bobberType, int aimX, int aimY, Vector2 stand)
+    {
+        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+        var bobber = Main.projectile.FirstOrDefault(p => p.active && p.bobber && p.owner == angler.whoAmI && p.type == bobberType);
+        if (localAngler && !fishingReelStarted)
+        {
+            // Advance native bobber updates in bounded batches so this case does not wait for real-time bites.
+            angler.accFishingLine = angler.cratePotion = true;
+            if (bobber == null)
+            {
+                UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
+                if (++fishingReelTicks > 240) FailWipe("fishing rod could not recast");
+                return;
+            }
+            fishingReelTicks = 0;
+            for (int i = 0; i < 40 && bobber.active && bobber.wet; i++)
+            {
+                bool biting = bobber.ai[1] < 0;
+                if (biting && !fishingBiting) fishingBites++;
+                fishingBiting = biting;
+                if (biting && (bobber.ai.Contains((float)crate) || bobber.localAI.Contains((float)crate)))
+                {
+                    Report($"Loopback fishing crate bite {role} frames={fishingUpdateFrames}");
+                    UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
+                    fishingReelStarted = true;
+                    break;
+                }
+                bobber.Update(bobber.whoAmI);
+                if (++fishingUpdateFrames > 120_000)
+                {
+                    FailWipe($"native fishing crate bite timed out after {fishingBites} bites; biome={angler.InModBiome<ShallowSpiritVeinsBiome>()}, ai={string.Join(",", bobber.ai)}, local={string.Join(",", bobber.localAI)}");
+                    return;
+                }
+            }
+            if (bobber.active && !bobber.wet && ++fishingCastTicks > 240)
+            {
+                UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
+                fishingCastTicks = 0;
+            }
+        }
+        if (localAngler && fishingReelStarted && ++fishingReelTicks > 240)
+        {
+            FailWipe("native fishing retraction did not deliver a crate");
+            return;
+        }
+        if (bobber is { active: true } || angler.inventory.Count(item => item.type == crate && item.stack == 1) != 1
+            || angler.inventory.Any(item => item.type == crate && item.stack != 1) || Main.player[1].HasItem(crate))
+            return;
+        Report($"Loopback fishing crate landed {role} inventory=1 observer=0");
+        role = null;
     }
 
     private void CheckFishingCrateOpening(bool server)
