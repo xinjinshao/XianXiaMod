@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
@@ -28,6 +29,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
     private long fishingNaturalLandedAt;
     private bool fishingNaturalBiteReported;
+    private bool fishingOrdinaryReelPending;
+    private Dictionary<int, int> fishingInventoryBefore;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
     private int fishingWetTicks, fishingBobberIdentity = -1;
     private int fishingBites;
@@ -82,6 +85,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool naturalBite = File.Exists(Path.Combine(root, "fishing-natural-bite.enabled"));
         bool naturalCrate = File.Exists(Path.Combine(root, "fishing-natural-crate.enabled"));
+        bool reelEveryBite = File.Exists(Path.Combine(root, "fishing-natural-reel.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         var (fishingCrate, biomeTile) = FishingCastSite(root);
         int tier = fishingCrate.ProgressionTier;
@@ -145,6 +149,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 angler.inventory[baitSlot] = new Item(baitType, landCrate ? 99 : 5);
                 if (naturalCrate)
                     angler.AddBuff(BuffID.Crate, 60 * 60 * 15);
+                if (reelEveryBite)
+                    fishingInventoryBefore = angler.inventory.Take(58).Where(item => !item.IsAir)
+                        .GroupBy(item => item.type).ToDictionary(group => group.Key, group => group.Sum(item => item.stack));
                 fishingPondPrepared = true;
             }
         }
@@ -181,7 +188,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
             }
             else if (!naturalBite && File.Exists(Path.Combine(root, "fish-for-crate.enabled")))
-                CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand, fishingCrate, naturalCrate);
+                CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand, fishingCrate, naturalCrate, reelEveryBite);
             return;
         }
         if (++fishingCastTicks > 480)
@@ -218,7 +225,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private void CheckFishingCatch(Player angler, bool localAngler, int rodSlot, int bobberType, int aimX, int aimY, Vector2 stand,
-        CultivationFishingCrate fishingCrate, bool naturalCrate)
+        CultivationFishingCrate fishingCrate, bool naturalCrate, bool reelEveryBite)
     {
         bool moonbone = fishingCrate is MoonboneFishingCrate;
         int crate = fishingCrate.Type;
@@ -264,8 +271,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!naturalCrate) angler.cratePotion = true;
             if (bobber == null)
             {
+                fishingOrdinaryReelPending = fishingBiting = false;
                 UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
                 if (++fishingReelTicks > 240) FailWipe("fishing rod could not recast");
+                return;
+            }
+            if (fishingOrdinaryReelPending)
+            {
+                if (++fishingReelTicks > 240) FailWipe("ordinary fishing retraction did not finish");
                 return;
             }
             fishingReelTicks = 0;
@@ -287,7 +300,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                     fishingReelStarted = true;
                     break;
                 }
-                if (naturalCrate) break;
+                if (naturalCrate)
+                {
+                    if (reelEveryBite && biting)
+                    {
+                        UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
+                        fishingOrdinaryReelPending = true;
+                    }
+                    break;
+                }
                 var previousRandom = Main.rand;
                 try
                 {
@@ -321,6 +342,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         Report($"Loopback fishing crate landed {role} inventory=1 observer=0");
+        if (localAngler && reelEveryBite)
+        {
+            int otherItems = angler.inventory.Take(58).Where(item => !item.IsAir && item.type != crate)
+                .GroupBy(item => item.type).Sum(group => System.Math.Max(0,
+                    group.Sum(item => item.stack) - fishingInventoryBefore.GetValueOrDefault(group.Key)));
+            int baitSpent = fishingInventoryBefore.GetValueOrDefault(ItemID.MasterBait) - FishingInventoryCount(angler, ItemID.MasterBait);
+            Report($"Loopback natural fishing inventory {role} otherItems={otherItems} baitSpent={baitSpent}");
+        }
         fishedCrateReported = true;
         if (!openFishedCrate) role = null;
     }
