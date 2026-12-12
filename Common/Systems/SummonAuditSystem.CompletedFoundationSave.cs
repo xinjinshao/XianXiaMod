@@ -621,14 +621,7 @@ public partial class SummonAuditSystem
             check(remaining.IsAir && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount,
                 "native inventory accepts the actual sect enemy trial-token drop");
 
-            int reserve = player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
-            int funding = Math.Max(0, SwordSoulAuditStoneCost - reserve);
-            if (funding > 0)
-            {
-                int stoneSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
-                check(stoneSlot >= 0, "native Sword Soul audit can carry any shortfall in spirit stones");
-                player.inventory[stoneSlot] = new Item(stone, funding);
-            }
+            int budget = AuditSupplyMissingSpiritStones(check, player, SwordSoulAuditStoneCost);
             Main.mouseItem = new Item();
             Recipe AvailableRecipe() => Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
                 .FirstOrDefault(recipe => recipe.createItem.type == summonType);
@@ -645,7 +638,7 @@ public partial class SummonAuditSystem
             ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, summonSlot);
             check(player.inventory[summonSlot].type == summonType && player.inventory[summonSlot].stack == 1
                 && Main.mouseItem.IsAir && player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack)
-                    == reserve + funding - SwordSoulAuditStoneCost
+                    == budget - SwordSoulAuditStoneCost
                 && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount - 1,
                 "native Sword Soul crafting spends one earned token and twenty-five stones for one summon");
             player.selectedItem = summonSlot;
@@ -662,4 +655,18 @@ public partial class SummonAuditSystem
     }
 
     private const int SwordSoulAuditStoneCost = 25;
+    private const int GuardianAuditStoneCost = 34;
+    private const int InspectorAuditStoneCost = 37;
+
+    private static int AuditSupplyMissingSpiritStones(Action<bool, string> check, Player player, int cost)
+    {
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int reserve = player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
+        if (reserve >= cost) return reserve;
+
+        int slot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+        check(slot >= 0, "native summon audit has inventory space for any spirit stone shortfall");
+        player.inventory[slot] = new Item(stone, cost - reserve);
+        return cost;
+    }
 }

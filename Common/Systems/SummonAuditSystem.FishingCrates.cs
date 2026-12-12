@@ -28,6 +28,9 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
+        + GuardianAuditStoneCost + InspectorAuditStoneCost;
+
     private static void AuditFishingCrates(Action<bool,string> check)
     {
         var specs=new[] { ("SpiritVeinFishingCrate",0,"SpiritGel"),("GreenwoodFishingCrate",0,"GreenwoodRoot"),("FurnaceFishingCrate",0,"FurnaceSlagIron"),("StarAbyssFishingCrate",1,"StarAbyssMembrane"),("ThunderFishingCrate",1,"ThunderPatternFeather"),("SectFishingCrate",2,"SectTrialToken"),("HeavenFishingCrate",3,"HeavenTabletRubbing"),("MoonboneFishingCrate",4,"ColdMoonDust") };
@@ -1043,7 +1046,7 @@ public partial class SummonAuditSystem
                 if (crate is FurnaceFishingCrate)
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
-                    int required = FoundationPill.SpiritStoneCost + StarAbyssAuditStoneCost + SwordSoulAuditStoneCost;
+                    int required = FoundationPill.SpiritStoneCost + FishedFoundationRouteStoneReserve;
                     while (ItemIO.Load(carriedRouteIngredients[stone]).stack < required)
                         LandAndCarry();
                     AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
@@ -1384,8 +1387,8 @@ public partial class SummonAuditSystem
             reloaded.whoAmI = trialAngler.whoAmI;
             reloaded.active = true;
             reloaded.Center = trialAngler.Center;
-            check(expectedMaterials[stone] >= StarAbyssAuditStoneCost + SwordSoulAuditStoneCost,
-                "native freshwater crate-funded character carries enough fished stones for Star Abyss and Sword Soul crafting without a fixture grant");
+            check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve,
+                "native freshwater crate-funded character carries enough fished stones for Star Abyss through Inspector crafting without a fixture grant");
             AuditReloadedGoldenCore(check, reloaded);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
             check(reloadedState.cultivationStage == CultivationStage.GoldenCore && !reloadedState.CanRetryTribulation()

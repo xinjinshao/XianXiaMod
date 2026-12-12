@@ -147,16 +147,15 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = player.whoAmI;
             Main.mouseItem = new Item();
-            int reserve = Count(stone);
-            player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 37);
+            int budget = AuditSupplyMissingSpiritStones(check, player, InspectorAuditStoneCost);
             player.adjTile[TileID.WorkBenches] = true;
             CraftProgressionAuditItem(check, player, rubbing);
-            check(Count(fragment) == before - 4 && Count(stone) == reserve + 34 && Count(rubbing) == 1,
+            check(Count(fragment) == before - 4 && Count(stone) == budget - 3 && Count(rubbing) == 1,
                 "native Inspector rubbing uses four fragments left after the Guardian and three stones");
 
             player.adjTile[TileID.DemonAltar] = true;
             int slot = CraftProgressionAuditItem(check, player, summon);
-            check(Count(rubbing) == 0 && Count(stone) == reserve,
+            check(Count(rubbing) == 0 && Count(stone) == budget - InspectorAuditStoneCost,
                 "native distinct Inspector summon consumes the real rubbing and thirty-four stones");
             check(player.inventory[slot].type == summon && player.inventory[slot].stack == 1,
                 "native crafting stores one distinct Inspector summon in the character inventory");
