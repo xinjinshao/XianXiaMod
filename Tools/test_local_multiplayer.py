@@ -2074,6 +2074,12 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(f"core-route-{name}-restart", f"Loopback Core route reloaded {name} route={route} material={count}")
                 wait_for("core-route-server-restart",
                          f"Loopback Core route reloaded server route={route} material={counts[0]}/{counts[1]}")
+                (root / "core-route-retry.enabled").touch()
+                for name, count in zip(roles[1:], counts, strict=True):
+                    wait_for(f"core-route-{name}-restart", f"Loopback Core route retry denied {name} route={route} material={count}")
+                (root / "server" / "core-route-retry-checked.enabled").touch()
+                wait_for("core-route-server-restart",
+                         f"Loopback Core route retry verified server route={route} material={counts[0]}/{counts[1]}")
                 print(f"Verified Core bag pickup, route competition and restart persistence (master={master})", flush=True)
                 return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):

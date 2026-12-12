@@ -134,13 +134,45 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             var players = Main.player.Take(2).ToArray();
             if (players.Any(player => !player.active || !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
-            Report($"Loopback Core route reloaded server route={route} material={RouteMaterialCount(players[0])}/{RouteMaterialCount(players[1])}");
+            string counts = $"{RouteMaterialCount(players[0])}/{RouteMaterialCount(players[1])}";
+            if (!coreRouteReady)
+            {
+                Report($"Loopback Core route reloaded server route={route} material={counts}");
+                coreRouteReady = true;
+            }
+            if (!File.Exists(Path.Combine(Main.SavePath, "core-route-retry-checked.enabled"))) return;
+            if (players.Any(player => player.GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest != 0))
+            {
+                FailWipe("restarted server accepted a second Core route");
+                return;
+            }
+            Report($"Loopback Core route retry verified server route={route} material={counts}");
         }
         else
         {
             Player local = Main.LocalPlayer;
             if (!local.active || local.GetModPlayer<XianXiaPlayer>().cultivationStage != CultivationStage.Tribulation) return;
-            Report($"Loopback Core route reloaded {role} route={route} material={RouteMaterialCount(local)}");
+            int count = RouteMaterialCount(local);
+            if (!coreRouteReady)
+            {
+                Report($"Loopback Core route reloaded {role} route={route} material={count}");
+                coreRouteReady = true;
+            }
+            if (!File.Exists(Path.Combine(Main.SavePath, "..", "core-route-retry.enabled"))) return;
+            if (!coreRouteRequestSent)
+            {
+                local.Center = new Vector2((Main.spawnTileX - 2) * 16, (Main.spawnTileY - 15) * 16);
+                local.velocity = Vector2.Zero;
+                if (!EndgameRouteTransactions.NearAltar(local)) return;
+                int slot = Array.FindIndex(local.inventory, 0, 58, item => item.ModItem is RouteMaterial && !item.IsAir);
+                if (slot >= 0) local.selectedItem = slot;
+                NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
+                var other = route == RequestedCoreRoute(0) ? RequestedCoreRoute(1) : RequestedCoreRoute(0);
+                EndgameRouteTransactions.Request(local, local.selectedItem, other, CoreRouteRequestId(Main.myPlayer) + 100);
+                coreRouteRequestSent = true;
+            }
+            if (!coreRouteRejected || ++coreRouteStable < 60) return;
+            Report($"Loopback Core route retry denied {role} route={route} material={count}");
         }
         role = null;
     }
