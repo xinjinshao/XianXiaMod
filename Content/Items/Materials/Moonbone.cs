@@ -62,9 +62,7 @@ public class Moonbone : ModItem
             return true;
 
 
-        player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().TryAdvanceCultivation(global::XianXia.Common.Players.CultivationStage.Tribulation);
-
-        return true;
+        return player.GetModPlayer<XianXiaPlayer>().TryAdvanceCultivation(CultivationStage.Tribulation);
 
     }
 

@@ -62,9 +62,7 @@ public class DaoSeveringDust : ModItem
             return true;
 
 
-        player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().TryAdvanceCultivation(global::XianXia.Common.Players.CultivationStage.DaoSevering);
-
-        return true;
+        return player.GetModPlayer<XianXiaPlayer>().TryAdvanceCultivation(CultivationStage.DaoSevering);
 
     }
 

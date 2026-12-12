@@ -2124,11 +2124,11 @@ public partial class SummonAuditSystem
                 actor.controlUseItem = false;
             }
             string required = BreakthroughFailureText.Format(target, "BreakthroughRequiresTrial");
+            check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
+                && cultivation.CaptureSnapshot() == blockedState,
+                $"native {obtained.ModItem.Name} use callback refuses a missing boss without spending the reward");
             if (target == CultivationStage.GoldenCore)
             {
-                check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
-                    && cultivation.CaptureSnapshot() == blockedState,
-                    "native Star Eclipse Crystal use callback refuses a missing boss without spending the reward");
                 DownedBossSystem.DownedBosses.Add(boss);
                 Main.hardMode = false;
                 check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
@@ -2395,6 +2395,30 @@ public partial class SummonAuditSystem
             actor.inventory[0].TurnToAir();
             seller.active = false;
             check(!SectLedger.GetPreparation(actor).Contains(shop), "native inactive seller leaves no stale directions");
+
+            var world = (Main.hardMode, NPC.downedPlantBoss, Main.netMode, Main.myPlayer);
+            try
+            {
+                Main.hardMode = true;
+                NPC.downedPlantBoss = false;
+                Main.netMode = NetmodeID.SinglePlayer;
+                Main.myPlayer = Main.maxPlayers;
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.ApplySnapshot(state.CaptureSnapshot() with { ClearedStages = 1 << (int)CultivationStage.GoldenCore });
+                var item = new Item(scroll);
+                actor.inventory[0] = item;
+                var beforeUse = state.CaptureSnapshot();
+                check(item.ModItem.UseItem(actor) is false && item.stack == 1 && state.CaptureSnapshot() == beforeUse,
+                    "native Old Heaven Dao Scroll refuses a missing world gate without advancing");
+                NPC.downedPlantBoss = true;
+                check(item.ModItem.UseItem(actor) is true && state.cultivationStage == CultivationStage.NascentSoul
+                    && state.tribulationKind == XianXiaPlayer.TribulationKind.HeartDemon && state.tribulationTimer > 0,
+                    "native Old Heaven Dao Scroll reports successful use and starts Heart Demon after the world gate");
+            }
+            finally
+            {
+                (Main.hardMode, NPC.downedPlantBoss, Main.netMode, Main.myPlayer) = world;
+            }
         }
         finally
         {

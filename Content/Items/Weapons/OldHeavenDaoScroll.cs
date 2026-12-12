@@ -63,9 +63,7 @@ public class OldHeavenDaoScroll : ModItem
             return true;
 
 
-        player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().TryAdvanceCultivation(global::XianXia.Common.Players.CultivationStage.NascentSoul);
-
-        return true;
+        return player.GetModPlayer<XianXiaPlayer>().TryAdvanceCultivation(CultivationStage.NascentSoul);
 
     }
 

@@ -62,9 +62,7 @@ public class HeavenDaoFragment : ModItem
             return true;
 
 
-        player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().TryAdvanceCultivation(global::XianXia.Common.Players.CultivationStage.SpiritSevering);
-
-        return true;
+        return player.GetModPlayer<XianXiaPlayer>().TryAdvanceCultivation(CultivationStage.SpiritSevering);
 
     }
 
