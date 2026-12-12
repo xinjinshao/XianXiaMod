@@ -1436,6 +1436,8 @@ def run(engine, dotnet, package, readers, world):
             return
         if commissions:
             roles = ("server", "Reader0", "Reader1")
+            for name in roles[1:]:
+                wait_for(name, f"Loopback locked commission housing {name} culture=")
             for step in range(10):
                 actions = [("visit", "visit")]
                 if step >= 5:
@@ -1445,6 +1447,9 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / f"{action}-{step}.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback {result} {name} step={step} ")
+                    if step == 0 and action == "visit":
+                        for name in roles[1:]:
+                            wait_for(name, f"Loopback locked commission resident {name} culture=")
                     if step == 0 and action == "defeat":
                         for name in roles[1:]:
                             (root / name / "unavailable-commission.enabled").touch()

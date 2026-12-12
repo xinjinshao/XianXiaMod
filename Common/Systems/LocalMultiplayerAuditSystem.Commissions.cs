@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ModLoader;
 using Terraria.ID;
 using Terraria.Localization;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.NPCs.Town;
 using XianXia.Common.Players;
 
@@ -38,6 +39,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
     private int commissionStep, commissionRep, rewardA, rewardB;
     private int unavailableCommissionTicks;
+    private bool commissionHousingChecked;
     private bool bossChecked, bossReady;
     private readonly int[,] originalRewards = new int[2, 2];
     private static int RewardCount(int owner, int type) =>
@@ -59,6 +61,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.immune = true;
             local.immuneTime = 2;
             if (wormTicks % 10 == 0) NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
+        }
+        if (!server && !recoveryProbe && commissionStep == 0 && !commissionHousingChecked)
+        {
+            var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+            string housing = SectLedger.CommissionHousing(apprentice, Main.LocalPlayer);
+            if (NPC.AnyNPCs(apprentice.Type) || !SectLedger.GetNextGuidance(Main.LocalPlayer).Contains(housing, System.StringComparison.Ordinal))
+            {
+                FailWipe("missing apprentice housing on the locked commission in the ledger");
+                return;
+            }
+            commissionHousingChecked = true;
+            Report($"Loopback locked commission housing {role} culture={Language.ActiveCulture.Name}");
         }
         if (!File.Exists(Path.Combine(Main.SavePath, recoveryProbe ? "recovery-visit.enabled" : $"visit-{commissionStep}.enabled"))) return;
         int type = Mod.Find<ModNPC>(c.Contact).Type;
@@ -103,6 +117,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (wormTicks < 180 || server && Main.player.Take(2).Any(p => !town.CanInteractForCommission(p))) return;
             if (town.InitialClaimed != followup) { FailWipe("unexpected initial commission state"); return; }
+            if (!server && commissionStep == 0)
+            {
+                Player local = Main.LocalPlayer;
+                string location = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.CommissionLocation")
+                    .Format(Lang.GetNPCNameValue(npc.type), NearbySupplyGuide.RelativeLocation(local.Center.ToTileCoordinates(), npc.Center.ToTileCoordinates()));
+                string guidance = SectLedger.GetNextGuidance(local);
+                if (!guidance.Contains(location, System.StringComparison.Ordinal)
+                    || guidance.Contains(SectLedger.CommissionHousing(town, local), System.StringComparison.Ordinal))
+                {
+                    FailWipe("locked commission in the ledger did not switch from housing to resident location");
+                    return;
+                }
+                Report($"Loopback locked commission resident {role} culture={Language.ActiveCulture.Name}");
+            }
             for (int i = 0; i < 2; ++i)
             {
                 originalRewards[i, 0] = RewardCount(i, rewardA);
