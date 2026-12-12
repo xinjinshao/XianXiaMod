@@ -690,7 +690,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
-        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey, bool useCarriedStarterGear = false)
+        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey, (int Roots, int Stones)? starterFunding = null)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
@@ -728,6 +728,7 @@ public partial class SummonAuditSystem
         var crate = ModContent.GetInstance<TCrate>();
         int crateType = crate.Type;
         bool starterGear = crateType == ModContent.ItemType<SpiritVeinFishingCrate>();
+        bool useCarriedStarterGear = starterFunding.HasValue;
         bool basicTackle = starterGear || useCarriedStarterGear;
         int fishingFrameLimit = useCarriedStarterGear ? 2400000 : starterGear ? 360000 : 120000;
         int tileType = ModContent.TileType<TTile>();
@@ -1097,21 +1098,23 @@ public partial class SummonAuditSystem
                         $"native additional landed {crate.Name} supplies another actual pair of progression ingredients");
                     foreach (Item reward in additionalRewards) Carry(reward);
                 }
-                if (useCarriedStarterGear && crate is GreenwoodFishingCrate)
+                if (starterFunding is { } funding && crate is GreenwoodFishingCrate)
                 {
                     int roots = ModContent.ItemType<GreenwoodRoot>(), stones = ModContent.ItemType<LowGradeSpiritStone>();
                     int CountCarried(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
                     int RootTotal() => CountCarried(roots) + ItemIO.Load(carriedRouteIngredients[roots]).stack;
                     int StoneTotal() => CountCarried(stones) + ItemIO.Load(carriedRouteIngredients[stones]).stack;
+                    int maxCrates = Math.Max(
+                        (Math.Max(0, funding.Roots - CountCarried(roots)) + CultivationFishingCrate.MaterialMin - 1) / CultivationFishingCrate.MaterialMin,
+                        (Math.Max(0, funding.Stones - CountCarried(stones)) + CultivationFishingCrate.StoneMin - 1) / CultivationFishingCrate.StoneMin);
                     int opened = 1;
-                    while (RootTotal() < QiCondensingPill.GreenwoodRootCost || StoneTotal() < QiCondensingPill.SpiritStoneCost)
+                    while (opened < maxCrates && (RootTotal() < funding.Roots || StoneTotal() < funding.Stones))
                     {
                         LandAndCarry();
                         opened++;
                     }
-                    check(opened is 1 or 2 && RootTotal() >= QiCondensingPill.GreenwoodRootCost
-                        && StoneTotal() >= QiCondensingPill.SpiritStoneCost && CountCrates() == 0,
-                        $"native Greenwood trip stops when one pill is funded; seed={firstBiteSeed}; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
+                    check(opened <= maxCrates && RootTotal() >= funding.Roots && StoneTotal() >= funding.Stones && CountCrates() == 0,
+                        $"native Greenwood trip stops at target roots={funding.Roots} stones={funding.Stones}; seed={firstBiteSeed}; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
                 }
                 else if (crate is GreenwoodFishingCrate)
                 {
@@ -2881,7 +2884,8 @@ public partial class SummonAuditSystem
                 var fishedIngredients = new Dictionary<int, TagCompound>();
                 int baitBefore = ReloadedCount(ItemID.Worm);
                 AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
-                    check, reloaded, GreenwoodHerbGardenBiome.RequiredTiles, fishedIngredients, honey: false, useCarriedStarterGear: true);
+                    check, reloaded, GreenwoodHerbGardenBiome.RequiredTiles, fishedIngredients, honey: false,
+                    starterFunding: (QiCondensingPill.GreenwoodRootCost, QiCondensingPill.SpiritStoneCost));
                 check(baitBefore > 0 && ReloadedCount(ItemID.Worm) <= baitBefore && ReloadedCount(ItemID.WoodFishingPole) == 1,
                     "native Greenwood trip preserves the crafted pole without replenishing any consumed worms");
                 foreach (int ingredient in new[] { root, stone })
@@ -2941,11 +2945,40 @@ public partial class SummonAuditSystem
                 condensed.Center = new Vector2((benchX + 2) * 16, y * 16);
                 AuditPlaceCarriedWorkbench(check, condensed, benchX, y);
                 int bottles = AuditCraftFishedAlchemyBottles(check, condensed, benchX + 4, y, harvestedSites);
-                AuditRecoverCarriedWorkbench(check, condensed, benchX, y);
-                check(bottles == 2 && CondensedCount(ItemID.Bottle) == 2 && CondensedCount(ItemID.WorkBench) == 1
+                check(bottles == 2 && CondensedCount(ItemID.Bottle) == 2 && condensed.adjTile[TileID.WorkBenches]
                     && CondensedCount(root) == ReloadedCount(root) && CondensedCount(stone) == ReloadedCount(stone)
                     && condensedState.CaptureSnapshot() == condensedProgress,
                     "native reloaded condensation angler prepares two bottles for the alchemy cauldron without spending cultivation ingredients");
+                if (CondensedCount(root) < AlchemyCauldron.GreenwoodRootCost || CondensedCount(stone) < AlchemyCauldron.SpiritStoneCost)
+                {
+                    var cauldronIngredients = new Dictionary<int, TagCompound>();
+                    AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                        check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, cauldronIngredients, honey: false,
+                        starterFunding: (AlchemyCauldron.GreenwoodRootCost, AlchemyCauldron.SpiritStoneCost));
+                    foreach (int ingredient in new[] { root, stone })
+                        check(condensed.GetItem(condensed.whoAmI, ItemIO.Load(cauldronIngredients[ingredient]),
+                            GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native condensed angler returns with fished cauldron ingredients");
+                }
+                int cauldronRoots = CondensedCount(root), cauldronStones = CondensedCount(stone);
+                condensed.AdjTiles();
+                int cauldronSlot = CraftProgressionAuditItem(check, condensed, ModContent.ItemType<AlchemyCauldron>());
+                check(CondensedCount(root) == cauldronRoots - AlchemyCauldron.GreenwoodRootCost
+                    && CondensedCount(stone) == cauldronStones - AlchemyCauldron.SpiritStoneCost
+                    && CondensedCount(ItemID.Bottle) == 1,
+                    "native condensed angler crafts the cauldron using the exact fished ingredients and one glass bottle");
+                AuditRecoverCarriedWorkbench(check, condensed, benchX, y);
+                for (int dx = 0; dx < 2; dx++)
+                {
+                    Main.tile[benchX + dx, y].ClearEverything();
+                    Main.tile[benchX + dx, y - 1].ClearEverything();
+                    Main.tile[benchX + dx, y + 1].ResetToType(TileID.Stone);
+                }
+                UseCraftedArenaPlaceable(condensed, cauldronSlot, benchX, y);
+                condensed.AdjTiles();
+                check(condensed.inventory[cauldronSlot].IsAir && condensed.adjTile[ModContent.TileType<AlchemyCauldronTile>()]
+                    && CondensedCount(ItemID.WorkBench) == 1 && condensedState.CaptureSnapshot() == condensedProgress,
+                    "native condensed angler places the crafted alchemy cauldron and carries the original workbench onward");
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
