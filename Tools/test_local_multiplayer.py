@@ -1408,6 +1408,12 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 wait_for(name, f"Loopback progression ready {name}")
                 wait_for(name, f"Loopback progression housing {name} locked")
+            if progression_housing:
+                for action in ("give", "remove"):
+                    for name in roles:
+                        (root / name / f"housing-root-{action}.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback progression housing {name} root-{action}")
             cases = [("1,0", "1,2"), ("2,1", "1,1"), ("2,2", "2,1"), ("2,2", "2,2")]
             cases.extend((f"{stage},{stage}", "1,1") for stage in range(3, 9))
             for step, (stages, stacks) in enumerate(cases):
@@ -1423,7 +1429,7 @@ def run(engine, dotnet, package, readers, world):
                     for name in roles:
                         wait_for(name, f"Loopback progression housing {name} ready")
                     if progression_housing:
-                        print("Verified remote realm unlocks apprentice housing on server and both clients", flush=True)
+                        print("Verified remote inventory and realm unlock apprentice housing on server and both clients", flush=True)
                         return
                 if step >= 4:
                     mask = (8, 24, 56, 120, 248, 504)[stage - 3]

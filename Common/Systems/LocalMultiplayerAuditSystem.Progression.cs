@@ -14,6 +14,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int progressionStep, cooldownSeen;
     private bool awaitingTrial;
     private int previewOwners;
+    private int housingInventoryStep;
     private static readonly (string Boss, int Kind, int Duration)[] Trials =
     {
         ("TribulationCloudAvatar", 1, 1560),
@@ -51,9 +52,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (!CheckProgressionHousing(ready: false)) return;
+            housingInventoryStep = 0;
             Report($"Loopback progression ready {role}");
             return;
         }
+        if (progressionStep == 0 && !CheckHousingInventory(server)) return;
         if (progressionStep >= 4 && !server)
         {
             Main.LocalPlayer.immune = true;
@@ -181,7 +184,33 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
-    private bool CheckProgressionHousing(bool ready)
+    private bool CheckHousingInventory(bool server)
+    {
+        if (housingInventoryStep >= 2) return true;
+        string action = housingInventoryStep == 0 ? "give" : "remove";
+        if (!File.Exists(Path.Combine(Main.SavePath, $"housing-root-{action}.enabled"))) return housingInventoryStep == 0;
+
+        const int slot = 1;
+        Player owner = Main.player[0];
+        int root = Mod.Find<ModItem>("GreenwoodRoot").Type;
+        bool ready = housingInventoryStep == 0;
+        if (!server && Main.LocalPlayer == owner)
+        {
+            owner.inventory[slot] = ready ? new Item(root) : new Item();
+            NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, owner.whoAmI, slot);
+        }
+        if (ready ? owner.inventory[slot].type != root : !owner.inventory[slot].IsAir) return false;
+        if (owner.GetModPlayer<XianXiaPlayer>().cultivationStage != CultivationStage.None)
+        {
+            FailWipe("apprentice inventory probe unexpectedly acquired a realm");
+            return false;
+        }
+        if (!CheckProgressionHousing(ready, "root-" + action)) return false;
+        housingInventoryStep++;
+        return false;
+    }
+
+    private bool CheckProgressionHousing(bool ready, string sample = null)
     {
         var apprentice = ModContent.GetInstance<HerbSectApprentice>();
         Player viewer = Main.player[1];
@@ -196,7 +225,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"unexpected apprentice housing guidance before personal eligibility: ready={ready}");
             return false;
         }
-        Report($"Loopback progression housing {role} {(ready ? "ready" : "locked")}");
+        Report($"Loopback progression housing {role} {sample ?? (ready ? "ready" : "locked")}");
         return true;
     }
 }
