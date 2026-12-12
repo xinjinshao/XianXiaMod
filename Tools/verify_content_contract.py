@@ -127,7 +127,8 @@ def main() -> None:
         "Content/Items/Guides/SectLedger.cs",
         "GetCommissionGuidance",
         "CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact)",
-        "FollowupCommissions.LedgerGuidance(player, out contact)",
+        "FollowupCommissions.LedgerGuidance(player, out contact, out blockedFollowup)",
+        "contact = blockedFollowup;",
         'Guidance("CommissionLocation")',
         "TribulationCloud",
         "StarWomb",
@@ -318,7 +319,10 @@ def main() -> None:
     require_text("Content/Items/HandGenerated/SpiritContracts.cs", "SpiritSummonRequirements.GetFailure(player, Item.shoot, Slots, WorldLockReason)", "SpiritSummonRequirements.AddTooltip(this, tooltips, Slots, WorldLockReason)", *milestones)
     require_text("Common/Systems/SpiritSummonRequirements.cs", "player.slotsMinions + slots > player.maxMinions", "Main.ActiveProjectiles", "projectile.owner == player.whoAmI", "projectile.type == projectileType", "Main.maxProjectiles", "return worldLockReason", "player.dead", "player.noItems", "player.CCed")
     require_text("Content/Projectiles/SmallArtifactSpirit.cs", "minionSlots = 1", "DamageClass.Summon", "MinionContactDamage", "MinionSacrificable", "HasMinionAttackTargetNPC", "Collision.CanHitLine", "1600*1600", "netUpdate = true", "Projectile.friendly = target != null")
-    require_text("Content/Buffs/SmallArtifactSpiritBuff.cs", "ownedProjectileCounts", "buffNoSave", "DelBuff")
+    require_text("Content/Buffs/SmallArtifactSpiritBuff.cs", "SpiritSummonRequirements.ShouldMaintainBuff(player, ModContent.ProjectileType<SmallArtifactSpirit>())", "buffNoSave", "DelBuff")
+    require_text("Content/Buffs/ContractSpiritBuffs.cs", "SpiritSummonRequirements.ShouldMaintainBuff(player, Spirit)", "buffNoSave", "DelBuff")
+    require_text("Common/Systems/SpiritSummonRequirements.cs", "!player.dead && !player.ghost",
+                 "player.ownedProjectileCounts[projectileType] > 0", "|| HasOwnedSpirit(player, projectileType)")
     for language in ("zh-Hans", "en-US"):
         require_text(f"Localization/artifact-spirit/{language}.hjson", "SmallArtifactSpiritBuff", "DisplayName", "Description")
         require_text(f"Localization/spirit-summon/{language}.hjson", *milestones)

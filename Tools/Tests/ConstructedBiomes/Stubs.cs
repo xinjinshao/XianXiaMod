@@ -4,10 +4,13 @@ namespace Microsoft.Xna.Framework {
  public record struct Vector2(float X,float Y) { public Point ToTileCoordinates()=>new((int)X/16,(int)Y/16); }
 }
 namespace Terraria {
- public static class Lang { public static string GetItemNameValue(int type)=>$"Item {type}"; }
+ public static class Lang {
+  public static string GetItemNameValue(int type) => $"Item {type}";
+  public static string GetNPCNameValue(int type) => $"NPC {type}";
+ }
  public static class Main {
   public static int netMode,maxTilesX=60,maxTilesY=60,buffScanAreaWidth=50,buffScanAreaHeight=50; public static uint GameUpdateCount;
-  public static bool hardMode; public static Tile[,] tile=new Tile[60,60];
+  public static bool hardMode, gameMenu; public static Player LocalPlayer; public static Tile[,] tile=new Tile[60,60];
   public static bool[] tileSolid=new bool[512],tileMergeDirt=new bool[512],tileBlockLight=new bool[512],tileFrameImportant=new bool[512],tileNoAttach=new bool[512],tileLavaDeath=new bool[512],tileLighted=new bool[512];
  }
  public static class NPC { public static bool downedPlantBoss,downedGolemBoss,downedMoonlord; }
@@ -15,6 +18,8 @@ namespace Terraria {
  public class Player {
   public bool active=true, ghost, dead; public Microsoft.Xna.Framework.Vector2 Center=new(480,480);
   public XianXia.Common.Players.ServerBiomePlayer Biome;
+  public Dictionary<int, int> InventoryCounts = new();
+  public int CountItem(int type, int stopCountingAt) => Math.Min(InventoryCounts.GetValueOrDefault(type), stopCountingAt);
   public T GetModPlayer<T>()=>(T)(object)Biome;
  }
  public class Item {
@@ -59,9 +64,12 @@ namespace Terraria.ModLoader {
  }
  public class ModItem {
   public object Mod;
+  public int Type => ModContent.Id(GetType());
   public Terraria.Item Item=new(); public virtual string Texture=>"";
   public virtual void SetStaticDefaults(){} public virtual void SetDefaults(){} public virtual void AddRecipes(){}
   public virtual void ModifyTooltips(List<TooltipLine> tooltips){}
+  public Terraria.Localization.LocalizedText GetLocalization(string key) => key == "Hunt"
+      ? new(Terraria.Localization.Language.MoonboneHunt) : throw new KeyNotFoundException(key);
   public Terraria.Recipe CreateRecipe(int amount=1)=>new(){Result=ModContent.Id(GetType()),Amount=amount};
  }
  public record TooltipLine(object Mod,string Name,string Text);
@@ -82,24 +90,28 @@ namespace Terraria.ModLoader {
   static Dictionary<Type,int> ids=new(); static Dictionary<Type,object> instances=new();
   public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=ids.Count+20;return ids[t];}
   public static int TileType<T>()=>Id(typeof(T)); public static int ItemType<T>()=>Id(typeof(T));
+  public static int NPCType<T>() => Id(typeof(T));
   public static T GetInstance<T>() where T:new(){if(!instances.ContainsKey(typeof(T)))instances[typeof(T)]=new T();return (T)instances[typeof(T)];}
  }
 }
 namespace Terraria.Localization {
- public record LocalizedText(string Value);
+ public record LocalizedText(string Value) { public string Format(params object[] args) => string.Format(Value, args); }
  public static class Language {
-  public static string Activation, RecipeGate, Materials, ObjectFootprint, RecoveryPickPower;
+  public static string Activation, RecipeGate, Materials, ObjectFootprint, RecoveryPickPower, MoonboneHunt, BiomeProgress, BiomeInventoryCraft;
   public static string GetTextValue(string key, params object[] args) => string.Format(key switch {
    "Mods.XianXia.ConstructionGuide.Activation" => Activation,
    "Mods.XianXia.ConstructionGuide.RecipeGate" => RecipeGate,
    "Mods.XianXia.ConstructionGuide.Materials" => Materials,
+   "Mods.XianXia.ConstructionGuide.BiomeProgress" => BiomeProgress,
+   "Mods.XianXia.ConstructionGuide.BiomeInventoryCraft" => BiomeInventoryCraft,
    "Mods.XianXia.ConstructionGuide.RecoveryPickPower" => RecoveryPickPower,
    "Mods.XianXia.ConstructionGuide.ObjectFootprint" => ObjectFootprint,
    _ => throw new KeyNotFoundException(key)
   },args);
  }
 }
-namespace XianXia.Content.Items.Materials { public class LowGradeSpiritStone {} }
+namespace XianXia.Content.Items.Materials { public class LowGradeSpiritStone {} public class Moonbone {} }
+namespace XianXia.Content.NPCs.Enemies { public class MoonboneCultivator {} }
 namespace XianXia.Content.Tiles {
  public class SpiritOreTile{} public class SpiritMossTile{} public class GreenwoodSoilTile{} public class SpiritHerbTile{}
  public class FurnaceSlagTile{} public class ThunderCloudTile{} public class StarAbyssCrystalTile{} public class SectRuinBrickTile{} public class FallenHeavenJadeTile{} public class MoonboneTile{}

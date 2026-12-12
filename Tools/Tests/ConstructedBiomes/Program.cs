@@ -23,7 +23,10 @@ var activationFormats = new[] { "en-US", "zh-Hans" }.Select(culture => {
  var guide=json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("ConstructionGuide");
  return (Activation:guide.GetProperty("Activation").GetString(),RecipeGate:guide.GetProperty("RecipeGate").GetString(),
   Materials:guide.GetProperty("Materials").GetString(), RecoveryPickPower:guide.GetProperty("RecoveryPickPower").GetString(),
-  ObjectFootprint:guide.GetProperty("ObjectFootprint").GetString());
+  ObjectFootprint:guide.GetProperty("ObjectFootprint").GetString(),
+  BiomeProgress:guide.GetProperty("BiomeProgress").GetString(), BiomeInventoryCraft:guide.GetProperty("BiomeInventoryCraft").GetString(),
+  MoonboneHunt:json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("Items")
+   .GetProperty("MoonboneBiomeBlock").GetProperty("Hunt").GetString());
 }).ToArray();
 void SetCounts(int tile,int amount){var counts=new int[512];counts[tile]=amount;ModContent.GetInstance<SpiritVeinTileCountSystem>().TileCountsAvailable(counts);ModContent.GetInstance<GeneratedBiomeTileCountSystem>().TileCountsAvailable(counts);}
 string[] naturalNames={"SpiritMossTile","GreenwoodSoilTile","FurnaceSlagTile","ThunderCloudTile","StarAbyssCrystalTile","SectRuinBrickTile","FallenHeavenJadeTile","MoonboneTile"};
@@ -38,11 +41,12 @@ foreach(var domain in domains){
   Terraria.Localization.Language.Activation = format.Activation;
   Terraria.Localization.Language.RecipeGate = format.RecipeGate;
   Terraria.Localization.Language.Materials = format.Materials;
+  Terraria.Localization.Language.MoonboneHunt = format.MoonboneHunt;
   Game.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;
   var tooltips = new List<TooltipLine>();
   domain.Block.ModifyTooltips(tooltips);
   int batches = (domain.Threshold + recipe.Amount - 1) / recipe.Amount;
-  Check(tooltips.Count == 2 && tooltips[0].Name == "BiomeActivation"
+  Check(tooltips.Count == (domain.Block is MoonboneBiomeBlock ? 3 : 2) && tooltips[0].Name == "BiomeActivation"
    && tooltips[0].Text == string.Format(format.Activation, domain.Threshold, batches, recipe.Amount,
        Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench))
    && tooltips[0].Text.Contains(Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench))
@@ -52,6 +56,27 @@ foreach(var domain in domains){
   Check(tooltips[1].Name == "BiomeMaterials" && tooltips[1].Text == string.Format(format.Materials,
     Lang.GetItemNameValue(baseMaterial), perBatch * batches, Lang.GetItemNameValue(catalyst), catalystsPerBatch * batches),
    "Bilingual block tooltip totals both actual recipe ingredients across all required batches");
+  if (domain.Block is MoonboneBiomeBlock)
+   Check(tooltips.Single(line => line.Name == "MoonboneHunt").Text == string.Format(format.MoonboneHunt,
+     Lang.GetNPCNameValue(ModContent.NPCType<XianXia.Content.NPCs.Enemies.MoonboneCultivator>()),
+     Lang.GetItemNameValue(ModContent.ItemType<XianXia.Content.Items.Materials.Moonbone>())),
+    "Bilingual Moonbone tooltip identifies the enemy and material in the artificial biome");
+  if (domain.Block is SpiritVeinBiomeBlock)
+  {
+   Terraria.Localization.Language.BiomeProgress = format.BiomeProgress;
+   Terraria.Localization.Language.BiomeInventoryCraft = format.BiomeInventoryCraft;
+   Game.LocalPlayer = new Player();
+   Game.LocalPlayer.InventoryCounts[domain.Block.Type] = 1;
+   SetCounts(domain.Tile.Type, domain.Threshold - 2);
+   var progress = new List<TooltipLine>();
+   domain.Block.ModifyTooltips(progress);
+   Check(progress.Single(line => line.Name == "BiomeProgress").Text
+    == string.Format(format.BiomeProgress, domain.Threshold - 2, domain.Threshold, 2)
+    && progress.Single(line => line.Name == "BiomeInventory").Text
+    == string.Format(format.BiomeInventoryCraft, 1, 2, 1, recipe.Amount),
+    "Bilingual construction tooltip distinguishes nearby tiles from carried blocks and remaining batches");
+   Game.LocalPlayer = null;
+  }
  }
  Check(recipe.Ingredients.Count==2&&recipe.Ingredients[1]==(domain.Block is SpiritVeinBiomeBlock?Terraria.ID.ItemID.FallenStar:ModContent.ItemType<XianXia.Content.Items.Materials.LowGradeSpiritStone>(),1),"Recipe uses accessible catalyst and vanilla blocks");
  Check(recipe.Amount==recipe.Ingredients[0].Item2&&recipe.Tiles.Single()==Terraria.ID.TileID.WorkBenches,"Recipe cannot multiply vanilla building resources");
