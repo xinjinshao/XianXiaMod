@@ -176,6 +176,21 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.IsAir && actor.inventory[1].type == recipe.createItem.type
                 && actor.inventory[1].stack == CalamityRecipeSystem.StonesPerEssence && !IsAvailable(),
                 $"native essence exchange delivers the stones and cannot repeat without another input: {essence.Name}");
+            var seller = new Player();
+            var unconverted = new Item(essence.Type);
+            Item crafted = actor.inventory[1];
+            long SaleValue(Item item)
+            {
+                seller.GetItemExpectedPrice(item, out long value, out _);
+                return (value > 0 ? Math.Max(1, value / 5) : 0) * item.stack;
+            }
+            foreach (double adjustment in new[] { 0.75, 1.0, 1.5 })
+            {
+                seller.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = adjustment };
+                long inputSale = SaleValue(unconverted), outputSale = SaleValue(crafted);
+                check(inputSale > 0 && outputSale > 0 && outputSale <= inputSale,
+                    $"native essence exchange does not improve direct liquidation: {essence.Name}; adjustment={adjustment}; input={inputSale}; output={outputSale}");
+            }
             actor.inventory[0] = new Item(essence.Type);
             WorldGen.KillTile(x + 1, y - 1, noItem: true);
             actor.AdjTiles();
