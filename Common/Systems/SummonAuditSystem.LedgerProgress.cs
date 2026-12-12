@@ -2364,6 +2364,16 @@ public partial class SummonAuditSystem
         const string boss = "formless_sword_soul", claim = "archive_scroll_spirit_trial";
         int type = ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>();
         int scroll = ModContent.ItemType<OldHeavenDaoScroll>();
+        var tooltips = new List<TooltipLine>();
+        new Item(scroll).ModItem.ModifyTooltips(tooltips);
+        string[] sources = CultivationStatusText.OldHeavenDaoScrollSources();
+        string guide = CultivationStatusText.BreakthroughSource(CultivationStage.NascentSoul);
+        check(sources.Length == 3 && tooltips.Select(line => line.Text).SequenceEqual(sources)
+            && sources.All(source => !source.Contains("Mods.") && guide.Contains(source))
+            && sources[1].Contains(Lang.GetNPCNameValue(type))
+            && sources[1].Contains(Lang.GetItemNameValue(ModContent.ItemType<SectTrialToken>()))
+            && sources[2].Contains(Lang.GetNPCNameValue(type)),
+            "native scroll tooltip and guide share localized gate, shop and commission hints");
         var actor = new Player { active = true, Center = new Vector2(1600, 1600) };
         actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.GoldenCore;
         int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);

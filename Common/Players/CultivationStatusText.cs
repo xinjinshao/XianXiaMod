@@ -90,10 +90,10 @@ public static class CultivationStatusText
             CultivationStage.GoldenCore => string.Join(" ", GoldenCoreCrystalSources()) + " " + Language.GetTextValue(key,
                 ItemName("StarAbyssBiomeBlock"), StarAbyssRiftBiome.RequiredTiles, ItemName("StarAbyssFishingCrate"),
                 ItemName("StarAbyssMembrane"), ItemName("SummonStarAbyssMembrane"), NpcName("BlackFurnaceIronGolem")),
-            CultivationStage.NascentSoul => Language.GetTextValue(key, NpcName("ArchiveScrollSpirit"), NpcName("FormlessSwordSoul"),
-                StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken"), NpcName("ThunderMarshJiao"),
-                ItemName("SectRuinBiomeBlock"), TenThousandSectsRuinsBiome.RequiredTiles, ItemName("SectFishingCrate"),
-                ItemName("SummonSectTrialToken")),
+            CultivationStage.NascentSoul => string.Join(" ", OldHeavenDaoScrollSources()) + " " + Language.GetTextValue(key,
+                NpcName("FormlessSwordSoul"), StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken"),
+                NpcName("ThunderMarshJiao"), ItemName("SectRuinBiomeBlock"), TenThousandSectsRuinsBiome.RequiredTiles,
+                ItemName("SectFishingCrate"), ItemName("SummonSectTrialToken")),
             CultivationStage.SpiritSevering => Language.GetTextValue(key, NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector"), NpcName("CelestialPuppet"),
                 NpcName("FormlessSwordSoul"), ItemName("FallenHeavenBiomeBlock"), FallenHeavenPalaceBiome.RequiredTiles,
                 ItemName("HeavenFishingCrate"), ItemName("HeavenTabletRubbing"), ItemName("SummonHeavenTabletRubbing"),
@@ -139,6 +139,15 @@ public static class CultivationStatusText
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreBossSource",
             NpcName("AbyssalStarWomb"), ItemName("AbyssalStarWombBag"))
     ];
+    internal static string[] OldHeavenDaoScrollSources() =>
+    [
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulGate", NpcName("FormlessSwordSoul")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulShop",
+            NpcName("ArchiveScrollSpirit"), StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulCommission",
+            NpcName("FormlessSwordSoul"), NpcName("ArchiveScrollSpirit"))
+    ];
+
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");
     private static string ItemName(string name) => Language.GetTextValue("Mods.XianXia.Items." + name + ".DisplayName");
 
