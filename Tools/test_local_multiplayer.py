@@ -1611,6 +1611,7 @@ def run(engine, dotnet, package, readers, world):
                 if fishing_crate_moonbone:
                     for name in roles:
                         (root / name / "craft-fished-moonbone.enabled").touch()
+                    wait_for("Reader0", "Loopback fishing Moonbone bench placed Reader0")
                     for name in roles:
                         wait_for(name, f"Loopback fishing Moonbone crafted {name} dust={int(materials) - 2} moonbone=1")
                     print("Verified native Moonbone crafting and inventory sync on all peers", flush=True)

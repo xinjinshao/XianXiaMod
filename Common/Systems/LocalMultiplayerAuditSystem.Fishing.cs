@@ -24,6 +24,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int fishingRewardStableTicks, fishingCrateProgressStep;
     private int fishingDustAwarded;
     private bool fishedMoonboneCrafted;
+    private bool moonboneBenchSitePrepared, moonboneBenchPlaced;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
     private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
@@ -354,19 +355,56 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
         int moonbone = ModContent.ItemType<Moonbone>();
         int cost = Moonbone.ColdMoonDustCost;
+        int benchX = Main.spawnTileX + 10, benchY = Main.spawnTileY - 2;
+        if (server && !moonboneBenchSitePrepared)
+        {
+            for (int x = benchX; x <= benchX + 1; x++)
+            {
+                Main.tile[x, benchY].ClearEverything();
+                Main.tile[x, benchY + 1].ResetToType(TileID.Stone);
+            }
+            NetMessage.SendTileSquare(-1, benchX, benchY, 2, 2);
+            moonboneBenchSitePrepared = true;
+            return;
+        }
+        Vector2 craftingCenter = new(benchX * 16 + 16, benchY * 16 - 20);
+        if (localAngler && !moonboneBenchPlaced)
+        {
+            Tile support = Main.tile[benchX, benchY + 1];
+            if (!support.HasTile || support.TileType != TileID.Stone) return;
+            int benchSlot = System.Array.FindIndex(angler.inventory, 0, 10, item => item.IsAir);
+            Vector2 previousCenter = angler.Center;
+            try
+            {
+                angler.Center = craftingCenter;
+                angler.AdjTiles();
+                if (benchSlot < 0 || IsStarterBenchPlaced(benchX, benchY) || AvailableChestRecipe(moonbone) != null)
+                { FailWipe("Moonbone recipe must be unavailable at the empty bench site"); return; }
+                angler.inventory[benchSlot] = new Item(ItemID.WorkBench);
+                UseAuditItemOnTile(angler, benchSlot, benchX, benchY, craftingCenter);
+                if (!angler.inventory[benchSlot].IsAir || !IsStarterBenchPlaced(benchX, benchY))
+                { FailWipe("native Moonbone workbench placement failed"); return; }
+                moonboneBenchPlaced = true;
+                Report($"Loopback fishing Moonbone bench placed {role}");
+            }
+            finally { angler.Center = previousCenter; }
+        }
+        if (!IsStarterBenchPlaced(benchX, benchY)) return;
         if (localAngler && !fishedMoonboneCrafted)
         {
             int input = System.Array.FindIndex(angler.inventory, item => item.type == dust && item.stack == fishingDustAwarded);
             int output = System.Array.FindIndex(angler.inventory, 0, 50, item => item.IsAir);
             if (input < 0 || output < 0 || !Main.mouseItem.IsAir || angler.HasItem(moonbone))
             { FailWipe("unexpected Moonbone conversion inventory"); return; }
-            bool adjacent = angler.adjTile[TileID.WorkBenches];
+            Vector2 previousCenter = angler.Center;
             var mouse = (Main.mouseLeft, Main.mouseLeftRelease);
             try
             {
-                angler.adjTile[TileID.WorkBenches] = true;
+                angler.Center = craftingCenter;
+                angler.AdjTiles();
                 Recipe recipe = AvailableChestRecipe(moonbone);
-                if (recipe == null) { FailWipe("unlocked Moonbone recipe was unavailable"); return; }
+                if (recipe == null || !angler.adjTile[TileID.WorkBenches])
+                { FailWipe("unlocked Moonbone recipe was unavailable beside the placed workbench"); return; }
                 Main.CraftItem(recipe);
                 if (Main.mouseItem.type != moonbone || Main.mouseItem.stack != 1)
                 { FailWipe("native Moonbone recipe did not yield one item"); return; }
@@ -381,7 +419,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             finally
             {
-                angler.adjTile[TileID.WorkBenches] = adjacent;
+                angler.Center = previousCenter;
+                angler.AdjTiles();
                 (Main.mouseLeft, Main.mouseLeftRelease) = mouse;
             }
         }
