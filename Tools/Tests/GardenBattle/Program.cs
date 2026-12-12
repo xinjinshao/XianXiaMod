@@ -47,6 +47,25 @@ var warden=Setup(600);warden.NPC.ai[1]=109;warden.AI();Tick(warden,110);Check(wa
 Check(!warden.CanHitPlayer(Main.player[0],ref slot),"Dash warning never deals contact damage");Main.player[0].Center=new Vector2(-500,0);Tick(warden,35);Check(warden.NPC.ai[0]==3,"Full thirty-six-tick warning is preserved");warden.AI();
 Check(warden.NPC.ai[0]==4&&Math.Abs(warden.NPC.velocity.Length()-14)<.001f&&warden.NPC.ai[2]==lockedAim.X&&warden.NPC.velocity.X>0,"Dash uses locked point, not the player's new position");
 Check(warden.CanHitPlayer(Main.player[0],ref slot),"Only released dash has contact damage");Tick(warden,24);Check(warden.NPC.ai[0]==5&&!warden.CanHitPlayer(Main.player[0],ref slot),"Dash ends after twenty-four ticks with harmless recovery");Tick(warden,50);Check(warden.NPC.ai[0]==0,"Recovery returns to chase");
+warden = Setup(600);
+Main.netMode = NetmodeID.MultiplayerClient;
+warden.NPC.ai[0] = 4;
+warden.NPC.ai[1] = GardenWarden.DashTicks - 1;
+warden.NPC.velocity = new Vector2(14, 0);
+warden.NPC.netUpdate = false;
+Check(warden.CanHitPlayer(Main.player[0], ref slot), "Client last dash tick still allows contact");
+warden.AI();
+Check(warden.NPC.ai[0] == 4 && warden.NPC.ai[1] == GardenWarden.DashTicks && !warden.NPC.netUpdate
+    && warden.NPC.velocity == Vector2.Zero && !warden.CanHitPlayer(Main.player[0], ref slot),
+    "Client stops moving and dealing dash contact on expiry while waiting for recovery sync");
+foreach (float age in new[] { GardenWarden.DashTicks + 40f, -1f, float.NaN, float.PositiveInfinity })
+{
+    warden.NPC.ai[1] = age;
+    Check(!warden.CanHitPlayer(Main.player[0], ref slot), "Expired or invalid dash timer cannot deal contact");
+}
+warden.NPC.ai[0] = 0;
+warden.NPC.ai[1] = 1;
+Check(warden.CanHitPlayer(Main.player[0], ref slot), "Valid chase still allows contact");
 foreach (var (motion, lead) in new[] {
     (new Vector2(0f, 5f), new Vector2(0f, 40f)),
     (new Vector2(0f, 200f), new Vector2(0f, 160f)),

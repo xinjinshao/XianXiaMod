@@ -113,10 +113,10 @@ public partial class GardenWarden
                 }
                 break;
             case Dash:
-                if (server && NPC.ai[1] >= DashTicks)
+                if (NPC.ai[1] >= DashTicks)
                 {
                     NPC.velocity = Vector2.Zero;
-                    Enter(DashRecovery);
+                    if (server) Enter(DashRecovery);
                 }
                 break;
             case DashRecovery:
@@ -177,7 +177,7 @@ public partial class GardenWarden
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => HasLivingBattleTarget
-        && (NPC.ai[0] == Chase || NPC.ai[0] == Dash)
+        && (NPC.ai[0] == Chase || NPC.ai[0] == Dash && NPC.ai[1] is >= 0f and < DashTicks)
         && target is { active: true, dead: false, ghost: false } && float.IsFinite(target.Center.LengthSquared())
         && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
