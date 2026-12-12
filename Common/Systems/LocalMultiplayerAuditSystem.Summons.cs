@@ -7,7 +7,6 @@ using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
-using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Tiles;
 
@@ -19,6 +18,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool persistSummons, reloadSummons;
     private int summonThresholdPhase, lastSummonThresholdMutation;
     private int lastClientThresholdPlacement;
+    private bool seededClientThresholdInventory;
     private int thresholdRecoveryDrop = -1;
     private Vector2? thresholdRecoveryReturn;
 
@@ -165,22 +165,30 @@ public sealed partial class LocalMultiplayerAuditSystem
         string site = SummonSites[summonStep];
         var (required, count) = SummonSiteThreshold(site);
         bool active = summonThresholdPhase % 2 == 1;
-        bool clientPlaces = summonStep == 0 && File.Exists(Path.Combine(Main.SavePath, "summon-player-threshold.enabled"));
-        bool clientRecovers = clientPlaces && File.Exists(Path.Combine(Main.SavePath, "summon-player-recovery.enabled"));
+        bool clientRecovers = File.Exists(Path.Combine(Main.SavePath, "summon-player-recovery.enabled"));
+        bool clientPlaces = clientRecovers || summonStep == 0 && File.Exists(Path.Combine(Main.SavePath, "summon-player-threshold.enabled"));
         bool clientMines = clientRecovers && summonThresholdPhase == 2;
+        int brickType = Mod.Find<ModItem>(site + "BiomeBlock").Type;
+        int tileType = Mod.Find<ModTile>(site + "ConstructedTile").Type;
         int offset = required - 1;
         int x = Main.spawnTileX - 10 + offset % SummonSiteWidth;
         int y = Main.spawnTileY + 6 + offset / SummonSiteWidth;
+        if (clientPlaces && summonThresholdPhase == 0 && !server && role == "Reader0" && !seededClientThresholdInventory)
+        {
+            var actor = Main.LocalPlayer;
+            actor.inventory[1] = new Item(brickType, 2);
+            NetMessage.SendData(MessageID.SyncEquipment, number: actor.whoAmI, number2: 1);
+            seededClientThresholdInventory = true;
+        }
         if (active && clientPlaces && !server && role == "Reader0" && lastClientThresholdPlacement < summonThresholdPhase)
         {
-            if (!PlaceSummonThresholdFromInventory(x, y)) return false;
+            if (!PlaceSummonThresholdFromInventory(x, y, brickType, tileType)) return false;
             lastClientThresholdPlacement = summonThresholdPhase;
         }
         if (clientMines && !server && role == "Reader0" && Main.tile[x, y].HasTile && wormTicks % 8 == 0)
             Main.LocalPlayer.PickTile(x, y, new Item(ItemID.CopperPickaxe).pick);
         if (server && lastSummonThresholdMutation < summonThresholdPhase)
         {
-            int tileType = Mod.Find<ModTile>(site + "ConstructedTile").Type;
             if (active && clientPlaces)
             {
                 if (!Main.tile[x, y].HasTile) return false;
@@ -211,14 +219,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((failure is null) != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
         }
-        if (clientPlaces && summonThresholdPhase > 0)
+        if (clientPlaces)
         {
             Item bricks = Main.player[0].inventory[1];
-            if (clientMines && !CheckSummonThresholdRecovery(server, x, y)) return false;
-            int remaining = clientRecovers && summonThresholdPhase == 2 ? 2 : summonThresholdPhase < 3 || clientRecovers ? 1 : 0;
-            if (remaining == 0 ? !bricks.IsAir : bricks.type != ModContent.ItemType<GreenwoodBiomeBlock>() || bricks.stack != remaining)
+            if (clientMines && !CheckSummonThresholdRecovery(server, x, y, brickType)) return false;
+            int remaining = summonThresholdPhase == 0 || clientMines ? 2 : summonThresholdPhase < 3 || clientRecovers ? 1 : 0;
+            if (remaining == 0 ? !bricks.IsAir : bricks.type != brickType || bricks.stack != remaining)
                 return false;
-            Report($"Loopback player arena bricks {role} phase={summonThresholdPhase} stack={remaining}");
+            Report($"Loopback player arena bricks {role} step={summonStep} phase={summonThresholdPhase} stack={remaining}");
         }
         Report($"Loopback summon threshold {role} step={summonStep} phase={summonThresholdPhase} site={site} blocks={expected} ready={active}");
         summonThresholdPhase++;
@@ -226,9 +234,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         return false;
     }
 
-    private bool CheckSummonThresholdRecovery(bool server, int x, int y)
+    private bool CheckSummonThresholdRecovery(bool server, int x, int y, int type)
     {
-        int type = ModContent.ItemType<GreenwoodBiomeBlock>();
         Vector2 target = new(x * 16 + 8, y * 16 + 8);
         if (thresholdRecoveryDrop < 0)
         {
@@ -244,11 +251,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return false;
             }
             thresholdRecoveryDrop = drops[0];
-            Report($"Loopback player arena drop {role} stack=1");
+            Report($"Loopback player arena drop {role} step={summonStep} stack=1");
         }
 
         Item drop = Main.item[thresholdRecoveryDrop];
-        if (!server && role == "Reader0" && File.Exists(Path.Combine(Main.SavePath, "summon-site-recover.enabled")))
+        if (!server && role == "Reader0" && File.Exists(Path.Combine(Main.SavePath, $"summon-site-recover-{summonStep}.enabled")))
         {
             Player actor = Main.LocalPlayer;
             if (drop.active && drop.type == type)
@@ -266,16 +273,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         return !drop.active || drop.type != type;
     }
 
-    private bool PlaceSummonThresholdFromInventory(int x, int y)
+    private bool PlaceSummonThresholdFromInventory(int x, int y, int brickType, int tileType)
     {
         const int slot = 1;
         Player actor = Main.LocalPlayer;
-        if (summonThresholdPhase == 1)
-        {
-            actor.inventory[slot] = new Item(ModContent.ItemType<GreenwoodBiomeBlock>(), 2);
-            NetMessage.SendData(MessageID.SyncEquipment, number: actor.whoAmI, number2: slot);
-        }
-
         int before = actor.inventory[slot].stack;
         var cursor = (Main.screenPosition, Main.mouseX, Main.mouseY, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
         var input = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
@@ -299,7 +300,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = input;
         }
 
-        bool placed = Main.tile[x, y].HasTile && Main.tile[x, y].TileType == Mod.Find<ModTile>("GreenwoodConstructedTile").Type
+        bool placed = Main.tile[x, y].HasTile && Main.tile[x, y].TileType == tileType
             && (actor.inventory[slot].IsAir ? 0 : actor.inventory[slot].stack) == before - 1;
         if (!placed) FailWipe($"native client placement failed at phase {summonThresholdPhase}: {before}/{actor.inventory[slot].stack}");
         return placed;
@@ -428,6 +429,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             matched = prepared = false;
             matching = cooldownSeen = wormTicks = 0;
             summonThresholdPhase = lastSummonThresholdMutation = 0;
+            lastClientThresholdPlacement = 0;
+            seededClientThresholdInventory = false;
+            thresholdRecoveryDrop = -1;
         }
         else if (++wormTicks > 360)
             FailWipe($"summon {summonStep} cooldown={cooldownSeen} stacks={a.stack},{b.stack} bosses={bosses} favorite={(!server && Main.LocalPlayer.inventory[0].favorited)}");

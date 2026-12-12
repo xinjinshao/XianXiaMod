@@ -1360,16 +1360,16 @@ def run(engine, dotnet, package, readers, world):
                     for phase in range(4):
                         for name in roles:
                             (root / name / f"summon-site-count-{step}-{phase}.enabled").touch()
-                        recovery_phase = summon_player_recovery and step == 0 and phase == 2
+                        recovery_phase = summon_player_recovery and phase == 2
                         if recovery_phase:
                             for name in roles:
-                                wait_for(name, f"Loopback player arena drop {name} stack=1")
-                            (root / "Reader0" / "summon-site-recover.enabled").touch()
+                                wait_for(name, f"Loopback player arena drop {name} step={step} stack=1")
+                            (root / "Reader0" / f"summon-site-recover-{step}.enabled").touch()
                         for name in roles:
                             wait_for(name, f"Loopback summon threshold {name} step={step} phase={phase} ")
-                            if summon_player_threshold and step == 0 and phase > 0:
-                                remaining = 2 if recovery_phase else int(phase < 3 or summon_player_recovery)
-                                wait_for(name, f"Loopback player arena bricks {name} phase={phase} stack={remaining}")
+                            if summon_player_recovery or summon_player_threshold and step == 0:
+                                remaining = 2 if phase == 0 or recovery_phase else int(phase < 3 or summon_player_recovery)
+                                wait_for(name, f"Loopback player arena bricks {name} step={step} phase={phase} stack={remaining}")
                 if unlocked:
                     for name in roles:
                         wait_for(name, f"Loopback summon site {name} step={step} ready")
