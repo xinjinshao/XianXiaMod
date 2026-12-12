@@ -46,7 +46,7 @@ public sealed class CommissionRewardPlayer : ModPlayer
 
     internal void TryDeliver()
     {
-        if (Main.netMode != NetmodeID.SinglePlayer || Player.whoAmI != Main.myPlayer || !Player.active || Player.dead) return;
+        if (Main.netMode != NetmodeID.SinglePlayer || Player.whoAmI != Main.myPlayer || !Player.active || Player.dead || Player.ghost) return;
 
         for (int index = 0; index < pending.Count;)
         {

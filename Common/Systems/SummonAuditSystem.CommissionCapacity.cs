@@ -360,6 +360,28 @@ public partial class SummonAuditSystem
             check(SectLedger.GetNextGuidance(reloaded).Contains(full, StringComparison.Ordinal)
                 && !full.Contains("Mods.XianXia.") && pending.PendingRewards.Count == 2,
                 "native ledger reads both stored commission rewards without delivering or consuming either one");
+            Item nearFull = reloaded.inventory[0] = new Item(first);
+            nearFull.stack = nearFull.maxStack - 1;
+            reloaded.ghost = true;
+            pending.TryDeliver();
+            check(pending.PendingRewards.Count == 2 && pending.PendingRewards[0].stack == firstCount
+                && nearFull.stack == nearFull.maxStack - 1 && !SectLedger.GetNextGuidance(reloaded).Contains(full, StringComparison.Ordinal),
+                "native spectator neither receives stored rewards into a mergeable stack nor sees the queue");
+            reloaded.ghost = false;
+            pending.TryDeliver();
+            string remainder = PendingHint((first, firstCount - 1), (second, secondCount));
+            check(nearFull.stack == nearFull.maxStack && pending.PendingRewards.Count == 2
+                && pending.PendingRewards[0].stack == firstCount - 1 && pending.PendingRewards[1].stack == secondCount
+                && SectLedger.GetNextGuidance(reloaded).Contains(remainder, StringComparison.Ordinal),
+                "native ledger reports the exact remaining quantity after a single unit merges into a full backpack");
+            reloaded = Reload(reloaded, "partial-stack");
+            pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
+            pending.TryDeliver();
+            check(pending.PendingRewards.Count == 2 && pending.PendingRewards[0].stack == firstCount - 1
+                && SectLedger.GetNextGuidance(reloaded).Contains(remainder, StringComparison.Ordinal),
+                "native partial stack delivery persists only the remaining reward after character reload");
+            reloaded = Reload(actor, "full");
+            pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
             reloaded.inventory[0].TurnToAir();
             pending.TryDeliver();
             check(pending.PendingRewards.Count == 1 && reloaded.inventory[0].type == first && reloaded.inventory[0].stack == firstCount,
