@@ -812,7 +812,8 @@ def run(engine, dotnet, package, readers, world):
     casts = array_handoff or array_exit or arrays or stress or "--casts" in sys.argv
     persist = "--summons-reload" in sys.argv
     last_summon = persist or "--summons-last" in sys.argv
-    unlocked = last_summon or "--summons-unlocked" in sys.argv
+    summon_threshold = "--summons-threshold" in sys.argv
+    unlocked = summon_threshold or last_summon or "--summons-unlocked" in sys.argv
     summons = unlocked or "--summons" in sys.argv
     roof = "--ambient-roof" in sys.argv
     visual = "--ambient-visual" in sys.argv
@@ -920,6 +921,8 @@ def run(engine, dotnet, package, readers, world):
                 if array_range:
                     (save / "range.enabled").touch()
         elif summons:
+            if summon_threshold:
+                (save / "summon-site-threshold.enabled").touch()
             (save / "summons.enabled").touch()
             if unlocked:
                 (save / "unlocked.enabled").touch()
@@ -1347,6 +1350,12 @@ def run(engine, dotnet, package, readers, world):
             for step in range(12):
                 for name in roles:
                     (root / name / f"summon-{step}.enabled").touch()
+                if summon_threshold and step == 0:
+                    for phase in range(4):
+                        for name in roles:
+                            (root / name / f"summon-site-count-{phase}.enabled").touch()
+                        for name in roles:
+                            wait_for(name, f"Loopback summon threshold {name} phase={phase} ")
                 if unlocked:
                     for name in roles:
                         wait_for(name, f"Loopback summon site {name} step={step} ready")
@@ -1628,4 +1637,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-threshold", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

@@ -5,6 +5,8 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
+using XianXia.Content.Biomes;
+using XianXia.Content.Items.Guides;
 
 namespace XianXia.Common.Systems;
 
@@ -12,6 +14,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int summonStep;
     private bool persistSummons, reloadSummons;
+    private int summonThresholdPhase, lastSummonThresholdMutation;
 
     private bool ValidSummonSave(Player actor, int step)
     {
@@ -80,10 +83,55 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (site.Length == 0) return;
         ushort tile = (ushort)Mod.Find<ModTile>(site + "ConstructedTile").Type;
         int x = Main.spawnTileX - 10, y = Main.spawnTileY + 6;
+        bool threshold = summonStep == 0 && TestingSummonThreshold();
+        int height = threshold ? 6 : 12;
         for (int i = x; i < x + 20; i++)
-            for (int j = y; j < y + 12; j++)
+            for (int j = y; j < y + height; j++)
                 Main.tile[i, j].ResetToType(tile);
-        NetMessage.SendTileSquare(-1, x, y, 20, 12);
+        if (threshold) Main.tile[x + 19, y + height - 1].ClearTile();
+        NetMessage.SendTileSquare(-1, x, y, 20, height);
+    }
+
+    private static bool TestingSummonThreshold() =>
+        File.Exists(Path.Combine(Main.SavePath, "summon-site-threshold.enabled"));
+
+    private bool CheckFirstSummonThreshold(bool server, CultivationBossSummonItem summon)
+    {
+        const int totalPhases = 4;
+        if (summonThresholdPhase == totalPhases) return true;
+        if (!File.Exists(Path.Combine(Main.SavePath, $"summon-site-count-{summonThresholdPhase}.enabled"))) return false;
+
+        bool active = summonThresholdPhase % 2 == 1;
+        if (server && lastSummonThresholdMutation < summonThresholdPhase)
+        {
+            int x = Main.spawnTileX + 9, y = Main.spawnTileY + 11;
+            int tileType = Mod.Find<ModTile>("GreenwoodConstructedTile").Type;
+            if (active) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+            else WorldGen.KillTile(x, y, noItem: true);
+            Tile tile = Main.tile[x, y];
+            if (active ? !tile.HasTile || tile.TileType != tileType : tile.HasTile)
+            {
+                FailWipe($"native threshold tile edit failed at phase {summonThresholdPhase}");
+                return false;
+            }
+            NetMessage.SendTileSquare(-1, x, y, 1);
+            lastSummonThresholdMutation = summonThresholdPhase;
+        }
+
+        int expected = GreenwoodHerbGardenBiome.RequiredTiles - (active ? 0 : 1);
+        var actors = server ? Main.player.Take(2) : new[] { Main.LocalPlayer };
+        foreach (Player actor in actors)
+        {
+            if (server) actor.GetModPlayer<ServerBiomePlayer>().InvalidateScan();
+            if (GreenwoodHerbGardenBiome.CountNearbyTiles(actor) != expected) return false;
+            var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
+            if ((failure is null) != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
+                return false;
+        }
+        Report($"Loopback summon threshold {role} phase={summonThresholdPhase} blocks={expected} ready={active}");
+        summonThresholdPhase++;
+        wormTicks = 30;
+        return false;
     }
     private static readonly string[] SummonItems =
     {
@@ -127,6 +175,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (wormTicks < 30 || Main.npc.Any(n => n.active && n.boss)) return;
+            if (summonStep == 0 && TestingSummonThreshold() && !CheckFirstSummonThreshold(server, summon)) return;
             if (server ? Main.player.Take(2).Any(p => !summon.CanUseItem(p))
                 : BossSummonTransactions.PreviewEligibilityFailure(Main.LocalPlayer, summon) != null) return;
             prepared = true;
