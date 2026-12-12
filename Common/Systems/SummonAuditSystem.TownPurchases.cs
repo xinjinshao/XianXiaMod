@@ -368,6 +368,8 @@ public partial class SummonAuditSystem
                 Projectile[] released = Strikes();
                 check(released.Length == strikesBefore + 1 && released.All(shot => shot.ModProjectile.CanDamage() == true),
                     "native purchased Foundation warning releases one active strike on expiry");
+                if (warnings == 0)
+                    AuditPurchasedTrialStrikeTargets(check, actor, released.Single());
                 warnings++;
             }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
@@ -394,6 +396,46 @@ public partial class SummonAuditSystem
             foreach (var (index, projectile) in freeSlots)
                 Main.projectile[index] = projectile;
             Main.rand = random;
+        }
+    }
+
+    private static void AuditPurchasedTrialStrikeTargets(Action<bool, string> check, Player owner, Projectile strike)
+    {
+        var originalOwner = owner.Center;
+        var origin = strike.Center.ToTileCoordinates();
+        var terrain = new AuditTileSnapshot[8, 3];
+        for (int x = 0; x < terrain.GetLength(0); x++)
+        for (int y = 0; y < terrain.GetLength(1); y++)
+            terrain[x, y] = AuditTileSnapshot.Capture(Main.tile[origin.X - 2 + x, origin.Y - 1 + y]);
+        try
+        {
+            for (int x = 0; x < terrain.GetLength(0); x++)
+            for (int y = 0; y < terrain.GetLength(1); y++)
+                Main.tile[origin.X - 2 + x, origin.Y - 1 + y].ClearEverything();
+
+            owner.Center = strike.Center;
+            var spectator = new Player { whoAmI = 1, active = true, statLife = 100, Center = strike.Center };
+            check(strike.Hitbox.Intersects(owner.Hitbox) && strike.ModProjectile.CanHitPlayer(owner)
+                && strike.Hitbox.Intersects(spectator.Hitbox) && !strike.ModProjectile.CanHitPlayer(spectator),
+                "native purchased Foundation strike allows its owner and protects a spectator at the same position");
+            owner.Center += new Microsoft.Xna.Framework.Vector2(64, 0);
+            check(!strike.Hitbox.Intersects(owner.Hitbox) && strike.ModProjectile.CanHitPlayer(owner),
+                "native sideways movement leaves the purchased Foundation strike hitbox in clear terrain");
+            for (int y = -1; y <= 1; y++)
+            {
+                Tile wall = Main.tile[origin.X + 2, origin.Y + y];
+                wall.HasTile = true;
+                wall.TileType = TileID.Stone;
+            }
+            check(!strike.ModProjectile.CanHitPlayer(owner),
+                "native solid terrain blocks the purchased Foundation strike's player hit gate");
+        }
+        finally
+        {
+            owner.Center = originalOwner;
+            for (int x = 0; x < terrain.GetLength(0); x++)
+            for (int y = 0; y < terrain.GetLength(1); y++)
+                terrain[x, y].Restore(Main.tile[origin.X - 2 + x, origin.Y - 1 + y]);
         }
     }
 
