@@ -621,9 +621,14 @@ public partial class SummonAuditSystem
             check(remaining.IsAir && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount,
                 "native inventory accepts the actual sect enemy trial-token drop");
 
-            int stoneSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
             int reserve = player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
-            player.inventory[stoneSlot] = new Item(stone, 25);
+            int funding = Math.Max(0, SwordSoulAuditStoneCost - reserve);
+            if (funding > 0)
+            {
+                int stoneSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+                check(stoneSlot >= 0, "native Sword Soul audit can carry any shortfall in spirit stones");
+                player.inventory[stoneSlot] = new Item(stone, funding);
+            }
             Main.mouseItem = new Item();
             Recipe AvailableRecipe() => Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
                 .FirstOrDefault(recipe => recipe.createItem.type == summonType);
@@ -639,7 +644,8 @@ public partial class SummonAuditSystem
             Main.mouseLeft = Main.mouseLeftRelease = true;
             ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, summonSlot);
             check(player.inventory[summonSlot].type == summonType && player.inventory[summonSlot].stack == 1
-                && Main.mouseItem.IsAir && player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack) == reserve
+                && Main.mouseItem.IsAir && player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack)
+                    == reserve + funding - SwordSoulAuditStoneCost
                 && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount - 1,
                 "native Sword Soul crafting spends one earned token and twenty-five stones for one summon");
             player.selectedItem = summonSlot;
@@ -654,4 +660,6 @@ public partial class SummonAuditSystem
             Main.myPlayer = local;
         }
     }
+
+    private const int SwordSoulAuditStoneCost = 25;
 }

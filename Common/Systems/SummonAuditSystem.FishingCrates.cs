@@ -1043,7 +1043,7 @@ public partial class SummonAuditSystem
                 if (crate is FurnaceFishingCrate)
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
-                    int required = FoundationPill.SpiritStoneCost + StarAbyssAuditStoneCost;
+                    int required = FoundationPill.SpiritStoneCost + StarAbyssAuditStoneCost + SwordSoulAuditStoneCost;
                     while (ItemIO.Load(carriedRouteIngredients[stone]).stack < required)
                         LandAndCarry();
                     AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
@@ -1384,8 +1384,8 @@ public partial class SummonAuditSystem
             reloaded.whoAmI = trialAngler.whoAmI;
             reloaded.active = true;
             reloaded.Center = trialAngler.Center;
-            check(expectedMaterials[stone] >= StarAbyssAuditStoneCost,
-                "native freshwater crate-funded character carries enough fished stones to craft both Star Abyss recipes without a fixture grant");
+            check(expectedMaterials[stone] >= StarAbyssAuditStoneCost + SwordSoulAuditStoneCost,
+                "native freshwater crate-funded character carries enough fished stones for Star Abyss and Sword Soul crafting without a fixture grant");
             AuditReloadedGoldenCore(check, reloaded);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
             check(reloadedState.cultivationStage == CultivationStage.GoldenCore && !reloadedState.CanRetryTribulation()
