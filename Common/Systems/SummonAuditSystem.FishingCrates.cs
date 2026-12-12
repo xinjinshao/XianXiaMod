@@ -60,6 +60,23 @@ public partial class SummonAuditSystem
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
                     bool expected=(spec.Item2==0||Main.hardMode)&&(spec.Item2<2||NPC.downedPlantBoss)&&(spec.Item2<3||NPC.downedGolemBoss)&&(spec.Item2<4||NPC.downedMoonlord);
                     check(variants.All(i => ItemLoader.CanRightClick(i)==expected),"native right-click gate rechecks current world progression for original clone and saved crate: "+spec.Item1+"/"+flags);
+                    if ((flags is 0 or 1) && crate is ThunderFishingCrate)
+                    {
+                        var crateLines = new List<TooltipLine>();
+                        var featherLines = new List<TooltipLine>();
+                        crate.ModifyTooltips(crateLines);
+                        new Item(material).ModItem.ModifyTooltips(featherLines);
+                        string hint = crateLines.Single(line => line.Name == "ThunderFeatherCrafting").Text;
+                        check(hint == featherLines.Single(line => line.Name == "ThunderFeatherCrafting").Text
+                            && hint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Stations.ThunderPatternForge>()), StringComparison.Ordinal)
+                            && hint.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.ThunderMarshJiao>()), StringComparison.Ordinal)
+                            && hint.Contains(Lang.GetItemNameValue(ItemID.MythrilAnvil), StringComparison.Ordinal)
+                            && hint.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.HandGenerated.ThunderMarshJiaoWing>()), StringComparison.Ordinal)
+                            && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
+                            && crateLines.Single(line => line.Name == "WorldOpeningStatus").Text == Language.GetTextValue(
+                                "Mods.XianXia.FishingGuide." + (expected ? "Ready" : "RequiresHardmode")),
+                            "native Thunder crate and feather share localized equipment uses while preserving the crate gate");
+                    }
                     if (flags == (1 << spec.Item2) - 1)
                     {
                         var openingLines = new List<TooltipLine>();

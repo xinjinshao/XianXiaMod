@@ -6,7 +6,11 @@ Mods: {
 			CinnabarPowder: { DisplayName: "朱砂粉" Tooltip: "用于调制符墨的朱砂细粉。" }
 			HerbDew: { DisplayName: "药露" Tooltip: "灵草上凝结的露水。用于中阶炼丹。" }
 			FurnaceCharcoal: { DisplayName: "玄炉炭" Tooltip: "黑炉中烧制的木炭。用于炼器。" }
-			ThunderPatternFeather: { DisplayName: "雷纹羽" Tooltip: "刻有雷纹的羽毛。雷系装备的关键材料。" }
+			ThunderPatternFeather: {
+				DisplayName: "雷纹羽"
+				Tooltip: "刻有雷纹的羽毛。"
+				CraftingHint: "困难模式可在{0}制作雷纹行云护甲。在困难模式击败{1}后，可在{2}制作{3}。"
+			}
 			SingingThunderStoneItem: { DisplayName: "鸣雷石" Tooltip: "蕴含雷鸣的石头。" }
 			AbyssDust: { DisplayName: "渊尘" Tooltip: "星渊裂隙中的细尘。用于高阶星渊装备。" }
 			DarkBlueSpiritFluid: { DisplayName: "暗蓝灵液" Tooltip: "星渊生物留下的粘稠液体。" }

@@ -16,7 +16,26 @@ public class TornTalismanPaper : ModItem { public override void SetStaticDefault
 public class CinnabarPowder : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 4); Item.rare = ItemRarityID.White; } }
 public class HerbDew : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 8); Item.rare = ItemRarityID.Blue; } }
 public class FurnaceCharcoal : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 6); Item.rare = ItemRarityID.White; } }
-public class ThunderPatternFeather : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 15); Item.rare = ItemRarityID.LightRed; } }
+public class ThunderPatternFeather : ModItem
+{
+    public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void SetDefaults()
+    {
+        Item.width = Item.height = 32;
+        Item.maxStack = 999;
+        Item.value = Item.buyPrice(silver: 15);
+        Item.rare = ItemRarityID.LightRed;
+    }
+
+    internal TooltipLine CraftingHint() => new(Mod, "ThunderFeatherCrafting", this.GetLocalization("CraftingHint").Format(
+        Lang.GetItemNameValue(ModContent.ItemType<ThunderPatternForge>()),
+        Lang.GetNPCNameValue(ModContent.NPCType<ThunderMarshJiao>()),
+        Lang.GetItemNameValue(ItemID.MythrilAnvil),
+        Lang.GetItemNameValue(ModContent.ItemType<ThunderMarshJiaoWing>())));
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips) => tooltips.Add(CraftingHint());
+}
 public class SingingThunderStoneItem : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 20); Item.rare = ItemRarityID.LightRed; } }
 public class AbyssDust : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 5); Item.rare = ItemRarityID.Pink; } }
 public class DarkBlueSpiritFluid : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 12); Item.rare = ItemRarityID.Pink; } }

@@ -47,6 +47,12 @@ public class ThunderFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 1;
     protected override int MaterialType => ModContent.ItemType<ThunderPatternFeather>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(ModContent.GetInstance<ThunderPatternFeather>().CraftingHint());
+    }
 }
 
 public class SectFishingCrate : CultivationFishingCrate

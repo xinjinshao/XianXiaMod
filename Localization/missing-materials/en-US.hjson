@@ -6,7 +6,11 @@ Mods: {
 			CinnabarPowder: { DisplayName: "Cinnabar Powder" Tooltip: "Fine red powder used in talisman ink." }
 			HerbDew: { DisplayName: "Herb Dew" Tooltip: "Dew collected from spirit herbs. Used in mid-tier alchemy." }
 			FurnaceCharcoal: { DisplayName: "Furnace Charcoal" Tooltip: "Charcoal from the black furnace. Used in refining." }
-			ThunderPatternFeather: { DisplayName: "Thunder Pattern Feather" Tooltip: "A feather etched with lightning patterns. Key material for thunder equipment." }
+			ThunderPatternFeather: {
+				DisplayName: "Thunder Pattern Feather"
+				Tooltip: "A feather etched with lightning patterns."
+				CraftingHint: "Craft Stormstride armor at a {0} in Hardmode. After defeating {1} in Hardmode, craft {3} at a {2}."
+			}
 			SingingThunderStoneItem: { DisplayName: "Singing Thunder Stone" Tooltip: "A stone that hums with trapped thunder." }
 			AbyssDust: { DisplayName: "Abyss Dust" Tooltip: "Fine dust from the star abyss. Used in high-tier star abyss equipment." }
 			DarkBlueSpiritFluid: { DisplayName: "Dark Blue Spirit Fluid" Tooltip: "Viscous fluid from star abyss creatures." }
