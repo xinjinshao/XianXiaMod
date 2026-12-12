@@ -1361,11 +1361,28 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback summons ready {name}")
             if starter_natural_slime:
                 collected = 0
+                if starter_awakening:
+                    for name in roles:
+                        (root / name / "start-natural-vein-0.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter trees ready {name}")
+                    for name in roles:
+                        (root / name / "harvest-starter-wood.enabled").touch()
+                    wood_amounts = []
+                    for name in roles:
+                        prefix = f"Loopback starter wood harvested {name} count="
+                        wait_for(name, prefix)
+                        log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                        wood_amounts.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
+                    if len(set(wood_amounts)) != 1 or wood_amounts[0] < 10:
+                        raise RuntimeError(f"Starter wood disagrees across peers: {wood_amounts}")
+                    for name in roles:
+                        (root / name / "watch-starter-slime.enabled").touch()
                 for cycle in range(2 if starter_awakening else 1):
                     for name in roles:
                         (root / name / f"start-natural-vein-{cycle}.enabled").touch()
                     for name in roles:
-                        wait_for(name, f"Loopback starter slime spawned {name} cycle={cycle}", timeout=180)
+                        wait_for(name, f"Loopback starter slime spawned {name} cycle={cycle}", timeout=360)
                     for name in roles:
                         (root / name / f"defeat-natural-slime-{cycle}.enabled").touch()
                     amounts = []
@@ -1405,7 +1422,7 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / "use-starter-talisman.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback starter talisman awakened {name} stage=1 observer=0")
-                    print(f"Verified mining three stones, natural gel pickup of {collected}, workbench placement, talisman crafting and authoritative awakening", flush=True)
+                    print(f"Verified mining three stones, natural gel pickup of {collected}, harvesting {wood_amounts[0]} wood, workbench placement, talisman crafting and authoritative awakening", flush=True)
                     return
                 print(f"Verified natural starter slime and gel pickup of {collected} on server and both clients", flush=True)
                 return

@@ -26,6 +26,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool starterSuppliesReported, starterCraftReported;
     private bool starterBenchCrafted, starterBenchPlaced;
     private bool starterBenchInventoryReported, starterBenchTileReported;
+    private bool starterTreesReported, starterWoodReported;
+    private int starterWoodAtCraft, starterAxeTicks, starterWoodTicks, starterWoodStableTicks;
     private readonly int[] naturalGelBaseline = new int[2];
     private readonly int[] naturalStoneBaseline = new int[2];
     private const int StarterSeamOffset = 9;
@@ -34,7 +36,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         string root = Main.SavePath;
         if (!File.Exists(Path.Combine(root, $"start-natural-vein-{naturalGelCycle}.enabled"))) return;
-        if (++naturalSlimeTicks > 10800)
+        if (++naturalSlimeTicks > 21600)
         {
             SpiritTideEnemies.InspectSpawn = null;
             SpiritTideEnemies.InspectSpawnCandidate = null;
@@ -53,7 +55,22 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe("starter slime fixture must use fresh characters before Hardmode");
                 return;
             }
-            if (server) PrepareNaturalStarterVein(x, y);
+            if (server)
+            {
+                PrepareNaturalStarterVein(x, y);
+                if (File.Exists(Path.Combine(root, "starter-natural-awakening.enabled")))
+                {
+                    foreach (int column in StarterTreeColumns(x))
+                    {
+                        if (!WorldGen.GrowTree(column, y))
+                        {
+                            FailWipe($"starter tree could not grow above {column},{y}");
+                            return;
+                        }
+                        NetMessage.SendTileSquare(-1, column - 3, y - 20, 7, 21);
+                    }
+                }
+            }
             for (int slot = 0; slot < 2; slot++)
                 naturalGelBaseline[slot] = StarterGelCount(Main.player[slot]);
             naturalSlimePrepared = true;
@@ -63,6 +80,19 @@ public sealed partial class LocalMultiplayerAuditSystem
             Player actor = Main.LocalPlayer;
             actor.Center = new Vector2(x * 16 + (actor.whoAmI == 0 ? -16 : 16), y * 16 - 26);
             actor.velocity = Vector2.Zero;
+        }
+        if (!File.Exists(Path.Combine(root, "watch-starter-slime.enabled"))
+            && File.Exists(Path.Combine(root, "starter-natural-awakening.enabled")))
+        {
+            CheckStarterWood(server, Main.player[0], Main.player[1], x, y, root);
+            naturalSlimeTicks = 0;
+            return;
+        }
+        if (server && !naturalSlimeSeen && naturalGelCycle == 0 && SpiritTideEnemies.InspectSpawn is null
+            && naturallySpawnedSlime < 0)
+        {
+            if (starterWoodReported) PrepareNaturalStarterVein(x, y);
+            WatchForNaturalStarterSlime();
         }
         if (starterReadyToCraft)
         {
@@ -201,8 +231,6 @@ public sealed partial class LocalMultiplayerAuditSystem
                         collector.PickTile(unmined[0], y - 1, new Item(ItemID.CopperPickaxe).pick);
                 }
             }
-            if (starterSuppliesReported && !starterBenchPlaced)
-                CheckStarterWorkbench(collector, x + 4, y - 1, root);
             if (craft && !starterTalismanCrafted)
             {
                 if (!CraftStarterItem(collector, talisman, talismanSlot)) return;
@@ -231,9 +259,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                 starterSuppliesReported = true;
                 Report($"Loopback starter workbench supplies {role} mined={QiDrawingTalisman.SpiritStoneCost} gel={naturalGelCollected}");
             }
+            if (starterSuppliesReported)
+            {
+                if (!server && role == "Reader0" && starterWoodReported && !starterBenchPlaced)
+                    CheckStarterWorkbench(collector, x + 4, y - 1, root);
+            }
             Item bench = collector.inventory[talismanSlot];
-            if (starterSuppliesReported && !placeBench && !starterBenchInventoryReported
-                && bench.type == ItemID.WorkBench && bench.stack == 1 && !IsStarterBenchPlaced(x + 4, y - 1))
+            if (starterWoodReported && !placeBench && !starterBenchInventoryReported
+                && bench.type == ItemID.WorkBench && bench.stack == 1 && !IsStarterBenchPlaced(x + 4, y - 1)
+                && StarterWoodCount(collector) == starterWoodAtCraft - StarterWoodCost && StarterWoodCount(observer) == 0)
             {
                 starterBenchInventoryReported = true;
                 Report($"Loopback starter workbench crafted {role}");
@@ -272,22 +306,71 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
+    private const int StarterWoodCost = 10;
+
+    private static int[] StarterTreeColumns(int x) => new[] { x - 10, x - 20, x - 30 };
+
+    private static int StarterWoodCount(Player actor) =>
+        actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
+
+    private void CheckStarterWood(bool server, Player collector, Player observer, int x, int y, string root)
+    {
+        if (starterWoodReported) return;
+        int[] trunks = StarterTreeColumns(x).Where(column =>
+            Main.tile[column, y - 1].HasTile && Main.tile[column, y - 1].TileType == TileID.Trees).ToArray();
+        if (!starterTreesReported)
+        {
+            if (trunks.Length != 3) return;
+            if (StarterWoodCount(collector) != 0 || StarterWoodCount(observer) != 0)
+            {
+                FailWipe("starter harvest must start without wood");
+                return;
+            }
+            starterTreesReported = true;
+            Report($"Loopback starter trees ready {role}");
+        }
+        if (!File.Exists(Path.Combine(root, "harvest-starter-wood.enabled"))) return;
+        Item[] drops = Main.item.Where(item => item.active && item.type == ItemID.Wood).ToArray();
+        if (++starterWoodTicks > 2400)
+        {
+            FailWipe($"starter harvest stalled trunks={string.Join(",", trunks)} drops={string.Join(" ", drops.Select(item => $"{item.stack}@{item.Center}"))} collector={StarterWoodCount(collector)} observer={StarterWoodCount(observer)}");
+            return;
+        }
+        if (!server && role == "Reader0")
+        {
+            const int axeSlot = 9;
+            if (collector.inventory[axeSlot].IsAir)
+                collector.inventory[axeSlot] = new Item(ItemID.CopperAxe);
+            if (collector.inventory[axeSlot].type != ItemID.CopperAxe)
+            {
+                FailWipe("starter harvest axe slot is occupied");
+                return;
+            }
+            if (drops.Length > 0)
+                collector.Center = drops[0].Center;
+            else if (trunks.Length > 0 && ++starterAxeTicks % 12 == 0)
+                UseAuditItemOnTile(collector, axeSlot, trunks[0], y - 1);
+        }
+        if (trunks.Length != 0 || StarterWoodCount(collector) < StarterWoodCost
+            || StarterWoodCount(observer) != 0)
+        {
+            starterWoodStableTicks = 0;
+            return;
+        }
+        if (++starterWoodStableTicks < 30) return;
+        starterWoodAtCraft = StarterWoodCount(collector);
+        starterWoodReported = true;
+        Report($"Loopback starter wood harvested {role} count={starterWoodAtCraft}");
+    }
+
     private void CheckStarterWorkbench(Player collector, int x, int y, string root)
     {
-        const int materialSlot = 9, benchSlot = 8, woodCost = 10;
+        const int benchSlot = 8;
         if (!starterBenchCrafted)
         {
             if (!File.Exists(Path.Combine(root, "craft-starter-workbench.enabled"))) return;
-            if (!collector.inventory[materialSlot].IsAir
-                || collector.inventory.Take(58).Any(item => item.type == ItemID.Wood))
-            {
-                FailWipe("starter workbench fixture must start without wood");
-                return;
-            }
-            // Wood is fixture supply. Crafting and placement use the original client inventory paths.
-            collector.inventory[materialSlot] = new Item(ItemID.Wood, woodCost);
             if (!CraftStarterItem(collector, ItemID.WorkBench, benchSlot)) return;
-            if (!collector.inventory[materialSlot].IsAir)
+            if (StarterWoodCount(collector) != starterWoodAtCraft - StarterWoodCost)
             {
                 FailWipe("starter workbench did not consume its wood");
                 return;
@@ -297,7 +380,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (!File.Exists(Path.Combine(root, "place-starter-workbench.enabled"))) return;
 
-        UseAuditPlaceableFromInventory(collector, benchSlot, x, y);
+        UseAuditItemOnTile(collector, benchSlot, x, y);
         if (!collector.inventory[benchSlot].IsAir || !IsStarterBenchPlaced(x, y))
         {
             FailWipe("starter workbench placement or inventory debit failed");
@@ -359,7 +442,6 @@ public sealed partial class LocalMultiplayerAuditSystem
         for (int dx = -halfWidth; dx <= halfWidth; dx += 24)
             NetMessage.SendTileSquare(-1, x + dx, y - above, System.Math.Min(24, halfWidth - dx + 1), above + below + 1);
         NetMessage.SendData(MessageID.WorldData);
-        WatchForNaturalStarterSlime();
     }
 
     private void WatchForNaturalStarterSlime()

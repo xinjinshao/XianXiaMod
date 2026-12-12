@@ -293,14 +293,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         const int slot = 1;
         Player actor = Main.LocalPlayer;
         int before = actor.inventory[slot].stack;
-        UseAuditPlaceableFromInventory(actor, slot, x, y);
+        UseAuditItemOnTile(actor, slot, x, y);
         bool placed = Main.tile[x, y].HasTile && Main.tile[x, y].TileType == tileType
             && (actor.inventory[slot].IsAir ? 0 : actor.inventory[slot].stack) == before - 1;
         if (!placed) FailWipe($"native client placement failed at phase {summonThresholdPhase}: {before}/{actor.inventory[slot].stack}");
         return placed;
     }
 
-    private static void UseAuditPlaceableFromInventory(Player actor, int slot, int x, int y)
+    private static void UseAuditItemOnTile(Player actor, int slot, int x, int y)
     {
         var cursor = (Main.screenPosition, Main.mouseX, Main.mouseY, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
         var input = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
