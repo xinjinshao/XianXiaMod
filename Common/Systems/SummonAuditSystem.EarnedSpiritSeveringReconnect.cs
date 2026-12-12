@@ -207,6 +207,17 @@ public partial class SummonAuditSystem
             NPC.downedMoonlord = true;
             check(!DownedBossSystem.DownedBosses.Contains("broken_heaven_inspector") && enemy.SpawnChance(spawn) > 0f,
                 "native Moon Lord unlocks moonbone-dropping cultivators before the Inspector defeat");
+            Tile boundary = Main.tile[x + width - 1, y + height - 1];
+            boundary.HasTile = false;
+            biomeState.ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            check(!player.InModBiome<MoonboneAbyssBiome>() && enemy.SpawnChance(spawn) == 0f,
+                "native one-block deficit prevents cultivators even after Moon Lord");
+            boundary.HasTile = true;
+            biomeState.ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            check(player.InModBiome<MoonboneAbyssBiome>() && enemy.SpawnChance(spawn) > 0f,
+                "native replacing the final artificial abyss block restores the Moonbone hunt");
 
             const int required = 21; // One for the breakthrough, three talismans at four each, and eight for the altar.
             // The progression audit can run in a loaded world with unrelated drops already occupying the pool.
@@ -226,11 +237,12 @@ public partial class SummonAuditSystem
                 check(!target.active, "native pre-Inspector moonbone cultivator dies to the audit's finishing hit");
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.myPlayer = player.whoAmI;
+                int harvest = 0;
                 foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item)))
                 {
                     if (drop.type == moonbone)
                     {
-                        collected += drop.stack;
+                        harvest += drop.stack;
                         check(player.GetItem(player.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                             "native inventory accepts the pre-Inspector moonbone drop");
                     }
@@ -238,6 +250,8 @@ public partial class SummonAuditSystem
                         byproducts++;
                     drop.TurnToAir();
                 }
+                check(harvest is >= 0 and <= 2, "native single cultivator kill yields at most two Moonbone");
+                collected += harvest;
                 check(Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
                     "native moonbone harvest clears its byproducts while preserving existing world items");
                 Main.netMode = mode;
