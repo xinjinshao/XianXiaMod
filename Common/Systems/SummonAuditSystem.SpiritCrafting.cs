@@ -11,6 +11,7 @@ using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -135,6 +136,11 @@ public partial class SummonAuditSystem
                 Main.tile[left + dx, y + dy - 7].ClearEverything();
             SetWorldProgress(2);
             AuditEarnedStarAbyssContract(check, actor, x, y, stones);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
+            SetWorldProgress(5);
+            AuditEarnedArchivedSoulContract(check, actor, x, y, stones);
         }
         finally
         {
@@ -262,7 +268,46 @@ public partial class SummonAuditSystem
     private static int CountSpiritCraftingMaterial(Player actor, int type) =>
         actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
 
-    private sealed record SpiritContractLootSource(string BossId, int BossType, int BagType, (int Type, int Cost)[] Materials);
+    private static void AuditEarnedArchivedSoulContract(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int moonbone = ModContent.ItemType<Moonbone>();
+        int dust = ModContent.ItemType<DaoSeveringDust>();
+        int light = ModContent.ItemType<ArchiveRemnantLight>();
+        int altar = ModContent.ItemType<DaoSeveringAltar>();
+        int altarTile = ModContent.TileType<DaoSeveringAltarTile>();
+        int contract = ModContent.ItemType<ArchivedImmortalSoulContract>();
+        for (int dx = -4; dx < 5; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        int furnace = ModContent.TileType<HeavenFireFurnaceTile>();
+        bool placed = WorldGen.PlaceObject(x - 4, y, furnace);
+        actor.AdjTiles();
+        check(placed && actor.adjTile[furnace], "native archived soul crafter reaches the placed heaven fire furnace");
+
+        var sources = new[]
+        {
+            new SpiritContractLootSource("moonbone_immortal", ModContent.NPCType<MoonboneImmortal>(),
+                ModContent.ItemType<MoonboneImmortalBag>(), new[] { (moonbone, 28), (dust, 12), (stones, 36) }),
+            new SpiritContractLootSource(nameof(ArchivedImmortalSoul), ModContent.NPCType<ArchivedImmortalSoul>(),
+                ItemID.None, new[] { (light, 8) }, MaxDefeats: 128)
+        };
+        AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
+        {
+            int stationSlot = CraftProgressionAuditItem(check, actor, altar);
+            UseCraftedArenaPlaceable(actor, stationSlot, x, y);
+            actor.AdjTiles();
+            check(actor.inventory[stationSlot].IsAir && actor.adjTile[altarTile],
+                $"native earned Dao Severing Altar is placed and usable in mode {mode}");
+            int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+            check(actor.inventory[contractSlot].ModItem.CanUseItem(actor),
+                $"native drops from Moonbone Immortal and Archived Immortal Soul yield a usable contract in mode {mode}");
+            var data = TileObjectData.GetTileData(altarTile, 0);
+            for (int dx = 0; dx < data.Width; dx++)
+            for (int dy = 0; dy < data.Height; dy++)
+                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+        });
+    }
+
+    private sealed record SpiritContractLootSource(string Id, int NpcType, int BagType, (int Type, int Cost)[] Materials,
+        int MaxDefeats = 5);
 
     private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
         SpiritContractLootSource[] sources, Action<int> craft)
@@ -292,27 +337,34 @@ public partial class SummonAuditSystem
                 for (int slot = 0; slot < actor.inventory.Length; slot++) actor.inventory[slot] = new Item();
                 foreach (var source in sources)
                 {
-                    DownedBossSystem.DownedBosses.Remove(source.BossId);
+                    bool isBoss = source.BagType != ItemID.None;
+                    if (isBoss) DownedBossSystem.DownedBosses.Remove(source.Id);
                     int[] rewardTypes = source.Materials.Select(material => material.Type).ToArray();
                     bool HasMaterials() => source.Materials.All(material => CountSpiritCraftingMaterial(actor, material.Type) >= material.Cost);
-                    for (int defeat = 0; defeat < 5 && !HasMaterials(); defeat++)
+                    for (int defeat = 0; defeat < source.MaxDefeats && !HasMaterials(); defeat++)
                     {
-                        int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, source.BossType);
-                        check(slot < Main.maxNPCs && Main.npc[slot].active, $"native {source.BossId} reward encounter starts in mode {mode}");
-                        NPC boss = Main.npc[slot];
-                        boss.target = actor.whoAmI;
-                        AuditDefeatForProgressionLoot(check, actor, boss, existingItems, source.BagType, rewardTypes);
-                        check(!boss.active && DownedBossSystem.DownedBosses.Contains(source.BossId),
-                            $"native {source.BossId} reward encounter ends in a registered defeat in mode {mode}");
+                        int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, source.NpcType);
+                        check(slot < Main.maxNPCs && Main.npc[slot].active, $"native {source.Id} reward encounter starts in mode {mode}");
+                        NPC target = Main.npc[slot];
+                        target.target = actor.whoAmI;
+                        if (isBoss)
+                            AuditDefeatForProgressionLoot(check, actor, target, existingItems, source.BagType, rewardTypes);
+                        else
+                        {
+                            target.life = 1;
+                            actor.ApplyDamageToNPC(target, 100, 0f, 1, false, DamageClass.Generic);
+                        }
+                        check(!target.active && (!isBoss || DownedBossSystem.DownedBosses.Contains(source.Id)),
+                            $"native {source.Id} reward encounter ends in a registered defeat in mode {mode}");
                         foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
                         {
                             if (rewardTypes.Contains(drop.type))
                                 check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                                    $"native {source.BossId} reward enters the character inventory in mode {mode}");
+                                    $"native {source.Id} reward enters the character inventory in mode {mode}");
                             drop.TurnToAir();
                         }
                     }
-                    check(HasMaterials(), $"native {source.BossId} defeats fund the crafting chain in mode {mode}");
+                    check(HasMaterials(), $"native {source.Id} defeats fund the crafting chain in mode {mode}");
                 }
 
                 int[] before = materials.Select(material => CountSpiritCraftingMaterial(actor, material.Type)).ToArray();
@@ -326,7 +378,7 @@ public partial class SummonAuditSystem
         {
             (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.combatText, Main.mouseLeft, Main.mouseLeftRelease) = context;
             foreach (NPC npc in Main.ActiveNPCs)
-                if (!existingNpcs.Contains(npc) && sources.Any(source => npc.type == source.BossType)) npc.active = false;
+                if (!existingNpcs.Contains(npc) && sources.Any(source => npc.type == source.NpcType)) npc.active = false;
             foreach (Item item in Main.item)
                 if (item.active && !existingItems.Contains(item)) item.TurnToAir();
             killCounts.CopyTo(NPC.killCount, 0);
