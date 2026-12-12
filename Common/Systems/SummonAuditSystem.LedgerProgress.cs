@@ -1468,6 +1468,21 @@ public partial class SummonAuditSystem
             check(heldCore.Contains(Supply(coreType, 1)) && !heldCore.Contains(bossHint),
                 "native cursor core supersedes boss farming");
             actor.inventory[3] = savedCore;
+            int combinedCoreCost = AlchemyCauldron.SpiritStoneCost + FoundationPill.CoreRecipeStoneCost;
+            int combinedRegularCost = AlchemyCauldron.SpiritStoneCost + FoundationPill.SpiritStoneCost;
+            int firstStoneStack = actor.inventory[0].stack;
+            int carriedStones = firstStoneStack + actor.inventory[1].stack;
+            Main.mouseItem = new Item(stone, combinedRegularCost);
+            string cursorWithCore = SectLedger.GetPreparation(actor);
+            check(cursorWithCore.Contains(Supply(stone, combinedCoreCost - carriedStones))
+                && !cursorWithCore.Contains(Supply(stone, combinedRegularCost - carriedStones)),
+                "native foundation cursor transfer is capped at the available core recipe's combined stone shortage");
+            actor.inventory[0].stack += combinedCoreCost - carriedStones;
+            string fundedCore = SectLedger.GetPreparation(actor);
+            check(!fundedCore.Contains(Supply(stone, combinedRegularCost - combinedCoreCost))
+                && Main.mouseItem.stack == combinedRegularCost && actor.inventory[3] == savedCore,
+                "native funded core recipe does not ask to move extra cursor stones for the regular recipe");
+            actor.inventory[0].stack = firstStoneStack;
             Main.mouseItem = new Item(rootCrate);
             string cursorHint = ledger.GetLocalization("Guidance.SummonMaterialCursorCrate")
                 .Format(Lang.GetItemNameValue(root), Lang.GetItemNameValue(rootCrate));

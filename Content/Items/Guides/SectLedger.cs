@@ -535,14 +535,15 @@ public class SectLedger : ModItem
         string coreSource = "";
         bool needsCoreOption = Missing(stone, stones) > CursorCount(stone);
         bool hasCore = Missing(core, 1) <= CursorCount(core);
+        int neededStones = hasCore ? alternativeStones : stones;
         if (needsCoreOption && !hasCore
             && ClassPathManual.BossMaterialGuidance(player, core) is string hint)
             coreSource = "\n" + hint;
         return stationPreparation + "\n" + Guidance(stationRecipe == null ? "PillMaterials" : "PillWithStation").Format(name, shared + ", " + Ingredient(stone, stones))
             + "\n" + Guidance(stationRecipe == null ? "PillAlternativeMaterials" : "CorePillWithStation").Format(shared + ", " + Ingredient(stone, alternativeStones)
                 + ", " + Ingredient(core, 1)) + readyChoice + cursorIngredient
-            + CursorHint(root, roots) + CursorHint(slag, FoundationPill.FurnaceSlagCost) + CursorHint(stone, stones)
-            + (needsCoreOption ? CursorHint(core, 1) : "") + coreSource + StoneSources(hasCore ? alternativeStones : stones)
+            + CursorHint(root, roots) + CursorHint(slag, FoundationPill.FurnaceSlagCost) + CursorHint(stone, neededStones)
+            + (needsCoreOption ? CursorHint(core, 1) : "") + coreSource + StoneSources(neededStones)
             + IngredientSource(root, roots) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 
