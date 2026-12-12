@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 18)) {
+            foreach (int scenario in Enumerable.Range(0, 19)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
@@ -58,6 +58,12 @@ public partial class SummonAuditSystem
                         break;
                     case 13: actor.slotsMinions = 1.5f; expected = "SlotsFull"; break;
                     case 14: actor.slotsMinions = 3f; expected = "SlotsFull"; break;
+                    case 18:
+                        Main.projectile[0].active = Main.projectile[0].minion = true;
+                        Main.projectile[0].owner = actor.whoAmI;
+                        Main.projectile[0].minionSlots = 2f;
+                        expected = "SlotsFull";
+                        break;
                     case 15:
                         NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
                         expected = item.ModItem switch

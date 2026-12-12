@@ -91,6 +91,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Item companionPreviousItem;
     private int companionWorldProgress, companionWorldDeniedFrames;
     private bool companionExpectWorldDenial, companionWorldDenialVerified, companionWorldDenialReported;
+    private bool companionExpectSlotDenial, companionSlotDenialVerified, companionMixedAccessory;
     private bool companionTargetSpawned, companionHitObserved, companionBurnObserved;
     private bool companionPatrolObserved;
     private bool companionWallConfirmed, companionWallRemoved;
@@ -139,16 +140,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!companionInputApplied || !IsCompanionInputPlayer(player)) return;
         companionInputApplied = false;
         int paid = companionManaBefore - player.statMana;
-        if (companionExpectWorldDenial)
+        if (companionExpectWorldDenial || companionExpectSlotDenial)
         {
+            bool slotDenial = companionExpectSlotDenial;
+            companionExpectSlotDenial = false;
             companionExpectWorldDenial = false;
             if (companionManaBefore != companionManaCost || paid != 0 || player.itemAnimation > 0
                 || player.HasBuff(player.HeldItem.buffType))
             {
-                FailWipe("a world-locked spirit started using the item, paid mana, or applied its buff");
+                FailWipe("a blocked spirit started using the item, paid mana, or applied its buff");
                 return;
             }
-            companionWorldDenialVerified = true;
+            if (slotDenial) companionSlotDenialVerified = true;
+            else companionWorldDenialVerified = true;
             return;
         }
         if (companionExpectManaDenial)
@@ -181,6 +185,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (companionStep == companionItems.Length * 4)
         {
             CheckLiveCompanionBolts(local);
+            return;
+        }
+        if (companionStep > companionItems.Length * 4)
+        {
+            CheckMixedCompanionSlots(owner, local);
             return;
         }
         int kind = companionStep / 4;
@@ -308,9 +317,6 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (local != null)
         {
             if (companionAccessoryEquipped) local.armor[CompanionAccessorySlot].TurnToAir();
-            local.inventory[CompanionHotbarSlot] = companionPreviousItem;
-            local.selectedItem = companionPreviousSelection;
-            local.statMana = companionPreviousMana;
         }
     }
 
@@ -509,6 +515,98 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (ownerMask != 7 || peerMask != 7) return;
         Report($"Loopback spirit bolts {role} owner=3 peer=3");
+        companionActionTaken = false;
+        companionStep++;
+    }
+
+    private void CheckMixedCompanionSlots(Player owner, Player local)
+    {
+        int stage = companionStep - companionItems.Length * 4 - 1;
+        Item pendant = companionItems[0], ash = companionItems[1], archived = companionItems[5];
+        int expectedCount = stage switch { 0 or 3 => 1, 5 => 0, _ => 2 };
+        float expectedSlots = stage switch { 0 or 3 => 2f, 5 => 0f, _ => 3f };
+        int expectedTypeMask = stage switch { 0 or 3 => 1, 4 => 5, 5 => 0, _ => 3 };
+        int count = 0, typeMask = 0;
+        float slots = 0;
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            if (projectile.ModProjectile is not SmallArtifactSpirit spirit) continue;
+            if (projectile.owner != owner.whoAmI)
+            {
+                FailWipe("the observing player received an unexpected spirit during the mixed slot audit");
+                return;
+            }
+            if (!spirit.CanAct) return;
+            count++;
+            slots += projectile.minionSlots;
+            typeMask |= projectile.type == archived.shoot ? 1 : projectile.type == pendant.shoot ? 2 : projectile.type == ash.shoot ? 4 : 8;
+        }
+
+        bool localOwner = local == owner;
+        if (localOwner && !companionMixedAccessory)
+        {
+            if (owner.maxMinions != 1 || !owner.armor[CompanionAccessorySlot].IsAir)
+            {
+                FailWipe("mixed slot audit needs a one-slot player and a free accessory slot");
+                return;
+            }
+            owner.armor[CompanionAccessorySlot] = archived.Clone();
+            companionMixedAccessory = true;
+            return;
+        }
+        if (localOwner && !companionActionTaken)
+        {
+            if (owner.maxMinions != 3 || owner.itemAnimation != 0) return;
+            if (stage is 3 or 5)
+            {
+                if (stage == 3) owner.ClearBuff(pendant.buffType);
+                else
+                {
+                    owner.ClearBuff(ash.buffType);
+                    owner.ClearBuff(archived.buffType);
+                }
+            }
+            else
+            {
+                Item candidate = stage == 0 ? archived : stage == 1 ? pendant : ash;
+                if (stage == 2)
+                {
+                    string blocked = Language.GetTextValue("Mods.XianXia.SpiritSummon.SlotsFull", 1f, 0f);
+                    if (owner.slotsMinions != 3f || ash.ModItem.CanUseItem(owner)
+                        || ((SpiritContractItem)ash.ModItem).CurrentSummonBlocker(owner) != blocked)
+                    {
+                        FailWipe("the third spirit did not report a full mixed minion capacity");
+                        return;
+                    }
+                    companionExpectSlotDenial = true;
+                }
+                else if (!candidate.ModItem.CanUseItem(owner)) return;
+                companionExpectManaDenial = false;
+                QueueCompanionInput(owner, candidate, 0);
+            }
+            companionActionTaken = true;
+            return;
+        }
+        if (count != expectedCount || slots != expectedSlots || typeMask != expectedTypeMask
+            || localOwner && (owner.slotsMinions != slots || stage == 2 && !companionSlotDenialVerified
+                || (stage is 0 or 1 or 4) && !companionManaChecked))
+        {
+            companionStableFrames = 0;
+            return;
+        }
+        if (++companionStableFrames < 60) return;
+        Report($"Loopback mixed spirit slots {role} step={stage} count={count} slots={slots:0} types={typeMask}");
+        companionStableFrames = 0;
+        companionActionTaken = companionManaChecked = false;
+        companionStep++;
+        if (stage != 5) return;
+        if (local != null)
+        {
+            if (companionMixedAccessory) local.armor[CompanionAccessorySlot].TurnToAir();
+            local.inventory[CompanionHotbarSlot] = companionPreviousItem;
+            local.selectedItem = companionPreviousSelection;
+            local.statMana = companionPreviousMana;
+        }
         role = null;
     }
 

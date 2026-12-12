@@ -368,3 +368,21 @@ foreach(var summon in new ModItem[]{new SmallArtifactPendant(),new FurnaceAshSpi
  }
 }
 Console.WriteLine($"Including shared spirit summon feedback: {assertions} assertions; engine boundaries mocked.");
+
+Setup();
+var mixedOwner = Game.player[0];
+mixedOwner.maxMinions = 3;
+mixedOwner.statMana = 100;
+var ashCandidate = new FurnaceAshSpiritContract();
+ashCandidate.SetDefaults();
+Game.projectile[0] = new Projectile { active = true, minion = true, minionSlots = 2f, owner = 0, type = 9 };
+Game.projectile[1] = new Projectile { active = true, minion = true, minionSlots = 1f, owner = 0, type = 10 };
+Game.projectile[2] = new Projectile { active = true, minion = true, minionSlots = 2f, owner = 1, type = 9 };
+Game.projectile[3] = new Projectile { active = true, minion = false, minionSlots = 1f, owner = 0, type = 11 };
+Check(!ashCandidate.CanUseItem(mixedOwner), "A reset slot counter cannot let a third spirit displace a full mixed loadout");
+ashCandidate.ModifyTooltips(new List<TooltipLine>());
+Check(Terraria.Localization.Language.LastArguments.SequenceEqual(new object[] { 1f, 0f }),
+    "The full capacity tooltip uses active slots during the reset counter window");
+Game.projectile[1].active = false;
+Check(ashCandidate.CanUseItem(mixedOwner), "Dismissing one minion frees exactly one slot, ignoring peer minions and non-minion shots");
+Console.WriteLine($"Including mixed live slot accounting: {assertions} assertions.");

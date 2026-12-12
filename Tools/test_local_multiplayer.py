@@ -1402,7 +1402,13 @@ def run(engine, dotnet, package, readers, world):
                 log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
                 if not re.search(rf"Loopback companion combat {name} step=8 life=\d+ burn=False patrol=True", log):
                     raise AssertionError(f"{name} did not verify the moving spirit target")
-            print("Verified four world gates, six live spirit types, and combat after wall removal", flush=True)
+            mixed_slots = ((1, 2, 1), (2, 3, 3), (2, 3, 3), (1, 2, 1), (2, 3, 5), (0, 0, 0))
+            for step, (count, slots, types) in enumerate(mixed_slots):
+                for name in roles:
+                    (root / name / f"companion-{25 + step}.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback mixed spirit slots {name} step={step} count={count} slots={slots} types={types}")
+            print("Verified live spirit combat, world gates, and mixed minion slot limits", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")

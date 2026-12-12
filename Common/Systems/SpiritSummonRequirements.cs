@@ -12,7 +12,7 @@ public static class SpiritSummonRequirements
         if (player == null || !player.active || player.dead || player.ghost || player.noItems || player.CCed) return "Unavailable";
         if (worldLockReason.Length != 0) return worldLockReason;
         if (HasOwnedSpirit(player, projectileType)) return "AlreadySummoned";
-        if (player.slotsMinions + slots > player.maxMinions) return "SlotsFull";
+        if (GetOccupiedSlots(player) + slots > player.maxMinions) return "SlotsFull";
         for (int i = 0; i < Main.maxProjectiles; i++) if (!Main.projectile[i].active) return "";
         return "ProjectilesFull";
     }
@@ -28,6 +28,16 @@ public static class SpiritSummonRequirements
         !player.dead && !player.ghost && (player.ownedProjectileCounts[projectileType] > 0
             || HasOwnedSpirit(player, projectileType));
 
+    private static float GetOccupiedSlots(Player player)
+    {
+        // Item use can be checked before Terraria rebuilds the player's cached slot count.
+        float activeSlots = 0f;
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+            if (projectile.owner == player.whoAmI && projectile.minion && projectile.minionSlots > 0f)
+                activeSlots += projectile.minionSlots;
+        return System.Math.Max(player.slotsMinions, activeSlots);
+    }
+
     public static void AddTooltip(ModItem item, List<TooltipLine> tooltips, float slots, string worldLockReason = "")
     {
         if (Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
@@ -40,7 +50,7 @@ public static class SpiritSummonRequirements
         string failure = GetFailure(player, item.shoot, slots, worldLockReason);
         const string prefix = "Mods.XianXia.SpiritSummon.";
         if (failure == "SlotsFull")
-            return Language.GetTextValue(prefix + failure, slots, System.Math.Max(0f, player.maxMinions - player.slotsMinions));
+            return Language.GetTextValue(prefix + failure, slots, System.Math.Max(0f, player.maxMinions - GetOccupiedSlots(player)));
         if (failure.Length != 0)
             return Language.GetTextValue(prefix + failure);
         int requiredMana = player.GetManaCost(item);

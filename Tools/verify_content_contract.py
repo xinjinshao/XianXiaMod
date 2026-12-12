@@ -317,7 +317,9 @@ def main() -> None:
     require_text("Content/Items/HandGenerated/SmallArtifactPendant.cs", "DamageClass.Summon", "SpiritSummonRequirements.GetFailure", "SpiritSummonRequirements.AddTooltip", "originalDamage", "AddBuff", "maxProjectiles")
     milestones = ("RequiresHardmode", "RequiresPlantera", "RequiresGolem", "RequiresMoonLord")
     require_text("Content/Items/HandGenerated/SpiritContracts.cs", "SpiritSummonRequirements.GetFailure(player, Item.shoot, Slots, WorldLockReason)", "SpiritSummonRequirements.AddTooltip(this, tooltips, Slots, WorldLockReason)", *milestones)
-    require_text("Common/Systems/SpiritSummonRequirements.cs", "player.slotsMinions + slots > player.maxMinions", "Main.ActiveProjectiles", "projectile.owner == player.whoAmI", "projectile.type == projectileType", "Main.maxProjectiles", "return worldLockReason", "player.dead", "player.noItems", "player.CCed")
+    require_text("Common/Systems/SpiritSummonRequirements.cs", "GetOccupiedSlots(player) + slots > player.maxMinions", "Main.ActiveProjectiles", "projectile.owner == player.whoAmI", "projectile.type == projectileType", "Main.maxProjectiles", "return worldLockReason", "player.dead", "player.noItems", "player.CCed")
+    require_text("Common/Systems/SpiritSummonRequirements.cs", "projectile.minion && projectile.minionSlots > 0f",
+                 "activeSlots += projectile.minionSlots", "System.Math.Max(player.slotsMinions, activeSlots)")
     require_text("Content/Projectiles/SmallArtifactSpirit.cs", "minionSlots = 1", "DamageClass.Summon", "MinionContactDamage", "MinionSacrificable", "HasMinionAttackTargetNPC", "Collision.CanHitLine", "1600*1600", "netUpdate = true", "Projectile.friendly = target != null")
     require_text("Content/Buffs/SmallArtifactSpiritBuff.cs", "SpiritSummonRequirements.ShouldMaintainBuff(player, ModContent.ProjectileType<SmallArtifactSpirit>())", "buffNoSave", "DelBuff")
     require_text("Content/Buffs/ContractSpiritBuffs.cs", "SpiritSummonRequirements.ShouldMaintainBuff(player, Spirit)", "buffNoSave", "DelBuff")
