@@ -1374,6 +1374,11 @@ def run(engine, dotnet, package, readers, world):
                 (root / name / "consume-thunder.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback combat pills fatigue {name}")
+                wait_for(name, f"Loopback combat pills retry ready {name}")
+            for name in roles:
+                (root / name / "try-wind-during-fatigue.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback combat pills early retry {name}")
                 wait_for(name, f"Loopback combat pills expired {name}", timeout=150)
             for name in roles:
                 (root / name / "consume-wind.enabled").touch()
@@ -1381,7 +1386,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(name, f"Loopback combat pills complete {name}")
             (root / "Reader1" / "check-pill-observer.enabled").touch()
             wait_for("Reader1", "Loopback combat pills complete Reader1")
-            print("Verified owner-only combat pill fatigue and a second consumption after expiry", flush=True)
+            print("Verified combat pill fatigue, server denial before expiry and consumption after expiry", flush=True)
             return
         if ammo:
             roles = ("server", "Reader0", "Reader1")

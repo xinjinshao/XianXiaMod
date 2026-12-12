@@ -80,16 +80,41 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (livePillStep == 3)
         {
-            if (ownerContext && (owner.HasBuff(fatigue) || owner.HasBuff(thunder))) return;
-            Report($"Loopback combat pills expired {role}");
+            if (server && cultivation.ProgressionItemCooldown > 0) return;
+            Report($"Loopback combat pills retry ready {role}");
             livePillStep = 4;
         }
-        if (livePillStep == 4 && File.Exists(Path.Combine(Main.SavePath, "consume-wind.enabled")))
+        if (livePillStep == 4)
         {
-            if (!server && ownerContext && !UseLivePill(owner, WindPillSlot)) return;
+            if (!File.Exists(Path.Combine(Main.SavePath, "try-wind-during-fatigue.enabled"))) return;
+            if (server && cultivation.ProgressionItemCooldown == 0) return;
+            if (ownerContext && (!owner.HasBuff(fatigue) || owner.HasBuff(wind) || owner.inventory[WindPillSlot].type != windPill
+                || owner.inventory[WindPillSlot].stack != 1))
+            {
+                FailWipe("early wind pill request changed the inventory or effects");
+                return;
+            }
+            if (!server && ownerContext)
+            {
+                owner.selectedItem = WindPillSlot;
+                NetMessage.SendData(MessageID.PlayerControls, number: owner.whoAmI);
+                CultivationItemTransactions.RequestIfMultiplayer(owner, owner.HeldItem);
+            }
+            Report($"Loopback combat pills early retry {role}");
             livePillStep = 5;
         }
         if (livePillStep == 5)
+        {
+            if (ownerContext && (owner.HasBuff(fatigue) || owner.HasBuff(thunder))) return;
+            Report($"Loopback combat pills expired {role}");
+            livePillStep = 6;
+        }
+        if (livePillStep == 6 && File.Exists(Path.Combine(Main.SavePath, "consume-wind.enabled")))
+        {
+            if (!server && ownerContext && !UseLivePill(owner, WindPillSlot)) return;
+            livePillStep = 7;
+        }
+        if (livePillStep == 7)
         {
             if (!ownerContext && !File.Exists(Path.Combine(Main.SavePath, "check-pill-observer.enabled"))) return;
             if (ownerContext && (!owner.HasBuff(wind) || !owner.HasBuff(fatigue) || !owner.inventory[WindPillSlot].IsAir)) return;
