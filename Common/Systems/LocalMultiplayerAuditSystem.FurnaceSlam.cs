@@ -12,7 +12,8 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
-    private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified;
+    private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified, slamWallRemoved;
+    private bool FurnaceSlamBreach => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-breach.enabled"));
 
     private void CheckFurnaceSlam(bool server)
     {
@@ -68,6 +69,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         Projectile wave = Main.projectile.FirstOrDefault(projectile => projectile.active && projectile.ModProjectile is FurnaceSlamWaveProjectile);
         if (wave != null)
         {
+            if (server && FurnaceSlamBreach && !slamWallRemoved && wave.timeLeft <= 17)
+            {
+                for (int dy = -4; dy <= 4; dy++)
+                    WorldGen.KillTile(x - 3, y + dy, noItem: true);
+                NetMessage.SendTileSquare(-1, x - 3, y - 4, 1, 9);
+                slamWallRemoved = true;
+                Report($"Loopback furnace slam wall removed server id={wave.identity}");
+            }
             if (slamWaveIdentity == -1)
             {
                 if (slamWarningFrames < 10 || wave.width != FurnaceSlamWaveProjectile.AnchorSize)
@@ -102,7 +111,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("furnace slam expired before wall protection was verified");
             return;
         }
-        if (!server && (role == "Reader0" ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
+        bool expectHit = role == "Reader0" || FurnaceSlamBreach;
+        if (!server && (expectHit ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
         {
             FailWipe($"furnace slam invalid loss={loss} hit={slamHitDamage}");
             return;
@@ -113,11 +123,18 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void RecordFurnaceSlamHit(Player player, Projectile projectile, Player.HurtInfo hit)
     {
-        if (!slamClientReady || role != "Reader0" || player != Main.LocalPlayer
+        bool breachGuest = role == "Reader1" && FurnaceSlamBreach;
+        if (!slamClientReady || role != "Reader0" && !breachGuest || player != Main.LocalPlayer
             || projectile.ModProjectile is not FurnaceSlamWaveProjectile) return;
         if (slamHitDamage > 0 || System.Math.Abs(player.Center.X - projectile.Center.X) <= FurnaceSlamWaveProjectile.AnchorSize)
         {
             FailWipe("furnace slam hit repeated or did not exercise the extended hitbox");
+            return;
+        }
+        if (breachGuest && (!slamWallVerified || projectile.identity != slamWaveIdentity
+            || !Collision.CanHitLine(projectile.Center, 1, 1, player.Center, 1, 1)))
+        {
+            FailWipe("furnace slam hit before wall removal was synchronized");
             return;
         }
         slamHitDamage = hit.Damage;
