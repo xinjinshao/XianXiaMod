@@ -46,6 +46,8 @@ public partial class SummonAuditSystem
                 if(rule.Stage>CultivationStage.None)cases.Add(((CultivationStage)((int)rule.Stage-1),rule.Reputation,true,false,"below-stage"));
                 if(rule.Reputation>0)cases.Add((rule.Stage,rule.Reputation-1,true,false,"below-reputation"));
                 if(rule.Boss!=null)cases.Add((rule.Stage,rule.Reputation,false,false,"unrelated-boss"));
+                if (rule.Stage > CultivationStage.None && (rule.Boss != null || rule.Reputation > 0))
+                    cases.Add(((CultivationStage)((int)rule.Stage - 1), Math.Max(0, rule.Reputation - 1), false, false, "both-locked"));
                 foreach(var scenario in cases)foreach(int viewer in new[]{0,1}) {
                     Main.myPlayer=viewer;Main.player[viewer].GetModPlayer<XianXiaPlayer>().cultivationStage=scenario.Stage;Main.player[1-viewer].GetModPlayer<XianXiaPlayer>().cultivationStage=CultivationStage.DaoSevering;
                     DownedBossSystem.DownedBosses.Clear();DownedBossSystem.DownedBosses.Add("garden_warden");
@@ -130,24 +132,27 @@ public partial class SummonAuditSystem
                         {
                             Main.myPlayer = peer;
                             bool allowed = peer == viewer ? scenario.Allowed : otherAllowed;
+                            bool needsRealm = Main.LocalPlayer.GetModPlayer<XianXiaPlayer>().cultivationStage < rule.Stage;
                             string hint;
                             if (allowed)
                                 hint = Terraria.Localization.Language.GetTextValue(prefix + "Available", itemName);
-                            else if (rule.Boss != null)
+                            else if (rule.Boss != null && !scenario.Boss)
                             {
                                 string bossName = Terraria.Localization.Language.GetTextValue(CultivationBossNames.DisplayKey(rule.Boss));
-                                hint = rule.Stage == CultivationStage.None
+                                hint = !needsRealm
                                     ? Terraria.Localization.Language.GetTextValue(prefix + "BossRequirement", itemName, bossName)
                                     : Terraria.Localization.Language.GetTextValue(prefix + "BossAndRealmRequirements", itemName, bossName,
                                         CultivationStatusText.StageName(rule.Stage));
                                 check(!hint.Contains("Mods.XianXia."), "native inscription requirement resolves the localized boss name");
                             }
-                            else if (artificer || realmOnly)
+                            else if (needsRealm && scenario.Rep >= rule.Reputation)
                                 hint = Terraria.Localization.Language.GetTextValue(prefix + "RealmRequirement", itemName,
                                     CultivationStatusText.StageName(rule.Stage));
-                            else
+                            else if (needsRealm)
                                 hint = Terraria.Localization.Language.GetTextValue(prefix + "Requirements", itemName,
                                     CultivationStatusText.StageName(rule.Stage), scenario.Rep, rule.Reputation);
+                            else
+                                hint = Terraria.Localization.Language.GetTextValue(prefix + "ReputationRequirement", itemName, scenario.Rep, rule.Reputation);
                             check(!hint.Contains(prefix) && npc.ModNPC.GetChat().Contains(hint, StringComparison.Ordinal),
                                 $"native town dialogue matches active stock: {rule.Seller}/{rule.Item}/{scenario.Name}/{peer}");
                         }

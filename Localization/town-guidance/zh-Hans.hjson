@@ -58,6 +58,7 @@
           }
         },
         "ShopStock": {
+          "ReputationRequirement": "{0}需要宗门声望达到 {2}。当前声望 {1}。",
           "BossRequirement": "击败{1}后，我的商店会出售{0}。",
           "BossAndRealmRequirements": "击败{1}并达到{2}后，我的商店会出售{0}。",
           "Requirements": "{0}需达到{1}，且宗门声望达到 {3}。当前声望 {2}。",

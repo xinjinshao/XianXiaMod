@@ -145,13 +145,17 @@ public abstract class CultivationTownNPC : ModNPC
 
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
         string itemName = Lang.GetItemNameValue(item);
-        if (Downed(boss) && cultivation.cultivationStage >= stage)
-            return "\n\n" + Language.GetTextValue(prefix + "Available", itemName);
-
+        bool bossDefeated = Downed(boss);
+        bool realmMet = cultivation.cultivationStage >= stage;
         string bossName = Language.GetTextValue(CultivationBossNames.DisplayKey(boss));
-        return "\n\n" + (stage == CultivationStage.None
-            ? Language.GetTextValue(prefix + "BossRequirement", itemName, bossName)
-            : Language.GetTextValue(prefix + "BossAndRealmRequirements", itemName, bossName, CultivationStatusText.StageName(stage)));
+        string hint = (bossDefeated, realmMet) switch
+        {
+            (true, true) => Language.GetTextValue(prefix + "Available", itemName),
+            (true, false) => Language.GetTextValue(prefix + "RealmRequirement", itemName, CultivationStatusText.StageName(stage)),
+            (false, true) => Language.GetTextValue(prefix + "BossRequirement", itemName, bossName),
+            _ => Language.GetTextValue(prefix + "BossAndRealmRequirements", itemName, bossName, CultivationStatusText.StageName(stage))
+        };
+        return "\n\n" + hint;
     }
 
     private static string ReputationShopHint(string npc, Player player)
@@ -179,10 +183,16 @@ public abstract class CultivationTownNPC : ModNPC
 
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
         string itemName = Lang.GetItemNameValue(item);
-        string hint = cultivation.cultivationStage >= stage && DownedBossSystem.HasSectReputation(reputation)
-            ? Language.GetTextValue(prefix + "Available", itemName)
-            : Language.GetTextValue(prefix + "Requirements", itemName, CultivationStatusText.StageName(stage),
-                DownedBossSystem.SectReputation, reputation);
+        bool realmMet = cultivation.cultivationStage >= stage;
+        bool reputationMet = DownedBossSystem.HasSectReputation(reputation);
+        int currentReputation = DownedBossSystem.SectReputation;
+        string hint = (realmMet, reputationMet) switch
+        {
+            (true, true) => Language.GetTextValue(prefix + "Available", itemName),
+            (true, false) => Language.GetTextValue(prefix + "ReputationRequirement", itemName, currentReputation, reputation),
+            (false, true) => Language.GetTextValue(prefix + "RealmRequirement", itemName, CultivationStatusText.StageName(stage)),
+            _ => Language.GetTextValue(prefix + "Requirements", itemName, CultivationStatusText.StageName(stage), currentReputation, reputation)
+        };
         return "\n\n" + hint;
     }
 

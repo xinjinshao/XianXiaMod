@@ -58,6 +58,7 @@
           }
         },
         "ShopStock": {
+          "ReputationRequirement": "Reach {2} Sect Reputation to unlock {0} in my shop. Current reputation: {1}.",
           "BossRequirement": "Defeat {1} to unlock {0} in my shop.",
           "BossAndRealmRequirements": "Defeat {1} and reach {2} to unlock {0} in my shop.",
           "Requirements": "{0} requires {1} and {3} sect reputation. Current reputation: {2}.",
