@@ -530,8 +530,8 @@ public partial class SummonAuditSystem
                                 $"native town dialogue follows the synchronized world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
                             if (retryExpected)
                             {
-                                string token = Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName");
-                                check(state.CanRetryTribulation() && chat.StartsWith(Language.GetTextValue(prefix + "Retry", token), StringComparison.Ordinal),
+                                string retry = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.RetryTribulation");
+                                check(state.CanRetryTribulation() && chat.StartsWith(retry, StringComparison.Ordinal),
                                     $"native observer prioritizes the current visitor's trial retry over world dialogue: {language}/{route}");
                                 int previousTimer = state.tribulationTimer;
                                 try
@@ -548,7 +548,7 @@ public partial class SummonAuditSystem
                                     {
                                         string publicChat = npc.GetChat();
                                         check(!publicChat.StartsWith(Language.GetTextValue(prefix + "Active"), StringComparison.Ordinal)
-                                            && !publicChat.StartsWith(Language.GetTextValue(prefix + "Retry", token), StringComparison.Ordinal)
+                                            && !publicChat.StartsWith(retry, StringComparison.Ordinal)
                                             && (route == 0 || publicChat.StartsWith(localizedEndings[route - 1], StringComparison.Ordinal)),
                                             $"native observer uses public dialogue during death despite pending trial state: {language}/{route}");
                                     }

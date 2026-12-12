@@ -2545,12 +2545,14 @@ public partial class SummonAuditSystem
             }
         }
         const string dialogue = "Mods.XianXia.TownGuidance.Dialogue.TribulationObserver.";
-        string retryDialogue = Language.GetTextValue(dialogue + "Retry", Lang.GetItemNameValue(token));
         string recipe = SectLedger.RecipeGuidance(token);
         string use = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
+        string acquire = ledger.GetLocalization("Guidance.RetryTribulation").Value;
         string withoutToken = SectLedger.GetNextGuidance(actor);
         check(recipe.Length > 0 && withoutToken.Contains(recipe) && !withoutToken.Contains(use),
             "native failed trial guidance gives the token recipe only when the player needs a token");
+        check(ObserverChat().Contains(acquire) && !ObserverChat().Contains(recipe),
+            "native observer recommends crafting or buying when no retry token is available");
         var retryContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
         string cursorHint = ledger.GetLocalization("Guidance.RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
         try
@@ -2563,6 +2565,8 @@ public partial class SummonAuditSystem
             check(withCursor.Contains(cursorHint) && !withCursor.Contains(recipe)
                 && Main.mouseItem.type == token && Main.mouseItem.stack == 1 && state.CaptureSnapshot() == beforeCursor,
                 "native local retry token on the cursor shows the hotbar instruction without mutating inventory or progress");
+            check(ObserverChat().StartsWith(cursorHint, StringComparison.Ordinal) && Main.mouseItem.stack == 1 && state.CaptureSnapshot() == beforeCursor,
+                "native observer recognizes the local cursor token without consuming it");
             actor.inventory[0] = new Item(token);
             check(SectLedger.GetNextGuidance(actor).Contains(use), "native carried retry token takes priority over cursor token");
             actor.inventory[0].TurnToAir();
@@ -2583,7 +2587,7 @@ public partial class SummonAuditSystem
         check(withToken.Contains(use) && !withToken.Contains(recipe)
             && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
             "native failed trial guidance shows use of the carried token and preserves weakness and inventory");
-        check(ObserverChat().StartsWith(retryDialogue, StringComparison.Ordinal)
+        check(ObserverChat().StartsWith(use, StringComparison.Ordinal)
             && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
             "native observer offers the localized retry action without consuming the token");
         state.tribulationTimer = 60;
@@ -2657,7 +2661,7 @@ public partial class SummonAuditSystem
         cleared["clearedTribulationStages"] = new List<int> { (int)CultivationStage.Foundation };
         state.LoadData(cleared);
         check(!TribulationGauge.GetStatus(actor).Contains(retry), "native gauge hides retry guidance after clearing the trial");
-        check(!ObserverChat().Contains(retryDialogue), "native observer hides retry instructions for a cleared trial");
+        check(!ObserverChat().Contains(use), "native observer hides retry instructions for a cleared trial");
     }
 
     private static void AuditLedgerRouteReadiness(Action<bool, string> check, SectLedger ledger, Player actor)

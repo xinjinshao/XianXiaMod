@@ -65,8 +65,10 @@ public abstract class CultivationTownNPC : ModNPC
     }
 
     protected static string ServiceChat(string npc, string dialogue, params object[] args) =>
-        Language.GetTextValue($"Mods.XianXia.TownGuidance.Dialogue.{npc}.{dialogue}", args)
-        + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
+        WithServiceHints(npc, Language.GetTextValue($"Mods.XianXia.TownGuidance.Dialogue.{npc}.{dialogue}", args));
+
+    protected static string WithServiceHints(string npc, string dialogue) =>
+        dialogue + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
         + ReputationShopHint(npc, Main.LocalPlayer)
         + InscriptionShopHint(npc, Main.LocalPlayer)
         + ArtificerShopHint(npc, Main.LocalPlayer)
@@ -599,8 +601,7 @@ public class TribulationObserver : CultivationTownNPC
                 return ServiceChat(nameof(TribulationObserver), "Active");
 
             if (cultivation.CanRetryTribulation())
-                return ServiceChat(nameof(TribulationObserver), "Retry",
-                    Language.GetTextValue("Mods.XianXia.Items.TribulationTrainingToken.DisplayName"));
+                return WithServiceHints(nameof(TribulationObserver), SectLedger.RetryTokenGuidance(cultivation.Player, includeRecipe: false));
         }
 
         if (TryRouteChat(nameof(TribulationObserver), out string routeChat)) return routeChat;

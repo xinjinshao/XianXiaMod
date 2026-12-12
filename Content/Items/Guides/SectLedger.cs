@@ -515,6 +515,18 @@ public class SectLedger : ModItem
             + IngredientSource(root, roots) + IngredientSource(slag, FoundationPill.FurnaceSlagCost);
     }
 
+    internal static string RetryTokenGuidance(Player player, bool includeRecipe)
+    {
+        int token = ModContent.ItemType<TribulationTrainingToken>();
+        if (CarriedCount(player, token, 1) > 0)
+            return Guidance("RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
+        if (HasLocalItemOnCursor(player, token))
+            return Guidance("RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
+
+        string acquisition = GuidanceValue("RetryTribulation");
+        return includeRecipe ? acquisition + RecipeGuidance(token) : acquisition;
+    }
+
     internal static string GetNextGuidance(Player player)
     {
         XianXiaPlayer cultivation = player.GetModPlayer<XianXiaPlayer>();
@@ -524,18 +536,7 @@ public class SectLedger : ModItem
             return WithCommission(player, $"{reputation} {GuidanceValue("ActiveTribulation")}"
                 + CultivationStatusText.ActiveTrialAdviceSuffix(cultivation));
         if (cultivation.CanRetryTribulation())
-        {
-            int token = ModContent.ItemType<TribulationTrainingToken>();
-            string retry;
-            if (CarriedCount(player, token, 1) > 0)
-                retry = Guidance("RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
-            else if (Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
-                && !Main.mouseItem.IsAir && Main.mouseItem.type == token)
-                retry = Guidance("RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
-            else
-                retry = GuidanceValue("RetryTribulation") + RecipeGuidance(token);
-            return WithCommission(player, $"{reputation} {retry}");
-        }
+            return WithCommission(player, $"{reputation} {RetryTokenGuidance(player, includeRecipe: true)}");
         if (cultivation.cultivationStage < CultivationStage.QiAwakening)
         {
             return WithCommission(player, $"{reputation} {GuidanceValue("AwakenQi")}");
