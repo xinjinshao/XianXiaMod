@@ -7,6 +7,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
@@ -22,6 +23,8 @@ public partial class SummonAuditSystem
     private const int FurnaceAuditStoneCost = 16;
     private const int FurnaceAuditSlagCost = 4;
     private const int WyrmAuditStoneCost = 8;
+    private const int GardenAuditStoneCost = 13;
+    private const int GardenAuditRootCost = 4;
 
     private static int AuditStarAbyssCrystalSource(Action<bool, string> check, Player actor, int crystalType, bool earnFurnaceVictory)
     {
@@ -103,7 +106,6 @@ public partial class SummonAuditSystem
     private static void AuditFishedFurnaceVictory(Action<bool, string> check, Player actor, string furnaceGolem)
     {
         const string wyrm = "spirit_vein_wyrm";
-        bool wyrmWasDowned = DownedBossSystem.DownedBosses.Contains(wyrm);
         int mode = Main.netMode, local = Main.myPlayer;
         bool bench = actor.adjTile[TileID.WorkBenches];
         Vector2 center = actor.Center;
@@ -131,12 +133,13 @@ public partial class SummonAuditSystem
         try
         {
             DownedBossSystem.DownedBosses.Remove(furnaceGolem);
-            DownedBossSystem.DownedBosses.Remove(wyrm);
+            check(DownedBossSystem.DownedBosses.Contains(wyrm),
+                "native freshwater furnace entry uses the previously earned wyrm victory");
             actor.Center = new Vector2(x * 16, y * 16 - 32);
             scan.ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<SunkenFurnaceVeinBiome>() && slagBefore >= FurnaceAuditSlagCost
-                && stonesBefore >= WyrmAuditStoneCost + FurnaceAuditStoneCost,
+                && stonesBefore >= FurnaceAuditStoneCost,
                 "native freshwater character brings enough fished materials to the constructed furnace site");
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
@@ -157,7 +160,6 @@ public partial class SummonAuditSystem
             WorldGen.PlaceObject(benchX, benchY, TileID.WorkBenches);
             check(RecipeAvailable(ember) && actor.adjTile[TileID.WorkBenches],
                 "native placed workbench unlocks the furnace ember recipe for the fished materials");
-            AuditFishedWyrmPrerequisite(check, actor, mode, local);
             CraftProgressionAuditItem(check, actor, ember);
             var placedBench = new AuditTileSnapshot[2];
             for (int dx = 0; dx < 2; dx++)
@@ -172,8 +174,8 @@ public partial class SummonAuditSystem
             check(RecipeAvailable(summon.Type), "native restored workbench unlocks the earned furnace summon recipe");
             int summonSlot = CraftProgressionAuditItem(check, actor, summon.Type);
             check(Count(slag) == slagBefore - FurnaceAuditSlagCost
-                && Count(stone) == stonesBefore - WyrmAuditStoneCost - FurnaceAuditStoneCost,
-                "native wyrm and furnace summons consume the exact fished slag and spirit stones");
+                && Count(stone) == stonesBefore - FurnaceAuditStoneCost,
+                "native furnace summon consumes the exact fished slag and spirit stones");
 
             Main.netMode = mode;
             Main.myPlayer = local;
@@ -201,14 +203,10 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             Main.netMode = mode;
             Main.myPlayer = local;
-            if (wyrmWasDowned)
-                DownedBossSystem.DownedBosses.Add(wyrm);
-            else
-                DownedBossSystem.DownedBosses.Remove(wyrm);
         }
     }
 
-    private static void AuditFishedWyrmPrerequisite(Action<bool, string> check, Player actor, int serverMode, int serverLocal)
+    private static void AuditFishedWyrmPrerequisite(Action<bool, string> check, Player actor)
     {
         const string wyrm = "spirit_vein_wyrm";
         const int gelCost = 6;
@@ -222,26 +220,29 @@ public partial class SummonAuditSystem
         check(Count(stone) == stones - WyrmAuditStoneCost && Count(gel) == gels - gelCost,
             "native wyrm incense consumes fished stones and gel from actual slime drops");
 
-        Main.netMode = serverMode;
-        Main.myPlayer = serverLocal;
-        try
-        {
-            actor.selectedItem = slot;
-            actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
-            BossSummonTransactions.HandleRequest(actor, slot, incense.Type);
-            NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == incense.BossType).ToArray();
-            check(bosses.Length == 1 && actor.inventory[slot].IsAir && !DownedBossSystem.DownedBosses.Contains(wyrm),
-                "native crafted incense summons one Spirit Vein Wyrm before any victory flag exists");
-            NPC boss = bosses.Single();
-            actor.ApplyDamageToNPC(boss, boss.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
-            check(!boss.active && DownedBossSystem.DownedBosses.Contains(wyrm),
-                "native Spirit Vein Wyrm defeat earns the Furnace Golem prerequisite for this character");
-        }
-        finally
-        {
-            Main.netMode = NetmodeID.SinglePlayer;
-            Main.myPlayer = actor.whoAmI;
-        }
+        DownedBossSystem.DownedBosses.Remove(wyrm);
+        AuditUseEarlyFishedSummon(check, actor, slot, incense, wyrm);
+    }
+
+    private static void AuditUseEarlyFishedSummon(Action<bool, string> check, Player actor, int slot,
+        CultivationBossSummonItem summon, string bossId)
+    {
+        actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
+        var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
+        check(failure == null, $"native early fishing route meets the {summon.Name} gate: {failure}");
+        actor.selectedItem = slot;
+        actor.itemAnimation = actor.itemTime = 0;
+        actor.controlUseItem = actor.releaseUseItem = true;
+        actor.ItemCheck();
+        actor.controlUseItem = false;
+        NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == summon.BossType).ToArray();
+        check(bosses.Length == 1 && actor.inventory[slot].IsAir && !DownedBossSystem.DownedBosses.Contains(bossId),
+            $"native crafted {summon.Name} summons one boss before its victory flag exists");
+        NPC boss = bosses.Single();
+        actor.ApplyDamageToNPC(boss, boss.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+        check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+            $"native early fishing route earns the prerequisite by defeating {bossId}");
+        actor.itemAnimation = actor.itemTime = 0;
     }
 
     private static int AuditStarAbyssSummonCrafting(Action<bool, string> check, Player actor, int crystal, int summon)

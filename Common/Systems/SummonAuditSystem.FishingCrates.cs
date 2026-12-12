@@ -29,7 +29,7 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
-        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + WyrmAuditStoneCost;
+        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + WyrmAuditStoneCost + GardenAuditStoneCost;
 
     private static void AuditFishingCrates(Action<bool,string> check)
     {
@@ -1043,6 +1043,12 @@ public partial class SummonAuditSystem
                     foreach (Item reward in additionalRewards) Carry(reward);
                 }
                 LandAndCarry();
+                if (crate is GreenwoodFishingCrate)
+                {
+                    int roots = ModContent.ItemType<GreenwoodRoot>();
+                    while (ItemIO.Load(carriedRouteIngredients[roots]).stack < FoundationPill.GreenwoodRootCost + GardenAuditRootCost)
+                        LandAndCarry();
+                }
                 if (crate is FurnaceFishingCrate)
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
@@ -1342,6 +1348,10 @@ public partial class SummonAuditSystem
         world.SaveWorldData(previousProgress);
         var previousItems = Main.item.Where(item => item.active).ToHashSet();
         var previousNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        int[] earlyBossTypes = { ModContent.GetInstance<SpiritVeinIncense>().BossType,
+            ModContent.GetInstance<SummonGardenBrokenKey>().BossType, ModContent.GetInstance<SummonThunderCallingJade>().BossType };
+        var previousEarlyBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
+            .Where(entry => entry.Npc.active && earlyBossTypes.Contains(entry.Npc.type)).ToArray();
         var previousCombatText = Main.combatText;
         var trialAngler = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
         trialAngler.inventory[0] = angler.inventory[slot];
@@ -1359,9 +1369,14 @@ public partial class SummonAuditSystem
         Main.player[angler.whoAmI] = trialAngler;
         try
         {
+            foreach (var (npc, index) in previousEarlyBosses)
+                Main.npc[index] = new NPC { whoAmI = index };
             Main.combatText = Enumerable.Range(0, previousCombatText.Length)
                 .Select(_ => new CombatText { active = true }).ToArray();
-            var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22);
+            AuditFishedGardenPrerequisite(check, trialAngler, x, y + 22);
+            expectedMaterials[stone] -= WyrmAuditStoneCost + GardenAuditStoneCost;
+            expectedMaterials[ModContent.ItemType<GreenwoodRoot>()] -= GardenAuditRootCost;
+            var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22, earnedGardenPrerequisite: true);
             check(state.cultivationStage == CultivationStage.Foundation && !state.CanRetryTribulation()
                 && trialAngler.inventory[0].IsAir,
                 "native freshwater crate-funded Foundation Pill completes the minor tribulation without restoring the spent pill");
@@ -1387,7 +1402,7 @@ public partial class SummonAuditSystem
             reloaded.whoAmI = trialAngler.whoAmI;
             reloaded.active = true;
             reloaded.Center = trialAngler.Center;
-            check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve,
+            check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve - WyrmAuditStoneCost - GardenAuditStoneCost,
                 "native freshwater crate-funded character carries enough fished stones for Star Abyss through Inspector crafting without a fixture grant");
             AuditReloadedGoldenCore(check, reloaded, earnFurnaceVictory: true);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
@@ -1397,7 +1412,7 @@ public partial class SummonAuditSystem
 
             int crystal = ModContent.ItemType<StarEclipseCrystal>();
             int crystalsLeft = reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack);
-            expectedMaterials[stone] -= WyrmAuditStoneCost + FurnaceAuditStoneCost + StarAbyssAuditStoneCost;
+            expectedMaterials[stone] -= FurnaceAuditStoneCost + StarAbyssAuditStoneCost;
             expectedMaterials[ModContent.ItemType<FurnaceSlagIron>()] -= FurnaceAuditSlagCost;
             string goldenPath = Path.Combine(directory, "FreshwaterGoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
             WriteCultivationPlayerFiles(reloaded, goldenPath);
@@ -1422,6 +1437,8 @@ public partial class SummonAuditSystem
             world.LoadWorldData(previousProgress);
             foreach (var item in Main.item.Where(item => item.active && !previousItems.Contains(item))) item.active = false;
             foreach (var npc in Main.npc.Where(npc => npc.active && !previousNpcs.Contains(npc))) npc.active = false;
+            foreach (var (npc, index) in previousEarlyBosses)
+                Main.npc[index] = npc;
         }
     }
 
@@ -1496,7 +1513,8 @@ public partial class SummonAuditSystem
             "native honey-funded character earns its second completed realm after reloading Foundation");
     }
 
-    private static XianXiaPlayer AuditFishedFoundationTrial(Action<bool, string> check, Player angler, int pillSlot, int x, int y)
+    private static XianXiaPlayer AuditFishedFoundationTrial(Action<bool, string> check, Player angler, int pillSlot, int x, int y,
+        bool earnedGardenPrerequisite = false)
     {
         int pill = ModContent.ItemType<FoundationPill>();
         int Count(int type) => angler.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
@@ -1523,7 +1541,7 @@ public partial class SummonAuditSystem
         check(state.CaptureSnapshot() == beforeTrial && Count(pill) == 1,
             "native use of the earned Foundation Pill before defeating the cloud avatar leaves inventory and progress intact");
 
-        AuditFishedCloudTrial(check, angler, x, y);
+        AuditFishedCloudTrial(check, angler, x, y, earnedGardenPrerequisite);
         UsePill();
         check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0
             && Count(pill) == 0 && angler.inventory[pillSlot].type == ItemID.None,
@@ -1536,7 +1554,70 @@ public partial class SummonAuditSystem
         return state;
     }
 
-    private static void AuditFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
+    private static void AuditFishedGardenPrerequisite(Action<bool, string> check, Player actor, int x, int y)
+    {
+        const string garden = "garden_warden";
+        const int width = 12;
+        var tiles = new AuditTileSnapshot[GreenwoodHerbGardenBiome.RequiredTiles];
+        var benchTiles = new AuditTileSnapshot[2, 2];
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), root = ModContent.ItemType<GreenwoodRoot>();
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        int stonesBefore = Count(stone), rootsBefore = Count(root);
+        Vector2 center = actor.Center;
+        int mode = Main.netMode;
+        var adjacency = (bool[])actor.adjTile.Clone();
+        var scan = actor.GetModPlayer<ServerBiomePlayer>();
+        for (int index = 0; index < tiles.Length; index++)
+        {
+            Tile tile = Main.tile[x + index % width, y + index / width];
+            tiles[index] = AuditTileSnapshot.Capture(tile);
+            tile.ResetToType((ushort)ModContent.TileType<GreenwoodConstructedTile>());
+        }
+        for (int dx = 0; dx < 2; dx++)
+        for (int dy = 0; dy < 2; dy++)
+            benchTiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + 4 + dx, y - 2 + dy]);
+        try
+        {
+            for (int dx = 0; dx < 2; dx++)
+            {
+                Main.tile[x + 4 + dx, y - 2].ClearEverything();
+                Main.tile[x + 4 + dx, y - 1].ResetToType(TileID.Stone);
+            }
+            WorldGen.PlaceObject(x + 4, y - 2, TileID.WorkBenches);
+            actor.Center = new Vector2((x + 6) * 16, (y - 2) * 16);
+            Main.netMode = NetmodeID.Server;
+            scan.ResetScan();
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
+            Main.netMode = mode;
+            actor.AdjTiles();
+            check(actor.InModBiome<GreenwoodHerbGardenBiome>() && actor.adjTile[TileID.WorkBenches],
+                "native freshwater angler finds the placed workbench inside the constructed garden");
+            actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.QiAwakening;
+            AuditFishedWyrmPrerequisite(check, actor);
+            DownedBossSystem.DownedBosses.Remove(garden);
+            CraftProgressionAuditItem(check, actor, ModContent.ItemType<GardenBrokenKey>());
+            var summon = ModContent.GetInstance<SummonGardenBrokenKey>();
+            int slot = CraftProgressionAuditItem(check, actor, summon.Type);
+            check(Count(stone) == stonesBefore - WyrmAuditStoneCost - GardenAuditStoneCost
+                && Count(root) == rootsBefore - GardenAuditRootCost,
+                "native garden prerequisite uses the exact fished roots and spirit stones");
+            AuditUseEarlyFishedSummon(check, actor, slot, summon, garden);
+        }
+        finally
+        {
+            for (int index = 0; index < tiles.Length; index++)
+                tiles[index].Restore(Main.tile[x + index % width, y + index / width]);
+            for (int dx = 0; dx < 2; dx++)
+            for (int dy = 0; dy < 2; dy++)
+                benchTiles[dx, dy].Restore(Main.tile[x + 4 + dx, y - 2 + dy]);
+            actor.Center = center;
+            adjacency.CopyTo(actor.adjTile, 0);
+            scan.ResetScan();
+            Main.netMode = mode;
+        }
+    }
+
+    private static void AuditFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y, bool earnedGardenPrerequisite)
     {
         const int width = 10;
         var tiles = new AuditTileSnapshot[ThunderMarshCloudsBiome.RequiredTiles];
@@ -1564,11 +1645,15 @@ public partial class SummonAuditSystem
             Main.netMode = mode;
             check(angler.InModBiome<ThunderMarshCloudsBiome>(), "native fishing-funded angler enters a constructed thunder arena");
 
-            DownedBossSystem.DownedBosses.Add("garden_warden");
+            if (earnedGardenPrerequisite)
+                check(DownedBossSystem.DownedBosses.Contains("garden_warden"), "native cloud trial uses the earned garden victory");
+            else
+                DownedBossSystem.DownedBosses.Add("garden_warden");
             int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
             check(slot >= 0, "native fishing-funded angler can carry the trial summon");
             var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>(), 2);
             angler.inventory[slot] = jade;
+            angler.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
             angler.selectedItem = slot;
             angler.itemAnimation = angler.itemTime = 0;
             angler.controlUseItem = angler.releaseUseItem = true;
