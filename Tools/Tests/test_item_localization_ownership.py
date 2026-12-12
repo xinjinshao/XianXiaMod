@@ -8,6 +8,30 @@ LOCALIZATION = Path(__file__).resolve().parents[2] / "Localization"
 
 
 class ItemLocalizationOwnershipTests(unittest.TestCase):
+    def test_root_placeholders_do_not_shadow_translated_item_fields(self):
+        field_block = re.compile(
+            r'(?m)^\s*(\w+): \{\s*(?:// )?DisplayName: *([^\n]+)\n'
+            r'[^\S\n]*(?:// )?Tooltip: *([^\n]+)'
+        )
+        for culture in ("en-US", "zh-Hans"):
+            root = (LOCALIZATION / f"{culture}.hjson").read_text(encoding="utf-8")
+            root_items = root.split("\t\tItems: {", 1)[1].split("\n\t\t}", 1)[0]
+            translated = {
+                item
+                for path in LOCALIZATION.glob(f"*/{culture}.hjson")
+                for item, _, tooltip in field_block.findall(path.read_text(encoding="utf-8"))
+                if tooltip.strip() != '""'
+            }
+            with self.subTest(culture=culture):
+                self.assertTrue({
+                    "SectLedger", "TribulationGauge", "FoundationPill",
+                    "AlchemyCauldron", "SpiritHerbSeeds",
+                }.issubset(translated))
+                self.assertEqual(sorted(
+                    item for item, _, tooltip in field_block.findall(root_items)
+                    if item in translated and tooltip.strip() == '""'
+                ), [])
+
     def test_translated_items_have_one_owner_per_language(self):
         items = {
             "CinnabarTalismanFlameItem": ("generated", "Cinnabar Talisman Flame", "朱砂符火"),
