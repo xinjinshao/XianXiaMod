@@ -12,6 +12,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Town;
 
@@ -159,7 +160,7 @@ public partial class SummonAuditSystem
                 if (item != ItemID.None && stage == CultivationStage.None)
                     player.inventory[0].SetDefaults(item);
                 check(npc.CanTownNPCSpawn(0), $"native town spawn fixture qualifies {npc.Name}");
-                AuditTownHousingSpawn(check, npc, center, floor);
+                AuditTownHousingSpawn(check, npc, center, floor, player);
                 player.inventory[0].TurnToAir();
             }
         }
@@ -177,12 +178,13 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditTownHousingSpawn(Action<bool, string> check, ModNPC template, int center, int floor)
+    private static void AuditTownHousingSpawn(Action<bool, string> check, ModNPC template, int center, int floor, Player viewer)
     {
         int previousPriority = WorldGen.prioritizedTownNPCType;
         bool previousCanSpawn = WorldGen.canSpawn;
         bool[] savedQueue = (bool[])Main.townNPCCanSpawn.Clone();
         NPC[] saved = (NPC[])Main.npc.Clone();
+        var previousPosition = viewer.Center;
         try
         {
             // Isolate existing townsfolk and protect slots that NewNPC might reuse.
@@ -194,6 +196,15 @@ public partial class SummonAuditSystem
             Array.Clear(Main.townNPCCanSpawn);
             NPCLoader.CanTownNPCSpawn(0);
             check(Main.townNPCCanSpawn[template.Type], $"native tModLoader queues eligible resident {template.Name}");
+            string housing = null;
+            var ledger = ModContent.GetInstance<SectLedger>();
+            if (template is HerbSectApprentice)
+            {
+                viewer.Center = new Microsoft.Xna.Framework.Vector2((center + 20) * 16, floor * 16);
+                housing = ledger.GetLocalization("Guidance.CommissionHousingReady").Format(Lang.GetNPCNameValue(template.Type));
+                check(SectLedger.GetPreparation(viewer).Contains(housing, StringComparison.Ordinal),
+                    "native queued apprentice still has a vacant housing hint before the engine creates the resident");
+            }
             // Restrict the fixture to one candidate so earlier-stage residents cannot take the room.
             Array.Clear(Main.townNPCCanSpawn, 0, template.Type);
             Array.Clear(Main.townNPCCanSpawn, template.Type + 1, Main.townNPCCanSpawn.Length - template.Type - 1);
@@ -207,12 +218,24 @@ public partial class SummonAuditSystem
                 $"native prioritized town spawn assigns a localized name to {template.Name}");
             check(Math.Abs(resident.homeTileX - center) < 7 && resident.homeTileY <= floor && resident.homeTileY > floor - 7,
                 $"native prioritized town spawn anchors {template.Name} inside the fixture");
+            if (template is HerbSectApprentice)
+            {
+                string offset = NearbySupplyGuide.RelativeLocation(viewer.Center.ToTileCoordinates(), resident.Center.ToTileCoordinates());
+                string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(Lang.GetNPCNameValue(template.Type),
+                    offset, Lang.GetItemNameValue(ModContent.ItemType<QiCondensingPill>()));
+                string preparation = SectLedger.GetPreparation(viewer);
+                check(preparation.Contains(directions, StringComparison.Ordinal)
+                    && !preparation.Contains(housing, StringComparison.Ordinal)
+                    && !directions.Contains("Mods.XianXia."),
+                    "native housed apprentice switches the ledger from vacant housing to live pill shop directions");
+            }
             NPCLoader.CanTownNPCSpawn(1);
             check(!Main.townNPCCanSpawn[template.Type],
                 $"native tModLoader does not queue another copy of the housed {template.Name}");
         }
         finally
         {
+            viewer.Center = previousPosition;
             for (int index = 0; index < Main.maxNPCs; index++)
                 if (!ReferenceEquals(Main.npc[index], saved[index]) && Main.npc[index].active && !Main.npc[index].homeless)
                     WorldGen.kickOut(index);
