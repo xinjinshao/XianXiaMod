@@ -26,14 +26,14 @@ public partial class GardenWarden
     public bool HasLivingBattleTarget => HazardSession > 0 && NPC.active && NPC.life > 0
         && NPC.target >= 0 && NPC.target < Main.maxPlayers && BattleTarget == NPC.target
         && Main.player != null && NPC.target < Main.player.Length
-        && Main.player[NPC.target] is Player player && player.active && !player.dead
+        && Main.player[NPC.target] is Player player && player.active && !player.dead && !player.ghost
         && (Main.netMode == NetmodeID.MultiplayerClient || ReferenceEquals(battleTargetPlayer, player))
-        && Finite(NPC.Center) && Finite(player.Center)
+        && Finite(NPC.Center) && Finite(NPC.velocity) && Finite(player.Center) && Finite(player.velocity)
         && Vector2.DistanceSquared(NPC.Center, player.Center) <= 4000f * 4000f;
     private const int Chase = 0, Briars = 1, Recovery = 2, DashWarning = 3, Dash = 4, DashRecovery = 5;
     private bool FinalPhase => NPC.life < NPC.lifeMax * 0.35f;
     private bool PhaseTwo => NPC.life < NPC.lifeMax * 0.65f;
-    private static bool Finite(Vector2 value) => float.IsFinite(value.X) && float.IsFinite(value.Y);
+    private static bool Finite(Vector2 value) => float.IsFinite(value.LengthSquared());
     private void Enter(int state)
     {
         NPC.ai[0] = state; NPC.ai[1] = 0; NPC.netUpdate = true;

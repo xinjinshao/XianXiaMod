@@ -131,6 +131,29 @@ foreach(Action invalidate in new Action[]{()=>warden.NPC.active=false,()=>warden
  warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;invalidate();Check(marker.CanDamage()==false,"Invalid source/target disables harm immediately");marker.AI();Check(!marker.Projectile.active,"Server clears invalid source hazard");
 }
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;Main.player[0].dead=true;warden.AI();Check(warden.BattleTarget==1&&warden.NPC.ai[0]==0&&marker.CanDamage()==false,"Retarget renews source generation and cancels old formation");
+foreach (int mode in new[] { NetmodeID.Server, NetmodeID.MultiplayerClient })
+{
+    foreach (Action<Player, NPC> invalidateTarget in new Action<Player, NPC>[]
+    {
+        (target, _) => target.ghost = true,
+        (target, _) => target.velocity = new Vector2(float.MaxValue, 0),
+        (_, boss) => boss.velocity = new Vector2(float.NaN, 0)
+    })
+    {
+        warden = Setup(600);
+        marker = Patch(warden);
+        marker.Projectile.timeLeft = 100;
+        warden.NPC.ai[0] = 4;
+        Main.netMode = mode;
+        Player spectator = Main.player[1];
+        Check(marker.CanHitPlayer(spectator) && warden.CanHitPlayer(spectator, ref slot),
+            "A valid battle target permits both briars and dash contact on another player");
+        invalidateTarget(Main.player[0], warden.NPC);
+        marker.OnHitPlayer(spectator, default);
+        Check(!marker.CanHitPlayer(spectator) && spectator.Buff == 0 && !warden.CanHitPlayer(spectator, ref slot),
+            "Invalid battle target or source movement suppresses both hits before the next AI update");
+    }
+}
 warden = Setup(600);
 marker = Patch(warden);
 marker.Projectile.timeLeft = 100;
