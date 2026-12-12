@@ -14,11 +14,13 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
     private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified, slamWallRemoved;
     private bool FurnaceSlamBreach => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-breach.enabled"));
+    private bool FurnaceSlamMine => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-mine.enabled"));
 
     private void CheckFurnaceSlam(bool server)
     {
         if (Main.player.Take(2).Any(player => !player.active || player.dead)) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-wall.enabled"));
+        bool mine = FurnaceSlamMine;
         int x = Main.spawnTileX + 20, y = Main.spawnTileY - 14;
         Vector2 anchor = new(x * 16 + 8, y * 16 + 8);
         if (server && !slamArenaReady)
@@ -69,7 +71,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Projectile wave = Main.projectile.FirstOrDefault(projectile => projectile.active && projectile.ModProjectile is FurnaceSlamWaveProjectile);
         if (wave != null)
         {
-            if (server && FurnaceSlamBreach && !slamWallRemoved && wave.timeLeft <= 17)
+            if (server && FurnaceSlamBreach && !mine && !slamWallRemoved && wave.timeLeft <= 17)
             {
                 for (int dy = -4; dy <= 4; dy++)
                     WorldGen.KillTile(x - 3, y + dy, noItem: true);
@@ -102,10 +104,44 @@ public sealed partial class LocalMultiplayerAuditSystem
                 slamWallVerified = true;
                 Report("Loopback furnace slam wall verified Reader1");
             }
+            if (mine && !slamWallRemoved)
+            {
+                bool OpeningClear() => !Main.tile[x - 3, y - 1].HasTile
+                    && !Main.tile[x - 3, y].HasTile && !Main.tile[x - 3, y + 1].HasTile;
+                if (role == "Reader1" && slamWallVerified && wave.timeLeft <= 22 && !OpeningClear())
+                {
+                    const int slot = 8;
+                    Player player = Main.LocalPlayer;
+                    Item previous = player.inventory[slot];
+                    try
+                    {
+                        player.inventory[slot] = new Item(ItemID.Picksaw);
+                        for (int dy = -1; dy <= 1; dy++)
+                            if (Main.tile[x - 3, y + dy].HasTile)
+                                UseAuditItemOnTile(player, slot, x - 3, y + dy, player.Center);
+                    }
+                    finally { player.inventory[slot] = previous; }
+                }
+                if (OpeningClear())
+                {
+                    if (!Main.tile[x - 3, y - 2].HasTile || !Main.tile[x - 3, y + 2].HasTile)
+                    {
+                        FailWipe("furnace slam mining fixture removed stone beyond the opening");
+                        return;
+                    }
+                    slamWallRemoved = true;
+                    Report($"Loopback furnace slam pick opening {role} id={wave.identity}");
+                }
+            }
             return;
         }
         if (slamWaveIdentity < 0) return;
         int loss = server ? 0 : 400 - Main.LocalPlayer.statLife;
+        if (mine && !slamWallRemoved)
+        {
+            FailWipe("furnace slam expired before the mined opening was synchronized");
+            return;
+        }
         if (wall && role == "Reader1" && !slamWallVerified)
         {
             FailWipe("furnace slam expired before wall protection was verified");
