@@ -72,10 +72,10 @@ public class CoreArchiveCompressionProjectile : ModProjectile
     }
     private bool ReadyEntrant(Player target)
     {
-        if (entrants == null) return false;
-        for (int index = 0; index < entrants.Length; index++)
-            if (ReferenceEquals(entrants[index], target) && entrantAges[index] >= entryWaits[index]) return true;
-        return false;
+        int slot = target.whoAmI;
+        return entrants != null && Main.player != null && slot >= 0 && slot < entrants.Length && slot < Main.player.Length
+            && ReferenceEquals(Main.player[slot], target) && ReferenceEquals(entrants[slot], target)
+            && entrantAges[slot] >= entryWaits[slot];
     }
     private void TrackEntrants()
     {

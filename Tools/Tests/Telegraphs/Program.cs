@@ -359,6 +359,16 @@ foreach(int compressionMode in new[]{0,1,2})foreach(int compressionReason in new
 {
  var fixture=CompressionFixture();var compressionField=fixture.Field;Main.player[1].Center=new(1600,0);compressionField.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(fixture.Core.NPC));Check(compressionField.SafeHalfSize==1760,"Compression initial area includes other living participants");compressionField.Projectile.timeLeft=1200;compressionField.AI();Main.player[1]=new(){whoAmI=1,Center=new(700,0)};
  for(int newcomerFrame=1;newcomerFrame<=134;newcomerFrame++){compressionField.AI();Check(compressionField.CanHitPlayer(Main.player[1])==(newcomerFrame==134),"Compression distant newcomer gets approach time plus sixty frame warning");}
+ var departing = Main.player[1];
+ Main.player[1] = new Player { whoAmI = 1, Center = departing.Center };
+ Check(!compressionField.CanHitPlayer(departing) && !compressionField.CanHitPlayer(Main.player[1]),
+     "Compression rejects both the stale player object and its replacement before the next hazard update");
+ for (int frame = 1; frame <= 134; frame++)
+ {
+     compressionField.AI();
+     Check(compressionField.CanHitPlayer(Main.player[1]) == (frame == 134),
+         "Reused player slot starts a full independent entry allowance");
+ }
  Main.player[1].dead=true;compressionField.AI();Main.player[1].dead=false;compressionField.AI();Check(!compressionField.CanHitPlayer(Main.player[1]),"Compression revive restarts entry grace even on same Player object");
 }
 {

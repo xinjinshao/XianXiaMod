@@ -704,6 +704,10 @@ public partial class SummonAuditSystem : ModSystem
             try {
                 Main.player[1]=new Player{whoAmI=1,active=true,dead=false,statLife=100,statLifeMax2=100};Main.player[1].Center=archiveCompression.Center+new Vector2(600,0);
                 for(int compressionGuestFrame=1;compressionGuestFrame<=118;compressionGuestFrame++){typedCompression.AI();Check(typedCompression.CanHitPlayer(Main.player[1])==(compressionGuestFrame==118),"registered compression distant late entrant has approach time plus sixty frame grace");}
+                Player departedCompressionGuest = Main.player[1];
+                Main.player[1] = new Player { whoAmI = 1, active = true, Center = departedCompressionGuest.Center };
+                Check(!typedCompression.CanHitPlayer(departedCompressionGuest) && !typedCompression.CanHitPlayer(Main.player[1]),
+                    "registered compression rejects a departed entrant and its slot replacement before the next update");
             } finally {Main.player[1]=previousCompressionGuest;}
             using(var nativeCompressionWire=new MemoryStream()){typedCompression.SendExtraAI(new BinaryWriter(nativeCompressionWire));Check(nativeCompressionWire.Length==17,"registered compression actual source packet");}
             var archiveLocks=Main.npc.Where(npc=>npc.active&&!beforeArchiveNpcs.Contains(npc)).OrderBy(npc=>npc.ai[1]).ToArray();Check(archiveLocks.Length==4,"registered four archive locks");
