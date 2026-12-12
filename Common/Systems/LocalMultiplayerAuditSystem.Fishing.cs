@@ -363,7 +363,12 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckFishedMoonboneCraft(bool server, bool localAngler, Player angler, Player observer, int dust)
     {
-        if (fishedMoonboneReported || !File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
+        if (fishedMoonboneReported)
+        {
+            SaveFishedWorldWhenRequested();
+            return;
+        }
+        if (!File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
         int moonbone = ModContent.ItemType<Moonbone>();
         int cost = Moonbone.ColdMoonDustCost;
         int benchX = Main.spawnTileX + 10, benchY = Main.spawnTileY - 2;
@@ -473,9 +478,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         int stoneCost = awakened ? QiDrawingTalisman.SpiritStoneCost : 0;
         int materialCost = moonbone ? Moonbone.ColdMoonDustCost : awakened ? QiDrawingTalisman.SpiritGelCost : 0;
         int crafted = ModContent.ItemType<Moonbone>();
+        int benchX = moonbone ? x + 10 : x - 7;
+        int benchY = moonbone ? y - 2 : y - 1;
         if (File.Exists(Path.Combine(Main.SavePath, "fishing-restart.enabled"))
-            && (!IsStarterBenchPlaced(x - 7, y - 1) || Main.tile[x + 14, y + 4].LiquidAmount == 0
+            && (!IsStarterBenchPlaced(benchX, benchY) || Main.tile[x + 14, y + 4].LiquidAmount == 0
                 || Main.tile[x + 14, y + 4].LiquidType != LiquidID.Water)) return;
+        if (moonbone && (!Main.hardMode || !NPC.downedPlantBoss || !NPC.downedGolemBoss || !NPC.downedMoonlord
+            || !Main.tile[x - 4, y].HasTile || Main.tile[x - 4, y].TileType != ModContent.TileType<MoonboneConstructedTile>()))
+            return;
         if (angler.name != "Reader0" || observer.name != "Reader1" || angler.HasItem(crate)
             || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(materialType)
             || stones + stoneCost is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
@@ -495,18 +505,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
+    private void SaveFishedWorldWhenRequested()
+    {
+        if (!Main.dedServ || fishingWorldSaved || !File.Exists(Path.Combine(Main.SavePath, "save-fishing-world.enabled"))) return;
+        Terraria.IO.WorldFile.SaveWorld(false);
+        fishingWorldSaved = true;
+        Report("Loopback fished world saved server");
+    }
+
     private void CheckFishedAwakening(Player angler, Player observer, bool localAngler, int stone, int gel)
     {
         const int slot = 7;
         string root = Main.SavePath;
         if (fishingAwakeningCompleted)
         {
-            if (Main.dedServ && !fishingWorldSaved && File.Exists(Path.Combine(root, "save-fishing-world.enabled")))
-            {
-                Terraria.IO.WorldFile.SaveWorld(false);
-                fishingWorldSaved = true;
-                Report("Loopback fished world saved server");
-            }
+            SaveFishedWorldWhenRequested();
             return;
         }
         if (!File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;

@@ -838,9 +838,9 @@ def run(engine, dotnet, package, readers, world):
     starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
     fishing_crate_moonbone = "--fishing-crate-moonbone" in sys.argv
     fishing_restart = "--fishing-restart" in sys.argv
-    fishing_awaken_reload = fishing_restart or "--fishing-awaken-reload" in sys.argv
-    fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
     fishing_moonbone = "--fishing-moonbone" in sys.argv
+    fishing_awaken_reload = (fishing_restart and not fishing_moonbone) or "--fishing-awaken-reload" in sys.argv
+    fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
     fishing_reload = fishing_moonbone or fishing_awaken_reload or "--fishing-reload" in sys.argv
     fishing_open = fishing_moonbone or fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
     fishing_land = fishing_open or "--fishing-land" in sys.argv
@@ -1574,9 +1574,10 @@ def run(engine, dotnet, package, readers, world):
                                 launch(name, ["-join", "127.0.0.1", "-player", player], f"fishing-{name}-restart")
                                 wait_for("fishing-server-restart", f"{name} has joined.")
                             for name in roles:
+                                crafted = " moonbone=1" if fishing_moonbone else ""
                                 wait_for(f"fishing-{name}-restart",
-                                         f"Loopback fished rewards reloaded {name} stones={stones} material={material} stage=1")
-                            print("Verified the saved fishing world and awakened player after dedicated server restart", flush=True)
+                                         f"Loopback fished rewards reloaded {name} stones={stones} material={material} stage={int(fishing_awaken)}{crafted}")
+                            print("Verified the saved fishing world and player after dedicated server restart", flush=True)
                             return
                         angler_client = clients["Reader0"]
                         (root / "server" / "watch-fished-disconnect.enabled").touch()
