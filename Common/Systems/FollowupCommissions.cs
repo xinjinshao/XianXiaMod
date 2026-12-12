@@ -22,7 +22,9 @@ public static class FollowupCommissions
     };
     private static NetworkText Blocker(Player player, Entry entry)
     {
-        var stage = player.GetModPlayer<XianXiaPlayer>().cultivationStage;
+        if (!player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+            return NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
+        var stage = cultivation.cultivationStage;
         if (stage > CultivationStage.DaoSevering) return NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Unavailable");
         if (stage < entry.Stage) return NetworkText.FromKey("Mods.XianXia.FollowupCommissions.Feedback.NeedRealm",
             NetworkText.FromKey("Mods.XianXia.CultivationStatus.Realms." + entry.Stage));

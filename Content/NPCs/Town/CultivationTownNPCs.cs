@@ -74,7 +74,7 @@ public abstract class CultivationTownNPC : ModNPC
 
     private static string ArtificerShopHint(string npc, Player player)
     {
-        if (npc != nameof(WanderingArtificer) || player is not { active: true, dead: false }
+        if (npc != nameof(WanderingArtificer) || player is not { active: true, dead: false, ghost: false }
             || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
             return "";
 
@@ -105,7 +105,7 @@ public abstract class CultivationTownNPC : ModNPC
                 FallenHeavenMessenger.NeedleBoss, FallenHeavenMessenger.NeedleStage),
             _ => (0, null, CultivationStage.None)
         };
-        if (item == 0 || player is not { active: true, dead: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+        if (item == 0 || player is not { active: true, dead: false, ghost: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
             return "";
 
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
@@ -139,7 +139,7 @@ public abstract class CultivationTownNPC : ModNPC
             default:
                 return "";
         }
-        if (player is not { active: true, dead: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
+        if (player is not { active: true, dead: false, ghost: false } || !player.TryGetModPlayer<XianXiaPlayer>(out var cultivation))
             return "";
 
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
@@ -154,7 +154,8 @@ public abstract class CultivationTownNPC : ModNPC
     private static string CommissionHint(string npc, Player player)
     {
         var initial = GetInitialCommission(npc);
-        if (initial == null || player == null || !player.active || player.dead || player.ghost)
+        if (initial == null || player is not { active: true, dead: false, ghost: false }
+            || !player.TryGetModPlayer<XianXiaPlayer>(out _))
             return "";
         if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id))
             return FollowupCommissions.Hint(npc, player);
@@ -280,11 +281,13 @@ public abstract class CultivationTownNPC : ModNPC
         return false;
     }
 
-    protected static XianXiaPlayer LocalCultivation => Main.LocalPlayer.GetModPlayer<XianXiaPlayer>();
+    protected static XianXiaPlayer LocalCultivation =>
+        Main.LocalPlayer is { active: true, dead: false, ghost: false } viewer
+            && viewer.TryGetModPlayer<XianXiaPlayer>(out var cultivation) ? cultivation : null;
 
     protected static bool LocalAtStage(CultivationStage stage)
     {
-        return LocalCultivation.cultivationStage >= stage;
+        return LocalCultivation is { } cultivation && cultivation.cultivationStage >= stage;
     }
 
     protected static bool Downed(string bossId)
@@ -424,12 +427,12 @@ public class HerbSectApprentice : CultivationTownNPC
     {
         if (TryRouteChat(nameof(HerbSectApprentice), out string routeChat)) return routeChat;
         XianXiaPlayer cultivation = LocalCultivation;
-        if (cultivation.spiritPressure >= 70)
+        if (cultivation is { spiritPressure: >= 70 })
         {
             return ServiceChat(nameof(HerbSectApprentice), "Pressure");
         }
 
-        if (cultivation.cultivationStage < CultivationStage.QiCondensation)
+        if (cultivation == null || cultivation.cultivationStage < CultivationStage.QiCondensation)
         {
             return ServiceChat(nameof(HerbSectApprentice), "Early");
         }
@@ -562,9 +565,8 @@ public class TribulationObserver : CultivationTownNPC
 
     public override string GetChat()
     {
-        if (Main.LocalPlayer is { active: true, dead: false } viewer)
+        if (LocalCultivation is { } cultivation)
         {
-            var cultivation = viewer.GetModPlayer<XianXiaPlayer>();
             if (cultivation.tribulationTimer > 0)
                 return ServiceChat(nameof(TribulationObserver), "Active");
 
@@ -727,7 +729,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
     public override string GetChat()
     {
         var viewer = Main.LocalPlayer;
-        bool canReadProgress = viewer is { active: true, dead: false };
+        bool canReadProgress = LocalCultivation != null;
         if (TryRouteChat(nameof(FallenHeavenMessenger), out string routeChat))
             return canReadProgress ? routeChat + SectLedger.RouteRewardGuidance(DownedBossSystem.ChosenRoute, viewer) : routeChat;
         if (DownedBossSystem.ChosenRoute != DownedBossSystem.EndgameRoute.None)

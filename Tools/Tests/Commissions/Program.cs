@@ -17,6 +17,29 @@ var entries=new (CultivationTownNPC Town,string Prior,string PrimaryBoss,string 
  (new ArchiveScrollSpirit(),"archive_scroll_spirit_trial","formless_sword_soul","archive_scroll_spirit_moon","moonbone_immortal",CultivationStage.Tribulation,24,"ArchiveRemnantLight",4,"ColdMoonDust",6),
  (new FallenHeavenMessenger(),"fallen_heaven_messenger_tablet","heaven_tablet_guardian","fallen_heaven_messenger_core","old_heaven_dao_core",CultivationStage.Tribulation,30,"HeavenDaoFragment",8,"QiRecoveryPill",6)};
 void Prepare(int index,bool prior=true){foreach(var item in Main.item)item.active=false;Array.Clear(Main.timeItemSlotCannotBeReusedFor);world.ClearWorld();Main.netMode=2;Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;Main.LocalPlayer=new();Main.LocalPlayer.State.cultivationStage=entries[index].Stage;var entry=entries[index];entry.Town.NPC.active=true;entry.Town.NPC.Center=new(0,0);entry.Town.NPC.whoAmI=index;Main.LocalPlayer.Center=new(0,0);Main.LocalPlayer.talkNPC=index;DownedBossSystem.MarkDowned(entry.PrimaryBoss);DownedBossSystem.MarkDowned(entry.Boss);if(prior)DownedBossSystem.ClaimedCommissions.Add(entry.Prior);}
+Prepare(0);
+var apprentice = entries[0].Town;
+int foundationPill = ModContent.ItemType<XianXia.Content.Items.Materials.FoundationPill>();
+int spiritStone = ModContent.ItemType<XianXia.Content.Items.Materials.LowGradeSpiritStone>();
+Player shopViewer = Main.LocalPlayer;
+foreach (Player unavailable in new[] { null, new Player { State = null }, new Player { ghost = true },
+    new Player { dead = true }, new Player { active = false } }) {
+    Main.LocalPlayer = unavailable;
+    if (unavailable?.State is { } state) state.cultivationStage = CultivationStage.DaoSevering;
+    Item[] stock = [new Item(foundationPill, 1), new Item(spiritStone, 1)];
+    apprentice.ModifyActiveShop("Shop", stock);
+    Check(stock[0].IsAir && stock[1].type == spiritStone, "Only the realm-gated offer is hidden without a living ready viewer.");
+    Check(entries.All(entry => !string.IsNullOrEmpty(entry.Town.GetChat())),
+        "All five residents provide fallback chat without a living ready viewer.");
+}
+Main.LocalPlayer = shopViewer;
+Item[] restoredStock = [new Item(foundationPill, 1), new Item(spiritStone, 1)];
+apprentice.ModifyActiveShop("Shop", restoredStock);
+Check(restoredStock[0].type == foundationPill, "A ready viewer at the required realm retains the offer.");
+shopViewer.State = null;
+Check(!FollowupCommissions.TryClaim(shopViewer, apprentice.NPC, apprentice.Name, out _)
+    && shopViewer.Rewards.Count == 0 && !DownedBossSystem.ClaimedCommissions.Contains(entries[0].Id),
+    "Follow-up claims on an uninitialized character leave the claim and rewards untouched.");
 string ExpectedReady(int index)
 {
  var entry = entries[index];
