@@ -96,7 +96,7 @@ Mods: {
 					SpiritGelOpenCrate: "打开背包中的{0}即可获得{1}。"
 					CloudSource: "可前往空岛采集{0}。"
 					HeavenFragmentSource: "缺少{0}时，可在坠天宫阙挖掘坠天玉，或在击败石巨人后于当地击败{1}。"
-					MoonboneSource: "缺少{0}时，可在月骨深渊挖掘月骸地块，或在击败月亮领主后于当地击败{1}。"
+					MoonboneSource: "缺少{0}时，可在月骨深渊挖掘天然月骸地块，或在击败月亮领主后于当地击败{1}。"
 					TrialTokenSources: "缺少{0}时，可向{1}购买。备好空房，有玩家达到{2}或持有{0}时，{1}便可入住。击败世纪之花后，万宗遗址的{3}和{4}也会掉落{0}。"
 					PillCursorSupply: "将光标上的{0}放入背包，可补上{1}份。"
 					PillMaterials: "制作一枚{0}的背包材料：{1}。"
