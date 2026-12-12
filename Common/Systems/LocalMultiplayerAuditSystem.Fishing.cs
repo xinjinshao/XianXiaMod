@@ -29,7 +29,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int fishingBites;
     private bool fishingBiting;
     private readonly Terraria.Utilities.UnifiedRandom fishingAuditRandom = new(464);
-    private bool fishingTalismanCrafted, fishingTalismanReported, fishingTalismanUsed;
+    private bool fishingTalismanCrafted, fishingTalismanReported, fishingTalismanUsed, fishingAwakeningCompleted;
     private int fishingStonesAwarded, fishingGelAwarded;
     private int fishingReloadStableTicks;
     private bool fishingDisconnectReported;
@@ -329,7 +329,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (++fishingRewardStableTicks != 30) return;
         bool reload = File.Exists(Path.Combine(Main.SavePath, "fishing-reload.enabled"));
-        if (reload && role == "Reader0" && !SaveFishingCharacter(angler)) return;
+        if (reload && !awaken && role == "Reader0" && !SaveFishingCharacter(angler)) return;
         Report($"Loopback fishing crate opened {role} stones={stones} material={materials}");
         if (awaken)
         {
@@ -357,17 +357,26 @@ public sealed partial class LocalMultiplayerAuditSystem
         int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
         Player observer = Main.player[1];
+        bool awakened = File.Exists(Path.Combine(Main.SavePath, "fishing-awaken.enabled"));
+        int talisman = ModContent.ItemType<QiDrawingTalisman>();
+        var state = angler.GetModPlayer<XianXiaPlayer>();
+        var other = observer.GetModPlayer<XianXiaPlayer>();
         int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, gel);
+        int stoneCost = awakened ? QiDrawingTalisman.SpiritStoneCost : 0;
+        int gelCost = awakened ? QiDrawingTalisman.SpiritGelCost : 0;
         if (angler.name != "Reader0" || observer.name != "Reader1" || angler.HasItem(crate)
             || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(gel)
-            || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
-            || materials is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax)
+            || stones + stoneCost is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
+            || materials + gelCost is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
+            || state.cultivationStage != (awakened ? CultivationStage.QiAwakening : CultivationStage.None)
+            || (awakened && !state.discoveredSpiritualEnergy) || angler.HasItem(talisman) || observer.HasItem(talisman)
+            || other.cultivationStage != CultivationStage.None)
         {
             fishingReloadStableTicks = 0;
             return;
         }
         if (++fishingReloadStableTicks < 60) return;
-        Report($"Loopback fished rewards reloaded {role} stones={stones} material={materials}");
+        Report($"Loopback fished rewards reloaded {role} stones={stones} material={materials} stage={(byte)state.cultivationStage}");
         role = null;
     }
 
@@ -375,7 +384,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         const int slot = 7;
         string root = Main.SavePath;
-        if (!File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;
+        if (fishingAwakeningCompleted || !File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;
         bool use = File.Exists(Path.Combine(root, "use-fished-talisman.enabled"));
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
         var state = angler.GetModPlayer<XianXiaPlayer>();
@@ -407,8 +416,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (!use || !angler.inventory[slot].IsAir || state.cultivationStage != CultivationStage.QiAwakening
             || !state.discoveredSpiritualEnergy) return;
+        bool reload = File.Exists(Path.Combine(root, "fishing-reload.enabled"));
+        if (reload && localAngler && !SaveFishingCharacter(angler)) return;
+        fishingAwakeningCompleted = true;
         Report($"Loopback fished talisman awakened {role} stage=1 observer=0");
-        role = null;
+        if (!reload) role = null;
     }
 
     private void CheckFishingCrateGate(bool server, bool localAngler, Player angler, Player observer,
