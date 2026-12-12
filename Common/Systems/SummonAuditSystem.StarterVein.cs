@@ -115,7 +115,8 @@ public partial class SummonAuditSystem
                 "native ledger hides placement guidance after the final brick activates the biome");
             check(!SectLedger.GetPreparation(actor).Contains(nearlyReady),
                 "native starter preparation stops recommending construction inside the active vein");
-            AuditConstructedSceneTooltip<SpiritVeinBiomeBlock, ShallowSpiritVeinsBiome>(check, actor, x + brickCount - 1, y, brickCount);
+            AuditConstructedSceneTooltip<SpiritVeinBiomeBlock, ShallowSpiritVeinsBiome>(
+                check, actor, x + brickCount - 1, y, brickCount, summon);
 
             var drops = new List<DropRateInfo>();
             foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(slime.Type, false))

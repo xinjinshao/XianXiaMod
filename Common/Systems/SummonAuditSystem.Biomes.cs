@@ -578,7 +578,7 @@ public partial class SummonAuditSystem
                 loader.UpdateBiomes(actor);
                 check(scan.Count(type) == threshold - 1 && scan.Count(natural) == 1 && actor.InModBiome<TBiome>(),
                     "native Moonbone Abyss counts a mix of natural and constructed tiles at its threshold");
-                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold);
+                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold, summons[0].Item.Type);
                 NPC.downedMoonlord = false;
                 var pickaxe = new Item(ItemID.CopperPickaxe);
                 AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>(), pickPower: pickaxe.pick);
@@ -587,7 +587,7 @@ public partial class SummonAuditSystem
                     "native pre-Moon Lord mining yields Moonbone from natural terrain and preserves the distinct constructed block refund");
             }
             else
-                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold);
+                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold, summons[0].Item.Type);
         }
         finally
         {
@@ -602,7 +602,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditConstructedSceneTooltip<TItem, TBiome>(Action<bool, string> check, Player actor, int x, int y,
-        int threshold) where TItem : ModItem where TBiome : ModBiome
+        int threshold, int summonType) where TItem : ModItem where TBiome : ModBiome
     {
         var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
         var spiritVein = ModContent.GetInstance<SpiritVeinTileCountSystem>();
@@ -634,6 +634,12 @@ public partial class SummonAuditSystem
                 check(biome.IsBiomeActive(actor) == present
                     && lines.Single(line => line.Name == "BiomeProgress").Text == expected,
                     $"native {biome.Name} scene scan updates the tooltip and biome together when the final tile changes");
+                string arena = SectLedger.ArenaRecipeGuidance(summonType, actor);
+                string nearby = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ArtificialArenaNearby")
+                    .Format(expectedCount, threshold, threshold - expectedCount, Lang.GetItemNameValue(brick.Type));
+                check(actor.InModBiome(biome)
+                    && (present ? arena.Length == 0 : arena.StartsWith("\n" + nearby, StringComparison.Ordinal)),
+                    $"native {biome.Name} single-player ledger follows current tile counts before the cached biome flag updates");
             }
         }
         finally
