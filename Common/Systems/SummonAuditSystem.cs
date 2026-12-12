@@ -105,8 +105,7 @@ public partial class SummonAuditSystem : ModSystem
             Check(scope is "full" or "calamity-recipes" or "class-paths" or "garden-harvest" or "workshop-crafting" or "gold-chest" or "class-world" or "route-world" or "town-world" or "tide-world" or "frame-world" or "lamp-world", "supported audit scope");
             if (scope == "calamity-recipes") {
                 Check(ModLoader.TryGetMod("CalamityMod", out _), "calamity-recipes scope requires actually loaded CalamityMod");
-                AuditCalamityRecipes(Check);
-                Check(!ModContent.GetInstance<XianXiaConfig>().EnableSoftCompatibilityHooks || CalamityRecipeSystem.RegisteredRecipeCount > 0, "enabled Calamity compatibility resolves at least one supported material");
+                AuditCalamityRecipes(Check, requireAllEssences: true);
             } else if (scope == "class-world") {
                 AuditClassWorld(Check);
             } else if (scope == "class-paths") {

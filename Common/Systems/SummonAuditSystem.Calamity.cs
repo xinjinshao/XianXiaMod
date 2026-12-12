@@ -15,12 +15,18 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
-    private static void AuditCalamityRecipes(Action<bool, string> check)
+    private static void AuditCalamityRecipes(Action<bool, string> check, bool requireAllEssences = false)
     {
         AuditSpiritStoneShimmerEligibility(check);
         var ingredientTooltips = ModContent.GetInstance<CalamityEssenceTooltips>();
         string[] essenceNames = ["EssenceofEleum", "EssenceofHavoc", "EssenceofSunlight"];
         bool calamityLoaded = ModLoader.TryGetMod("CalamityMod", out var calamity);
+        if (requireAllEssences)
+        {
+            foreach (string name in essenceNames)
+                check(calamityLoaded && calamity.TryFind<ModItem>(name, out _),
+                    $"native Calamity recipe matrix has the required ingredient: {name}");
+        }
         int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
         var recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled).ToArray();
         foreach (var (output, station, material, materialCount, stoneCount) in new[] {
