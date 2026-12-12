@@ -123,6 +123,10 @@ public partial class SummonAuditSystem
             boss.playerInteraction[0] = boss.playerInteraction[2] = true;
             boss.damage = 0;
             var sample = timing.Complete(boss, 30);
+            check(BossFightTiming.IsAuditRun(null, new[] { "tModLoader.dll", "-xianxia-loopback" })
+                && BossFightTiming.IsAuditRun("1", new[] { "tModLoader.dll", "-server" })
+                && !BossFightTiming.IsAuditRun("0", new[] { "tModLoader.dll", "-server", "collision-xianxia-loopback" }),
+                "native boss timing classifies headless and loopback audits without matching argument substrings");
             check(sample is { Boss: "GardenWarden", ElapsedTicks: 60, CreditedParticipants: 2 }
                 && sample.Value.SpawnLife == life && sample.Value.SpawnContactDamage == damage
                 && sample.Value.Audit == (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1"),

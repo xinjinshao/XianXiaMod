@@ -4,6 +4,8 @@
 
 启动 tModLoader 单人客户端或专服之前，在启动进程的 PowerShell 中设置 `$env:XIANXIA_RECORD_BOSS_FIGHTS = '1'`。每次实际击败本模组 Boss 后，权威进程的日志会添加一行 `BossFightTiming` 和对应 JSON。其他客户端无需开启。
 
+专服召唤审计和带 `-xianxia-loopback` 的双客户端自动化都会标为审计场次。脚本推进的击杀可用于回归，但不会进入实战数值基线。
+
 记录包括难度、特殊种子、生成时在线及存活人数、击败时有原生参与记录的人数、生成生命、生成接触伤害，以及从生成到击败的世界更新帧数。日志还记录是否加载灾厄及其版本。生成到首次命中的等待也包含在帧数内。保留原始帧数可避免把暂停、掉帧或服务端变慢误读成战斗数值差异。
 
 把待验收场次的日志交给 `python Tools/summarize_boss_fights.py 路径/client.log 路径/server.log`，可生成 108 格 Markdown 矩阵。默认仅纳入明确标记无灾厄的记录，使用 `--environment calamity` 汇总灾厄共存记录，使用 `--environment legacy` 单独汇总未标记环境的历史记录。每格显示样本数、时长帧数中位数、生成生命和接触伤害范围。脚本排除审计样本、零帧、FTW 或 Zenith，也排除日志中在线、存活和参战人数不一致的场次。其它种子情况由采集者按标准世界筛选。添加 `--require-complete` 可让存在缺项的汇总返回退出码 1。

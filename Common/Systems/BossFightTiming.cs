@@ -10,7 +10,11 @@ namespace XianXia.Common.Systems;
 public sealed class BossFightTiming : GlobalNPC
 {
     private static readonly bool Enabled = Environment.GetEnvironmentVariable("XIANXIA_RECORD_BOSS_FIGHTS") == "1";
-    private static readonly bool Audit = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1";
+    private static readonly bool Audit = IsAuditRun(
+        Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS"), Environment.GetCommandLineArgs());
+
+    internal static bool IsAuditRun(string summonsAudit, string[] args) =>
+        summonsAudit == "1" || Array.IndexOf(args, "-xianxia-loopback") >= 0;
     private uint? spawnTick;
     private int activePlayersAtSpawn;
     private int livingPlayersAtSpawn;
