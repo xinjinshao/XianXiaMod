@@ -33,7 +33,8 @@ public abstract class InscriptionToolItem : ModItem
     }
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
     {
-        tooltips.Add(new TooltipLine(Mod, "InscriptionHelp", Terraria.Localization.Language.GetTextValue("Mods.XianXia.Inscriptions.ToolHelp")));
+        tooltips.Add(new TooltipLine(Mod, "InscriptionHelp", Terraria.Localization.Language.GetTextValue(
+            TransformsArtifact ? "Mods.XianXia.DaoArtifacts.ToolHelp" : "Mods.XianXia.Inscriptions.ToolHelp")));
         tooltips.Add(new TooltipLine(Mod, "InscriptionCost", Terraria.Localization.Language.GetTextValue(
             TransformsArtifact ? "Mods.XianXia.DaoArtifacts.Cost" : AwakensArtifact ? "Mods.XianXia.Refinement.AwakeningCost" : RefinesArtifact ? "Mods.XianXia.Refinement.ToolCost" : TargetKind == InscriptionKind.None ? "Mods.XianXia.Inscriptions.RemovalCost" : "Mods.XianXia.Inscriptions.NeedleCost", InscriptionRules.SpiritStoneCost)));
     }

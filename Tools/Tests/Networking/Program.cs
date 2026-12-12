@@ -706,6 +706,20 @@ PillQualitySystem.ApplyUseBonus(pill, Game.player[0]);
 Check(Game.player[0].State.spiritualEnergy == 16 && quality.Quality == PillQuality.Spirit,
     "Using the pill applies its stored grade even when the current random result would be coarse.");
 // The real inscription request parser, inventory transaction, metadata and effects.
+foreach ((TestInscriptionTool tool, string help, string cost) in new[]
+{
+    (new TestInscriptionTool { Next = InscriptionKind.Greenwood }, "Inscriptions.ToolHelp", "Inscriptions.NeedleCost"),
+    (new TestInscriptionTool(), "Inscriptions.ToolHelp", "Inscriptions.RemovalCost"),
+    (new TestInscriptionTool { Refining = true }, "Inscriptions.ToolHelp", "Refinement.ToolCost"),
+    (new TestInscriptionTool { Awakening = true }, "Inscriptions.ToolHelp", "Refinement.AwakeningCost"),
+    (new TestInscriptionTool { Transforming = true }, "DaoArtifacts.ToolHelp", "DaoArtifacts.Cost")
+})
+{
+    var stationTips = new List<TooltipLine>();
+    tool.ModifyTooltips(stationTips);
+    Check(stationTips.Count == 2 && stationTips[0].Text == "Mods.XianXia." + help
+        && stationTips[1].Text == "Mods.XianXia." + cost, "Artificing tools display the applicable station and cost guidance");
+}
 Check(InscriptionRules.ConfirmLabel(false, "") == "ConfirmChooseTarget"
     && InscriptionRules.ConfirmLabel(false, "Mods.XianXia.Inscriptions.ChangedInventory") == "ConfirmChooseTarget"
     && InscriptionRules.ConfirmLabel(true, "") == "Confirm"
