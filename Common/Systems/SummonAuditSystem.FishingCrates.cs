@@ -607,7 +607,7 @@ public partial class SummonAuditSystem
         ref int item, ref int npc, ref AdvancedPopupRequest sonar, ref Vector2 position);
 
     private static void AuditPondRolls(Action<bool, string> check, Player actor, Projectile bobber,
-        CultivationFishingCrate crate, bool honey)
+        CultivationFishingCrate crate, bool honey, bool useCarriedStarterGear = false)
     {
         int samples = actor.cratePotion ? 4096 : 32768;
         int calls = 0, eligible = 0, converted = 0, ordinaryConverted = 0, unexpected = 0, honeyFlags = 0;
@@ -650,11 +650,10 @@ public partial class SummonAuditSystem
                 Array.Clear(bobber.localAI);
                 bobber.FishingCheck();
             }
-            bool basicGreenwood = crate is GreenwoodFishingCrate && !actor.cratePotion && !honey;
-            string sampleName = basicGreenwood ? "native basic tackle pond sample" : "native pond sample";
+            string sampleName = useCarriedStarterGear ? "native basic tackle pond sample" : "native pond sample";
             check(calls > 0 && eligible > 0 && converted > 0 && converted < eligible && unexpected == 0,
                 $"{sampleName} {crate.Name} honey={honey} checks={samples} calls={calls} honeyFlags={honeyFlags} eligible={eligible} converted={converted} ordinaryConverted={ordinaryConverted} unexpected={unexpected}");
-            if (basicGreenwood)
+            if (useCarriedStarterGear && crate is GreenwoodFishingCrate)
                 check(ordinaryConverted > 0, "native basic Greenwood tackle actually converts ordinary vanilla crates");
         }
         finally { Main.rand = random; }
@@ -690,7 +689,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
-        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey, (int Roots, int Stones)? starterFunding = null)
+        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey, (int Material, int Stones)? starterFunding = null)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
@@ -960,7 +959,7 @@ public partial class SummonAuditSystem
             }
 
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
-            AuditPondRolls(check, actor, dryBobber, crate, honey);
+            AuditPondRolls(check, actor, dryBobber, crate, honey, useCarriedStarterGear);
             int crateSlot = LandCrate();
             var landedHints = new List<TooltipLine>();
             actor.inventory[crateSlot].ModItem.ModifyTooltips(landedHints);
@@ -1098,23 +1097,23 @@ public partial class SummonAuditSystem
                         $"native additional landed {crate.Name} supplies another actual pair of progression ingredients");
                     foreach (Item reward in additionalRewards) Carry(reward);
                 }
-                if (starterFunding is { } funding && crate is GreenwoodFishingCrate)
+                if (starterFunding is { } funding)
                 {
-                    int roots = ModContent.ItemType<GreenwoodRoot>(), stones = ModContent.ItemType<LowGradeSpiritStone>();
+                    int material = crate.BiomeMaterialType, stones = ModContent.ItemType<LowGradeSpiritStone>();
                     int CountCarried(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
-                    int RootTotal() => CountCarried(roots) + ItemIO.Load(carriedRouteIngredients[roots]).stack;
+                    int MaterialTotal() => CountCarried(material) + ItemIO.Load(carriedRouteIngredients[material]).stack;
                     int StoneTotal() => CountCarried(stones) + ItemIO.Load(carriedRouteIngredients[stones]).stack;
                     int maxCrates = Math.Max(
-                        (Math.Max(0, funding.Roots - CountCarried(roots)) + CultivationFishingCrate.MaterialMin - 1) / CultivationFishingCrate.MaterialMin,
+                        (Math.Max(0, funding.Material - CountCarried(material)) + CultivationFishingCrate.MaterialMin - 1) / CultivationFishingCrate.MaterialMin,
                         (Math.Max(0, funding.Stones - CountCarried(stones)) + CultivationFishingCrate.StoneMin - 1) / CultivationFishingCrate.StoneMin);
                     int opened = 1;
-                    while (opened < maxCrates && (RootTotal() < funding.Roots || StoneTotal() < funding.Stones))
+                    while (opened < maxCrates && (MaterialTotal() < funding.Material || StoneTotal() < funding.Stones))
                     {
                         LandAndCarry();
                         opened++;
                     }
-                    check(opened <= maxCrates && RootTotal() >= funding.Roots && StoneTotal() >= funding.Stones && CountCrates() == 0,
-                        $"native Greenwood trip stops at target roots={funding.Roots} stones={funding.Stones}; seed={firstBiteSeed}; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
+                    check(opened <= maxCrates && MaterialTotal() >= funding.Material && StoneTotal() >= funding.Stones && CountCrates() == 0,
+                        $"native {crate.Name} trip stops at target material={funding.Material} stones={funding.Stones}; seed={firstBiteSeed}; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; material={MaterialTotal()}; stones={StoneTotal()}");
                 }
                 else if (crate is GreenwoodFishingCrate)
                 {
@@ -1124,7 +1123,7 @@ public partial class SummonAuditSystem
                         + GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost + AlchemyCauldron.GreenwoodRootCost)
                         LandAndCarry();
                 }
-                if (crate is FurnaceFishingCrate)
+                else if (crate is FurnaceFishingCrate)
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
                     int required = FoundationPill.SpiritStoneCost + AlchemyCauldron.SpiritStoneCost + FishedFoundationRouteStoneReserve;
@@ -2979,6 +2978,58 @@ public partial class SummonAuditSystem
                 check(condensed.inventory[cauldronSlot].IsAir && condensed.adjTile[ModContent.TileType<AlchemyCauldronTile>()]
                     && CondensedCount(ItemID.WorkBench) == 1 && condensedState.CaptureSnapshot() == condensedProgress,
                     "native condensed angler places the crafted alchemy cauldron and carries the original workbench onward");
+
+                void BringHome(Dictionary<int, TagCompound> haul)
+                {
+                    foreach (TagCompound reward in haul.Values)
+                        check(condensed.GetItem(condensed.whoAmI, ItemIO.Load(reward),
+                            GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native condensed angler picks up the fished Foundation Pill ingredient");
+                }
+                if (CondensedCount(root) < FoundationPill.GreenwoodRootCost)
+                {
+                    var greenwood = new Dictionary<int, TagCompound>();
+                    AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                        check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, greenwood, honey: false,
+                        starterFunding: (FoundationPill.GreenwoodRootCost, 0));
+                    BringHome(greenwood);
+                }
+                var furnace = new Dictionary<int, TagCompound>();
+                AuditFishingLiquid<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(
+                    check, condensed, SunkenFurnaceVeinBiome.RequiredTiles, furnace, honey: false,
+                    starterFunding: (FoundationPill.FurnaceSlagCost, FoundationPill.SpiritStoneCost));
+                BringHome(furnace);
+                int slag = ModContent.ItemType<FurnaceSlagIron>();
+                int pillRoots = CondensedCount(root), pillStones = CondensedCount(stone), pillSlag = CondensedCount(slag);
+                condensed.AdjTiles();
+                var regularPill = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                    && recipe.createItem.type == nextPill
+                    && !recipe.HasIngredient(ModContent.ItemType<Content.Items.HandGenerated.LowGradeSpiritCore>()));
+                Recipe.FindRecipes();
+                check(Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(regularPill.RecipeIndex),
+                    "native condensed angler sees the regular Foundation Pill recipe at the original alchemy cauldron");
+                check(CondensedCount(ModContent.ItemType<Content.Items.HandGenerated.LowGradeSpiritCore>()) == 0,
+                    "native condensed angler has no boss core for the alternative recipe");
+                int foundationSlot = CraftProgressionAuditItem(check, condensed, nextPill);
+                check(condensed.inventory[foundationSlot].type == nextPill && CondensedCount(nextPill) == 1
+                    && CondensedCount(root) == pillRoots - FoundationPill.GreenwoodRootCost
+                    && CondensedCount(stone) == pillStones - FoundationPill.SpiritStoneCost
+                    && CondensedCount(slag) == pillSlag - FoundationPill.FurnaceSlagCost
+                    && condensedState.CaptureSnapshot() == condensedProgress,
+                    "native condensed angler crafts the Foundation Pill from exact fished materials without changing realm");
+                const string cloud = "tribulation_cloud_avatar";
+                bool previouslyDowned = DownedBossSystem.DownedBosses.Remove(cloud);
+                try
+                {
+                    var pill = condensed.inventory[foundationSlot];
+                    check(!CombinedHooks.CanUseItem(condensed, pill) && pill.ModItem.UseItem(condensed) is false
+                        && pill.stack == 1 && condensedState.CaptureSnapshot() == condensedProgress,
+                        "native newly crafted Foundation Pill remains intact until the cloud avatar victory");
+                }
+                finally
+                {
+                    if (previouslyDowned) DownedBossSystem.DownedBosses.Add(cloud);
+                }
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
