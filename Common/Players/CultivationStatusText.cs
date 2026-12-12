@@ -103,7 +103,7 @@ public static class CultivationStatusText
             CultivationStage.Tribulation => string.Join(" ", MoonboneSources()) + " " + Language.GetTextValue(key,
                 NpcName("BrokenHeavenInspector"), NpcName("HeavenTabletGuardian"),
                 ItemName("SummonHeavenTabletRubbingBrokenHeavenInspector"), ItemName("MoonboneBiomeBlock"),
-                MoonboneAbyssBiome.RequiredTiles, NpcName("MoonboneCultivator")),
+                MoonboneAbyssBiome.RequiredTiles, NpcName("MoonboneCultivator"), ItemName("Moonbone")),
             CultivationStage.DaoSevering => string.Join(" ", DaoSeveringDustSources()) + " " + Language.GetTextValue(key,
                 ItemName("SummonMoonboneRitualTalisman"), ItemName("SummonMoonboneRitualTalismanOldHeavenDaoCore"),
                 ItemName("MoonboneRitualTalisman"), ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles),
@@ -177,9 +177,13 @@ public static class CultivationStatusText
 
     internal static string[] MoonboneSources() =>
     [
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationGate", NpcName("BrokenHeavenInspector")),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationAbyssSource", NpcName("MoonboneCultivator"))
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationGate",
+            NpcName("BrokenHeavenInspector"), ItemName("Moonbone"), StageName(CultivationStage.Tribulation)),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationAbyssSource",
+            NpcName("MoonboneCultivator"), ItemName("Moonbone"), MoonboneRockName())
     ];
+
+    internal static string MoonboneRockName() => Language.GetTextValue("Mods.XianXia.Tiles.MoonboneTile.MapEntry");
 
     internal static string[] DaoSeveringDustSources() =>
     [

@@ -648,14 +648,19 @@ public partial class SummonAuditSystem
                     && !tribulationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>())),
                     "native bilingual Tribulation guide identifies the artificial abyss and its pre-breakthrough Moonbone source");
                 string cultivator = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>());
+                string moonboneName = Lang.GetItemNameValue(ModContent.ItemType<Moonbone>());
+                var rock = ModContent.GetInstance<Content.Tiles.MoonboneTile>();
+                string rockName = rock.GetLocalization("MapEntry").Value;
                 string artificialSource = culture == GameCulture.CultureName.Chinese
-                    ? $"进入人工深渊后，击败{cultivator}获取月骸" : $"In the artificial abyss, hunt {cultivator} for Moonbone";
+                    ? $"进入人工深渊后，击败{cultivator}获取{moonboneName}" : $"In the artificial abyss, hunt {cultivator} for {moonboneName}";
                 string materialSource = ledger.GetLocalization("Guidance.MoonboneSource")
-                    .Format(Lang.GetItemNameValue(ModContent.ItemType<Moonbone>()), cultivator);
-                string naturalMining = culture == GameCulture.CultureName.Chinese ? "天然月骸地块" : "natural Moonbone blocks";
+                    .Format(moonboneName, cultivator, rockName);
+                string naturalMining = culture == GameCulture.CultureName.Chinese ? $"天然{rockName}" : $"natural {rockName}";
                 check(tribulationSource.Contains(artificialSource, StringComparison.Ordinal)
+                    && moonboneSources[0].Contains(moonboneName, StringComparison.Ordinal)
+                    && moonboneSources[0].Contains(CultivationStatusText.StageName(CultivationStage.Tribulation), StringComparison.Ordinal)
                     && moonboneSources[1].Contains(naturalMining, StringComparison.Ordinal)
-                    && materialSource.Contains(naturalMining, StringComparison.Ordinal),
+                    && materialSource.Contains(naturalMining, StringComparison.Ordinal) && !naturalMining.Contains("Mods.XianXia."),
                     "native Moonbone guidance distinguishes natural mining from hunting in a constructed abyss");
                 check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == abyssBlock
                     && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.SequenceEqual(new[] { Condition.DownedMoonLord })

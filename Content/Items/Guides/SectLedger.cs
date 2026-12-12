@@ -959,7 +959,8 @@ public class SectLedger : ModItem
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.CelestialPuppet>()));
                 else if (group.Key == ModContent.ItemType<Moonbone>())
                     result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
-                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()));
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()),
+                        CultivationStatusText.MoonboneRockName());
             }
             if (missingMaterials.Count == 0 && nextRecipe.requiredTile.Count == 1)
             {
