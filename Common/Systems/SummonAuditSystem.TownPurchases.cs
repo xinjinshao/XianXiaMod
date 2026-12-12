@@ -401,7 +401,12 @@ public partial class SummonAuditSystem
 
     private static void AuditPurchasedTrialStrikeTargets(Action<bool, string> check, Player owner, Projectile strike)
     {
-        var originalOwner = owner.Center;
+        var originalOwner = (owner.Center, owner.velocity, owner.statLife, owner.statLifeMax2, owner.immune, owner.immuneTime);
+        var engine = (Main.netMode, Main.myPlayer, Main.combatText, strike.owner, strike.penetrate);
+        Player previousSpectator = Main.player[1];
+        int[] cooldowns = (int[])owner.hurtCooldowns.Clone();
+        int[] buffs = (int[])owner.buffType.Clone(), buffTimes = (int[])owner.buffTime.Clone();
+        int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
         var origin = strike.Center.ToTileCoordinates();
         var terrain = new AuditTileSnapshot[8, 3];
         for (int x = 0; x < terrain.GetLength(0); x++)
@@ -414,13 +419,29 @@ public partial class SummonAuditSystem
                 Main.tile[origin.X - 2 + x, origin.Y - 1 + y].ClearEverything();
 
             owner.Center = strike.Center;
-            var spectator = new Player { whoAmI = 1, active = true, statLife = 100, Center = strike.Center };
+            var spectator = new Player { whoAmI = 1, active = true, statLife = 100, statLifeMax2 = 100, Center = strike.Center };
             check(strike.Hitbox.Intersects(owner.Hitbox) && strike.ModProjectile.CanHitPlayer(owner)
                 && strike.Hitbox.Intersects(spectator.Hitbox) && !strike.ModProjectile.CanHitPlayer(spectator),
                 "native purchased Foundation strike allows its owner and protects a spectator at the same position");
+            Main.player[1] = spectator;
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            strike.penetrate = -1;
+            Main.myPlayer = strike.owner = spectator.whoAmI;
+            strike.Damage();
+            check(spectator.statLife == 100 && !spectator.HasBuff(disorder),
+                "native purchased Foundation strike applies no damage or disorder to the overlapping spectator");
+            Main.myPlayer = strike.owner = owner.whoAmI;
+            owner.statLife = owner.statLifeMax2 = 1000;
+            owner.immune = false;
+            owner.immuneTime = 0;
+            Array.Clear(owner.hurtCooldowns);
             owner.Center += new Microsoft.Xna.Framework.Vector2(64, 0);
             check(!strike.Hitbox.Intersects(owner.Hitbox) && strike.ModProjectile.CanHitPlayer(owner),
                 "native sideways movement leaves the purchased Foundation strike hitbox in clear terrain");
+            strike.Damage();
+            check(owner.statLife == 1000 && !owner.HasBuff(disorder),
+                "native purchased Foundation strike does no damage after the owner steps outside the hitbox");
             for (int y = -1; y <= 1; y++)
             {
                 Tile wall = Main.tile[origin.X + 2, origin.Y + y];
@@ -429,10 +450,19 @@ public partial class SummonAuditSystem
             }
             check(!strike.ModProjectile.CanHitPlayer(owner),
                 "native solid terrain blocks the purchased Foundation strike's player hit gate");
+            owner.Center = strike.Center;
+            strike.Damage();
+            check(owner.statLife is > 0 and < 1000 && owner.HasBuff(disorder),
+                "native purchased Foundation strike damages and debuffs the overlapping owner in clear line of sight");
         }
         finally
         {
-            owner.Center = originalOwner;
+            (owner.Center, owner.velocity, owner.statLife, owner.statLifeMax2, owner.immune, owner.immuneTime) = originalOwner;
+            (Main.netMode, Main.myPlayer, Main.combatText, strike.owner, strike.penetrate) = engine;
+            Main.player[1] = previousSpectator;
+            cooldowns.CopyTo(owner.hurtCooldowns, 0);
+            buffs.CopyTo(owner.buffType, 0);
+            buffTimes.CopyTo(owner.buffTime, 0);
             for (int x = 0; x < terrain.GetLength(0); x++)
             for (int y = 0; y < terrain.GetLength(1); y++)
                 terrain[x, y].Restore(Main.tile[origin.X - 2 + x, origin.Y - 1 + y]);
