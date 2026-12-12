@@ -41,7 +41,8 @@
         },
         "MoonboneBiomeBlock": {
           "DisplayName": "月骸骨砖",
-          "Tooltip": "拆除返还地块，不产出天然材料"
+          "Tooltip": "拆除后返还月骸骨砖。",
+          "Hunt": "击败月亮领主后，可在人工月骨深渊击败{0}获取{1}。"
         }
       },
       "Tiles": {

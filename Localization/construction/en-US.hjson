@@ -41,7 +41,8 @@
         },
         "MoonboneBiomeBlock": {
           "DisplayName": "Moonbone Brick",
-          "Tooltip": "Mining returns this block, not natural materials"
+          "Tooltip": "Mining returns the placed brick.",
+          "Hunt": "After defeating Moon Lord, hunt {0} in the artificial Moonbone Abyss for {1}."
         }
       },
       "Tiles": {

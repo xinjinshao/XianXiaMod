@@ -119,6 +119,18 @@ public partial class SummonAuditSystem
                         check(gate == null ? locks.Length == 0 : locks.Length == 1 && locks[0].Text ==
                             Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecipeGate", gate.Description.Value),
                             "native construction tooltip follows the actual world crafting condition");
+                        if (item.ModItem is MoonboneBiomeBlock)
+                        {
+                            string enemy = Lang.GetNPCNameValue(ModContent.NPCType<MoonboneCultivator>());
+                            string drop = Lang.GetItemNameValue(ModContent.ItemType<Moonbone>());
+                            var hunt = lines.Single(line => line.Name == "MoonboneHunt");
+                            string gateText = culture == GameCulture.CultureName.Chinese ? "击败月亮领主后" : "After defeating Moon Lord";
+                            check(hunt.Text.Contains(enemy, StringComparison.Ordinal)
+                                && hunt.Text.Contains(drop, StringComparison.Ordinal)
+                                && hunt.Text.Contains(gateText, StringComparison.Ordinal)
+                                && !hunt.Text.Contains("Mods.XianXia.") && !hunt.Text.Contains("{"),
+                                "native Moonbone brick tooltip identifies the hunt, material and world gate before and after unlocking");
+                        }
                     }
                 }
             }

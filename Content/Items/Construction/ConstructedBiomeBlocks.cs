@@ -5,6 +5,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Content.Items.Construction;
@@ -127,4 +128,12 @@ public class MoonboneBiomeBlock : ConstructedBiomeBlock
     protected override int Ingredient => ItemID.StoneBlock;
     protected override int Amount => 100;
     protected override Condition Gate => Condition.DownedMoonLord;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(new TooltipLine(Mod, "MoonboneHunt", this.GetLocalization("Hunt").Format(
+            Lang.GetNPCNameValue(ModContent.NPCType<MoonboneCultivator>()),
+            Lang.GetItemNameValue(ModContent.ItemType<Moonbone>()))));
+    }
 }
