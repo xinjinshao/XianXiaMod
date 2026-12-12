@@ -132,9 +132,12 @@ public partial class SummonAuditSystem
                     ? Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", CultivationStatusText.StageName(CultivationStage.QiAwakening),
                         global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost, global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
                         Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>()),
-                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()))
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()),
+                        Lang.GetItemNameValue(stone), Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.SpiritGel>()),
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Consumables.QiDrawingTalisman>()),
+                        Lang.GetItemNameValue(ItemID.WorkBench))
                     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
-                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()));
+                        Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Fishing.SpiritVeinFishingCrate>()), Lang.GetItemNameValue(stone));
                 expectedHint += " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein",
                             40, 40, Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Construction.SpiritVeinBiomeBlock>()),
                             Lang.GetItemNameValue(ItemID.StoneBlock), Lang.GetItemNameValue(ItemID.FallenStar),

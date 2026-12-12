@@ -31,9 +31,9 @@
         "NoActiveTrial": "No trial currently active",
         "Weakness": "Tribulation weakness: {0}s remaining",
         "DragHint": "Hold Shift and drag with the left mouse button for this world session. Save a position through client settings.",
-        "DiscoverySeek": "Find and carry a Low-Grade Spirit Stone to discover energy. Try spirit-vein enemies, an underground Gold Chest in a world created with XianXia world generation enabled, or fish for {0} in Shallow Spirit Vein waters.",
+        "DiscoverySeek": "Find and carry a {1} to discover energy. Try spirit-vein enemies, an underground Gold Chest in a world created with XianXia world generation enabled, or fish for {0} in Shallow Spirit Vein waters.",
         "ArtificialSpiritVein": "If you cannot find a vein, craft {2} ×{0} at a {5} using {3} ×{0} and {4} ×1. Group at least {1} blocks together and stand near the center to activate a player-built Shallow Spirit Vein.",
-        "DiscoveryFound": "Energy discovered. At a Work Bench, craft a Qi-Drawing Talisman with {1} Low-Grade Spirit Stones and {2} Spirit Gel, then hold and use it to reach {0}. For Spirit Gel, defeat {3} or fish up and open a {4} in a natural or player-built Shallow Spirit Vein."
+        "DiscoveryFound": "Energy discovered. At a {8}, combine {1} × {5} and {2} × {6} to craft a {7}, then use it to reach {0}. In a natural or player-built Shallow Spirit Vein, defeat {3} for {6} or fish for a {4}. Open the crate to collect the materials."
       }
     }
   }
