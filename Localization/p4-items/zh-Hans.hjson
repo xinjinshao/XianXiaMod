@@ -1,15 +1,15 @@
 Mods: {
 	XianXia: {
 		Items: {
-			SpiritVeinWyrmTrophy: { DisplayName: "灵脉蠕虫战旗" Tooltip: "" }
+			SpiritVeinWyrmTrophy: { DisplayName: "灵脉蠕虫战旗" Tooltip: "纪念灵脉蠕虫的可放置战利品。" }
 			GardenWardenMask: { DisplayName: "守园人面具" Tooltip: "装备在头部时装栏" }
-			BlackFurnaceIronGolemPet: { DisplayName: "玄炉铁傀宠物" Tooltip: "" }
+			BlackFurnaceIronGolemPet: { DisplayName: "玄炉铁傀宠物" Tooltip: "召唤一只迷你玄炉铁傀作为观赏宠物。" }
 			TribulationCloudBottle: { DisplayName: "劫云瓶" Tooltip: "提供云朵二段跳并免疫带电\n与云朵瓶同时装备不会增加额外跳跃" }
 			ThunderMarshJiaoWing: { DisplayName: "雷泽蛟翼" Tooltip: "允许飞行和缓慢下落\n飞行时间：2秒\n困难模式早期飞行装备，后续可升级为月骨真君翼\n雷泽蛟掉落，击败后也可制作" RecipeCondition: "在困难模式击败雷泽蛟" }
-			AbyssalStarWombLamp: { DisplayName: "星渊胎主灯" Tooltip: "" }
+			AbyssalStarWombLamp: { DisplayName: "星渊胎主灯" Tooltip: "可放置的灯具。连接电线即可切换亮灭。" }
 			FormlessSwordSoulCostume: { DisplayName: "无相剑魂时装" Tooltip: "装备在身体时装栏" }
-			MedicineKingCauldronDecoration: { DisplayName: "药王鼎" Tooltip: "" }
-			SmallTabletPet: { DisplayName: "小天碑宠物" Tooltip: "" }
+			MedicineKingCauldronDecoration: { DisplayName: "药王鼎" Tooltip: "药王丹鼎造型的可放置摆设。" }
+			SmallTabletPet: { DisplayName: "小天碑宠物" Tooltip: "召唤一块小天碑作为观赏宠物。" }
 			InspectorMask: { DisplayName: "监察使面具" Tooltip: "装备在头部时装栏" }
 			MoonboneImmortalWingAccessory: { DisplayName: "月骨真君翼" Tooltip: "允许飞行和缓慢下落\n飞行时间：3秒\n雷泽蛟翼的月后升级\n月骨仙君掉落，击败后也可制作" RecipeCondition: "在困难模式击败月亮领主和月骨仙君" }
 			SilentTabletDecoration: { DisplayName: "沉默天碑" Tooltip: "经典模式每次击败旧天道核心必定掉落；专家和大师模式从其宝藏袋获得。" }

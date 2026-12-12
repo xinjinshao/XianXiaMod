@@ -1,15 +1,15 @@
 Mods: {
 	XianXia: {
 		Items: {
-			SpiritVeinWyrmTrophy: { DisplayName: "Spirit Vein Wyrm Trophy" Tooltip: "" }
+			SpiritVeinWyrmTrophy: { DisplayName: "Spirit Vein Wyrm Trophy" Tooltip: "Placeable trophy commemorating the Spirit Vein Wyrm." }
 			GardenWardenMask: { DisplayName: "Garden Warden Mask" Tooltip: "Equip in the head vanity slot" }
-			BlackFurnaceIronGolemPet: { DisplayName: "Black Furnace Iron Golem Pet" Tooltip: "" }
+			BlackFurnaceIronGolemPet: { DisplayName: "Black Furnace Iron Golem Pet" Tooltip: "Summons a miniature Black Furnace Iron Golem as a vanity pet." }
 			TribulationCloudBottle: { DisplayName: "Tribulation Cloud in a Bottle" Tooltip: "Grants a cloud double jump and immunity to Electrified\nDoes not add another jump when combined with Cloud in a Bottle" }
 			ThunderMarshJiaoWing: { DisplayName: "Thunder Marsh Jiao Wing" Tooltip: "Allows flight and slow fall\nFlight time: 2 seconds\nAn early Hardmode wing; Moonbone Immortal wings provide a later upgrade\nDropped by Thunder Marsh Jiao, or crafted after defeating it" RecipeCondition: "Defeat Thunder Marsh Jiao in Hardmode" }
-			AbyssalStarWombLamp: { DisplayName: "Abyssal Star Womb Lamp" Tooltip: "" }
+			AbyssalStarWombLamp: { DisplayName: "Abyssal Star Womb Lamp" Tooltip: "Placeable lamp. Connect it to wiring to switch its light on or off." }
 			FormlessSwordSoulCostume: { DisplayName: "Formless Sword Soul Costume" Tooltip: "Equip in the body vanity slot" }
-			MedicineKingCauldronDecoration: { DisplayName: "Medicine King Cauldron" Tooltip: "" }
-			SmallTabletPet: { DisplayName: "Small Tablet Pet" Tooltip: "" }
+			MedicineKingCauldronDecoration: { DisplayName: "Medicine King Cauldron" Tooltip: "Placeable decoration shaped like the Medicine King's cauldron." }
+			SmallTabletPet: { DisplayName: "Small Tablet Pet" Tooltip: "Summons a small heavenly tablet as a vanity pet." }
 			InspectorMask: { DisplayName: "Broken Heaven Inspector Mask" Tooltip: "Equip in the head vanity slot" }
 			MoonboneImmortalWingAccessory: { DisplayName: "Moonbone Immortal Wing" Tooltip: "Allows flight and slow fall\nFlight time: 3 seconds\nA post-Moon Lord upgrade to Thunder Marsh Jiao wings\nDropped by Moonbone Immortal, or crafted after defeating it" RecipeCondition: "Defeat Moon Lord and Moonbone Immortal in Hardmode" }
 			SilentTabletDecoration: { DisplayName: "Silent Heavenly Tablet" Tooltip: "Guaranteed on every Old Heaven Dao Core defeat in Classic, or from its Treasure Bag in Expert and Master." }

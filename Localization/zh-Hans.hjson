@@ -34,40 +34,6 @@ Mods: {
 				Tooltip: 召唤灵脉蠕虫。这是第一场修行试炼。
 			}
 
-			AbyssalStarWombLamp: {
-				// DisplayName: Abyssal Star Womb Lamp
-				// Tooltip: ""
-			}
-
-			BlackFurnaceIronGolemPet: {
-				// DisplayName: Black Furnace Iron Golem Pet
-				// Tooltip: ""
-			}
-
-			MedicineKingCauldronDecoration: {
-				// DisplayName: Medicine King Cauldron Decoration
-				// Tooltip: ""
-			}
-
-			SmallTabletPet: {
-				// DisplayName: Small Tablet Pet
-				// Tooltip: ""
-			}
-
-			SpiritVeinWyrmTrophy: {
-				// DisplayName: Spirit Vein Wyrm Trophy
-				// Tooltip: ""
-			}
-
-			LowGradeSpiritCore: {
-				// DisplayName: Low Grade Spirit Core
-				// Tooltip: ""
-			}
-
-			TornTalismanPaper: {
-				// DisplayName: Torn Talisman Paper
-				// Tooltip: ""
-			}
 		}
 
 		Projectiles: {
