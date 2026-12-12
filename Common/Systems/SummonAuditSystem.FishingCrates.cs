@@ -1334,7 +1334,8 @@ public partial class SummonAuditSystem
         const int workbenchWoodCost = 10;
         check(Count(ItemID.WorkBench) == 0 && Count(ItemID.Wood) == 0,
             "native freshwater route starts without a workbench or its wood");
-        int harvestedWood = AuditHarvestVanillaWood(check, angler, workbenchWoodCost);
+        var harvestedSites = new HashSet<Point>();
+        int harvestedWood = AuditHarvestVanillaWood(check, angler, workbenchWoodCost, harvestedSites);
         CraftProgressionAuditItem(check, angler, ItemID.WorkBench);
         check(Count(ItemID.Wood) == harvestedWood - workbenchWoodCost,
             "native workbench crafting spends ten gathered wood");
@@ -1344,7 +1345,7 @@ public partial class SummonAuditSystem
         int rootBefore = Count(root), stonesBefore = Count(stone);
         check(Count(ItemID.Bottle) == 0 && angler.adjTile[TileID.WorkBenches],
             "native freshwater alchemy station craft starts with the placed bench and no bottle");
-        int bottles = AuditCraftFishedAlchemyBottles(check, angler, x + 8, y);
+        int bottles = AuditCraftFishedAlchemyBottles(check, angler, x + 8, y, harvestedSites);
         int cauldronSlot = CraftProgressionAuditItem(check, angler, ModContent.ItemType<AlchemyCauldron>());
         check(Count(root) == rootBefore - AlchemyCauldron.GreenwoodRootCost
             && Count(stone) == stonesBefore - AlchemyCauldron.SpiritStoneCost && Count(ItemID.Bottle) == bottles - 1,
@@ -1398,7 +1399,7 @@ public partial class SummonAuditSystem
                 Main.npc[index] = new NPC { whoAmI = index };
             Main.combatText = Enumerable.Range(0, previousCombatText.Length)
                 .Select(_ => new CombatText { active = true }).ToArray();
-            AuditFishedGardenPrerequisite(check, trialAngler, x, y + 22);
+            AuditFishedGardenPrerequisite(check, trialAngler, x, y + 22, harvestedSites);
             expectedMaterials[stone] -= EarlyFishedTrialStoneCost;
             expectedMaterials[ModContent.ItemType<GreenwoodRoot>()] -= GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost;
             var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22, earnedGardenPrerequisite: true);
@@ -1589,7 +1590,7 @@ public partial class SummonAuditSystem
         return state;
     }
 
-    private static void AuditFishedGardenPrerequisite(Action<bool, string> check, Player actor, int x, int y)
+    private static void AuditFishedGardenPrerequisite(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
     {
         const string garden = "garden_warden";
         const int width = 12;
@@ -1643,7 +1644,7 @@ public partial class SummonAuditSystem
             AuditCollectIncenseGel(check, actor, gelShortfall, Main.item.Where(item => item.active).ToHashSet());
             int gelBefore = Count(gel);
             check(Count(ItemID.Cloud) == 0, "native freshwater character starts with no cloud blocks");
-            AuditMineVanillaMaterial(check, actor, x + width + 2, y - 2, TileID.Cloud, ItemID.Cloud, 2 * cloudCost);
+            AuditMineVanillaMaterial(check, actor, x + width + 2, y - 2, TileID.Cloud, ItemID.Cloud, 2 * cloudCost, harvestedSites);
             check(Count(ItemID.Cloud) == 2 * cloudCost, "native cloud mining and pickup supplies both summon recipes");
             int summonType = ModContent.ItemType<SummonThunderCallingJade>();
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<ThunderCallingJade>());
@@ -1656,7 +1657,7 @@ public partial class SummonAuditSystem
                 && Count(stone) == stonesBefore - EarlyFishedTrialStoneCost + QiCondensingPill.SpiritStoneCost,
                 "native two cloud trial summons consume exact fished stones and slime gel at the placed workbench");
             actor.inventory[second].TurnToAir();
-            AuditCraftFishedCondensingPill(check, actor, x + 8, y - 2);
+            AuditCraftFishedCondensingPill(check, actor, x + 8, y - 2, harvestedSites);
             check(Count(stone) == stonesBefore - EarlyFishedTrialStoneCost
                 && Count(root) == rootsBefore - GardenAuditRootCost - QiCondensingPill.GreenwoodRootCost,
                 "native early fishing progression spends exactly the earned stone and root budget");
@@ -1714,7 +1715,7 @@ public partial class SummonAuditSystem
             $"native freshwater progression consumes the crafted item to enter {target}");
     }
 
-    private static void AuditCraftFishedCondensingPill(Action<bool, string> check, Player actor, int x, int y)
+    private static void AuditCraftFishedCondensingPill(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
     {
         int tileType = ModContent.TileType<EarthClayFurnaceTile>();
         var tiles = new AuditTileSnapshot[3, 4];
@@ -1727,9 +1728,9 @@ public partial class SummonAuditSystem
         {
             check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock) && !actor.HasItem(ItemID.Wood),
                 "native freshwater clay furnace inputs start with an empty material inventory");
-            AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost);
-            AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost);
-            int wood = AuditHarvestVanillaWood(check, actor, EarthClayFurnace.WoodCost);
+            AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost, harvestedSites);
+            AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost, harvestedSites);
+            int wood = AuditHarvestVanillaWood(check, actor, EarthClayFurnace.WoodCost, harvestedSites);
             int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
             check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock)
                 && actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == wood - EarthClayFurnace.WoodCost,
@@ -1756,7 +1757,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int AuditCraftFishedAlchemyBottles(Action<bool, string> check, Player actor, int x, int y)
+    private static int AuditCraftFishedAlchemyBottles(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
     {
         int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
         var tiles = new AuditTileSnapshot[3, 3];
@@ -1768,12 +1769,12 @@ public partial class SummonAuditSystem
         try
         {
             check(Count(ItemID.SandBlock) == 0 && Count(ItemID.Glass) == 0, "native alchemy bottle route starts without sand or glass");
-            AuditMineVanillaMaterial(check, actor, x + 6, y, TileID.Sand, ItemID.SandBlock, 2);
+            AuditMineVanillaMaterial(check, actor, x + 6, y, TileID.Sand, ItemID.SandBlock, 2, harvestedSites);
             const int stoneCost = 20, furnaceWoodCost = 4, torchWoodCost = 1, torchCost = 3;
             int stoneBefore = Count(ItemID.StoneBlock);
-            AuditMineVanillaMaterial(check, actor, x + 6, y + 4, TileID.Stone, ItemID.StoneBlock, stoneCost);
+            AuditMineVanillaMaterial(check, actor, x + 6, y + 4, TileID.Stone, ItemID.StoneBlock, stoneCost, harvestedSites);
             int woodBefore = Count(ItemID.Wood);
-            int harvested = AuditHarvestVanillaWood(check, actor, furnaceWoodCost + torchWoodCost);
+            int harvested = AuditHarvestVanillaWood(check, actor, furnaceWoodCost + torchWoodCost, harvestedSites);
             int gelBefore = Count(ItemID.Gel);
             var combatText = Main.combatText;
             try
@@ -1831,7 +1832,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int AuditHarvestVanillaWood(Action<bool, string> check, Player actor, int required)
+    private static int AuditHarvestVanillaWood(Action<bool, string> check, Player actor, int required, HashSet<Point> harvestedSites)
     {
         const int halfWidth = 4, treeHeight = 40;
         int woodBefore = actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
@@ -1841,13 +1842,18 @@ public partial class SummonAuditSystem
         for (int x = 12; x < Main.maxTilesX - 12 && total < required; x++)
         {
             Tile trunk = Main.tile[x, y], ground = Main.tile[x, y + 1];
-            if (!trunk.HasTile || trunk.TileType != TileID.Trees || !ground.HasTile || ground.TileType != TileID.Grass)
+            if (harvestedSites.Contains(new Point(x, y)) || !trunk.HasTile || trunk.TileType != TileID.Trees || !ground.HasTile || ground.TileType != TileID.Grass)
                 continue;
 
             var cells = new AuditTileSnapshot[2 * halfWidth + 1, treeHeight + 2];
             for (int dx = -halfWidth; dx <= halfWidth; dx++)
             for (int dy = -treeHeight; dy <= 1; dy++)
-                cells[dx + halfWidth, dy + treeHeight] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+            {
+                var cell = new Point(x + dx, y + dy);
+                Tile tile = Main.tile[cell.X, cell.Y];
+                cells[dx + halfWidth, dy + treeHeight] = AuditTileSnapshot.Capture(tile);
+                if (tile.HasTile && tile.TileType == TileID.Trees) harvestedSites.Add(cell);
+            }
             var existing = Main.item.Where(item => item.active).ToHashSet();
             try
             {
@@ -1883,7 +1889,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditMineVanillaMaterial(Action<bool, string> check, Player actor, int x, int y,
-        ushort tileType, int itemType, int required)
+        ushort tileType, int itemType, int required, HashSet<Point> harvestedSites)
     {
         var sources = new List<Point>();
         bool cloud = tileType == TileID.Cloud;
@@ -1892,7 +1898,7 @@ public partial class SummonAuditSystem
         for (int column = 12; column < Main.maxTilesX - 12 && sources.Count < required; column++)
         {
             Tile source = Main.tile[column, row];
-            if (!source.HasTile || source.TileType != tileType) continue;
+            if (!source.HasTile || source.TileType != tileType || harvestedSites.Contains(new Point(column, row))) continue;
             if (tileType == TileID.Sand && Main.tile[column, row - 1].HasTile) continue;
             // Keep tile framing and drops away from furniture in the loaded world.
             bool isolated = true;
@@ -1936,6 +1942,8 @@ public partial class SummonAuditSystem
             int pickPower = new Item(ItemID.CopperPickaxe).pick;
             foreach (Point source in sources)
             {
+                if (loadedTerrain)
+                    check(harvestedSites.Add(source), "native progression mines each loaded-world position only once per fresh character");
                 actor.Center = new Vector2(source.X * 16, (source.Y - 2) * 16);
                 Tile mined = Main.tile[source.X, source.Y];
                 for (int hit = 0; hit < 10 && mined.HasTile; hit++)
