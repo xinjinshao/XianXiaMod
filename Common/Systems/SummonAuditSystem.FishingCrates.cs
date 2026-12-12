@@ -3044,15 +3044,17 @@ public partial class SummonAuditSystem
                 var starSummon = ModContent.GetInstance<SummonStarAbyssMembrane>();
                 var jiaoSummon = ModContent.GetInstance<SummonThunderCallingJadeThunderMarshJiao>();
                 var swordSummon = ModContent.GetInstance<SummonSectTrialToken>();
+                var guardianSummon = ModContent.GetInstance<SummonHeavenTabletRubbing>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
                             || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType
-                            || entry.Npc.type == jiaoSummon.BossType || entry.Npc.type == swordSummon.BossType)).ToArray();
+                            || entry.Npc.type == jiaoSummon.BossType || entry.Npc.type == swordSummon.BossType
+                            || entry.Npc.type == guardianSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
-                var oldWorldTime = (Main.hardMode, Main.dayTime, NPC.downedPlantBoss);
+                var oldWorldTime = (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss);
                 try
                 {
                     Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
@@ -3412,6 +3414,69 @@ public partial class SummonAuditSystem
                         && nascent.Comprehension == golden.Comprehension + 1
                         && (nascent.ClearedStages & golden.ClearedStages) == golden.ClearedStages,
                         "native original angler consumes the commissioned scroll and completes Nascent Soul with both prior rewards");
+
+                    NPC.downedGolemBoss = true;
+                    const int guardianStoneCost = 31;
+                    var guardianInputs = new Dictionary<int, TagCompound>();
+                    AuditFishingLiquid<FallenHeavenPalaceBiome, FallenHeavenConstructedTile, HeavenFishingCrate>(
+                        check, founded, FallenHeavenPalaceBiome.RequiredTiles, guardianInputs, honey: false,
+                        starterFunding: (1, guardianStoneCost));
+                    BringHome(founded, guardianInputs);
+                    int rubbing = ModContent.ItemType<HeavenTabletRubbing>();
+                    int guardianRubbings = FoundedCount(rubbing), guardianStones = FoundedCount(stone);
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    int guardianSlot = CraftProgressionAuditItem(check, founded, guardianSummon.Type);
+                    check(founded.adjTile[TileID.DemonAltar] && FoundedCount(rubbing) == guardianRubbings - 1
+                        && FoundedCount(stone) == guardianStones - guardianStoneCost,
+                        "native original Nascent Soul angler crafts the Guardian summon with its fished rubbing and correct stones");
+                    const int palaceWidth = 16;
+                    ushort palaceTile = (ushort)ModContent.TileType<FallenHeavenConstructedTile>();
+                    for (int index = 0; index < FallenHeavenPalaceBiome.RequiredTiles; index++)
+                        Main.tile[x + index % palaceWidth, y + 2 + index / palaceWidth].ResetToType(palaceTile);
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(founded.InModBiome<FallenHeavenPalaceBiome>() && DownedBossSystem.DownedBosses.Contains(swordSoul),
+                        "native original Nascent Soul angler arrives at the palace with the earned Sword Soul victory");
+                    const string guardian = "heaven_tablet_guardian";
+                    DownedBossSystem.DownedBosses.Remove(guardian);
+                    int fragment = ModContent.ItemType<HeavenDaoFragment>();
+                    check(FoundedCount(fragment) == 0, "native original angler has no Heaven Dao fragment before the Guardian fight");
+                    var beforeGuardianLoot = Main.item.Where(item => item.active).ToHashSet();
+                    AuditUseEarlyFishedSummon(check, founded, guardianSlot, guardianSummon, guardian,
+                        boss => AuditDefeatForProgressionLoot(check, founded, boss, beforeGuardianLoot,
+                            ModContent.ItemType<Content.Items.TreasureBags.HeavenTabletGuardianBag>(), fragment));
+                    Item[] fragmentDrops = Main.item.Where(item => item.active && item.type == fragment
+                        && !beforeGuardianLoot.Contains(item)).ToArray();
+                    int fragments = fragmentDrops.Sum(item => item.stack);
+                    check(fragments > 0, "native original angler's Guardian victory awards Heaven Dao fragments");
+                    foreach (Item drop in fragmentDrops)
+                    {
+                        check(founded.GetItem(founded.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native actual Guardian fragment enters the original angler's inventory");
+                        drop.TurnToAir();
+                    }
+                    int fragmentSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == fragment && !item.IsAir);
+                    check(fragmentSlot >= 0 && CombinedHooks.CanUseItem(founded, founded.inventory[fragmentSlot]),
+                        "native Guardian reward enables Spirit Severing after the earned Nascent Soul trial");
+                    founded.selectedItem = fragmentSlot;
+                    founded.itemAnimation = founded.itemTime = 0;
+                    founded.controlUseItem = founded.releaseUseItem = true;
+                    founded.ItemCheck();
+                    founded.controlUseItem = false;
+                    check(FoundedCount(fragment) == fragments - 1 && foundedState.cultivationStage == CultivationStage.SpiritSevering,
+                        "native original angler consumes exactly one Guardian fragment to start Spirit Severing");
+                    AuditEarnedFieldTrial(check, foundedState, CultivationStage.SpiritSevering);
+                    var severing = foundedState.CaptureSnapshot();
+                    check(severing.Comprehension == nascent.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
+                        && (severing.ClearedStages & nascent.ClearedStages) == nascent.ClearedStages,
+                        "native original angler completes Spirit Severing while retaining earlier trial rewards and the original bench");
                 }
                 finally
                 {
@@ -3422,7 +3487,7 @@ public partial class SummonAuditSystem
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
                     worldProgress.LoadWorldData(savedProgress);
-                    (Main.hardMode, Main.dayTime, NPC.downedPlantBoss) = oldWorldTime;
+                    (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss) = oldWorldTime;
                     killCounts.CopyTo(NPC.killCount, 0);
                     Main.combatText = combatText;
                 }
