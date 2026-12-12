@@ -11,6 +11,7 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
+using XianXia.Content.Tiles;
 using XianXia.Content.Tiles.Construction;
 
 namespace XianXia.Common.Systems;
@@ -21,9 +22,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int naturallySpawnedSlime = -1, naturalSlimeTicks, naturalVeinCandidates;
     private int naturalGelDropCount, naturalGelStableTicks;
     private int naturalGelCycle, naturalGelCollected;
-    private bool starterReadyToCraft, starterStoneSeeded, starterTalismanCrafted, starterTalismanUsed;
+    private bool starterReadyToCraft, starterSeamReported, starterTalismanCrafted, starterTalismanUsed;
     private bool starterSuppliesReported, starterCraftReported;
     private readonly int[] naturalGelBaseline = new int[2];
+    private readonly int[] naturalStoneBaseline = new int[2];
+    private const int StarterSeamOffset = 9;
 
     private void CheckNaturalStarterSlime(bool server)
     {
@@ -133,6 +136,19 @@ public sealed partial class LocalMultiplayerAuditSystem
             starterReadyToCraft = true;
             if (server)
             {
+                int stone = ModContent.ItemType<LowGradeSpiritStone>();
+                // Separate ore yields from any optional stone drop from the slime.
+                foreach (Item item in Main.ActiveItems)
+                {
+                    if (item.type != stone) continue;
+                    int slot = item.whoAmI;
+                    item.TurnToAir();
+                    NetMessage.SendData(MessageID.SyncItem, number: slot);
+                }
+                ushort ore = (ushort)ModContent.TileType<SpiritOreTile>();
+                for (int dx = 0; dx < QiDrawingTalisman.SpiritStoneCost; dx++)
+                    Main.tile[x + StarterSeamOffset + dx, y - 1].ResetToType(ore);
+                NetMessage.SendTileSquare(-1, x + StarterSeamOffset, y - 1, QiDrawingTalisman.SpiritStoneCost, 1);
                 WorldGen.PlaceObject(x + 4, y - 1, TileID.WorkBenches);
                 NetMessage.SendTileSquare(-1, x + 4, y - 1, 4, 3);
             }
@@ -148,28 +164,41 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckStarterAwakening(bool server, int x, int y)
     {
-        const int stoneSlot = 9, talismanSlot = 8;
+        const int talismanSlot = 8;
         var collector = Main.player[0];
         var observer = Main.player[1];
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
         string root = Main.SavePath;
+        int ore = ModContent.TileType<SpiritOreTile>();
+        int[] unmined = Enumerable.Range(x + StarterSeamOffset, QiDrawingTalisman.SpiritStoneCost)
+            .Where(column => Main.tile[column, y - 1].HasTile && Main.tile[column, y - 1].TileType == ore).ToArray();
+        Item[] looseStones = Main.item.Where(item => item.active && item.type == stone).ToArray();
+        int StoneCount(Player player) => player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
+        if (!starterSeamReported)
+        {
+            if (unmined.Length != QiDrawingTalisman.SpiritStoneCost || looseStones.Length != 0) return;
+            naturalStoneBaseline[0] = StoneCount(collector);
+            naturalStoneBaseline[1] = StoneCount(observer);
+            starterSeamReported = true;
+            Report($"Loopback starter ore ready {role} blocks={unmined.Length}");
+        }
+        bool mine = File.Exists(Path.Combine(root, "mine-starter-ore.enabled"));
         bool craft = File.Exists(Path.Combine(root, "craft-starter-talisman.enabled"));
         bool use = File.Exists(Path.Combine(root, "use-starter-talisman.enabled"));
         if (!server && role == "Reader0")
         {
             collector.Center = new Vector2((x + 4) * 16, y * 16 - 24);
-            if (!starterStoneSeeded)
+            if (mine && !starterSuppliesReported)
             {
-                if (!collector.inventory[stoneSlot].IsAir || !collector.inventory[talismanSlot].IsAir)
+                if (looseStones.Length > 0)
+                    collector.Center = looseStones[0].Center;
+                else if (unmined.Length > 0)
                 {
-                    FailWipe("starter crafting fixture inventory is occupied");
-                    return;
+                    collector.Center = new Vector2(unmined[0] * 16 + 8, y * 16 - 40);
+                    if (naturalSlimeTicks % 8 == 0)
+                        collector.PickTile(unmined[0], y - 1, new Item(ItemID.CopperPickaxe).pick);
                 }
-                // Supply the stones separately. The gel must come from the natural slime pickup.
-                collector.inventory[stoneSlot] = new Item(stone, QiDrawingTalisman.SpiritStoneCost);
-                NetMessage.SendData(MessageID.SyncEquipment, number: collector.whoAmI, number2: stoneSlot);
-                starterStoneSeeded = true;
             }
             if (craft && !starterTalismanCrafted && !CraftStarterTalisman(collector, talisman, talismanSlot)) return;
             if (use && !starterTalismanUsed)
@@ -188,15 +217,16 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (!craft)
         {
-            Item stones = collector.inventory[stoneSlot];
-            if (!starterSuppliesReported && stones.type == stone && stones.stack == QiDrawingTalisman.SpiritStoneCost)
+            if (!starterSuppliesReported && unmined.Length == 0 && looseStones.Length == 0
+                && StoneCount(collector) - naturalStoneBaseline[0] == QiDrawingTalisman.SpiritStoneCost
+                && StoneCount(observer) == naturalStoneBaseline[1])
             {
                 starterSuppliesReported = true;
-                Report($"Loopback starter workbench supplies {role} gel={naturalGelCollected}");
+                Report($"Loopback starter workbench supplies {role} mined={QiDrawingTalisman.SpiritStoneCost} gel={naturalGelCollected}");
             }
             return;
         }
-        if (!collector.inventory[stoneSlot].IsAir
+        if (StoneCount(collector) != naturalStoneBaseline[0] || StoneCount(observer) != naturalStoneBaseline[1]
             || StarterGelCount(collector) - naturalGelBaseline[0] != naturalGelCollected - QiDrawingTalisman.SpiritGelCost
             || StarterGelCount(observer) != naturalGelBaseline[1]) return;
 
@@ -227,7 +257,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         collector.AdjTiles();
         Recipe recipe = AvailableChestRecipe(talisman);
-        if (recipe is null || !Main.mouseItem.IsAir)
+        if (recipe is null || !Main.mouseItem.IsAir || !collector.inventory[outputSlot].IsAir)
         {
             FailWipe("starter talisman recipe is unavailable at the prepared workbench");
             return false;
