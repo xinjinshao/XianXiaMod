@@ -2478,6 +2478,7 @@ public partial class SummonAuditSystem
         state.tribulationKind = XianXiaPlayer.TribulationKind.HeavenTablet;
         string otherTrial = SectLedger.GetNextGuidance(actor);
         string minorAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
+        string demonAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice");
         check(otherTrial.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !otherTrial.Contains(minorAdvice),
             "native tablet trial guidance does not show the minor lightning advice");
@@ -2499,8 +2500,11 @@ public partial class SummonAuditSystem
                 && status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && status.Contains(weakness)
                 && status.Contains("\n" + minorAdvice, StringComparison.Ordinal) == (kind == XianXiaPlayer.TribulationKind.Minor)
+                && status.Contains("\n" + demonAdvice, StringComparison.Ordinal) == (kind == XianXiaPlayer.TribulationKind.HeartDemon)
+                && SectLedger.GetNextGuidance(actor).Contains("\n" + demonAdvice, StringComparison.Ordinal)
+                    == (kind == XianXiaPlayer.TribulationKind.HeartDemon)
                 && state.CaptureSnapshot() == snapshot,
-                "native gauge shares the ledger timer and minor trial advice while retaining intensity");
+                "native gauge shares the ledger timer and the matching trial advice while retaining intensity");
         }
         state.tribulationTimer = 0;
         string retry = CultivationStatusText.Summary(state).Split('\n')[1];
@@ -2512,6 +2516,7 @@ public partial class SummonAuditSystem
             check(status.Contains(gauge.GetLocalization($"Gauge.{warning}").Value)
                 && status.Contains(retry) && status.Contains(weakness)
                 && !status.Contains(minorAdvice, StringComparison.Ordinal)
+                && !status.Contains(demonAdvice, StringComparison.Ordinal)
                 && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native gauge shows retry guidance alongside each pressure warning without changing state");

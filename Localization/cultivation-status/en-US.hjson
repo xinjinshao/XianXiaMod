@@ -23,6 +23,7 @@
           "DaoSevering": "Dao severing tribulation"
         },
         "MinorTrialAdvice": "Move sideways out of the lightning warning. Solid blocks can stop the strike, but it passes through wooden platforms.",
+        "HeartDemonTrialAdvice": "Heart demons pursue the player undergoing the trial. Evade them or fight them off until the survival timer ends.",
         "RetryTrial": "Current realm trial unfinished: use a Training Token to retry",
         "NoActiveTrial": "No trial currently active",
         "Weakness": "Tribulation weakness: {0}s remaining",

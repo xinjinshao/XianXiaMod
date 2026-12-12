@@ -17,8 +17,15 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
   Check(CultivationStatusText.Summary(p).Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTypedTrial",name,2)
     && p.tribulationKind==kind && p.tribulationTimer==61,"Active trial names the replicated kind and rounds time without mutation");
   string advice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
-  Check(CultivationStatusText.ActiveTrialAdviceSuffix(p) == (kind == XianXiaPlayer.TribulationKind.Minor ? "\n" + advice : "")
-    && !advice.Contains("Mods.XianXia."), "Only an active minor trial produces localized lightning advice");
+  string demonAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice");
+  string expectedAdvice = kind switch {
+   XianXiaPlayer.TribulationKind.Minor => "\n" + advice,
+   XianXiaPlayer.TribulationKind.HeartDemon => "\n" + demonAdvice,
+   _ => ""
+  };
+  Check(CultivationStatusText.ActiveTrialAdviceSuffix(p) == expectedAdvice
+    && !advice.Contains("Mods.XianXia.") && !demonAdvice.Contains("Mods.XianXia."),
+    "Active minor and heart demon trials get distinct localized advice");
  }
  p.tribulationKind=(XianXiaPlayer.TribulationKind)99;
  Check(CultivationStatusText.Summary(p).Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial",2),"Unknown trial kind falls back to a generic timer");
@@ -27,6 +34,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  var previousKind = p.tribulationKind;
  p.tribulationKind=XianXiaPlayer.TribulationKind.Minor;
  Check(CultivationStatusText.ActiveTrialAdviceSuffix(p).Length==0,"Stale minor kind without an active timer has no lightning advice");
+ p.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;
+ Check(CultivationStatusText.ActiveTrialAdviceSuffix(p).Length==0,"Stale heart demon kind without an active timer has no advice");
  p.tribulationKind=previousKind;
  p.Cleared=true;text=CultivationStatusText.Summary(p);Check(text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial")),"Cleared trial idle");
  Check(text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness",0)),"Negative weakness clamped");

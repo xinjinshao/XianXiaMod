@@ -23,6 +23,7 @@
           "DaoSevering": "斩道劫"
         },
         "MinorTrialAdvice": "看到落雷预警时向两侧闪避。实心地块能挡住雷击，木平台会被雷击穿过。",
+        "HeartDemonTrialAdvice": "心魔会追击渡劫者。走位躲避或击退心魔，坚持到生存倒计时结束。",
         "RetryTrial": "当前境界天劫未完成：使用天劫训练令重试",
         "NoActiveTrial": "当前没有进行中的天劫",
         "Weakness": "天劫虚弱：剩余{0}秒",

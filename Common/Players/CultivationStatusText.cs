@@ -52,9 +52,16 @@ public static class CultivationStatusText
             : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
     }
 
-    internal static string ActiveTrialAdviceSuffix(XianXiaPlayer player) =>
-        player.tribulationTimer > 0 && player.tribulationKind == XianXiaPlayer.TribulationKind.Minor
-            ? "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice") : "";
+    internal static string ActiveTrialAdviceSuffix(XianXiaPlayer player)
+    {
+        if (player.tribulationTimer <= 0) return "";
+        return player.tribulationKind switch
+        {
+            XianXiaPlayer.TribulationKind.Minor => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice"),
+            XianXiaPlayer.TribulationKind.HeartDemon => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice"),
+            _ => ""
+        };
+    }
 
     internal static string RetryTrialText() =>
         Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
