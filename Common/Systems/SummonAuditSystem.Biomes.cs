@@ -545,6 +545,8 @@ public partial class SummonAuditSystem
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold && actor.InModBiome<TBiome>(),
                 $"native stationary {name} scan retains its last result within the cache interval after removal");
+            scan.InvalidateScan();
+            AuditServerArenaCorrection(check, actor, summons[0].Item.Type, blockItemType, threshold, actor.InModBiome<TBiome>());
             CheckConstructedSummonRequests(check, actor, summons, wrongSite, validSite: false);
             loader.UpdateBiomes(actor);
             check(scan.Count(type) == threshold - 1 && !actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) == 0f,
@@ -599,6 +601,15 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.UnionWith(previousBosses);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
         }
+    }
+
+    private static void AuditServerArenaCorrection(Action<bool, string> check, Player actor, int summonType, int blockType,
+        int threshold, bool cachedBiomeActive)
+    {
+        string nearby = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ArtificialArenaNearby")
+            .Format(threshold - 1, threshold, 1, Lang.GetItemNameValue(blockType));
+        check(cachedBiomeActive && SectLedger.ArenaRecipeGuidance(summonType, actor).StartsWith("\n" + nearby, StringComparison.Ordinal),
+            $"native dedicated-server ledger uses the refreshed {threshold - 1}/{threshold} count while the old biome flag is active");
     }
 
     private static void AuditConstructedSceneTooltip<TItem, TBiome>(Action<bool, string> check, Player actor, int x, int y,

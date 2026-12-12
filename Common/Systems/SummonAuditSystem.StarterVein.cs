@@ -126,8 +126,12 @@ public partial class SummonAuditSystem
                 "native starter slime supplies guaranteed gel and a one-in-four spirit stone drop");
             AuditStarterSlimeLoot(check, actor, slime.Type);
 
+            scan.ResetScan();
+            biomeLoader.UpdateBiomes(actor);
             AuditPlacedItemRecovery(check, actor, x + brickCount - 1, y, recipe.createItem.type);
             scan.ResetScan();
+            AuditServerArenaCorrection(check, actor, summon, recipe.createItem.type, brickCount,
+                actor.InModBiome<ShallowSpiritVeinsBiome>());
             biomeLoader.UpdateBiomes(actor);
             check(scan.Count(tileType) == brickCount - 1 && !actor.InModBiome<ShallowSpiritVeinsBiome>()
                 && slime.SpawnChance(spawn) == 0f, "native removal below the artificial threshold clears starter slime eligibility");

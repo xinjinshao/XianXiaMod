@@ -1028,8 +1028,7 @@ public class SectLedger : ModItem
         };
         var (block, tiles, alreadyInBiome, countNearby) = arena;
         bool canReadCounts = player != null && (Main.netMode == NetmodeID.Server || player.whoAmI == Main.myPlayer);
-        bool useCurrentClientCounts = Main.netMode != NetmodeID.Server && canReadCounts;
-        if (block == 0 || alreadyInBiome && !useCurrentClientCounts) return "";
+        if (block == 0 || alreadyInBiome && !canReadCounts) return "";
         string name = Lang.GetItemNameValue(block);
         int nearby = canReadCounts ? countNearby(player) : 0;
         if (nearby >= tiles) return "";
