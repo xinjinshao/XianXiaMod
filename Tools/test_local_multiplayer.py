@@ -1869,9 +1869,11 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(name, f"Loopback progression apprentice {name} step={step} foundation={stock}")
                     if step == 1 and progression_housing:
                         wait_for("Reader0", "Loopback progression apprentice purchase Reader0 quote=1000")
-                    if step == 2 and progression_housing:
-                        print("Verified apprentice housing, pill stock, purchase and inventory sync on both clients", flush=True)
-                        return
+                if step == 3 and progression_housing:
+                    for name in roles:
+                        wait_for(name, f"Loopback progression apprentice purchase preserved {name}")
+                    print("Verified apprentice purchase, inventory sync and server denial before the boss gate", flush=True)
+                    return
                 if step >= 4:
                     mask = (8, 24, 56, 120, 248, 504)[stage - 3]
                     for name in roles:

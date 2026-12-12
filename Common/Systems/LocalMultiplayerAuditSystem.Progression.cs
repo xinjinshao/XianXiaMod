@@ -68,6 +68,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
         }
         var step = Steps[progressionStep];
+        bool apprenticePurchase = File.Exists(Path.Combine(Main.SavePath, "housing-root-give.enabled"));
+        bool checkPurchasedPill = apprenticePurchase && progressionStep == 3;
+        if (checkPurchasedPill && DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar"))
+        {
+            FailWipe("purchased pill denial requires the cloud avatar to remain undefeated");
+            return;
+        }
         int stage = step[0].Stage;
         var trialSpec = progressionStep >= 4 ? Trials[progressionStep - 4] : default;
         if (awaitingTrial)
@@ -138,9 +145,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             var spec = step[actor.whoAmI];
-            actor.selectedItem = 0;
-            actor.inventory[0] = new Item(Mod.Find<ModItem>(spec.Item).Type, 2);
-            NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
+            bool usePurchasedPill = checkPurchasedPill && actor.whoAmI == 0;
+            actor.selectedItem = usePurchasedPill ? ApprenticePillSlot : 0;
+            if (!usePurchasedPill)
+            {
+                actor.inventory[0] = new Item(Mod.Find<ModItem>(spec.Item).Type, 2);
+                NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
+            }
             NetMessage.SendData(MessageID.PlayerControls, -1, -1, null, actor.whoAmI);
             Item held = actor.HeldItem;
             if (held.ModItem.CanUseItem(actor) != (spec.Stack == 1))
@@ -167,12 +178,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                     && snapshot.Kind == trialSpec.Kind && snapshot.Intensity == spec.Stage - 1
                     && snapshot.ClearedStages == (1 << spec.Stage) - 8
                 : snapshot.Timer == 0 && snapshot.ClearedStages == 0;
-            valid &= snapshot.Stage == spec.Stage && trial
-                && player.inventory[0].ModItem?.Name == spec.Item && player.inventory[0].stack == spec.Stack;
+            var expected = checkPurchasedPill && index == 0 ? Steps[2][0] : spec;
+            valid &= snapshot.Stage == expected.Stage && trial
+                && player.inventory[0].ModItem?.Name == expected.Item && player.inventory[0].stack == expected.Stack;
         }
         if (server) valid &= cooldownSeen == 3;
-        bool apprenticePurchase = File.Exists(Path.Combine(Main.SavePath, "housing-root-give.enabled"));
-        if (apprenticePurchase && progressionStep == 2)
+        if (apprenticePurchase && progressionStep is 2 or 3)
         {
             Item purchased = Main.player[0].inventory[ApprenticePillSlot];
             valid &= purchased.ModItem?.Name == "FoundationPill" && purchased.stack == 1
@@ -184,6 +195,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (progressionStep == 0 && !CheckProgressionHousing(ready: true)) return;
             if (!server && progressionStep is 1 or 2 && !CheckProgressionPillStock(step[Main.myPlayer].Stage))
                 return;
+            if (checkPurchasedPill)
+                Report($"Loopback progression apprentice purchase preserved {role}");
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
             if (progressionStep >= 4) awaitingTrial = true;
             else progressionStep++;
