@@ -45,6 +45,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         Report("Loopback fishing angler disconnected server");
     }
 
+    private static (CultivationFishingCrate Crate, int Tile) FishingCastSite(string root)
+    {
+        if (File.Exists(Path.Combine(root, "fishing-moonbone.enabled")))
+            return (ModContent.GetInstance<MoonboneFishingCrate>(), ModContent.TileType<MoonboneConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-star-abyss.enabled")))
+            return (ModContent.GetInstance<StarAbyssFishingCrate>(), ModContent.TileType<StarAbyssConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-thunder.enabled")))
+            return (ModContent.GetInstance<ThunderFishingCrate>(), ModContent.TileType<ThunderConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-furnace.enabled")))
+            return (ModContent.GetInstance<FurnaceFishingCrate>(), ModContent.TileType<FurnaceConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-greenwood.enabled")))
+            return (ModContent.GetInstance<GreenwoodFishingCrate>(), ModContent.TileType<GreenwoodConstructedTile>());
+        return (ModContent.GetInstance<SpiritVeinFishingCrate>(), ModContent.TileType<SpiritVeinConstructedTile>());
+    }
+
     private void CheckFishingCast(bool server)
     {
         int x = Main.spawnTileX, y = Main.spawnTileY;
@@ -60,15 +75,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
-        bool moonbone = File.Exists(Path.Combine(root, "fishing-moonbone.enabled"));
-        (CultivationFishingCrate Crate, int Tile) site = moonbone
-            ? (ModContent.GetInstance<MoonboneFishingCrate>(), ModContent.TileType<MoonboneConstructedTile>())
-            : File.Exists(Path.Combine(root, "fishing-furnace.enabled"))
-                ? (ModContent.GetInstance<FurnaceFishingCrate>(), ModContent.TileType<FurnaceConstructedTile>())
-                : File.Exists(Path.Combine(root, "fishing-greenwood.enabled"))
-                    ? (ModContent.GetInstance<GreenwoodFishingCrate>(), ModContent.TileType<GreenwoodConstructedTile>())
-                    : (ModContent.GetInstance<SpiritVeinFishingCrate>(), ModContent.TileType<SpiritVeinConstructedTile>());
-        var (fishingCrate, biomeTile) = site;
+        var (fishingCrate, biomeTile) = FishingCastSite(root);
+        bool moonbone = fishingCrate is MoonboneFishingCrate;
+        bool hardmodeOnly = fishingCrate is StarAbyssFishingCrate or ThunderFishingCrate;
+        if (fishingCrate is StarAbyssFishingCrate)
+            x += 200; // The fixture's spawn is already within a generated Thunder Marsh.
         ModBiome biome = fishingCrate.CatchBiome();
         int rodType = landCrate ? ItemID.GoldenFishingRod : ItemID.WoodFishingPole;
         int baitType = landCrate ? ItemID.MasterBait : ItemID.Worm;
@@ -81,9 +92,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && !fishingPondPrepared)
         {
             int bankDepth = fishingCrate is SpiritVeinFishingCrate ? 4 : depth + 2;
-            if (moonbone)
+            if (moonbone || hardmodeOnly)
             {
-                Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+                Main.hardMode = true;
+                NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = moonbone;
                 NetMessage.SendData(MessageID.WorldData);
             }
             for (int dx = -bankWidth; dx <= width; dx++)
@@ -125,6 +137,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         if (!fishingPondReported && angler.InModBiome(biome)
+            && (!hardmodeOnly || Main.hardMode && !NPC.downedPlantBoss && !NPC.downedGolemBoss && !NPC.downedMoonlord)
+            && (!hardmodeOnly || angler.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate == fishingCrate)
             && angler.inventory[rodSlot].type == rodType
             && angler.inventory[baitSlot].type == baitType
             && Main.tile[x + width / 2, y + 4].LiquidAmount > 0)
@@ -249,7 +263,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 finally { Main.rand = previousRandom; }
                 if (++fishingUpdateFrames > 120_000)
                 {
-                    FailWipe($"native {fishingCrate.Name} bite timed out after {fishingBites} bites; biome={angler.InModBiome(fishingCrate.CatchBiome())}, ai={string.Join(",", bobber.ai)}, local={string.Join(",", bobber.localAI)}");
+                    var (eligibleCrate, _) = angler.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite();
+                    FailWipe($"native {fishingCrate.Name} bite timed out after {fishingBites} bites; eligible={eligibleCrate?.Name}, hardmode={Main.hardMode}, ai={string.Join(",", bobber.ai)}, local={string.Join(",", bobber.localAI)}");
                     return;
                 }
             }
