@@ -70,8 +70,18 @@ public partial class SummonAuditSystem
                 check(nextReceiver.ModProjectile.CanDamage() == true,"native current-source shot remains valid after identity synchronization: " + receiver.ModProjectile.Name);
                 ReadNpc(client,firstNpc); ReadShot(receiver,firstShot);
                 check(receiver.ModProjectile.CanDamage() == false,"native replayed NPC and projectile packets cannot restore old hostile damage: " + receiver.ModProjectile.Name);
+                ReadShot(receiver, nextPacket);
+                check(receiver.ModProjectile.CanDamage() == false && !receiver.ModProjectile.CanHitPlayer(Main.player[0])
+                    && BitConverter.ToInt64(ShotWire(receiver), 19) == BitConverter.ToInt64(firstNpc),
+                    "native conflicting projectile snapshot cannot bind an old attack to the new NPC: " + receiver.ModProjectile.Name);
+                ReadShot(nextReceiver, nextPacket);
+                check(nextReceiver.ModProjectile.CanDamage() == true,
+                    "native repeat of the current source snapshot preserves the active attack: " + nextReceiver.ModProjectile.Name);
                 byte[] missing = (byte[])nextPacket.Clone(); Array.Clear(missing,19,8); ReadShot(nextReceiver,missing);
                 check(nextReceiver.ModProjectile.CanDamage() == false,"native zero NPC identity cannot grant damage to a bound hostile shot: " + receiver.ModProjectile.Name);
+                ReadShot(nextReceiver, nextPacket);
+                check(nextReceiver.ModProjectile.CanDamage() == false,
+                    "native later matching snapshot cannot revive an attack after conflicting source metadata: " + nextReceiver.ModProjectile.Name);
                 foreach (Projectile shot in new[] { oldShot,nextShot,receiver,nextReceiver }) { shot.damage = 0; shot.active = false; }
             }
             Main.netMode = NetmodeID.Server; NPC warningParent = Parent(); Projectile warning = Create(ModContent.ProjectileType<TribulationWarningLineProjectile>(),warningParent.GetSource_FromAI());

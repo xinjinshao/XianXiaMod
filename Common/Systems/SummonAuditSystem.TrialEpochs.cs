@@ -143,7 +143,7 @@ public partial class SummonAuditSystem
             long secondSession = state.TribulationSession; system.PostUpdatePlayers(); byte[] retry = LastEpoch(outputs[0]);
             check(secondSession > Math.Abs(BitConverter.ToInt64(retired,retired.Length - 8))
                 && BitConverter.ToInt64(retry,retry.Length - 8) == secondSession,"native actual retry emits a new active identity beyond retired session");
-            Projectile nextShot = Spawn(authority.GetSource_FromThis()), receiver = Spawn(new EntitySource_Misc("TrialEpochReceiver")); byte[] nextWire = ShotWire(nextShot);
+            Projectile nextShot = Spawn(authority.GetSource_FromThis()); byte[] nextWire = ShotWire(nextShot);
             for (int peer = 0; peer < outputs.Length; peer++)
                 NetMessage.SendData(MessageID.SyncProjectile, remoteClient: peer, number: nextShot.whoAmI);
             var expectedShots = new[] { (firstShot.identity, firstShot.owner, firstShot.type, Damaging: false),
@@ -160,6 +160,7 @@ public partial class SummonAuditSystem
                 Netplay.Connection = new RemoteServer();
                 var client = new Player { whoAmI = 0, active = true, statLife = 100 }; client.Center = authority.Center; Main.player[0] = client;
                 var replica = client.GetModPlayer<XianXiaPlayer>(); replica.ApplySnapshot(active);
+                Projectile receiver = Spawn(new EntitySource_Misc("TrialEpochReceiver"));
                 ReadShot(receiver,firstShotWire);
                 check(receiver.ModProjectile.CanDamage() == false,"native owner/observer trial hazard waits for source identity even with active snapshot");
                 Deliver(first[^10..],0); check(replica.TribulationSession == 0,"native trial metadata rejects non-server sender");
@@ -179,6 +180,9 @@ public partial class SummonAuditSystem
                 Decode(first); check(receiver.ModProjectile.CanDamage() == false,"native old active trial packet cannot replay after retirement");
                 check(Decode(retry) == MessageID.ModPacket, "official client decoder accepts trial retry");
                 check(replica.TribulationSession == secondSession && receiver.ModProjectile.CanDamage() == false,"native new trial identity cannot take over old trial projectile");
+                ReadShot(receiver,nextWire);
+                check(receiver.ModProjectile.CanDamage() == false, "native conflicting trial snapshot cannot bind the old projectile to a new session");
+                receiver = Spawn(new EntitySource_Misc("TrialEpochRetryReceiver"));
                 ReadShot(receiver,nextWire); check(receiver.ModProjectile.CanDamage() == true,"native matching current trial projectile remains damaging");
                 var output = outputs[localClient];
                 byte[][] sync = expectedShots.Select(source => output.Sent.LastOrDefault(packet => packet.Length >= 5
@@ -299,16 +303,17 @@ public partial class SummonAuditSystem
             Decode(freshSnapshot);
             Decode(released);
             check(staleState.CaptureSnapshot() == active, "native delayed release cannot erase a reconnected player");
-            ReadShot(receiver, nextWire);
+            Projectile staleReceiver = Spawn(new EntitySource_Misc("TrialEpochStaleReceiver"));
+            ReadShot(staleReceiver, nextWire);
             Decode(retry);
-            check(receiver.ModProjectile.CanDamage() == true, "native stale observer first sees the prior trial as active");
+            check(staleReceiver.ModProjectile.CanDamage() == true, "native stale observer first sees the prior trial as active");
             Decode(disconnect);
             Decode(retry);
-            check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active && receiver.ModProjectile.CanDamage() == false,
+            check(staleState.TribulationSession == 0 && staleState.CaptureSnapshot() == active && staleReceiver.ModProjectile.CanDamage() == false,
                 "native disconnect packet stops stale trial damage before player activity or resources synchronize");
             Decode(reconnect);
             Decode(disconnect);
-            check(staleState.TribulationSession == reconnectSession && receiver.ModProjectile.CanDamage() == false,
+            check(staleState.TribulationSession == reconnectSession && staleReceiver.ModProjectile.CanDamage() == false,
                 "native delayed disconnect does not clear a newer session or rearm the old projectile");
             var pending = new Player { whoAmI = 0, statLife = 100 };
             pending.Center = authority.Center;
