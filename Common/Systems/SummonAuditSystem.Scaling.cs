@@ -104,6 +104,7 @@ public partial class SummonAuditSystem
     private static void AuditBossFightTiming(Action<bool, string> check)
     {
         int previousMode = Main.netMode;
+        Player[] previousPlayers = Main.player.Take(3).ToArray();
         var boss = new NPC();
         boss.SetDefaults(ModContent.NPCType<Content.NPCs.Bosses.GardenWarden>());
         var timing = boss.GetGlobalNPC<BossFightTiming>();
@@ -114,7 +115,11 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.Server;
             check(timing.Complete(boss, 20) == null, "native boss timing ignores client-only spawns");
             int life = boss.lifeMax, damage = boss.damage;
+            Main.player[0] = new Player { active = true, statLife = 100 };
+            Main.player[1] = new Player { active = true, statLife = 100, ghost = true };
+            Main.player[2] = new Player { active = true, statLife = 0, dead = true };
             timing.Begin(boss, uint.MaxValue - 29);
+            Main.player[1].ghost = false;
             boss.playerInteraction[0] = boss.playerInteraction[2] = true;
             boss.damage = 0;
             var sample = timing.Complete(boss, 30);
@@ -122,6 +127,8 @@ public partial class SummonAuditSystem
                 && sample.Value.SpawnLife == life && sample.Value.SpawnContactDamage == damage
                 && sample.Value.Audit == (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1"),
                 "native timing retains spawn stats, counts credited slots and handles tick wraparound");
+            check(sample is { ActivePlayersAtSpawn: 3, LivingPlayersAtSpawn: 1 },
+                "native boss timing separates spectators and dead players from living players at spawn");
             check(timing.Complete(boss, 31) == null, "native timing reports each defeat at most once");
             timing.Begin(boss, 50);
             timing.SetDefaults(boss);
@@ -129,6 +136,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            for (int slot = 0; slot < previousPlayers.Length; slot++)
+                Main.player[slot] = previousPlayers[slot];
             Main.netMode = previousMode;
         }
     }

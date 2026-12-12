@@ -30,20 +30,24 @@ def summarize(paths):
                     boss = row["Boss"]
                     difficulty = row["Difficulty"]
                     players = row["ActivePlayersAtSpawn"]
+                    living_players = row.get("LivingPlayersAtSpawn", players)
                     credited = row["CreditedParticipants"]
                     life = row["SpawnLife"]
                     damage = row["SpawnContactDamage"]
                     ticks = row["ElapsedTicks"]
                     seed_flags = (row["ForTheWorthy"], row["Zenith"])
                     if not isinstance(boss, str) or any(type(value) is not int for value in
-                        (difficulty, players, credited, life, damage, ticks)):
+                        (difficulty, players, living_players, credited, life, damage, ticks)):
                         raise ValueError("unexpected field types")
                     if any(type(flag) is not bool for flag in seed_flags) or min(life, damage) <= 0 or ticks < 0:
                         raise ValueError("invalid seed flags, combat stats or duration")
+                    if not 0 <= living_players <= players:
+                        raise ValueError("invalid living player count")
                 except (TypeError, KeyError, ValueError) as error:
                     raise ValueError(f"{path}:{number}: invalid timing record ({error})") from error
                 key = (boss, difficulty, players)
-                if row.get("Audit") is not False or any(seed_flags) or key not in samples or credited != players or ticks == 0:
+                if (row.get("Audit") is not False or any(seed_flags) or key not in samples
+                        or living_players != players or credited != players or ticks == 0):
                     skipped += 1
                     continue
                 samples[key].append((ticks, life, damage))

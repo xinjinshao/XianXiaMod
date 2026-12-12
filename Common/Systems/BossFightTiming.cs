@@ -13,6 +13,7 @@ public sealed class BossFightTiming : GlobalNPC
     private static readonly bool Audit = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SUMMONS") == "1";
     private uint? spawnTick;
     private int activePlayersAtSpawn;
+    private int livingPlayersAtSpawn;
     private int lifeAtSpawn;
     private int contactDamageAtSpawn;
 
@@ -42,8 +43,13 @@ public sealed class BossFightTiming : GlobalNPC
 
         spawnTick = tick;
         activePlayersAtSpawn = 0;
+        livingPlayersAtSpawn = 0;
         foreach (Player player in Main.ActivePlayers)
+        {
             activePlayersAtSpawn++;
+            if (!player.dead && !player.ghost && player.statLife > 0)
+                livingPlayersAtSpawn++;
+        }
         lifeAtSpawn = npc.lifeMax;
         contactDamageAtSpawn = npc.damage;
     }
@@ -61,9 +67,10 @@ public sealed class BossFightTiming : GlobalNPC
                 creditedParticipants++;
         }
         return new Sample(npc.ModNPC.Name, Main.GameMode, Main.getGoodWorld, Main.zenithWorld, activePlayersAtSpawn,
-            creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start), Audit);
+            livingPlayersAtSpawn, creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start), Audit);
     }
 
     internal readonly record struct Sample(string Boss, int Difficulty, bool ForTheWorthy, bool Zenith,
-        int ActivePlayersAtSpawn, int CreditedParticipants, int SpawnLife, int SpawnContactDamage, uint ElapsedTicks, bool Audit);
+        int ActivePlayersAtSpawn, int LivingPlayersAtSpawn, int CreditedParticipants, int SpawnLife,
+        int SpawnContactDamage, uint ElapsedTicks, bool Audit);
 }
