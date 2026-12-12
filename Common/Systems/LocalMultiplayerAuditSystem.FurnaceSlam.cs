@@ -14,13 +14,16 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
     private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified, slamWallRemoved;
     private bool slamWarningHeld;
+    private bool slamSourceRemoved, slamCancellationObserved;
     private bool FurnaceSlamBreach => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-breach.enabled"));
     private bool FurnaceSlamMine => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-mine.enabled"));
     private bool FurnaceSlamLate => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-late.enabled"));
+    private bool FurnaceSlamCancel => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-cancel.enabled"));
 
     private void CheckFurnaceSlam(bool server)
     {
         bool late = FurnaceSlamLate;
+        bool cancel = FurnaceSlamCancel;
         if (!Main.player[0].active || Main.player[0].dead
             || (!late || role == "Reader1") && (!Main.player[1].active || Main.player[1].dead)) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-wall.enabled"));
@@ -42,6 +45,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             Player player = Main.LocalPlayer;
             float offset = late ? (role == "Reader1" ? 95 : 180) : role == "Reader0" ? 95 : wall ? -95 : 180;
+            if (cancel)
+                offset = (role == "Reader0" ? 1 : -1) * (slamCancellationObserved ? 95 : 180);
             player.Center = anchor + new Vector2(offset, 0);
             player.velocity = Vector2.Zero;
             if (late && role == "Reader0")
@@ -116,6 +121,22 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             else if (wave.identity != slamWaveIdentity)
                 FailWipe("more than one furnace slam wave spawned");
+            if (cancel)
+            {
+                if (server && parent != null && !slamSourceRemoved && wave.timeLeft <= 18)
+                {
+                    parent.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: parent.whoAmI);
+                    slamSourceRemoved = true;
+                    Report($"Loopback furnace slam source removed server id={wave.identity}");
+                }
+                if (!slamCancellationObserved && parent == null && wave.ModProjectile.CanDamage() == false
+                    && wave.timeLeft <= global::XianXia.Common.Projectiles.HostileJudgmentBeamProjectile.CancellationFade)
+                {
+                    slamCancellationObserved = true;
+                    Report($"Loopback furnace slam harmless fade {role} id={wave.identity}");
+                }
+            }
             if (wall && role == "Reader1" && !slamWallVerified && wave.ModProjectile.CanDamage() == true)
             {
                 Player player = Main.LocalPlayer;
@@ -172,7 +193,12 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("furnace slam expired before wall protection was verified");
             return;
         }
-        bool expectHit = late ? role == "Reader1" : role == "Reader0" || FurnaceSlamBreach;
+        if (cancel && (!slamCancellationObserved || DownedBossSystem.DownedBosses.Contains("black_furnace_iron_golem")))
+        {
+            FailWipe("furnace slam cancellation did not fade or credited a kill");
+            return;
+        }
+        bool expectHit = !cancel && (late ? role == "Reader1" : role == "Reader0" || FurnaceSlamBreach);
         if (!server && (expectHit ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
         {
             FailWipe($"furnace slam invalid loss={loss} hit={slamHitDamage}");
