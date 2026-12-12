@@ -1,0 +1,102 @@
+using System.IO;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.Projectiles;
+
+namespace XianXia.Common.Systems;
+
+public sealed partial class LocalMultiplayerAuditSystem
+{
+    private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
+    private bool slamArenaReady, slamBossSpawned, slamClientReady;
+
+    private void CheckFurnaceSlam(bool server)
+    {
+        if (Main.player.Take(2).Any(player => !player.active || player.dead)) return;
+        int x = Main.spawnTileX + 20, y = Main.spawnTileY - 14;
+        Vector2 anchor = new(x * 16 + 8, y * 16 + 8);
+        if (server && !slamArenaReady)
+        {
+            for (int dx = -18; dx <= 18; dx++)
+                for (int dy = -7; dy <= 7; dy++)
+                    Main.tile[x + dx, y + dy].ClearEverything();
+            NetMessage.SendTileSquare(-1, x - 18, y - 7, 37, 15);
+            slamArenaReady = true;
+        }
+        if (!server)
+        {
+            Player player = Main.LocalPlayer;
+            player.Center = anchor + new Vector2(role == "Reader0" ? 95 : 180, 0);
+            player.velocity = Vector2.Zero;
+            if (++stable % 10 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
+            if (stable == 30)
+            {
+                player.ConsumedLifeCrystals = 15;
+                player.statLife = 400;
+                slamClientReady = true;
+                Report($"Loopback furnace slam ready {role}");
+            }
+            if (!slamClientReady) return;
+        }
+        if (server && !slamBossSpawned)
+        {
+            if (!File.Exists(Path.Combine(Main.SavePath, "start-furnace-slam.enabled"))) return;
+            Player target = Main.player[0];
+            int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackFurnaceSlam"), (int)anchor.X, (int)anchor.Y,
+                ModContent.NPCType<BlackFurnaceIronGolem>(), Target: 0);
+            if (slot >= Main.maxNPCs) { FailWipe("furnace slam boss spawn"); return; }
+            NPC boss = Main.npc[slot];
+            boss.Center = anchor;
+            boss.life = boss.lifeMax / 2;
+            boss.ai[2] = 209f;
+            boss.netUpdate = true;
+            slamBossSpawned = true;
+        }
+        NPC parent = Main.npc.FirstOrDefault(npc => npc.active && npc.ModNPC is BlackFurnaceIronGolem);
+        if (parent != null && parent.ai[2] < 0f && parent.ai[2] >= -BlackFurnaceIronGolem.SlamWarningTicks)
+            slamWarningFrames++;
+        Projectile wave = Main.projectile.FirstOrDefault(projectile => projectile.active && projectile.ModProjectile is FurnaceSlamWaveProjectile);
+        if (wave != null)
+        {
+            if (slamWaveIdentity == -1)
+            {
+                if (slamWarningFrames < 10 || wave.width != FurnaceSlamWaveProjectile.AnchorSize)
+                {
+                    FailWipe("furnace slam wave arrived without its warning or with the wrong anchor");
+                    return;
+                }
+                slamWaveIdentity = wave.identity;
+                slamObservedDamage = wave.damage;
+            }
+            else if (wave.identity != slamWaveIdentity)
+                FailWipe("more than one furnace slam wave spawned");
+            return;
+        }
+        if (slamWaveIdentity < 0) return;
+        int loss = server ? 0 : 400 - Main.LocalPlayer.statLife;
+        if (!server && (role == "Reader0" ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
+        {
+            FailWipe($"furnace slam invalid loss={loss} hit={slamHitDamage}");
+            return;
+        }
+        Report($"Loopback furnace slam complete {role} id={slamWaveIdentity} damage={slamObservedDamage} loss={loss}");
+        role = null;
+    }
+
+    internal void RecordFurnaceSlamHit(Player player, Projectile projectile, Player.HurtInfo hit)
+    {
+        if (!slamClientReady || role != "Reader0" || player != Main.LocalPlayer
+            || projectile.ModProjectile is not FurnaceSlamWaveProjectile) return;
+        if (slamHitDamage > 0 || System.Math.Abs(player.Center.X - projectile.Center.X) <= FurnaceSlamWaveProjectile.AnchorSize)
+        {
+            FailWipe("furnace slam hit repeated or did not exercise the extended hitbox");
+            return;
+        }
+        slamHitDamage = hit.Damage;
+    }
+}

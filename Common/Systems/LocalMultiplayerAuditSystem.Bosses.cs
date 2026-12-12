@@ -46,6 +46,11 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckBosses(bool server)
     {
+        if (File.Exists(Path.Combine(Main.SavePath, "furnace-slam.enabled")))
+        {
+            CheckFurnaceSlam(server);
+            return;
+        }
         // These unattended characters test loot eligibility, not survival across 36 consecutive fights.
         if (!server)
         {
@@ -515,4 +520,7 @@ public sealed class LoopbackBossContactPlayer : ModPlayer
 
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone) =>
         ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceSwing(Player, item, target, hit, damageDone);
+
+    public override void OnHitByProjectile(Projectile proj, Player.HurtInfo hurtInfo) =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceSlamHit(Player, proj, hurtInfo);
 }
