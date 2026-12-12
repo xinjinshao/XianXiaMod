@@ -49,6 +49,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (File.Exists(Path.Combine(root, "fishing-moonbone.enabled")))
             return (ModContent.GetInstance<MoonboneFishingCrate>(), ModContent.TileType<MoonboneConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-heaven.enabled")))
+            return (ModContent.GetInstance<HeavenFishingCrate>(), ModContent.TileType<FallenHeavenConstructedTile>());
+        if (File.Exists(Path.Combine(root, "fishing-sect.enabled")))
+            return (ModContent.GetInstance<SectFishingCrate>(), ModContent.TileType<SectRuinConstructedTile>());
         if (File.Exists(Path.Combine(root, "fishing-star-abyss.enabled")))
             return (ModContent.GetInstance<StarAbyssFishingCrate>(), ModContent.TileType<StarAbyssConstructedTile>());
         if (File.Exists(Path.Combine(root, "fishing-thunder.enabled")))
@@ -76,8 +80,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         var (fishingCrate, biomeTile) = FishingCastSite(root);
-        bool moonbone = fishingCrate is MoonboneFishingCrate;
-        bool hardmodeOnly = fishingCrate is StarAbyssFishingCrate or ThunderFishingCrate;
+        int tier = fishingCrate.ProgressionTier;
+        bool needsHardmode = tier >= 1, needsPlantera = tier >= 2, needsGolem = tier >= 3, needsMoonLord = tier >= 4;
         if (fishingCrate is StarAbyssFishingCrate)
             x += 200; // The fixture's spawn is already within a generated Thunder Marsh.
         ModBiome biome = fishingCrate.CatchBiome();
@@ -92,10 +96,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && !fishingPondPrepared)
         {
             int bankDepth = fishingCrate is SpiritVeinFishingCrate ? 4 : depth + 2;
-            if (moonbone || hardmodeOnly)
+            if (needsHardmode)
             {
                 Main.hardMode = true;
-                NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = moonbone;
+                NPC.downedPlantBoss = needsPlantera;
+                NPC.downedGolemBoss = needsGolem;
+                NPC.downedMoonlord = needsMoonLord;
                 NetMessage.SendData(MessageID.WorldData);
             }
             for (int dx = -bankWidth; dx <= width; dx++)
@@ -104,7 +110,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Tile tile = Main.tile[x + dx, y + dy];
                 tile.ClearEverything();
                 if (dy == depth + 1 || (dx == width && dy >= 0) || (dx < 0 && dy >= 0))
-                    tile.ResetToType(dx < 0 && dy < bankDepth || moonbone && dy == depth + 1 ? (ushort)biomeTile : TileID.Stone);
+                    tile.ResetToType(dx < 0 && dy < bankDepth || needsPlantera && dy == depth + 1 ? (ushort)biomeTile : TileID.Stone);
                 else if (dy >= 1 && dx >= 0)
                 {
                     tile.LiquidType = LiquidID.Water;
@@ -137,8 +143,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         if (!fishingPondReported && angler.InModBiome(biome)
-            && (!hardmodeOnly || Main.hardMode && !NPC.downedPlantBoss && !NPC.downedGolemBoss && !NPC.downedMoonlord)
-            && (!hardmodeOnly || angler.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate == fishingCrate)
+            && (!needsHardmode || Main.hardMode && NPC.downedPlantBoss == needsPlantera
+                && NPC.downedGolemBoss == needsGolem && NPC.downedMoonlord == needsMoonLord
+                && angler.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate == fishingCrate)
             && angler.inventory[rodSlot].type == rodType
             && angler.inventory[baitSlot].type == baitType
             && Main.tile[x + width / 2, y + 4].LiquidAmount > 0)
