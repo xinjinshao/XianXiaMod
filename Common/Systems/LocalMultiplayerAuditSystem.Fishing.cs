@@ -8,7 +8,6 @@ using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
-using XianXia.Content.Biomes;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.Consumables;
@@ -62,9 +61,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         bool moonbone = File.Exists(Path.Combine(root, "fishing-moonbone.enabled"));
-        bool greenwood = File.Exists(Path.Combine(root, "fishing-greenwood.enabled"));
-        CultivationFishingCrate fishingCrate = moonbone ? ModContent.GetInstance<MoonboneFishingCrate>()
-            : greenwood ? ModContent.GetInstance<GreenwoodFishingCrate>() : ModContent.GetInstance<SpiritVeinFishingCrate>();
+        (CultivationFishingCrate Crate, int Tile) site = moonbone
+            ? (ModContent.GetInstance<MoonboneFishingCrate>(), ModContent.TileType<MoonboneConstructedTile>())
+            : File.Exists(Path.Combine(root, "fishing-furnace.enabled"))
+                ? (ModContent.GetInstance<FurnaceFishingCrate>(), ModContent.TileType<FurnaceConstructedTile>())
+                : File.Exists(Path.Combine(root, "fishing-greenwood.enabled"))
+                    ? (ModContent.GetInstance<GreenwoodFishingCrate>(), ModContent.TileType<GreenwoodConstructedTile>())
+                    : (ModContent.GetInstance<SpiritVeinFishingCrate>(), ModContent.TileType<SpiritVeinConstructedTile>());
+        var (fishingCrate, biomeTile) = site;
         ModBiome biome = fishingCrate.CatchBiome();
         int rodType = landCrate ? ItemID.GoldenFishingRod : ItemID.WoodFishingPole;
         int baitType = landCrate ? ItemID.MasterBait : ItemID.Worm;
@@ -76,8 +80,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (server && !fishingPondPrepared)
         {
-            ushort brick = (ushort)(moonbone ? ModContent.TileType<MoonboneConstructedTile>()
-                : greenwood ? ModContent.TileType<GreenwoodConstructedTile>() : ModContent.TileType<SpiritVeinConstructedTile>());
+            int bankDepth = fishingCrate is SpiritVeinFishingCrate ? 4 : depth + 2;
             if (moonbone)
             {
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
@@ -89,7 +92,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Tile tile = Main.tile[x + dx, y + dy];
                 tile.ClearEverything();
                 if (dy == depth + 1 || (dx == width && dy >= 0) || (dx < 0 && dy >= 0))
-                    tile.ResetToType(dx < 0 && (moonbone || greenwood || dy < 4) || moonbone && dy == depth + 1 ? brick : TileID.Stone);
+                    tile.ResetToType(dx < 0 && dy < bankDepth || moonbone && dy == depth + 1 ? (ushort)biomeTile : TileID.Stone);
                 else if (dy >= 1 && dx >= 0)
                 {
                     tile.LiquidType = LiquidID.Water;
