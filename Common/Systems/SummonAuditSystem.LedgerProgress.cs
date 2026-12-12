@@ -243,6 +243,15 @@ public partial class SummonAuditSystem
                     "native ledger shows the remaining summon material progress through the final boss");
             }
             int starSummon = ModContent.ItemType<SummonStarAbyssMembrane>();
+            string ritualFishing = CultivationStatusText.MoonboneFishingHint();
+            int moonSummon = ModContent.ItemType<SummonMoonboneRitualTalisman>();
+            check(SectLedger.RecipeGuidance(moonSummon, actor).Contains(ritualFishing, StringComparison.Ordinal),
+                "native summoning recipe shows the fishing route while Moonbone is missing");
+            Item previousMoonSlot = actor.inventory[5];
+            actor.inventory[5] = new Item(ModContent.ItemType<Moonbone>(), 4);
+            check(!SectLedger.RecipeGuidance(moonSummon, actor).Contains(ritualFishing, StringComparison.Ordinal),
+                "native summoning recipe stops showing fishing advice when enough Moonbone is carried");
+            actor.inventory[5] = previousMoonSlot;
             int starCrystal = ModContent.ItemType<Content.Items.Materials.StarEclipseCrystal>();
             string starEnemy = Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.StarEclipsedCultivator>());
             actor.inventory[5] = new Item(starCrystal, 3);
@@ -661,6 +670,14 @@ public partial class SummonAuditSystem
                 var moonRecipe = Main.recipe.Take(Recipe.numRecipes)
                     .Single(recipe => !recipe.Disabled && recipe.createItem.type == ModContent.ItemType<Moonbone>());
                 var dust = moonRecipe.requiredItem.Single();
+                var coldMoonTooltips = new List<TooltipLine>();
+                new Item(dust.type).ModItem.ModifyTooltips(coldMoonTooltips);
+                string conversion = coldMoonTooltips.Single(line => line.Name == "MoonboneConversion").Text;
+                check(moonboneSources[2].EndsWith(conversion, StringComparison.Ordinal)
+                    && conversion.Contains(Lang.GetItemNameValue(ItemID.WorkBench), StringComparison.Ordinal)
+                    && conversion.Contains(moonRecipe.createItem.Name, StringComparison.Ordinal)
+                    && !conversion.Contains("Mods.XianXia.") && !conversion.Contains("{"),
+                    "native Cold Moon Dust tooltip shares the registered conversion hint with Moonbone and the ledger");
                 check(dust.type == moonCrate.BiomeMaterialType && dust.stack == 2 && moonRecipe.createItem.stack == 1
                     && moonRecipe.HasTile(TileID.WorkBenches) && moonRecipe.Conditions.SequenceEqual(new[] { Condition.DownedMoonLord })
                     && dust.value * dust.stack > moonRecipe.createItem.value

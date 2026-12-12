@@ -186,10 +186,17 @@ public static class CultivationStatusText
             NpcName("BrokenHeavenInspector"), ItemName("Moonbone"), StageName(CultivationStage.Tribulation)),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationAbyssSource",
             NpcName("MoonboneCultivator"), ItemName("Moonbone"), NaturalTileName<MoonboneTile>()),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationFishingSource",
-            ItemName("MoonboneFishingCrate"), global::XianXia.Content.Items.Materials.Moonbone.ColdMoonDustCost,
-            ItemName("ColdMoonDust"), ItemName("Moonbone"), Lang.GetItemNameValue(ItemID.WorkBench))
+        MoonboneFishingHint()
     ];
+
+    internal static string MoonboneConversionHint() =>
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.MoonboneConversion",
+            global::XianXia.Content.Items.Materials.Moonbone.ColdMoonDustCost,
+            ItemName("ColdMoonDust"), ItemName("Moonbone"), Lang.GetItemNameValue(ItemID.WorkBench));
+
+    internal static string MoonboneFishingHint() =>
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationFishingSource",
+            ItemName("MoonboneFishingCrate"), ItemName("ColdMoonDust")) + " " + MoonboneConversionHint();
 
     internal static string NaturalTileName<T>() where T : ModTile => ModContent.GetInstance<T>().GetLocalization("MapEntry").Value;
 

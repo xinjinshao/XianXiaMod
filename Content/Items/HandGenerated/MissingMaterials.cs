@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
@@ -23,7 +24,21 @@ public class BrokenSwordIntent : ModItem { public override void SetStaticDefault
 public class TornScrollPage : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 25); Item.rare = ItemRarityID.Lime; } }
 public class BrokenHeavenJade : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 40); Item.rare = ItemRarityID.Yellow; } }
 public class BrokenDecreeItem : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 50); Item.rare = ItemRarityID.Yellow; } }
-public class ColdMoonDust : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 60); Item.rare = ItemRarityID.Red; } }
+public class ColdMoonDust : ModItem
+{
+    public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void SetDefaults()
+    {
+        Item.width = Item.height = 32;
+        Item.maxStack = 999;
+        Item.value = Item.buyPrice(silver: 60);
+        Item.rare = ItemRarityID.Red;
+    }
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips) =>
+        tooltips.Add(new TooltipLine(Mod, "MoonboneConversion", CultivationStatusText.MoonboneConversionHint()));
+}
 public class ArchiveRemnantLight : ModItem { public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25; public override void SetDefaults() { Item.width = 32; Item.height = 32; Item.maxStack = 999; Item.value = Item.buyPrice(silver: 70); Item.rare = ItemRarityID.Red; } }
 public class LowGradeSpiritCore : ModItem
 {
