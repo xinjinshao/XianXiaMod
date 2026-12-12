@@ -11,6 +11,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool handoff, released, credited, reconnect, returning;
     private int bossIndex, bossAttempt;
     private bool masterAudit;
+    private int contactStartLife, contactLoss, contactHitDamage, contactBaseDamage;
+    private bool IsFurnaceContactSample => phase == Phase.Bosses && !handoff && role == "Reader0"
+        && bossIndex == 2 && bossAttempt == 0;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
     {
@@ -33,8 +36,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         // These unattended characters test loot eligibility, not survival across 36 consecutive fights.
         if (!server)
         {
-            Main.LocalPlayer.immune = true;
-            Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
+            if (IsFurnaceContactSample && contactHitDamage > 0 && contactLoss == 0)
+            {
+                contactLoss = contactStartLife - Main.LocalPlayer.statLife;
+                if (contactLoss != contactHitDamage || contactLoss < contactBaseDamage * 4 / 5
+                    || contactLoss > contactBaseDamage * 6 / 5)
+                {
+                    FailWipe($"furnace contact loss={contactLoss} hit={contactHitDamage} expected near {contactBaseDamage}");
+                    return;
+                }
+                Report($"Loopback furnace contact Reader0 loss={contactLoss} base={contactBaseDamage}");
+            }
+            bool protect = !IsFurnaceContactSample || contactStartLife == 0 || contactLoss > 0;
+            Main.LocalPlayer.immune = protect;
+            Main.LocalPlayer.immuneTime = protect ? System.Math.Max(2, Main.LocalPlayer.immuneTime) : 0;
         }
         if (File.Exists(Path.Combine(Main.SavePath, "boss-scaling-players.txt")))
         {
@@ -110,6 +125,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             spawned.netUpdate = true;
         }
         NPC boss = Main.npc.FirstOrDefault(n => n.active && n.type == type);
+        if (boss != null && IsFurnaceContactSample && contactLoss == 0)
+        {
+            Player local = Main.LocalPlayer;
+            if (contactStartLife == 0)
+            {
+                local.ConsumedLifeCrystals = 15;
+                local.statLife = contactStartLife = 400;
+            }
+            local.Center = boss.Center;
+            local.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+            return;
+        }
         if (boss != null && !matched && !boss.dontTakeDamage && !boss.immortal)
         {
             if (!server)
@@ -203,6 +230,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
     }
 
+    internal void RecordFurnaceContact(Player player, NPC npc, Player.HurtInfo info)
+    {
+        if (!IsFurnaceContactSample || player != Main.LocalPlayer || contactStartLife == 0 || contactHitDamage != 0
+            || npc.type != ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.BlackFurnaceIronGolem>()) return;
+        contactBaseDamage = npc.damage;
+        contactHitDamage = info.Damage;
+    }
+
     private void CheckLiveBossScalingMatrix()
     {
         string path = Path.Combine(Main.SavePath, "boss-scaling-players.txt");
@@ -245,4 +280,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         finally { Main.GameMode = originalMode; }
     }
+}
+
+public sealed class LoopbackFurnaceContactPlayer : ModPlayer
+{
+    public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo) =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceContact(Player, npc, hurtInfo);
 }
