@@ -3608,7 +3608,7 @@ public partial class SummonAuditSystem
                         Array.Clear(Main.timeItemSlotCannotBeReusedFor);
                         AuditUseEarlyFishedSummon(check, founded, coreSlot, coreSummon, core,
                             boss => AuditDefeatForProgressionLoot(check, founded, boss, new HashSet<Item>(),
-                                ModContent.ItemType<Content.Items.TreasureBags.OldHeavenDaoCoreBag>(), dust));
+                                ModContent.ItemType<Content.Items.TreasureBags.OldHeavenDaoCoreBag>(), dust, routeMaterial));
                         var finalDrops = Main.item.Where(item => item.active && (item.type == dust || item.type == routeMaterial)).ToArray();
                         dustReward = finalDrops.Where(item => item.type == dust).Sum(item => item.stack);
                         int routeReward = finalDrops.Where(item => item.type == routeMaterial).Sum(item => item.stack);
