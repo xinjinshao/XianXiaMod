@@ -816,7 +816,8 @@ def run(engine, dotnet, package, readers, world):
     summon_player_threshold = summon_player_recovery or "--summons-player-threshold" in sys.argv
     summon_threshold = summon_player_threshold or "--summons-threshold" in sys.argv
     unlocked = summon_threshold or last_summon or "--summons-unlocked" in sys.argv
-    starter_natural_slime = "--starter-natural-slime" in sys.argv
+    starter_awakening = "--starter-natural-awakening" in sys.argv
+    starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
     summons = starter_natural_slime or unlocked or "--summons" in sys.argv
     roof = "--ambient-roof" in sys.argv
     visual = "--ambient-visual" in sys.argv
@@ -926,6 +927,8 @@ def run(engine, dotnet, package, readers, world):
         elif summons:
             if starter_natural_slime:
                 (save / "starter-natural-slime.enabled").touch()
+            if starter_awakening:
+                (save / "starter-natural-awakening.enabled").touch()
             if summon_threshold:
                 (save / "summon-site-threshold.enabled").touch()
             if summon_player_threshold:
@@ -1357,25 +1360,43 @@ def run(engine, dotnet, package, readers, world):
             for name in roles:
                 wait_for(name, f"Loopback summons ready {name}")
             if starter_natural_slime:
-                for name in roles:
-                    (root / name / "start-natural-vein.enabled").touch()
-                for name in roles:
-                    wait_for(name, f"Loopback starter slime spawned {name}", timeout=180)
-                for name in roles:
-                    (root / name / "defeat-natural-slime.enabled").touch()
-                amounts = []
-                for name in roles:
-                    prefix = f"Loopback starter slime gel {name} stack="
-                    wait_for(name, prefix)
-                    log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
-                    amounts.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
-                if len(set(amounts)) != 1 or not 1 <= amounts[0] <= 3:
-                    raise RuntimeError(f"Starter slime gel disagrees across peers: {amounts}")
-                for name in roles:
-                    (root / name / "pickup-natural-gel.enabled").touch()
-                for name in roles:
-                    wait_for(name, f"Loopback starter slime gel pickup {name} collector={amounts[0]} observer=0")
-                print(f"Verified natural starter slime and gel pickup of {amounts[0]} on server and both clients", flush=True)
+                collected = 0
+                for cycle in range(2 if starter_awakening else 1):
+                    for name in roles:
+                        (root / name / f"start-natural-vein-{cycle}.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter slime spawned {name} cycle={cycle}", timeout=180)
+                    for name in roles:
+                        (root / name / f"defeat-natural-slime-{cycle}.enabled").touch()
+                    amounts = []
+                    for name in roles:
+                        prefix = f"Loopback starter slime gel {name} cycle={cycle} stack="
+                        wait_for(name, prefix)
+                        log = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                        amounts.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
+                    if len(set(amounts)) != 1 or not 1 <= amounts[0] <= 3:
+                        raise RuntimeError(f"Starter slime gel disagrees across peers: {amounts}")
+                    collected += amounts[0]
+                    for name in roles:
+                        (root / name / f"pickup-natural-gel-{cycle}.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter slime gel pickup {name} cycle={cycle} collector={collected} observer=0")
+                    if collected >= 2:
+                        break
+                if starter_awakening:
+                    for name in roles:
+                        wait_for(name, f"Loopback starter workbench supplies {name} gel={collected}")
+                    for name in roles:
+                        (root / name / "craft-starter-talisman.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter talisman crafted {name}")
+                    for name in roles:
+                        (root / name / "use-starter-talisman.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter talisman awakened {name} stage=1 observer=0")
+                    print(f"Verified natural gel pickup of {collected}, talisman crafting and authoritative awakening", flush=True)
+                    return
+                print(f"Verified natural starter slime and gel pickup of {collected} on server and both clients", flush=True)
                 return
             for step in range(12):
                 for name in roles:
@@ -1675,4 +1696,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--starter-natural-slime", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
