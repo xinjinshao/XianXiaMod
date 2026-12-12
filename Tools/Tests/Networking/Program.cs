@@ -1759,6 +1759,27 @@ Game.netMode=NetmodeID.Server;var largePatient=new Terraria.Player{whoAmI=0,acti
 Check(AuthoritativeHealing.Apply(largePatient,int.MaxValue)==short.MaxValue&&largePatient.statLife==32768&&Terraria.NetMessage.Routed.Last()==(Terraria.ID.MessageID.SpiritHeal,-1,-1,0,32767f),"Heal amount cannot overflow the native signed-short packet");
 foreach(int invalidAmount in new[]{0,-1,int.MinValue}) {int oldLife=largePatient.statLife;int messages=Terraria.NetMessage.Routed.Count;Check(AuthoritativeHealing.Apply(largePatient,invalidAmount)==0&&largePatient.statLife==oldLife&&Terraria.NetMessage.Routed.Count==messages,"Nonpositive heal leaves player and transport unchanged");}
 Check(AuthoritativeHealing.Apply(null,20)==0,"Null healing target rejected");
+var fullHealingTable = Game.player;
+try {
+    var patient = new Terraria.Player { whoAmI = 1, active = true, statLife = 50, statLifeMax2 = 100 };
+    foreach (var partialTable in new Terraria.Player[][] { null, Array.Empty<Terraria.Player>(), [new()] }) {
+        Game.player = partialTable;
+        foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server, NetmodeID.MultiplayerClient }) {
+            Game.netMode = mode;
+            int messages = Terraria.NetMessage.Routed.Count;
+            Check(!AuthoritativeHealing.CanReceive(patient) && AuthoritativeHealing.Apply(patient, 20) == 0
+                && patient.statLife == 50 && Terraria.NetMessage.Routed.Count == messages,
+                "A missing player slot rejects healing safely in preview and execution.");
+        }
+    }
+    Game.netMode = NetmodeID.Server;
+    Game.player = [new(), patient];
+    Check(AuthoritativeHealing.Apply(patient, 20) == 20 && patient.statLife == 70,
+        "A present, matching slot still receives healing in a shortened player table.");
+} finally {
+    Game.player = fullHealingTable;
+    Game.netMode = NetmodeID.Server;
+}
 foreach(string name in new[]{"CloudpiercerFlyingSword","MoonboneDharmaSword","GreenwoodArrayPlate"}) {
  SetupDao(name:name);Dao();var actor=Game.player[0];actor.selectedItem=1;actor.statLife=95;actor.statLifeMax2=100;
  if(name=="GreenwoodArrayPlate")Game.projectile[0]=CreatePulseField(actor);
