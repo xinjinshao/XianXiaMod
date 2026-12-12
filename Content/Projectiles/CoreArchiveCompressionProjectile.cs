@@ -123,9 +123,16 @@ public class CoreArchiveCompressionProjectile : ModProjectile
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         short slot = reader.ReadInt16(); long session = reader.ReadInt64(); float half = reader.ReadSingle(); short remaining = reader.ReadInt16(); bool cancel = reader.ReadBoolean();
-        bool valid = (parentSession == 0 || (session == parentSession && slot == parentSlot)) && slot >= 0 && slot < Main.maxNPCs && session > 0 && float.IsFinite(half) && half >= 480 && half <= MaximumHalfSize
-            && remaining > 0 && remaining <= Lifetime;
-        parentSlot = valid ? slot : (short)-1; parentSession = valid ? session : 0; initialHalfSize = valid ? half : 480;
+        bool matchesSpawn = parentSession == 0
+            || session == parentSession && slot == parentSlot && half == initialHalfSize;
+        bool valid = matchesSpawn && slot >= 0 && slot < Main.maxNPCs && session > 0
+            && float.IsFinite(half) && half >= 480 && half <= MaximumHalfSize && remaining > 0 && remaining <= Lifetime;
+        if (valid && parentSession == 0)
+        {
+            parentSlot = slot;
+            parentSession = session;
+            initialHalfSize = half;
+        }
         cancelled |= cancel || !valid; seenRemaining = Math.Min(seenRemaining, valid ? remaining : 0);
         Projectile.timeLeft = Math.Min(Projectile.timeLeft, seenRemaining);
     }

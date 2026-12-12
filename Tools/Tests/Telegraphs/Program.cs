@@ -337,6 +337,23 @@ foreach(int compressionMode in new[]{0,1,2})foreach(int compressionReason in new
  for(int compressionLength=0;compressionLength<17;compressionLength++){try{compressionField.ReceiveExtraAI(new BinaryReader(new MemoryStream(compressionWire[..compressionLength])));throw new Exception("truncated compression accepted");}catch(EndOfStreamException){}Check(CompressionWire().SequenceEqual(compressionWire),"Compression all compressionField reads atomic");}
  var remoteField=new CoreArchiveCompressionProjectile();remoteField.SetDefaults();remoteField.ReceiveExtraAI(new BinaryReader(new MemoryStream(compressionWire)));Check(remoteField.Projectile.timeLeft==1500&&remoteField.SafeHalfSize==400,"Compression late snapshot preserves shrinking age");
  var staleCompression=(byte[])compressionWire.Clone();BitConverter.GetBytes((short)1600).CopyTo(staleCompression,14);remoteField.ReceiveExtraAI(new BinaryReader(new MemoryStream(staleCompression)));Check(remoteField.Projectile.timeLeft==1500&&remoteField.SafeHalfSize==400,"Compression old age cannot enlarge safe space");
+ foreach (float conflictingHalf in new[] { 480f, 960f })
+ {
+     var widerSnapshot = (byte[])compressionWire.Clone();
+     BitConverter.GetBytes(640f).CopyTo(widerSnapshot, 10);
+     var fixedField = new CoreArchiveCompressionProjectile();
+     fixedField.SetDefaults();
+     fixedField.ReceiveExtraAI(new BinaryReader(new MemoryStream(widerSnapshot)));
+     Check(fixedField.CanDamage() == true && fixedField.SafeHalfSize == 480f,
+         "First compression snapshot supplies the original arena extent");
+     var conflictingSnapshot = (byte[])widerSnapshot.Clone();
+     BitConverter.GetBytes(conflictingHalf).CopyTo(conflictingSnapshot, 10);
+     fixedField.ReceiveExtraAI(new BinaryReader(new MemoryStream(conflictingSnapshot)));
+     Check(fixedField.Projectile.timeLeft == 0 && fixedField.CanDamage() == false,
+         "Inconsistent arena extent cannot relocate the safe boundary of a live compression");
+     fixedField.ReceiveExtraAI(new BinaryReader(new MemoryStream(widerSnapshot)));
+     Check(fixedField.CanDamage() == false, "An older valid snapshot cannot reopen a conflicting compression field");
+ }
  staleCompression[16]=1;remoteField.ReceiveExtraAI(new BinaryReader(new MemoryStream(staleCompression)));remoteField.ReceiveExtraAI(new BinaryReader(new MemoryStream(compressionWire)));Check(remoteField.CanDamage()==false,"Compression old live packet cannot revive cancelled compressionField");
 }
 {
