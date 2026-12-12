@@ -76,6 +76,16 @@ hook.Player.dead=true;Check(Catch(normal)==ItemID.WoodenCrate,"Dead player does 
 Check(!CultivationFishingRules.Allows(-1,true,true,true,true)&&!CultivationFishingRules.Allows(5,true,true,true,true),"Invalid tier rejected");
 foreach(string culture in new[]{"en-US","zh-Hans"}) {
  using var guide=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing-guide",culture+".hjson")));
+ using var itemText=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine("Localization","fishing",culture+".hjson")));
+ string water = culture == "zh-Hans" ? "水中" : "water";
+ string honey = culture == "zh-Hans" ? "蜂蜜" : "honey";
+ string rightClick = culture == "zh-Hans" ? "右键" : "right-click";
+ foreach (var entry in entries)
+ {
+  string flavor = itemText.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("Items")
+      .GetProperty(entry.Crate.GetType().Name).GetProperty("Tooltip").GetString()!;
+  Check(!flavor.Contains(water) && !flavor.Contains(honey), "Static crate text does not contradict world-dependent liquids");
+ }
  foreach(var text in guide.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("FishingGuide").EnumerateObject())
   Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+text.Name]=text.Value.GetString();
  foreach (var entry in entries)
@@ -205,6 +215,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(lines[3].Text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateCatchSite",
      Terraria.Localization.Language.GetTextValue("Biome." + entry.Biome.Name)),
      "Bilingual crate tooltip uses its registered catch biome even when locked");
+   Check(lines[3].Text.Contains(water) && !lines[3].Text.Contains(honey) && !lines[3].Text.Contains(rightClick),
+       "The normal catch location describes water without instructing the player to open the crate");
+   Check(hiveLines[0].Text == lines[0].Text && hiveLines[3].Text.Contains(water) && hiveLines[3].Text.Contains(honey)
+       && !hiveLines[3].Text.Contains(rightClick),
+       "The hive catch location adds honey independently of opening eligibility");
   }
  }
 }

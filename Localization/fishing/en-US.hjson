@@ -4,35 +4,35 @@
       "Items": {
         "SpiritVeinFishingCrate": {
           "DisplayName": "Spirit Vein Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "GreenwoodFishingCrate": {
           "DisplayName": "Greenwood Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "FurnaceFishingCrate": {
           "DisplayName": "Sunken Furnace Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "StarAbyssFishingCrate": {
           "DisplayName": "Star Abyss Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "ThunderFishingCrate": {
           "DisplayName": "Thunder Marsh Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "SectFishingCrate": {
           "DisplayName": "Sect Ruins Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "HeavenFishingCrate": {
           "DisplayName": "Fallen Heaven Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "MoonboneFishingCrate": {
           "DisplayName": "Moonbone Crate",
-          "Tooltip": "Replaces half of eligible vanilla crate rolls in water; preserves Golden Crates and enemy catches"
+          "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         }
       }
     }
