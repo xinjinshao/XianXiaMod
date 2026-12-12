@@ -33,10 +33,13 @@ public class SectRuinHallSystem : ModSystem
         ModContent.GetInstance<SectRuinPathSystem>().Paths.Clear();
         var refusals = new Dictionary<string, int>();
         var pathRefusals = new Dictionary<SectRuinPathSystem.ConnectionFailure, int>();
+        // Widen only when none of the ordinary source regions can host a hall.
+        for (int pass = 0; pass < 2 && Halls.Count == 0; pass++)
         foreach (Rectangle source in regions) {
+            bool fallback = pass == 1;
+            if (fallback && Halls.Count > 0) break;
             // Nearby dry terrain can be safer than the original ore patch after vanilla structures finish.
-            var region = Rectangle.Intersect(new Rectangle(source.X - 60, source.Y - 30, source.Width + 120, source.Height + 60),
-                new Rectangle(12, (int)Main.rockLayer - 80, Main.maxTilesX - 24, Main.maxTilesY - 200 - ((int)Main.rockLayer - 80)));
+            var region = HallSearchBounds(source, fallback);
             var area = FindPreferredSite(region, GenVars.structures, refusals);
             if (area.Width != 0 && TryBuild(area, GenVars.structures, out _, registerProtection: false)) {
                 Halls.Add(area);
@@ -51,6 +54,13 @@ public class SectRuinHallSystem : ModSystem
         foreach (var refusal in refusals) Mod.Logger.Debug($"Sect hall rejected {refusal.Key}: {refusal.Value}");
         foreach (var refusal in pathRefusals) Mod.Logger.Info($"Sect hall paths skipped ({refusal.Key}): {refusal.Value}");
         return Halls.Count > 0 ? new List<Rectangle>(Halls) : regions;
+    }
+
+    internal static Rectangle HallSearchBounds(Rectangle source, bool fallback)
+    {
+        source.Inflate(fallback ? 156 : 60, fallback ? 78 : 30);
+        int top = (int)Main.rockLayer - 80;
+        return Rectangle.Intersect(source, new Rectangle(12, top, Main.maxTilesX - 24, Main.maxTilesY - 200 - top));
     }
 
     internal static Rectangle FindPreferredSite(Rectangle region, StructureMap structures, Dictionary<string,int> refusals)

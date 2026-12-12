@@ -12,6 +12,12 @@ public partial class SummonAuditSystem
 {
     private static void AuditSectRuinHalls(Action<bool, string> check)
     {
+        int cavernTop = (int)Main.rockLayer - 80;
+        var source = new Rectangle(100, cavernTop + 40, 100, 36);
+        var local = SectRuinHallSystem.HallSearchBounds(source, fallback: false);
+        var wider = SectRuinHallSystem.HallSearchBounds(source, fallback: true);
+        check(wider.Contains(local) && wider.Left == 12 && wider.Top == cavernTop && wider.Right > local.Right,
+            "native hall fallback expands the local search while remaining inside the world and cavern margins");
         var area = new Rectangle(Main.maxTilesX / 2, 30, SectRuinHallSystem.Width, SectRuinHallSystem.Height);
         var saved = new List<(int X, int Y, bool Has, ushort Type, short FX, short FY, SlopeType Slope, bool Half)>();
         for (int x = area.Left - 4; x < area.Right + 4; x++) for (int y = area.Top - 4; y < area.Bottom + 4; y++) {
