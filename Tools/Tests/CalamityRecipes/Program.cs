@@ -32,6 +32,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  foreach(var text in json.RootElement.GetProperty("Mods").GetProperty("XianXia").GetProperty("SoftCompatibility").EnumerateObject())
   Terraria.Localization.Language.Texts["Mods.XianXia.SoftCompatibility."+text.Name]=text.Value.GetString();
  Lang.Prefix=culture+" item:";
+ string shimmerWarning = culture == "en-US" ? "Shimmer cannot reverse this conversion." : "微光无法逆转此炼化。";
  Reset();Populate();system.AddRecipes();int calls=ModLoader.Calls;string hint=CalamityRecipeSystem.GetSourceHint();
  Check(new[]{2001,2002,2003}.All(type=>hint.Contains(Lang.GetItemNameValue(type)))&&hint.Contains("8")&&!hint.Contains("{0}")&&!hint.Contains("Mods.XianXia."),"Real bilingual source hint lists exactly the current localized registered ingredient names and shared output");
  Check(hint.Contains(Lang.GetItemNameValue(1001)) && hint.Contains(Lang.GetItemNameValue(1003)),
@@ -45,6 +46,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
   foreach (Recipe recipe in Recipe.Registered)
   {
    var lines = Lines(recipe.Ingredients.Single());
+   Check(recipe.DecraftDisabled && lines[0].Text.Contains(shimmerWarning, StringComparison.Ordinal)
+    && CalamityRecipeSystem.GetSourceHint().Contains(shimmerWarning, StringComparison.Ordinal),
+    "The ingredient and output both explain the registered one-way conversion regardless of world progression");
    Check(lines.Count == (hardmode ? 1 : 2) && lines[0].Text == Terraria.Localization.Language.GetTextValue(
     "Mods.XianXia.SoftCompatibility.EssenceConversion", recipe.Stack, Lang.GetItemNameValue(recipe.Output), Lang.GetItemNameValue(1003))
     && lines[0].Text.Contains(Lang.GetItemNameValue(1003)),
