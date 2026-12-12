@@ -40,7 +40,8 @@ public partial class SummonAuditSystem
             var sellers = new[] { ("HerbSectApprentice", "AlchemyCauldron"), ("WanderingArtificer", "ArtifactForge"),
                 ("TribulationObserver", "TribulationGauge"), ("ArchiveScrollSpirit", "SectLedger"),
                 ("FallenHeavenMessenger", "HeavenDaoFragment"), ("HerbSectApprentice", "ClassPathManual"),
-                ("ArchiveScrollSpirit", "ClassPathManual"), ("HerbSectApprentice", "QiCondensingPill") }.Concat(gates.Keys);
+                ("ArchiveScrollSpirit", "ClassPathManual"), ("HerbSectApprentice", "QiCondensingPill"),
+                ("TribulationObserver", "TribulationTrainingToken") }.Concat(gates.Keys);
             var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
             foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
@@ -107,6 +108,8 @@ public partial class SummonAuditSystem
                     && profile.Adjustment == 1.0 && wallet == 2;
                 string pillDirections = null;
                 var ledger = ModContent.GetInstance<SectLedger>();
+                if (seller.Item2 == "TribulationTrainingToken" && profile.Adjustment == 1.0 && wallet == 2)
+                    actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.Foundation;
                 if (verifyPillGuide)
                 {
                     string location = NearbySupplyGuide.RelativeLocation(actor.Center.ToTileCoordinates(), npc.Center.ToTileCoordinates());
@@ -126,6 +129,30 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&CountAuditCoins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
+                if (seller.Item2 == "TribulationTrainingToken" && profile.Adjustment == 1.0 && wallet == 2)
+                {
+                    string name = Lang.GetItemNameValue(product);
+                    string cursorHint = ledger.GetLocalization("Guidance.RetryWithCursorToken").Format(name);
+                    string carriedHint = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(name);
+                    check(SectLedger.GetPreparation(actor).Contains(cursorHint),
+                        "native transaction puts the bought retry token on the cursor and the ledger shows how to stow it");
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, 0);
+                    Item token = actor.inventory[0];
+                    check(Main.mouseItem.IsAir && token.type == product && token.stack == 1
+                        && SectLedger.GetPreparation(actor).Contains(carriedHint),
+                        "native transaction stows the bought retry token and the ledger recognizes the carried token");
+                    actor.selectedItem = 0;
+                    var state = actor.GetModPlayer<XianXiaPlayer>();
+                    check(token.ModItem.CanUseItem(actor) && token.ModItem.UseItem(actor) == true
+                        && state.tribulationTimer > 0 && state.cultivationStage == CultivationStage.Foundation,
+                        "native bought retry token starts the unfinished Foundation trial");
+                    var activeTrial = state.CaptureSnapshot();
+                    check(!token.ModItem.CanUseItem(actor) && token.ModItem.UseItem(actor) == false
+                        && state.CaptureSnapshot() == activeTrial && token.stack == 1 && !token.consumable
+                        && CountAuditCoins(actor) == before - buying,
+                        "native duplicate retry neither restarts the active trial nor costs another token or charge");
+                }
                 bool verifyResale = gate.Item != null && profile.Discount && wallet == 2;
                 if (routeFrame && funded)
                 {
