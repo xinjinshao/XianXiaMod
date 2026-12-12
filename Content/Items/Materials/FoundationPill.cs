@@ -21,6 +21,7 @@ public class FoundationPill : ModItem
     {
         tooltips.Add(new TooltipLine(Mod, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint()));
         tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
+        tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint()));
     }
 
     public override void SetDefaults()

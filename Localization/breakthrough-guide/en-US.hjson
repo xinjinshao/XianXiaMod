@@ -3,6 +3,8 @@
     "XianXia": {
       "BreakthroughGuide": {
         "Sources": {
+          "EarthClayFurnaceRecipe": "Craft a {0} at a {1} with {2} × {3}, {4} × {5}, and {6} wood of any type.",
+          "AlchemyCauldronRecipe": "Craft an {0} at a {1} with {2} × {3}, {4} × {5}, and 1 × {6}.",
           "QiAwakening": "Qi-Drawing Talisman: craft at a Work Bench with {0} Low-Grade Spirit Stones and {1} Spirit Gel. Hunt spirit-vein enemies or fish for a {2} in the Shallow Spirit Veins.",
           "QiCondensation": "Qi-Condensing Pill: craft at an Earth Clay Furnace with {0} Greenwood Roots and {1} Low-Grade Spirit Stones. Keep the mouse cursor empty when crafting. Buy roots from {6}, who can move into suitable housing once a player reaches {7}. In the Greenwood Herb Garden, gather roots, defeat {5}, or fish for a {2}. If your world has no garden, craft {3} at a Work Bench and place at least {4} nearby.",
           "FoundationRecipe": "At an Alchemy Cauldron, combine {0} Greenwood Roots and {1} Furnace Slag Iron with either {2} Low-Grade Spirit Stones or {3} stones and 1 {4}.",

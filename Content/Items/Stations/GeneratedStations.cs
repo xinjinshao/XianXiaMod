@@ -7,6 +7,10 @@ namespace XianXia.Content.Items.Stations;
 
 public class EarthClayFurnace : ModItem
 {
+    public const int ClayCost = 20, StoneCost = 15, WoodCost = 10;
+    internal static string RecipeHint() => Terraria.Localization.Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.EarthClayFurnaceRecipe",
+        Lang.GetItemNameValue(ModContent.ItemType<EarthClayFurnace>()), Lang.GetItemNameValue(ItemID.WorkBench),
+        ClayCost, Lang.GetItemNameValue(ItemID.ClayBlock), StoneCost, Lang.GetItemNameValue(ItemID.StoneBlock), WoodCost);
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
     public override void SetDefaults()
     {
@@ -19,7 +23,8 @@ public class EarthClayFurnace : ModItem
     }
     public override void AddRecipes()
     {
-        CreateRecipe().AddIngredient(ItemID.ClayBlock, 20).AddIngredient(ItemID.StoneBlock, 15).AddRecipeGroup(RecipeGroupID.Wood, 10).AddTile(TileID.WorkBenches).Register();
+        CreateRecipe().AddIngredient(ItemID.ClayBlock, ClayCost).AddIngredient(ItemID.StoneBlock, StoneCost)
+            .AddRecipeGroup(RecipeGroupID.Wood, WoodCost).AddTile(TileID.WorkBenches).Register();
     }
 }
 

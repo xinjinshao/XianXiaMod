@@ -10,6 +10,11 @@ namespace XianXia.Content.Items.Stations;
 
 public class AlchemyCauldron : ModItem
 {
+    public const int SpiritStoneCost = 8, GreenwoodRootCost = 6;
+    internal static string RecipeHint() => Terraria.Localization.Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.AlchemyCauldronRecipe",
+        Lang.GetItemNameValue(ModContent.ItemType<AlchemyCauldron>()), Lang.GetItemNameValue(ItemID.WorkBench),
+        SpiritStoneCost, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+        GreenwoodRootCost, Lang.GetItemNameValue(ModContent.ItemType<GreenwoodRoot>()), Lang.GetItemNameValue(ItemID.Bottle));
     public override void SetDefaults()
     {
         Item.width = 32;
@@ -29,8 +34,8 @@ public class AlchemyCauldron : ModItem
     public override void AddRecipes()
     {
         CreateRecipe()
-            .AddIngredient<LowGradeSpiritStone>(8)
-            .AddIngredient<GreenwoodRoot>(6)
+            .AddIngredient<LowGradeSpiritStone>(SpiritStoneCost)
+            .AddIngredient<GreenwoodRoot>(GreenwoodRootCost)
             .AddIngredient(ItemID.Bottle)
             .AddTile(TileID.WorkBenches)
             .Register();

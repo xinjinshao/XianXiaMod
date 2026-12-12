@@ -218,13 +218,32 @@ public partial class SummonAuditSystem
                 {
                     var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
                     new Item(entry.Item2).ModItem.ModifyTooltips(tooltipLines);
-                    check(tooltipLines.Count == 2 && tooltipLines[0].Name == "FoundationRecipes"
+                    check(tooltipLines.Count == 3 && tooltipLines[0].Name == "FoundationRecipes"
                         && tooltipLines[0].Text.Contains(Lang.GetItemNameValue(core))
                         && tooltipLines[1].Name == "FoundationCoreSource"
                         && source.StartsWith(tooltipLines[0].Text + " " + tooltipLines[1].Text, StringComparison.Ordinal)
                         && tooltipLines.All(line => !line.Text.Contains("Mods.XianXia.")),
                         "native Foundation Pill tooltips show both recipes and the localized core source from the ledger");
                 }
+            }
+            foreach (var (pill, station, hint, group, ingredients) in new[] {
+                (ModContent.ItemType<QiCondensingPill>(), ModContent.ItemType<Content.Items.Stations.EarthClayFurnace>(),
+                    Content.Items.Stations.EarthClayFurnace.RecipeHint(), RecipeGroupID.Wood,
+                    new (int, int)[] { (ItemID.ClayBlock, 20), (ItemID.StoneBlock, 15), (ItemID.Wood, 10) }),
+                (foundationType, ModContent.ItemType<Content.Items.Stations.AlchemyCauldron>(),
+                    Content.Items.Stations.AlchemyCauldron.RecipeHint(), -1,
+                    new (int, int)[] { (stone, 8), (ModContent.ItemType<GreenwoodRoot>(), 6), (ItemID.Bottle, 1) })
+            })
+            {
+                var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
+                new Item(pill).ModItem.ModifyTooltips(tooltipLines);
+                check(tooltipLines.Count(line => line.Name == "PillStationRecipe" && line.Text == hint) == 1
+                    && hint.Contains(Lang.GetItemNameValue(station)) && hint.Contains(Lang.GetItemNameValue(ItemID.WorkBench))
+                    && !hint.Contains("{") && !hint.Contains("Mods.XianXia.")
+                    && Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == station
+                        && recipe.HasTile(TileID.WorkBenches) && (group < 0 || recipe.acceptedGroups.Contains(group))
+                        && ingredients.All(expected => recipe.requiredItem.Any(item => item.type == expected.Item1 && item.stack == expected.Item2))),
+                    "native early pill tooltip names the workbench and matches its registered crafting station recipe");
             }
             int firstIncenseType = ModContent.ItemType<global::XianXia.Content.Items.BossSummons.SpiritVeinIncense>();
             int firstIncenseGel = ModContent.ItemType<SpiritGel>();
