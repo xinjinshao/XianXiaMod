@@ -102,9 +102,13 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage)
     {
         string text = SpiritualEnergyUIState.TooltipText(state);
-        string advice = CultivationStatusText.ActiveTrialAdviceSuffix(state);
-        if ((advice.Length != 0) != (role == "Reader0")
-            || advice.Length > 0 && !text.Contains(advice, System.StringComparison.Ordinal)
+        var trials = new[] { (3, "Minor"), (5, "HeartDemon"), (6, "HeavenTablet"), (8, "DaoSevering") };
+        if (trials.Any(trial =>
+            {
+                string advice = Language.GetTextValue($"Mods.XianXia.CultivationStatus.{trial.Item2}TrialAdvice");
+                return advice.Contains("Mods.XianXia.")
+                    || text.Contains("\n" + advice, System.StringComparison.Ordinal) != (role == "Reader0" && trial.Item1 == stage);
+            })
             || !text.EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"), System.StringComparison.Ordinal))
         {
             FailWipe($"energy tooltip shows wrong local trial advice: {role}");
