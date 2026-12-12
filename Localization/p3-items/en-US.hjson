@@ -56,6 +56,7 @@ Mods: {
 			TribulationTrainingToken: {
 				DisplayName: "Tribulation Training Token"
 				Tooltip: "Restarts the unfinished tribulation of your current realm without another breakthrough item. Reusable; cannot be used during an active or completed trial."
+				Source: "Craft at a Work Bench with {0} {1} and {2} {3}, or buy from {4}."
 			}
 			BlankSectScroll: {
 				DisplayName: "Blank Sect Scroll"

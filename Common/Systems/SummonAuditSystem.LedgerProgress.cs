@@ -2528,6 +2528,38 @@ public partial class SummonAuditSystem
         state.tribulationWeakness = 60;
         int token = ModContent.ItemType<TribulationTrainingToken>();
         var observer = ModContent.GetInstance<Content.NPCs.Town.TribulationObserver>();
+        var registeredToken = new Item(token).ModItem;
+        var sourceLines = new List<TooltipLine>();
+        registeredToken.ModifyTooltips(sourceLines);
+        Recipe tokenRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled && recipe.createItem.type == token);
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int gel = ModContent.ItemType<SpiritGel>();
+        string source = registeredToken.GetLocalization("Source").Format(
+            tokenRecipe.requiredItem.Single(item => item.type == stone).stack, Lang.GetItemNameValue(stone),
+            tokenRecipe.requiredItem.Single(item => item.type == gel).stack, Lang.GetItemNameValue(gel),
+            Lang.GetNPCNameValue(observer.Type));
+        var observerNpc = new NPC();
+        observerNpc.SetDefaults(observer.Type);
+        var stock = new List<Item>();
+        NPCShopDatabase.AllShops.OfType<NPCShop>().Single(shop => shop.NpcType == observer.Type).FillShop(stock, observerNpc);
+        check(tokenRecipe.HasTile(TileID.WorkBenches) && sourceLines.Single(line => line.Name == "TrainingTokenSource").Text == source
+            && !source.Contains("Mods.") && stock.Any(item => item.type == token),
+            "native retry token tooltip names the registered recipe and observer shop in both languages");
+        var retryViewer = (actor.whoAmI, Main.myPlayer);
+        try
+        {
+            actor.whoAmI = Main.maxPlayers;
+            Main.myPlayer = 0;
+            bool livingCanUse = registeredToken.CanUseItem(actor);
+            actor.ghost = true;
+            check(livingCanUse && !registeredToken.CanUseItem(actor) && actor.GetModPlayer<XianXiaPlayer>().CanRetryTribulation(),
+                "native retry token permits a living visitor and rejects ghosts even with an unfinished trial");
+        }
+        finally
+        {
+            actor.ghost = false;
+            (actor.whoAmI, Main.myPlayer) = retryViewer;
+        }
         string ObserverChat()
         {
             int local = Main.myPlayer;

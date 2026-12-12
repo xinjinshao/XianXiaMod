@@ -56,6 +56,7 @@ Mods: {
 			TribulationTrainingToken: {
 				DisplayName: "天劫训练令"
 				Tooltip: "重试当前境界尚未完成的天劫，无需再次消耗突破材料。可重复使用；天劫进行中或已完成时不可使用。"
+				Source: "在工作台用{0}个{1}和{2}个{3}制作，或向{4}购买。"
 			}
 			BlankSectScroll: {
 				DisplayName: "空白残卷"

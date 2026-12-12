@@ -1,15 +1,29 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Content.Items.HandGenerated;
 
 public class TribulationTrainingToken : ModItem
 {
+    private const int SpiritStoneCost = 6;
+    private const int SpiritGelCost = 4;
+
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 1;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        BreakthroughTooltip.AddSource(Mod, tooltips, "TrainingTokenSource", this.GetLocalization("Source").Format(
+            SpiritStoneCost, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            SpiritGelCost, Lang.GetItemNameValue(ModContent.ItemType<SpiritGel>()),
+            Lang.GetNPCNameValue(ModContent.NPCType<TribulationObserver>())));
+    }
 
     public override void SetDefaults()
     {
@@ -25,7 +39,7 @@ public class TribulationTrainingToken : ModItem
 
     public override bool CanUseItem(Player player)
     {
-        if (!player.dead && player.GetModPlayer<XianXiaPlayer>().CanRetryTribulation())
+        if (!player.dead && !player.ghost && player.GetModPlayer<XianXiaPlayer>().CanRetryTribulation())
             return true;
         if (Main.myPlayer == player.whoAmI)
             Main.NewText(Language.GetTextValue("Mods.XianXia.Progression.TribulationRetryUnavailable"), 255, 210, 120);
@@ -41,7 +55,7 @@ public class TribulationTrainingToken : ModItem
 
     public override void AddRecipes()
     {
-        CreateRecipe().AddIngredient<LowGradeSpiritStone>(6).AddIngredient<SpiritGel>(4)
+        CreateRecipe().AddIngredient<LowGradeSpiritStone>(SpiritStoneCost).AddIngredient<SpiritGel>(SpiritGelCost)
             .AddTile(TileID.WorkBenches).Register();
     }
 }
