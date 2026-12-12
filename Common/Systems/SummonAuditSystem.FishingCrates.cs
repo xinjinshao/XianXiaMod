@@ -2930,6 +2930,22 @@ public partial class SummonAuditSystem
                     && !CombinedHooks.CanUseItem(condensed, new Item(pillType))
                     && condensedState.CaptureSnapshot() == condensedProgress,
                     "native reloaded condensation ledger advances to foundation and a duplicate condensing pill is ineligible");
+
+                int benchX = x + 4;
+                for (int dx = 0; dx < 2; dx++)
+                {
+                    Main.tile[benchX + dx, y].ClearEverything();
+                    Main.tile[benchX + dx, y - 1].ClearEverything();
+                    Main.tile[benchX + dx, y + 1].ResetToType(TileID.Stone);
+                }
+                condensed.Center = new Vector2((benchX + 2) * 16, y * 16);
+                AuditPlaceCarriedWorkbench(check, condensed, benchX, y);
+                int bottles = AuditCraftFishedAlchemyBottles(check, condensed, benchX + 4, y, harvestedSites);
+                AuditRecoverCarriedWorkbench(check, condensed, benchX, y);
+                check(bottles == 2 && CondensedCount(ItemID.Bottle) == 2 && CondensedCount(ItemID.WorkBench) == 1
+                    && CondensedCount(root) == ReloadedCount(root) && CondensedCount(stone) == ReloadedCount(stone)
+                    && condensedState.CaptureSnapshot() == condensedProgress,
+                    "native reloaded condensation angler prepares two bottles for the alchemy cauldron without spending cultivation ingredients");
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
