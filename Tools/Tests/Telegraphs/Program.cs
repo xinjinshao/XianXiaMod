@@ -331,6 +331,34 @@ foreach(int compressionMode in new[]{0,1,2})foreach(int compressionReason in new
  Main.player[1].dead=true;compressionField.AI();Main.player[1].dead=false;compressionField.AI();Check(!compressionField.CanHitPlayer(Main.player[1]),"Compression revive restarts entry grace even on same Player object");
 }
 {
+ var fixture = CompressionFixture();
+ var spectatorField = fixture.Field;
+ var spectator = Main.player[1];
+ spectator.Center = new(1600, 0);
+ spectator.ghost = true;
+ spectatorField.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(fixture.Core.NPC));
+ Check(spectatorField.SafeHalfSize == 480, "A distant spectator cannot widen the initial compression arena.");
+ spectator.Center = new(700, 0);
+ spectator.ghost = false;
+ spectatorField.Projectile.timeLeft = 1200;
+ for (int frame = 0; frame < 134; frame++) spectatorField.AI();
+ Check(spectatorField.CanHitPlayer(spectator), "A returning combatant can be hit after the full entry grace.");
+ spectator.ghost = true;
+ Check(!spectatorField.CanHitPlayer(spectator), "Spectators are immune immediately, before the next hazard update.");
+ spectatorField.AI();
+ spectator.ghost = false;
+ spectatorField.AI();
+ Check(!spectatorField.CanHitPlayer(spectator), "Returning from spectator mode starts a new entry grace.");
+ Main.netMode = NetmodeID.MultiplayerClient;
+ Main.dedServ = false;
+ Main.player[0].ghost = true;
+ fixture.Core.NPC.target = 1;
+ CombatText.Calls = 0;
+ spectatorField.AI();
+ Check(CombatText.Calls == 0, "The local spectator does not receive the compression warning.");
+ Main.dedServ = true;
+}
+{
  var fixture=CompressionFixture();var compressionField=fixture.Field;Main.netMode=1;Main.dedServ=false;CombatText.Calls=0;compressionField.Projectile.timeLeft=1800;compressionField.AI();compressionField.AI();Check(CombatText.Calls==1&&CombatText.LastText.EndsWith("Compression"),"Compression client instruction once at local player");Main.spriteBatch.Boxes.Clear();Main.screenPosition=new(20,30);var compressionTint=default(Microsoft.Xna.Framework.Color);compressionField.PreDraw(ref compressionTint);Check(Main.spriteBatch.Boxes.Count==4&&Main.spriteBatch.Boxes[0]==new Microsoft.Xna.Framework.Rectangle(-500,-510,960,4),"Compression draws four boundaries at actual safe extent and camera offset");Main.dedServ=true;compressionField.PreDraw(ref compressionTint);Check(Main.spriteBatch.Boxes.Count==4,"Compression dedicated server avoids graphics");
 }
 Check(new CoreArchiveCompressionProjectile().CanHitNPC(new NPC())==false,"Compression never harms town NPCs or puzzle entities");

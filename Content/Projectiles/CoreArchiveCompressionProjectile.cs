@@ -57,7 +57,7 @@ public class CoreArchiveCompressionProjectile : ModProjectile
         // Include every living participant already in the encounter, rather than trapping the current target alone.
         for (int index = 0; index < Main.maxPlayers; index++) {
             Player player = Main.player[index];
-            if (player == null || !player.active || player.dead || !Finite(player.Center) || !Finite(player.velocity)
+            if (player == null || !player.active || player.dead || player.ghost || !Finite(player.Center) || !Finite(player.velocity)
                 || Vector2.DistanceSquared(player.Center, npc.Center) > BossTargeting.MaximumDistance * BossTargeting.MaximumDistance) continue;
             entrants[index] = player; entrantAges[index] = entryWaits[index] = WarningTicks;
             float extent = MathF.Max(MathF.Abs(player.Center.X - npc.Center.X), MathF.Abs(player.Center.Y - npc.Center.Y)) + 160;
@@ -82,7 +82,7 @@ public class CoreArchiveCompressionProjectile : ModProjectile
         bool valid = ValidSource && !cancelled;
         for (int index = 0; index < entrants.Length; index++) {
             Player player = Main.player[index];
-            if (!valid || player == null || !player.active || player.dead || !Finite(player.Center) || !Finite(player.velocity)
+            if (!valid || player == null || !player.active || player.dead || player.ghost || !Finite(player.Center) || !Finite(player.velocity)
                 || Vector2.DistanceSquared(player.Center, Projectile.Center) > BossTargeting.MaximumDistance * BossTargeting.MaximumDistance) {
                 entrants[index] = null; entrantAges[index] = 0; continue;
             }
@@ -94,7 +94,7 @@ public class CoreArchiveCompressionProjectile : ModProjectile
                 if (!Main.dedServ && ReferenceEquals(player, Main.LocalPlayer)) announced = false;
             } else entrantAges[index] = Math.Min(entryWaits[index], entrantAges[index] + 1);
         }
-        if (!Main.dedServ && valid && !announced && Main.LocalPlayer is Player viewer && viewer.active && !viewer.dead
+        if (!Main.dedServ && valid && !announced && Main.LocalPlayer is Player viewer && viewer.active && !viewer.dead && !viewer.ghost
             && Finite(viewer.Center) && Vector2.DistanceSquared(viewer.Center, Projectile.Center) <= BossTargeting.MaximumDistance * BossTargeting.MaximumDistance) {
             announced = true; CombatText.NewText(viewer.Hitbox, Color.Cyan, Language.GetTextValue("Mods.XianXia.Archives.Compression"));
         }
@@ -102,7 +102,7 @@ public class CoreArchiveCompressionProjectile : ModProjectile
     public override bool? CanDamage() => ObserveState() && ValidSource && Lifetime - seenRemaining >= WarningTicks;
     public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox) => CanDamage() == true && Outside(targetHitbox);
     public override bool? CanHitNPC(NPC target) => false;
-    public override bool CanHitPlayer(Player target) => CanDamage() == true && target.active && !target.dead
+    public override bool CanHitPlayer(Player target) => CanDamage() == true && target.active && !target.dead && !target.ghost
         && Finite(target.Center) && Finite(target.velocity) && ReadyEntrant(target) && Outside(target.Hitbox)
         && Vector2.DistanceSquared(target.Center, Projectile.Center) <= BossTargeting.MaximumDistance * BossTargeting.MaximumDistance
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
