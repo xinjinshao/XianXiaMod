@@ -75,6 +75,25 @@ public partial class SummonAuditSystem
                 check(tooltips.Single(line => line.Name == "CrateContents").Text == contents,
                     "native registered crate tooltip resolves reward names, ranges and units: " + spec.Item1);
                 var crate = (CultivationFishingCrate)original.ModItem;
+                if (crate is SpiritVeinFishingCrate)
+                {
+                    int talisman = ModContent.ItemType<QiDrawingTalisman>();
+                    var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+                        && entry.createItem.type == talisman);
+                    int stones = recipe.requiredItem.Single(item => item.type == stone).stack;
+                    int gel = recipe.requiredItem.Single(item => item.type == material).stack;
+                    check(recipe.requiredItem.Count == 2 && recipe.requiredTile.SequenceEqual(new int[] { TileID.WorkBenches })
+                        && stones <= CultivationFishingCrate.StoneMin && gel <= CultivationFishingCrate.MaterialMin,
+                        "native minimum Spirit Vein Crate rewards cover the complete registered talisman recipe at a Work Bench");
+                    string bench = Lang.GetItemNameValue(ItemID.WorkBench);
+                    string talismanName = Lang.GetItemNameValue(talisman);
+                    string expectedHint = chinese
+                        ? $"在{bench}用{stones}枚{stoneName}和{gel}份{materialName}制作{talismanName}，使用后即可引气。"
+                        : $"Combine {stones} × {stoneName} and {gel} × {materialName} at a {bench} to craft a {talismanName}. Use it to awaken your Qi.";
+                    check(tooltips.Count(line => line.Name == "QiAwakeningRecipe" && line.Text == expectedHint) == 1
+                        && tooltips.Any(line => line.Name == "WorldOpeningStatus" && line.Text == crate.OpeningStatusText()),
+                        "native Spirit Vein Crate explains the localized talisman recipe and use alongside opening status");
+                }
                 if (crate is GreenwoodFishingCrate or FurnaceFishingCrate)
                 {
                     string hint = tooltips.Single(line => line.Name == "FoundationFishingRecipe").Text;

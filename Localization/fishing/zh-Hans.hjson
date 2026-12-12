@@ -4,6 +4,7 @@
       "Items": {
         "SpiritVeinFishingCrate": {
           "DisplayName": "灵脉匣",
+          "QiAwakeningRecipe": "在{4}用{0}枚{1}和{2}份{3}制作{5}，使用后即可引气。",
           "Tooltip": "仅有一半符合条件的原版匣判定会被替换，保留金匣和敌怪钓获"
         },
         "GreenwoodFishingCrate": {

@@ -4,6 +4,7 @@
       "Items": {
         "SpiritVeinFishingCrate": {
           "DisplayName": "Spirit Vein Crate",
+          "QiAwakeningRecipe": "Combine {0} × {1} and {2} × {3} at a {4} to craft a {5}. Use it to awaken your Qi.",
           "Tooltip": "Replaces half of eligible vanilla crate rolls; preserves Golden Crates and enemy catches"
         },
         "GreenwoodFishingCrate": {

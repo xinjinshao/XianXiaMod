@@ -1,8 +1,10 @@
+using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.BossSummons;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
 
@@ -13,6 +15,15 @@ public class SpiritVeinFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 0;
     protected override int MaterialType => ModContent.ItemType<SpiritGel>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(new TooltipLine(Mod, "QiAwakeningRecipe", this.GetLocalization("QiAwakeningRecipe").Format(
+            QiDrawingTalisman.SpiritStoneCost, Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            QiDrawingTalisman.SpiritGelCost, Lang.GetItemNameValue(MaterialType),
+            Lang.GetItemNameValue(ItemID.WorkBench), Lang.GetItemNameValue(ModContent.ItemType<QiDrawingTalisman>()))));
+    }
 
     public override void SetDefaults()
     {
