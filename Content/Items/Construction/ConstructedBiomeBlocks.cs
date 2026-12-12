@@ -57,6 +57,18 @@ public abstract class ConstructedBiomeBlock : ModItem
             string key = remaining == 0 ? "BiomeReady" : "BiomeProgress";
             tooltips.Add(new TooltipLine(Mod, "BiomeProgress",
                 Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key, count, RequiredTiles, remaining)));
+            if (remaining > 0)
+            {
+                int carried = System.Math.Min(remaining, Main.LocalPlayer.CountItem(Type, remaining));
+                if (carried > 0)
+                {
+                    int missingBatches = (remaining - carried + Amount - 1) / Amount;
+                    string inventoryKey = missingBatches == 0 ? "BiomeInventoryReady"
+                        : UnmetCraftingGate == null ? "BiomeInventoryCraft" : "BiomeInventory";
+                    tooltips.Add(new TooltipLine(Mod, "BiomeInventory", Language.GetTextValue(
+                        "Mods.XianXia.ConstructionGuide." + inventoryKey, carried, remaining, missingBatches, Amount)));
+                }
+            }
         }
     }
 }

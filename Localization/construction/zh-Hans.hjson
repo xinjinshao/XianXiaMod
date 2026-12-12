@@ -8,6 +8,9 @@
         "Materials": "从零建造所需材料：{0}×{1}、{2}×{3}。",
         "BiomeProgress": "附近的生态地块：{0}/{1}。再放置{2}块即可达到阈值。",
         "BiomeReady": "附近的生态地块：{0}/{1}。已达到生态激活阈值。",
+        "BiomeInventory": "背包中已有建材：{0}/{1}。",
+        "BiomeInventoryCraft": "背包中已有建材：{0}/{1}。还需制作{2}批，每批{3}块。",
+        "BiomeInventoryReady": "背包中的建材已足够。再放置{1}块即可达到阈值。",
         "RecipeGate": "制作条件：{0}",
         "ObjectFootprint": "需要宽 {0} 格、高 {1} 格且有底座的空位。",
         "RecoveryPickPower": "放置后，需至少 {0}% 镐力才能拆除回收。"

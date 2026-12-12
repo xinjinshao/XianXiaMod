@@ -8,6 +8,9 @@
         "Materials": "Total materials from scratch: {1} × {0} and {3} × {2}.",
         "BiomeProgress": "Nearby biome tiles: {0}/{1}. Place {2} more to reach the threshold.",
         "BiomeReady": "Nearby biome tiles: {0}/{1}. The biome threshold is met.",
+        "BiomeInventory": "Blocks carried toward this site: {0}/{1}.",
+        "BiomeInventoryCraft": "Blocks carried toward this site: {0}/{1}. Batches left to craft: {2} × {3} blocks.",
+        "BiomeInventoryReady": "You carry enough blocks. Place {1} more to reach the threshold.",
         "RecipeGate": "Crafting requirement: {0}",
         "ObjectFootprint": "Requires a supported space {0} blocks wide and {1} blocks tall.",
         "RecoveryPickPower": "Recover the placed object with at least {0}% pickaxe power."

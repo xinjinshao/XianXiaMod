@@ -156,7 +156,7 @@ public partial class SummonAuditSystem
         where TBrick : ConstructedBiomeBlock
     {
         var brick = new Item(ModContent.ItemType<TBrick>()).ModItem;
-        var previous = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], tileCount);
+        var previous = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], Main.mouseItem, tileCount, NPC.downedMoonlord);
         try
         {
             Main.gameMenu = false;
@@ -178,6 +178,33 @@ public partial class SummonAuditSystem
                         $"native {brick.Name} reports live local scene counts below, at and above the threshold");
                 }
             }
+            if (brick is MoonboneBiomeBlock)
+            {
+                var actor = Main.LocalPlayer;
+                var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == brick.Type);
+                int output = recipe.createItem.stack;
+                tileCount = threshold - 6;
+                actor.inventory[0] = new Item(brick.Type, 2);
+                actor.inventory[58] = new Item(brick.Type, 20);
+                Main.mouseItem = new Item(brick.Type, 20);
+                foreach (bool unlocked in new[] { false, true })
+                {
+                    NPC.downedMoonlord = unlocked;
+                    var lines = new List<TooltipLine>();
+                    brick.ModifyTooltips(lines);
+                    string key = unlocked ? "BiomeInventoryCraft" : "BiomeInventory";
+                    check(lines.Single(line => line.Name == "BiomeInventory").Text
+                        == Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key, 2, 6, 1, output),
+                        "native construction inventory guidance uses carried blocks and respects the world crafting gate");
+                }
+                actor.inventory[1] = new Item(brick.Type, 4);
+                var ready = new List<TooltipLine>();
+                brick.ModifyTooltips(ready);
+                check(ready.Single(line => line.Name == "BiomeInventory").Text
+                    == Language.GetTextValue("Mods.XianXia.ConstructionGuide.BiomeInventoryReady", 6, 6)
+                    && actor.inventory[0].stack == 2 && actor.inventory[1].stack == 4 && Main.mouseItem.stack == 20,
+                    "native split carried bricks suppress batch guidance without moving inventory or cursor items");
+            }
             Main.player[0].ghost = true;
             var hidden = new List<TooltipLine>();
             brick.ModifyTooltips(hidden);
@@ -192,7 +219,7 @@ public partial class SummonAuditSystem
         }
         finally
         {
-            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], tileCount) = previous;
+            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], Main.mouseItem, tileCount, NPC.downedMoonlord) = previous;
         }
     }
 
