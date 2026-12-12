@@ -280,7 +280,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 bossAttempt = 0;
                 if (handoff || ++bossIndex == BagEncounters.Length)
                 {
-                    if (coreBagAudit && !server) phase = Phase.CoreBagOpen;
+                    if (coreBagAudit) phase = server ? Phase.CoreRoute : Phase.CoreBagOpen;
                     else role = null;
                 }
             }

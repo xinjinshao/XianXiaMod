@@ -2042,7 +2042,14 @@ def run(engine, dotnet, package, readers, world):
                     rolls = re.findall(rf"Loopback Core bag opened {re.escape(name)} dust=(\d+) route=1 remaining=1", history)
                     if len(rolls) != 1 or not 24 <= int(rolls[0]) <= 44:
                         raise RuntimeError(f"{name}: missing or invalid Core bag reward roll")
-                print(f"Verified Core bag pickup, spectator exclusion and opening on both clients (master={master})", flush=True)
+                for name in roles:
+                    (root / name / "core-route.enabled").touch()
+                (root / "Reader0" / "core-route-submit.enabled").touch()
+                wait_for("server", "Loopback Core route committed server winner=Reader0 material=0/1")
+                (root / "Reader1" / "core-route-submit.enabled").touch()
+                wait_for("Reader0", "Loopback Core route stable Reader0 material=0 rejected=False")
+                wait_for("Reader1", "Loopback Core route stable Reader1 material=1 rejected=True")
+                print(f"Verified Core bag pickup, opening and route submission on both clients (master={master})", flush=True)
                 return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")

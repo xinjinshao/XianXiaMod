@@ -55,7 +55,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++coreBagOpenTicks == 60)
         {
             Report($"Loopback Core bag stable {role}");
-            role = null;
+            phase = Phase.CoreRoute;
         }
     }
 
@@ -76,6 +76,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         original(text, r, g, b);
         if (expectedSupplyNotice != null && text == expectedSupplyNotice && (r, g, b) == (245, 211, 127))
             supplyNoticeCount++;
+        if (phase == Phase.CoreRoute && role == "Reader1" && coreRouteRequestSent && (r, g, b) == (220, 210, 120)
+            && text == Terraria.Localization.Language.GetTextValue("Mods.XianXia.Routes.AlreadyChosen"))
+            coreRouteRejected = true;
         if (phase == Phase.Ammo && ammoStep == 4 && role != null && !Main.gameMenu && r == 255 && g == 210 && b == 120)
             ObserveSkillDenial(text);
         if (phase != Phase.Reload || role != "Reader1" || Main.gameMenu) return;
