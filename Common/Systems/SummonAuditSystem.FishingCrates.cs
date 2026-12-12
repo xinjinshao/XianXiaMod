@@ -3370,6 +3370,48 @@ public partial class SummonAuditSystem
                     check(DownedBossSystem.DownedBosses.Contains(swordSoul) && FoundedCount(ItemID.WorkBench) == 1
                         && foundedState.CaptureSnapshot() == golden,
                         "native original Golden Core angler earns the Sword Soul prerequisite and preserves the saved route gear");
+
+                    int scroll = ModContent.ItemType<Content.Items.Weapons.OldHeavenDaoScroll>();
+                    const string archiveCommission = "archive_scroll_spirit_trial";
+                    int archivistSlot = Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+                    check(archivistSlot >= 0, "native original angler has an available slot for the archive resident");
+                    NPC priorResident = Main.npc[archivistSlot];
+                    int priorTalk = founded.talkNPC;
+                    try
+                    {
+                        var resident = new NPC { whoAmI = archivistSlot };
+                        resident.SetDefaults(ModContent.NPCType<Content.NPCs.Town.ArchiveScrollSpirit>());
+                        resident.active = true;
+                        resident.Center = founded.Center;
+                        Main.npc[archivistSlot] = resident;
+                        founded.SetTalkNPC(archivistSlot);
+                        var archivist = (Content.NPCs.Town.ArchiveScrollSpirit)resident.ModNPC;
+                        DownedBossSystem.ClaimedCommissions.Remove(archiveCommission);
+                        int reputation = DownedBossSystem.SectReputation, tokensBeforeClaim = FoundedCount(token);
+                        check(FoundedCount(scroll) == 0 && archivist.CanTownNPCSpawn(0),
+                            "native original Golden Core angler qualifies the archivist to move in and has no scroll before claiming");
+                        archivist.ClaimCommissionOnServer(founded);
+                        archivist.ClaimCommissionOnServer(founded);
+                        check(DownedBossSystem.ClaimedCommissions.Contains(archiveCommission)
+                            && DownedBossSystem.SectReputation == reputation + 16
+                            && FoundedCount(scroll) == 1 && FoundedCount(token) == tokensBeforeClaim + 2,
+                            "native original angler claims exactly one commissioned scroll and the reputation reward once");
+                    }
+                    finally
+                    {
+                        founded.SetTalkNPC(priorTalk);
+                        Main.npc[archivistSlot] = priorResident;
+                    }
+                    int scrollSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == scroll && item.stack == 1);
+                    check(scrollSlot >= 0 && CombinedHooks.CanUseItem(founded, founded.inventory[scrollSlot]),
+                        "native original Golden Core angler can use the claimed archive scroll");
+                    AuditUseEarlyFishedBreakthrough(check, founded, scrollSlot, CultivationStage.NascentSoul);
+                    AuditEarnedNascentSoulTrial(check, foundedState);
+                    var nascent = foundedState.CaptureSnapshot();
+                    check(FoundedCount(scroll) == 0 && FoundedCount(ItemID.WorkBench) == 1
+                        && nascent.Comprehension == golden.Comprehension + 1
+                        && (nascent.ClearedStages & golden.ClearedStages) == golden.ClearedStages,
+                        "native original angler consumes the commissioned scroll and completes Nascent Soul with both prior rewards");
                 }
                 finally
                 {
