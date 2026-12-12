@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
@@ -60,6 +61,18 @@ public partial class SummonAuditSystem
                             && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
                             && slots.Count(stock => stock?.type == type) == (available ? 1 : 0),
                             $"native pill tooltip identifies the apprentice and matches active shop eligibility: {item}");
+                        if (gated)
+                        {
+                            const string stockKey = "Mods.XianXia.TownGuidance.ShopStock.";
+                            string pillName = Lang.GetItemNameValue(type);
+                            string unlocked = Language.GetTextValue(stockKey + "Available", pillName);
+                            string locked = Language.GetTextValue(stockKey + "RealmRequirement", pillName,
+                                CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage));
+                            check(chat.Contains(unlocked, StringComparison.Ordinal) == available
+                                && chat.Contains(locked, StringComparison.Ordinal) == !available
+                                && !unlocked.Contains("Mods.XianXia.") && !locked.Contains("Mods.XianXia."),
+                                "native apprentice dialogue reports only the current Foundation Pill shop eligibility");
+                        }
                     }
                 }
                 else

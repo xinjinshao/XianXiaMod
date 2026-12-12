@@ -899,13 +899,13 @@ public partial class SummonAuditSystem
                     $"native town chat offers distinct shop and commission buttons: {npc.Name}/{language}");
                 if (npc is Content.NPCs.Town.HerbSectApprentice)
                 {
-                    string shopHint = language == GameCulture.CultureName.Chinese
-                        ? "达到凝气境后，商店会上架筑基丹"
-                        : "Foundation Pills appear in the shop at Qi Condensation";
+                    string useHint = language == GameCulture.CultureName.Chinese
+                        ? "击败劫云化身后才可使用筑基丹"
+                        : "Defeat the Tribulation Cloud Avatar before using a Foundation Pill";
                     check(service.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.GreenwoodRoot>()))
-                        && service.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>()))
-                        && service.Contains(shopHint, StringComparison.Ordinal),
-                        $"native apprentice service chat advertises roots and the actual foundation pill stock boundary: {language}");
+                        && service.Contains(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.QiCondensingPill>()))
+                        && service.Contains(useHint, StringComparison.Ordinal),
+                        $"native apprentice service chat names the starter pill and explains the Foundation Pill use requirement: {language}");
                 }
             }
         }
