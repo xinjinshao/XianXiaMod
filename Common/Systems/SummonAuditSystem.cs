@@ -1683,6 +1683,7 @@ public partial class SummonAuditSystem : ModSystem
         File.WriteAllText(Path.Combine(directory, reportName), JsonSerializer.Serialize(new {
             schema = 1,
             modVersion = Mod.Version.ToString(), calamityVersion, scope, worldDifficulty = originalGameMode,
+            worldGenerationEnabled = ModContent.GetInstance<XianXiaConfig>().EnableWorldGeneration,
             specialWorldFlags = new { seedFlags.DrunkWorld, seedFlags.GoodWorld, seedFlags.NotTheBeesWorld,
                 seedFlags.RemixWorld, seedFlags.DontStarveWorld, seedFlags.NoTrapsWorld, seedFlags.TenthAnniversaryWorld, seedFlags.ZenithWorld },
             language = originalLanguage, passed = error == null, checks, error,

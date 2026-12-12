@@ -15,6 +15,13 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_disabled_generation_requires_an_explicit_runtime_boolean(self):
+        runner.validate_world_generation_disabled({"worldGenerationEnabled": False})
+        for invalid in ({}, {"worldGenerationEnabled": True}, {"worldGenerationEnabled": 0},
+                        {"worldGenerationEnabled": "false"}):
+            with self.subTest(report=invalid), self.assertRaisesRegex(RuntimeError, "generation is disabled"):
+                runner.validate_world_generation_disabled(invalid)
+
     def test_reload_requires_startup_after_the_world_report(self):
         for ready in runner.SERVER_READY_MARKERS:
             with self.subTest(ready=ready), tempfile.TemporaryDirectory() as temp:

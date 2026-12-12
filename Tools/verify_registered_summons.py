@@ -153,6 +153,11 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
         )
 
 
+def validate_world_generation_disabled(result):
+    if result.get("worldGenerationEnabled") is not False:
+        raise RuntimeError("Audit server did not confirm that cultivation world generation is disabled")
+
+
 def validate_foundation_archives(result, report):
     prefix = "native foundation save writes both nonempty character files: "
     names = [check.removeprefix(prefix) for check in result["checks"] if check.startswith(prefix)]
@@ -443,7 +448,7 @@ def main():
     parser.add_argument("--require-foundation-archives", action="store_true",
                         help="Require the full Foundation character file migration and replay evidence")
     parser.add_argument("--disable-mod-worldgen", action="store_true",
-                        help="Require a fresh world with XianXia generation disabled")
+                        help="Disable XianXia world generation in the isolated dedicated server")
     parser.add_argument("--disable-soft-hooks", action="store_true",
                         help="Disable XianXia soft compatibility hooks in the disposable server config")
     parser.add_argument("--seed", default="20261020")
@@ -542,10 +547,10 @@ def main():
         parser.error("--require-structure requires --generate-world")
     if args.require_gold_supplies and not args.generate_world:
         parser.error("--require-gold-supplies requires --generate-world")
-    if args.disable_mod_worldgen and (not args.generate_world or args.require_structure or args.require_gold_supplies
+    if args.disable_mod_worldgen and (args.require_structure or args.require_gold_supplies
                                       or args.require_moonbone_connector or args.require_greenwood_approach or args.require_walkable
                                       or args.require_thunder_landing or args.require_star_rope):
-        parser.error("--disable-mod-worldgen requires --generate-world without positive generation requirements")
+        parser.error("--disable-mod-worldgen cannot be combined with positive generation requirements")
     dependencies = extra_mods(args.extra_mod)
     tml = args.tml.resolve(strict=True)
     package = args.package.resolve(strict=True)
@@ -684,6 +689,8 @@ def main():
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
             validate_language(result, args.language)
+            if args.disable_mod_worldgen:
+                validate_world_generation_disabled(result)
             validate_loaded_special_world(result, args.require_special_world)
             if args.require_foundation_archives:
                 validate_foundation_archives(result, report)
