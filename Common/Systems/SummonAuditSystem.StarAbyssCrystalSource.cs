@@ -113,6 +113,12 @@ public partial class SummonAuditSystem
         int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
         int slagBefore = Count(slag), stonesBefore = Count(stone);
         var summon = ModContent.GetInstance<SummonOldFurnaceEmber>();
+        int ember = ModContent.ItemType<OldFurnaceEmber>();
+        int benchX = x + 1, benchY = y - 2;
+        var benchTiles = new AuditTileSnapshot[2, 2];
+        for (int dx = 0; dx < 2; dx++)
+        for (int dy = 0; dy < 2; dy++)
+            benchTiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[benchX + dx, benchY + dy]);
         int furnaceTile = ModContent.TileType<FurnaceConstructedTile>();
         for (int index = 0; index < tiles.Length; index++)
         {
@@ -133,9 +139,35 @@ public partial class SummonAuditSystem
                 "native freshwater character brings enough fished materials to the constructed furnace site");
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
-            actor.adjTile[TileID.WorkBenches] = true;
             Main.mouseItem = new Item();
-            CraftProgressionAuditItem(check, actor, ModContent.ItemType<OldFurnaceEmber>());
+            for (int dx = 0; dx < 2; dx++)
+            {
+                Main.tile[benchX + dx, benchY].ClearEverything();
+                Main.tile[benchX + dx, benchY + 1].ResetToType(TileID.Stone);
+            }
+            bool RecipeAvailable(int type)
+            {
+                actor.AdjTiles();
+                Recipe.FindRecipes();
+                return Main.availableRecipe.Take(Main.numAvailableRecipes)
+                    .Any(index => Main.recipe[index].createItem.type == type);
+            }
+            check(!RecipeAvailable(ember), "native fished furnace ember requires a placed workbench");
+            WorldGen.PlaceObject(benchX, benchY, TileID.WorkBenches);
+            check(RecipeAvailable(ember) && actor.adjTile[TileID.WorkBenches],
+                "native placed workbench unlocks the furnace ember recipe for the fished materials");
+            CraftProgressionAuditItem(check, actor, ember);
+            var placedBench = new AuditTileSnapshot[2];
+            for (int dx = 0; dx < 2; dx++)
+            {
+                Tile tile = Main.tile[benchX + dx, benchY];
+                placedBench[dx] = AuditTileSnapshot.Capture(tile);
+                tile.ClearEverything();
+            }
+            check(!RecipeAvailable(summon.Type), "native furnace summon stays unavailable with an ember when the workbench is removed");
+            for (int dx = 0; dx < 2; dx++)
+                placedBench[dx].Restore(Main.tile[benchX + dx, benchY]);
+            check(RecipeAvailable(summon.Type), "native restored workbench unlocks the earned furnace summon recipe");
             int summonSlot = CraftProgressionAuditItem(check, actor, summon.Type);
             check(Count(slag) == slagBefore - FurnaceAuditSlagCost && Count(stone) == stonesBefore - FurnaceAuditStoneCost,
                 "native furnace summon consumes the exact fished slag and spirit stones");
@@ -158,6 +190,9 @@ public partial class SummonAuditSystem
         {
             for (int index = 0; index < tiles.Length; index++)
                 tiles[index].Restore(Main.tile[x + 4 + index % width, y + 4 + index / width]);
+            for (int dx = 0; dx < 2; dx++)
+            for (int dy = 0; dy < 2; dy++)
+                benchTiles[dx, dy].Restore(Main.tile[benchX + dx, benchY + dy]);
             actor.Center = center;
             actor.adjTile[TileID.WorkBenches] = bench;
             scan.ResetScan();
