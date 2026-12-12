@@ -31,6 +31,16 @@ public sealed partial class LocalMultiplayerAuditSystem
     private readonly Terraria.Utilities.UnifiedRandom fishingAuditRandom = new(464);
     private bool fishingTalismanCrafted, fishingTalismanReported, fishingTalismanUsed;
     private int fishingStonesAwarded, fishingGelAwarded;
+    private int fishingReloadStableTicks;
+    private bool fishingDisconnectReported;
+
+    private void WatchFishingDisconnect()
+    {
+        if (fishingDisconnectReported || Main.player[0].active
+            || !File.Exists(Path.Combine(Main.SavePath, "watch-fished-disconnect.enabled"))) return;
+        fishingDisconnectReported = true;
+        Report("Loopback fishing angler disconnected server");
+    }
 
     private void CheckFishingCast(bool server)
     {
@@ -40,11 +50,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player angler = Main.player[0];
         bool localAngler = !server && role == "Reader0";
         string root = Main.SavePath;
+        if (File.Exists(Path.Combine(root, "return-fished-rewards.enabled")))
+        {
+            CheckReloadedFishingRewards(angler);
+            return;
+        }
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         int rodType = landCrate ? ItemID.GoldenFishingRod : ItemID.WoodFishingPole;
         int baitType = landCrate ? ItemID.MasterBait : ItemID.Worm;
         Vector2 stand = new((x - 4) * 16 + 8, y * 16 - 22);
+        if (!server && role == "Reader1")
+        {
+            Main.LocalPlayer.Center = stand - new Vector2(48, 0);
+            Main.LocalPlayer.velocity = Vector2.Zero;
+        }
         if (server && !fishingPondPrepared)
         {
             ushort brick = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
@@ -118,7 +138,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         foreach (Projectile projectile in Main.ActiveProjectiles)
         {
-            if (!projectile.bobber || projectile.owner != angler.whoAmI || projectile.type != bobberType || !projectile.wet) continue;
+            if (!projectile.bobber || projectile.owner != angler.whoAmI || projectile.type != bobberType) continue;
             Point landing = projectile.Center.ToTileCoordinates();
             if (landing.X < x || landing.X >= x + width || landing.Y < y || landing.Y > y + depth
                 || Main.tile[landing.X, y + 4].LiquidType != LiquidID.Water) continue;
@@ -127,6 +147,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 fishingBobberIdentity = projectile.identity;
                 fishingWetTicks = 0;
             }
+            // A bobber can bob across the surface. Require one wet frame and a stable identity near it.
+            if (fishingWetTicks == 0 && !projectile.wet) continue;
             if (++fishingWetTicks < 15) return;
             Report($"Loopback fishing bobber landed {role} identity={projectile.identity}");
             fishingBobberReported = true;
@@ -306,13 +328,47 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (++fishingRewardStableTicks != 30) return;
+        bool reload = File.Exists(Path.Combine(Main.SavePath, "fishing-reload.enabled"));
+        if (reload && role == "Reader0" && !SaveFishingCharacter(angler)) return;
         Report($"Loopback fishing crate opened {role} stones={stones} material={materials}");
         if (awaken)
         {
             fishingStonesAwarded = stones;
             fishingGelAwarded = materials;
         }
-        else role = null;
+        else if (!reload) role = null;
+    }
+
+    private bool SaveFishingCharacter(Player angler)
+    {
+        var file = Main.ActivePlayerFileData;
+        if (file.IsCloudSave || file.Player != angler || angler != Main.LocalPlayer
+            || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Players", "Reader0.plr")))
+        {
+            FailWipe("unexpected fishing reload save path");
+            return false;
+        }
+        Player.SavePlayer(file);
+        return true;
+    }
+
+    private void CheckReloadedFishingRewards(Player angler)
+    {
+        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        Player observer = Main.player[1];
+        int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, gel);
+        if (angler.name != "Reader0" || observer.name != "Reader1" || angler.HasItem(crate)
+            || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(gel)
+            || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
+            || materials is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax)
+        {
+            fishingReloadStableTicks = 0;
+            return;
+        }
+        if (++fishingReloadStableTicks < 60) return;
+        Report($"Loopback fished rewards reloaded {role} stones={stones} material={materials}");
+        role = null;
     }
 
     private void CheckFishedAwakening(Player angler, Player observer, bool localAngler, int stone, int gel)

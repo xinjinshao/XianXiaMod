@@ -336,6 +336,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckSummonItems(bool server)
     {
+        if (server) WatchFishingDisconnect();
         if (reloadSummons && !server)
         {
             CheckSummonReload();
