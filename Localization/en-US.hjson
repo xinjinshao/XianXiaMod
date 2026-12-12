@@ -97,6 +97,7 @@ Mods: {
 				Delivered: Rewards added to your inventory.
 				Queued: Stored reward stacks from this claim: {0}. They will enter your inventory automatically when space opens up.
 				LedgerInitialReady: "Talk to {0} and select Commission. {1}"
+				LedgerInitialLocked: "To unlock the first commission from {0}, defeat {1}."
 				ReadyForClaim: "The first commission is ready. Click Commission to claim it."
 				InitialRewards: "Commission rewards are {0} and {1} shared reputation. Once per world."
 				InitialBlocked: "{0}\n{1}"

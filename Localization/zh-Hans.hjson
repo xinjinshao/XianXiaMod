@@ -97,6 +97,7 @@ Mods: {
 				Delivered: 本次奖励已放入背包。
 				Queued: 本次有 {0} 组奖励暂存于角色，腾出背包空间后会自动发放。
 				LedgerInitialReady: "与{0}交谈并选择委托。{1}"
+				LedgerInitialLocked: "击败{1}，即可解锁{0}的首次委托。"
 				ReadyForClaim: "初始委托已就绪。点击委托即可领取。"
 				InitialRewards: "委托奖励为{0}和{1}点共享声望。每个世界限领一次。"
 				InitialBlocked: "{0}\n{1}"

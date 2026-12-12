@@ -45,6 +45,24 @@ public partial class SummonAuditSystem
                         && DownedBossSystem.ClaimedCommissions.SetEquals(ids) && DownedBossSystem.SectReputation == reputation,
                         $"native {culture} ledger shows {count}/{fixtures.Length} registered claims after loading, ignoring an unknown legacy ID");
                 }
+                world.LoadWorldData(new TagCompound());
+                var first = fixtures[0];
+                string locked = Language.GetTextValue("Mods.XianXia.NPCs.Commission.LedgerInitialLocked",
+                    Language.GetTextValue($"Mods.XianXia.NPCs.{first.Npc}.DisplayName"),
+                    Language.GetTextValue(CultivationBossNames.DisplayKey(first.Boss)));
+                check(SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal)
+                    && !locked.Contains("Mods.XianXia.") && !locked.Contains("{"),
+                    $"native {culture} ledger identifies the first locked commission's resident and boss");
+                reader.ghost = true;
+                check(!SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal),
+                    $"native {culture} ledger suppresses the locked commission hint for spectators");
+                reader.ghost = false;
+                DownedBossSystem.DownedBosses.Add(fixtures[1].Boss);
+                string ready = CultivationTownNPC.InitialCommissionLedgerGuidance(reader);
+                check(ready.Length > 0 && SectLedger.GetNextGuidance(reader).Contains(ready, StringComparison.Ordinal)
+                    && !SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal)
+                    && DownedBossSystem.ClaimedCommissions.Count == 0,
+                    $"native {culture} ledger prioritizes an available initial commission without claiming it");
             }
         }
         finally
