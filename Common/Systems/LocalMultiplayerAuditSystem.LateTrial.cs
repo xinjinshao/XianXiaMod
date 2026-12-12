@@ -40,11 +40,29 @@ public sealed partial class LocalMultiplayerAuditSystem
         var trial = Trials[stage - 3];
         var state = owner.GetModPlayer<XianXiaPlayer>();
         bool useRetryToken = File.Exists(Path.Combine(Main.SavePath, "late-trial-token.enabled"));
+        int workbenchX = Main.spawnTileX + 10, workbenchY = Main.spawnTileY - 2;
         if (server && seeded == 0)
         {
             if (!state.NetworkInitialized || !File.Exists(Path.Combine(Main.SavePath, $"start-{stage}.enabled"))) return;
             bool firstTrial = lateIndex == 0 || useRetryToken || File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"));
-            if (observer.active || (firstTrial && state.CaptureSnapshot().Stage != 0)) { FailWipe("late trial fixture"); return; }
+            if (useRetryToken && (!observer.active || observer.name != "Reader1"
+                || !observer.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
+            if ((!useRetryToken && observer.active) || (firstTrial && state.CaptureSnapshot().Stage != 0))
+            {
+                FailWipe("late trial fixture");
+                return;
+            }
+            if (useRetryToken)
+            {
+                for (int x = workbenchX; x <= workbenchX + 1; x++)
+                {
+                    Main.tile[x, workbenchY].ClearEverything();
+                    Main.tile[x, workbenchY + 1].ResetToType(TileID.Stone);
+                }
+                WorldGen.PlaceObject(workbenchX, workbenchY, TileID.WorkBenches);
+                if (!IsStarterBenchPlaced(workbenchX, workbenchY)) { FailWipe("retry workbench placement"); return; }
+                NetMessage.SendTileSquare(-1, workbenchX, workbenchY, 2, 2);
+            }
             state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
             if (!useRetryToken && !state.TryRetryTribulation()) { FailWipe("late trial start"); return; }
             state.SyncPlayer(-1, -1, false);
@@ -53,8 +71,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (useRetryToken)
         {
-            if (!server && role == "Reader0" && state.cultivationStage == (CultivationStage)stage && !submittedRetryToken)
+            if (!server && role == "Reader0" && state.cultivationStage == (CultivationStage)stage && !submittedRetryToken
+                && IsStarterBenchPlaced(workbenchX, workbenchY))
+            {
+                owner.Center = new Microsoft.Xna.Framework.Vector2(workbenchX * 16 + 16, workbenchY * 16 - 20);
+                owner.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+                if (!CraftRetryToken(owner)) return;
                 SubmitRetryToken(owner, allowed: true);
+            }
             if (server && seeded == 1 && state.tribulationTimer > 0)
             {
                 seeded = 2;
@@ -68,7 +92,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         var guest = observer.GetModPlayer<XianXiaPlayer>();
         if (server && !guest.NetworkInitialized) return;
-        if (useRetryToken && !server && role == "Reader1" && !submittedRetryToken)
+        if (useRetryToken && !server && role == "Reader1" && state.tribulationTimer > 0 && !submittedRetryToken)
             SubmitRetryToken(observer, allowed: false);
         if (useRetryToken && server && guest.ProgressionItemCooldown > 0)
             sawDeniedRetryToken = true;
@@ -80,12 +104,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var snapshot = state.CaptureSnapshot();
-        if (previousTrialTimer == 0 && snapshot.Stage != stage) return;
+        if (previousTrialTimer == 0 && (snapshot.Stage != stage || useRetryToken && snapshot.Timer == 0)) return;
         if (snapshot.Timer > 0)
         {
             if (snapshot.Stage != stage || snapshot.Kind != trial.Kind || snapshot.TrialStage != stage
                 || snapshot.Intensity != stage - 1 || snapshot.ClearedStages != prior
-                || snapshot.Timer >= trial.Duration || previousTrialTimer != 0 && snapshot.Timer > previousTrialTimer)
+                || snapshot.Timer > trial.Duration || !useRetryToken && snapshot.Timer == trial.Duration
+                || previousTrialTimer != 0 && snapshot.Timer > previousTrialTimer)
             {
                 FailWipe($"late trial invalid snapshot {snapshot}");
                 return;
@@ -148,7 +173,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void SubmitRetryToken(Player actor, bool allowed)
     {
         actor.selectedItem = 0;
-        actor.inventory[0] = new Item(ModContent.ItemType<TribulationTrainingToken>());
+        if (!allowed) actor.inventory[0] = new Item(ModContent.ItemType<TribulationTrainingToken>());
         NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
         NetMessage.SendData(MessageID.PlayerControls, -1, -1, null, actor.whoAmI);
         Item token = actor.HeldItem;
@@ -161,6 +186,33 @@ public sealed partial class LocalMultiplayerAuditSystem
         // Also send one request without the local gate, including a duplicate for the eligible owner.
         CultivationItemTransactions.RequestIfMultiplayer(actor, token);
         submittedRetryToken = true;
+    }
+
+    private bool CraftRetryToken(Player actor)
+    {
+        const int outputSlot = 0;
+        int[] emptySlots = Enumerable.Range(1, 57).Where(slot => actor.inventory[slot].IsAir).Take(3).ToArray();
+        if (emptySlots.Length < 3)
+        {
+            FailWipe("retry crafting fixture needs room for materials and the original hotbar item");
+            return false;
+        }
+        int stoneSlot = emptySlots[0], gelSlot = emptySlots[1];
+        actor.inventory[emptySlots[2]] = actor.inventory[outputSlot];
+        actor.inventory[outputSlot] = new Item();
+        int token = ModContent.ItemType<TribulationTrainingToken>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == token);
+        actor.inventory[stoneSlot] = recipe.requiredItem.Single(item => item.type == stone).Clone();
+        actor.inventory[gelSlot] = recipe.requiredItem.Single(item => item.type == gel).Clone();
+        if (!CraftStarterItem(actor, token, outputSlot)) return false;
+        if (!actor.inventory[stoneSlot].IsAir || !actor.inventory[gelSlot].IsAir)
+        {
+            FailWipe("retry crafting did not consume the supplied materials");
+            return false;
+        }
+        Report($"Loopback crafted retry token {role}");
+        return true;
     }
 
     private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage, bool cleared)

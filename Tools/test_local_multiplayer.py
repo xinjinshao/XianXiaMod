@@ -1640,10 +1640,15 @@ def run(engine, dotnet, package, readers, world):
                 marker = root / "Reader1" / f"observe-{stage}.enabled"
                 marker.touch()
                 observer = launch("Reader1", ["-join", "127.0.0.1", "-player", guest], label)
-                # Allow process startup without consuming the short trial. The server rejects an active guest.
-                wait_for(label, "JITModsAsync completed" if chinese_tooltip else "Sandboxing: XianXia")
+                if late_trial_token:
+                    wait_for(label, "Entering world with player: Reader1, IsCloud=False")
+                else:
+                    # This scenario measures a guest joining an already active trial.
+                    wait_for(label, "JITModsAsync completed" if chinese_tooltip else "Sandboxing: XianXia")
                 (root / "server" / f"start-{stage}.enabled").touch()
                 wait_for("server", f"Loopback late trial started stage={stage}")
+                if late_trial_token:
+                    wait_for("Reader0", "Loopback crafted retry token Reader0")
                 wait_for(label, "Entering world with player: Reader1, IsCloud=False")
                 for name, log in peers:
                     wait_for(log, f"Loopback late trial observed {name} stage={stage} remaining=")
