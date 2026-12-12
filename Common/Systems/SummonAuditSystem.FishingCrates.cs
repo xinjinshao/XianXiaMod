@@ -1640,35 +1640,63 @@ public partial class SummonAuditSystem
 
     private static void AuditMineCloudForSummons(Action<bool, string> check, Player actor, int x, int y, int required)
     {
-        const int width = 4;
-        int height = (required + width - 1) / width;
-        var tiles = new AuditTileSnapshot[width + 2, height + 2];
-        for (int dx = -1; dx <= width; dx++)
-        for (int dy = -1; dy <= height; dy++)
-            tiles[dx + 1, dy + 1] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+        var sources = new List<Point>();
+        int skyBottom = Math.Min((int)Main.worldSurface, Main.maxTilesY - 12);
+        for (int row = 12; row < skyBottom && sources.Count < required; row++)
+        for (int column = 12; column < Main.maxTilesX - 12 && sources.Count < required; column++)
+        {
+            Tile cloud = Main.tile[column, row];
+            if (!cloud.HasTile || cloud.TileType != TileID.Cloud) continue;
+            // Avoid cloud tiles supporting furniture or other objects in the loaded world.
+            bool isolated = true;
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+            {
+                Tile nearby = Main.tile[column + dx, row + dy];
+                isolated &= !nearby.HasTile || nearby.TileType == TileID.Cloud;
+            }
+            if (isolated) sources.Add(new Point(column, row));
+        }
+        bool loadedClouds = sources.Count == required;
+        if (!loadedClouds)
+        {
+            const int width = 4;
+            sources.Clear();
+            for (int index = 0; index < required; index++)
+                sources.Add(new Point(x + index % width, y + index / width));
+        }
+        var tiles = new Dictionary<Point, AuditTileSnapshot>();
+        foreach (Point source in sources)
+        for (int dx = -1; dx <= 1; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+        {
+            var cell = new Point(source.X + dx, source.Y + dy);
+            if (!tiles.ContainsKey(cell)) tiles.Add(cell, AuditTileSnapshot.Capture(Main.tile[cell.X, cell.Y]));
+        }
         var existing = Main.item.Where(item => item.active).ToHashSet();
         Vector2 previousCenter = actor.Center;
         try
         {
-            for (int index = 0; index < required; index++)
+            if (!loadedClouds)
+            foreach (Point source in sources)
             {
-                Tile cloud = Main.tile[x + index % width, y + index / width];
+                Tile cloud = Main.tile[source.X, source.Y];
                 cloud.ClearEverything();
                 cloud.ResetToType(TileID.Cloud);
             }
 
-            actor.Center = new Vector2((x + width / 2) * 16, (y - 2) * 16);
             int pickPower = new Item(ItemID.CopperPickaxe).pick;
-            for (int index = 0; index < required; index++)
+            foreach (Point source in sources)
             {
-                int column = x + index % width, row = y + index / width;
-                Tile cloud = Main.tile[column, row];
+                actor.Center = new Vector2(source.X * 16, (source.Y - 2) * 16);
+                Tile cloud = Main.tile[source.X, source.Y];
                 for (int hit = 0; hit < 10 && cloud.HasTile; hit++)
-                    actor.PickTile(column, row, pickPower);
-                check(!cloud.HasTile, "native copper pick breaks a placed vanilla cloud tile");
+                    actor.PickTile(source.X, source.Y, pickPower);
+                check(!cloud.HasTile, "native copper pick breaks a vanilla cloud tile");
             }
             Item[] clouds = Main.item.Where(item => item.active && item.type == ItemID.Cloud && !existing.Contains(item)).ToArray();
-            check(clouds.Sum(item => item.stack) == required, "native mined cloud tiles drop the exact vanilla material count");
+            check(clouds.Sum(item => item.stack) == required,
+                $"native cloud mining source used {(loadedClouds ? "loaded world" : "temporary fixture")} and produced {required} vanilla cloud blocks");
             foreach (Item cloud in clouds)
                 check(actor.GetItem(actor.whoAmI, cloud.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native inventory accepts a mined cloud drop");
@@ -1677,9 +1705,7 @@ public partial class SummonAuditSystem
         {
             actor.Center = previousCenter;
             foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item))) drop.TurnToAir();
-            for (int dx = -1; dx <= width; dx++)
-            for (int dy = -1; dy <= height; dy++)
-                tiles[dx + 1, dy + 1].Restore(Main.tile[x + dx, y + dy]);
+            foreach (var (cell, original) in tiles) original.Restore(Main.tile[cell.X, cell.Y]);
         }
     }
 
