@@ -1,4 +1,5 @@
 using System.IO;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -102,6 +103,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (!Main.hardMode || !NPC.downedPlantBoss || !NPC.downedGolemBoss || !NPC.downedMoonlord) return;
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep == companionItems.Length * 4)
+        {
+            CheckLiveCompanionBolts(local);
+            return;
+        }
         Item item = companionItems[companionStep / 4];
         int stage = companionStep % 4;
         int expectedOwnerCount = stage is 1 or 3 ? 0 : 1;
@@ -192,6 +198,38 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
         }
+    }
+
+    private void CheckLiveCompanionBolts(Player local)
+    {
+        int ranged = ModContent.ProjectileType<SpiritBoltProjectile>();
+        int generic = ModContent.ProjectileType<SpiritBolt>();
+        int contract = ModContent.ProjectileType<ContractSpiritBolt>();
+        if (local != null && !companionActionTaken)
+        {
+            companionActionTaken = true;
+            Vector2 position = new(local.Center.X, (Main.spawnTileY - 30) * 16);
+            foreach (int type in new[] { ranged, generic, contract })
+                Projectile.NewProjectile(local.GetSource_FromThis(), position, Vector2.UnitX, type, 10, 0f, local.whoAmI);
+            return;
+        }
+
+        int ownerMask = 0, peerMask = 0;
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            int bit = projectile.type == ranged ? 1 : projectile.type == generic ? 2 : projectile.type == contract ? 4 : 0;
+            if (bit == 0 || projectile.timeLeft > 150 || !projectile.friendly
+                || projectile.ModProjectile.CanDamage() == false) continue;
+            if (projectile.DamageType != (bit == 4 ? DamageClass.Summon : DamageClass.Ranged))
+            {
+                FailWipe("a synchronized spirit bolt changed damage class");
+                return;
+            }
+            if (projectile.owner == 0) ownerMask |= bit;
+            if (projectile.owner == 1) peerMask |= bit;
+        }
+        if (ownerMask != 7 || peerMask != 7) return;
+        Report($"Loopback spirit bolts {role} owner=3 peer=3");
         role = null;
     }
 

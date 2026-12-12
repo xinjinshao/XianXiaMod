@@ -227,6 +227,34 @@ foreach(int kind in new[]{0,1,2})foreach(int mode in new[]{0,1,2}) {
 }
 Console.WriteLine($"Including spirit bolt lifecycle: {assertions} assertions; engine and visual boundaries mocked.");
 
+foreach (ModProjectile networkBolt in new ModProjectile[] { new SpiritBolt(), new SpiritBoltProjectile(), new ContractSpiritBolt() })
+{
+    Setup();
+    Game.netMode = Terraria.ID.NetmodeID.Server;
+    networkBolt.SetDefaults();
+    void ReceiveBoltSync() => networkBolt.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
+    Check(networkBolt.CanDamage() == false, "A network bolt is harmless before its owner is bound.");
+    ReceiveBoltSync();
+    networkBolt.AI();
+    Check(networkBolt.CanDamage() is null && networkBolt.Projectile.timeLeft == 180,
+        "The server retains a healthy bolt created on a client.");
+    Game.player[0].State.ArtifactOwnerSession++;
+    ReceiveBoltSync();
+    networkBolt.AI();
+    Check(networkBolt.CanDamage() == false && networkBolt.Projectile.timeLeft <= 6,
+        "A later synchronization cannot move a bolt to a new owner session.");
+}
+
+Setup();
+Game.netMode = Terraria.ID.NetmodeID.Server;
+var orphanedBolt = new ContractSpiritBolt();
+orphanedBolt.SetDefaults();
+Game.player[0].active = false;
+orphanedBolt.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
+Game.player[0].active = true;
+orphanedBolt.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
+Check(orphanedBolt.CanDamage() == false, "An invalid creation cannot bind when the player slot later becomes active.");
+
 foreach(int kind in Enumerable.Range(0,6))foreach(int mode in new[]{0,1,2}) {
  Setup();Game.netMode=mode;Game.dedServ=true;
  SmallArtifactSpirit boundSpirit=kind switch{0=>new SmallArtifactSpirit(),1=>new FurnaceAshSpirit(),2=>new StarAbyssSpirit(),3=>new NascentSoulSpirit(),4=>new CelestialPuppetSpirit(),_=>new ArchivedSoulSpirit()};

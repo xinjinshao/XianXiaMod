@@ -1383,7 +1383,11 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(name, f"Loopback companion mana paid {name} step={step} mana=")
                 elif step % 4 == 2:
                     wait_for("Reader0", f"Loopback companion mana paid Reader0 step={step} mana=")
-            print("Verified six live spirit types through native item use, mana denial, upkeep and dismissal", flush=True)
+            for name in roles:
+                (root / name / "companion-24.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback spirit bolts {name} owner=3 peer=3")
+            print("Verified six live spirit types and three synchronized spirit bolt types", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")
