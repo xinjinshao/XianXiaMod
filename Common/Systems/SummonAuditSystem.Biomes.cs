@@ -578,6 +578,7 @@ public partial class SummonAuditSystem
                 loader.UpdateBiomes(actor);
                 check(scan.Count(type) == threshold - 1 && scan.Count(natural) == 1 && actor.InModBiome<TBiome>(),
                     "native Moonbone Abyss counts a mix of natural and constructed tiles at its threshold");
+                AuditMoonboneSceneTooltip(check, actor, lastX, lastY);
                 NPC.downedMoonlord = false;
                 var pickaxe = new Item(ItemID.CopperPickaxe);
                 AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>(), pickPower: pickaxe.pick);
@@ -595,6 +596,51 @@ public partial class SummonAuditSystem
             DownedBossSystem.DownedBosses.Clear();
             DownedBossSystem.DownedBosses.UnionWith(previousBosses);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = previousProgress;
+        }
+    }
+
+    private static void AuditMoonboneSceneTooltip(Action<bool, string> check, Player actor, int x, int y)
+    {
+        var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
+        var spiritVein = ModContent.GetInstance<SpiritVeinTileCountSystem>();
+        var previousCounts = (counts.greenwoodHerbGardenBiomeTileCount, counts.sunkenFurnaceVeinBiomeTileCount,
+            counts.thunderMarshCloudsBiomeTileCount, counts.starAbyssRiftBiomeTileCount, counts.tenThousandSectsRuinsBiomeTileCount,
+            counts.fallenHeavenPalaceBiomeTileCount, counts.moonboneAbyssBiomeTileCount, spiritVein.spiritVeinTileCount);
+        var previousContext = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[actor.whoAmI]);
+        Tile tile = Main.tile[x, y];
+        AuditTileSnapshot previousTile = AuditTileSnapshot.Capture(tile);
+        var scene = new SceneMetrics();
+        var brick = ModContent.GetInstance<MoonboneBiomeBlock>();
+        var biome = ModContent.GetInstance<MoonboneAbyssBiome>();
+        const int threshold = MoonboneAbyssBiome.RequiredTiles;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
+            Main.gameMenu = false;
+            Main.player[actor.whoAmI] = actor;
+            foreach (bool present in new[] { true, false, true })
+            {
+                tile.HasTile = present;
+                scene.ScanAndExportToMain(new SceneMetricsScanSettings { BiomeScanCenterPositionInWorld = actor.Center });
+                var lines = new List<TooltipLine>();
+                brick.ModifyTooltips(lines);
+                int expectedCount = present ? threshold : threshold - 1;
+                string key = present ? "BiomeReady" : "BiomeProgress";
+                string expected = Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key,
+                    expectedCount, threshold, threshold - expectedCount);
+                check(counts.moonboneAbyssBiomeTileCount == expectedCount && biome.IsBiomeActive(actor) == present
+                    && lines.Single(line => line.Name == "BiomeProgress").Text == expected,
+                    "native Moonbone scene scan updates the tooltip and biome together when the final tile changes");
+            }
+        }
+        finally
+        {
+            previousTile.Restore(tile);
+            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[actor.whoAmI]) = previousContext;
+            (counts.greenwoodHerbGardenBiomeTileCount, counts.sunkenFurnaceVeinBiomeTileCount,
+                counts.thunderMarshCloudsBiomeTileCount, counts.starAbyssRiftBiomeTileCount, counts.tenThousandSectsRuinsBiomeTileCount,
+                counts.fallenHeavenPalaceBiomeTileCount, counts.moonboneAbyssBiomeTileCount, spiritVein.spiritVeinTileCount) = previousCounts;
         }
     }
 
