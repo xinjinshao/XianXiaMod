@@ -16,6 +16,7 @@ public abstract class ConstructedBiomeBlock : ModItem
     protected abstract int Amount { get; }
     protected abstract int RequiredTiles { get; }
     protected virtual Condition Gate => null;
+    internal Condition UnmetCraftingGate => Gate is { } gate && !gate.IsMet() ? gate : null;
     protected virtual int CoreIngredient => ModContent.ItemType<LowGradeSpiritStone>();
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 100;
     public override void SetDefaults()
@@ -43,7 +44,7 @@ public abstract class ConstructedBiomeBlock : ModItem
         tooltips.Add(new TooltipLine(Mod, "BiomeMaterials",
             Language.GetTextValue("Mods.XianXia.ConstructionGuide.Materials",
                 Lang.GetItemNameValue(Ingredient), batches * Amount, Lang.GetItemNameValue(CoreIngredient), batches)));
-        if (Gate is { } gate && !gate.IsMet())
+        if (UnmetCraftingGate is { } gate)
             tooltips.Add(new TooltipLine(Mod, "BiomeRecipeGate",
                 Language.GetTextValue("Mods.XianXia.ConstructionGuide.RecipeGate", gate.Description.Value)));
     }

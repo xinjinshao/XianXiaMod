@@ -10,6 +10,7 @@ using Terraria.ModLoader.IO;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
+using XianXia.Content.Biomes;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.BossSummons;
@@ -360,6 +361,7 @@ public partial class SummonAuditSystem
             });
             DownedBossSystem.DownedBosses.Clear(); DownedBossSystem.DownedSpiritVeinWyrm = true;
             Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
+            var arenaLedger = ModContent.GetInstance<SectLedger>();
             int gardenType = ModContent.NPCType<GardenWarden>();
             var activeWardens = Main.npc.Select((npc, slot) => (npc, slot))
                 .Where(entry => entry.npc.active && entry.npc.type == gardenType).ToArray();
@@ -397,10 +399,27 @@ public partial class SummonAuditSystem
             check(SectLedger.GetNextGuidance(actor).Contains(Language.GetTextValue("Mods.XianXia.Progression.BreakthroughRequiresMoonLord")), "native ledger asks for Moon Lord after guardian and inspector");
             NPC.downedMoonlord = true;
             check(SectLedger.GetNextGuidance(actor).Contains("[i:XianXia/SummonMoonboneRitualTalisman]"), "native ledger returns to moonbone boss after Moon Lord");
-            NPC.downedMoonlord = false;
-            check(SectLedger.ArenaRecipeGuidance(ModContent.ItemType<SummonMoonboneRitualTalisman>()).Length == 0,
-                "native ledger does not advertise the Moonbone construction recipe before its world gate");
-            NPC.downedMoonlord = true;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
+            foreach (var (summon, block, threshold) in new[]
+            {
+                (ModContent.ItemType<SummonStarAbyssMembrane>(), ModContent.ItemType<StarAbyssBiomeBlock>(), StarAbyssRiftBiome.RequiredTiles),
+                (ModContent.ItemType<SummonSectTrialToken>(), ModContent.ItemType<SectRuinBiomeBlock>(), TenThousandSectsRuinsBiome.RequiredTiles),
+                (ModContent.ItemType<SummonHeavenTabletRubbing>(), ModContent.ItemType<FallenHeavenBiomeBlock>(), FallenHeavenPalaceBiome.RequiredTiles),
+                (ModContent.ItemType<SummonMoonboneRitualTalisman>(), ModContent.ItemType<MoonboneBiomeBlock>(), MoonboneAbyssBiome.RequiredTiles)
+            })
+            {
+                Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == block && !entry.Disabled);
+                string name = Lang.GetItemNameValue(block);
+                string gate = arenaLedger.GetLocalization("Guidance.ArtificialArenaRecipeLocked").Format(name, recipe.Conditions.Single().Description.Value);
+                check(SectLedger.ArenaRecipeGuidance(summon) == "\n" + gate && !gate.Contains("Mods."),
+                    "native arena guidance shows the registered world gate without listing an unavailable recipe");
+                var builder = new Player { active = true };
+                builder.inventory[0] = new Item(block, threshold);
+                string carried = arenaLedger.GetLocalization("Guidance.ArtificialArenaCarried").Format(name, threshold);
+                check(SectLedger.ArenaRecipeGuidance(summon, builder) == "\n" + carried && builder.inventory[0].stack == threshold,
+                    "native arena guidance uses carried blocks even before the world's crafting gate");
+            }
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
             var targets = new[] {
                 ("spirit_vein_wyrm","SpiritVeinWyrm"), ("garden_warden","GardenWarden"),
                 ("black_furnace_iron_golem","BlackFurnaceIronGolem"), ("tribulation_cloud_avatar","TribulationCloudAvatar"),

@@ -28,6 +28,7 @@ Mods: {
 					ArtificialArenaCarried: "携带的{0}足够从零建造该生态。集中放置至少{1}块，并站在方块群中心附近。"
 					ArtificialArenaBlocksFromCursor: "将光标上的{0}放入背包，再集中放置剩余的{1}块，并站在方块群中心附近。"
 					ArtificialArenaMovePartial: "先将光标上的{1}块{0}放入背包，用于补齐场地。"
+					ArtificialArenaRecipeLocked: "在当前世界制作{0}前，须满足以下条件：{1}。"
 					ArtificialArenaMaterials: "这些批次共需材料：{0}。"
 					ArtificialArenaNearby: "附近符合条件的生态地块：{0}/{1}。再集中放置 {2} 块{3}，并站在方块群中心附近。"
 					ArtificialArenaNearbyCraft: "背包中已有 {0} 块，还需制作 {1} 批，每批 {2} 块。"

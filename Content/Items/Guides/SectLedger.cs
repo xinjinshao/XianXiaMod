@@ -1003,7 +1003,10 @@ public class SectLedger : ModItem
         }
 
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
-        if (found == null) return cursorBlocks > 0 ? siteProgress : "";
+        if (found == null)
+            return ItemLoader.GetItem(block) is ConstructedBiomeBlock { UnmetCraftingGate: { } gate }
+                ? siteProgress + "\n" + Guidance("ArtificialArenaRecipeLocked").Format(name, gate.Description.Value)
+                : cursorBlocks > 0 ? siteProgress : "";
         int amount = found.createItem.stack;
         int batches = (needed - carried + amount - 1) / amount;
         string hint = nearby > 0

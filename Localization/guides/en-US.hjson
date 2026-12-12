@@ -31,6 +31,7 @@ Mods: {
 					ArtificialArenaCarried: "You carry enough {0} blocks to build this biome from scratch. Group at least {1} together and stand near the center."
 					ArtificialArenaBlocksFromCursor: "Put the {0} blocks on your cursor into your inventory, then place the remaining {1} together and stand near the center."
 					ArtificialArenaMovePartial: "Move the {1} {0} blocks from your cursor into your inventory first and count them toward the arena."
+					ArtificialArenaRecipeLocked: "To craft {0} in this world, meet this requirement: {1}."
 					ArtificialArenaMaterials: "Total materials for these batches: {0}."
 					ArtificialArenaInventory: "Materials still needed for these batches (carried/required): {0}."
 					ArtificialArenaNeedsStation: "You have the materials for {1}. Move near {0} to craft the remaining blocks."
