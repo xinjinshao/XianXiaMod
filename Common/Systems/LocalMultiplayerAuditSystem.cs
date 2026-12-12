@@ -155,7 +155,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (File.Exists(Path.Combine(root, "companions.enabled")))
         {
             phase = Phase.Companions;
-            companionStep = 0;
+            companionStep = role == "Reader0" && File.Exists(Path.Combine(root, "companion-reconnect.enabled")) ? 33 : 0;
             companionItems = new[]
             {
                 new Item(ModContent.ItemType<SmallArtifactPendant>()),
@@ -176,6 +176,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             companionTargetSpawned = companionHitObserved = companionBurnObserved = companionPatrolObserved = false;
             companionWallConfirmed = companionWallRemoved = false;
             companionReturnPosition = null;
+            companionPeerIdentity = -1;
             return;
         }
         if (File.Exists(Path.Combine(root, "commissions.enabled")))

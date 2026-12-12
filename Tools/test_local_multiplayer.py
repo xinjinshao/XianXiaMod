@@ -1408,7 +1408,31 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"companion-{25 + step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback mixed spirit slots {name} step={step} count={count} slots={slots} types={types}")
-            print("Verified live spirit combat, world gates, and mixed minion slot limits", flush=True)
+            for name in roles:
+                (root / name / "companion-31.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback spirit reconnect {name} step=31 owner=1 peer=1")
+            departing = clients.pop("Reader0")
+            departing.kill()
+            departing.wait(timeout=10)
+            departing.stdin.close()
+            processes.remove(departing)
+            for name in ("server", "Reader1"):
+                (root / name / "companion-32.enabled").touch()
+                wait_for(name, f"Loopback spirit reconnect {name} step=32 owner=0 peer=1")
+            (root / "Reader0" / "companion-reconnect.enabled").touch()
+            player = root / "Reader0" / "Players" / "Reader0.plr"
+            shutil.copy2(readers / "Reader0.plr", player)
+            shutil.copy2(readers / "Reader0.tplr", player.with_suffix(".tplr"))
+            launch("Reader0", ["-join", "127.0.0.1", "-player", player], "Reader0-reconnect")
+            wait_for("Reader0-reconnect", "Entering world with player: Reader0, IsCloud=False")
+            for step, owner_count in ((33, 0), (34, 1)):
+                for name in roles:
+                    (root / name / f"companion-{step}.enabled").touch()
+                for name in roles:
+                    log_name = "Reader0-reconnect" if name == "Reader0" else name
+                    wait_for(log_name, f"Loopback spirit reconnect {name} step={step} owner={owner_count} peer=1")
+            print("Verified live spirit combat, mixed minion slots and reconnect without stale summons", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")

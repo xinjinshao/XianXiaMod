@@ -96,6 +96,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionPatrolObserved;
     private bool companionWallConfirmed, companionWallRemoved;
     private int companionPositionFrames;
+    private int companionPeerIdentity;
     private const int CompanionWallOffset = 12;
     private const int CompanionWallRadius = 47;
     private const int CompanionWallWidth = 4;
@@ -180,8 +181,13 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
-        if (!owner.active || !peer.active || owner.dead || peer.dead) return;
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= 31)
+        {
+            CheckCompanionReconnect(owner, peer, local);
+            return;
+        }
+        if (!owner.active || !peer.active || owner.dead || peer.dead) return;
         if (companionStep == companionItems.Length * 4)
         {
             CheckLiveCompanionBolts(local);
@@ -603,6 +609,69 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (local != null)
         {
             if (companionMixedAccessory) local.armor[CompanionAccessorySlot].TurnToAir();
+            local.inventory[CompanionHotbarSlot] = companionPreviousItem;
+            local.selectedItem = companionPreviousSelection;
+            local.statMana = companionPreviousMana;
+            companionPreviousItem = null;
+        }
+    }
+
+    private void CheckCompanionReconnect(Player owner, Player peer, Player local)
+    {
+        if (companionStep >= 33 && role == "Reader0" && Main.myPlayer != 0)
+        {
+            FailWipe("the reconnect did not reuse the departing player's server slot");
+            return;
+        }
+        bool departing = companionStep == 32;
+        bool bothSummoned = companionStep is 31 or 34;
+        if (!peer.active || peer.dead || owner.active == departing || owner.active && owner.dead) return;
+        Item pendant = companionItems[0];
+        int ownerCount = 0, peerCount = 0;
+        int peerIdentity = -1;
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            if (projectile.type != pendant.shoot) continue;
+            if (projectile.owner == 0) ownerCount++;
+            else if (projectile.owner == 1)
+            {
+                peerCount++;
+                peerIdentity = projectile.identity;
+            }
+            if (projectile.ModProjectile is not SmallArtifactSpirit { CanAct: true }) return;
+        }
+
+        if (local != null && bothSummoned && !companionActionTaken && (companionStep == 31 || Main.myPlayer == 0))
+        {
+            if (local.itemAnimation != 0 || !pendant.ModItem.CanUseItem(local)) return;
+            QueueCompanionInput(local, pendant, 0);
+            companionActionTaken = true;
+            return;
+        }
+
+        if (ownerCount != (bothSummoned ? 1 : 0) || peerCount != 1
+            || local != null && (local.HasBuff(pendant.buffType) != (Main.myPlayer == 1 || bothSummoned)
+                || (companionStep == 31 || companionStep == 34 && Main.myPlayer == 0) && !companionManaChecked
+                || companionStep == 33 && Main.myPlayer == 0 && local.slotsMinions != 0f))
+        {
+            companionStableFrames = 0;
+            return;
+        }
+        if (companionPeerIdentity >= 0 && companionPeerIdentity != peerIdentity)
+        {
+            FailWipe("the observer's spirit was replaced during the owner reconnect");
+            return;
+        }
+        if (++companionStableFrames < 60) return;
+
+        companionPeerIdentity = peerIdentity;
+        Report($"Loopback spirit reconnect {role} step={companionStep} owner={ownerCount} peer={peerCount}");
+        companionStableFrames = 0;
+        companionActionTaken = companionManaChecked = false;
+        companionStep++;
+        if (companionStep != 35) return;
+        if (local != null && companionPreviousItem != null)
+        {
             local.inventory[CompanionHotbarSlot] = companionPreviousItem;
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
