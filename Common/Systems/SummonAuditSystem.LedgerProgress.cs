@@ -1653,6 +1653,7 @@ public partial class SummonAuditSystem
             beginner.AdjTiles();
             check(SectLedger.GetPreparation(beginner).Contains(ledger.GetLocalization("Guidance.ReadyToCraftAtStation")
                 .Format(benchDisplay, talismanDisplay)), "native placed workbench enables talisman preparation");
+            AuditCraftedRetryToken(check, ledger, beginner);
             beginner.inventory[0].TurnToAir();
             beginner.inventory[1].TurnToAir();
             beginner.inventory[2].TurnToAir();
@@ -2167,6 +2168,53 @@ public partial class SummonAuditSystem
             Main.numAvailableRecipes = oldRecipeCount;
             Array.Copy(oldRecipes, Main.availableRecipe, oldRecipes.Length);
         }
+    }
+
+    private static void AuditCraftedRetryToken(Action<bool, string> check, SectLedger ledger, Player beginner)
+    {
+        var actor = new Player { whoAmI = beginner.whoAmI, active = true, Center = beginner.Center };
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.cultivationStage = CultivationStage.Foundation;
+        int tokenType = ModContent.ItemType<TribulationTrainingToken>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes)
+            .Single(entry => !entry.Disabled && entry.createItem.type == tokenType);
+        Item stones = recipe.requiredItem.Single(item => item.type == ModContent.ItemType<LowGradeSpiritStone>());
+        Item gel = recipe.requiredItem.Single(item => item.type == ModContent.ItemType<SpiritGel>());
+        actor.inventory[0] = new Item(stones.type, stones.stack - 1);
+        actor.inventory[1] = new Item(stones.type);
+        actor.inventory[2] = new Item(gel.type, gel.stack + 1);
+        Main.player[0] = actor;
+        try
+        {
+            bool RecipeIsAvailable()
+            {
+                Recipe.FindRecipes();
+                return Main.availableRecipe.Take(Main.numAvailableRecipes)
+                    .Any(index => Main.recipe[index].createItem.type == tokenType);
+            }
+            check(!RecipeIsAvailable(), "native retry token recipe is absent with enough materials but no station adjacency");
+            actor.AdjTiles();
+            actor.inventory[1].TurnToAir();
+            check(actor.adjTile[TileID.WorkBenches] && !RecipeIsAvailable(),
+                "native adjacent workbench rejects the retry recipe when short by one stone");
+            actor.inventory[1] = new Item(stones.type);
+            string name = Lang.GetItemNameValue(tokenType);
+            string cursor = ledger.GetLocalization("Guidance.RetryWithCursorToken").Format(name);
+            string carried = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(name);
+            int slot = CraftProgressionAuditItem(check, actor, tokenType, output =>
+                check(output.type == tokenType && SectLedger.GetPreparation(actor).Contains(cursor),
+                    "native crafted retry token reaches the cursor and updates the ledger"));
+            var token = actor.inventory[slot];
+            check(actor.inventory[0].type == tokenType && actor.inventory[1].IsAir
+                && actor.inventory[2].stack == 1 && SectLedger.GetPreparation(actor).Contains(carried),
+                "native retry crafting deducts the split stone stacks, leaves surplus gel and recognizes the stowed token");
+            actor.selectedItem = slot;
+            check(token.ModItem.CanUseItem(actor) && token.ModItem.UseItem(actor) == true
+                && state.tribulationTimer > 0 && state.cultivationStage == CultivationStage.Foundation
+                && !token.consumable && token.stack == 1,
+                "native exact crafted token starts the Foundation retry and remains reusable");
+        }
+        finally { Main.player[0] = beginner; }
     }
 
     private static void AuditBreakthroughBagGuidance(Action<bool, string> check, SectLedger ledger)
