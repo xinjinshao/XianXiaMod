@@ -159,6 +159,8 @@ public partial class SummonAuditSystem
                         && !carriedGuide.Contains(cursorHint, StringComparison.Ordinal) && !carriedGuide.Contains(pillDirections, StringComparison.Ordinal)
                         && CountAuditCoins(actor) == before - buying,
                         $"native ledger recognizes the purchased {seller.Item2} in inventory without another charge");
+                    if (seller.Item2 == "QiCondensingPill")
+                        AuditPurchasedCondensationUse(check, actor, destination, before - buying);
                 }
 
                 if (seller.Item2 == "ClassPathManual" && funded)
@@ -254,6 +256,49 @@ public partial class SummonAuditSystem
             recipes.CopyTo(Main.availableRecipe,0);Main.numAvailableRecipes=recipeCount;Main.focusRecipe=focus;
         }
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
+    }
+
+    private static void AuditPurchasedCondensationUse(Action<bool, string> check, Player actor, int slot, long balance)
+    {
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        Item pill = actor.inventory[slot];
+        int type = pill.type;
+        state.discoveredSpiritualEnergy = true;
+        check(!pill.GetGlobalItem<PillQualitySystem>().Crafted && state.TryInitializeNetwork(state.CaptureSnapshot()),
+            "native shop-bought condensation pill uses standard quality and initializes the isolated authority player");
+        int previousMode = Main.netMode, previousLocal = Main.myPlayer;
+        int previousSelected = actor.selectedItem;
+        RemoteClient previousClient = Netplay.Clients[actor.whoAmI];
+        try
+        {
+            Netplay.Clients[actor.whoAmI] = new RemoteClient {
+                Id = actor.whoAmI, Socket = new AuditOutputSocket(true), State = 10, IsActive = true
+            };
+            actor.selectedItem = slot;
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            CultivationItemTransactions.HandleRequest(actor, slot, type);
+            check(state.cultivationStage == CultivationStage.QiCondensation && actor.inventory[slot].IsAir
+                && CountAuditCoins(actor) == balance,
+                "native authority advances one realm and consumes the exact purchased condensation pill");
+            var advanced = state.CaptureSnapshot();
+            CultivationItemTransactions.HandleRequest(actor, slot, type);
+            check(state.CaptureSnapshot() == advanced && actor.inventory[slot].IsAir && CountAuditCoins(actor) == balance,
+                "native duplicate purchased condensation request preserves inventory, realm and balance");
+        }
+        finally
+        {
+            Main.netMode = previousMode;
+            Main.myPlayer = previousLocal;
+            actor.selectedItem = previousSelected;
+            Netplay.Clients[actor.whoAmI] = previousClient;
+        }
+
+        string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+            CultivationStatusText.StageName(CultivationStage.Foundation),
+            Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.FoundationPill>()));
+        check(SectLedger.GetPreparation(actor).StartsWith(next + "\n", StringComparison.Ordinal),
+            "native ledger advances to Foundation preparation after using the purchased condensation pill");
     }
 
     private static void AuditFishingSales(Action<bool, string> check, int npcSlot, HashSet<Item> existing)
