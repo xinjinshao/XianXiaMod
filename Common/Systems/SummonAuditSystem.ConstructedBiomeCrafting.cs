@@ -544,28 +544,31 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditCollectIncenseGel(Action<bool, string> check, Player actor, int required, HashSet<Item> existingItems)
+        => AuditCollectSlimeGel(check, actor, required, existingItems, ModContent.NPCType<WanderingSpiritSlime>(), ModContent.ItemType<SpiritGel>());
+
+    private static void AuditCollectSlimeGel(Action<bool, string> check, Player actor, int required, HashSet<Item> existingItems,
+        int slimeType, int gel)
     {
-        int gel = ModContent.ItemType<SpiritGel>();
         int gathered = 0;
         for (int attempt = 0; attempt < required && gathered < required; attempt++)
         {
             int index = NPC.NewNPC(new Terraria.DataStructures.EntitySource_Misc("CraftedVeinIncenseAudit"),
-                (int)actor.Center.X, (int)actor.Center.Y, ModContent.NPCType<WanderingSpiritSlime>());
-            check(index < Main.maxNPCs, "native first incense fixture allocates a spirit slime");
+                (int)actor.Center.X, (int)actor.Center.Y, slimeType);
+            check(index < Main.maxNPCs, "native ingredient audit allocates a gel-dropping slime");
             NPC slime = Main.npc[index];
             actor.ApplyDamageToNPC(slime, slime.lifeMax * 10, 0f, 1, false, DamageClass.Generic);
             Item[] drops = Main.item.Where(item => item.active && !existingItems.Contains(item)).ToArray();
             Item[] gels = drops.Where(item => item.type == gel).ToArray();
             check(!slime.active && gels.Length == 1 && gels[0].stack is >= 1 and <= 3,
-                "native spirit slime defeat drops one ingredient stack for the first incense");
+                "native slime defeat drops one expected gel stack");
             Item drop = gels.Single();
             gathered += drop.stack;
             check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                "native spirit slime gel enters the incense crafter's inventory");
+                "native slime gel enters the crafter's inventory");
             foreach (Item item in drops)
                 item.TurnToAir();
         }
-        check(gathered >= required, "native first incense obtains all required gel from actual slime drops");
+        check(gathered >= required, "native crafter obtains all required gel from actual slime drops");
     }
 
     private static void AuditCraftedArenaRewardRecipe(Action<bool, string> check, Player actor, int reward, int gameMode, int x, int y)

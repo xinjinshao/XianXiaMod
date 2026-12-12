@@ -1693,7 +1693,7 @@ public partial class SummonAuditSystem
                 "native freshwater clay furnace inputs start with an empty material inventory");
             AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost);
             AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost);
-            int wood = AuditHarvestFurnaceWood(check, actor);
+            int wood = AuditHarvestVanillaWood(check, actor, EarthClayFurnace.WoodCost);
             int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
             check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock)
                 && actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == wood - EarthClayFurnace.WoodCost,
@@ -1733,6 +1733,27 @@ public partial class SummonAuditSystem
         {
             check(Count(ItemID.SandBlock) == 0 && Count(ItemID.Glass) == 0, "native alchemy bottle route starts without sand or glass");
             AuditMineVanillaMaterial(check, actor, x + 6, y, TileID.Sand, ItemID.SandBlock, 2);
+            const int stoneCost = 20, furnaceWoodCost = 4, torchWoodCost = 1, torchCost = 3;
+            int stoneBefore = Count(ItemID.StoneBlock);
+            AuditMineVanillaMaterial(check, actor, x + 6, y + 4, TileID.Stone, ItemID.StoneBlock, stoneCost);
+            int woodBefore = Count(ItemID.Wood);
+            int harvested = AuditHarvestVanillaWood(check, actor, furnaceWoodCost + torchWoodCost);
+            int gelBefore = Count(ItemID.Gel);
+            var combatText = Main.combatText;
+            try
+            {
+                Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
+                AuditCollectSlimeGel(check, actor, 1, Main.item.Where(item => item.active).ToHashSet(), NPCID.BlueSlime, ItemID.Gel);
+            }
+            finally { Main.combatText = combatText; }
+            int gelAvailable = Count(ItemID.Gel);
+            check(gelAvailable > gelBefore, "native vanilla slime supplies gel for the furnace torches");
+            CraftProgressionAuditItem(check, actor, ItemID.Torch, expectedStack: torchCost);
+            check(Count(ItemID.Gel) == gelAvailable - 1, "native torch crafting consumes one acquired gel");
+            int furnaceSlot = CraftProgressionAuditItem(check, actor, ItemID.Furnace);
+            check(Count(ItemID.StoneBlock) == stoneBefore && Count(ItemID.Torch) == 0
+                && Count(ItemID.Wood) == woodBefore + harvested - furnaceWoodCost - torchWoodCost,
+                "native crafted vanilla furnace consumes mined stone, harvested wood and crafted torches");
             for (int dx = 0; dx < 3; dx++)
             {
                 Main.tile[x + dx, y - 1].ClearEverything();
@@ -1740,11 +1761,12 @@ public partial class SummonAuditSystem
                 Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
             }
             var furnace = Terraria.ObjectData.TileObjectData.GetTileData(TileID.Furnaces, 0);
-            WorldGen.PlaceObject(x + furnace.Origin.X, y - 1 + furnace.Origin.Y, TileID.Furnaces);
+            UseCraftedArenaPlaceable(actor, furnaceSlot, x + furnace.Origin.X, y - 1 + furnace.Origin.Y);
             actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
             actor.AdjTiles();
-            check(Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.Furnaces && actor.adjTile[TileID.Furnaces],
-                "native alchemy bottle route uses a placed vanilla furnace");
+            check(actor.inventory[furnaceSlot].IsAir && Main.tile[x, y].HasTile
+                && Main.tile[x, y].TileType == TileID.Furnaces && actor.adjTile[TileID.Furnaces],
+                "native alchemy bottle route places and consumes the crafted vanilla furnace");
             CraftProgressionAuditItem(check, actor, ItemID.Glass);
             check(Count(ItemID.SandBlock) == 0 && Count(ItemID.Glass) == 1,
                 "native vanilla furnace turns the two mined sand blocks into one glass block");
@@ -1773,13 +1795,14 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int AuditHarvestFurnaceWood(Action<bool, string> check, Player actor)
+    private static int AuditHarvestVanillaWood(Action<bool, string> check, Player actor, int required)
     {
         const int halfWidth = 4, treeHeight = 40;
+        int woodBefore = actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
         int total = 0;
         int bottom = Math.Min((int)Main.worldSurface + 60, Main.maxTilesY - 12);
-        for (int y = treeHeight + 12; y < bottom && total < EarthClayFurnace.WoodCost; y++)
-        for (int x = 12; x < Main.maxTilesX - 12 && total < EarthClayFurnace.WoodCost; x++)
+        for (int y = treeHeight + 12; y < bottom && total < required; y++)
+        for (int x = 12; x < Main.maxTilesX - 12 && total < required; x++)
         {
             Tile trunk = Main.tile[x, y], ground = Main.tile[x, y + 1];
             if (!trunk.HasTile || trunk.TileType != TileID.Trees || !ground.HasTile || ground.TileType != TileID.Grass)
@@ -1811,14 +1834,14 @@ public partial class SummonAuditSystem
         }
 
         int harvested = total;
-        if (total < EarthClayFurnace.WoodCost)
+        if (total < required)
         {
-            var shortfall = new Item(ItemID.Wood, EarthClayFurnace.WoodCost - total);
-            total += shortfall.stack;
+            var shortfall = new Item(ItemID.Wood, required - total);
+            total = required;
             check(actor.GetItem(actor.whoAmI, shortfall, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                 "native inventory accepts the furnace audit shortfall in worlds without enough forest trees");
         }
-        check(actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == total,
+        check(actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == woodBefore + total,
             $"native furnace wood supplies: harvested={harvested}, fixture={total - harvested}");
         return total;
     }

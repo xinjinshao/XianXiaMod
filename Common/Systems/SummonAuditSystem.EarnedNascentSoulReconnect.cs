@@ -185,7 +185,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int CraftProgressionAuditItem(Action<bool, string> check, Player player, int type, Action<Item> inspectCursor = null)
+    private static int CraftProgressionAuditItem(Action<bool, string> check, Player player, int type,
+        Action<Item> inspectCursor = null, int expectedStack = 1)
     {
         Recipe.FindRecipes();
         Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
@@ -197,8 +198,8 @@ public partial class SummonAuditSystem
         check(slot >= 0, $"native progression recipe {type} has space in the character inventory after consuming ingredients");
         Main.mouseLeft = Main.mouseLeftRelease = true;
         ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, slot);
-        check(player.inventory[slot].type == type && player.inventory[slot].stack == 1 && Main.mouseItem.IsAir,
-            $"native progression recipe {type} delivers one crafted item to inventory slot {slot}");
+        check(player.inventory[slot].type == type && player.inventory[slot].stack == expectedStack && Main.mouseItem.IsAir,
+            $"native progression recipe {type} delivers {expectedStack} crafted item(s) to inventory slot {slot}");
         return slot;
     }
 }
