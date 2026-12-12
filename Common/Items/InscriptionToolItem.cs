@@ -1,5 +1,6 @@
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Systems;
 
@@ -23,11 +24,26 @@ public abstract class InscriptionToolItem : ModItem
         Item.UseSound = SoundID.Item4;
         Item.consumable = false; // The confirmed transaction consumes the material.
     }
-    public override bool CanUseItem(Player player) => InscriptionTransactions.NearForge(player)
-        && (Main.netMode == NetmodeID.Server || Main.mouseItem.IsAir);
+    private bool NearRequiredStation(Player player) => TransformsArtifact
+        ? EndgameRouteTransactions.NearAltar(player)
+        : InscriptionTransactions.NearForge(player);
+
+    public override bool CanUseItem(Player player) => Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
+        ? Main.mouseItem.IsAir
+        : NearRequiredStation(player);
+
     public override bool? UseItem(Player player)
     {
-        if (Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer)
+        bool local = Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer;
+        if (!NearRequiredStation(player))
+        {
+            if (local)
+                Main.NewText(Language.GetTextValue(TransformsArtifact
+                    ? "Mods.XianXia.DaoArtifacts.NeedAltar"
+                    : "Mods.XianXia.Inscriptions.NeedForge"), 220, 210, 120);
+            return false;
+        }
+        if (local)
             ModContent.GetInstance<InscriptionUISystem>().Open(player.selectedItem);
         return true;
     }

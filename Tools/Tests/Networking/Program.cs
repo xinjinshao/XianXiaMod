@@ -1221,6 +1221,29 @@ foreach (bool transforming in new[] { false, true })
     var cooldown = actor.GetModPlayer<InscriptionPlayer>();
     string PreviewFailure() => InscriptionTransactions.PreviewRequirementFailure(actor, tool, target);
     Game.netMode = NetmodeID.SinglePlayer;
+    Game.myPlayer = actor.whoAmI;
+    int feedbackCount = Game.Chat.Count;
+    ushort requiredTile = Game.tile[0,0].TileType;
+    Game.tile[0,0].TileType = 1; // Artifact Forge, never a Dao Severing Altar.
+    Check(tool.CanUseItem(actor), "The local tool attempt can report station requirements");
+    Check(tool.UseItem(actor) == !transforming, "An Artifact Forge opens ordinary artificing only");
+    Check(Game.Chat.Count == feedbackCount + (transforming ? 1 : 0)
+        && (!transforming || Game.Chat.Last() == "Mods.XianXia.DaoArtifacts.NeedAltar"),
+        "A local Dao seal reports the altar when attempted at an ordinary forge");
+    Game.tile[0,0].HasTile = false;
+    Check(tool.UseItem(actor) == false && Game.Chat.Last() == (transforming
+        ? "Mods.XianXia.DaoArtifacts.NeedAltar" : "Mods.XianXia.Inscriptions.NeedForge"),
+        "A missing station produces actionable local feedback");
+    feedbackCount = Game.Chat.Count;
+    Game.netMode = NetmodeID.Server;
+    Check(!tool.CanUseItem(actor) && tool.UseItem(actor) == false && Game.Chat.Count == feedbackCount,
+        "A dedicated server rejects a missing station without sending client-only chat");
+    Game.netMode = NetmodeID.SinglePlayer;
+    Game.tile[0,0].HasTile = true;
+    Game.tile[0,0].TileType = requiredTile;
+    Check(tool.UseItem(actor) == true && Game.Chat.Count == feedbackCount, "A valid station opens the preview silently");
+    Check(actor.inventory[0].stack == 2 && actor.inventory[2].stack == (transforming ? 36 : 3),
+        "Tool attempts preserve materials before confirmation");
     Check(PreviewFailure().Length == 0 && cooldown.BeginTransaction(), "A ready equipment preview can enter the shared cooldown.");
     const string coolingDown = "Mods.XianXia.Inscriptions.TransactionCoolingDown";
     Check(PreviewFailure() == coolingDown, "Single-player inscription and Dao previews report the shared cooldown.");
