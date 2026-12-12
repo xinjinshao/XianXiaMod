@@ -65,7 +65,7 @@ Mods: {
 					TalismanFishingPoleFromCursor: "Your {0} is on the cursor. Put it in your hotbar and select it to fish."
 					TalismanFishingPoleFromInventory: "Move your {0} to the hotbar and select it to fish."
 					TalismanFishingCastAndReel: "Select your {0}, cast into the pool, and use the rod again when the bobber dips."
-					TalismanFishingOverlap: "This spot favors the {0}. To catch a {1} for your talisman, move to a spot in {2} where the fishing guide lists that crate."
+					SpiritVeinFishingOverlap: "This spot favors the {0}. To catch a {1}, move to a spot in {2} where the fishing guide lists that crate."
 					TalismanFishingBait: "For bait, buy a {0} from the {1} (base price: {3} silver) and catch a {2}."
 					TalismanFishingCatchBait: "Use your {0} to catch a {1} for bait."
 					TalismanFishingNetFromInventory: "Move your {0} to the hotbar, then use it to catch a {1} for bait."

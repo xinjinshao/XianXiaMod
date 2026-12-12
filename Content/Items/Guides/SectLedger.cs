@@ -225,17 +225,15 @@ public class SectLedger : ModItem
             return materials + "\n" + Guidance("TalismanMaterialFromCursor").Format(Main.mouseItem.Name);
 
         bool inVeins = player.InModBiome<ShallowSpiritVeinsBiome>();
-        var localCrate = inVeins ? player.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate : null;
-        bool otherCrateTakesPriority = localCrate != null && localCrate.Type != crate;
+        string overlap = SpiritVeinFishingOverlap(player, crate);
+        bool otherCrateTakesPriority = overlap.Length > 0;
         string fishingKey = inVeins
             ? (Main.notTheBeesWorld ? "TalismanLocalHoneyFishing" : "TalismanLocalFishing")
             : (Main.notTheBeesWorld ? "TalismanHoneyFishingSource" : "TalismanFishingSource");
         string fishing = Guidance(fishingKey).Format(
             crateName,
             ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
-        if (otherCrateTakesPriority)
-            fishing = Guidance("TalismanFishingOverlap").Format(Lang.GetItemNameValue(localCrate.Type), crateName,
-                ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+        if (otherCrateTakesPriority) fishing = overlap;
         int poleSlot = System.Array.FindIndex(player.inventory, 0, 58, item => !item.IsAir && item.fishingPole > 0);
         if (poleSlot < 0)
             fishing += FishingPolePreparation(player, local);
@@ -271,6 +269,15 @@ public class SectLedger : ModItem
     private static string SpiritGelSourceHint(int gel) => Guidance("SpiritGelSource").Format(
         Lang.GetItemNameValue(gel),
         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
+
+    private static string SpiritVeinFishingOverlap(Player player, int crate)
+    {
+        if (!player.InModBiome<ShallowSpiritVeinsBiome>()) return "";
+        var localCrate = player.GetModPlayer<CultivationFishingPlayer>().CurrentCrateSite().Crate;
+        if (localCrate == null || localCrate.Type == crate) return "";
+        return Guidance("SpiritVeinFishingOverlap").Format(Lang.GetItemNameValue(localCrate.Type),
+            Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+    }
 
     private static string FishingPolePreparation(Player player, bool local)
     {
@@ -901,8 +908,12 @@ public class SectLedger : ModItem
                     if (CarriedCount(player, crate, 1) > 0)
                         result += "\n" + Guidance("SpiritGelOpenCrate").Format(Lang.GetItemNameValue(crate), Lang.GetItemNameValue(group.Key));
                     else if (!HasLocalItemOnCursor(player, crate))
-                        result += "\n" + Guidance(Main.notTheBeesWorld ? "SpiritGelHoneyFishingSource" : "SpiritGelFishingSource").Format(
-                            Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+                    {
+                        string overlap = SpiritVeinFishingOverlap(player, crate);
+                        result += "\n" + (overlap.Length > 0 ? overlap
+                            : Guidance(Main.notTheBeesWorld ? "SpiritGelHoneyFishingSource" : "SpiritGelFishingSource").Format(
+                                Lang.GetItemNameValue(crate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value));
+                    }
                 }
                 else if (group.Key == ItemID.Cloud)
                     result += "\n" + Guidance("CloudSource").Format(Lang.GetItemNameValue(group.Key));

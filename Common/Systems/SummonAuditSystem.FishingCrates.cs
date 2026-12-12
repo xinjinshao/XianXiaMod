@@ -254,12 +254,20 @@ public partial class SummonAuditSystem
                 && Catch(ItemID.WoodenCrate) == starCrate && ItemLoader.CanRightClick(importedStarCrate),
                 "native Hardmode unlock switches guidance, catch and the imported crate's opening gate together");
             var ledger = ModContent.GetInstance<SectLedger>();
-            string overlapHint = ledger.GetLocalization("Guidance.TalismanFishingOverlap").Format(
+            string overlapHint = ledger.GetLocalization("Guidance.SpiritVeinFishingOverlap").Format(
                 Lang.GetItemNameValue(starCrate), Lang.GetItemNameValue(modCrate),
                 ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
             check(SectLedger.GetPreparation(actor).Contains(overlapHint, StringComparison.Ordinal)
                 && !overlapHint.Contains("Mods.XianXia.", StringComparison.Ordinal),
                 "native beginner ledger avoids directing the angler to cast in an overlap with a higher-priority crate");
+            int incense = ModContent.ItemType<SpiritVeinIncense>();
+            string gelFishingHint = ledger.GetLocalization(Main.notTheBeesWorld
+                ? "Guidance.SpiritGelHoneyFishingSource" : "Guidance.SpiritGelFishingSource").Format(
+                    Lang.GetItemNameValue(modCrate), ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value);
+            string incenseGuide = SectLedger.RecipeGuidance(incense, actor);
+            check(incenseGuide.Contains(overlapHint, StringComparison.Ordinal)
+                && !incenseGuide.Contains(gelFishingHint, StringComparison.Ordinal),
+                "native incense recipe identifies the competing crate instead of directing the player to fish locally");
 
             Main.hardMode = false;
             Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
@@ -274,6 +282,8 @@ public partial class SummonAuditSystem
                 "native return to pre-Hardmode rechecks fishing and opening without refreshing overlapping biome flags");
             check(!SectLedger.GetPreparation(actor).Contains(overlapHint, StringComparison.Ordinal),
                 "native beginner ledger stops warning when the competing crate is locked again");
+            check(SectLedger.RecipeGuidance(incense, actor).Contains(gelFishingHint, StringComparison.Ordinal),
+                "native incense recipe restores the direct gel fishing hint after relocking the competing crate");
 
             int Catch(int item)
             {
