@@ -91,6 +91,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionWorldUnlocked;
     private bool companionTargetSpawned, companionHitObserved, companionBurnObserved;
     private bool companionPatrolObserved;
+    private bool companionWallConfirmed, companionWallRemoved;
+    private int companionPositionFrames;
+    private const int CompanionWallOffset = 12;
+    private const int CompanionWallRadius = 47;
+    private const int CompanionWallWidth = 4;
     private Vector2? companionReturnPosition;
 
     internal void RecordCompanionHit(NPC target, Projectile projectile)
@@ -179,6 +184,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool combat = stage == 0;
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
+        if (combat && (target == null || !companionWallConfirmed && !CompanionPlayersInArena(owner, peer))) return;
         bool movingTarget = companionStep == LoopbackCompanionTarget.MovingStep;
         if (movingTarget && target != null && System.Math.Abs(target.Center.Y - target.ai[2]) >= 80f)
             companionPatrolObserved = true;
@@ -207,13 +213,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         int ownerCount = 0, peerCount = 0;
         bool allCanAct = true;
+        Projectile attacker = null;
         foreach (Projectile projectile in Main.ActiveProjectiles)
         {
+            if (combat && projectile.ModProjectile is ContractSpiritBolt && projectile.owner is 0 or 1)
+                attacker = projectile;
             if (projectile.type != item.shoot) continue;
             if (projectile.owner == 0) ownerCount++;
             if (projectile.owner == 1) peerCount++;
             allCanAct &= projectile.ModProjectile is SmallArtifactSpirit { CanAct: true }
                 && projectile.minion && projectile.minionSlots == slots;
+            if (target != null && projectile.friendly && projectile.ModProjectile.CanHitNPC(target) != false)
+                attacker = projectile;
         }
 
         if (++companionObservations % 180 == 1)
@@ -263,6 +274,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
         }
+        if (combat && !CheckCompanionWall(server, target, attacker)) return;
         // Observe longer than the projectile's initial lifetime to prove buff upkeep.
         if (++companionStableFrames < 240) return;
         if (combat)
@@ -277,11 +289,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionActionTaken = false;
         companionManaChecked = companionDeniedMana = false;
         companionHitObserved = companionBurnObserved = companionPatrolObserved = false;
+        companionWallConfirmed = companionWallRemoved = false;
         if (local != null && companionReturnPosition is { } returnPosition)
         {
-            local.Center = returnPosition;
-            local.velocity = Vector2.Zero;
-            local.fallStart = (int)(local.position.Y / 16);
+            PinCompanionPlayer(local, returnPosition);
+            NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             companionReturnPosition = null;
         }
         if (companionStep != companionItems.Length * 4) return;
@@ -294,20 +306,76 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
+    private static int CompanionWallX => Main.spawnTileX + CompanionWallOffset;
+    private static int CompanionWallY => Main.spawnTileY - 70;
+
+    private static bool CompanionPlayersInArena(Player owner, Player peer)
+    {
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        return Vector2.DistanceSquared(owner.Center, origin) < 64f * 64f
+            && Vector2.DistanceSquared(peer.Center, origin) < 64f * 64f;
+    }
+
+    private bool CheckCompanionWall(bool server, NPC target, Projectile attacker)
+    {
+        if (!companionWallConfirmed)
+        {
+            Vector2 anchor = new(Main.spawnTileX * 16, CompanionWallY * 16);
+            if (Collision.CanHitLine(anchor, 1, 1, target.position, target.width, target.height))
+            {
+                FailWipe("the companion wall did not obstruct the target");
+                return false;
+            }
+            if (attacker != null || target.life != target.lifeMax)
+            {
+                FailWipe($"a spirit attacked through the companion wall: step={companionStep}, owner={attacker?.owner}, projectile={attacker?.Center}, target={target.Center}, life={target.life}/{target.lifeMax}");
+                return false;
+            }
+            if (++companionStableFrames < 120) return false;
+            companionWallConfirmed = true;
+            companionStableFrames = 0;
+            Report($"Loopback companion wall blocked {role} step={companionStep} life={target.life}");
+        }
+        if (server && !companionWallRemoved && File.Exists(Path.Combine(Main.SavePath, $"companion-open-{companionStep}.enabled")))
+        {
+            SetCompanionWall(false);
+            companionWallRemoved = true;
+        }
+        return !Main.tile[CompanionWallX, CompanionWallY].HasTile;
+    }
+
     private NPC PrepareCompanionTarget(Player local)
     {
-        Vector2 origin = new(Main.spawnTileX * 16, (Main.spawnTileY - 35) * 16);
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
         if (local != null)
         {
+            bool firstFrame = companionReturnPosition == null;
             companionReturnPosition ??= local.Center;
-            local.Center = origin + new Vector2(local.whoAmI * 32, 0);
-            local.velocity = Vector2.Zero;
-            local.fallStart = (int)(local.position.Y / 16);
+            PinCompanionPlayer(local, origin + new Vector2(local.whoAmI * 32, 0));
+            if (firstFrame || ++companionPositionFrames % 10 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
         }
 
         int marker = LoopbackCompanionTarget.Marker + companionStep;
+        if (local == null)
+        {
+            foreach (NPC other in Main.ActiveNPCs)
+            {
+                if (LoopbackCompanionTarget.IsTarget(other) || !other.CanBeChasedBy()
+                    || Vector2.DistanceSquared(other.Center, origin) > 1200f * 1200f) continue;
+                other.active = false;
+                NetMessage.SendData(MessageID.SyncNPC, number: other.whoAmI);
+            }
+        }
         if (local == null && !companionTargetSpawned)
         {
+            for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
+            for (int offset = -CompanionWallRadius; offset <= CompanionWallRadius; offset++)
+            {
+                if (!Main.tile[x, CompanionWallY + offset].HasTile) continue;
+                FailWipe("the companion wall fixture needs an empty tile area");
+                return null;
+            }
             Vector2 targetPosition = origin + new Vector2(420, 0);
             int index = NPC.NewNPC(Main.player[0].GetSource_FromThis(), (int)targetPosition.X, (int)targetPosition.Y,
                 NPCID.Paladin, ai2: targetPosition.Y, ai3: marker);
@@ -315,11 +383,31 @@ public sealed partial class LocalMultiplayerAuditSystem
             NPC target = Main.npc[index];
             target.Center = targetPosition;
             target.netUpdate = true;
+            SetCompanionWall(true);
             companionTargetSpawned = true;
         }
+        if (!companionWallConfirmed && !Main.tile[CompanionWallX, CompanionWallY].HasTile) return null;
         foreach (NPC npc in Main.ActiveNPCs)
             if (LoopbackCompanionTarget.IsTarget(npc) && npc.ai[3] == marker) return npc;
         return null;
+    }
+
+    private static void SetCompanionWall(bool active)
+    {
+        for (int x = CompanionWallX; x < CompanionWallX + CompanionWallWidth; x++)
+        for (int y = CompanionWallY - CompanionWallRadius; y <= CompanionWallY + CompanionWallRadius; y++)
+        {
+            if (active) Main.tile[x, y].ResetToType(TileID.Stone);
+            else Main.tile[x, y].ClearTile();
+        }
+        NetMessage.SendTileSquare(-1, CompanionWallX, CompanionWallY - CompanionWallRadius, CompanionWallWidth, CompanionWallRadius * 2 + 1);
+    }
+
+    private static void PinCompanionPlayer(Player player, Vector2 center)
+    {
+        player.Center = center;
+        player.velocity = Vector2.Zero;
+        player.fallStart = (int)(player.position.Y / 16);
     }
 
     private void CheckLiveCompanionBolts(Player local)

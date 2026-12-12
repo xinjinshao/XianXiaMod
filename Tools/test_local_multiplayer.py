@@ -1375,6 +1375,10 @@ def run(engine, dotnet, package, readers, world):
             for step, (owner_count, peer_count) in enumerate(expected_counts * 6):
                 for name in roles:
                     (root / name / f"companion-{step}.enabled").touch()
+                if step % 4 == 0:
+                    for name in roles:
+                        wait_for(name, f"Loopback companion wall blocked {name} step={step} life=")
+                    (root / "server" / f"companion-open-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback companions {name} step={step} owner={owner_count} peer={peer_count}")
                     if step % 4 == 0:
@@ -1392,7 +1396,7 @@ def run(engine, dotnet, package, readers, world):
                 log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
                 if not re.search(rf"Loopback companion combat {name} step=8 life=\d+ burn=False patrol=True", log):
                     raise AssertionError(f"{name} did not verify the moving spirit target")
-            print("Verified six live spirit types in combat, including Star Abyss hits on a moving target", flush=True)
+            print("Verified six live spirit types respect solid walls and reacquire targets after removal", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")
