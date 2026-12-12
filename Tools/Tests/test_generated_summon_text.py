@@ -134,6 +134,18 @@ class SummonTextTests(unittest.TestCase):
         self.assertNotIn("天碑守尽", output["zh-Hans.hjson/generated_bestiary"])
         self.assertIn("天碑守御", output["zh-Hans.hjson/generated"])
 
+    def test_bestiary_distinguishes_first_victory_from_repeatable_loot(self):
+        output = self.capture()
+        for culture, first_victory, rewards, possible_drop in (
+            ("zh-Hans", "本世界首次击败时提升宗门声望", "战利品包括", "可掉落"),
+            ("en-US", "The first victory in this world raises sect reputation", "Its rewards include", "can drop"),
+        ):
+            bestiary = output[f"{culture}.hjson/generated_bestiary"]
+            for asset_id in generator.BOSS_DATA:
+                self.assertRegex(bestiary, rf"{generator.pascal(asset_id)}:\s*\{{\s*Text: \"[^\"]+{first_victory}[^\"]+{rewards}")
+            for asset_id in generator.ENEMY_DATA:
+                self.assertRegex(bestiary, rf"{generator.pascal(asset_id)}:\s*\{{\s*Text: \"[^\"]+{possible_drop}")
+
     def test_missing_manual_culture_fails_before_any_write(self):
         with tempfile.TemporaryDirectory() as temp, patch.object(generator, "ROOT", Path(temp)), patch.object(generator, "write") as writer:
             with self.assertRaises(FileNotFoundError): generator.generate_localization()

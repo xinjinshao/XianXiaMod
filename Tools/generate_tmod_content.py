@@ -2431,18 +2431,18 @@ def generate_localization() -> None:
         drop_zh = ZH_NAMES.get(drop) or manual_drop_names["zh-Hans"][drop_class]
         drop_en = EN_NAMES.get(drop) or manual_drop_names["en-US"][drop_class]
         bestiary_zh[class_name] = {
-            "Text": f"{ZH_NAMES.get(asset_id, class_name)}徘徊在{biome_label_zh.get(biome_class, biome_class)}，会掉落{drop_zh}。"
+            "Text": f"{ZH_NAMES.get(asset_id, class_name)}徘徊在{biome_label_zh.get(biome_class, biome_class)}，可掉落{drop_zh}。"
         }
         bestiary_en[class_name] = {
-            "Text": f"{EN_NAMES.get(asset_id, class_name)} wanders the {biome_label_en.get(biome_class, biome_class)} and drops {drop_en}."
+            "Text": f"{EN_NAMES.get(asset_id, class_name)} wanders the {biome_label_en.get(biome_class, biome_class)} and can drop {drop_en}."
         }
     for asset_id, (_, _, _, _, _, _, drop, _) in BOSS_DATA.items():
         class_name = pascal(asset_id)
         bestiary_zh[class_name] = {
-            "Text": f"{ZH_NAMES.get(asset_id, class_name)}是旧宗门进度中的主要试炼，击败后会提升宗门声望，并掉落{ZH_NAMES.get(drop, pascal(drop))}。"
+            "Text": f"{ZH_NAMES.get(asset_id, class_name)}是旧宗门的主要试炼。本世界首次击败时提升宗门声望。其战利品包括{ZH_NAMES.get(drop, pascal(drop))}。"
         }
         bestiary_en[class_name] = {
-            "Text": f"{EN_NAMES.get(asset_id, class_name)} is a major cultivation trial. Defeating it raises sect reputation and drops {EN_NAMES.get(drop, pascal(drop))}."
+            "Text": f"{EN_NAMES.get(asset_id, class_name)} is a major cultivation trial. The first victory in this world raises sect reputation. Its rewards include {EN_NAMES.get(drop, pascal(drop))}."
         }
 
     tile_names = {
