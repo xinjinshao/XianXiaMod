@@ -164,7 +164,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
-    private static void ClickBag(Item[] inventory, int slot)
+    private static void RightClickAuditInventorySlot(Item[] inventory, int slot)
     {
         var input = (Main.mouseRight, Main.mouseRightRelease, Main.stackSplit);
         try
@@ -199,7 +199,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (full)
                     for (int i = 0; i < 50; i++)
                         if (i != slot) inventory[i] = new Item(ItemID.DirtBlock, 9999);
-                ClickBag(inventory, slot);
+                RightClickAuditInventorySlot(inventory, slot);
             }
             finally
             {

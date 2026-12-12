@@ -64,7 +64,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         for (int i = 0; i < 50; i++) inventory[i] = new Item();
         var bag = bags[catalogIndex];
         inventory[0] = new Item(bag.Type, 1);
-        ClickBag(inventory, 0);
+        RightClickAuditInventorySlot(inventory, 0);
         var tag = new TagCompound();
         Main.LocalPlayer.GetModPlayer<BossBagRewardPlayer>().SaveData(tag);
         if (Main.LocalPlayer.HasItem(bag.Type) || tag.ContainsKey("pendingBossBagRewards"))

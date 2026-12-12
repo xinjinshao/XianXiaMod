@@ -353,6 +353,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (stable == 30) Report($"Loopback summons ready {role}");
             return;
         }
+        if (File.Exists(Path.Combine(Main.SavePath, "fishing-crate.enabled")))
+        {
+            CheckFishingCrateOpening(server);
+            return;
+        }
         if (File.Exists(Path.Combine(Main.SavePath, "starter-natural-slime.enabled")))
         {
             CheckNaturalStarterSlime(server);
