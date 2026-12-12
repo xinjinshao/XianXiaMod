@@ -235,20 +235,6 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (siteReady != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
         }
-        if (!server)
-        {
-            var tooltip = new System.Collections.Generic.List<TooltipLine>();
-            new Item(brickType).ModItem.ModifyTooltips(tooltip);
-            string key = active ? "BiomeReady" : "BiomeProgress";
-            string label = Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key, expected, required, required - expected);
-            if (tooltip.Count(line => line.Name == "BiomeProgress" && line.Text == label) != 1
-                || !label.Contains($"{expected}/{required}") || label.Contains("Mods.XianXia."))
-            {
-                FailWipe($"unexpected client construction tooltip for {site} at phase {summonThresholdPhase}");
-                return false;
-            }
-            Report($"Loopback summon construction tooltip {role} step={summonStep} phase={summonThresholdPhase} blocks={expected}/{required}");
-        }
         if (clientPlaces)
         {
             Item bricks = Main.player[0].inventory[1];
@@ -257,6 +243,25 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (remaining == 0 ? !bricks.IsAir : bricks.type != brickType || bricks.stack != remaining)
                 return false;
             Report($"Loopback player arena bricks {role} step={summonStep} phase={summonThresholdPhase} stack={remaining}");
+        }
+        if (!server)
+        {
+            const string prefix = "Mods.XianXia.ConstructionGuide.";
+            var tooltip = new System.Collections.Generic.List<TooltipLine>();
+            new Item(brickType).ModItem.ModifyTooltips(tooltip);
+            string key = active ? "BiomeReady" : "BiomeProgress";
+            string label = Language.GetTextValue(prefix + key, expected, required, required - expected);
+            bool place = clientPlaces && role == "Reader0" && !active;
+            var inventory = tooltip.Where(line => line.Name == "BiomeInventory").ToArray();
+            string placeHint = Language.GetTextValue(prefix + "BiomeInventoryReady", 1, 1);
+            if (tooltip.Count(line => line.Name == "BiomeProgress" && line.Text == label) != 1
+                || !label.Contains($"{expected}/{required}") || label.Contains("Mods.XianXia.")
+                || (place ? inventory.Length != 1 || inventory[0].Text != placeHint : inventory.Length != 0))
+            {
+                FailWipe($"unexpected client construction tooltip for {site} at phase {summonThresholdPhase}, place={place}");
+                return false;
+            }
+            Report($"Loopback summon construction tooltip {role} step={summonStep} phase={summonThresholdPhase} place={place} blocks={expected}/{required}");
         }
         Report($"Loopback summon threshold {role} step={summonStep} phase={summonThresholdPhase} site={site} blocks={expected} ready={active}");
         summonThresholdPhase++;
