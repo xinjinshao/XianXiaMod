@@ -1760,7 +1760,6 @@ public partial class SummonAuditSystem
 
     private static void AuditCraftFishedCondensingPill(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
     {
-        int tileType = ModContent.TileType<EarthClayFurnaceTile>();
         var tiles = new AuditTileSnapshot[3, 4];
         Vector2 center = actor.Center;
         var adjacency = (bool[])actor.adjTile.Clone();
@@ -1771,16 +1770,7 @@ public partial class SummonAuditSystem
         {
             check(!actor.HasItem(ItemID.Wood), "native freshwater condensing route starts without wood for the clay furnace");
             int furnaceSlot = AuditCraftClayFurnace(check, actor, x, y, harvestedSites);
-            for (int dx = 0; dx < 3; dx++)
-            {
-                for (int dy = -2; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
-                Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
-            }
-            UseCraftedArenaPlaceable(actor, furnaceSlot, x, y);
-            actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
-            actor.AdjTiles();
-            check(actor.inventory[furnaceSlot].IsAir && actor.adjTile[tileType],
-                "native placement spends the crafted clay furnace and unlocks the condensing recipe");
+            AuditPlaceClayFurnace(check, actor, furnaceSlot, x, y);
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<QiCondensingPill>());
         }
         finally
@@ -1791,6 +1781,20 @@ public partial class SummonAuditSystem
             actor.Center = center;
             adjacency.CopyTo(actor.adjTile, 0);
         }
+    }
+
+    private static void AuditPlaceClayFurnace(Action<bool, string> check, Player actor, int furnaceSlot, int x, int y)
+    {
+        for (int dx = 0; dx < 3; dx++)
+        {
+            for (int dy = -2; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
+            Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        }
+        UseCraftedArenaPlaceable(actor, furnaceSlot, x, y);
+        actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
+        actor.AdjTiles();
+        check(actor.inventory[furnaceSlot].IsAir && actor.adjTile[ModContent.TileType<EarthClayFurnaceTile>()],
+            "native placement consumes one crafted clay furnace and registers its adjacency");
     }
 
     private static int AuditCraftFishedAlchemyBottles(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
@@ -2808,6 +2812,21 @@ public partial class SummonAuditSystem
                     && reloaded.inventory[furnaceSlot].stack == 1 && reloadedState.CaptureSnapshot() == before,
                     "native reloaded angler crafts the condensation station using the original workbench without changing realm");
                 AuditRecoverCarriedWorkbench(check, reloaded, x, y);
+                AuditPlaceClayFurnace(check, reloaded, furnaceSlot, x, y);
+                Recipe.FindRecipes();
+                int pillType = ModContent.ItemType<QiCondensingPill>();
+                string pillName = Lang.GetItemNameValue(pillType);
+                string furnaceName = Lang.GetItemNameValue(ModContent.ItemType<EarthClayFurnace>());
+                int root = ModContent.ItemType<GreenwoodRoot>();
+                string atFurnace = SectLedger.GetPreparation(reloaded);
+                string materials = $"{Lang.GetItemNameValue(root)} 0/{QiCondensingPill.GreenwoodRootCost}, "
+                    + $"{Lang.GetItemNameValue(stone)} {Math.Min(ReloadedCount(stone), QiCondensingPill.SpiritStoneCost)}/{QiCondensingPill.SpiritStoneCost}";
+                check(ReloadedCount(root) == 0 && atFurnace.Contains(ledger.GetLocalization("Guidance.NearbyAlchemyStation").Format(furnaceName, pillName))
+                    && atFurnace.Contains(ledger.GetLocalization("Guidance.PillMaterials").Format(pillName, materials))
+                    && !atFurnace.Contains(ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(furnaceName, pillName))
+                    && Main.availableRecipe.Take(Main.numAvailableRecipes).All(index => Main.recipe[index].createItem.type != pillType)
+                    && reloadedState.CaptureSnapshot() == before,
+                    "native reloaded starter sees the nearby furnace and exact missing pill ingredients without a premature craft");
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
