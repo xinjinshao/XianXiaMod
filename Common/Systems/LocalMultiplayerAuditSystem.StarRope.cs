@@ -169,6 +169,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         int rise = (int)(baseY - player.Bottom.Y);
+        // A full jump can land on the connector roof when the cave floor is only one or two tiles lower.
+        if (height <= 2 && starRopeExitDirection != 0 && player.velocity.Y < 0
+            && player.Bottom.Y < floorY * 16 - 10)
+        {
+            player.jump = 0;
+            player.velocity.Y = 0;
+        }
         int requiredRise = Math.Max(0, height * 16 - player.height);
         if (starRopeExitDirection == 0 && player.pulley && rise >= requiredRise)
         {
