@@ -16,7 +16,7 @@ PLAYERS = (1, 2, 4)
 MARKER = "[XianXia]: BossFightTiming "
 
 
-def summarize(paths):
+def summarize(paths, *, environment="vanilla"):
     samples = {key: [] for key in product(BOSSES, range(len(DIFFICULTIES)), PLAYERS)}
     skipped = 0
     for path in paths:
@@ -43,11 +43,19 @@ def summarize(paths):
                         raise ValueError("invalid seed flags, combat stats or duration")
                     if not 0 <= living_players <= players:
                         raise ValueError("invalid living player count")
+                    calamity = row.get("CalamityVersion")
+                    if calamity is not None and (not isinstance(calamity, str) or not calamity.strip()):
+                        raise ValueError("invalid Calamity version")
                 except (TypeError, KeyError, ValueError) as error:
                     raise ValueError(f"{path}:{number}: invalid timing record ({error})") from error
                 key = (boss, difficulty, players)
                 if (row.get("Audit") is not False or any(seed_flags) or key not in samples
                         or living_players != players or credited != players or ticks == 0):
+                    skipped += 1
+                    continue
+                sample_environment = ("legacy" if "CalamityVersion" not in row
+                                      else "calamity" if calamity is not None else "vanilla")
+                if environment != sample_environment:
                     skipped += 1
                     continue
                 samples[key].append((ticks, life, damage))
@@ -57,10 +65,12 @@ def summarize(paths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("logs", nargs="+", type=Path)
+    parser.add_argument("--environment", choices=("vanilla", "calamity", "legacy"), default="vanilla",
+                        help="Select the environment to summarize (default: vanilla). Legacy records lack a marker.")
     parser.add_argument("--require-complete", action="store_true", help="Exit with status 1 if a matrix cell is missing.")
     args = parser.parse_args()
     try:
-        samples, skipped = summarize(args.logs)
+        samples, skipped = summarize(args.logs, environment=args.environment)
     except (OSError, ValueError) as error:
         parser.error(str(error))
 

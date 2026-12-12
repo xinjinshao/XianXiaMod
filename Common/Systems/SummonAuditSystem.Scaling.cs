@@ -129,6 +129,9 @@ public partial class SummonAuditSystem
                 "native timing retains spawn stats, counts credited slots and handles tick wraparound");
             check(sample is { ActivePlayersAtSpawn: 3, LivingPlayersAtSpawn: 1 },
                 "native boss timing separates spectators and dead players from living players at spawn");
+            check(sample.Value.CalamityVersion == (ModLoader.TryGetMod("CalamityMod", out Mod calamity)
+                    ? calamity.Version.ToString() : null),
+                "native boss timing records actual Calamity presence and version");
             check(timing.Complete(boss, 31) == null, "native timing reports each defeat at most once");
             timing.Begin(boss, 50);
             timing.SetDefaults(boss);

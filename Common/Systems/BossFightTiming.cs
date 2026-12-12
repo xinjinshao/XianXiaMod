@@ -67,10 +67,11 @@ public sealed class BossFightTiming : GlobalNPC
                 creditedParticipants++;
         }
         return new Sample(npc.ModNPC.Name, Main.GameMode, Main.getGoodWorld, Main.zenithWorld, activePlayersAtSpawn,
-            livingPlayersAtSpawn, creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start), Audit);
+            livingPlayersAtSpawn, creditedParticipants, lifeAtSpawn, contactDamageAtSpawn, unchecked(tick - start), Audit,
+            ModLoader.TryGetMod("CalamityMod", out Mod calamity) ? calamity.Version.ToString() : null);
     }
 
     internal readonly record struct Sample(string Boss, int Difficulty, bool ForTheWorthy, bool Zenith,
         int ActivePlayersAtSpawn, int LivingPlayersAtSpawn, int CreditedParticipants, int SpawnLife,
-        int SpawnContactDamage, uint ElapsedTicks, bool Audit);
+        int SpawnContactDamage, uint ElapsedTicks, bool Audit, string CalamityVersion);
 }
