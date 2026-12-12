@@ -21,6 +21,7 @@ using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Tiles.Stations;
 
@@ -1050,13 +1051,13 @@ public partial class SummonAuditSystem
                 {
                     int roots = ModContent.ItemType<GreenwoodRoot>();
                     while (ItemIO.Load(carriedRouteIngredients[roots]).stack < FoundationPill.GreenwoodRootCost
-                        + GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost)
+                        + GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost + AlchemyCauldron.GreenwoodRootCost)
                         LandAndCarry();
                 }
                 if (crate is FurnaceFishingCrate)
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
-                    int required = FoundationPill.SpiritStoneCost + FishedFoundationRouteStoneReserve;
+                    int required = FoundationPill.SpiritStoneCost + AlchemyCauldron.SpiritStoneCost + FishedFoundationRouteStoneReserve;
                     while (ItemIO.Load(carriedRouteIngredients[stone]).stack < required)
                         LandAndCarry();
                     AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
@@ -1326,13 +1327,27 @@ public partial class SummonAuditSystem
             Main.tile[x + dx, y].ClearEverything();
             Main.tile[x + dx, y - 1].ClearEverything();
             Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+            Main.tile[x + dx + 4, y].ClearEverything();
+            Main.tile[x + dx + 4, y + 1].ResetToType(TileID.Stone);
         }
         angler.Center = new Vector2((x + 2) * 16, y * 16);
+        WorldGen.PlaceObject(x + 4, y, TileID.WorkBenches);
         angler.AdjTiles();
         check(!Available(), "native fished Foundation Pill recipe needs a placed cauldron");
-        WorldGen.PlaceObject(x, y, tile);
+        int root = ModContent.ItemType<GreenwoodRoot>();
+        int rootBefore = Count(root), stonesBefore = Count(stone);
+        int bottleSlot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
+        check(bottleSlot >= 0 && Count(ItemID.Bottle) == 0 && angler.adjTile[TileID.WorkBenches],
+            "native freshwater alchemy station craft starts with the placed bench and room for a bottle");
+        angler.inventory[bottleSlot] = new Item(ItemID.Bottle);
+        int cauldronSlot = CraftProgressionAuditItem(check, angler, ModContent.ItemType<AlchemyCauldron>());
+        check(Count(root) == rootBefore - AlchemyCauldron.GreenwoodRootCost
+            && Count(stone) == stonesBefore - AlchemyCauldron.SpiritStoneCost && Count(ItemID.Bottle) == 0,
+            "native crafted alchemy cauldron spends exact fished roots and stones plus a bottle");
+        UseCraftedArenaPlaceable(angler, cauldronSlot, x, y);
         angler.AdjTiles();
-        check(angler.adjTile[tile] && Available(), "native cauldron unlocks the fished Foundation Pill recipe");
+        check(angler.inventory[cauldronSlot].IsAir && angler.adjTile[tile] && Available(),
+            "native placement spends the crafted cauldron and unlocks the fished Foundation Pill recipe");
         foreach (Item required in inputs)
         {
             Item stock = angler.inventory.Take(58).Single(item => item.type == required.type);
@@ -1675,15 +1690,27 @@ public partial class SummonAuditSystem
             tiles[dx, dy + 2] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
         try
         {
+            var buildingMaterials = new[] { (ItemID.ClayBlock, EarthClayFurnace.ClayCost),
+                (ItemID.StoneBlock, EarthClayFurnace.StoneCost), (ItemID.Wood, EarthClayFurnace.WoodCost) };
+            foreach (var (type, cost) in buildingMaterials)
+            {
+                int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+                check(slot >= 0 && !actor.HasItem(type), "native freshwater fixture can supply an isolated clay furnace ingredient");
+                actor.inventory[slot] = new Item(type, cost);
+            }
+            int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
+            check(buildingMaterials.All(material => !actor.HasItem(material.Item1)),
+                "native crafted clay furnace consumes the exact vanilla material stacks");
             for (int dx = 0; dx < 3; dx++)
             {
                 for (int dy = -2; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
                 Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
             }
-            WorldGen.PlaceObject(x, y, tileType);
+            UseCraftedArenaPlaceable(actor, furnaceSlot, x, y);
             actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
             actor.AdjTiles();
-            check(actor.adjTile[tileType], "native freshwater condensing recipe uses a physically placed clay furnace");
+            check(actor.inventory[furnaceSlot].IsAir && actor.adjTile[tileType],
+                "native placement spends the crafted clay furnace and unlocks the condensing recipe");
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<QiCondensingPill>());
         }
         finally
