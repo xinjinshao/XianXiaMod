@@ -15,6 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int contactStartLife, contactLoss, contactHitDamage, contactBaseDamage;
     private bool dashPrepared;
     private int dashWarningFrames, dashRecoveryFrames;
+    private int furnaceWarningStrike, furnaceRecoveryStrike;
     private enum DashWindow { Idle, Warning, Active, Recovery }
     private bool DashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
     private string ContactSampleBoss => phase == Phase.Bosses && !handoff && role == "Reader0"
@@ -108,6 +109,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string attempt = handoff ? (bossAttempt == 0 ? "swap" : "rejoin") : Attempts[bossAttempt];
         if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
         int type = Mod.Find<ModNPC>(encounter.Name).Type;
+        if (!server && wormTicks == 0 && !NPC.AnyNPCs(type)) return;
         int monument = Mod.Find<ModItem>(encounter.Name + "Monument").Type;
         int GroundMonuments() => Main.item.Where(i => i.active && i.type == monument).Sum(i => i.stack);
         if (++wormTicks == 1 && server)
@@ -150,6 +152,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 dashPrepared = true;
             }
             if (role == "Reader0" && !SampleDash(boss, encounter.Name)) return;
+            if (server && boss.ModNPC is BlackFurnaceIronGolem furnace && !SampleFurnaceArmorStrikes(boss, furnace)) return;
         }
         if (boss != null && ContactSampleBoss != null && contactLoss == 0)
         {
@@ -247,6 +250,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             contactStartLife = contactLoss = contactHitDamage = contactBaseDamage = 0;
             dashPrepared = false;
             dashWarningFrames = dashRecoveryFrames = 0;
+            furnaceWarningStrike = furnaceRecoveryStrike = 0;
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
@@ -257,6 +261,40 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         else if (wormTicks > 900)
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
+    }
+
+    private bool SampleFurnaceArmorStrikes(NPC boss, BlackFurnaceIronGolem furnace)
+    {
+        DashWindow window = GetDashWindow(boss);
+        bool warning = window == DashWindow.Warning && furnaceWarningStrike == 0;
+        bool recovery = window == DashWindow.Recovery && furnace.ArmorExposed && furnaceRecoveryStrike == 0;
+        if (!warning && !recovery) return true;
+
+        const int damage = 60;
+        int before = boss.life;
+        var hit = boss.CalculateHitInfo(damage, hitDirection: 1);
+        boss.StrikeNPC(hit, noPlayerInteraction: true);
+        boss.netUpdate = true;
+        int loss = before - boss.life;
+        if (loss != hit.Damage || boss.playerInteraction[0] || boss.playerInteraction[1])
+        {
+            FailWipe($"furnace armor sample strike loss={loss} expected={hit.Damage} or changed participation");
+            return false;
+        }
+        if (warning)
+        {
+            furnaceWarningStrike = loss;
+            return true;
+        }
+        furnaceRecoveryStrike = loss;
+        if (furnaceWarningStrike <= 0
+            || furnaceRecoveryStrike - furnaceWarningStrike != (int)(BlackFurnaceIronGolem.RecoveryDefenseReduction / 2))
+        {
+            FailWipe($"furnace armor sample mismatch warning={furnaceWarningStrike} recovery={furnaceRecoveryStrike}");
+            return false;
+        }
+        Report($"Loopback furnace armor strikes server warning={furnaceWarningStrike} recovery={furnaceRecoveryStrike}");
+        return true;
     }
 
     private static DashWindow GetDashWindow(NPC boss)

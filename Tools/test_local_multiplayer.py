@@ -1850,6 +1850,7 @@ def run(engine, dotnet, package, readers, world):
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
                 wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
+            wait_for("server", "Loopback furnace armor strikes server warning=")
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:
