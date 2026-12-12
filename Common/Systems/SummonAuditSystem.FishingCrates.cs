@@ -48,11 +48,28 @@ public partial class SummonAuditSystem
                 check(tooltips.Any(line => line.Name == "CrateContents" && line.Text.Contains(Lang.GetItemNameValue(stone))
                     && line.Text.Contains(Lang.GetItemNameValue(material)) && !line.Text.Contains("{0}")),
                     "native registered crate tooltip resolves the actual reward item names: " + spec.Item1);
+                var crate = (CultivationFishingCrate)original.ModItem;
                 Item[] variants={ original,original.Clone(),ItemIO.Load(ItemIO.Save(original)) };
                 for(int flags=0;flags<16;flags++) {
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
                     bool expected=(spec.Item2==0||Main.hardMode)&&(spec.Item2<2||NPC.downedPlantBoss)&&(spec.Item2<3||NPC.downedGolemBoss)&&(spec.Item2<4||NPC.downedMoonlord);
                     check(variants.All(i => ItemLoader.CanRightClick(i)==expected),"native right-click gate rechecks current world progression for original clone and saved crate: "+spec.Item1+"/"+flags);
+                    if (flags == (1 << spec.Item2) - 1)
+                    {
+                        var openingLines = new List<TooltipLine>();
+                        crate.ModifyTooltips(openingLines);
+                        check(openingLines.Single(line => line.Name == "WorldOpeningStatus").Text
+                            == Language.GetTextValue("Mods.XianXia.FishingGuide.Ready"),
+                            $"native crate tooltip becomes ready at its earliest eligible progression: {spec.Item1}");
+                        actor.OpenFishingCrate(type);
+                        Item[] firstDrops = Main.item.Where(item => item.active && !existing.Contains(item)).ToArray();
+                        check(firstDrops.Length == 2
+                            && firstDrops.Count(item => item.type == stone && item.stack is >= 4 and <= 8) == 1
+                            && firstDrops.Count(item => item.type == material && item.stack is >= 2 and <= 4) == 1,
+                            $"native crate pays both rewards at its earliest eligible progression: {spec.Item1}");
+                        foreach (Item drop in firstDrops)
+                            drop.active = false;
+                    }
                     if ((flags is 0 or 15) && original.ModItem is MoonboneFishingCrate moonCrate)
                     {
                         var lines = new List<TooltipLine>();
