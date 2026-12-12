@@ -937,6 +937,7 @@ def run(engine, dotnet, package, readers, world):
             (save / "late-trial.enabled").touch()
             if late_trial_token:
                 (save / "late-trial-token.enabled").touch()
+                (save / f"observe-{tooltip_stage}.enabled").touch()
             if late_trial_tooltip:
                 (save / "focused-trial-tooltip.enabled").touch()
                 (save / f"observe-{tooltip_stage}.enabled").touch()
@@ -1391,9 +1392,7 @@ def run(engine, dotnet, package, readers, world):
         if late_trial:
             guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
             for stage, duration, mask in late_trials:
-                if late_trial_token and stage != 3:
-                    continue
-                if late_trial_tooltip and stage != tooltip_stage:
+                if (late_trial_token or late_trial_tooltip) and stage != tooltip_stage:
                     continue
                 label = f"observer-{stage}"
                 peers = (("server", "server"), ("Reader0", "Reader0"), ("Reader1", label))

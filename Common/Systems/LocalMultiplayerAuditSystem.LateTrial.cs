@@ -43,7 +43,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && seeded == 0)
         {
             if (!state.NetworkInitialized || !File.Exists(Path.Combine(Main.SavePath, $"start-{stage}.enabled"))) return;
-            bool firstTrial = lateIndex == 0 || File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"));
+            bool firstTrial = lateIndex == 0 || useRetryToken || File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"));
             if (observer.active || (firstTrial && state.CaptureSnapshot().Stage != 0)) { FailWipe("late trial fixture"); return; }
             state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
             if (!useRetryToken && !state.TryRetryTribulation()) { FailWipe("late trial start"); return; }
@@ -97,12 +97,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (useRetryToken)
                 {
-                    int token = ModContent.ItemType<TribulationTrainingToken>();
-                    if (server && !sawDeniedRetryToken || owner.inventory[0].type != token || owner.inventory[0].stack != 1
-                        || observer.inventory[0].type != token || observer.inventory[0].stack != 1) return;
+                    if (server && !sawDeniedRetryToken || !RetryTokensRetained(owner, observer)) return;
                     Report($"Loopback retry tokens retained {role} stage={stage}");
                 }
-                if (role == "Reader0" && (!owner.HasBuff<TribulationPressureBuff>() || owner.HasBuff<ArchiveLockBuff>() != (trial.Kind == 4)))
+                if ((role == "Reader0" || useRetryToken && server)
+                    && (!owner.HasBuff<TribulationPressureBuff>() || owner.HasBuff<ArchiveLockBuff>() != (trial.Kind == 4)))
                 {
                     FailWipe("missing local trial effects");
                     return;
@@ -127,11 +126,23 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("trial effects remained");
             return;
         }
+        if (useRetryToken && !RetryTokensRetained(owner, observer))
+        {
+            FailWipe("retry tokens changed by trial settlement");
+            return;
+        }
         if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: true)) return;
         Report($"Loopback late trial cleared {role} stage={stage} masks={complete},0");
-        if (role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
+        if (useRetryToken || role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
+    }
+
+    private static bool RetryTokensRetained(Player owner, Player observer)
+    {
+        int token = ModContent.ItemType<TribulationTrainingToken>();
+        return owner.inventory[0].type == token && owner.inventory[0].stack == 1
+            && observer.inventory[0].type == token && observer.inventory[0].stack == 1;
     }
 
     private void SubmitRetryToken(Player actor, bool allowed)
