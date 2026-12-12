@@ -165,13 +165,25 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
             raise RuntimeError("Fishing audit report is missing the world honey flag")
         families = ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
         liquids = ("water", "honey") if hive else ("water",)
+        summary = []
         for family in families:
             for profile in ("neutral", "happy", "discount", "unhappy"):
                 prefix = f"native fishing economy {family}FishingCrate {profile} "
-                if sum(check.startswith(prefix) for check in checks) != 1:
+                rows = [check.removeprefix(prefix) for check in checks if check.startswith(prefix)]
+                if len(rows) != 1:
                     raise RuntimeError(f"Fishing audit report lacks one sale result for {family} crate at {profile} prices")
+                sale = re.fullmatch(r"sealed=(\d+) opened=(\d+) range=(\d+)-(\d+)", rows[0])
+                if sale is None:
+                    raise RuntimeError(f"Invalid fishing sale result for {family} crate at {profile} prices")
+                sealed, opened, low, high = map(int, sale.groups())
+                if not 0 < sealed < low <= opened <= high:
+                    raise RuntimeError(f"Inconsistent fishing sale result for {family} crate at {profile} prices")
+                if profile == "neutral":
+                    summary.append(f"{family} resale: sealed {sealed}, opened {opened}, range {low}-{high} copper")
             for liquid in liquids:
-                validate_fishing_sample(checks, family, liquid)
+                attempts, eligible, converted = validate_fishing_sample(checks, family, liquid)
+                summary.append(f"{family} {liquid}: {converted}/{eligible} eligible rolls replaced "
+                               f"({converted / eligible:.1%}); {attempts} engine checks")
                 if family == "SpiritVein" and liquid == "honey":
                     # The starter path opens as many crates as the fished incense needs.
                     if "native honey angler funds the entire incense from landed crates" not in checks:
@@ -180,6 +192,7 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
                 prefix = f"native landed {family}FishingCrate in {liquid} opens once "
                 if sum(check.startswith(prefix) for check in checks) != 1:
                     raise RuntimeError(f"Fishing audit report lacks one landed and opened {family} crate in {liquid}")
+        return summary
 
 
 def validate_fishing_sample(checks, family, liquid):
@@ -195,6 +208,7 @@ def validate_fishing_sample(checks, family, liquid):
             and (honey_flags > 0) == (liquid == "honey")
             and eligible <= 4 * converted <= 3 * eligible and unexpected == 0):
         raise RuntimeError(f"Fishing audit pond sample outside expected bounds for {family} in {liquid}: {rows[0]}")
+    return attempts, eligible, converted
 
 
 def validate_world_generation_disabled(result):
@@ -729,7 +743,7 @@ def main():
             result = wait_for_report(process, report, root / "server.log", args.timeout,
                                      world_report=world_report,
                                      required_saves=(world, world.with_suffix(".twld")) if args.generate_world else ())
-            validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
+            scope_summary = validate_scope(result, args.scope, expect_calamity="CalamityMod" in dependencies,
                            expect_boss_checklist="BossChecklist" in dependencies,
                            soft_hooks_enabled=not args.disable_soft_hooks)
             validate_language(result, args.language)
@@ -822,6 +836,9 @@ def main():
             validate_special_world(reenabled, args.require_special_world)
             print("Re-enabled XianXia world generation and reloaded the existing world without retroactive content.")
     print(f"Registered {args.scope} integration passed: {len(result['checks'])} checks. Report: {report}")
+    if scope_summary:
+        print("Fixed-seed pond samples and neutral NPC resale:")
+        print("\n".join(scope_summary))
     print(result["limitations"])
 
 

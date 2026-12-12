@@ -792,9 +792,17 @@ class AuditWaitTests(unittest.TestCase):
                         runner.validate_scope({**report, "specialWorldFlags": {"NotTheBeesWorld": True}, "checks": complete}, "fishing")
                     complete.insert(2, "native honey angler funds the entire incense from landed crates")
                 scoped = {**report, "specialWorldFlags": {"NotTheBeesWorld": hive}}
-                runner.validate_scope({**scoped, "checks": complete}, "fishing")
+                summary = runner.validate_scope({**scoped, "checks": complete}, "fishing")
+                self.assertEqual(len(summary), 24 if hive else 16)
+                self.assertEqual(summary[0], "SpiritVein resale: sealed 80, opened 400, range 300-500 copper")
+                self.assertEqual(summary[1], "SpiritVein water: 24/48 eligible rolls replaced (50.0%); 4096 engine checks")
+                self.assertEqual(any(" honey:" in row for row in summary), hive)
                 with self.assertRaisesRegex(RuntimeError, "lacks one sale result for SpiritVein crate at neutral prices"):
                     runner.validate_scope({**scoped, "checks": [check for check in complete if check != sales[0]]}, "fishing")
+                for bad, error in (("opened=unknown", "Invalid"), ("opened=299", "Inconsistent"), ("opened=501", "Inconsistent")):
+                    changed = [check.replace("opened=400", bad) if check == sales[0] else check for check in complete]
+                    with self.assertRaisesRegex(RuntimeError, error + " fishing sale result"):
+                        runner.validate_scope({**scoped, "checks": changed}, "fishing")
                 for checks in (complete[:-1], complete + [complete[-1]]):
                     with self.assertRaisesRegex(RuntimeError, "lacks one landed and opened Moonbone crate"):
                         runner.validate_scope({**scoped, "checks": checks}, "fishing")
