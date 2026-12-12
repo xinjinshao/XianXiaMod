@@ -17,6 +17,8 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool naturalSlimePrepared, naturalSlimeSeen, naturalSlimeDefeated;
     private int naturallySpawnedSlime = -1, naturalSlimeTicks, naturalVeinCandidates;
+    private int naturalGelDropCount, naturalGelStableTicks;
+    private readonly int[] naturalGelBaseline = new int[2];
 
     private void CheckNaturalStarterSlime(bool server)
     {
@@ -42,6 +44,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             if (server) PrepareNaturalStarterVein(x, y);
+            for (int slot = 0; slot < 2; slot++)
+                naturalGelBaseline[slot] = StarterGelCount(Main.player[slot]);
             naturalSlimePrepared = true;
         }
         if (!server)
@@ -57,6 +61,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (server ? naturallySpawnedSlime < 0 : !NPC.AnyNPCs(slime)) return;
             Report($"Loopback starter slime spawned {role}");
             naturalSlimeSeen = true;
+            naturalSlimeTicks = 0;
         }
         if (!File.Exists(Path.Combine(root, "defeat-natural-slime.enabled"))) return;
         if (server && !naturalSlimeDefeated)
@@ -79,15 +84,39 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
 
         int gel = ModContent.ItemType<SpiritGel>();
-        int amount = Main.item.Where(item => item.active && item.type == gel).Sum(item => item.stack);
-        if (amount == 0) return;
-        if (amount > 3)
+        Item[] drops = Main.item.Where(item => item.active && item.type == gel).ToArray();
+        if (naturalGelDropCount == 0)
         {
-            FailWipe($"starter slime produced an unexpected gel stack: {amount}");
+            if (drops.Length == 0) return;
+            if (drops.Length != 1 || drops[0].stack is < 1 or > 3)
+            {
+                FailWipe("starter slime produced an unexpected gel drop");
+                return;
+            }
+            naturalGelDropCount = drops[0].stack;
+            naturalSlimeTicks = 0;
+            Report($"Loopback starter slime gel {role} stack={naturalGelDropCount}");
+        }
+        if (!File.Exists(Path.Combine(root, "pickup-natural-gel.enabled"))) return;
+        if (!server && role == "Reader0" && drops.Length == 1)
+            Main.LocalPlayer.Center = drops[0].Center;
+
+        int collector = StarterGelCount(Main.player[0]) - naturalGelBaseline[0];
+        int observer = StarterGelCount(Main.player[1]) - naturalGelBaseline[1];
+        if (drops.Length != 0 || collector != naturalGelDropCount || observer != 0)
+        {
+            naturalGelStableTicks = 0;
             return;
         }
-        Report($"Loopback starter slime gel {role} stack={amount}");
+        if (++naturalGelStableTicks < 20) return;
+        Report($"Loopback starter slime gel pickup {role} collector={collector} observer=0");
         role = null;
+    }
+
+    private static int StarterGelCount(Player player)
+    {
+        int gel = ModContent.ItemType<SpiritGel>();
+        return player.inventory.Take(58).Where(item => item.type == gel).Sum(item => item.stack);
     }
 
     private void PrepareNaturalStarterVein(int x, int y)

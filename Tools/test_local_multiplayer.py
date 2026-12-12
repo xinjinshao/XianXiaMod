@@ -1371,7 +1371,11 @@ def run(engine, dotnet, package, readers, world):
                     amounts.append(int(re.search(re.escape(prefix) + r"(\d+)", log)[1]))
                 if len(set(amounts)) != 1 or not 1 <= amounts[0] <= 3:
                     raise RuntimeError(f"Starter slime gel disagrees across peers: {amounts}")
-                print(f"Verified natural starter slime and gel stack {amounts[0]} on server and both clients", flush=True)
+                for name in roles:
+                    (root / name / "pickup-natural-gel.enabled").touch()
+                for name in roles:
+                    wait_for(name, f"Loopback starter slime gel pickup {name} collector={amounts[0]} observer=0")
+                print(f"Verified natural starter slime and gel pickup of {amounts[0]} on server and both clients", flush=True)
                 return
             for step in range(12):
                 for name in roles:
