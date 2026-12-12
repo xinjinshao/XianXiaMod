@@ -2900,6 +2900,36 @@ public partial class SummonAuditSystem
                     && ReloadedCount(stone) == stonesBefore - QiCondensingPill.SpiritStoneCost,
                     "native first condensing pill consumes the registered quantities from actual crate ingredients");
                 AuditUseEarlyFishedBreakthrough(check, reloaded, pillSlot, CultivationStage.QiCondensation);
+                string condensationPath = Path.ChangeExtension(path, null) + "-Condensed.plr";
+                WriteCultivationPlayerFiles(reloaded, condensationPath);
+                var condensedFile = Player.LoadPlayer(condensationPath, false);
+                check(condensedFile?.Player != null && condensedFile.customDataFail == null,
+                    "native freshwater angler reloads the player and mod data files after condensation");
+                Player condensed = condensedFile.Player;
+                var condensedState = condensed.GetModPlayer<XianXiaPlayer>();
+                var condensedProgress = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+                check(condensedState.CaptureSnapshot() == condensedProgress
+                    && condensedState.maxSpiritualEnergy == reloadedState.maxSpiritualEnergy,
+                    "native condensation save preserves completed realm, energy, and capacity");
+                int CondensedCount(int type) => condensed.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+                check(new[] { root, stone, gel, ItemID.Worm, ItemID.WoodFishingPole, ItemID.WorkBench }
+                    .All(type => CondensedCount(type) == ReloadedCount(type))
+                    && CondensedCount(pillType) == 0 && CondensedCount(talisman) == 0
+                    && CondensedCount(ModContent.ItemType<GreenwoodFishingCrate>()) == 0,
+                    "native condensation save keeps exact remaining ingredients, bait and gear without restoring spent items");
+
+                condensed.whoAmI = reloaded.whoAmI;
+                condensed.active = true;
+                Main.player[condensed.whoAmI] = condensed;
+                int nextPill = ModContent.ItemType<FoundationPill>();
+                string foundationTarget = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+                    CultivationStatusText.StageName(CultivationStage.Foundation), Lang.GetItemNameValue(nextPill));
+                string foundationPreparation = SectLedger.GetPreparation(condensed);
+                check(foundationPreparation.StartsWith(foundationTarget, StringComparison.Ordinal)
+                    && foundationPreparation.Contains(CultivationStatusText.BreakthroughSource(CultivationStage.Foundation), StringComparison.Ordinal)
+                    && !CombinedHooks.CanUseItem(condensed, new Item(pillType))
+                    && condensedState.CaptureSnapshot() == condensedProgress,
+                    "native reloaded condensation ledger advances to foundation and a duplicate condensing pill is ineligible");
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
