@@ -87,10 +87,10 @@ public partial class SummonAuditSystem
                 StarAbyssRiftBiome.RequiredTiles, carriedRouteIngredients);
             AuditFishingPond<TenThousandSectsRuinsBiome, SectRuinConstructedTile, SectFishingCrate>(check, actor,
                 TenThousandSectsRuinsBiome.RequiredTiles);
+            AuditFishingPond<MoonboneAbyssBiome, MoonboneConstructedTile, MoonboneFishingCrate>(check, actor,
+                MoonboneAbyssBiome.RequiredTiles, carriedRouteIngredients);
             AuditFishingPond<FallenHeavenPalaceBiome, FallenHeavenConstructedTile, HeavenFishingCrate>(check, actor,
                 FallenHeavenPalaceBiome.RequiredTiles, carriedRouteIngredients);
-            AuditFishingPond<MoonboneAbyssBiome, MoonboneConstructedTile, MoonboneFishingCrate>(check, actor,
-                MoonboneAbyssBiome.RequiredTiles);
         } finally {
             foreach(var item in Main.item.Where(i => i.active&&!existing.Contains(i)))item.active=false;
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
@@ -98,7 +98,7 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.player[0],previous)&&Main.item.Where(i => i.active).ToHashSet().SetEquals(existing)&&Main.hardMode==hard&&NPC.downedPlantBoss==plant&&NPC.downedGolemBoss==golem&&NPC.downedMoonlord==moon,"native fishing crate audit restores player rewards randomness and world progression");
     }
 
-    private static void AuditFishedMoonboneRecipe(Action<bool, string> check, Player actor, Item dust)
+    private static Item AuditFishedMoonboneRecipe(Action<bool, string> check, Player actor, Item dust)
     {
         int moonbone = ModContent.ItemType<Moonbone>();
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => entry.createItem.type == moonbone && !entry.Disabled);
@@ -127,6 +127,7 @@ public partial class SummonAuditSystem
             check(Main.mouseItem.type == moonbone && Main.mouseItem.stack == 1
                 && actor.inventory[0].stack == dust.stack - 2,
                 "native crafting spends exactly two crate dust and delivers one Moonbone to the cursor");
+            return Main.mouseItem.Clone();
         }
         finally
         {
@@ -896,6 +897,11 @@ public partial class SummonAuditSystem
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
             if (honey) return; // The water run continues into crafting and route progression.
+            if (crate is MoonboneFishingCrate && carriedRouteIngredients != null)
+            {
+                Item crafted = AuditFishedMoonboneRecipe(check, actor, rewards.Single(item => item.type == crate.BiomeMaterialType));
+                carriedRouteIngredients[crafted.type] = ItemIO.Save(crafted);
+            }
             if (crateType == ModContent.ItemType<SpiritVeinFishingCrate>())
                 AuditFishedTalisman(check, actor, rewards, x + 4, y + 6);
             if (summon != 0)
@@ -1476,19 +1482,25 @@ public partial class SummonAuditSystem
         });
         Vector2 arenaCenter = actor.Center;
         int moonbone = ModContent.ItemType<Moonbone>();
-        int slot;
+        int reserveSlot;
         try
         {
             Main.netMode = NetmodeID.Server;
             actor.Center = new Vector2(Main.spawnTileX * 16, Main.spawnTileY * 16 - 32);
-            slot = AuditPreInspectorMoonbone(check, actor, moonbone);
+            reserveSlot = AuditPreInspectorMoonbone(check, actor, moonbone);
         }
         finally
         {
             actor.Center = arenaCenter;
             Main.netMode = NetmodeID.SinglePlayer;
         }
-        int moonboneBefore = actor.inventory[slot].stack;
+        int reserveCount = actor.inventory[reserveSlot].stack;
+        int slot = Array.FindIndex(actor.inventory, 0, 10, item => item.IsAir);
+        check(slot >= 0 && carriedRouteIngredients.ContainsKey(moonbone),
+            "native fishing-funded breakthrough has an empty hotbar slot and an actually fished and crafted Moonbone");
+        actor.inventory[slot] = ItemIO.Load(carriedRouteIngredients[moonbone]);
+        check(actor.inventory[slot].type == moonbone && actor.inventory[slot].stack == 1,
+            "native fishing-funded breakthrough restores the single crafted Moonbone");
         check(state.GetBreakthroughFailure(CultivationStage.Tribulation) == "BreakthroughRequiresTrial",
             "native post-Moon Lord character still needs the actually summoned Inspector defeat");
 
@@ -1514,11 +1526,11 @@ public partial class SummonAuditSystem
         actor.itemAnimation = actor.itemTime = 0;
         actor.controlUseItem = actor.releaseUseItem = true;
         actor.ItemCheck();
-        check(actor.inventory[slot].type == moonbone && actor.inventory[slot].stack == moonboneBefore - 1
+        check(actor.inventory[slot].IsAir && actor.inventory[reserveSlot].type == moonbone && actor.inventory[reserveSlot].stack == reserveCount
             && state.cultivationStage == CultivationStage.Tribulation
             && state.TribulationSession > 0 && state.tribulationKind == XianXiaPlayer.TribulationKind.DaoSevering
             && actor.inventory.Count(item => item.type == decreeType && item.stack == 1) == 1,
-            "native Moonbone use after the Inspector defeat starts the trial while preserving the collected decree");
+            "native using the fishing-funded Moonbone after Inspector defeat starts the trial and preserves the separate reserve and decree");
         Main.netMode = NetmodeID.Server;
         AuditEarnedFieldTrial(check, state, CultivationStage.Tribulation);
 
@@ -1549,7 +1561,7 @@ public partial class SummonAuditSystem
             "native character reload preserves the earned Tribulation completion and cannot replay it");
         check(reloaded.inventory[decreeSlot].type == decreeType && reloaded.inventory[decreeSlot].stack == 1
             && reloaded.inventory[furnaceSlot].type == furnaceType && reloaded.inventory[furnaceSlot].stack == 1
-            && reloaded.inventory[slot].type == moonbone && reloaded.inventory[slot].stack == moonboneBefore - 1
+            && reloaded.inventory[slot].IsAir && reloaded.inventory[reserveSlot].type == moonbone && reloaded.inventory[reserveSlot].stack == reserveCount
             && loadedState.GetBreakthroughFailure(CultivationStage.DaoSevering) == "BreakthroughRequiresTrial",
             "native reloaded player keeps the earned furnace, Inspector decree and unspent moonbone and still needs the final boss");
         // The terminal route audit uses the same spawn-area construction site as the normal progression audit.
