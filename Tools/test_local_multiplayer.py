@@ -817,7 +817,8 @@ def run(engine, dotnet, package, readers, world):
     roof = "--ambient-roof" in sys.argv
     visual = "--ambient-visual" in sys.argv
     ambient = visual or roof or "--ambient" in sys.argv
-    late_trial_tooltip = "--late-trial-tooltip" in sys.argv
+    chinese_tooltip = "--late-trial-tooltip-zh" in sys.argv
+    late_trial_tooltip = chinese_tooltip or "--late-trial-tooltip" in sys.argv
     late_trial = late_trial_tooltip or "--late-trial" in sys.argv
     progression_housing = "--progression-housing" in sys.argv
     progression = progression_housing or "--progression" in sys.argv
@@ -838,7 +839,8 @@ def run(engine, dotnet, package, readers, world):
         if dependencies:
             (save / "extra-mods.txt").write_text("\n".join(dependencies), encoding="ascii")
         (save / "config.json").write_text(json.dumps(dict(
-            Language="en-US", LastLaunchedTModLoaderVersion="1.0",
+            Language="zh-Hans" if chinese_tooltip and role != "server" else "en-US",
+            LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
         (save / "loopback.enabled").touch()
         if cave_walk:
@@ -1380,7 +1382,7 @@ def run(engine, dotnet, package, readers, world):
                 marker.touch()
                 observer = launch("Reader1", ["-join", "127.0.0.1", "-player", guest], label)
                 # Allow process startup without consuming the short trial. The server rejects an active guest.
-                wait_for(label, "Sandboxing: XianXia")
+                wait_for(label, "JITModsAsync completed" if chinese_tooltip else "Sandboxing: XianXia")
                 (root / "server" / f"start-{stage}.enabled").touch()
                 wait_for("server", f"Loopback late trial started stage={stage}")
                 wait_for(label, "Entering world with player: Reader1, IsCloud=False")
@@ -1396,7 +1398,8 @@ def run(engine, dotnet, package, readers, world):
                     samples.append(int(re.search(re.escape(prefix) + r"(\d+)", data)[1]))
                 verify_late_timers(samples, duration)
                 for name, log in peers[1:]:
-                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage}")
+                    culture = "zh-Hans" if chinese_tooltip else "en-US"
+                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture}")
                 if late_trial_tooltip:
                     print(f"Verified energy tooltip dimensions and local trial advice on both clients at stage {stage}", flush=True)
                     return
@@ -1597,4 +1600,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

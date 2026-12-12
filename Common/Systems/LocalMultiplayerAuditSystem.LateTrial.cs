@@ -122,7 +122,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe($"energy tooltip exceeds viewport or loses text {role}: {size} at {scale}");
                 return false;
             }
-            Report($"Loopback late trial energy tooltip {role} stage={stage} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
+            Report($"Loopback late trial energy tooltip {role} stage={stage} culture={Language.ActiveCulture.Name} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
         }
         return true;
     }
