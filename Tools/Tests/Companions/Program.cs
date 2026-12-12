@@ -386,3 +386,26 @@ Check(Terraria.Localization.Language.LastArguments.SequenceEqual(new object[] { 
 Game.projectile[1].active = false;
 Check(ashCandidate.CanUseItem(mixedOwner), "Dismissing one minion frees exactly one slot, ignoring peer minions and non-minion shots");
 Console.WriteLine($"Including mixed live slot accounting: {assertions} assertions.");
+
+foreach (int size in new[] { 12, 160 })
+{
+    Setup();
+    var fanSpirit = new NascentSoulSpirit();
+    fanSpirit.SetDefaults();
+    fanSpirit.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());
+    fanSpirit.Projectile.ai[0] = 74;
+    var target = Game.npc[0];
+    target.active = true;
+    target.Center = new Vector2(340f, 0f);
+    target.width = target.height = size;
+    fanSpirit.AI();
+    var shots = Game.ActiveProjectiles.ToArray();
+    Check(shots.Length == 2 && shots[0].velocity.Y < 0f && shots[1].velocity.Y > 0f,
+        "The two-bolt fan remains symmetrical with a target of either size");
+    Check(shots.All(shot => MathF.Abs(shot.velocity.Y / shot.velocity.X * target.Center.X) < size / 2f),
+        "Both fan rays intersect a stationary target rather than passing to either side");
+    if (size == 160)
+        Check(MathF.Abs(MathF.Atan2(shots[1].velocity.Y, shots[1].velocity.X) - 0.09f) < 0.001f,
+            "A wide target preserves the usual two-bolt fan angle");
+}
+Console.WriteLine($"Including target-sized fan spread: {assertions} assertions.");

@@ -1,0 +1,100 @@
+using System;
+using System.Linq;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using XianXia.Content.Items.HandGenerated;
+using XianXia.Content.Projectiles;
+
+namespace XianXia.Common.Systems;
+
+public partial class SummonAuditSystem
+{
+    private static void AuditSpiritDamageProfile(Action<bool, string> check)
+    {
+        const int frames = 600;
+        var items = new[]
+        {
+            ModContent.ItemType<SmallArtifactPendant>(), ModContent.ItemType<FurnaceAshSpiritContract>(),
+            ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
+            ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>()
+        };
+        var context = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText);
+        var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        Player previous = Main.player[0];
+        var npcs = (NPC[])Main.npc.Clone();
+        var previousProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+        void ClearProjectiles()
+        {
+            foreach (Projectile projectile in Main.ActiveProjectiles)
+                if (!previousProjectiles.Contains(projectile)) projectile.active = false;
+        }
+
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            Main.combatText = context.combatText.Select(_ => new CombatText { active = true }).ToArray();
+            for (int slot = 0; slot < Main.maxNPCs; slot++) Main.npc[slot] = new NPC { whoAmI = slot };
+            Vector2 center = new(Main.maxTilesX * 8, 400);
+            foreach (int type in items)
+            foreach (int defense in new[] { 0, 20 })
+            {
+                Main.rand = new Terraria.Utilities.UnifiedRandom(2583);
+                var actor = new Player { whoAmI = 0, active = true, maxMinions = 2, statMana = 100, Center = center };
+                Main.player[0] = actor;
+                var target = new NPC();
+                target.SetDefaults(NPCID.BlueSlime);
+                target.active = true;
+                target.whoAmI = 0;
+                target.life = target.lifeMax = 100000;
+                target.defense = defense;
+                target.knockBackResist = 0;
+                target.Center = center + new Vector2(340, 0);
+                Main.npc[0] = target;
+                actor.MinionAttackTargetNPC = target.whoAmI;
+                Item item = actor.inventory[0] = new Item(type);
+                string name = item.ModItem.Name;
+                check(Collision.CanHitLine(actor.position, actor.width, actor.height, target.position, target.width, target.height),
+                    $"native spirit damage profile has a clear firing lane for {name}");
+                check(item.ModItem.CanUseItem(actor) && actor.CheckMana(item, pay: true, blockQuickMana: true),
+                    $"native spirit damage profile can pay and summon {name}");
+                item.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, item, 0), center, Vector2.Zero,
+                    item.shoot, item.damage, item.knockBack);
+                Projectile spirit = Main.projectile.Single(projectile => projectile.active && !previousProjectiles.Contains(projectile)
+                    && projectile.owner == 0 && projectile.type == item.shoot);
+
+                int contactDamage = 0, boltDamage = 0;
+                for (int frame = 0; frame < frames; frame++)
+                {
+                    // The target stays still, but ordinary owner immunity still elapses between updates.
+                    if (target.immune[0] > 0) target.immune[0]--;
+                    actor.slotsMinions = 0;
+                    int before = target.life;
+                    spirit.Update(spirit.whoAmI);
+                    contactDamage += before - target.life;
+                    before = target.life;
+                    foreach (Projectile shot in Main.ActiveProjectiles)
+                        if (shot.owner == 0 && shot.ModProjectile is ContractSpiritBolt && !previousProjectiles.Contains(shot))
+                            shot.Update(shot.whoAmI);
+                    boltDamage += before - target.life;
+                }
+                bool ranged = spirit.ModProjectile is StarAbyssSpirit or FanContractSpirit;
+                check(spirit.active && target.active && (ranged ? boltDamage > 0 && contactDamage == 0 : contactDamage > 0 && boltDamage == 0),
+                    FormattableString.Invariant($"native spirit damage profile: {name}; defense={defense}; frames={frames}; slots={spirit.minionSlots}; contact={contactDamage}; bolts={boltDamage}"));
+                ClearProjectiles();
+            }
+        }
+        finally
+        {
+            ClearProjectiles();
+            npcs.CopyTo(Main.npc, 0);
+            Main.player[0] = previous;
+            (Main.netMode, Main.myPlayer, Main.rand, Main.combatText) = context;
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
+        }
+    }
+}

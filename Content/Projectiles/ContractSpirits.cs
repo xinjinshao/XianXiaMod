@@ -72,12 +72,20 @@ public abstract class FanContractSpirit : SmallArtifactSpirit
         if (target == null) { Projectile.ai[0] = 0; return; }
         if (++Projectile.ai[0] < ShotInterval) return;
         Projectile.ai[0] = 0;
-        Vector2 velocity = (target.Center - Projectile.Center).SafeNormalize(Vector2.UnitY) * 11f;
+        Vector2 offset = target.Center - Projectile.Center;
+        Vector2 velocity = offset.SafeNormalize(Vector2.UnitY) * 11f;
         int damage = (int)System.Math.Max(1L,(long)Projectile.damage * 3 / 4);
         int availableShots = CountFreeBoltSlots(ShotCount);
+        double spacing = 0.18;
+        if (availableShots == 2)
+        {
+            // A two-bolt fan has no center shot. Keep both rays inside a small target's central hitbox.
+            float radius = System.Math.Min(target.width, target.height) * 0.5f;
+            spacing = System.Math.Min(spacing, 2 * System.Math.Atan2(radius * 0.8f, offset.Length()));
+        }
         for (int i = 0; i < availableShots; i++)
         {
-            double angle = (i - (availableShots - 1) / 2f) * 0.18;
+            double angle = (i - (availableShots - 1) / 2f) * spacing;
             if (!TryFireSpiritBolt(velocity.RotatedBy(angle),damage)) break;
         }
     }

@@ -1512,6 +1512,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditQiAwakening(Check);
             AuditBossScaling(Check);
             AuditCompanionContact(Check);
+            AuditSpiritDamageProfile(Check);
             AuditCompanionBolts(Check, owned, ownedProjectiles);
             AuditStationRecipes(Check);
             AuditStationBuffs(Check);
