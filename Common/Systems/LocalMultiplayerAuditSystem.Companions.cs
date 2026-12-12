@@ -2,6 +2,7 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Projectiles;
@@ -88,7 +89,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionManaBefore, companionManaCost, companionPreviousSelection;
     private int companionPreviousMana;
     private Item companionPreviousItem;
-    private bool companionWorldUnlocked;
+    private int companionWorldProgress, companionWorldDeniedFrames;
+    private bool companionExpectWorldDenial, companionWorldDenialVerified, companionWorldDenialReported;
     private bool companionTargetSpawned, companionHitObserved, companionBurnObserved;
     private bool companionPatrolObserved;
     private bool companionWallConfirmed, companionWallRemoved;
@@ -137,6 +139,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!companionInputApplied || !IsCompanionInputPlayer(player)) return;
         companionInputApplied = false;
         int paid = companionManaBefore - player.statMana;
+        if (companionExpectWorldDenial)
+        {
+            companionExpectWorldDenial = false;
+            if (companionManaBefore != companionManaCost || paid != 0 || player.itemAnimation > 0
+                || player.HasBuff(player.HeldItem.buffType))
+            {
+                FailWipe("a world-locked spirit started using the item, paid mana, or applied its buff");
+                return;
+            }
+            companionWorldDenialVerified = true;
+            return;
+        }
         if (companionExpectManaDenial)
         {
             if (companionManaBefore != companionManaCost - 1 || paid != 0
@@ -163,21 +177,23 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         if (!owner.active || !peer.active || owner.dead || peer.dead) return;
-        if (server && !companionWorldUnlocked)
-        {
-            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
-            companionWorldUnlocked = true;
-            NetMessage.SendData(MessageID.WorldData);
-        }
-        if (!Main.hardMode || !NPC.downedPlantBoss || !NPC.downedGolemBoss || !NPC.downedMoonlord) return;
         Player local = server ? null : Main.LocalPlayer;
         if (companionStep == companionItems.Length * 4)
         {
             CheckLiveCompanionBolts(local);
             return;
         }
-        Item item = companionItems[companionStep / 4];
+        int kind = companionStep / 4;
+        Item item = companionItems[kind];
         int stage = companionStep % 4;
+        bool worldLocked = kind >= 2 && stage == 0
+            && !File.Exists(Path.Combine(Main.SavePath, $"companion-unlock-{companionStep}.enabled"));
+        if (!SetCompanionWorldProgress(server, worldLocked ? kind - 1 : kind)) return;
+        if (worldLocked)
+        {
+            CheckCompanionWorldDenial(owner, peer, local, item, kind);
+            return;
+        }
         int expectedOwnerCount = stage is 1 or 3 ? 0 : 1;
         int expectedPeerCount = stage == 3 ? 0 : 1;
         float slots = item.ModItem is ArchivedImmortalSoulContract ? 2f : 1f;
@@ -240,18 +256,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             else if (localCount == 0 && local.itemAnimation == 0 && item.ModItem.CanUseItem(local))
             {
-                if (companionPreviousItem == null)
-                {
-                    companionPreviousItem = local.inventory[CompanionHotbarSlot];
-                    companionPreviousSelection = local.selectedItem;
-                    companionPreviousMana = local.statMana;
-                }
-                local.inventory[CompanionHotbarSlot] = item.Clone();
-                local.selectedItem = CompanionHotbarSlot;
-                local.manaRegenDelay = 120;
                 companionExpectManaDenial = stage == 0 && !companionDeniedMana;
-                local.statMana = local.GetManaCost(local.HeldItem) - (companionExpectManaDenial ? 1 : 0);
-                companionInput = true;
+                QueueCompanionInput(local, item, companionExpectManaDenial ? 1 : 0);
                 if (companionExpectManaDenial) return;
                 companionActionTaken = true;
                 return;
@@ -290,6 +296,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionManaChecked = companionDeniedMana = false;
         companionHitObserved = companionBurnObserved = companionPatrolObserved = false;
         companionWallConfirmed = companionWallRemoved = false;
+        companionWorldDenialVerified = companionWorldDenialReported = false;
+        companionWorldDeniedFrames = 0;
         if (local != null && companionReturnPosition is { } returnPosition)
         {
             PinCompanionPlayer(local, returnPosition);
@@ -304,6 +312,67 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
         }
+    }
+
+    private bool SetCompanionWorldProgress(bool server, int level)
+    {
+        var expected = (level >= 2, level >= 3, level >= 4, level >= 5);
+        if (server && companionWorldProgress != level)
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = expected;
+            companionWorldProgress = level;
+            NetMessage.SendData(MessageID.WorldData);
+        }
+        return (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) == expected;
+    }
+
+    private void CheckCompanionWorldDenial(Player owner, Player peer, Player local, Item item, int kind)
+    {
+        if (companionWorldDenialReported) return;
+        string reason = kind switch
+        {
+            2 => "RequiresHardmode",
+            3 => "RequiresPlantera",
+            4 => "RequiresGolem",
+            _ => "RequiresMoonLord"
+        };
+        if (owner.HasBuff(item.buffType) || peer.HasBuff(item.buffType)
+            || SpiritSummonRequirements.HasOwnedSpirit(owner, item.shoot) || SpiritSummonRequirements.HasOwnedSpirit(peer, item.shoot))
+        {
+            FailWipe("a world-locked spirit was created before the progress update");
+            return;
+        }
+        if (local != null && !companionWorldDenialVerified)
+        {
+            if (local.itemAnimation != 0 || companionExpectWorldDenial) return;
+            if (item.ModItem is not SpiritContractItem contract || contract.CanUseItem(local)
+                || contract.CurrentSummonBlocker(local) != Language.GetTextValue($"Mods.XianXia.SpiritSummon.{reason}"))
+            {
+                FailWipe($"the locked spirit did not show the expected gate {reason}");
+                return;
+            }
+            companionExpectWorldDenial = true;
+            QueueCompanionInput(local, item, 0);
+            return;
+        }
+        if (++companionWorldDeniedFrames < 60) return;
+        companionWorldDenialReported = true;
+        Report($"Loopback companion world denied {role} step={companionStep} gate={reason}");
+    }
+
+    private void QueueCompanionInput(Player player, Item item, int missingMana)
+    {
+        if (companionPreviousItem == null)
+        {
+            companionPreviousItem = player.inventory[CompanionHotbarSlot];
+            companionPreviousSelection = player.selectedItem;
+            companionPreviousMana = player.statMana;
+        }
+        player.inventory[CompanionHotbarSlot] = item.Clone();
+        player.selectedItem = CompanionHotbarSlot;
+        player.manaRegenDelay = 120;
+        player.statMana = player.GetManaCost(player.HeldItem) - missingMana;
+        companionInput = true;
     }
 
     private static int CompanionWallX => Main.spawnTileX + CompanionWallOffset;
