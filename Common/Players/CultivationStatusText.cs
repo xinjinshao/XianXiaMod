@@ -35,7 +35,7 @@ public static class CultivationStatusText
                 ? Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", StageName(CultivationStage.QiAwakening),
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost,
-                    NpcName("WanderingSpiritSlime"))
+                    NpcName("WanderingSpiritSlime"), ItemName("SpiritVeinFishingCrate"))
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
                     ItemName("SpiritVeinFishingCrate"))) + " " + ArtificialSpiritVeinHint();
         return summary + ActiveTrialAdviceSuffix(player);
