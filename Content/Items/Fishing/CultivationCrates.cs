@@ -2,6 +2,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
+using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
 
@@ -60,6 +61,13 @@ public class SectFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 2;
     protected override int MaterialType => ModContent.ItemType<SectTrialToken>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(SummonCraftingHint(ModContent.ItemType<SummonSectTrialToken>(),
+            ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>()));
+    }
 }
 
 public class HeavenFishingCrate : CultivationFishingCrate
@@ -67,6 +75,13 @@ public class HeavenFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 3;
     protected override int MaterialType => ModContent.ItemType<HeavenTabletRubbing>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(SummonCraftingHint(ModContent.ItemType<SummonHeavenTabletRubbing>(),
+            ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>()));
+    }
 }
 
 public class MoonboneFishingCrate : CultivationFishingCrate

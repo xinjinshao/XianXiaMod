@@ -21,6 +21,7 @@
         "CrateRequirements4": "Catch and open: Requires Hardmode, Plantera, Golem and Moon Lord defeated",
         "CrateCatchSite": "Fishing location: water in {0}.",
         "CrateContents": "Contains {1}–{2} × {0} and {4}–{5} × {3}.",
+        "CrateSummonCrafting": "Combine the material with {0} at a Demon or Crimson Altar to craft {1} or {2}.",
         "RequiresHardmode": "Current world: requires Hardmode.",
         "RequiresPlantera": "Current world: defeat Plantera first.",
         "RequiresGolem": "Current world: defeat Golem first.",

@@ -55,6 +55,14 @@ public partial class SummonAuditSystem
                 check(tooltips.Single(line => line.Name == "CrateContents").Text == contents,
                     "native registered crate tooltip resolves reward names, ranges and units: " + spec.Item1);
                 var crate = (CultivationFishingCrate)original.ModItem;
+                if (crate is SectFishingCrate)
+                    AuditCrateSummonCrafting(check, tooltips, stone, material,
+                        (ModContent.ItemType<SummonSectTrialToken>(), 25),
+                        (ModContent.ItemType<SummonSectTrialTokenGreenwoodMedicineKingEcho>(), 28));
+                if (crate is HeavenFishingCrate)
+                    AuditCrateSummonCrafting(check, tooltips, stone, material,
+                        (ModContent.ItemType<SummonHeavenTabletRubbing>(), 31),
+                        (ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>(), 34));
                 Item[] variants={ original,original.Clone(),ItemIO.Load(ItemIO.Save(original)) };
                 for(int flags=0;flags<16;flags++) {
                     Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
@@ -148,6 +156,26 @@ public partial class SummonAuditSystem
             Main.player[0]=previous;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;Main.hardMode=hard;NPC.downedPlantBoss=plant;NPC.downedGolemBoss=golem;NPC.downedMoonlord=moon;
         }
         check(ReferenceEquals(Main.player[0],previous)&&Main.item.Where(i => i.active).ToHashSet().SetEquals(existing)&&Main.hardMode==hard&&NPC.downedPlantBoss==plant&&NPC.downedGolemBoss==golem&&NPC.downedMoonlord==moon,"native fishing crate audit restores player rewards randomness and world progression");
+    }
+
+    private static void AuditCrateSummonCrafting(Action<bool, string> check, List<TooltipLine> lines, int stone, int material,
+        params (int Type, int Stones)[] summons)
+    {
+        string hint = lines.Single(line => line.Name == "CrateSummonCrafting").Text;
+        check(hint.Contains(Lang.GetItemNameValue(stone), StringComparison.Ordinal)
+            && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
+            && lines.Any(line => line.Name == "WorldOpeningStatus"),
+            "native summon crate tooltip resolves the supplemental ingredient and retains the opening status");
+        foreach (var (summon, cost) in summons)
+        {
+            var recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == summon);
+            check(hint.Contains(Lang.GetItemNameValue(summon), StringComparison.Ordinal)
+                && recipe.requiredTile.Contains(TileID.DemonAltar)
+                && recipe.requiredItem.Count(item => !item.IsAir) == 2
+                && recipe.requiredItem.Any(item => item.type == material && item.stack == 1)
+                && recipe.requiredItem.Any(item => item.type == stone && item.stack == cost),
+                "native crate tooltip identifies a summon craftable from its material and spirit stones at an evil altar");
+        }
     }
 
     private static Item AuditFishedMoonboneRecipe(Action<bool, string> check, Player actor, Item dust)

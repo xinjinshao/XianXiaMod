@@ -21,6 +21,7 @@
         "CrateRequirements4": "获取和开启：需困难模式并击败世纪之花、石巨人、月亮领主",
         "CrateCatchSite": "钓获地点：{0}的水中。",
         "CrateContents": "内含{1}–{2}枚{0}和{4}–{5}份{3}。",
+        "CrateSummonCrafting": "将匣中材料与{0}在恶魔祭坛或猩红祭坛合成，可制作{1}或{2}。",
         "RequiresHardmode": "当前世界：需进入困难模式。",
         "RequiresPlantera": "当前世界：需先击败世纪之花。",
         "RequiresGolem": "当前世界：需先击败石巨人。",

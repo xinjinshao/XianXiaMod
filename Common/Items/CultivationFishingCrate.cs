@@ -55,6 +55,11 @@ public abstract class CultivationFishingCrate : ModItem
         return null;
     }
 
+    protected TooltipLine SummonCraftingHint(int firstSummon, int secondSummon) => new(Mod, "CrateSummonCrafting",
+        Language.GetTextValue("Mods.XianXia.FishingGuide.CrateSummonCrafting",
+            Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
+            Lang.GetItemNameValue(firstSummon), Lang.GetItemNameValue(secondSummon)));
+
     internal string OpeningStatusText()
     {
         string failure = CultivationFishingRules.OpeningFailure(ProgressionTier,
