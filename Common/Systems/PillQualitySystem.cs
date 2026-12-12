@@ -104,7 +104,7 @@ public class PillQualitySystem : GlobalItem
         string failure = player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().GetBreakthroughFailure(target);
         string reason = failure.Length == 0 ? Language.GetTextValue("Mods.XianXia.PillQuality.BreakthroughReady")
             : global::XianXia.Common.Players.BreakthroughFailureText.Format(target, failure);
-        tooltips.Add(new TooltipLine(item.ModItem.Mod, "PillBreakthroughRequirement", reason));
+        global::XianXia.Common.Items.BreakthroughTooltip.AddSource(item.ModItem.Mod, tooltips, "PillBreakthroughRequirement", reason);
     }
 
     public override void ModifyTooltips(Item item, List<TooltipLine> tooltips)

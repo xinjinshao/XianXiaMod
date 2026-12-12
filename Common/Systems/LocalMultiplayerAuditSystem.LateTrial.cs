@@ -81,7 +81,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: false)) return;
                 if (!server && File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"))
-                    && !CheckBreakthroughTooltipSizes()) return;
+                    && !CheckBreakthroughTooltipRendering()) return;
                 matched = true;
                 Report($"Loopback late trial sampled {role} stage={stage} remaining={snapshot.Timer}");
             }
