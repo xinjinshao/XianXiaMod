@@ -103,12 +103,12 @@ public partial class SummonAuditSystem
                 var recoveryState = recoveryUser.GetModPlayer<XianXiaPlayer>();
                 recoveryState.maxSpiritualEnergy = 100;
                 var recoveryPill = new Item(ModContent.ItemType<QiRecoveryPill>());
-                void CheckRecoveryStatus(string suffix)
+                void CheckRecoveryStatus(string suffix, params object[] args)
                 {
                     var tips = new System.Collections.Generic.List<TooltipLine>();
                     recoveryPill.ModItem.ModifyTooltips(tips);
                     const string prefix = "Mods.XianXia.PillQuality.";
-                    string expected = suffix == null ? null : Terraria.Localization.Language.GetTextValue(prefix + suffix);
+                    string expected = suffix == null ? null : Terraria.Localization.Language.GetTextValue(prefix + suffix, args);
                     check(tips.SingleOrDefault(tip => tip.Name == "QiRecoveryBlocker")?.Text == expected
                         && (expected == null || expected != prefix + suffix)
                         && recoveryPill.ModItem.CanUseItem(recoveryUser) == (suffix == null),
@@ -123,9 +123,12 @@ public partial class SummonAuditSystem
                 recoveryState.maxSpiritualEnergy = 100;
                 recoveryState.spiritualEnergy = 99;
                 int recoveryFatigue = ModContent.BuffType<QiRecoveryCooldownBuff>();
-                recoveryUser.AddBuff(recoveryFatigue, 60);
-                CheckRecoveryStatus("CombatBlockedFatigue");
-                recoveryUser.ClearBuff(recoveryFatigue);
+                foreach (var sample in new[] { (Ticks: 1, Seconds: 1), (Ticks: 60, Seconds: 1), (Ticks: 61, Seconds: 2), (Ticks: 1800, Seconds: 30) })
+                {
+                    recoveryUser.AddBuff(recoveryFatigue, sample.Ticks);
+                    CheckRecoveryStatus("CombatBlockedFatigue", sample.Seconds);
+                    recoveryUser.ClearBuff(recoveryFatigue);
+                }
                 CheckRecoveryStatus(null);
                 foreach (var entry in cases.Where(entry => entry.Item5))
                 {
@@ -150,8 +153,8 @@ public partial class SummonAuditSystem
                     int fatigue = ModContent.BuffType<QiRecoveryCooldownBuff>();
                     int conflicting = ModContent.BuffType<FurnaceGuardBuff>();
                     player.AddBuff(conflicting, 120);
-                    player.AddBuff(fatigue, 60);
-                    CheckStatus("Fatigue");
+                    player.AddBuff(fatigue, 61);
+                    CheckStatus("Fatigue", 2);
                     player.ClearBuff(fatigue);
                     CheckStatus("ActiveEffect");
                     player.ClearBuff(conflicting);

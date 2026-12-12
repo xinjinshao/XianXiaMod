@@ -27,15 +27,16 @@ public class QiRecoveryPill : ModItem
             QiRecoveryRules.CooldownTicks / 60)));
         if (Main.dedServ || Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers
             || !InscriptionPlayer.CanTransact(Main.LocalPlayer)) return;
-        string key = RecoveryBlocker(Main.LocalPlayer) switch
+        Player player = Main.LocalPlayer;
+        string text = RecoveryBlocker(player) switch
         {
-            QiRecoveryRules.Blocker.Undiscovered => "Mods.XianXia.PillQuality.RecoveryBlockedUndiscovered",
-            QiRecoveryRules.Blocker.InvalidPool => "Mods.XianXia.PillQuality.RecoveryBlockedInvalidPool",
-            QiRecoveryRules.Blocker.Full => "Mods.XianXia.PillQuality.RecoveryBlockedFull",
-            QiRecoveryRules.Blocker.Fatigue => "Mods.XianXia.PillQuality.CombatBlockedFatigue",
+            QiRecoveryRules.Blocker.Undiscovered => Language.GetTextValue("Mods.XianXia.PillQuality.RecoveryBlockedUndiscovered"),
+            QiRecoveryRules.Blocker.InvalidPool => Language.GetTextValue("Mods.XianXia.PillQuality.RecoveryBlockedInvalidPool"),
+            QiRecoveryRules.Blocker.Full => Language.GetTextValue("Mods.XianXia.PillQuality.RecoveryBlockedFull"),
+            QiRecoveryRules.Blocker.Fatigue => PillQualitySystem.FatigueTooltip(player),
             _ => null
         };
-        if (key != null) tooltips.Add(new TooltipLine(Mod, "QiRecoveryBlocker", Language.GetTextValue(key)));
+        if (text != null) tooltips.Add(new TooltipLine(Mod, "QiRecoveryBlocker", text));
     }
 
     private static QiRecoveryRules.Blocker RecoveryBlocker(Player player)

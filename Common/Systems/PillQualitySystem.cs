@@ -67,10 +67,21 @@ public class PillQualitySystem : GlobalItem
         var blocker = CombatPillUseBlocker(item, Main.LocalPlayer, stage, buff, duration);
         if (blocker is CombatPillBlocker.None or CombatPillBlocker.Unavailable) return;
         const string prefix = "Mods.XianXia.PillQuality.CombatBlocked";
-        string text = blocker == CombatPillBlocker.Realm
-            ? Language.GetTextValue(prefix + blocker, CultivationStatusText.StageName(stage))
-            : Language.GetTextValue(prefix + blocker);
+        string text = blocker switch
+        {
+            CombatPillBlocker.Realm => Language.GetTextValue(prefix + blocker, CultivationStatusText.StageName(stage)),
+            CombatPillBlocker.Fatigue => FatigueTooltip(Main.LocalPlayer),
+            _ => Language.GetTextValue(prefix + blocker)
+        };
         tooltips.Add(new TooltipLine(item.ModItem.Mod, "CombatPillBlocker", text));
+    }
+
+    internal static string FatigueTooltip(Player player)
+    {
+        int index = player.FindBuffIndex(ModContent.BuffType<QiRecoveryCooldownBuff>());
+        int ticks = index >= 0 ? player.buffTime[index] : 0;
+        int seconds = ticks > 0 ? 1 + (ticks - 1) / 60 : 0;
+        return Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedFatigue", seconds);
     }
 
     public override void OnCreated(Item item, ItemCreationContext context)
