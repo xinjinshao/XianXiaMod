@@ -993,11 +993,17 @@ public class SectLedger : ModItem
             return siteProgress + "\n" + (nearby > 0
                 ? Guidance("ArtificialArenaFinish").Format(name, needed)
                 : Guidance("ArtificialArenaCarried").Format(name, tiles));
-        if (player != null && HasLocalItemOnCursor(player, block) && Main.mouseItem.stack >= needed - carried)
+        int cursorBlocks = player != null && HasLocalItemOnCursor(player, block) ? Main.mouseItem.stack : 0;
+        if (cursorBlocks >= needed - carried)
             return siteProgress + "\n" + Guidance("ArtificialArenaBlocksFromCursor").Format(name, needed);
+        if (cursorBlocks > 0)
+        {
+            carried += cursorBlocks;
+            siteProgress += "\n" + Guidance("ArtificialArenaMovePartial").Format(name, cursorBlocks);
+        }
 
         string recipe = FormatRecipe(block, out Recipe found, allowMetConditions: true);
-        if (found == null) return "";
+        if (found == null) return cursorBlocks > 0 ? siteProgress : "";
         int amount = found.createItem.stack;
         int batches = (needed - carried + amount - 1) / amount;
         string hint = nearby > 0

@@ -776,8 +776,21 @@ public partial class SummonAuditSystem
                             && Main.mouseItem.stack == missing && builder.inventory[1].IsAir,
                             "native arena guide asks for a cursor transfer when it supplies the full remaining gap");
                         Main.mouseItem.stack--;
-                        check(!SectLedger.ArenaRecipeGuidance(summon, builder).Contains(moveBlocks),
-                            "native arena guide keeps crafting advice when cursor blocks are one short");
+                        string movePartial = ledger.GetLocalization("Guidance.ArtificialArenaMovePartial")
+                            .Format(Lang.GetItemNameValue(block), missing - 1);
+                        string oneBatch = ledger.GetLocalization("Guidance.ArtificialArenaPartial")
+                            .Format(Lang.GetItemNameValue(block), tiles, tiles - 1, 1, amount);
+                        string cursorPlan = SectLedger.ArenaRecipeGuidance(summon, builder);
+                        check(cursorPlan.Contains(movePartial) && cursorPlan.Contains(oneBatch) && !cursorPlan.Contains(moveBlocks)
+                            && !cursorPlan.Contains(TotalMaterials(2)) && Main.mouseItem.stack == missing - 1 && builder.inventory[1].IsAir,
+                            "native arena guide includes a partial cursor stack and rounds the last missing block to one batch without moving items");
+                        Main.myPlayer = builder.whoAmI + 1;
+                        bool remoteIgnoresCursor = SectLedger.ArenaRecipeGuidance(summon, builder).Contains(partial);
+                        Main.myPlayer = builder.whoAmI;
+                        Main.netMode = NetmodeID.Server;
+                        string serverPlan = SectLedger.ArenaRecipeGuidance(summon, builder);
+                        check(remoteIgnoresCursor && serverPlan.Contains(partial) && !serverPlan.Contains(movePartial),
+                            "native artificial arena plans count cursor blocks only for the local player");
                     }
                     finally
                     {
