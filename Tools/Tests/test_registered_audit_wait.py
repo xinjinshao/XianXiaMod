@@ -759,6 +759,15 @@ class AuditWaitTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "scope mismatch"):
                     runner.validate_scope({**self.valid, "scope": wrong}, scope)
 
+    def test_fishing_scope_requires_both_native_audit_completions(self):
+        report = {**self.valid, "scope": "fishing"}
+        catch = "native fishing crate audit restores player rewards randomness and world progression"
+        inventory = "native crate inventory audit restores player cursor click and recipe state"
+        for checks in ([], [catch], [inventory]):
+            with self.subTest(checks=checks), self.assertRaisesRegex(RuntimeError, "missing crate catch or inventory"):
+                runner.validate_scope({**report, "checks": checks}, "fishing")
+        runner.validate_scope({**report, "checks": [catch, inventory]}, "fishing")
+
     def test_town_world_requires_resident_and_paired_world(self):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
         base = [sys.executable, script, "--dotnet", "unused", "--tml", "unused", "--package", "unused.tmod"]

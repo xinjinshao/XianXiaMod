@@ -152,6 +152,14 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
             f"received version {checklist_version!r} and {registrations!r} registrations"
         )
 
+    if scope == "fishing":
+        required = {
+            "native fishing crate audit restores player rewards randomness and world progression",
+            "native crate inventory audit restores player cursor click and recipe state",
+        }
+        if not required.issubset(result.get("checks", ())):
+            raise RuntimeError("Fishing audit report is missing crate catch or inventory completion evidence")
+
 
 def validate_world_generation_disabled(result):
     if result.get("worldGenerationEnabled") is not False:
@@ -457,7 +465,7 @@ def main():
     parser.add_argument("--timeout", type=int, default=180)
     parser.add_argument("--extra-mod", action="append", default=[], metavar="NAME=PATH", help="Copy and enable an explicit optional dependency in the disposable mod directory; repeat for dependencies")
     parser.add_argument("--scope", choices=("full", "calamity-recipes", "class-paths", "class-world", "garden-harvest", "workshop-crafting",
-                                           "gold-chest", "route-world", "town-world", "tide-world", "frame-world", "lamp-world"), default="full")
+                                           "gold-chest", "route-world", "town-world", "tide-world", "frame-world", "lamp-world", "fishing"), default="full")
     parser.add_argument("--expect-class-stage", type=int, choices=range(6),
                         help="With class-world, reload the four saved readers beside an archived stage world")
     parser.add_argument("--save-route-archives", action="store_true")
