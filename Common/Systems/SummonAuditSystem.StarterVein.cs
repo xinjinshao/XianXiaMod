@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
@@ -114,6 +115,7 @@ public partial class SummonAuditSystem
                 "native ledger hides placement guidance after the final brick activates the biome");
             check(!SectLedger.GetPreparation(actor).Contains(nearlyReady),
                 "native starter preparation stops recommending construction inside the active vein");
+            AuditConstructedSceneTooltip<SpiritVeinBiomeBlock, ShallowSpiritVeinsBiome>(check, actor, x + brickCount - 1, y, brickCount);
 
             var drops = new List<DropRateInfo>();
             foreach (var rule in Main.ItemDropsDB.GetRulesForNPCID(slime.Type, false))

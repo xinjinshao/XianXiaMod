@@ -578,7 +578,7 @@ public partial class SummonAuditSystem
                 loader.UpdateBiomes(actor);
                 check(scan.Count(type) == threshold - 1 && scan.Count(natural) == 1 && actor.InModBiome<TBiome>(),
                     "native Moonbone Abyss counts a mix of natural and constructed tiles at its threshold");
-                AuditMoonboneSceneTooltip(check, actor, lastX, lastY);
+                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold);
                 NPC.downedMoonlord = false;
                 var pickaxe = new Item(ItemID.CopperPickaxe);
                 AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>(), pickPower: pickaxe.pick);
@@ -586,6 +586,8 @@ public partial class SummonAuditSystem
                     && recovered.type == blockItemType && recovered.stack == 1,
                     "native pre-Moon Lord mining yields Moonbone from natural terrain and preserves the distinct constructed block refund");
             }
+            else
+                AuditConstructedSceneTooltip<TItem, TBiome>(check, actor, lastX, lastY, threshold);
         }
         finally
         {
@@ -599,7 +601,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditMoonboneSceneTooltip(Action<bool, string> check, Player actor, int x, int y)
+    private static void AuditConstructedSceneTooltip<TItem, TBiome>(Action<bool, string> check, Player actor, int x, int y,
+        int threshold) where TItem : ModItem where TBiome : ModBiome
     {
         var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
         var spiritVein = ModContent.GetInstance<SpiritVeinTileCountSystem>();
@@ -610,9 +613,8 @@ public partial class SummonAuditSystem
         Tile tile = Main.tile[x, y];
         AuditTileSnapshot previousTile = AuditTileSnapshot.Capture(tile);
         var scene = new SceneMetrics();
-        var brick = ModContent.GetInstance<MoonboneBiomeBlock>();
-        var biome = ModContent.GetInstance<MoonboneAbyssBiome>();
-        const int threshold = MoonboneAbyssBiome.RequiredTiles;
+        var brick = ModContent.GetInstance<TItem>();
+        var biome = ModContent.GetInstance<TBiome>();
         try
         {
             Main.netMode = NetmodeID.SinglePlayer;
@@ -629,9 +631,9 @@ public partial class SummonAuditSystem
                 string key = present ? "BiomeReady" : "BiomeProgress";
                 string expected = Language.GetTextValue("Mods.XianXia.ConstructionGuide." + key,
                     expectedCount, threshold, threshold - expectedCount);
-                check(counts.moonboneAbyssBiomeTileCount == expectedCount && biome.IsBiomeActive(actor) == present
+                check(biome.IsBiomeActive(actor) == present
                     && lines.Single(line => line.Name == "BiomeProgress").Text == expected,
-                    "native Moonbone scene scan updates the tooltip and biome together when the final tile changes");
+                    $"native {biome.Name} scene scan updates the tooltip and biome together when the final tile changes");
             }
         }
         finally
