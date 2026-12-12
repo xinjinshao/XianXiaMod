@@ -1,10 +1,14 @@
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Items;
+using XianXia.Content.Biomes;
+using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
@@ -16,6 +20,87 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingCrateSeeded, fishingCrateReady, fishingCrateOpened;
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks, fishingCrateProgressStep;
+    private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
+    private int fishingCastTicks;
+
+    private void CheckFishingCast(bool server)
+    {
+        int x = Main.spawnTileX, y = Main.spawnTileY;
+        const int width = 28, depth = 15, rodSlot = 8, baitSlot = 9;
+        const int bankWidth = 10;
+        Player angler = Main.player[0];
+        bool localAngler = !server && role == "Reader0";
+        Vector2 stand = new((x - 4) * 16 + 8, y * 16 - 22);
+        if (server && !fishingPondPrepared)
+        {
+            ushort brick = (ushort)ModContent.TileType<SpiritVeinConstructedTile>();
+            for (int dx = -bankWidth; dx <= width; dx++)
+            for (int dy = -12; dy <= depth + 1; dy++)
+            {
+                Tile tile = Main.tile[x + dx, y + dy];
+                tile.ClearEverything();
+                if (dy == depth + 1 || (dx == width && dy >= 0) || (dx < 0 && dy >= 0))
+                    tile.ResetToType(dx < 0 && dy < 4 ? brick : TileID.Stone);
+                else if (dy >= 1 && dx >= 0)
+                {
+                    tile.LiquidType = LiquidID.Water;
+                    tile.LiquidAmount = byte.MaxValue;
+                }
+            }
+            NetMessage.SendTileSquare(-1, x - bankWidth, y - 12, bankWidth + width + 1, depth + 14);
+            fishingPondPrepared = true;
+        }
+        if (localAngler)
+        {
+            angler.Center = stand;
+            angler.velocity = Vector2.Zero;
+            angler.selectedItem = rodSlot;
+            if (!fishingPondPrepared)
+            {
+                if (!angler.inventory[rodSlot].IsAir || !angler.inventory[baitSlot].IsAir)
+                {
+                    FailWipe("fishing cast fixture slots are occupied");
+                    return;
+                }
+                angler.inventory[rodSlot] = new Item(ItemID.WoodFishingPole);
+                angler.inventory[baitSlot] = new Item(ItemID.Worm, 5);
+                fishingPondPrepared = true;
+            }
+        }
+        if (!fishingPondReported && angler.InModBiome<ShallowSpiritVeinsBiome>()
+            && angler.inventory[rodSlot].type == ItemID.WoodFishingPole
+            && angler.inventory[baitSlot].type == ItemID.Worm
+            && Main.tile[x + width / 2, y + 4].LiquidAmount > 0)
+        {
+            fishingPondReported = true;
+            Report($"Loopback fishing pond ready {role}");
+        }
+        if (!File.Exists(Path.Combine(Main.SavePath, "cast-fishing-rod.enabled"))) return;
+        int bobberType = angler.inventory[rodSlot].shoot;
+        if (localAngler && !fishingRodUsed)
+        {
+            UseAuditItemOnTile(angler, rodSlot, x + width / 2, y + 4, stand);
+            fishingRodUsed = true;
+        }
+        if (++fishingCastTicks > 240)
+        {
+            string bobbers = string.Join(";", Main.projectile
+                .Where(p => p.active && p.bobber && p.owner == angler.whoAmI)
+                .Select(p => $"{p.type}/{p.identity}/{p.Center}/{p.velocity}/wet={p.wet}"));
+            FailWipe($"fishing bobber failed to reach pond: aim={x + width / 2},{y + 4} {bobbers}");
+            return;
+        }
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            if (!projectile.bobber || projectile.owner != angler.whoAmI || projectile.type != bobberType || !projectile.wet) continue;
+            Point landing = projectile.Center.ToTileCoordinates();
+            if (landing.X < x || landing.X >= x + width || landing.Y < y || landing.Y > y + depth
+                || Main.tile[landing.X, y + 4].LiquidType != LiquidID.Water) continue;
+            Report($"Loopback fishing bobber landed {role} identity={projectile.identity}");
+            role = null;
+            return;
+        }
+    }
 
     private void CheckFishingCrateOpening(bool server)
     {

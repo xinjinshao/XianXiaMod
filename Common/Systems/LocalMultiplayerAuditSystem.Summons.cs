@@ -300,14 +300,14 @@ public sealed partial class LocalMultiplayerAuditSystem
         return placed;
     }
 
-    private static void UseAuditItemOnTile(Player actor, int slot, int x, int y)
+    private static void UseAuditItemOnTile(Player actor, int slot, int x, int y, Vector2? useCenter = null)
     {
         var cursor = (Main.screenPosition, Main.mouseX, Main.mouseY, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
         var input = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
         try
         {
             Vector2 target = new(x * 16 + 8, y * 16 + 8);
-            actor.Center = target - new Vector2(0, 40);
+            actor.Center = useCenter ?? target - new Vector2(0, 40);
             Main.screenPosition = actor.Center - new Vector2(400, 300);
             Main.mouseX = (int)(target.X - Main.screenPosition.X);
             Main.mouseY = (int)(target.Y - Main.screenPosition.Y);
@@ -351,6 +351,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (++stable <= 30)
         {
             if (stable == 30) Report($"Loopback summons ready {role}");
+            return;
+        }
+        if (File.Exists(Path.Combine(Main.SavePath, "fishing-cast.enabled")))
+        {
+            CheckFishingCast(server);
             return;
         }
         if (File.Exists(Path.Combine(Main.SavePath, "fishing-crate.enabled")))
