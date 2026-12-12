@@ -130,6 +130,15 @@ public partial class SummonAuditSystem
         check(spirit.damage == baseDamage && original == item.damage,
             $"native spirit damage matches the unbuffed weapon for {name}");
 
+        var (interval, shotCount) = spirit.ModProjectile switch
+        {
+            StarAbyssSpirit => (60, 1),
+            NascentSoulSpirit => (75, 2),
+            ArchivedSoulSpirit => (90, 3),
+            _ => (0, 0)
+        };
+        Projectile[] unbuffedBolts = FireAndCheckBolts(baseDamage);
+
         StatModifier previousDamage = actor.GetDamage(DamageClass.Summon);
         int previousSlots = actor.maxMinions;
         var accessory = new Item(ModContent.ItemType<ArchivedImmortalSoulContract>());
@@ -139,6 +148,8 @@ public partial class SummonAuditSystem
         spirit.Update(spirit.whoAmI);
         check(equippedDamage > baseDamage && spirit.damage == equippedDamage,
             $"native spirit damage follows equipped summon bonus for {name}; base={baseDamage}; expected={equippedDamage}; actual={spirit.damage}");
+        CheckInFlightBolts(unbuffedBolts, baseDamage);
+        Projectile[] boostedBolts = FireAndCheckBolts(equippedDamage);
 
         actor.GetDamage(DamageClass.Summon) = previousDamage;
         actor.maxMinions = previousSlots;
@@ -146,5 +157,33 @@ public partial class SummonAuditSystem
         spirit.Update(spirit.whoAmI);
         check(spirit.active && spirit.identity == identity && spirit.originalDamage == original && spirit.damage == baseDamage,
             $"native spirit damage returns to baseline after removing the bonus without resummoning {name}");
+        CheckInFlightBolts(boostedBolts, equippedDamage);
+        FireAndCheckBolts(baseDamage);
+
+        int BoltDamage(int damage) => shotCount == 1 ? damage : damage * 3 / 4;
+
+        Projectile[] FireAndCheckBolts(int damage)
+        {
+            if (shotCount == 0) return Array.Empty<Projectile>();
+            var existing = Main.projectile.Where(shot => shot.active).ToHashSet();
+            spirit.ai[0] = interval - 1;
+            actor.slotsMinions = 0;
+            spirit.Update(spirit.whoAmI);
+            Projectile[] bolts = Main.projectile
+                .Where(shot => shot.active && !existing.Contains(shot) && shot.owner == spirit.owner && shot.ModProjectile is ContractSpiritBolt)
+                .ToArray();
+            check(bolts.Length == shotCount && bolts.All(shot => shot.damage == BoltDamage(damage)),
+                $"native spirit fires {shotCount} bolts at {BoltDamage(damage)} damage with current summon stats for {name}");
+            return bolts;
+        }
+
+        void CheckInFlightBolts(Projectile[] bolts, int damage)
+        {
+            if (shotCount == 0) return;
+            foreach (Projectile bolt in bolts)
+                bolt.Update(bolt.whoAmI);
+            check(bolts.Length == shotCount && bolts.All(shot => shot.active && shot.damage == BoltDamage(damage)),
+                $"native spirit bolts retain their launch damage {BoltDamage(damage)} after a summon stat change for {name}");
+        }
     }
 }
