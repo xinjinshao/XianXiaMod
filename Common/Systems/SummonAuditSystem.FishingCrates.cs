@@ -1635,7 +1635,7 @@ public partial class SummonAuditSystem
             AuditCollectIncenseGel(check, actor, gelShortfall, Main.item.Where(item => item.active).ToHashSet());
             int gelBefore = Count(gel);
             check(Count(ItemID.Cloud) == 0, "native freshwater character starts with no cloud blocks");
-            AuditMineCloudForSummons(check, actor, x + width + 2, y - 2, 2 * cloudCost);
+            AuditMineVanillaMaterial(check, actor, x + width + 2, y - 2, TileID.Cloud, ItemID.Cloud, 2 * cloudCost);
             check(Count(ItemID.Cloud) == 2 * cloudCost, "native cloud mining and pickup supplies both summon recipes");
             int summonType = ModContent.ItemType<SummonThunderCallingJade>();
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<ThunderCallingJade>());
@@ -1690,16 +1690,15 @@ public partial class SummonAuditSystem
             tiles[dx, dy + 2] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
         try
         {
-            var buildingMaterials = new[] { (ItemID.ClayBlock, EarthClayFurnace.ClayCost),
-                (ItemID.StoneBlock, EarthClayFurnace.StoneCost), (ItemID.Wood, EarthClayFurnace.WoodCost) };
-            foreach (var (type, cost) in buildingMaterials)
-            {
-                int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
-                check(slot >= 0 && !actor.HasItem(type), "native freshwater fixture can supply an isolated clay furnace ingredient");
-                actor.inventory[slot] = new Item(type, cost);
-            }
+            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock) && !actor.HasItem(ItemID.Wood),
+                "native freshwater clay furnace inputs start with an empty material inventory");
+            AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost);
+            AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost);
+            int woodSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(woodSlot >= 0, "native freshwater fixture can carry the vanilla wood for the clay furnace");
+            actor.inventory[woodSlot] = new Item(ItemID.Wood, EarthClayFurnace.WoodCost);
             int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
-            check(buildingMaterials.All(material => !actor.HasItem(material.Item1)),
+            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock) && !actor.HasItem(ItemID.Wood),
                 "native crafted clay furnace consumes the exact vanilla material stacks");
             for (int dx = 0; dx < 3; dx++)
             {
@@ -1723,27 +1722,30 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditMineCloudForSummons(Action<bool, string> check, Player actor, int x, int y, int required)
+    private static void AuditMineVanillaMaterial(Action<bool, string> check, Player actor, int x, int y,
+        ushort tileType, int itemType, int required)
     {
         var sources = new List<Point>();
-        int skyBottom = Math.Min((int)Main.worldSurface, Main.maxTilesY - 12);
-        for (int row = 12; row < skyBottom && sources.Count < required; row++)
+        bool cloud = tileType == TileID.Cloud;
+        int searchBottom = Math.Min((int)(cloud ? Main.worldSurface : Main.rockLayer + 60), Main.maxTilesY - 12);
+        for (int row = 12; row < searchBottom && sources.Count < required; row++)
         for (int column = 12; column < Main.maxTilesX - 12 && sources.Count < required; column++)
         {
-            Tile cloud = Main.tile[column, row];
-            if (!cloud.HasTile || cloud.TileType != TileID.Cloud) continue;
-            // Avoid cloud tiles supporting furniture or other objects in the loaded world.
+            Tile source = Main.tile[column, row];
+            if (!source.HasTile || source.TileType != tileType) continue;
+            // Keep tile framing and drops away from furniture in the loaded world.
             bool isolated = true;
             for (int dx = -1; dx <= 1; dx++)
             for (int dy = -1; dy <= 1; dy++)
             {
                 Tile nearby = Main.tile[column + dx, row + dy];
-                isolated &= !nearby.HasTile || nearby.TileType == TileID.Cloud;
+                isolated &= !nearby.HasTile || nearby.TileType == tileType
+                    || !cloud && nearby.TileType is TileID.Dirt or TileID.Stone or TileID.ClayBlock;
             }
             if (isolated) sources.Add(new Point(column, row));
         }
-        bool loadedClouds = sources.Count == required;
-        if (!loadedClouds)
+        bool loadedTerrain = sources.Count == required;
+        if (!loadedTerrain)
         {
             const int width = 4;
             sources.Clear();
@@ -1762,29 +1764,29 @@ public partial class SummonAuditSystem
         Vector2 previousCenter = actor.Center;
         try
         {
-            if (!loadedClouds)
+            if (!loadedTerrain)
             foreach (Point source in sources)
             {
-                Tile cloud = Main.tile[source.X, source.Y];
-                cloud.ClearEverything();
-                cloud.ResetToType(TileID.Cloud);
+                Tile fixture = Main.tile[source.X, source.Y];
+                fixture.ClearEverything();
+                fixture.ResetToType(tileType);
             }
 
             int pickPower = new Item(ItemID.CopperPickaxe).pick;
             foreach (Point source in sources)
             {
                 actor.Center = new Vector2(source.X * 16, (source.Y - 2) * 16);
-                Tile cloud = Main.tile[source.X, source.Y];
-                for (int hit = 0; hit < 10 && cloud.HasTile; hit++)
+                Tile mined = Main.tile[source.X, source.Y];
+                for (int hit = 0; hit < 10 && mined.HasTile; hit++)
                     actor.PickTile(source.X, source.Y, pickPower);
-                check(!cloud.HasTile, "native copper pick breaks a vanilla cloud tile");
+                check(!mined.HasTile, $"native copper pick breaks a tile for material {itemType}");
             }
-            Item[] clouds = Main.item.Where(item => item.active && item.type == ItemID.Cloud && !existing.Contains(item)).ToArray();
-            check(clouds.Sum(item => item.stack) == required,
-                $"native cloud mining source used {(loadedClouds ? "loaded world" : "temporary fixture")} and produced {required} vanilla cloud blocks");
-            foreach (Item cloud in clouds)
-                check(actor.GetItem(actor.whoAmI, cloud.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                    "native inventory accepts a mined cloud drop");
+            Item[] drops = Main.item.Where(item => item.active && item.type == itemType && !existing.Contains(item)).ToArray();
+            check(drops.Sum(item => item.stack) == required,
+                $"native mining source used {(loadedTerrain ? "loaded world" : "temporary fixture")} and produced {required} × {Lang.GetItemNameValue(itemType)}");
+            foreach (Item drop in drops)
+                check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    $"native inventory accepts a mined drop of material {itemType}");
         }
         finally
         {
