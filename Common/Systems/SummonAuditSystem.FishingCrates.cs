@@ -341,6 +341,13 @@ public partial class SummonAuditSystem
                 }
 
                 SetTier(tier);
+                actor.ghost = true;
+                try {
+                    Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
+                    check(Catch(ItemID.WoodenCrate) == ItemID.WoodenCrate
+                        && Main.rand.Next() == new Terraria.Utilities.UnifiedRandom(seed).Next(),
+                        $"native ghost skips constructed biome crate {crateType} without consuming a random roll");
+                } finally { actor.ghost = false; }
                 Main.rand = new Terraria.Utilities.UnifiedRandom(seed);
                 var expectedRandom = new Terraria.Utilities.UnifiedRandom(seed);
                 int replacements = 0;

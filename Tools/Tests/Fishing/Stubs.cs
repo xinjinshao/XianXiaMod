@@ -3,7 +3,7 @@ namespace Terraria.DataStructures {public struct FishingAttempt {public bool inL
 namespace Terraria {
 public static class Lang {public static string GetItemNameValue(int type)=>$"Item {type}";}
 public struct AdvancedPopupRequest {}
-public class Player {public bool active=true,dead;public HashSet<Type> Biomes=new();public bool InModBiome(Terraria.ModLoader.ModBiome biome)=>Biomes.Contains(biome.GetType());}
+public class Player {public bool active=true,dead,ghost;public HashSet<Type> Biomes=new();public bool InModBiome(Terraria.ModLoader.ModBiome biome)=>Biomes.Contains(biome.GetType());}
 public class NPC {public static bool downedPlantBoss,downedGolemBoss,downedMoonlord;}
 public class RandomStub {public bool Result=true;public int Calls;public bool NextBool(){Calls++;return Result;}}
 public static class Main {public static bool hardMode,notTheBeesWorld;public static RandomStub rand=new();}

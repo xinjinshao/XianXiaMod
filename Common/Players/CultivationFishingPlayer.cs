@@ -14,7 +14,7 @@ public class CultivationFishingPlayer : ModPlayer
     public override void CatchFish(FishingAttempt attempt, ref int itemDrop, ref int npcSpawn,
         ref AdvancedPopupRequest sonar, ref Vector2 sonarPosition)
     {
-        if (!Player.active || Player.dead || itemDrop <= 0 || itemDrop >= ItemID.Count || npcSpawn > 0 || attempt.inLava
+        if (!Player.active || Player.dead || Player.ghost || itemDrop <= 0 || itemDrop >= ItemID.Count || npcSpawn > 0 || attempt.inLava
             || (attempt.inHoney && !CultivationFishingRules.AllowsHoney) || !attempt.crate || !attempt.rare || attempt.veryrare || attempt.legendary)
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)

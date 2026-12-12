@@ -48,6 +48,13 @@ foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDef
 }
 hook.Player.Biomes.Clear();Check(Catch(normal)==ItemID.WoodenCrate,"Outside ecology preserves vanilla catch");
 foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);Check(Catch(normal)==ModContent.ItemType<MoonboneFishingCrate>(),"Highest unlocked overlapping biome wins");
+hook.Player.ghost = true;
+int beforeSpectatorRoll = Main.rand.Calls;
+Check(Catch(normal) == ItemID.WoodenCrate && Main.rand.Calls == beforeSpectatorRoll,
+    "A spectator in eligible overlapping biomes keeps the vanilla catch and random state.");
+hook.Player.ghost = false;
+Check(Catch(normal) == ModContent.ItemType<MoonboneFishingCrate>(),
+    "Returning from spectator mode restores the eligible biome catch.");
 NPC.downedMoonlord=false;Check(Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),"Locked overlapping biome falls back");
 Main.rand.Result=false;Check(Catch(normal)==ItemID.WoodenCrate,"Half-roll failure keeps original crate");Main.rand.Result=true;
 foreach(var attempt in new[]{new FishingAttempt{rare=true},new FishingAttempt{crate=true},new FishingAttempt{crate=true,rare=true,inLava=true},new FishingAttempt{crate=true,rare=true,inHoney=true},new FishingAttempt{crate=true,rare=true,veryrare=true},new FishingAttempt{crate=true,rare=true,legendary=true}}){int calls=Main.rand.Calls;Check(Catch(attempt)==ItemID.WoodenCrate&&Main.rand.Calls==calls,"Excluded catches untouched and do not roll");}
