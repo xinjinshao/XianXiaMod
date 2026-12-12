@@ -3595,23 +3595,36 @@ public partial class SummonAuditSystem
                         && founded.inventory[coreSlot].type == coreSummon.Type && founded.inventory[coreSlot].stack == 1,
                         "native original angler retains the Core summon while the Immortal victory is missing");
                     AuditUseEarlyFishedSummon(check, founded, immortalSlot, immortalSummon, immortal);
-                    var beforeCoreLoot = Main.item.Where(item => item.active).ToHashSet();
                     int dust = ModContent.ItemType<DaoSeveringDust>();
                     int routeMaterial = ModContent.ItemType<Content.Items.HandGenerated.RouteMaterial>();
-                    AuditUseEarlyFishedSummon(check, founded, coreSlot, coreSummon, core,
-                        boss => AuditDefeatForProgressionLoot(check, founded, boss, beforeCoreLoot,
-                            ModContent.ItemType<Content.Items.TreasureBags.OldHeavenDaoCoreBag>(), dust));
-                    var finalDrops = Main.item.Where(item => item.active && !beforeCoreLoot.Contains(item)
-                        && (item.type == dust || item.type == routeMaterial)).ToArray();
-                    int dustReward = finalDrops.Where(item => item.type == dust).Sum(item => item.stack);
-                    check(dustReward > 0 && finalDrops.Where(item => item.type == routeMaterial).Sum(item => item.stack) == 1,
-                        "native original angler's Core victory drops Dao dust and one route material");
-                    foreach (Item drop in finalDrops)
+                    Item[] itemsBeforeCore = (Item[])Main.item.Clone();
+                    int[] reuseBeforeCore = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
+                    int dustReward;
+                    try
                     {
-                        check(founded.GetItem(founded.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                            "native original angler picks up the Core's actual final reward");
-                        drop.TurnToAir();
+                        // Earlier fixture steps create drops without running world item updates.
+                        for (int i = 0; i < Main.item.Length; i++)
+                            Main.item[i] = new Item { whoAmI = i };
+                        Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+                        AuditUseEarlyFishedSummon(check, founded, coreSlot, coreSummon, core,
+                            boss => AuditDefeatForProgressionLoot(check, founded, boss, new HashSet<Item>(),
+                                ModContent.ItemType<Content.Items.TreasureBags.OldHeavenDaoCoreBag>(), dust));
+                        var finalDrops = Main.item.Where(item => item.active && (item.type == dust || item.type == routeMaterial)).ToArray();
+                        dustReward = finalDrops.Where(item => item.type == dust).Sum(item => item.stack);
+                        int routeReward = finalDrops.Where(item => item.type == routeMaterial).Sum(item => item.stack);
+                        check(dustReward > 0 && routeReward == 1,
+                            $"native original angler's Core victory drops Dao dust and one route material; dust={dustReward}, route={routeReward}");
+                        foreach (Item drop in finalDrops)
+                            check(founded.GetItem(founded.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                                "native original angler picks up the Core's actual final reward");
                     }
+                    finally
+                    {
+                        itemsBeforeCore.CopyTo(Main.item, 0);
+                        reuseBeforeCore.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
+                    }
+                    check(Main.item.SequenceEqual(itemsBeforeCore) && Main.timeItemSlotCannotBeReusedFor.SequenceEqual(reuseBeforeCore),
+                        "native Core drop audit restores ground items and their slot cooldowns");
                     int dustSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == dust && !item.IsAir);
                     check(dustSlot >= 0 && CombinedHooks.CanUseItem(founded, founded.inventory[dustSlot]),
                         "native actual Core dust is usable after the completed Tribulation trial");
