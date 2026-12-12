@@ -1856,9 +1856,9 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
             wait_for("server", "Loopback furnace armor strikes server warning=")
             client_history = (root / "Reader1.log").read_text(encoding="utf8", errors="replace")
-            swings = re.findall(r"Loopback furnace client swings Reader1 warning=(\d+) recovery=(\d+)", client_history)
+            swings = re.findall(r"Loopback furnace client swings Reader1 warning=(\d+,\d+,\d+) recovery=(\d+,\d+,\d+)", client_history)
             server_losses = re.findall(r"Loopback furnace client swings server loss=(\d+)", server_history)
-            if len(swings) != 1 or server_losses != [str(sum(map(int, swings[0])))]:
+            if len(swings) != 1 or server_losses != [str(sum(map(int, ",".join(swings[0]).split(","))))]:
                 raise RuntimeError("Furnace client swings did not match the authoritative life loss")
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return

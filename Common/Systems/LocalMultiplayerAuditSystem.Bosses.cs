@@ -17,7 +17,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int dashWarningFrames, dashRecoveryFrames;
     private int furnaceWarningStrike, furnaceRecoveryStrike;
     private Item furnaceSampleSword;
-    private int furnaceWarningSwing, furnaceRecoverySwing, furnaceSwingStartLife;
+    private static readonly int[] FurnaceSwingPenetration = { 0, 14, 18 };
+    private readonly int[] furnaceWarningSwings = new int[FurnaceSwingPenetration.Length];
+    private readonly int[] furnaceRecoverySwings = new int[FurnaceSwingPenetration.Length];
+    private int furnaceWarningCount, furnaceRecoveryCount, furnaceSwingStartLife;
     private enum DashWindow { Idle, Warning, Active, Recovery }
     private bool DashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
     private bool FurnaceSwingEncounter => !handoff && bossAttempt == 2 && Encounters[bossIndex].Name == "BlackFurnaceIronGolem";
@@ -160,7 +163,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (FurnaceSwingEncounter && role == "Reader1")
             {
                 SampleFurnaceSwings(boss);
-                matched = furnaceRecoverySwing > 0;
+                matched = furnaceRecoveryCount == FurnaceSwingPenetration.Length;
                 return;
             }
             if (server && FurnaceSwingEncounter && !File.Exists(Path.Combine(Main.SavePath, "finish-furnace-swing.enabled"))) return;
@@ -279,8 +282,13 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void SampleFurnaceSwings(NPC boss)
     {
         DashWindow window = GetDashWindow(boss);
-        if (window == DashWindow.Warning ? furnaceWarningSwing > 0
-            : window != DashWindow.Recovery || furnaceWarningSwing == 0 || furnaceRecoverySwing > 0) return;
+        int sample = window switch
+        {
+            DashWindow.Warning => furnaceWarningCount,
+            DashWindow.Recovery when furnaceWarningCount == FurnaceSwingPenetration.Length => furnaceRecoveryCount,
+            _ => FurnaceSwingPenetration.Length
+        };
+        if (sample >= FurnaceSwingPenetration.Length) return;
         const int slot = 8;
         Player player = Main.LocalPlayer;
         if (furnaceSampleSword == null)
@@ -291,13 +299,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         var tile = boss.Center.ToTileCoordinates();
         var random = Main.rand;
+        ref float penetration = ref player.GetArmorPenetration(DamageClass.Melee);
+        float previousPenetration = penetration;
         try
         {
             Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+            penetration = FurnaceSwingPenetration[sample];
+            boss.immune[player.whoAmI] = 0;
             UseAuditItemOnTile(player, slot, tile.X, tile.Y, boss.Center);
         }
-        finally { Main.rand = random; }
-        if (furnaceRecoverySwing > 0)
+        finally
+        {
+            Main.rand = random;
+            penetration = previousPenetration;
+        }
+        if (furnaceRecoveryCount == FurnaceSwingPenetration.Length)
         {
             player.inventory[slot] = new Item();
             furnaceSampleSword = null;
@@ -314,15 +330,28 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"unexpected furnace swing crit={hit.Crit} damage={damageDone}");
             return;
         }
-        if (window == DashWindow.Warning && furnaceWarningSwing == 0)
-            furnaceWarningSwing = damageDone;
-        else if (window == DashWindow.Recovery && furnace.ArmorExposed && furnaceRecoverySwing == 0
-            && damageDone - furnaceWarningSwing == (int)(BlackFurnaceIronGolem.RecoveryDefenseReduction / 2))
+        if (window == DashWindow.Warning && furnaceWarningCount < FurnaceSwingPenetration.Length)
+            furnaceWarningSwings[furnaceWarningCount++] = damageDone;
+        else if (window == DashWindow.Recovery && furnace.ArmorExposed
+            && furnaceWarningCount == FurnaceSwingPenetration.Length && furnaceRecoveryCount < FurnaceSwingPenetration.Length)
         {
-            furnaceRecoverySwing = damageDone;
-            Report($"Loopback furnace client swings Reader1 warning={furnaceWarningSwing} recovery={furnaceRecoverySwing}");
+            furnaceRecoverySwings[furnaceRecoveryCount++] = damageDone;
+            if (furnaceRecoveryCount < FurnaceSwingPenetration.Length) return;
+            int unmitigated = furnaceWarningSwings[^1];
+            for (int sample = 0; sample < FurnaceSwingPenetration.Length; sample++)
+            {
+                int remainingDefense = target.defense - FurnaceSwingPenetration[sample];
+                int warningDamage = unmitigated - System.Math.Max(0, remainingDefense) / 2;
+                int recoveryDamage = unmitigated - System.Math.Max(0, remainingDefense - (int)BlackFurnaceIronGolem.RecoveryDefenseReduction) / 2;
+                if (furnaceWarningSwings[sample] != warningDamage || furnaceRecoverySwings[sample] != recoveryDamage)
+                {
+                    FailWipe($"furnace armor penetration mismatch penetration={FurnaceSwingPenetration[sample]} warning={furnaceWarningSwings[sample]} recovery={furnaceRecoverySwings[sample]}");
+                    return;
+                }
+            }
+            Report($"Loopback furnace client swings Reader1 warning={string.Join(",", furnaceWarningSwings)} recovery={string.Join(",", furnaceRecoverySwings)}");
         }
-        else FailWipe($"unexpected furnace swing window={window} warning={furnaceWarningSwing} damage={damageDone}");
+        else FailWipe($"unexpected furnace swing window={window} damage={damageDone}");
     }
 
     private bool SampleFurnaceArmorStrikes(NPC boss, BlackFurnaceIronGolem furnace)
