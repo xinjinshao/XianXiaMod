@@ -496,7 +496,8 @@ namespace XianXia.Content.Items.Materials {public class GreenwoodRoot{}}
 
 namespace XianXia.Content.Items.Materials {public class OldFurnaceEmber{} public class FurnaceSlagIron{}}
 
-namespace Terraria.ID {public static class ItemID { public const int BottledWater=6,Feather=7;public const int FlamingArrow=41,WoodenArrow=40;}public static class ProjectileID {public const int WoodenArrowFriendly=1,FireArrow=2;}public static class AmmoID {public const int Arrow=40;}}
+namespace Terraria { public static class Lang { public static string GetItemNameValue(int type) => type.ToString(); } }
+namespace Terraria.ID {public static class ItemID { public const int None=0,BottledWater=6,Feather=7;public const int FlamingArrow=41,WoodenArrow=40;}public static class ProjectileID {public const int WoodenArrowFriendly=1,FireArrow=2;}public static class AmmoID {public const int Arrow=40;}}
 namespace XianXia.Content.Items.HandGenerated {public class TornTalismanPaper{} public class CinnabarPowder{}}
 namespace XianXia.Content.Tiles.Stations {public class SimpleTalismanTableTile{}}
 

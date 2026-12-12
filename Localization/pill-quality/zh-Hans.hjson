@@ -6,7 +6,7 @@ Mods: {
    RecoveryBlockedFull: "当前灵气已满。"
    CombatBlockedRealm: "达到{0}后可服用。"
    CombatBlockedFatigue: "药滞剩余：{0} 秒。"
-   CombatBlockedActiveEffect: "等待当前战斗丹药效果消退后再服用。"
+   CombatBlockedActiveEffect: "{0}效果剩余：{1} 秒。"
    CombatBlockedNoBenefit: "当前无法从此丹药获得收益。"
    BreakthroughReady: "当前突破条件已满足；使用后提升境界"
    RecoveryAmounts: "当前品质：恢复{0}灵气＋{1}品质额外灵气（不超过灵气上限）；增加{2}灵压（最高100），共享药滞{3}秒"

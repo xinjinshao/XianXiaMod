@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Buffs;
+using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
@@ -51,8 +52,7 @@ public class PillQualitySystem : GlobalItem
         if (!InscriptionPlayer.CanTransact(player)) return CombatPillBlocker.Unavailable;
         if (player.GetModPlayer<XianXiaPlayer>().cultivationStage < stage) return CombatPillBlocker.Realm;
         if (player.HasBuff(ModContent.BuffType<QiRecoveryCooldownBuff>())) return CombatPillBlocker.Fatigue;
-        if (player.HasBuff(ModContent.BuffType<FurnaceGuardBuff>()) || player.HasBuff(ModContent.BuffType<WindStepBuff>())
-            || player.HasBuff(ModContent.BuffType<ThunderBurstBuff>())) return CombatPillBlocker.ActiveEffect;
+        if (ActiveCombatPill(player).ItemType != ItemID.None) return CombatPillBlocker.ActiveEffect;
         return CanBenefitFromBuffPill(item, player, buff, duration, lowersPressure: false)
             ? CombatPillBlocker.None : CombatPillBlocker.NoBenefit;
     }
@@ -71,6 +71,7 @@ public class PillQualitySystem : GlobalItem
         {
             CombatPillBlocker.Realm => Language.GetTextValue(prefix + blocker, CultivationStatusText.StageName(stage)),
             CombatPillBlocker.Fatigue => FatigueTooltip(Main.LocalPlayer),
+            CombatPillBlocker.ActiveEffect => ActiveCombatPillTooltip(Main.LocalPlayer),
             _ => Language.GetTextValue(prefix + blocker)
         };
         tooltips.Add(new TooltipLine(item.ModItem.Mod, "CombatPillBlocker", text));
@@ -80,8 +81,33 @@ public class PillQualitySystem : GlobalItem
     {
         int index = player.FindBuffIndex(ModContent.BuffType<QiRecoveryCooldownBuff>());
         int ticks = index >= 0 ? player.buffTime[index] : 0;
-        int seconds = ticks > 0 ? 1 + (ticks - 1) / 60 : 0;
-        return Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedFatigue", seconds);
+        return Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedFatigue", RemainingSeconds(ticks));
+    }
+
+    private static int RemainingSeconds(int ticks) => ticks > 0 ? 1 + (ticks - 1) / 60 : 0;
+
+    private static (int ItemType, int Ticks) ActiveCombatPill(Player player)
+    {
+        int item = ItemID.None, ticks = -1;
+        Consider<FurnaceGuardBuff, FurnaceGuardPill>();
+        Consider<WindStepBuff, WindStepPill>();
+        Consider<ThunderBurstBuff, ThunderBurstPill>();
+        return (item, ticks);
+
+        void Consider<TBuff, TPill>() where TBuff : ModBuff where TPill : ModItem
+        {
+            int index = player.FindBuffIndex(ModContent.BuffType<TBuff>());
+            if (index < 0 || player.buffTime[index] <= ticks) return;
+            item = ModContent.ItemType<TPill>();
+            ticks = player.buffTime[index];
+        }
+    }
+
+    private static string ActiveCombatPillTooltip(Player player)
+    {
+        var effect = ActiveCombatPill(player);
+        return Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedActiveEffect",
+            Lang.GetItemNameValue(effect.ItemType), RemainingSeconds(effect.Ticks));
     }
 
     public override void OnCreated(Item item, ItemCreationContext context)

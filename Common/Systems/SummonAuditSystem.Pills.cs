@@ -156,8 +156,15 @@ public partial class SummonAuditSystem
                     player.AddBuff(fatigue, 61);
                     CheckStatus("Fatigue", 2);
                     player.ClearBuff(fatigue);
-                    CheckStatus("ActiveEffect");
+                    CheckStatus("ActiveEffect", Lang.GetItemNameValue(ModContent.ItemType<FurnaceGuardPill>()), 2);
+                    int wind = ModContent.BuffType<WindStepBuff>(), thunder = ModContent.BuffType<ThunderBurstBuff>();
+                    player.AddBuff(wind, 121);
+                    CheckStatus("ActiveEffect", Lang.GetItemNameValue(ModContent.ItemType<WindStepPill>()), 3);
+                    player.AddBuff(thunder, 181);
+                    CheckStatus("ActiveEffect", Lang.GetItemNameValue(ModContent.ItemType<ThunderBurstPill>()), 4);
                     player.ClearBuff(conflicting);
+                    player.ClearBuff(wind);
+                    player.ClearBuff(thunder);
                     player.buffImmune[entry.Item2] = true;
                     CheckStatus("NoBenefit");
                     player.buffImmune[entry.Item2] = false;
