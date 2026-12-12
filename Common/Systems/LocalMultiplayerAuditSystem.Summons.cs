@@ -349,6 +349,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (stable == 30) Report($"Loopback summons ready {role}");
             return;
         }
+        if (File.Exists(Path.Combine(Main.SavePath, "starter-natural-slime.enabled")))
+        {
+            CheckNaturalStarterSlime(server);
+            return;
+        }
         if (!matched && !File.Exists(Path.Combine(Main.SavePath, $"summon-{summonStep}.enabled"))) return;
         bool allowed = unlocked || summonStep == SummonItems.Length - 1;
         var summon = (CultivationBossSummonItem)Mod.Find<ModItem>(SummonItems[summonStep]);
