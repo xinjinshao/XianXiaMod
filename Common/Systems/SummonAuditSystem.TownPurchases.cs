@@ -369,13 +369,16 @@ public partial class SummonAuditSystem
                 check(released.Length == strikesBefore + 1 && released.All(shot => shot.ModProjectile.CanDamage() == true),
                     "native purchased Foundation warning releases one active strike on expiry");
                 if (warnings == 0)
+                {
                     AuditPurchasedTrialStrikeTargets(check, actor, released.Single());
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single());
+                }
                 warnings++;
             }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
                 "native purchased Foundation trial schedules each expected warning across its full countdown");
             Projectile[] remnants = Strikes();
-            check(remnants.Length == warnings && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
+            check(remnants.Length == warnings - 1 && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
                 "native purchased Foundation trial completion immediately disarms its previously released strikes");
             foreach (Projectile strike in remnants)
             {
@@ -414,6 +417,47 @@ public partial class SummonAuditSystem
             foreach (var (index, projectile) in freeSlots)
                 Main.projectile[index] = projectile;
             Main.rand = random;
+        }
+    }
+
+    private static void AuditPurchasedTrialStrikeFlight(Action<bool, string> check, Player actor, Projectile strike)
+    {
+        var origin = strike.Center.ToTileCoordinates();
+        const int corridorWidth = 5;
+        int rows = (TribulationLightningProjectile.Lifetime * 18 + strike.height) / 16 + 3;
+        var terrain = new AuditTileSnapshot[corridorWidth, rows];
+        int left = origin.X - corridorWidth / 2, top = Math.Max(0, origin.Y - 2);
+        var originalCenter = actor.Center;
+        for (int x = 0; x < corridorWidth; x++)
+        for (int y = 0; y < rows; y++)
+            terrain[x, y] = AuditTileSnapshot.Capture(Main.tile[left + x, top + y]);
+        try
+        {
+            for (int x = 0; x < corridorWidth; x++)
+            for (int y = 0; y < rows; y++)
+                Main.tile[left + x, top + y].ClearEverything();
+            actor.Center = strike.Center + new Microsoft.Xna.Framework.Vector2(160f, 0f);
+            float initialX = strike.Center.X;
+            bool descendsForFullLifetime = true;
+            for (int frame = 1; frame < TribulationLightningProjectile.Lifetime; frame++)
+            {
+                float previousY = strike.Center.Y;
+                strike.Update(strike.whoAmI);
+                descendsForFullLifetime &= strike.active && strike.Center.X == initialX && strike.Center.Y > previousY
+                    && strike.velocity.Y is >= 8f and <= 18f
+                    && strike.timeLeft == TribulationLightningProjectile.Lifetime - frame
+                    && strike.ModProjectile.CanDamage() == true;
+            }
+            check(descendsForFullLifetime, "native purchased Foundation lightning descends straight with bounded speed throughout active flight");
+            strike.Update(strike.whoAmI);
+            check(!strike.active, "native purchased Foundation lightning expires naturally after 120 updates in open terrain");
+        }
+        finally
+        {
+            actor.Center = originalCenter;
+            for (int x = 0; x < corridorWidth; x++)
+            for (int y = 0; y < rows; y++)
+                terrain[x, y].Restore(Main.tile[left + x, top + y]);
         }
     }
 
