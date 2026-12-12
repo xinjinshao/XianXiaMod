@@ -21,6 +21,9 @@ public class QiCondensingPill : ModItem
         for (int index = 0; index < sources.Length; index++)
             tooltips.Add(new TooltipLine(Mod, "QiCondensationSource" + index, sources[index]));
         tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.EarthClayFurnace.RecipeHint()));
+        int vendor = ModContent.NPCType<global::XianXia.Content.NPCs.Town.HerbSectApprentice>();
+        tooltips.Add(new TooltipLine(Mod, "PillShopSource", Terraria.Localization.Language.GetTextValue(
+            "Mods.XianXia.BreakthroughGuide.Sources.QiCondensationShop", Lang.GetNPCNameValue(vendor))));
     }
 
     public override void SetDefaults()

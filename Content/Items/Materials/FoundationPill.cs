@@ -23,6 +23,10 @@ public class FoundationPill : ModItem
         tooltips.Add(new TooltipLine(Mod, "FoundationStoneOptions", CultivationStatusText.FoundationStoneOptions()));
         tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
         tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint()));
+        int vendor = ModContent.NPCType<global::XianXia.Content.NPCs.Town.HerbSectApprentice>();
+        tooltips.Add(new TooltipLine(Mod, "PillShopSource", Terraria.Localization.Language.GetTextValue(
+            "Mods.XianXia.BreakthroughGuide.Sources.FoundationShop", Lang.GetNPCNameValue(vendor),
+            CultivationStatusText.StageName(global::XianXia.Content.NPCs.Town.HerbSectApprentice.FoundationPillStage))));
     }
 
     public override void SetDefaults()

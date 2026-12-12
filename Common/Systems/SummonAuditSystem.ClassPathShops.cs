@@ -44,6 +44,18 @@ public partial class SummonAuditSystem
                     foreach (string item in new[] { "QiCondensingPill", "EarthClayFurnace", "FoundationPill", "AlchemyCauldron", "GreenwoodRoot" })
                         check(chat.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(item).Type), StringComparison.Ordinal),
                             $"native apprentice service identifies the registered alchemy item {item}");
+                    foreach (var (item, gated) in new[] { ("QiCondensingPill", false), ("FoundationPill", true) })
+                    {
+                        int type = mod.Find<ModItem>(item).Type;
+                        var pillTooltips = new List<TooltipLine>();
+                        new Item(type).ModItem.ModifyTooltips(pillTooltips);
+                        string hint = pillTooltips.Single(line => line.Name == "PillShopSource").Text;
+                        check(hint.Contains(Lang.GetNPCNameValue(seller), StringComparison.Ordinal)
+                            && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
+                            && (!gated || hint.Contains(CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage)))
+                            && slots.Count(stock => stock?.type == type) == (!gated || realm >= (int)HerbSectApprentice.FoundationPillStage ? 1 : 0),
+                            $"native pill tooltip identifies the apprentice and matches active shop eligibility: {item}");
+                    }
                 }
                 else
                 {
