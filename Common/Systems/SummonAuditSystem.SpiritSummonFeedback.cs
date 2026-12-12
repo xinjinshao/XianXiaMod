@@ -24,11 +24,17 @@ public partial class SummonAuditSystem
         var shots = (Projectile[])Main.projectile.Clone();
         try {
             Netplay.Connection = new RemoteServer { Socket = output };
+            string archivedTooltip = Terraria.Localization.Language.GetTextValue("Mods.XianXia.Items.ArchivedImmortalSoulContract.Tooltip");
+            bool chinese = Terraria.Localization.Language.ActiveCulture.Name == "zh-Hans";
+            check(chinese
+                ? archivedTooltip.Contains("2 个空闲仆从位") && archivedTooltip.Contains("另一份仙魂契放入功能饰品栏")
+                : archivedTooltip.Contains("2 free minion slots") && archivedTooltip.Contains("second copy in a functional accessory slot"),
+                "native archived contract tooltip explains its two-slot prerequisite and equipment option");
             foreach (int type in new[] { ModContent.ItemType<SmallArtifactPendant>(), ModContent.ItemType<FurnaceAshSpiritContract>(),
                 ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
                 ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>() })
             foreach (int clientMode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
-            foreach (int scenario in Enumerable.Range(0, 19)) {
+            foreach (int scenario in Enumerable.Range(0, 20)) {
                 Main.netMode = clientMode; Main.myPlayer = 0;
                 Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
                 for (int i = 0; i < Main.maxProjectiles; i++) Main.projectile[i] = new Projectile { whoAmI = i };
@@ -64,6 +70,10 @@ public partial class SummonAuditSystem
                         Main.projectile[0].minionSlots = 2f;
                         expected = "SlotsFull";
                         break;
+                    case 19:
+                        actor.maxMinions = 1;
+                        if (item.ModItem is ArchivedImmortalSoulContract) expected = "SlotsFull";
+                        break;
                     case 15:
                         NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = false;
                         expected = item.ModItem switch
@@ -85,7 +95,7 @@ public partial class SummonAuditSystem
                 int manaCost = actor.GetManaCost(item);
                 string text = expected switch
                 {
-                    "SlotsFull" => Terraria.Localization.Language.GetTextValue(key, slots, scenario == 13 ? 0.5f : 0f),
+                    "SlotsFull" => Terraria.Localization.Language.GetTextValue(key, slots, scenario switch { 13 => 0.5f, 19 => 1f, _ => 0f }),
                     "" when scenario == 9 => Terraria.Localization.Language.GetTextValue(key, manaBefore, manaCost),
                     "" => Terraria.Localization.Language.GetTextValue(key, manaCost, slots),
                     _ => Terraria.Localization.Language.GetTextValue(key)
