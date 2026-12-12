@@ -1,6 +1,9 @@
 Mods: {
  XianXia: {
   PillQuality: {
+   RecoveryBlockedUndiscovered: "Discover spiritual energy before using this pill."
+   RecoveryBlockedInvalidPool: "You currently have no usable spiritual energy pool."
+   RecoveryBlockedFull: "Your spiritual energy is full."
    CombatBlockedRealm: "Reach {0} to use this pill."
    CombatBlockedFatigue: "Wait for pill fatigue to wear off."
    CombatBlockedActiveEffect: "Wait for the current combat pill effect to wear off."

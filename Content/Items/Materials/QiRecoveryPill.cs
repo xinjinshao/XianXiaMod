@@ -1,6 +1,7 @@
 using System;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Common.Systems;
@@ -18,17 +19,33 @@ public class QiRecoveryPill : ModItem
         Item.useStyle = ItemUseStyleID.DrinkLiquid; Item.useTime = Item.useAnimation = 20;
         Item.UseSound = SoundID.Item3; Item.consumable = true;
     }
-    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
-        tooltips.Add(new TooltipLine(Mod, "QiRecoveryAmounts", Terraria.Localization.Language.GetTextValue(
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        tooltips.Add(new TooltipLine(Mod, "QiRecoveryAmounts", Language.GetTextValue(
             "Mods.XianXia.PillQuality.RecoveryAmounts", PillQualitySystem.Scale(Item, QiRecoveryRules.BaseRecovery),
             PillQualityRules.BonusEnergy(PillQualitySystem.GetQuality(Item)), QiRecoveryRules.PressureCost,
             QiRecoveryRules.CooldownTicks / 60)));
-    public override bool CanUseItem(Player player)
+        if (Main.dedServ || Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers
+            || !InscriptionPlayer.CanTransact(Main.LocalPlayer)) return;
+        string key = RecoveryBlocker(Main.LocalPlayer) switch
+        {
+            QiRecoveryRules.Blocker.Undiscovered => "Mods.XianXia.PillQuality.RecoveryBlockedUndiscovered",
+            QiRecoveryRules.Blocker.InvalidPool => "Mods.XianXia.PillQuality.RecoveryBlockedInvalidPool",
+            QiRecoveryRules.Blocker.Full => "Mods.XianXia.PillQuality.RecoveryBlockedFull",
+            QiRecoveryRules.Blocker.Fatigue => "Mods.XianXia.PillQuality.CombatBlockedFatigue",
+            _ => null
+        };
+        if (key != null) tooltips.Add(new TooltipLine(Mod, "QiRecoveryBlocker", Language.GetTextValue(key)));
+    }
+
+    private static QiRecoveryRules.Blocker RecoveryBlocker(Player player)
     {
         var state = player.GetModPlayer<XianXiaPlayer>();
-        return player.active && !player.dead && QiRecoveryRules.CanUse(state.discoveredSpiritualEnergy,
+        return QiRecoveryRules.UseBlocker(state.discoveredSpiritualEnergy,
             state.spiritualEnergy, state.maxSpiritualEnergy, player.HasBuff(ModContent.BuffType<QiRecoveryCooldownBuff>()));
     }
+    public override bool CanUseItem(Player player) =>
+        InscriptionPlayer.CanTransact(player) && RecoveryBlocker(player) == QiRecoveryRules.Blocker.None;
     public override bool? UseItem(Player player)
     {
         if (CultivationItemTransactions.RequestIfMultiplayer(player, Item)) return true;

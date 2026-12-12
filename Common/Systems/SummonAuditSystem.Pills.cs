@@ -98,6 +98,35 @@ public partial class SummonAuditSystem
                 Main.dedServ = false;
                 Main.myPlayer = 0;
                 Main.netMode = NetmodeID.MultiplayerClient;
+                var recoveryUser = new Player { whoAmI = 0, active = true };
+                Main.player[0] = recoveryUser;
+                var recoveryState = recoveryUser.GetModPlayer<XianXiaPlayer>();
+                recoveryState.maxSpiritualEnergy = 100;
+                var recoveryPill = new Item(ModContent.ItemType<QiRecoveryPill>());
+                void CheckRecoveryStatus(string suffix)
+                {
+                    var tips = new System.Collections.Generic.List<TooltipLine>();
+                    recoveryPill.ModItem.ModifyTooltips(tips);
+                    const string prefix = "Mods.XianXia.PillQuality.";
+                    string expected = suffix == null ? null : Terraria.Localization.Language.GetTextValue(prefix + suffix);
+                    check(tips.SingleOrDefault(tip => tip.Name == "QiRecoveryBlocker")?.Text == expected
+                        && (expected == null || expected != prefix + suffix)
+                        && recoveryPill.ModItem.CanUseItem(recoveryUser) == (suffix == null),
+                        "native recovery pill tooltip agrees with actual use eligibility: " + suffix);
+                }
+                CheckRecoveryStatus("RecoveryBlockedUndiscovered");
+                recoveryState.discoveredSpiritualEnergy = true;
+                recoveryState.spiritualEnergy = 100;
+                CheckRecoveryStatus("RecoveryBlockedFull");
+                recoveryState.maxSpiritualEnergy = 0;
+                CheckRecoveryStatus("RecoveryBlockedInvalidPool");
+                recoveryState.maxSpiritualEnergy = 100;
+                recoveryState.spiritualEnergy = 99;
+                int recoveryFatigue = ModContent.BuffType<QiRecoveryCooldownBuff>();
+                recoveryUser.AddBuff(recoveryFatigue, 60);
+                CheckRecoveryStatus("CombatBlockedFatigue");
+                recoveryUser.ClearBuff(recoveryFatigue);
+                CheckRecoveryStatus(null);
                 foreach (var entry in cases.Where(entry => entry.Item5))
                 {
                     var player = new Player { whoAmI = 0, active = true };

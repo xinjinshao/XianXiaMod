@@ -1,6 +1,9 @@
 Mods: {
  XianXia: {
   PillQuality: {
+   RecoveryBlockedUndiscovered: "发现灵气后才能服用回气丹。"
+   RecoveryBlockedInvalidPool: "当前灵气池不可用。"
+   RecoveryBlockedFull: "当前灵气已满。"
    CombatBlockedRealm: "达到{0}后可服用。"
    CombatBlockedFatigue: "等待药滞消退后再服用。"
    CombatBlockedActiveEffect: "等待当前战斗丹药效果消退后再服用。"
