@@ -438,9 +438,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (window == DashWindow.Recovery && contactLoss > 0 && dashRecoveryFrames < requiredFrames)
         {
-            if (player.statLife != contactStartLife - contactLoss)
+            // Life can change independently of contact, including natural regeneration.
+            // The native NPC hit hook rejects any sampled boss hit outside its active dash.
+            int cooldownSlot = 0;
+            if (boss.ModNPC.CanHitPlayer(player, ref cooldownSlot))
             {
-                FailWipe($"{name} recovery dealt damage while overlapping");
+                FailWipe($"{name} recovery allowed contact damage");
                 return false;
             }
             player.immune = false;
@@ -465,13 +468,14 @@ public sealed partial class LocalMultiplayerAuditSystem
     internal void RecordBossContact(Player player, NPC npc, Player.HurtInfo info)
     {
         string sampleBoss = ContactSampleBoss;
-        if (sampleBoss == null || player != Main.LocalPlayer || contactStartLife == 0 || contactHitDamage != 0
+        if (sampleBoss == null || player != Main.LocalPlayer || contactStartLife == 0
             || npc.ModNPC?.Name != sampleBoss) return;
         if (DashEncounter && GetDashWindow(npc) != DashWindow.Active)
         {
             FailWipe($"{sampleBoss} contact outside active dash: phase={GetDashWindow(npc)}");
             return;
         }
+        if (contactHitDamage != 0) return;
         contactBaseDamage = npc.damage;
         contactHitDamage = info.Damage;
     }
