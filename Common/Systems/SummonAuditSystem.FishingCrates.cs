@@ -3042,10 +3042,12 @@ public partial class SummonAuditSystem
                 var cloudSummon = ModContent.GetInstance<SummonThunderCallingJade>();
                 int furnaceBossType = ModContent.GetInstance<SummonOldFurnaceEmber>().BossType;
                 var starSummon = ModContent.GetInstance<SummonStarAbyssMembrane>();
+                var jiaoSummon = ModContent.GetInstance<SummonThunderCallingJadeThunderMarshJiao>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
-                            || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType)).ToArray();
+                            || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType
+                            || entry.Npc.type == jiaoSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
@@ -3289,6 +3291,49 @@ public partial class SummonAuditSystem
                         && (golden.ClearedStages & completed.ClearedStages) == completed.ClearedStages
                         && !foundedState.CanRetryTribulation() && FoundedCount(ItemID.WorkBench) == 1,
                         "native original angler completes Golden Core while retaining the Foundation reward and original workbench");
+
+                    int jiaoStoneCost = Main.recipe.Take(Recipe.numRecipes)
+                        .Single(recipe => !recipe.Disabled && recipe.createItem.type == jiaoSummon.Type)
+                        .requiredItem.Single(item => item.type == stone).stack + 3;
+                    if (FoundedCount(stone) < jiaoStoneCost)
+                    {
+                        var jiaoInputs = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                            check, founded, GreenwoodHerbGardenBiome.RequiredTiles, jiaoInputs, honey: false,
+                            starterFunding: (0, jiaoStoneCost));
+                        BringHome(founded, jiaoInputs);
+                    }
+                    AuditCollectIncenseGel(check, founded, Math.Max(0, cloudGelCost - FoundedCount(gel)),
+                        Main.item.Where(item => item.active).ToHashSet());
+                    int jiaoStones = FoundedCount(stone), jiaoGel = FoundedCount(gel);
+                    AuditMineVanillaMaterial(check, founded, x + 6, y, TileID.Cloud, ItemID.Cloud, cloudCost, harvestedSites);
+                    founded.Center = new Vector2((incenseBenchX + 2) * 16, y * 16);
+                    AuditPlaceCarriedWorkbench(check, founded, incenseBenchX, y);
+                    CraftProgressionAuditItem(check, founded, ModContent.ItemType<ThunderCallingJade>());
+                    AuditRecoverCarriedWorkbench(check, founded, incenseBenchX, y);
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    int jiaoSlot = CraftProgressionAuditItem(check, founded, jiaoSummon.Type);
+                    check(founded.adjTile[TileID.DemonAltar] && FoundedCount(stone) == jiaoStones - jiaoStoneCost
+                        && FoundedCount(gel) == jiaoGel - cloudGelCost && FoundedCount(ItemID.Cloud) == 0,
+                        "native original Golden Core angler crafts the jiao summon at the world altar with exact earned inputs");
+                    for (int index = 0; index < ThunderMarshCloudsBiome.RequiredTiles; index++)
+                        Main.tile[x + index % gardenWidth, y + 2 + index / gardenWidth].ResetToType((ushort)thunderTile);
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(founded.InModBiome<ThunderMarshCloudsBiome>() && DownedBossSystem.DownedBosses.Contains(cloud),
+                        "native original Golden Core angler reaches the thunder site with the earned cloud victory");
+                    const string jiao = "thunder_marsh_jiao";
+                    DownedBossSystem.DownedBosses.Remove(jiao);
+                    AuditUseEarlyFishedSummon(check, founded, jiaoSlot, jiaoSummon, jiao);
+                    check(foundedState.CaptureSnapshot() == golden && FoundedCount(ItemID.WorkBench) == 1,
+                        "native original angler earns the thunder jiao prerequisite without losing the Golden Core trial reward");
                 }
                 finally
                 {
