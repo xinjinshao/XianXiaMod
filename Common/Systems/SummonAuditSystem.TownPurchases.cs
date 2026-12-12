@@ -14,6 +14,7 @@ using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Town;
+using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
 
@@ -339,14 +340,40 @@ public partial class SummonAuditSystem
             Main.rand = new Terraria.Utilities.UnifiedRandom(2282);
             foreach (int index in freeSlots.Keys)
                 Main.projectile[index] = new Projectile { whoAmI = index };
-            for (int tick = 0; tick < initial.Timer; tick++)
-                update();
             int interval = Math.Max(38, 110 - initial.Intensity * 8);
-            int warningType = ModContent.ProjectileType<Content.Projectiles.TribulationWarningLineProjectile>();
-            int warnings = freeSlots.Keys.Count(index => Main.projectile[index].active
-                && Main.projectile[index].owner == actor.whoAmI && Main.projectile[index].type == warningType);
+            int warningType = ModContent.ProjectileType<TribulationWarningLineProjectile>();
+            int lightningType = ModContent.ProjectileType<TribulationLightningProjectile>();
+            int warnings = 0;
+            Projectile[] Strikes() => freeSlots.Keys.Select(index => Main.projectile[index])
+                .Where(shot => shot.active && shot.type == lightningType && shot.owner == actor.whoAmI).ToArray();
+
+            for (int tick = 0; tick < initial.Timer; tick++)
+            {
+                update();
+                if (state.tribulationTimer == 0 || state.tribulationTimer % interval != 0) continue;
+                int index = freeSlots.Keys.Single(index => Main.projectile[index].active
+                    && Main.projectile[index].owner == actor.whoAmI && Main.projectile[index].type == warningType);
+                Projectile warning = Main.projectile[index];
+                int strikesBefore = Strikes().Length;
+                bool harmless = true;
+                for (int frame = 1; frame < TribulationWarningLineProjectile.Lifetime; frame++)
+                {
+                    harmless &= warning.active && warning.ModProjectile.CanDamage() == false
+                        && !warning.ModProjectile.CanHitPlayer(actor);
+                    warning.Update(index);
+                }
+                check(harmless && warning.active && warning.timeLeft == 1 && Strikes().Length == strikesBefore,
+                    "native purchased Foundation warning stays harmless and emits no strike before its final update");
+                warning.Update(index);
+                Projectile[] released = Strikes();
+                check(released.Length == strikesBefore + 1 && released.All(shot => shot.ModProjectile.CanDamage() == true),
+                    "native purchased Foundation warning releases one active strike on expiry");
+                warnings++;
+            }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
                 "native purchased Foundation trial schedules each expected warning across its full countdown");
+            check(Strikes().Length == warnings && Strikes().All(shot => shot.ModProjectile.CanDamage() == false),
+                "native purchased Foundation trial completion immediately disarms its previously released strikes");
             var completed = state.CaptureSnapshot();
             check(completed.Stage == (byte)CultivationStage.Foundation && completed.Timer == 0 && completed.Kind == 0
                 && completed.TrialStage == 0 && completed.ClearedStages == 1 << (int)CultivationStage.Foundation
