@@ -2577,6 +2577,18 @@ foreach(int length in new[]{0,1,6,7,12,57}) {
  Check(slots.SequenceEqual(unchanged),"Forging target navigation does not mutate eligible inventory list");
 }
 Check(InscriptionRules.AdjacentTarget(null,0,false)==-1,"Absent forging target list has no selection");
+foreach ((int count, int pages) in new[] { (0, 1), (1, 1), (6, 1), (7, 2), (12, 2), (13, 3), (57, 10) })
+{
+    Check(InscriptionRules.TargetPageCount(count) == pages, "Forge paging counts empty, full and partial target pages");
+    Check(InscriptionRules.ClampTargetPage(-1, count) == 0, "Previous on the first page leaves the page unchanged");
+    Check(InscriptionRules.ClampTargetPage(pages, count) == pages - 1, "Next on the last page leaves the page unchanged");
+}
+int forgePage = InscriptionRules.ClampTargetPage(1, 7);
+float forgeScroll = CultivationPanelLayoutRules.RevealRow(360, 100, 550, 160, 30);
+Check(forgePage == 1 && forgeScroll <= 160 && forgeScroll + 100 >= 190,
+    "After clicking next near the bottom of a narrow forge viewport, the new page's first row fits");
+Check(InscriptionRules.ClampTargetPage(forgePage, 6) == 0,
+    "When a live inventory update removes the last page, paging returns to the last available page");
 // Shared lightning inherits parent class, reads both flags atomically and cannot revive cancelled state.
 XianXia.Content.Projectiles.MinorThunderboltProjectile SharedBoltFixture(int mode,bool melee){SetupSkill();Game.netMode=mode;Game.dedServ=true;Terraria.Collision.Visible=true;var bolt=new XianXia.Content.Projectiles.MinorThunderboltProjectile();bolt.SetDefaults();bolt.Projectile.owner=0;bolt.Projectile.active=true;bolt.Projectile.Center=Game.player[0].Center;bolt.Projectile.velocity=new(0,12);bolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(new Terraria.Projectile{DamageType=melee?DamageClass.Melee:DamageClass.Magic,active=false}));return bolt;}
 foreach(int mode in new[]{0,1,2})foreach(bool melee in new[]{false,true}){

@@ -49,8 +49,8 @@ public class InscriptionUIState : UIState
         summary = new UIText("", 0.75f) { IsWrapped = true }; summary.Top.Set(32, 0);
         summary.Width.Set(0, 1); summary.Height.Set(110, 0); content.Append(summary);
         rows = new UIElement(); rows.Top.Set(150, 0); rows.Width.Set(0, 1); rows.Height.Set(210, 0); content.Append(rows);
-        previousButton = Button(content, "", 0, 366, 72, () => { page--; Refresh(); });
-        nextButton = Button(content, "", 80, 366, 72, () => { page++; Refresh(); });
+        previousButton = Button(content, "", 0, 366, 72, () => ChangePage(-1));
+        nextButton = Button(content, "", 80, 366, 72, () => ChangePage(1));
         pageLabel = new UIText("",0.75f) { IsWrapped = true }; pageLabel.Width.Set(-8,.6f); pageLabel.Left.Set(164, 0); pageLabel.Top.Set(374, 0); content.Append(pageLabel);
         confirmButton = Button(content, "", 0, 405, 330, ConfirmSelection);
         closeButton = Button(content, "", 350, 405, 160, Close);
@@ -118,12 +118,14 @@ public class InscriptionUIState : UIState
                 : tool.AwakensArtifact ? RefinedArtifact.SupportsAwakening(player.inventory[slot])
                 : tool.TransformsArtifact ? RefinedArtifact.SupportsDaoTransformation(player.inventory[slot])
                 : InscribedEquipment.IsEligible(player.inventory[slot]))) eligibleSlots.Add(slot);
-        int pages = Math.Max(1, (eligibleSlots.Count + 5) / 6); page = Math.Clamp(page, 0, pages - 1);
+        int pages = InscriptionRules.TargetPageCount(eligibleSlots.Count);
+        page = InscriptionRules.ClampTargetPage(page, eligibleSlots.Count);
         pageLabel.SetText(Text("Page", page + 1, pages));
         rows.RemoveAllChildren();
         if (eligibleSlots.Count == 0) { var empty = new UIText(Text("NoTargets"), 0.75f) { IsWrapped = true }; empty.Width.Set(0,1); rows.Append(empty); LayoutContent(); return; }
-        for (int row = 0; row < 6 && page * 6 + row < eligibleSlots.Count; row++) {
-            int slot = eligibleSlots[page * 6 + row]; Item item = player.inventory[slot];
+        int pageStart = page * InscriptionRules.TargetsPerPage;
+        for (int row = 0; row < InscriptionRules.TargetsPerPage && pageStart + row < eligibleSlots.Count; row++) {
+            int slot = eligibleSlots[pageStart + row]; Item item = player.inventory[slot];
             int shownType = item.type, shownPrefix = item.prefix;
             byte shownKind = (byte)InscribedEquipment.GetKind(item);
             byte shownLevel = RefinedArtifact.GetLevel(item);
@@ -201,18 +203,32 @@ public class InscriptionUIState : UIState
         selectedTarget = null;
         targetChanged = true;
     }
+    private void ChangePage(int direction)
+    {
+        int previousPage = page;
+        page = InscriptionRules.ClampTargetPage(page + direction, eligibleSlots.Count);
+        if (page == previousPage) return;
+
+        Refresh();
+        RevealTargetRow(0);
+    }
+
     private void NavigateTarget(bool previous)
     {
         Refresh();
         int slot = InscriptionRules.AdjacentTarget(eligibleSlots,targetSlot,previous);
         if (slot < 0) return;
-        page = eligibleSlots.IndexOf(slot) / 6;
+        page = eligibleSlots.IndexOf(slot) / InscriptionRules.TargetsPerPage;
         Refresh();
         if (!selectTargetActions.TryGetValue(slot, out var choose)) return;
         choose();
         if (targetSlot != slot) return;
 
-        int row = eligibleSlots.IndexOf(slot) - page * 6;
+        RevealTargetRow(eligibleSlots.IndexOf(slot) % InscriptionRules.TargetsPerPage);
+    }
+
+    private void RevealTargetRow(int row)
+    {
         float rowTop = rows.Top.Pixels + row * TargetRowSpacing;
         scrollbar.ViewPosition = CultivationPanelLayoutRules.RevealRow(scrollbar.ViewPosition,
             viewport.GetInnerDimensions().Height, content.Height.Pixels, rowTop, ButtonHeight);

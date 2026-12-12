@@ -5,6 +5,9 @@ public enum InscriptionKind : byte { None, Greenwood, Furnace, Thunder, StarAbys
 public static class InscriptionRules
 {
     public const int SpiritStoneCost = 3;
+    internal const int TargetsPerPage = 6;
+    internal static int TargetPageCount(int count) => count <= 0 ? 1 : 1 + (count - 1) / TargetsPerPage;
+    internal static int ClampTargetPage(int page, int count) => System.Math.Clamp(page, 0, TargetPageCount(count) - 1);
     internal static string ConfirmLabel(bool hasTarget, string failure) =>
         !hasTarget ? "ConfirmChooseTarget" : failure.Length == 0 ? "Confirm" : "ConfirmUnavailable";
     public static float PanelExtent(int pixels, float scale, int maximum) => CultivationPanelLayoutRules.FitExtent(pixels,scale,maximum);
