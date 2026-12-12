@@ -882,8 +882,9 @@ def run(engine, dotnet, package, readers, world):
             (save / "extra-mods.txt").write_text("\n".join(dependencies), encoding="ascii")
         client_display = dict(DisplayWidth=1200, DisplayHeight=900, Fullscreen=False,
                               UIScale=1.0, ResetDefaultUIScale=False) if late_trial_tooltip and role != "server" else {}
+        chinese_client = (chinese_tooltip and role != "server") or (progression_housing and role == "Reader1")
         (save / "config.json").write_text(json.dumps(dict(
-            Language="zh-Hans" if chinese_tooltip and role != "server" else "en-US",
+            Language="zh-Hans" if chinese_client else "en-US",
             LastLaunchedTModLoaderVersion="1.0",
             UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False, **client_display)))
         (save / "loopback.enabled").touch()
@@ -1881,9 +1882,9 @@ def run(engine, dotnet, package, readers, world):
                     for name in roles:
                         wait_for(name, f"Loopback progression cleared {name} stage={stage} masks={mask},{mask} ticks=")
                     if step == 4 and progression_housing:
-                        for name in roles[1:]:
+                        for name, culture in zip(roles[1:], ("en-US", "zh-Hans")):
                             for phase in ("active", "cleared"):
-                                wait_for(name, f"Loopback progression apprentice ledger {name} phase={phase}")
+                                wait_for(name, f"Loopback progression apprentice ledger {name} culture={culture} phase={phase}")
                         print("Verified apprentice pill purchase, Foundation trial completion and both clients' ledger guidance", flush=True)
                         return
             for name in roles:

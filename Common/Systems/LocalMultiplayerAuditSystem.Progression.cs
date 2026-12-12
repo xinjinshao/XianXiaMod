@@ -238,15 +238,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(CultivationStage.GoldenCore),
             Lang.GetItemNameValue(Mod.Find<ModItem>("StarEclipseCrystal").Type));
+        string culture = Language.ActiveCulture.Name;
+        bool chinese = culture == "zh-Hans";
+        static bool HasChineseText(string text) => text.Any(character => character is >= '\u4e00' and <= '\u9fff');
         if (guidance.Contains(activeTrial, System.StringComparison.Ordinal) != active
             || guidance.Contains("\n" + minorAdvice, System.StringComparison.Ordinal) != active
             || !active && !SectLedger.GetPreparation(viewer).StartsWith(next + "\n", System.StringComparison.Ordinal)
-            || activeTrial.Contains("Mods.XianXia.") || minorAdvice.Contains("Mods.XianXia.") || next.Contains("Mods.XianXia."))
+            || activeTrial.Contains("Mods.XianXia.") || minorAdvice.Contains("Mods.XianXia.") || next.Contains("Mods.XianXia.")
+            || HasChineseText(activeTrial) != chinese || HasChineseText(minorAdvice) != chinese || HasChineseText(next) != chinese)
         {
             FailWipe($"unexpected purchased Foundation trial ledger guidance active={active}");
             return false;
         }
-        Report($"Loopback progression apprentice ledger {role} phase={(active ? "active" : "cleared")}");
+        Report($"Loopback progression apprentice ledger {role} culture={culture} phase={(active ? "active" : "cleared")}");
         return true;
     }
 
