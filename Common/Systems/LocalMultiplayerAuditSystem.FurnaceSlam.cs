@@ -12,11 +12,12 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
-    private bool slamArenaReady, slamBossSpawned, slamClientReady;
+    private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified;
 
     private void CheckFurnaceSlam(bool server)
     {
         if (Main.player.Take(2).Any(player => !player.active || player.dead)) return;
+        bool wall = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-wall.enabled"));
         int x = Main.spawnTileX + 20, y = Main.spawnTileY - 14;
         Vector2 anchor = new(x * 16 + 8, y * 16 + 8);
         if (server && !slamArenaReady)
@@ -24,13 +25,17 @@ public sealed partial class LocalMultiplayerAuditSystem
             for (int dx = -18; dx <= 18; dx++)
                 for (int dy = -7; dy <= 7; dy++)
                     Main.tile[x + dx, y + dy].ClearEverything();
+            if (wall)
+                for (int dy = -4; dy <= 4; dy++)
+                    Main.tile[x - 3, y + dy].ResetToType(TileID.Stone);
             NetMessage.SendTileSquare(-1, x - 18, y - 7, 37, 15);
             slamArenaReady = true;
         }
         if (!server)
         {
             Player player = Main.LocalPlayer;
-            player.Center = anchor + new Vector2(role == "Reader0" ? 95 : 180, 0);
+            float offset = role == "Reader0" ? 95 : wall ? -95 : 180;
+            player.Center = anchor + new Vector2(offset, 0);
             player.velocity = Vector2.Zero;
             if (++stable % 10 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
@@ -75,10 +80,28 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             else if (wave.identity != slamWaveIdentity)
                 FailWipe("more than one furnace slam wave spawned");
+            if (wall && role == "Reader1" && !slamWallVerified && wave.ModProjectile.CanDamage() == true)
+            {
+                Player player = Main.LocalPlayer;
+                if (wave.ModProjectile.Colliding(wave.Hitbox, player.Hitbox) != true
+                    || wave.ModProjectile.CanHitPlayer(player)
+                    || Collision.CanHitLine(wave.Center, 1, 1, player.Center, 1, 1))
+                {
+                    FailWipe("furnace slam wall fixture did not block a player inside the wave");
+                    return;
+                }
+                slamWallVerified = true;
+                Report("Loopback furnace slam wall verified Reader1");
+            }
             return;
         }
         if (slamWaveIdentity < 0) return;
         int loss = server ? 0 : 400 - Main.LocalPlayer.statLife;
+        if (wall && role == "Reader1" && !slamWallVerified)
+        {
+            FailWipe("furnace slam expired before wall protection was verified");
+            return;
+        }
         if (!server && (role == "Reader0" ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
         {
             FailWipe($"furnace slam invalid loss={loss} hit={slamHitDamage}");
