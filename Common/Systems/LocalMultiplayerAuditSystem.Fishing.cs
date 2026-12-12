@@ -6,6 +6,7 @@ using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Fishing;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
@@ -14,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool fishingCrateSeeded, fishingCrateReady, fishingCrateOpened;
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
-    private int fishingRewardStableTicks;
+    private int fishingRewardStableTicks, fishingCrateProgressStep;
 
     private void CheckFishingCrateOpening(bool server)
     {
@@ -22,9 +23,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player angler = Main.player[0], observer = Main.player[1];
         string root = Main.SavePath;
         bool gated = File.Exists(Path.Combine(root, "fishing-crate-gate.enabled"));
-        int crate = gated ? ModContent.ItemType<StarAbyssFishingCrate>() : ModContent.ItemType<SpiritVeinFishingCrate>();
+        bool moonbone = File.Exists(Path.Combine(root, "fishing-crate-moonbone.enabled"));
+        int crate = moonbone ? ModContent.ItemType<MoonboneFishingCrate>()
+            : gated ? ModContent.ItemType<StarAbyssFishingCrate>() : ModContent.ItemType<SpiritVeinFishingCrate>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>();
-        int material = gated ? ModContent.ItemType<StarAbyssMembrane>() : ModContent.ItemType<SpiritGel>();
+        int material = moonbone ? ModContent.ItemType<ColdMoonDust>()
+            : gated ? ModContent.ItemType<StarAbyssMembrane>() : ModContent.ItemType<SpiritGel>();
         bool localAngler = !server && role == "Reader0";
         bool opening = File.Exists(Path.Combine(root, "open-fishing-crate.enabled"));
         static int Count(Player player, int type) => player.inventory.Take(58)
@@ -55,7 +59,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"Loopback fishing crate ready {role}");
             }
             if (gated && fishingCrateReady)
-                CheckFishingCrateGate(server, localAngler, angler, observer, crateSlot, crate, stone, material, root);
+                CheckFishingCrateGate(server, localAngler, angler, observer, crateSlot, crate, stone, material, root, moonbone);
             return;
         }
         if (localAngler && !fishingCrateOpened)
@@ -88,7 +92,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private void CheckFishingCrateGate(bool server, bool localAngler, Player angler, Player observer,
-        int slot, int crateType, int stone, int material, string root)
+        int slot, int crateType, int stone, int material, string root, bool moonbone)
     {
         if (!File.Exists(Path.Combine(root, "check-locked-fishing-crate.enabled"))) return;
         Item crate = angler.inventory[slot];
@@ -122,12 +126,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback fishing crate split {role}");
         }
         if (!File.Exists(Path.Combine(root, "confirm-locked-fishing-crate.enabled"))) return;
-        if (!fishingCrateLockReported && crate.type == crateType && crate.stack == 2 && !ItemLoader.CanRightClick(crate)
+        bool untouched = crate.type == crateType && crate.stack == 2
             && !angler.HasItem(stone) && !angler.HasItem(material) && !observer.HasItem(stone) && !observer.HasItem(material)
-            && !Main.item.Any(item => item.active && (item.type == stone || item.type == material)))
+            && !Main.item.Any(item => item.active && (item.type == stone || item.type == material));
+        if (!fishingCrateLockReported && untouched && !ItemLoader.CanRightClick(crate))
         {
             fishingCrateLockReported = true;
             Report($"Loopback fishing crate locked {role}");
+        }
+        if (moonbone && fishingCrateLockReported)
+        {
+            CheckMoonboneFishingGate(server, crate, untouched, root);
+            return;
         }
         if (!File.Exists(Path.Combine(root, "unlock-fishing-crate.enabled"))) return;
         if (server && !Main.hardMode)
@@ -138,5 +148,28 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (fishingCrateUnlocked || crate.type != crateType || !ItemLoader.CanRightClick(crate)) return;
         fishingCrateUnlocked = true;
         Report($"Loopback fishing crate unlocked {role}");
+    }
+
+    private void CheckMoonboneFishingGate(bool server, Item crate, bool untouched, string root)
+    {
+        int step = fishingCrateProgressStep + 1;
+        if (step > 4 || !File.Exists(Path.Combine(root, $"fishing-crate-progress-{step}.enabled"))) return;
+
+        var expected = (true, step >= 2, step >= 3, step >= 4);
+        var current = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
+        if (server && current != expected)
+        {
+            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = expected;
+            NetMessage.SendData(MessageID.WorldData);
+            return;
+        }
+        if (current != expected || !untouched) return;
+        if (ItemLoader.CanRightClick(crate) != (step == 4))
+        {
+            FailWipe($"incorrect Moonbone crate gate at progress {step}");
+            return;
+        }
+        fishingCrateProgressStep = step;
+        Report($"Loopback fishing crate progress {role} step={step}");
     }
 }

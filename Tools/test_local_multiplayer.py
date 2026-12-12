@@ -818,7 +818,8 @@ def run(engine, dotnet, package, readers, world):
     unlocked = summon_threshold or last_summon or "--summons-unlocked" in sys.argv
     starter_awakening = "--starter-natural-awakening" in sys.argv
     starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
-    fishing_crate_gate = "--fishing-crate-gate" in sys.argv
+    fishing_crate_moonbone = "--fishing-crate-moonbone" in sys.argv
+    fishing_crate_gate = fishing_crate_moonbone or "--fishing-crate-gate" in sys.argv
     fishing_crate = fishing_crate_gate or "--fishing-crate" in sys.argv
     summons = fishing_crate or starter_natural_slime or unlocked or "--summons" in sys.argv
     roof = "--ambient-roof" in sys.argv
@@ -931,6 +932,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "fishing-crate.enabled").touch()
             if fishing_crate_gate:
                 (save / "fishing-crate-gate.enabled").touch()
+            if fishing_crate_moonbone:
+                (save / "fishing-crate-moonbone.enabled").touch()
             if starter_natural_slime:
                 (save / "starter-natural-slime.enabled").touch()
             if starter_awakening:
@@ -1376,10 +1379,17 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / "confirm-locked-fishing-crate.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback fishing crate locked {name}")
-                    for name in roles:
-                        (root / name / "unlock-fishing-crate.enabled").touch()
-                    for name in roles:
-                        wait_for(name, f"Loopback fishing crate unlocked {name}")
+                    if fishing_crate_moonbone:
+                        for step in range(1, 5):
+                            for name in roles:
+                                (root / name / f"fishing-crate-progress-{step}.enabled").touch()
+                            for name in roles:
+                                wait_for(name, f"Loopback fishing crate progress {name} step={step}")
+                    else:
+                        for name in roles:
+                            (root / name / "unlock-fishing-crate.enabled").touch()
+                        for name in roles:
+                            wait_for(name, f"Loopback fishing crate unlocked {name}")
                 for name in roles:
                     (root / name / "open-fishing-crate.enabled").touch()
                 rewards = []
@@ -1757,4 +1767,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-crate", "--fishing-crate-gate", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
