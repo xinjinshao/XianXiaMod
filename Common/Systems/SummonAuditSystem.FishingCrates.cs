@@ -175,10 +175,11 @@ public partial class SummonAuditSystem
             AuditConstructedBiomeCrateCatches(check, actor);
             AuditFishingPond<ShallowSpiritVeinsBiome, SpiritVeinConstructedTile, SpiritVeinFishingCrate>(check, actor,
                 ShallowSpiritVeinsBiome.RequiredTiles);
+            var foundationIngredients = new Dictionary<int, TagCompound>();
             AuditFishingPond<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(check, actor,
-                GreenwoodHerbGardenBiome.RequiredTiles);
+                GreenwoodHerbGardenBiome.RequiredTiles, foundationIngredients);
             AuditFishingPond<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(check, actor,
-                SunkenFurnaceVeinBiome.RequiredTiles);
+                SunkenFurnaceVeinBiome.RequiredTiles, foundationIngredients);
             AuditFishingPond<ThunderMarshCloudsBiome, ThunderConstructedTile, ThunderFishingCrate>(check, actor,
                 ThunderMarshCloudsBiome.RequiredTiles);
             var carriedRouteIngredients = new Dictionary<int, TagCompound>();
@@ -1016,6 +1017,28 @@ public partial class SummonAuditSystem
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
             if (honey) return; // The water run continues into crafting and route progression.
+            if (carriedRouteIngredients != null && crate is GreenwoodFishingCrate or FurnaceFishingCrate)
+            {
+                void Carry(Item reward)
+                {
+                    Item carried = reward.Clone();
+                    if (carriedRouteIngredients.TryGetValue(carried.type, out var saved))
+                        carried.stack += ItemIO.Load(saved).stack;
+                    carriedRouteIngredients[carried.type] = ItemIO.Save(carried);
+                    reward.active = false;
+                }
+                foreach (Item reward in rewards) Carry(reward);
+                crateSlot = LandCrate();
+                RightClickCrateSlot();
+                Item[] additionalRewards = Rewards();
+                check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && additionalRewards.Length == 2
+                    && additionalRewards.Any(item => item.type == crate.BiomeMaterialType && item.stack is >= 2 and <= 4)
+                    && additionalRewards.Any(item => item.type == ModContent.ItemType<LowGradeSpiritStone>() && item.stack is >= 4 and <= 8),
+                    $"native second landed {crate.Name} supplies another actual pair of Foundation Pill ingredients");
+                foreach (Item reward in additionalRewards) Carry(reward);
+                if (crate is FurnaceFishingCrate)
+                    AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
+            }
             if (crate is MoonboneFishingCrate && carriedRouteIngredients != null)
             {
                 Item crafted = AuditFishedMoonboneRecipe(check, actor, rewards.Single(item => item.type == crate.BiomeMaterialType));
@@ -1250,6 +1273,56 @@ public partial class SummonAuditSystem
         Item stones = Drops().Single(item => item.type == ModContent.ItemType<LowGradeSpiritStone>());
         check(angler.GetItem(angler.whoAmI, stones.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
             "native honey-funded expert spirit stones enter the angler's inventory");
+    }
+
+    private static void AuditFreshwaterFishedFoundationPill(Action<bool, string> check, Player angler,
+        Dictionary<int, TagCompound> ingredients, int x, int y)
+    {
+        int pill = ModContent.ItemType<FoundationPill>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int tile = ModContent.TileType<AlchemyCauldronTile>();
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled && entry.createItem.type == pill
+            && entry.requiredItem.Any(item => item.type == stone && item.stack == FoundationPill.SpiritStoneCost));
+        var inputs = recipe.requiredItem.Where(item => !item.IsAir).ToArray();
+        int Count(int type) => angler.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        bool Available()
+        {
+            Recipe.FindRecipes();
+            return Main.availableRecipe.Take(Main.numAvailableRecipes).Contains(recipe.RecipeIndex);
+        }
+
+        foreach (Item input in inputs)
+        {
+            Item stock = ItemIO.Load(ingredients[input.type]);
+            check(Count(input.type) == 0 && stock.stack >= input.stack
+                && angler.GetItem(angler.whoAmI, stock, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                $"native Foundation Pill input comes only from the two fished crate types: {stock.type}");
+        }
+        foreach (int dx in new[] { 0, 1 })
+        {
+            Main.tile[x + dx, y].ClearEverything();
+            Main.tile[x + dx, y - 1].ClearEverything();
+            Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        }
+        angler.Center = new Vector2((x + 2) * 16, y * 16);
+        angler.AdjTiles();
+        check(!Available(), "native fished Foundation Pill recipe needs a placed cauldron");
+        WorldGen.PlaceObject(x, y, tile);
+        angler.AdjTiles();
+        check(angler.adjTile[tile] && Available(), "native cauldron unlocks the fished Foundation Pill recipe");
+        foreach (Item required in inputs)
+        {
+            Item stock = angler.inventory.Take(58).Single(item => item.type == required.type);
+            int previous = stock.stack;
+            stock.stack = required.stack - 1;
+            check(!Available(), $"native fished Foundation Pill rejects a one-unit shortage: {required.type}");
+            stock.stack = previous;
+        }
+        var before = inputs.ToDictionary(item => item.type, item => Count(item.type));
+        int slot = CraftProgressionAuditItem(check, angler, pill);
+        check(angler.inventory[slot].type == pill && Count(pill) == 1
+            && inputs.All(item => Count(item.type) == before[item.type] - item.stack),
+            "native Foundation Pill consumes exact amounts from landed Greenwood and Furnace crate rewards");
     }
 
     private static void AuditHoneyFishedFoundationPill(Action<bool, string> check, Player angler, int x, int y)
