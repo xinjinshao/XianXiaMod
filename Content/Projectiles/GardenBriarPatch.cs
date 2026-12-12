@@ -50,8 +50,10 @@ public class GardenBriarPatch : ModProjectile
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         int remaining = reader.ReadInt16();
-        invalidState |= remaining < 0 || remaining > Lifetime;
-        Projectile.timeLeft = remaining >= 0 && remaining <= Lifetime ? remaining : 0;
+        invalidState |= remaining < 0 || remaining > Lifetime
+            || Projectile.timeLeft < 0 || Projectile.timeLeft > Lifetime;
+        // A delayed snapshot may shorten the local lifetime, but cannot reopen a damage window.
+        Projectile.timeLeft = invalidState ? 0 : System.Math.Min(Projectile.timeLeft, remaining);
     }
     public override bool? CanDamage() => SourceAlive() && Projectile.timeLeft > FadeTicks
         && Projectile.timeLeft <= Lifetime - WarningTicks;

@@ -230,6 +230,34 @@ warden=Setup();marker=Patch(warden);Check(marker.Projectile.netImportant,"Briar 
 marker.Projectile.timeLeft=105;marker.AI();Check(marker.Projectile.netUpdate,"Activation resynchronizes phase timer");marker.Projectile.netUpdate=false;marker.Projectile.timeLeft=15;marker.AI();Check(marker.Projectile.netUpdate,"Harmless fade resynchronizes timer");
 using(var bytes=new MemoryStream()){marker.Projectile.timeLeft=80;using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))marker.SendExtraAI(writer);Check(bytes.Length==2,"Briar snapshot contains bounded remaining lifetime");bytes.Position=0;var joined=Patch(warden);joined.ReceiveExtraAI(new BinaryReader(bytes));Check(joined.Projectile.timeLeft==80&&joined.CanDamage()==true,"Late join retains active age rather than restarting warning");}
 try{marker.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[1])));throw new Exception("Expected short timer");}catch(EndOfStreamException){Check(marker.Projectile.timeLeft==80,"Truncated timer does not partially reset age");}
+var receivingBriars = Patch(warden);
+using (var snapshot = new MemoryStream())
+using (var writer = new BinaryWriter(snapshot))
+using (var reader = new BinaryReader(snapshot))
+{
+    void Receive(short remaining)
+    {
+        snapshot.Position = 0;
+        writer.Write(remaining);
+        snapshot.Position = 0;
+        receivingBriars.ReceiveExtraAI(reader);
+    }
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Receive(104);
+    Check(receivingBriars.Projectile.timeLeft == 104 && receivingBriars.CanDamage() == true,
+        "First active snapshot shortens the initial warning for a late-joining client");
+    Receive(130);
+    Check(receivingBriars.Projectile.timeLeft == 104 && receivingBriars.CanDamage() == true,
+        "Older warning snapshot does not rewind the active phase");
+    Receive(GardenBriarPatch.FadeTicks);
+    Receive(104);
+    Check(receivingBriars.Projectile.timeLeft == GardenBriarPatch.FadeTicks && receivingBriars.CanDamage() == false,
+        "Older active snapshot cannot reactivate fading briars");
+    Receive(0);
+    Receive(GardenBriarPatch.FadeTicks);
+    Check(receivingBriars.Projectile.timeLeft == 0 && receivingBriars.CanDamage() == false,
+        "Expired briars cannot be revived by a delayed snapshot");
+}
 using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))writer.Write((short)999);bytes.Position=0;marker.ReceiveExtraAI(new BinaryReader(bytes));Check(marker.Projectile.timeLeft==0&&marker.CanDamage()==false,"Malformed timer cannot extend hazardous lifespan");}
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;Main.netMode=NetmodeID.MultiplayerClient;marker.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buff==BuffID.Poisoned,"Poison follows native local-player hit ownership on clients");
 foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server, NetmodeID.MultiplayerClient }) {
