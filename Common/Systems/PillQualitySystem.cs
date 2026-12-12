@@ -37,12 +37,22 @@ public class PillQualitySystem : GlobalItem
     }
     public static bool CanBenefitFromBuffPill(Item item, Player player, int buff, int baseTicks, bool lowersPressure = true)
     {
-        if (!player.active || player.dead || player.noItems || player.CCed) return false;
+        if (!InscriptionPlayer.CanTransact(player)) return false;
         var state = player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>();
         PillQuality quality = GetQuality(item);
         return CanExtendBuff(player, buff, Scale(item, baseTicks)) || lowersPressure && state.spiritPressure > 0
             || PillQualityRules.BonusEnergy(quality) > 0 && (!state.discoveredSpiritualEnergy || state.spiritualEnergy < state.maxSpiritualEnergy)
             || CanExtendBuff(player, BuffID.Regeneration, PillQualityRules.RegenerationTicks(quality));
+    }
+
+    internal static void AddSupportPillTooltips(Item item, List<TooltipLine> tooltips, int buff, int duration)
+    {
+        AddDurationTooltip(item, tooltips, duration);
+        if (Main.dedServ || Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
+        Player player = Main.LocalPlayer;
+        if (InscriptionPlayer.CanTransact(player) && !CanBenefitFromBuffPill(item, player, buff, duration))
+            tooltips.Add(new TooltipLine(item.ModItem.Mod, "PillBenefitStatus",
+                Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedNoBenefit")));
     }
 
     private enum CombatPillBlocker { None, Unavailable, Realm, Fatigue, ActiveEffect, NoBenefit }

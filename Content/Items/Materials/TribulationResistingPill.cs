@@ -12,7 +12,8 @@ public class TribulationResistingPill : ModItem
 {
     public const int DurationTicks = 5400;
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
-        global::XianXia.Common.Systems.PillQualitySystem.AddDurationTooltip(Item, tooltips, DurationTicks);
+        global::XianXia.Common.Systems.PillQualitySystem.AddSupportPillTooltips(Item, tooltips,
+            ModContent.BuffType<global::XianXia.Content.Buffs.TribulationResistanceBuff>(), DurationTicks);
 
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;

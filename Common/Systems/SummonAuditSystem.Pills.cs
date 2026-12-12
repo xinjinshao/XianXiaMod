@@ -130,6 +130,32 @@ public partial class SummonAuditSystem
                     recoveryUser.ClearBuff(recoveryFatigue);
                 }
                 CheckRecoveryStatus(null);
+                foreach (var entry in cases.Where(entry => entry.Item4 && !entry.Item5))
+                {
+                    var player = new Player { whoAmI = 0, active = true };
+                    Main.player[0] = player;
+                    var state = player.GetModPlayer<XianXiaPlayer>();
+                    var pill = new Item(entry.Item1);
+                    void CheckSupportStatus(bool blocked, string scenario)
+                    {
+                        var tips = new System.Collections.Generic.List<TooltipLine>();
+                        pill.ModItem.ModifyTooltips(tips);
+                        string notice = Terraria.Localization.Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedNoBenefit");
+                        var status = tips.SingleOrDefault(tip => tip.Name == "PillBenefitStatus");
+                        check((blocked ? status?.Text == notice : status == null)
+                            && pill.ModItem.CanUseItem(player) == !blocked,
+                            $"native support pill tooltip matches actual eligibility: {pill.ModItem.Name}/{scenario}");
+                    }
+                    player.buffImmune[entry.Item2] = true;
+                    CheckSupportStatus(true, "immune without benefit");
+                    state.spiritPressure = 1;
+                    CheckSupportStatus(false, "immune with pressure relief");
+                    state.spiritPressure = 0;
+                    pill.GetGlobalItem<PillQualitySystem>().LoadData(pill, new TagCompound { ["quality"] = (int)PillQuality.Fine, ["crafted"] = true });
+                    CheckSupportStatus(false, "immune with quality benefit");
+                    player.ghost = true;
+                    check(!pill.ModItem.CanUseItem(player), "native support pills refuse ghost use even with quality benefit");
+                }
                 foreach (var entry in cases.Where(entry => entry.Item5))
                 {
                     var player = new Player { whoAmI = 0, active = true };
