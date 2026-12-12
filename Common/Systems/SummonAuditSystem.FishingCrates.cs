@@ -3053,12 +3053,15 @@ public partial class SummonAuditSystem
                 var swordSummon = ModContent.GetInstance<SummonSectTrialToken>();
                 var guardianSummon = ModContent.GetInstance<SummonHeavenTabletRubbing>();
                 var inspectorSummon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
+                var immortalSummon = ModContent.GetInstance<SummonMoonboneRitualTalisman>();
+                var coreSummon = ModContent.GetInstance<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
                             || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType
                             || entry.Npc.type == jiaoSummon.BossType || entry.Npc.type == swordSummon.BossType
-                            || entry.Npc.type == guardianSummon.BossType || entry.Npc.type == inspectorSummon.BossType)).ToArray();
+                            || entry.Npc.type == guardianSummon.BossType || entry.Npc.type == inspectorSummon.BossType
+                            || entry.Npc.type == immortalSummon.BossType || entry.Npc.type == coreSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
@@ -3537,6 +3540,86 @@ public partial class SummonAuditSystem
                     check(tribulation.Comprehension == severing.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
                         && (tribulation.ClearedStages & severing.ClearedStages) == severing.ClearedStages,
                         "native original angler completes Tribulation while keeping prior rewards and the original workbench");
+
+                    const int ritualStoneCost = 3, immortalStoneCost = 37, coreStoneCost = 40;
+                    const int finalSummonStones = 2 * ritualStoneCost + immortalStoneCost + coreStoneCost;
+                    if (FoundedCount(stone) < finalSummonStones)
+                    {
+                        var finalSummonInputs = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                            check, founded, GreenwoodHerbGardenBiome.RequiredTiles, finalSummonInputs, honey: false,
+                            starterFunding: (0, finalSummonStones));
+                        BringHome(founded, finalSummonInputs);
+                    }
+                    int ritual = ModContent.ItemType<MoonboneRitualTalisman>();
+                    int finalMoonboneBefore = FoundedCount(moonbone), finalStonesBefore = FoundedCount(stone);
+                    founded.Center = new Vector2((incenseBenchX + 2) * 16, y * 16);
+                    AuditPlaceCarriedWorkbench(check, founded, incenseBenchX, y);
+                    CraftProgressionAuditItem(check, founded, ritual);
+                    CraftProgressionAuditItem(check, founded, ritual);
+                    AuditRecoverCarriedWorkbench(check, founded, incenseBenchX, y);
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    int immortalSlot = CraftProgressionAuditItem(check, founded, immortalSummon.Type);
+                    int coreSlot = CraftProgressionAuditItem(check, founded, coreSummon.Type);
+                    check(FoundedCount(moonbone) == finalMoonboneBefore - 8 && FoundedCount(ritual) == 0
+                        && FoundedCount(stone) == finalStonesBefore - finalSummonStones,
+                        "native original angler crafts both final summons with exact fished stones and earned Moonbone");
+
+                    const int abyssWidth = 20;
+                    ushort abyssTile = (ushort)ModContent.TileType<MoonboneConstructedTile>();
+                    for (int index = 0; index < MoonboneAbyssBiome.RequiredTiles; index++)
+                        Main.tile[x + index % abyssWidth, y + 2 + index / abyssWidth].ResetToType(abyssTile);
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    Main.dayTime = false;
+                    check(founded.InModBiome<MoonboneAbyssBiome>() && DownedBossSystem.DownedBosses.Contains(inspector),
+                        "native original Tribulation angler enters the Moonbone Abyss with the earned Inspector victory");
+                    const string immortal = "moonbone_immortal", core = "old_heaven_dao_core";
+                    DownedBossSystem.DownedBosses.Remove(immortal);
+                    DownedBossSystem.DownedBosses.Remove(core);
+                    check(BossSummonTransactions.PreviewEligibilityFailure(founded, coreSummon) != null
+                        && founded.inventory[coreSlot].type == coreSummon.Type && founded.inventory[coreSlot].stack == 1,
+                        "native original angler retains the Core summon while the Immortal victory is missing");
+                    AuditUseEarlyFishedSummon(check, founded, immortalSlot, immortalSummon, immortal);
+                    var beforeCoreLoot = Main.item.Where(item => item.active).ToHashSet();
+                    int dust = ModContent.ItemType<DaoSeveringDust>();
+                    int routeMaterial = ModContent.ItemType<Content.Items.HandGenerated.RouteMaterial>();
+                    AuditUseEarlyFishedSummon(check, founded, coreSlot, coreSummon, core,
+                        boss => AuditDefeatForProgressionLoot(check, founded, boss, beforeCoreLoot,
+                            ModContent.ItemType<Content.Items.TreasureBags.OldHeavenDaoCoreBag>(), dust));
+                    var finalDrops = Main.item.Where(item => item.active && !beforeCoreLoot.Contains(item)
+                        && (item.type == dust || item.type == routeMaterial)).ToArray();
+                    int dustReward = finalDrops.Where(item => item.type == dust).Sum(item => item.stack);
+                    check(dustReward > 0 && finalDrops.Where(item => item.type == routeMaterial).Sum(item => item.stack) == 1,
+                        "native original angler's Core victory drops Dao dust and one route material");
+                    foreach (Item drop in finalDrops)
+                    {
+                        check(founded.GetItem(founded.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native original angler picks up the Core's actual final reward");
+                        drop.TurnToAir();
+                    }
+                    int dustSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == dust && !item.IsAir);
+                    check(dustSlot >= 0 && CombinedHooks.CanUseItem(founded, founded.inventory[dustSlot]),
+                        "native actual Core dust is usable after the completed Tribulation trial");
+                    founded.selectedItem = dustSlot;
+                    founded.itemAnimation = founded.itemTime = 0;
+                    founded.controlUseItem = founded.releaseUseItem = true;
+                    founded.ItemCheck();
+                    founded.controlUseItem = false;
+                    check(FoundedCount(dust) == dustReward - 1 && foundedState.cultivationStage == CultivationStage.DaoSevering,
+                        "native original angler consumes one earned Dao dust to enter Dao Severing");
+                    AuditEarnedFieldTrial(check, foundedState, CultivationStage.DaoSevering);
+                    var dao = foundedState.CaptureSnapshot();
+                    check(dao.Comprehension == tribulation.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
+                        && FoundedCount(routeMaterial) == 1 && (dao.ClearedStages & tribulation.ClearedStages) == tribulation.ClearedStages,
+                        "native original angler completes Dao Severing with earlier rewards and the earned route material");
                 }
                 finally
                 {
