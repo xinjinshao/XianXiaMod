@@ -953,14 +953,16 @@ public class SectLedger : ModItem
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.IronShardSpirit>()));
                 else if (group.Key == ModContent.ItemType<StarEclipseCrystal>())
                     result += "\n" + Guidance("StarCrystalSource").Format(Lang.GetItemNameValue(group.Key),
-                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.StarEclipsedCultivator>()));
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.StarEclipsedCultivator>()),
+                        CultivationStatusText.NaturalTileName<global::XianXia.Content.Tiles.StarAbyssCrystalTile>());
                 else if (group.Key == ModContent.ItemType<HeavenDaoFragment>())
                     result += "\n" + Guidance("HeavenFragmentSource").Format(Lang.GetItemNameValue(group.Key),
-                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.CelestialPuppet>()));
+                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.CelestialPuppet>()),
+                        CultivationStatusText.NaturalTileName<global::XianXia.Content.Tiles.FallenHeavenJadeTile>());
                 else if (group.Key == ModContent.ItemType<Moonbone>())
                     result += "\n" + Guidance("MoonboneSource").Format(Lang.GetItemNameValue(group.Key),
                         Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.MoonboneCultivator>()),
-                        CultivationStatusText.MoonboneRockName());
+                        CultivationStatusText.NaturalTileName<global::XianXia.Content.Tiles.MoonboneTile>());
             }
             if (missingMaterials.Count == 0 && nextRecipe.requiredTile.Count == 1)
             {

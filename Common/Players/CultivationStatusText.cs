@@ -6,6 +6,7 @@ using Terraria.ModLoader;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.NPCs.Town;
+using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Players;
 
@@ -145,7 +146,8 @@ public static class CultivationStatusText
     [
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreGate",
             NpcName("AbyssalStarWomb"), StageName(CultivationStage.Foundation)),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreRiftSource", NpcName("StarEclipsedCultivator")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreRiftSource",
+            NpcName("StarEclipsedCultivator"), NaturalTileName<StarAbyssCrystalTile>()),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreBossSource",
             NpcName("AbyssalStarWomb"), ItemName("AbyssalStarWombBag"))
     ];
@@ -160,7 +162,8 @@ public static class CultivationStatusText
     internal static string[] HeavenDaoFragmentSources() =>
     [
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringGate", NpcName("HeavenTabletGuardian")),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringPalaceSource", NpcName("CelestialPuppet")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringPalaceSource",
+            NpcName("CelestialPuppet"), NaturalTileName<FallenHeavenJadeTile>()),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringBossSource",
             NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector")),
         HeavenDaoFragmentVendorSource()
@@ -180,10 +183,10 @@ public static class CultivationStatusText
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationGate",
             NpcName("BrokenHeavenInspector"), ItemName("Moonbone"), StageName(CultivationStage.Tribulation)),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationAbyssSource",
-            NpcName("MoonboneCultivator"), ItemName("Moonbone"), MoonboneRockName())
+            NpcName("MoonboneCultivator"), ItemName("Moonbone"), NaturalTileName<MoonboneTile>())
     ];
 
-    internal static string MoonboneRockName() => Language.GetTextValue("Mods.XianXia.Tiles.MoonboneTile.MapEntry");
+    internal static string NaturalTileName<T>() where T : ModTile => ModContent.GetInstance<T>().GetLocalization("MapEntry").Value;
 
     internal static string[] DaoSeveringDustSources() =>
     [

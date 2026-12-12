@@ -608,6 +608,22 @@ public partial class SummonAuditSystem
                     && fragmentSources[2].Contains(Lang.GetNPCNameValue(ModContent.NPCType<BrokenHeavenInspector>()))
                     && fragmentSources[3].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Town.FallenHeavenMessenger>())),
                     "native fragment tooltip and guide share bilingual gate, palace, boss and commission hints");
+                foreach (var (tile, material, enemy, source, hintKey) in new[]
+                {
+                    ((ModTile)ModContent.GetInstance<Content.Tiles.StarAbyssCrystalTile>(), ModContent.ItemType<StarEclipseCrystal>(),
+                        ModContent.NPCType<Content.NPCs.Enemies.StarEclipsedCultivator>(), crystalSources[1], "StarCrystalSource"),
+                    ((ModTile)ModContent.GetInstance<Content.Tiles.FallenHeavenJadeTile>(), ModContent.ItemType<HeavenDaoFragment>(),
+                        ModContent.NPCType<Content.NPCs.Enemies.CelestialPuppet>(), fragmentSources[1], "HeavenFragmentSource")
+                })
+                {
+                    string mapName = tile.GetLocalization("MapEntry").Value;
+                    string missing = ledger.GetLocalization("Guidance." + hintKey)
+                        .Format(Lang.GetItemNameValue(material), Lang.GetNPCNameValue(enemy), mapName);
+                    string natural = (culture == GameCulture.CultureName.Chinese ? "天然" : "natural ") + mapName;
+                    check(source.Contains(natural, StringComparison.Ordinal) && missing.Contains(natural, StringComparison.Ordinal)
+                        && !missing.Contains("Mods.XianXia.") && !missing.Contains("{"),
+                        "native breakthrough and missing-material hints use the natural terrain's registered map label");
+                }
                 var messenger = ModContent.GetInstance<FallenHeavenMessenger>();
                 var (messengerStage, _, messengerBoss) = messenger.MoveInRequirements;
                 string messengerRealm = CultivationStatusText.StageName(messengerStage.Value);
