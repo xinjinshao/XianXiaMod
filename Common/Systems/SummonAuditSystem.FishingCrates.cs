@@ -1336,13 +1336,12 @@ public partial class SummonAuditSystem
         check(!Available(), "native fished Foundation Pill recipe needs a placed cauldron");
         int root = ModContent.ItemType<GreenwoodRoot>();
         int rootBefore = Count(root), stonesBefore = Count(stone);
-        int bottleSlot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
-        check(bottleSlot >= 0 && Count(ItemID.Bottle) == 0 && angler.adjTile[TileID.WorkBenches],
-            "native freshwater alchemy station craft starts with the placed bench and room for a bottle");
-        angler.inventory[bottleSlot] = new Item(ItemID.Bottle);
+        check(Count(ItemID.Bottle) == 0 && angler.adjTile[TileID.WorkBenches],
+            "native freshwater alchemy station craft starts with the placed bench and no bottle");
+        int bottles = AuditCraftFishedAlchemyBottles(check, angler, x + 8, y);
         int cauldronSlot = CraftProgressionAuditItem(check, angler, ModContent.ItemType<AlchemyCauldron>());
         check(Count(root) == rootBefore - AlchemyCauldron.GreenwoodRootCost
-            && Count(stone) == stonesBefore - AlchemyCauldron.SpiritStoneCost && Count(ItemID.Bottle) == 0,
+            && Count(stone) == stonesBefore - AlchemyCauldron.SpiritStoneCost && Count(ItemID.Bottle) == bottles - 1,
             "native crafted alchemy cauldron spends exact fished roots and stones plus a bottle");
         UseCraftedArenaPlaceable(angler, cauldronSlot, x, y);
         angler.AdjTiles();
@@ -1721,6 +1720,59 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static int AuditCraftFishedAlchemyBottles(Action<bool, string> check, Player actor, int x, int y)
+    {
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        var tiles = new AuditTileSnapshot[3, 3];
+        var adjacency = (bool[])actor.adjTile.Clone();
+        Vector2 center = actor.Center;
+        for (int dx = 0; dx < 3; dx++)
+        for (int dy = -1; dy <= 1; dy++)
+            tiles[dx, dy + 1] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+        try
+        {
+            check(Count(ItemID.SandBlock) == 0 && Count(ItemID.Glass) == 0, "native alchemy bottle route starts without sand or glass");
+            AuditMineVanillaMaterial(check, actor, x + 6, y, TileID.Sand, ItemID.SandBlock, 2);
+            for (int dx = 0; dx < 3; dx++)
+            {
+                Main.tile[x + dx, y - 1].ClearEverything();
+                Main.tile[x + dx, y].ClearEverything();
+                Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+            }
+            var furnace = Terraria.ObjectData.TileObjectData.GetTileData(TileID.Furnaces, 0);
+            WorldGen.PlaceObject(x + furnace.Origin.X, y - 1 + furnace.Origin.Y, TileID.Furnaces);
+            actor.Center = new Vector2((x + 1) * 16, y * 16 - 16);
+            actor.AdjTiles();
+            check(Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.Furnaces && actor.adjTile[TileID.Furnaces],
+                "native alchemy bottle route uses a placed vanilla furnace");
+            CraftProgressionAuditItem(check, actor, ItemID.Glass);
+            check(Count(ItemID.SandBlock) == 0 && Count(ItemID.Glass) == 1,
+                "native vanilla furnace turns the two mined sand blocks into one glass block");
+
+            Recipe.FindRecipes();
+            var bottles = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                .FirstOrDefault(recipe => recipe.createItem.type == ItemID.Bottle && recipe.createItem.stack == 2
+                    && recipe.requiredItem.Any(item => item.type == ItemID.Glass && item.stack == 1));
+            check(bottles != null, "native vanilla furnace exposes the two-bottle glass recipe");
+            Main.CraftItem(bottles!);
+            int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(slot >= 0, "native bottle crafting has a free inventory slot");
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, slot);
+            check(Main.mouseItem.IsAir && Count(ItemID.Bottle) == 2 && Count(ItemID.Glass) == 0,
+                "native glass crafting delivers two bottles for the alchemy cauldron route");
+            return Count(ItemID.Bottle);
+        }
+        finally
+        {
+            actor.Center = center;
+            adjacency.CopyTo(actor.adjTile, 0);
+            for (int dx = 0; dx < 3; dx++)
+            for (int dy = -1; dy <= 1; dy++)
+                tiles[dx, dy + 1].Restore(Main.tile[x + dx, y + dy]);
+        }
+    }
+
     private static int AuditHarvestFurnaceWood(Action<bool, string> check, Player actor)
     {
         const int halfWidth = 4, treeHeight = 40;
@@ -1782,6 +1834,7 @@ public partial class SummonAuditSystem
         {
             Tile source = Main.tile[column, row];
             if (!source.HasTile || source.TileType != tileType) continue;
+            if (tileType == TileID.Sand && Main.tile[column, row - 1].HasTile) continue;
             // Keep tile framing and drops away from furniture in the loaded world.
             bool isolated = true;
             for (int dx = -1; dx <= 1; dx++)
