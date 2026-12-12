@@ -125,7 +125,8 @@ foreach(string lang in new[]{"en-US","zh-Hans"}){
     && blocked.ToString().Contains(rewardText)
     && (key != feedback + "NeedBoss" || reason.ToString().Contains($"{lang} {bossNames[i]}"))
     && entry.Town.GetChat().Contains(reason.ToString())
-    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer, out string blockedContact) == ExpectedLedger(i, blocked.ToString()) && blockedContact == null,
+    && FollowupCommissions.LedgerGuidance(Main.LocalPlayer, out string readyContact, out string blockedContact)
+        == ExpectedLedger(i, blocked.ToString()) && readyContact == null && blockedContact == entry.Town.Name,
     "Ledger, chat and claim agree on the localized first unmet requirement");
    Check(Main.LocalPlayer.Rewards.Count == 0 && DownedBossSystem.SectReputation == reputation && !DownedBossSystem.ClaimedCommissions.Contains(entry.Id),
     "Specific blocker feedback cannot mutate commission rewards or progress");

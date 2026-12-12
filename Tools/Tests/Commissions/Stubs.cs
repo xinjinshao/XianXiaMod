@@ -29,7 +29,7 @@ public class ModNPC {public Terraria.NPC NPC;public string Name=>GetType().Name;
 public class NPCShop {public NPCShop(int type){}public void Add<T>() where T:ModItem{}public void Register(){}}
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=100+ids.Count;return ids[t];}public static int ItemType<T>() where T:ModItem=>Id(typeof(T));public static string ItemName(int type)=>ids.Single(p=>p.Value==type).Key.Name;}
 }
-namespace XianXia.Common.Players {public class XianXiaPlayer {public CultivationStage cultivationStage;public int spiritPressure,tribulationTimer; public bool CanRetryTribulation()=>cultivationStage>=CultivationStage.Foundation&&tribulationTimer==0;}}
+namespace XianXia.Common.Players {public class XianXiaPlayer {public Terraria.Player Player => Terraria.Main.LocalPlayer; public CultivationStage cultivationStage;public int spiritPressure,tribulationTimer; public bool CanRetryTribulation()=>cultivationStage>=CultivationStage.Foundation&&tribulationTimer==0;}}
 namespace XianXia.Common.Players {public static class CultivationStatusText {public static string StageName(CultivationStage stage)=>stage.ToString();}}
 namespace XianXia.Common.Animation {public static class NpcFrameAnimator {public const int TownFrameCount=25;public static void Animate(Terraria.NPC npc,int h,int count,int ticks){}}}
 namespace XianXia.Content.Items.Stations {public class AlchemyCauldron : Terraria.ModLoader.ModItem{}}
@@ -67,6 +67,7 @@ namespace XianXia.Content.Items.Materials {public class QiRecoveryPill : Terrari
 namespace XianXia.Content.Items.Guides {public class SectLedger : Terraria.ModLoader.ModItem
     {
         internal static string RouteReadiness(Terraria.Player player) => "";
+        internal static string RetryTokenGuidance(Terraria.Player player, bool includeRecipe) => "";
         internal static string RouteMaterialSourceHint(Terraria.Player player) => "";
         internal static string RouteRewardGuidance(XianXia.Common.Systems.DownedBossSystem.EndgameRoute route,
             Terraria.Player player) => "";

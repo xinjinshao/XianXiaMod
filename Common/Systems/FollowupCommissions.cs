@@ -47,9 +47,12 @@ public static class FollowupCommissions
 
     public static string LedgerGuidance(Player player) => LedgerGuidance(player, out _);
 
-    public static string LedgerGuidance(Player player, out string contact)
+    public static string LedgerGuidance(Player player, out string contact) => LedgerGuidance(player, out contact, out _);
+
+    internal static string LedgerGuidance(Player player, out string contact, out string blockedContact)
     {
         contact = null;
+        blockedContact = null;
         if (player == null || !player.active || player.dead || player.ghost) return "";
         string blocked = "";
         foreach (string npc in new[] { "HerbSectApprentice", "WanderingArtificer", "TribulationObserver", "ArchiveScrollSpirit", "FallenHeavenMessenger" }) {
@@ -62,7 +65,11 @@ public static class FollowupCommissions
                 contact = npc;
                 return LedgerEntry(npc, Ready(key, entry));
             }
-            if (blocked.Length == 0) blocked = LedgerEntry(npc, Locked(key, entry, reason).ToString());
+            if (blocked.Length == 0)
+            {
+                blockedContact = npc;
+                blocked = LedgerEntry(npc, Locked(key, entry, reason).ToString());
+            }
         }
         return blocked;
     }

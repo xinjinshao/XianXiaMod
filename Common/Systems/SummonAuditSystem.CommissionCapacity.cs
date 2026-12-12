@@ -81,6 +81,19 @@ public partial class SummonAuditSystem
                     && combined.Contains(blocked + "\n" + nextInitial, StringComparison.Ordinal)
                     && !combined.Contains(locked, StringComparison.Ordinal),
                     $"native {culture} ledger keeps the followup blocker and identifies the next unclaimed initial commission");
+                foreach (var initial in fixtures.Where(quest => quest.Prior.Length == 0))
+                    DownedBossSystem.ClaimedCommissions.Add(initial.Id);
+                reader.Center = new Vector2(-100, -100);
+                string followupHousing = SectLedger.CommissionHousing(apprentice, reader);
+                check(SectLedger.GetNextGuidance(reader).Contains(blocked + "\n" + followupHousing, StringComparison.Ordinal),
+                    $"native {culture} ledger offers housing for the first blocked followup when all initial commissions are claimed");
+                reader.ghost = true;
+                check(!SectLedger.GetNextGuidance(reader).Contains(followupHousing, StringComparison.Ordinal),
+                    $"native {culture} ledger hides the blocked followup location from spectators");
+                reader.ghost = false;
+                reader.Center = Vector2.Zero;
+                foreach (var initial in fixtures.Where(quest => quest.Prior.Length == 0 && quest.Id != first.Id))
+                    DownedBossSystem.ClaimedCommissions.Remove(initial.Id);
                 var flags = (Main.hardMode, NPC.downedPlantBoss);
                 var state = reader.GetModPlayer<XianXiaPlayer>();
                 try

@@ -1197,8 +1197,9 @@ public class SectLedger : ModItem
             return Guidance("CommissionAllClaimed").Format(total) + pending;
 
         string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact);
+        string blockedFollowup = null;
         if (next.Length == 0)
-            next = FollowupCommissions.LedgerGuidance(player, out contact);
+            next = FollowupCommissions.LedgerGuidance(player, out contact, out blockedFollowup);
         if (next.Length == 0)
             next = GuidanceValue("CommissionNoneReady");
         if (contact == null)
@@ -1206,6 +1207,8 @@ public class SectLedger : ModItem
             string locked = CultivationTownNPC.NextLockedInitialCommission(player, out contact);
             if (locked.Length > 0)
                 next += "\n" + locked;
+            else
+                contact = blockedFollowup;
         }
         if (contact != null && ModContent.GetInstance<SectLedger>().Mod.TryFind<ModNPC>(contact, out var town))
             next += "\n" + (TownLocation(player, town.Type) is string location
