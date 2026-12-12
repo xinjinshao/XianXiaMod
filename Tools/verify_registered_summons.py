@@ -14,6 +14,7 @@ from verify_saved_world_audit import PATH_STRUCTURES, STRUCTURES, verify_all_str
 
 
 FATAL_MARKERS = ("Load failed!  No backup found.", "Main engine crash")
+SERVER_READY_MARKERS = ("Server started", "服务器已启动")
 ENDGAME_ROUTES = ("RebuildHeaven", "SeverHeaven", "AcceptStarAbyss")
 TOWN_RESIDENTS = ("HerbSectApprentice", "WanderingArtificer", "TribulationObserver",
                   "ArchiveScrollSpirit", "FallenHeavenMessenger")
@@ -360,6 +361,23 @@ def validate_reload(generated, reloaded, size, *, require_greenwood_approach=Fal
             raise ValueError(f"World audit changed after reload: {flag}")
 
 
+def wait_for_reloaded_world(process, report, output, timeout):
+    deadline = time.monotonic() + timeout
+    while True:
+        exit_code = process.poll()
+        tail = log_tail(output)
+        marker = next((marker for marker in FATAL_MARKERS if marker in tail), None)
+        if marker:
+            raise RuntimeError(f"Reload failed before server startup ({marker}); inspect {output}")
+        if exit_code is not None:
+            raise RuntimeError(f"Reload server exited with code {exit_code} before acceptance; inspect {output}")
+        if report.is_file() and any(marker in tail for marker in SERVER_READY_MARKERS):
+            return json.loads(report.read_text(encoding="utf-8"))
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f"Reload did not produce a world report and start the server; inspect {output}")
+        time.sleep(0.25)
+
+
 def verify_reload(command, tml, environment, root, report, timeout, *, reenabled=False, verify_gold_chest=False):
     env = dict(environment, XIANXIA_AUDIT_SUMMONS="1" if verify_gold_chest else "0",
                XIANXIA_AUDIT_GENERATED_WORLD="0", XIANXIA_AUDIT_RELOADED_WORLD="reenabled" if reenabled else "1")
@@ -378,17 +396,11 @@ def verify_reload(command, tml, environment, root, report, timeout, *, reenabled
                 ):
                     raise RuntimeError(f"Reload is missing natural gold chest transfer evidence; inspect {chest_report}")
                 print(f"Reloaded natural gold chest transfer passed: {len(result['checks'])} checks. Report: {chest_report}")
-            else:
-                deadline = time.monotonic() + timeout
-                while not report.exists():
-                    if process.poll() is not None or time.monotonic() >= deadline:
-                        raise RuntimeError(f"Reload did not produce a world report; inspect {output_path}")
-                    time.sleep(0.25)
+            return wait_for_reloaded_world(process, report, output_path, timeout)
         finally:
             if process.poll() is None:
                 process.kill()
             process.communicate(timeout=30)
-    return json.loads(report.read_text(encoding="utf-8"))
 
 
 def set_mod_config(save, **settings):

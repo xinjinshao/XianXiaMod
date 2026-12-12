@@ -15,6 +15,29 @@ with patch.object(sys, "path", [str(Path(spec.origin).parent), *sys.path]):
 
 
 class AuditWaitTests(unittest.TestCase):
+    def test_reload_requires_startup_after_the_world_report(self):
+        for ready in runner.SERVER_READY_MARKERS:
+            with self.subTest(ready=ready), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                report = root / "world.json"
+                log = root / "server.log"
+                report.write_text('{"WorldDifficulty": 2}', encoding="utf-8")
+                child = Mock()
+                child.poll.return_value = None
+                with patch.object(runner.time, "sleep", side_effect=lambda _: log.write_text(ready, encoding="utf-8")) as sleep:
+                    self.assertEqual(runner.wait_for_reloaded_world(child, report, log, 5), {"WorldDifficulty": 2})
+                    sleep.assert_called_once()
+                log.write_text("Main engine crash\n" + ready, encoding="utf-8")
+                with self.assertRaisesRegex(RuntimeError, "Reload failed before server startup"):
+                    runner.wait_for_reloaded_world(child, report, log, 5)
+                log.write_text("", encoding="utf-8")
+                child.poll.return_value = 1
+                with self.assertRaisesRegex(RuntimeError, "exited with code 1"):
+                    runner.wait_for_reloaded_world(child, report, log, 5)
+                child.poll.return_value = None
+                with self.assertRaisesRegex(RuntimeError, "world report and start the server"):
+                    runner.wait_for_reloaded_world(child, report, log, 0)
+
     def test_foundation_archives_require_real_distinct_files_and_retry_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             report = Path(temp) / "summon-audit.json"
@@ -49,6 +72,7 @@ class AuditWaitTests(unittest.TestCase):
             world_report = root / "reloaded-world-audit.json"
             world_report.write_text("{}", encoding="utf-8")
             child = Mock()
+            child.poll.return_value = None
             with patch.object(runner.subprocess, "Popen", return_value=child) as start:
                 for result in (
                     {"scope": "full", "checks": ["native natural gold chest at 20,120"]},
@@ -59,8 +83,11 @@ class AuditWaitTests(unittest.TestCase):
                     ):
                         runner.verify_reload([], root, {}, root, world_report, 5, verify_gold_chest=True)
                 valid = {"scope": "gold-chest", "checks": ["native natural gold chest at 20,120"]}
-                with patch.object(runner, "wait_for_report", return_value=valid) as wait:
+                with patch.object(runner, "wait_for_report", return_value=valid) as wait, patch.object(
+                    runner, "wait_for_reloaded_world", return_value={}
+                ) as ready:
                     self.assertEqual(runner.verify_reload([], root, {}, root, world_report, 5, verify_gold_chest=True), {})
+                ready.assert_called_once_with(child, world_report, root / "reload-server.log", 5)
                 self.assertEqual(start.call_args.kwargs["env"]["XIANXIA_AUDIT_SCOPE"], "gold-chest")
                 self.assertEqual(start.call_args.kwargs["env"]["XIANXIA_AUDIT_SUMMONS"], "1")
                 self.assertEqual(wait.call_args.args[1], root / "reloaded-gold-chest-audit.json")
