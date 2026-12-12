@@ -12,6 +12,7 @@ Mods: {
 					SupplyOffset: "{0}，{1}"
 					SupplyHere: "就在身边"
 					ScrollShop: "{0}（{1}）：可在商店购买{2}。"
+					RetryCraftToken: "制作{0}并使用，可重试尚未完成的天劫。"
 					PillShop: "{0}入住后，可到其商店购买{1}。"
 					ScrollCommission: "{0}（{1}）：本世界的首次委托奖励尚未领取，可先去领取{2}。"
 					SupplyHall: "万宗遗址木箱（{0}）。初始补给有6–10枚下品灵石、2–4枚器胚碎片、1–2瓶回忆药水和10支火把。"

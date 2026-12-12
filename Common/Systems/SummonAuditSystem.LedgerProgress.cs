@@ -2685,6 +2685,28 @@ public partial class SummonAuditSystem
         string preparation = SectLedger.GetPreparation(actor);
         check(preparation.Contains(blocked) && preparation.Contains(recipe),
             "native breakthrough preparation shows the retry token recipe even with the next breakthrough item carried");
+        int observerSlot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        NPC previousObserverSlot = Main.npc[observerSlot];
+        try
+        {
+            actor.Center = new Vector2(1600, 1600);
+            observerNpc.Center = actor.Center + new Vector2(160, 80);
+            Main.npc[observerSlot] = observerNpc;
+            string offset = ledger.GetLocalization("Guidance.SupplyOffset").Format(
+                ledger.GetLocalization("Guidance.SupplyRight").Format(10), ledger.GetLocalization("Guidance.SupplyDown").Format(5));
+            string shop = ledger.GetLocalization("Guidance.ScrollShop").Format(
+                Lang.GetNPCNameValue(observer.Type), offset, Lang.GetItemNameValue(token));
+            string housing = SectLedger.CommissionHousing(observer, actor);
+            observerNpc.active = true;
+            string withShop = SectLedger.GetPreparation(actor);
+            check(withShop.Contains(shop) && withShop.Contains(recipe) && !withShop.Contains(housing),
+                "native retry preparation locates the active observer while retaining the crafting option");
+            observerNpc.active = false;
+            string withoutShop = SectLedger.GetPreparation(actor);
+            check(!withoutShop.Contains(shop) && withoutShop.Contains(housing) && withoutShop.Contains(recipe),
+                "native retry preparation replaces a departed observer's shop direction with housing guidance");
+        }
+        finally { Main.npc[observerSlot] = previousObserverSlot; }
         check(!SectLedger.GetNextGuidance(actor, includeRetryDetails: false).Contains(recipe),
             "native ledger chat leaves the retry recipe to the preparation section");
         check(recipe.Length > 0 && withoutToken.Contains(recipe) && !withoutToken.Contains(use),

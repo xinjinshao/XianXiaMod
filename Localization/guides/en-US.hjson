@@ -12,6 +12,7 @@ Mods: {
 					SupplyOffset: "{0}, {1}"
 					SupplyHere: "within reach"
 					ScrollShop: "{0} ({1}) sells {2}."
+					RetryCraftToken: "Craft {0} and use it to retry the unfinished tribulation."
 					PillShop: "If {0} moves in, check their shop for {1}."
 					ScrollCommission: "{0} ({1}) has an unclaimed first commission reward in this world. Claim it for {2}."
 					SupplyHall: "Sect ruins chest ({0}). An untouched chest holds 6–10 Low-Grade Spirit Stones, 2–4 Artifact Blank Shards, 1–2 Recall Potions and 10 Torches."

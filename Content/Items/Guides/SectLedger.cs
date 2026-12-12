@@ -557,8 +557,15 @@ public class SectLedger : ModItem
         if (HasLocalItemOnCursor(player, token))
             return Guidance("RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
 
-        string acquisition = GuidanceValue("RetryTribulation");
-        return includeRecipe ? acquisition + RecipeGuidance(token) : acquisition;
+        if (!includeRecipe)
+            return GuidanceValue("RetryTribulation");
+
+        var observer = ModContent.GetInstance<TribulationObserver>();
+        string tokenName = Lang.GetItemNameValue(token);
+        string seller = TownLocation(player, observer.Type) is string location
+            ? Guidance("ScrollShop").Format(Lang.GetNPCNameValue(observer.Type), location, tokenName)
+            : CommissionHousing(observer, player);
+        return Guidance("RetryCraftToken").Format(tokenName) + RecipeGuidance(token) + "\n" + seller;
     }
 
     internal static string GetNextGuidance(Player player, bool includeRetryDetails = true)
