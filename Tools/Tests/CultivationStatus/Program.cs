@@ -52,7 +52,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
   string source=CultivationStatusText.BreakthroughSource(target);
   Check(!string.IsNullOrWhiteSpace(source)&&!source.Contains("{0}")&&!source.Contains("{1}")&&!source.Contains("{2}"),"Every breakthrough source formats real bilingual text without placeholders");
  }
- Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)==Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiAwakening",3,2,Language.NpcPrefix+"SpiritVeinFishingCrate"),"Awakening source formats shared recipe quantities and crate name");
+ Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening) == Language.GetTextValue(
+    "Mods.XianXia.BreakthroughGuide.Sources.QiAwakening", 3, 2, Language.NpcPrefix + "SpiritVeinFishingCrate",
+    Language.NpcPrefix + "LowGradeSpiritStone", Language.NpcPrefix + "SpiritGel", Language.NpcPrefix + "QiDrawingTalisman",
+    Terraria.Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench), CultivationStatusText.StageName(CultivationStage.QiAwakening)),
+    "Awakening source formats shared recipe quantities, localized station, item names and destination realm");
  string condensation = CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation);
  string gardenBlock = Language.NpcPrefix + "GreenwoodBiomeBlock";
  string gardenEnemy = Language.NpcPrefix + "HerbGardenVineSpirit";

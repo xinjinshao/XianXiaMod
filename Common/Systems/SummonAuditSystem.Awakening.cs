@@ -23,6 +23,18 @@ public partial class SummonAuditSystem
             && tooltipLines[0].Text == source && source.Contains(Lang.GetItemNameValue(crate))
             && !source.Contains("Mods.XianXia.") && !source.Contains("{0}"),
             "native talisman tooltip uses the localized ledger recipe and fishing source");
+        string talismanName = Lang.GetItemNameValue(ModContent.ItemType<QiDrawingTalisman>());
+        string stoneName = Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.LowGradeSpiritStone>());
+        string gelName = Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.SpiritGel>());
+        string benchName = Lang.GetItemNameValue(ItemID.WorkBench);
+        string realm = CultivationStatusText.StageName(CultivationStage.QiAwakening);
+        bool chinese = Terraria.Localization.Language.ActiveCulture ==
+            Terraria.Localization.GameCulture.FromCultureName(Terraria.Localization.GameCulture.CultureName.Chinese);
+        string instruction = chinese
+            ? $"在{benchName}用{QiDrawingTalisman.SpiritStoneCost}枚{stoneName}和{QiDrawingTalisman.SpiritGelCost}份{gelName}制作{talismanName}，手持使用即可进入{realm}。"
+            : $"At a {benchName}, combine {QiDrawingTalisman.SpiritStoneCost} × {stoneName} and {QiDrawingTalisman.SpiritGelCost} × {gelName} to craft a {talismanName}. Use the talisman to enter {realm}.";
+        check(source.StartsWith(instruction, StringComparison.Ordinal) && !source.Contains('{'),
+            "native shared awakening guide names the registered materials, station and item and explains how to enter the first realm");
         try {
             for (int i = 0; i < Netplay.Clients.Length; i++) Netplay.Clients[i] = new RemoteClient { Id = i, Socket = new AuditOutputSocket(i == 0), State = i == 0 ? 10 : 0, IsActive = i == 0 };
             foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server }) foreach (int stage in Enumerable.Range(0, 9)) foreach (bool full in new[] { false, true }) {

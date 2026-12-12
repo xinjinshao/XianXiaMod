@@ -82,7 +82,9 @@ public static class CultivationStatusText
         return target switch {
             CultivationStage.QiAwakening => Language.GetTextValue(key,
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
-                global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost, ItemName("SpiritVeinFishingCrate")),
+                global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost, ItemName("SpiritVeinFishingCrate"),
+                ItemName("LowGradeSpiritStone"), ItemName("SpiritGel"), ItemName("QiDrawingTalisman"),
+                Lang.GetItemNameValue(ItemID.WorkBench), StageName(CultivationStage.QiAwakening)),
             CultivationStage.QiCondensation => string.Join(" ", QiCondensationSources()),
             CultivationStage.Foundation => FoundationRecipeHint() + " " + FoundationStoneOptions() + " "
                 + FoundationCoreSource() + " " + Language.GetTextValue(key,
