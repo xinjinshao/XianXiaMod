@@ -46,6 +46,6 @@ public static class SpiritSummonRequirements
         int requiredMana = player.GetManaCost(item);
         if (player.statMana < requiredMana)
             return Language.GetTextValue(prefix + "ManaShortage", player.statMana, requiredMana);
-        return includeReady ? Language.GetTextValue(prefix + "Ready") : "";
+        return includeReady ? Language.GetTextValue(prefix + "Ready", requiredMana, slots) : "";
     }
 }

@@ -27,27 +27,27 @@ Mods: {
 			}
 			SmallArtifactPendant: {
 				DisplayName: "Small Artifact Pendant"
-				Tooltip: "Equipped: +1 energy per regeneration pulse. Hold and use to summon a small spirit for 10 mana (12 base summon damage, 1 minion slot, at most one per player). Right-click its buff to dismiss. Requires a free minion slot."
+				Tooltip: "Equipped: recover 1 additional spiritual energy per regeneration pulse.\nUse 10 mana to summon a small spirit with 12 base summon damage. Uses 1 minion slot.\nThe spirit closes in and deals contact damage. Right-click its buff to dismiss it."
 			}
 			FurnaceAshSpiritContract: {
 				DisplayName: "Furnace Ash Spirit Contract"
-				Tooltip: "Equipped: +8% summon damage. Use 12 mana to summon one Furnace Ash Spirit: 28 base damage, one minion slot, contact inflicts 2 seconds of fire. Cancel its buff to dismiss."
+				Tooltip: "Equipped: +8% summon damage.\nUse 12 mana to summon a Furnace Ash Spirit with 28 base summon damage. Uses 1 minion slot.\nContact attacks burn enemies for 2 seconds. Right-click its buff to dismiss it."
 			}
 			StarAbyssLarvaContract: {
 				DisplayName: "Star Abyss Larva Contract"
-				Tooltip: "Equipped: +10% summon damage and +5% spiritual energy cost. In Hardmode use 16 mana to summon one Star Abyss Spirit: 48 base damage, one minion slot, fires a summon bolt every second while keeping its distance. Cancel its buff to dismiss."
+				Tooltip: "Equipped: +10% summon damage and +5% spiritual energy cost.\nIn Hardmode, use 16 mana to summon a Star Abyss Spirit with 48 base summon damage. Uses 1 minion slot.\nKeeps its distance and fires a bolt every second, aiming ahead of moving enemies. Right-click its buff to dismiss it."
 			}
 			NascentSoulCloneTalisman: {
 				DisplayName: "Nascent Soul Clone Talisman"
-				Tooltip: "Equipped: +1 minion slot and +12% summon damage. After Plantera use 20 mana to summon a Nascent Soul: 62 base damage, one slot, two bolts at 75% damage every 75 ticks. Cancel its buff to dismiss."
+				Tooltip: "Equipped: +1 minion slot and +12% summon damage.\nAfter Plantera, use 20 mana to summon a Nascent Soul with 62 base summon damage. Uses 1 minion slot.\nFires two spread bolts every 1.25 seconds, each dealing 75% damage. Right-click its buff to dismiss it."
 			}
 			CelestialPuppetToken: {
 				DisplayName: "Celestial Puppet Token"
-				Tooltip: "Equipped: +1 minion slot and +14% summon damage. After Golem use 24 mana to summon a Celestial Puppet: 90 base damage, one slot, charges for 90 ticks then dashes for 18 ticks. Contact damage only during the dash. Cancel its buff to dismiss."
+				Tooltip: "Equipped: +1 minion slot and +14% summon damage.\nAfter Golem, use 24 mana to summon a Celestial Puppet with 90 base summon damage. Uses 1 minion slot.\nCharges for 1.5 seconds after acquiring a target, then dashes for 0.3 seconds. Deals contact damage during the dash. Right-click its buff to dismiss it."
 			}
 			ArchivedImmortalSoulContract: {
 				DisplayName: "Archived Immortal Soul Contract"
-				Tooltip: "Equipped: +2 minion slots and +18% summon damage. After Moon Lord use 30 mana to summon an Archived Soul: 120 base damage, two slots, three bolts at 75% damage every 90 ticks. Cancel its buff to dismiss."
+				Tooltip: "Equipped: +2 minion slots and +18% summon damage.\nAfter Moon Lord, use 30 mana to summon an Archived Soul with 120 base summon damage. Uses 2 minion slots.\nFires three spread bolts every 1.5 seconds, each dealing 75% damage. Right-click its buff to dismiss it."
 			}
 			LightningAvoidanceRune: {
 				DisplayName: "Lightning Avoidance Rune"

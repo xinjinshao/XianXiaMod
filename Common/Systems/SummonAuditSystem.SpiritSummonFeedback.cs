@@ -75,12 +75,21 @@ public partial class SummonAuditSystem
                     "native six-spirit item eligibility follows shared actual requirements: " + item.ModItem.Name + "/" + clientMode + "/" + scenario);
                 var tips = new System.Collections.Generic.List<TooltipLine>(); item.ModItem.ModifyTooltips(tips);
                 string key = "Mods.XianXia.SpiritSummon." + (expected.Length == 0 ? (scenario == 9 ? "ManaShortage" : "Ready") : expected);
-                string text = expected == "SlotsFull"
-                    ? Terraria.Localization.Language.GetTextValue(key,
-                        type == ModContent.ItemType<ArchivedImmortalSoulContract>() ? 2f : 1f, scenario == 13 ? 0.5f : 0f)
-                    : Terraria.Localization.Language.GetTextValue(key, manaBefore, actor.GetManaCost(item));
+                float slots = type == ModContent.ItemType<ArchivedImmortalSoulContract>() ? 2f : 1f;
+                int manaCost = actor.GetManaCost(item);
+                string text = expected switch
+                {
+                    "SlotsFull" => Terraria.Localization.Language.GetTextValue(key, slots, scenario == 13 ? 0.5f : 0f),
+                    "" when scenario == 9 => Terraria.Localization.Language.GetTextValue(key, manaBefore, manaCost),
+                    "" => Terraria.Localization.Language.GetTextValue(key, manaCost, slots),
+                    _ => Terraria.Localization.Language.GetTextValue(key)
+                };
                 check(text != key && tips.Single(tip => tip.Name == "SpiritSummonRequirement").Text == text,
                     "native six-spirit tooltip resolves actual local eligibility reason");
+                if (expected.Length == 0 && scenario == 10)
+                    check(text != Terraria.Localization.Language.GetTextValue(key, item.mana, slots)
+                        && text != Terraria.Localization.Language.GetTextValue(key, manaCost, slots + 1f),
+                        "native ready tooltip shows effective mana cost and this spirit's actual slot requirement");
                 check(actor.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>().CaptureSnapshot().Equals(before)
                     && actor.statMana == manaBefore && item.stack == 1, "native spirit eligibility preview does not spend mana, items or cultivation resources");
                 if (scenario == 9)

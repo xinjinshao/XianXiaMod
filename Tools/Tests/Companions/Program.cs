@@ -359,6 +359,12 @@ foreach(var summon in new ModItem[]{new SmallArtifactPendant(),new FurnaceAshSpi
   string tooltip = expected.Length != 0 ? expected : scenario == 8 ? "ManaShortage" : "Ready";
   Check(tips.Single(tip=>tip.Name=="SpiritSummonRequirement").Text=="Mods.XianXia.SpiritSummon."+tooltip
       && actor.statMana == manaBefore,"Six summon item tooltips show current requirements without spending mana");
+  if (tooltip == "Ready")
+  {
+   float slots = summon is ArchivedImmortalSoulContract ? 2f : 1f;
+   Check(Terraria.Localization.Language.LastArguments.SequenceEqual(new object[] { actor.GetManaCost(summon.Item), slots }),
+       "Ready summon tooltip uses the effective mana cost and exact minion slot requirement");
+  }
  }
 }
 Console.WriteLine($"Including shared spirit summon feedback: {assertions} assertions; engine boundaries mocked.");

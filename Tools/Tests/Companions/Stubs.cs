@@ -118,4 +118,9 @@ namespace XianXia.Content.Tiles.Stations {public class SectTrialAltarTile{} publ
 namespace Terraria.ID {public static class NetmodeID {public const int SinglePlayer=0,MultiplayerClient=1,Server=2;}}
 
 namespace Terraria.ModLoader { public class TooltipLine { public string Name,Text; public TooltipLine(object mod,string name,string text){Name=name;Text=text;} } }
-namespace Terraria.Localization { public static class Language { public static string GetTextValue(string key,params object[] args)=>key; } }
+namespace Terraria.Localization {
+ public static class Language {
+  public static object[] LastArguments { get; private set; } = Array.Empty<object>();
+  public static string GetTextValue(string key, params object[] args) { LastArguments = args; return key; }
+ }
+}

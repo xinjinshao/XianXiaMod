@@ -534,7 +534,7 @@ public partial class SummonAuditSystem
                     && Hints(0).Contains(Text("ManaShortage", 0, actor.GetManaCost(new Item(ClassPathManual.Candidate(0, 3))))),
                     $"native Four Paths exposes actual current mana costs for contracts and the starter pendant in {language}");
                 actor.statMana = 100;
-                check(summon.ModItem.CanUseItem(actor) && !Hints(5).Contains(Text("Ready"))
+                check(summon.ModItem.CanUseItem(actor) && !Hints(5).Contains(Text("Ready", actor.GetManaCost(summon), 2f))
                     && actor.statMana == 100 && actor.slotsMinions == 0 && actor.inventory.All(item => item.IsAir),
                     $"native Four Paths stays read-only without asserting a candidate is equipped in {language}");
             }

@@ -11,7 +11,7 @@
         "AlreadySummoned": "You already have this type of spirit; cancel its buff before summoning again.",
         "ProjectilesFull": "The projectile limit is full. Try again when a slot is available.",
         "ManaShortage": "Current mana: {0}. This summon requires {1}.",
-        "Ready": "Summoning conditions met."
+        "Ready": "Ready to summon. Mana cost: {0}. Minion slots used: {1}."
       }
     }
   }
