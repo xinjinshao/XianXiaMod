@@ -374,8 +374,26 @@ public partial class SummonAuditSystem
             }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
                 "native purchased Foundation trial schedules each expected warning across its full countdown");
-            check(Strikes().Length == warnings && Strikes().All(shot => shot.ModProjectile.CanDamage() == false),
+            Projectile[] remnants = Strikes();
+            check(remnants.Length == warnings && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
                 "native purchased Foundation trial completion immediately disarms its previously released strikes");
+            foreach (Projectile strike in remnants)
+            {
+                var center = strike.Center;
+                bool fadesInPlace = true;
+                for (int frame = 1; frame < TribulationLightningProjectile.CancellationFade; frame++)
+                {
+                    strike.Update(strike.whoAmI);
+                    fadesInPlace &= strike.active && strike.Center == center
+                        && strike.timeLeft == TribulationLightningProjectile.CancellationFade - frame
+                        && strike.ModProjectile.CanDamage() == false && !strike.ModProjectile.CanHitPlayer(actor);
+                }
+                check(fadesInPlace, "native completed Foundation strike fades in place without harm for each remaining frame");
+                strike.Update(strike.whoAmI);
+                check(!strike.active, "native completed Foundation strike expires on its final cancellation update");
+            }
+            check(!freeSlots.Keys.Any(index => Main.projectile[index].active),
+                "native purchased Foundation trial teardown leaves no active hazard or replacement projectile");
             var completed = state.CaptureSnapshot();
             check(completed.Stage == (byte)CultivationStage.Foundation && completed.Timer == 0 && completed.Kind == 0
                 && completed.TrialStage == 0 && completed.ClearedStages == 1 << (int)CultivationStage.Foundation
