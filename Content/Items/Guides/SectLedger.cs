@@ -1076,8 +1076,20 @@ public class SectLedger : ModItem
 
     private static string TownLocation(Player player, int type)
     {
-        NPC contact = Main.npc.Take(Main.maxNPCs).Where(n => n.active && n.type == type && n.life > 0)
-            .MinBy(n => Vector2.DistanceSquared(player.Center, n.Center));
+        static bool InWorld(Vector2 center) => center.X >= 0f && center.X < Main.maxTilesX * 16f
+            && center.Y >= 0f && center.Y < Main.maxTilesY * 16f;
+
+        if (player == null || !InWorld(player.Center) || Main.npc is not { } residents) return null;
+        NPC contact = null;
+        float bestDistance = float.PositiveInfinity;
+        for (int slot = 0; slot < Main.maxNPCs && slot < residents.Length; slot++) {
+            if (residents[slot] is not { active: true, townNPC: true, life: > 0 } resident
+                || resident.type != type || !InWorld(resident.Center)) continue;
+            float distance = Vector2.DistanceSquared(player.Center, resident.Center);
+            if (distance >= bestDistance) continue;
+            contact = resident;
+            bestDistance = distance;
+        }
         return contact == null ? null : NearbySupplyGuide.RelativeLocation(
             player.Center.ToTileCoordinates(), contact.Center.ToTileCoordinates());
     }

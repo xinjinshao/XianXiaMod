@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
@@ -111,6 +112,21 @@ public partial class SummonAuditSystem
                         contactNpc.Center = position + new Microsoft.Xna.Framework.Vector2(192, 0);
                         string moved = SectLedger.GetNextGuidance(actor);
                         check(moved.Contains(right) && !moved.Contains(here), $"native commission tracks movement {q.Id}");
+                        int alternateSlot = Enumerable.Range(0, Main.maxNPCs).First(index => index != slot && !Main.npc[index].active);
+                        NPC previousAlternate = Main.npc[alternateSlot];
+                        try {
+                            Main.npc[alternateSlot] = new NPC { active = true, townNPC = true, type = town.Type, life = 1,
+                                Center = position - new Vector2(64, 0) };
+                            string left = Location(Language.GetTextValue(prefix + "SupplyLeft", 4));
+                            check(SectLedger.GetNextGuidance(actor).Contains(left),
+                                $"native commission locator prefers the nearer living resident: {q.Id}");
+                            Main.npc[alternateSlot].Center = new Vector2(float.NaN, 0);
+                            check(SectLedger.GetNextGuidance(actor).Contains(right),
+                                $"native commission locator skips a resident with invalid coordinates: {q.Id}");
+                            Main.npc[alternateSlot] = null;
+                            check(SectLedger.GetNextGuidance(actor).Contains(right),
+                                $"native commission locator skips an unavailable NPC slot: {q.Id}");
+                        } finally { Main.npc[alternateSlot] = previousAlternate; }
                         contactNpc.active = false;
                         string absent = SectLedger.GetNextGuidance(actor);
                         string housing = SectLedger.CommissionHousing(town, actor);
