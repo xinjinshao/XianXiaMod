@@ -141,6 +141,11 @@ public partial class SummonAuditSystem
                 Main.tile[left + dx, y + dy - 7].ClearEverything();
             SetWorldProgress(5);
             AuditEarnedArchivedSoulContract(check, actor, x, y, stones);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
+            SetWorldProgress(3);
+            AuditEarnedNascentSoulClone(check, actor, x, y, stones);
         }
         finally
         {
@@ -308,6 +313,46 @@ public partial class SummonAuditSystem
 
     private sealed record SpiritContractLootSource(string Id, int NpcType, int BagType, (int Type, int Cost)[] Materials,
         int MaxDefeats = 5);
+
+    private static void AuditEarnedNascentSoulClone(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int altar = ModContent.ItemType<SectTrialAltar>();
+        int altarTile = ModContent.TileType<SectTrialAltarTile>();
+        int forge = ModContent.TileType<ArtifactForgeTile>();
+        int talisman = ModContent.ItemType<NascentSoulCloneTalisman>();
+        for (int dx = -2; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool placed = WorldGen.PlaceObject(x - 2, y, forge);
+        actor.AdjTiles();
+        check(placed && actor.adjTile[forge], "native Nascent Soul crafter reaches the placed artifact forge");
+
+        var sources = new[]
+        {
+            new SpiritContractLootSource("formless_sword_soul", ModContent.NPCType<FormlessSwordSoul>(),
+                ModContent.ItemType<FormlessSwordSoulBag>(), new[]
+                {
+                    (ModContent.ItemType<SectTrialToken>(), 4), (ModContent.ItemType<ArtifactBlankShard>(), 8), (stones, 20)
+                }),
+            new SpiritContractLootSource(nameof(ObsessedSwordCultivator), ModContent.NPCType<ObsessedSwordCultivator>(),
+                ItemID.None, new[] { (ModContent.ItemType<BrokenSwordIntent>(), 8) }, MaxDefeats: 64),
+            new SpiritContractLootSource(nameof(ScriptureArchiveEcho), ModContent.NPCType<ScriptureArchiveEcho>(),
+                ItemID.None, new[] { (ModContent.ItemType<TornScrollPage>(), 12) }, MaxDefeats: 64)
+        };
+        AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
+        {
+            int stationSlot = CraftProgressionAuditItem(check, actor, altar);
+            UseCraftedArenaPlaceable(actor, stationSlot, x, y);
+            actor.AdjTiles();
+            check(actor.inventory[stationSlot].IsAir && actor.adjTile[altarTile],
+                $"native earned Sect Trial Altar is placed and usable in mode {mode}");
+            int talismanSlot = CraftProgressionAuditItem(check, actor, talisman);
+            check(actor.inventory[talismanSlot].ModItem.CanUseItem(actor),
+                $"native earned Nascent Soul Clone Talisman is usable in mode {mode}");
+            var data = TileObjectData.GetTileData(altarTile, 0);
+            for (int dx = 0; dx < data.Width; dx++)
+            for (int dy = 0; dy < data.Height; dy++)
+                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+        });
+    }
 
     private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
         SpiritContractLootSource[] sources, Action<int> craft)
