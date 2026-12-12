@@ -92,7 +92,7 @@ public partial class SummonAuditSystem
                         FormattableString.Invariant($"native spirit side coverage: {name}; defense={defense}; frames={frames}; marked={boltDamage}; upper={upper}; lower={lower}"));
                 }
                 if (defense == 0)
-                    AuditSpiritEquipmentDamage(check, actor, item, spirit);
+                    AuditSpiritEquipmentDamage(check, actor, item, spirit, target);
                 ClearProjectiles();
                 foreach (NPC enemy in targets) enemy.active = false;
 
@@ -121,7 +121,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditSpiritEquipmentDamage(Action<bool, string> check, Player actor, Item item, Projectile spirit)
+    private static void AuditSpiritEquipmentDamage(Action<bool, string> check, Player actor, Item item, Projectile spirit, NPC target)
     {
         const int capacitySlot = 3, contractSlot = 4, vanitySlot = 14;
         // Keep the two-slot spirit legal throughout the test without adding summon damage.
@@ -152,6 +152,7 @@ public partial class SummonAuditSystem
         check(equippedDamage > baseDamage && spirit.damage == equippedDamage && actor.maxMinions == 4,
             $"native spirit damage follows equipped summon bonus for {name}; base={baseDamage}; expected={equippedDamage}; actual={spirit.damage}");
         CheckInFlightBolts(unbuffedBolts, baseDamage);
+        int unbuffedHit = MeasureCenterBoltHit(unbuffedBolts);
         Projectile[] boostedBolts = FireAndCheckBolts(equippedDamage);
 
         UpdateEquipment();
@@ -166,7 +167,14 @@ public partial class SummonAuditSystem
         check(actor.GetWeaponDamage(item) == baseDamage && spirit.damage == baseDamage && actor.maxMinions == 2,
             $"native vanity accessory grants neither spirit damage nor slots for {name}");
         CheckInFlightBolts(boostedBolts, equippedDamage);
-        FireAndCheckBolts(baseDamage);
+        int boostedHit = MeasureCenterBoltHit(boostedBolts);
+        Projectile[] returnedBolts = FireAndCheckBolts(baseDamage);
+        if (shotCount is 1 or 3)
+        {
+            int returnedHit = MeasureCenterBoltHit(returnedBolts);
+            check(unbuffedHit > 0 && boostedHit > unbuffedHit && returnedHit == unbuffedHit,
+                $"native central spirit bolt hit tracks launch stats across equipment changes for {name}; unbuffed={unbuffedHit}; boosted={boostedHit}; returned={returnedHit}");
+        }
 
         actor.armor[vanitySlot] = new Item();
         UpdateEquipment();
@@ -229,6 +237,33 @@ public partial class SummonAuditSystem
                 bolt.Update(bolt.whoAmI);
             check(bolts.Length == shotCount && bolts.All(shot => shot.active && shot.damage == BoltDamage(damage)),
                 $"native spirit bolts retain their launch damage {BoltDamage(damage)} after a summon stat change for {name}");
+        }
+
+        int MeasureCenterBoltHit(Projectile[] bolts)
+        {
+            // A two-shot fan has no center ray. Its damage is already checked on both spawned bolts.
+            if (bolts.Length != shotCount || shotCount is not (1 or 3)) return 0;
+            Projectile centerBolt = bolts.MinBy(shot =>
+            {
+                Vector2 bearing = (target.Center - shot.Center).SafeNormalize(Vector2.UnitX);
+                return Vector2.DistanceSquared(shot.velocity.SafeNormalize(Vector2.UnitX), bearing);
+            });
+            if (!centerBolt.active) return 0;
+
+            int life = target.life;
+            target.immune[actor.whoAmI] = 0;
+            var random = Main.rand;
+            try
+            {
+                Main.rand = new Terraria.Utilities.UnifiedRandom(2591);
+                for (int frame = 0; frame < 45 && centerBolt.active && target.life == life; frame++)
+                    centerBolt.Update(centerBolt.whoAmI);
+            }
+            finally
+            {
+                Main.rand = random;
+            }
+            return !centerBolt.active && centerBolt.penetrate == 0 ? life - target.life : 0;
         }
     }
 }
