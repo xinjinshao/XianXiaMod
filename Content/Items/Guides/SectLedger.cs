@@ -1082,12 +1082,25 @@ public class SectLedger : ModItem
             player.Center.ToTileCoordinates(), contact.Center.ToTileCoordinates());
     }
 
-    internal static string CommissionHousing(ModNPC town)
+    internal static string CommissionHousing(ModNPC town, Player viewer = null)
     {
         string name = Lang.GetNPCNameValue(town.Type);
         string StageOrItem<T>(CultivationStage stage) where T : ModItem =>
             Guidance("CommissionStageOrItem").Format(name, CultivationStatusText.StageName(stage),
                 Lang.GetItemNameValue(ModContent.ItemType<T>()));
+        bool AtStage(CultivationStage stage) => CultivationTownNPC.PlayerAtStage(viewer, stage);
+        bool HasItem<T>() where T : ModItem => CultivationTownNPC.PlayerHasMoveInItem(viewer, ModContent.ItemType<T>());
+        bool ready = viewer != null && (town switch
+        {
+            HerbSectApprentice => AtStage(CultivationStage.QiAwakening) || HasItem<GreenwoodRoot>(),
+            TribulationObserver => AtStage(CultivationStage.Foundation) || HasItem<TribulationCloudDew>(),
+            ArchiveScrollSpirit => AtStage(CultivationStage.GoldenCore) || HasItem<SectTrialToken>(),
+            WanderingArtificer => DownedBossSystem.DownedSpiritVeinWyrm || HasItem<FurnaceSlagIron>(),
+            FallenHeavenMessenger => AtStage(CultivationStage.NascentSoul)
+                || DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian"),
+            _ => false
+        });
+        if (ready) return Guidance("CommissionHousingReady").Format(name);
         return town switch
         {
             HerbSectApprentice => StageOrItem<GreenwoodRoot>(CultivationStage.QiAwakening),
@@ -1113,7 +1126,7 @@ public class SectLedger : ModItem
         if (contact != null && ModContent.GetInstance<SectLedger>().Mod.TryFind<ModNPC>(contact, out var town))
             next += "\n" + (TownLocation(player, town.Type) is string location
                 ? Guidance("CommissionLocation").Format(Lang.GetNPCNameValue(town.Type), location)
-                : CommissionHousing(town));
+                : CommissionHousing(town, player));
         if (next.Length == 0)
             next = GuidanceValue("CommissionNoneReady");
         return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next;

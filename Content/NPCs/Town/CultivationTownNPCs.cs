@@ -258,8 +258,7 @@ public abstract class CultivationTownNPC : ModNPC
     {
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player is { dead: false, ghost: false } && player.TryGetModPlayer<XianXiaPlayer>(out var cultivation)
-                && cultivation.cultivationStage >= stage)
+            if (PlayerAtStage(player, stage))
             {
                 return true;
             }
@@ -273,7 +272,7 @@ public abstract class CultivationTownNPC : ModNPC
         int itemType = ModContent.ItemType<T>();
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player is { dead: false, ghost: false } && player.HasItem(itemType))
+            if (PlayerHasMoveInItem(player, itemType))
             {
                 return true;
             }
@@ -285,6 +284,13 @@ public abstract class CultivationTownNPC : ModNPC
     protected static XianXiaPlayer LocalCultivation =>
         Main.LocalPlayer is { active: true, dead: false, ghost: false } viewer
             && viewer.TryGetModPlayer<XianXiaPlayer>(out var cultivation) ? cultivation : null;
+
+    internal static bool PlayerAtStage(Player player, CultivationStage stage) =>
+        player is { active: true, dead: false, ghost: false } && player.TryGetModPlayer<XianXiaPlayer>(out var cultivation)
+        && cultivation.cultivationStage >= stage;
+
+    internal static bool PlayerHasMoveInItem(Player player, int itemType) =>
+        player is { active: true, dead: false, ghost: false } && player.HasItem(itemType);
 
     protected static bool LocalAtStage(CultivationStage stage)
     {

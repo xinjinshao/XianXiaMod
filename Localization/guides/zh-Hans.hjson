@@ -143,9 +143,10 @@ Mods: {
 					CommissionNoneReady: "当前没有待领取宗门委托。"
 					CommissionProgress: "本世界宗门委托已领取 {0}/{1} 项。"
 					CommissionLocation: "领取委托奖励：{0}（{1}）。"
-					CommissionStageOrItem: "{0}暂不在场。请留出合适的空房，任一玩家达到{1}境或随身携带{2}即可满足入住条件。"
-					CommissionBossOrItem: "{0}暂不在场。请留出合适的空房，击败{1}或让任一玩家随身携带{2}即可满足入住条件。"
-					CommissionStageOrBoss: "{0}暂不在场。请留出合适的空房，任一玩家达到{1}境或本世界已击败{2}即可满足入住条件。"
+					CommissionHousingReady: "{0}已满足入住条件。请为其留出一间合适的空房。"
+					CommissionStageOrItem: "{0}暂不在场。请留出合适的空房，任一存活玩家达到{1}境或随身携带{2}即可满足入住条件。"
+					CommissionBossOrItem: "{0}暂不在场。请留出合适的空房，击败{1}或让任一存活玩家随身携带{2}即可满足入住条件。"
+					CommissionStageOrBoss: "{0}暂不在场。请留出合适的空房，任一存活玩家达到{1}境或本世界已击败{2}即可满足入住条件。"
 					CommissionAllClaimed: "本世界的 {0} 项宗门委托均已领取。"
 				}
 			}

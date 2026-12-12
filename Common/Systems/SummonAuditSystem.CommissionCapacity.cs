@@ -113,7 +113,7 @@ public partial class SummonAuditSystem
                         check(moved.Contains(right) && !moved.Contains(here), $"native commission tracks movement {q.Id}");
                         contactNpc.active = false;
                         string absent = SectLedger.GetNextGuidance(actor);
-                        string housing = SectLedger.CommissionHousing(town);
+                        string housing = SectLedger.CommissionHousing(town, actor);
                         check(!absent.Contains(right) && housing.Length > 0 && absent.Contains(housing) && !moved.Contains(housing),
                             $"native commission replaces absent contact with housing guidance {q.Id}");
                     }

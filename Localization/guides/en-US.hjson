@@ -143,9 +143,10 @@ Mods: {
 					CommissionNoneReady: "No sect commissions are ready to claim."
 					CommissionProgress: "{0}/{1} sect commissions claimed in this world."
 					CommissionLocation: "Collect your reward from {0} ({1})."
-					CommissionStageOrItem: "{0} is away. Keep a suitable house vacant. They can move in once any player reaches {1} or carries {2}."
-					CommissionBossOrItem: "{0} is away. Keep a suitable house vacant. Defeat {1} or have any player carry {2}."
-					CommissionStageOrBoss: "{0} is away. Keep a suitable house vacant. They can move in once any player reaches {1} or {2} has been defeated in this world."
+					CommissionHousingReady: "{0} is eligible to move in. Keep a suitable house vacant for them."
+					CommissionStageOrItem: "{0} is away. Keep a suitable house vacant. A living player must have reached {1} or carry {2}."
+					CommissionBossOrItem: "{0} is away. Keep a suitable house vacant. Defeat {1} or have a living player carry {2}."
+					CommissionStageOrBoss: "{0} is away. Keep a suitable house vacant. A living player must have reached {1}, or {2} must have been defeated in this world."
 					CommissionAllClaimed: "All {0} sect commissions in this world have been claimed."
 				}
 			}

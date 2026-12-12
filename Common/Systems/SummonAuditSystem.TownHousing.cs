@@ -87,6 +87,8 @@ public partial class SummonAuditSystem
                 cultivation.cultivationStage = stage > CultivationStage.None ? stage - 1 : CultivationStage.None;
                 check(!npc.CanTownNPCSpawn(0), $"native town eligibility starts locked for {npc.Name}");
                 string housing = Content.Items.Guides.SectLedger.CommissionHousing(npc);
+                string readyHousing = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.CommissionHousingReady",
+                    Lang.GetNPCNameValue(npc.Type));
                 check(housing.Contains(Lang.GetNPCNameValue(npc.Type)) && !housing.Contains("Mods.") && !housing.Contains("{")
                     && (stage == CultivationStage.None || housing.Contains(CultivationStatusText.StageName(stage)))
                     && (item == ItemID.None || housing.Contains(Lang.GetItemNameValue(item)))
@@ -99,11 +101,15 @@ public partial class SummonAuditSystem
                     cultivation.cultivationStage = stage;
                     player.ghost = true;
                     check(!npc.CanTownNPCSpawn(0), $"native town realm eligibility ignores ghost spectators for {npc.Name}");
+                    check(Content.Items.Guides.SectLedger.CommissionHousing(npc, player) == housing,
+                        $"native housing guidance does not count a spectator's realm: {npc.Name}");
                     player.ghost = false;
                     player.dead = true;
                     check(!npc.CanTownNPCSpawn(0), $"native town realm eligibility ignores dead players for {npc.Name}");
                     player.dead = false;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility at exact realm for {npc.Name}");
+                    check(Content.Items.Guides.SectLedger.CommissionHousing(npc, player) == readyHousing && !readyHousing.Contains("Mods."),
+                        $"native housing guidance recognizes the viewer at the required realm: {npc.Name}");
                     cultivation.cultivationStage = CultivationStage.None;
                 }
                 if (item != ItemID.None)
@@ -113,6 +119,8 @@ public partial class SummonAuditSystem
                     check(!npc.CanTownNPCSpawn(0), $"native town item eligibility ignores ghost spectators for {npc.Name}");
                     player.ghost = false;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility from carried item for {npc.Name}");
+                    check(Content.Items.Guides.SectLedger.CommissionHousing(npc, player) == readyHousing,
+                        $"native housing guidance recognizes a carried unlock item: {npc.Name}");
                     player.active = false;
                     check(!npc.CanTownNPCSpawn(0), $"native town eligibility ignores offline inventory for {npc.Name}");
                     player.active = true;
@@ -125,6 +133,8 @@ public partial class SummonAuditSystem
                         DownedBossSystem.DownedBosses.Add(guardian);
                     player.ghost = true;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility from shared boss progress for {npc.Name}");
+                    check(Content.Items.Guides.SectLedger.CommissionHousing(npc, player) == readyHousing,
+                        $"native housing guidance recognizes a shared boss unlock: {npc.Name}");
                     player.ghost = false;
                     DownedBossSystem.DownedSpiritVeinWyrm = false;
                     DownedBossSystem.DownedBosses.Remove(guardian);
