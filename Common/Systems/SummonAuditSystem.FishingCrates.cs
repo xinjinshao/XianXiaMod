@@ -3155,6 +3155,48 @@ public partial class SummonAuditSystem
                     check(condensedState.cultivationStage == CultivationStage.Foundation && !condensedState.CanRetryTribulation()
                         && CondensedCount(nextPill) == 0 && CondensedCount(ItemID.WorkBench) == 1,
                         "native original angler completes Foundation with the fished pill and retains the original workbench");
+
+                    string foundationPath = Path.ChangeExtension(path, null) + "-Foundation.plr";
+                    WriteCultivationPlayerFiles(condensed, foundationPath);
+                    var foundationFile = Player.LoadPlayer(foundationPath, false);
+                    check(foundationFile?.Player != null && foundationFile.customDataFail == null,
+                        "native original angler loads its completed Foundation player and mod data");
+                    Player founded = foundationFile.Player;
+                    var foundedState = founded.GetModPlayer<XianXiaPlayer>();
+                    var completed = condensedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+                    check(foundedState.CaptureSnapshot() == completed
+                        && foundedState.maxSpiritualEnergy == condensedState.maxSpiritualEnergy
+                        && (completed.ClearedStages & (1 << (int)CultivationStage.Foundation)) != 0
+                        && foundedState.TribulationSession == 0 && !foundedState.CanRetryTribulation(),
+                        "native original angler retains completed Foundation, its reward, and no active trial after reload");
+                    int FoundedCount(int type) => founded.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+                    check(new[] { root, stone, gel, slag, ItemID.Bottle, ItemID.WorkBench, ItemID.WoodFishingPole, ItemID.Worm }
+                        .All(type => FoundedCount(type) == CondensedCount(type))
+                        && new[] { nextPill, incense.Type, gardenSummon.Type, cloudSummon.Type }.All(type => FoundedCount(type) == 0),
+                        "native Foundation save preserves earned gear and inventory without restoring any consumed breakthrough or summon item");
+
+                    var earnedWorld = new TagCompound();
+                    worldProgress.SaveWorldData(earnedWorld);
+                    string worldDataPath = Path.ChangeExtension(foundationPath, ".progress.dat");
+                    TagIO.ToFile(earnedWorld, worldDataPath);
+                    var earnedBosses = DownedBossSystem.DownedBosses.ToHashSet();
+                    int earnedReputation = DownedBossSystem.SectReputation;
+                    worldProgress.ClearWorld();
+                    worldProgress.LoadWorldData(TagIO.FromFile(worldDataPath));
+                    check(new[] { wyrm, garden, cloud }.All(DownedBossSystem.DownedBosses.Contains)
+                        && DownedBossSystem.DownedBosses.SetEquals(earnedBosses)
+                        && DownedBossSystem.SectReputation == earnedReputation,
+                        "native world progression data restores the original angler's three earned boss flags and reputation");
+                    founded.whoAmI = condensed.whoAmI;
+                    founded.active = true;
+                    Main.player[founded.whoAmI] = founded;
+                    string goldenTarget = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+                        CultivationStatusText.StageName(CultivationStage.GoldenCore),
+                        Lang.GetItemNameValue(ModContent.ItemType<StarEclipseCrystal>()));
+                    check(SectLedger.GetPreparation(founded).StartsWith(goldenTarget, StringComparison.Ordinal)
+                        && !CombinedHooks.CanUseItem(founded, new Item(nextPill))
+                        && foundedState.CaptureSnapshot() == completed,
+                        "native reloaded Foundation angler sees Golden Core preparation and cannot repeat the spent breakthrough");
                 }
                 finally
                 {
