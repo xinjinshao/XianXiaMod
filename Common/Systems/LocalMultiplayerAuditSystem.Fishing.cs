@@ -22,6 +22,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingCrateSeeded, fishingCrateReady, fishingCrateOpened;
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks, fishingCrateProgressStep;
+    private int fishingDustAwarded;
+    private bool fishedMoonboneCrafted;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
     private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
@@ -315,10 +317,16 @@ public sealed partial class LocalMultiplayerAuditSystem
             fishingCrateOpened = true;
         }
 
-        CheckFishingRewards(angler, observer, crate, 1, stone, material);
+        if (moonbone && fishingRewardStableTicks >= 30)
+        {
+            CheckFishedMoonboneCraft(server, localAngler, angler, observer, material);
+            return;
+        }
+        CheckFishingRewards(angler, observer, crate, 1, stone, material, craftMoonbone: moonbone);
     }
 
-    private void CheckFishingRewards(Player angler, Player observer, int crate, int cratesLeft, int stone, int material, bool awaken = false)
+    private void CheckFishingRewards(Player angler, Player observer, int crate, int cratesLeft, int stone, int material,
+        bool awaken = false, bool craftMoonbone = false)
     {
         int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, material);
         if (FishingInventoryCount(angler, crate) != cratesLeft || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
@@ -337,7 +345,51 @@ public sealed partial class LocalMultiplayerAuditSystem
             fishingStonesAwarded = stones;
             fishingGelAwarded = materials;
         }
+        else if (craftMoonbone) fishingDustAwarded = materials;
         else if (!reload) role = null;
+    }
+
+    private void CheckFishedMoonboneCraft(bool server, bool localAngler, Player angler, Player observer, int dust)
+    {
+        if (!File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
+        int moonbone = ModContent.ItemType<Moonbone>();
+        int cost = Moonbone.ColdMoonDustCost;
+        if (localAngler && !fishedMoonboneCrafted)
+        {
+            int input = System.Array.FindIndex(angler.inventory, item => item.type == dust && item.stack == fishingDustAwarded);
+            int output = System.Array.FindIndex(angler.inventory, 0, 50, item => item.IsAir);
+            if (input < 0 || output < 0 || !Main.mouseItem.IsAir || angler.HasItem(moonbone))
+            { FailWipe("unexpected Moonbone conversion inventory"); return; }
+            bool adjacent = angler.adjTile[TileID.WorkBenches];
+            var mouse = (Main.mouseLeft, Main.mouseLeftRelease);
+            try
+            {
+                angler.adjTile[TileID.WorkBenches] = true;
+                Recipe recipe = AvailableChestRecipe(moonbone);
+                if (recipe == null) { FailWipe("unlocked Moonbone recipe was unavailable"); return; }
+                Main.CraftItem(recipe);
+                if (Main.mouseItem.type != moonbone || Main.mouseItem.stack != 1)
+                { FailWipe("native Moonbone recipe did not yield one item"); return; }
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                ItemSlot.LeftClick(angler.inventory, ItemSlot.Context.InventoryItem, output);
+                if (!Main.mouseItem.IsAir || angler.inventory[output].type != moonbone || angler.inventory[output].stack != 1
+                    || FishingInventoryCount(angler, dust) != fishingDustAwarded - cost)
+                { FailWipe("native Moonbone conversion did not debit the crate dust or stow the result"); return; }
+                NetMessage.SendData(MessageID.SyncEquipment, number: angler.whoAmI, number2: input);
+                NetMessage.SendData(MessageID.SyncEquipment, number: angler.whoAmI, number2: output);
+                fishedMoonboneCrafted = true;
+            }
+            finally
+            {
+                angler.adjTile[TileID.WorkBenches] = adjacent;
+                (Main.mouseLeft, Main.mouseLeftRelease) = mouse;
+            }
+        }
+        if (!server && role == "Reader0" && !fishedMoonboneCrafted) return;
+        if (FishingInventoryCount(angler, moonbone) != 1 || FishingInventoryCount(angler, dust) != fishingDustAwarded - cost
+            || observer.HasItem(moonbone) || observer.HasItem(dust)) return;
+        Report($"Loopback fishing Moonbone crafted {role} dust={fishingDustAwarded - cost} moonbone=1");
+        role = null;
     }
 
     private bool SaveFishingCharacter(Player angler)

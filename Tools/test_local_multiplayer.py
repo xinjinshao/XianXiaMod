@@ -1607,7 +1607,13 @@ def run(engine, dotnet, package, readers, world):
                             (root / name / "unlock-fishing-crate.enabled").touch()
                         for name in roles:
                             wait_for(name, f"Loopback fishing crate unlocked {name}")
-                open_fishing_crate()
+                _, materials = open_fishing_crate()
+                if fishing_crate_moonbone:
+                    for name in roles:
+                        (root / name / "craft-fished-moonbone.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback fishing Moonbone crafted {name} dust={int(materials) - 2} moonbone=1")
+                    print("Verified native Moonbone crafting and inventory sync on all peers", flush=True)
                 return
             if starter_natural_slime:
                 collected = 0
