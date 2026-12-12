@@ -706,6 +706,16 @@ public partial class SummonAuditSystem
                         ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() }
                     .All(type => daoSource.Contains(Lang.GetItemNameValue(type))),
                     "native bilingual Dao source lists both bosses in order and identifies their distinct summons and shared material");
+                int ritualType = ModContent.ItemType<MoonboneRitualTalisman>();
+                var ritual = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled && recipe.createItem.type == ritualType);
+                string ritualAltarName = ledger.GetLocalization("Guidance.DemonAltar").Value;
+                check(ritual.requiredItem.All(ingredient => daoSource.Contains(ingredient.Name, StringComparison.Ordinal))
+                    && ritual.HasTile(TileID.WorkBenches) && daoSource.Contains(Lang.GetItemNameValue(ItemID.WorkBench), StringComparison.Ordinal)
+                    && new[] { ModContent.ItemType<SummonMoonboneRitualTalisman>(), ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() }
+                        .All(type => Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == type
+                            && recipe.HasTile(TileID.DemonAltar) && recipe.HasIngredient(ritualType)))
+                    && daoSource.Contains(ritualAltarName, StringComparison.Ordinal) && !daoSource.Contains("Mods.XianXia.") && !daoSource.Contains("{"),
+                    "native bilingual Dao guidance names the registered ritual ingredients and their two crafting stations");
                 var beginner = new Player();
                 var beginnerState = beginner.GetModPlayer<XianXiaPlayer>();
                 foreach (var (stage, station) in new[] {

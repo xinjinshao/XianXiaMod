@@ -37,7 +37,7 @@
           "DaoSeveringGate": "Clear your {2} trial and defeat {0}, then {1}. Use the dust to begin the Dao Severing tribulation.",
           "DaoSeveringAbyssSource": "After Moon Lord, hunt {0} in the Moonbone Abyss for dust.",
           "DaoSeveringBossSource": "{0} and {1} drop dust in Classic mode. Open their treasure bags in Expert or Master mode.",
-          "DaoSevering": "Craft {2} from Moonbone and Low-Grade Spirit Stones at a Work Bench, then craft {0} and {1} at a Demon or Crimson Altar. Use each summon at night in the Moonbone Abyss. If needed, place at least {4} {3} nearby to create an artificial abyss."
+          "DaoSevering": "Use {5} and {6} to craft {2} at a {7}, then craft {0} and {1} at a {8}. Use each summon at night in the Moonbone Abyss. If needed, place at least {4} {3} nearby to create an artificial abyss."
         },
         "Next": "Next realm: {0} | Hold and use: {1}",
         "Ready": "Current breakthrough requirements are met. Prepare the item and use it while held. Advancement may begin a tribulation.",

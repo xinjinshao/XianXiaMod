@@ -107,7 +107,9 @@ public static class CultivationStatusText
                 MoonboneAbyssBiome.RequiredTiles, NpcName("MoonboneCultivator"), ItemName("Moonbone")),
             CultivationStage.DaoSevering => string.Join(" ", DaoSeveringDustSources()) + " " + Language.GetTextValue(key,
                 ItemName("SummonMoonboneRitualTalisman"), ItemName("SummonMoonboneRitualTalismanOldHeavenDaoCore"),
-                ItemName("MoonboneRitualTalisman"), ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles),
+                ItemName("MoonboneRitualTalisman"), ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles,
+                ItemName("Moonbone"), ItemName("LowGradeSpiritStone"), Lang.GetItemNameValue(ItemID.WorkBench),
+                Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.DemonAltar")),
             _ => Language.GetTextValue(key)
         };
     }
