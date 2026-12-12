@@ -162,14 +162,15 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = player.whoAmI;
             Main.mouseItem = new Item();
+            int reserve = Count(stone);
             player.inventory[Array.FindIndex(player.inventory, item => item.IsAir)] = new Item(stone, 34);
             player.adjTile[TileID.WorkBenches] = true;
             CraftProgressionAuditItem(check, player, rubbing);
-            check(Count(fragment) == collected - 4 && Count(stone) == 31 && Count(rubbing) == 1,
+            check(Count(fragment) == collected - 4 && Count(stone) == reserve + 31 && Count(rubbing) == 1,
                 "native rubbing crafting spends four pre-boss fragments and three stones");
             player.adjTile[TileID.DemonAltar] = true;
             int summonSlot = CraftProgressionAuditItem(check, player, summon);
-            check(Count(rubbing) == 0 && Count(stone) == 0, "native Guardian summon crafting spends its actual rubbing and thirty-one stones");
+            check(Count(rubbing) == 0 && Count(stone) == reserve, "native Guardian summon crafting spends its actual rubbing and thirty-one stones");
             return summonSlot;
         }
         finally

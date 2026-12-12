@@ -18,6 +18,8 @@ namespace XianXia.Common.Systems;
 
 public partial class SummonAuditSystem
 {
+    private const int StarAbyssAuditStoneCost = 25;
+
     private static int AuditStarAbyssCrystalSource(Action<bool, string> check, Player actor, int crystalType)
     {
         const string furnaceGolem = "black_furnace_iron_golem";
@@ -144,7 +146,7 @@ public partial class SummonAuditSystem
 
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
-            int stoneBudget = Math.Max(25, Amount(stone));
+            int stoneBudget = Math.Max(StarAbyssAuditStoneCost, Amount(stone));
             if (Amount(stone) < stoneBudget)
                 actor.inventory[Array.FindIndex(actor.inventory, item => item.IsAir)] = new Item(stone, stoneBudget - Amount(stone));
             actor.adjTile[TileID.WorkBenches] = true;
@@ -153,7 +155,7 @@ public partial class SummonAuditSystem
                 "native membrane crafting consumes four pre-boss crystals and three stones");
             actor.adjTile[TileID.DemonAltar] = true;
             int summonSlot = CraftToInventory(summon);
-            check(Amount(membrane) == 0 && Amount(stone) == stoneBudget - 25,
+            check(Amount(membrane) == 0 && Amount(stone) == stoneBudget - StarAbyssAuditStoneCost,
                 "native altar crafting consumes the actual membrane and twenty-two stones");
             return summonSlot;
         }

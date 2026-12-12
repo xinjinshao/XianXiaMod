@@ -622,6 +622,7 @@ public partial class SummonAuditSystem
                 "native inventory accepts the actual sect enemy trial-token drop");
 
             int stoneSlot = Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
+            int reserve = player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack);
             player.inventory[stoneSlot] = new Item(stone, 25);
             Main.mouseItem = new Item();
             Recipe AvailableRecipe() => Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
@@ -634,11 +635,11 @@ public partial class SummonAuditSystem
             Recipe recipe = AvailableRecipe();
             check(recipe != null, "native altar offers the Sword Soul summon with the earned trial token");
             Main.CraftItem(recipe!);
-            int summonSlot = player.inventory[slot].IsAir ? slot : stoneSlot;
+            int summonSlot = player.inventory[slot].IsAir ? slot : Array.FindIndex(player.inventory, 0, 58, item => item.IsAir);
             Main.mouseLeft = Main.mouseLeftRelease = true;
             ItemSlot.LeftClick(player.inventory, ItemSlot.Context.InventoryItem, summonSlot);
             check(player.inventory[summonSlot].type == summonType && player.inventory[summonSlot].stack == 1
-                && Main.mouseItem.IsAir && !player.HasItem(stone)
+                && Main.mouseItem.IsAir && player.inventory.Take(58).Where(item => item.type == stone).Sum(item => item.stack) == reserve
                 && player.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) == tokenCount - 1,
                 "native Sword Soul crafting spends one earned token and twenty-five stones for one summon");
             player.selectedItem = summonSlot;

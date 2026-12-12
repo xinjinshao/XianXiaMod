@@ -1028,16 +1028,26 @@ public partial class SummonAuditSystem
                     reward.active = false;
                 }
                 foreach (Item reward in rewards) Carry(reward);
-                crateSlot = LandCrate();
-                RightClickCrateSlot();
-                Item[] additionalRewards = Rewards();
-                check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && additionalRewards.Length == 2
-                    && additionalRewards.Any(item => item.type == crate.BiomeMaterialType && item.stack is >= 2 and <= 4)
-                    && additionalRewards.Any(item => item.type == ModContent.ItemType<LowGradeSpiritStone>() && item.stack is >= 4 and <= 8),
-                    $"native second landed {crate.Name} supplies another actual pair of Foundation Pill ingredients");
-                foreach (Item reward in additionalRewards) Carry(reward);
+                void LandAndCarry()
+                {
+                    crateSlot = LandCrate();
+                    RightClickCrateSlot();
+                    Item[] additionalRewards = Rewards();
+                    check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && additionalRewards.Length == 2
+                        && additionalRewards.Any(item => item.type == crate.BiomeMaterialType && item.stack is >= 2 and <= 4)
+                        && additionalRewards.Any(item => item.type == ModContent.ItemType<LowGradeSpiritStone>() && item.stack is >= 4 and <= 8),
+                        $"native additional landed {crate.Name} supplies another actual pair of progression ingredients");
+                    foreach (Item reward in additionalRewards) Carry(reward);
+                }
+                LandAndCarry();
                 if (crate is FurnaceFishingCrate)
+                {
+                    int stone = ModContent.ItemType<LowGradeSpiritStone>();
+                    int required = FoundationPill.SpiritStoneCost + StarAbyssAuditStoneCost;
+                    while (ItemIO.Load(carriedRouteIngredients[stone]).stack < required)
+                        LandAndCarry();
                     AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
+                }
             }
             if (crate is MoonboneFishingCrate && carriedRouteIngredients != null)
             {
@@ -1374,6 +1384,8 @@ public partial class SummonAuditSystem
             reloaded.whoAmI = trialAngler.whoAmI;
             reloaded.active = true;
             reloaded.Center = trialAngler.Center;
+            check(expectedMaterials[stone] >= StarAbyssAuditStoneCost,
+                "native freshwater crate-funded character carries enough fished stones to craft both Star Abyss recipes without a fixture grant");
             AuditReloadedGoldenCore(check, reloaded);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
             check(reloadedState.cultivationStage == CultivationStage.GoldenCore && !reloadedState.CanRetryTribulation()
@@ -1382,8 +1394,7 @@ public partial class SummonAuditSystem
 
             int crystal = ModContent.ItemType<StarEclipseCrystal>();
             int crystalsLeft = reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack);
-            // The Star Abyss fixture tops up to 25 stones and spends 25 across the membrane and summon recipes.
-            expectedMaterials[stone] = Math.Max(0, expectedMaterials[stone] - 25);
+            expectedMaterials[stone] -= StarAbyssAuditStoneCost;
             string goldenPath = Path.Combine(directory, "FreshwaterGoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
             WriteCultivationPlayerFiles(reloaded, goldenPath);
             var goldenSave = Player.LoadPlayer(goldenPath, false);
