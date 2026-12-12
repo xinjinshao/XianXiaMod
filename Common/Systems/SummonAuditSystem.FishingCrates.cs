@@ -3030,6 +3030,55 @@ public partial class SummonAuditSystem
                 {
                     if (previouslyDowned) DownedBossSystem.DownedBosses.Add(cloud);
                 }
+
+                const string wyrm = "spirit_vein_wyrm";
+                var worldProgress = ModContent.GetInstance<DownedBossSystem>();
+                var savedProgress = new TagCompound();
+                worldProgress.SaveWorldData(savedProgress);
+                var oldItems = Main.item.Where(item => item.active).ToHashSet();
+                var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+                var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
+                var killCounts = (int[])NPC.killCount.Clone();
+                var combatText = Main.combatText;
+                try
+                {
+                    Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
+                    var incense = ModContent.GetInstance<SpiritVeinIncense>();
+                    var incenseRecipe = Main.recipe.Take(Recipe.numRecipes).Single(recipe => !recipe.Disabled
+                        && recipe.createItem.type == incense.Type);
+                    int incenseGel = incenseRecipe.requiredItem.Single(item => item.type == gel).stack;
+                    int incenseStones = incenseRecipe.requiredItem.Single(item => item.type == stone).stack;
+                    AuditCollectIncenseGel(check, condensed, Math.Max(0, incenseGel - CondensedCount(gel)), oldItems);
+                    int gelBeforeIncense = CondensedCount(gel), stonesBeforeIncense = CondensedCount(stone);
+                    int incenseBenchX = benchX + 3;
+                    for (int dx = 0; dx < 2; dx++)
+                    {
+                        Main.tile[incenseBenchX + dx, y].ClearEverything();
+                        Main.tile[incenseBenchX + dx, y + 1].ResetToType(TileID.Stone);
+                    }
+                    condensed.Center = new Vector2((incenseBenchX + 2) * 16, y * 16);
+                    AuditPlaceCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    int incenseSlot = CraftProgressionAuditItem(check, condensed, incense.Type);
+                    check(CondensedCount(gel) == gelBeforeIncense - incenseGel
+                        && CondensedCount(stone) == stonesBeforeIncense - incenseStones,
+                        "native condensed angler spends remaining fished stones and gathered gel on wyrm incense");
+                    AuditRecoverCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    DownedBossSystem.DownedBosses.Remove(wyrm);
+                    AuditUseEarlyFishedSummon(check, condensed, incenseSlot, incense, wyrm);
+                    check(CondensedCount(nextPill) == 1 && condensedState.cultivationStage == CultivationStage.QiCondensation
+                        && DownedBossSystem.DownedBosses.Contains(wyrm) && CondensedCount(ItemID.WorkBench) == 1,
+                        "native original angler earns the wyrm victory while carrying the unused Foundation Pill and original workbench");
+                }
+                finally
+                {
+                    foreach (Item item in Main.item.Where(item => item.active && !oldItems.Contains(item))) item.TurnToAir();
+                    foreach (NPC npc in Main.npc.Where(npc => npc.active && !oldNpcs.Contains(npc))) npc.active = false;
+                    foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
+                        projectile.active = false;
+                    worldProgress.LoadWorldData(savedProgress);
+                    killCounts.CopyTo(NPC.killCount, 0);
+                    Main.combatText = combatText;
+                }
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
