@@ -163,9 +163,17 @@ public static class CultivationStatusText
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringPalaceSource", NpcName("CelestialPuppet")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringBossSource",
             NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector")),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringVendor",
-            NpcName("FallenHeavenMessenger"), NpcName("HeavenTabletGuardian"))
+        HeavenDaoFragmentVendorSource()
     ];
+
+    private static string HeavenDaoFragmentVendorSource()
+    {
+        var messenger = ModContent.GetInstance<FallenHeavenMessenger>();
+        var (stage, _, boss) = messenger.MoveInRequirements;
+        return Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringVendor",
+            Lang.GetNPCNameValue(messenger.Type), NpcName("HeavenTabletGuardian"), StageName(stage.Value),
+            Language.GetTextValue(CultivationBossNames.DisplayKey(boss)));
+    }
 
     internal static string[] MoonboneSources() =>
     [

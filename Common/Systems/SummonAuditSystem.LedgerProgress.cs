@@ -608,6 +608,17 @@ public partial class SummonAuditSystem
                     && fragmentSources[2].Contains(Lang.GetNPCNameValue(ModContent.NPCType<BrokenHeavenInspector>()))
                     && fragmentSources[3].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Town.FallenHeavenMessenger>())),
                     "native fragment tooltip and guide share bilingual gate, palace, boss and commission hints");
+                var messenger = ModContent.GetInstance<FallenHeavenMessenger>();
+                var (messengerStage, _, messengerBoss) = messenger.MoveInRequirements;
+                string messengerRealm = CultivationStatusText.StageName(messengerStage.Value);
+                string guardian = Language.GetTextValue(CultivationBossNames.DisplayKey(messengerBoss));
+                string messengerHousing = culture == GameCulture.CultureName.Chinese
+                    ? $"达到{messengerRealm}或本世界击败{guardian}"
+                    : $"reaches {messengerRealm} or your world defeats {guardian}";
+                check(fragmentSources[3].Contains(messengerHousing, StringComparison.Ordinal)
+                    && fragmentSources[3].Contains(culture == GameCulture.CultureName.Chinese ? "合适的房屋" : "suitable housing",
+                        StringComparison.Ordinal),
+                    "native fragment tooltip lists housing and either registered messenger move-in requirement");
                 check(new[] { palaceBlock, ModContent.ItemType<HeavenFishingCrate>(), ModContent.ItemType<HeavenTabletRubbing>(),
                         ModContent.ItemType<SummonHeavenTabletRubbing>() }
                     .All(type => severingSource.Contains(Lang.GetItemNameValue(type)))
