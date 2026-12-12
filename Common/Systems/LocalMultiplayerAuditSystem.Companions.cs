@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -184,7 +185,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player local = server ? null : Main.LocalPlayer;
         if (companionStep >= 31)
         {
-            CheckCompanionReconnect(owner, peer, local);
+            CheckCompanionOwnerLifecycle(owner, peer, local);
             return;
         }
         if (!owner.active || !peer.active || owner.dead || peer.dead) return;
@@ -616,7 +617,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
 
-    private void CheckCompanionReconnect(Player owner, Player peer, Player local)
+    private void CheckCompanionOwnerLifecycle(Player owner, Player peer, Player local)
     {
         if (companionStep >= 33 && role == "Reader0" && Main.myPlayer != 0)
         {
@@ -624,8 +625,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         bool departing = companionStep == 32;
-        bool bothSummoned = companionStep is 31 or 34;
-        if (!peer.active || peer.dead || owner.active == departing || owner.active && owner.dead) return;
+        bool ownerDead = companionStep == 35;
+        bool bothSummoned = companionStep is 31 or 34 or 37;
+        if (ownerDead && local == owner && !companionActionTaken)
+        {
+            companionActionTaken = true;
+            owner.KillMe(PlayerDeathReason.ByCustomReason(NetworkText.FromLiteral("Loopback spirit owner death")), 9999, 0);
+        }
+        if (!peer.active || peer.dead || (departing ? owner.active : !owner.active || owner.dead != ownerDead)) return;
         Item pendant = companionItems[0];
         int ownerCount = 0, peerCount = 0;
         int peerIdentity = -1;
@@ -651,25 +658,26 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (ownerCount != (bothSummoned ? 1 : 0) || peerCount != 1
             || local != null && (local.HasBuff(pendant.buffType) != (Main.myPlayer == 1 || bothSummoned)
-                || (companionStep == 31 || companionStep == 34 && Main.myPlayer == 0) && !companionManaChecked
-                || companionStep == 33 && Main.myPlayer == 0 && local.slotsMinions != 0f))
+                || (companionStep == 31 || bothSummoned && Main.myPlayer == 0) && !companionManaChecked
+                || (companionStep is 33 or 36) && Main.myPlayer == 0 && local.slotsMinions != 0f))
         {
             companionStableFrames = 0;
             return;
         }
         if (companionPeerIdentity >= 0 && companionPeerIdentity != peerIdentity)
         {
-            FailWipe("the observer's spirit was replaced during the owner reconnect");
+            FailWipe("the observer's spirit was replaced during the owner lifecycle test");
             return;
         }
         if (++companionStableFrames < 60) return;
 
         companionPeerIdentity = peerIdentity;
-        Report($"Loopback spirit reconnect {role} step={companionStep} owner={ownerCount} peer={peerCount}");
+        string scenario = companionStep <= 34 ? "reconnect" : "respawn";
+        Report($"Loopback spirit {scenario} {role} step={companionStep} owner={ownerCount} peer={peerCount}");
         companionStableFrames = 0;
         companionActionTaken = companionManaChecked = false;
         companionStep++;
-        if (companionStep != 35) return;
+        if (companionStep != 38) return;
         if (local != null && companionPreviousItem != null)
         {
             local.inventory[CompanionHotbarSlot] = companionPreviousItem;

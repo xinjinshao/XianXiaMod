@@ -1432,7 +1432,13 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles:
                     log_name = "Reader0-reconnect" if name == "Reader0" else name
                     wait_for(log_name, f"Loopback spirit reconnect {name} step={step} owner={owner_count} peer=1")
-            print("Verified live spirit combat, mixed minion slots and reconnect without stale summons", flush=True)
+            for step, owner_count in ((35, 0), (36, 0), (37, 1)):
+                for name in roles:
+                    (root / name / f"companion-{step}.enabled").touch()
+                for name in roles:
+                    log_name = "Reader0-reconnect" if name == "Reader0" else name
+                    wait_for(log_name, f"Loopback spirit respawn {name} step={step} owner={owner_count} peer=1")
+            print("Verified live spirit combat, mixed minion slots, reconnect, and death/respawn cleanup", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")
