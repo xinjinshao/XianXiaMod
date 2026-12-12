@@ -30,6 +30,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingBiting;
     private readonly Terraria.Utilities.UnifiedRandom fishingAuditRandom = new(464);
     private bool fishingTalismanCrafted, fishingTalismanReported, fishingTalismanUsed, fishingAwakeningCompleted;
+    private bool fishingWorldSaved;
     private int fishingStonesAwarded, fishingGelAwarded;
     private int fishingReloadStableTicks;
     private bool fishingDisconnectReported;
@@ -52,7 +53,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         string root = Main.SavePath;
         if (File.Exists(Path.Combine(root, "return-fished-rewards.enabled")))
         {
-            CheckReloadedFishingRewards(angler);
+            CheckReloadedFishingRewards(angler, x, y);
             return;
         }
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
@@ -352,7 +353,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
-    private void CheckReloadedFishingRewards(Player angler)
+    private void CheckReloadedFishingRewards(Player angler, int x, int y)
     {
         int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
         int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
@@ -364,6 +365,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, gel);
         int stoneCost = awakened ? QiDrawingTalisman.SpiritStoneCost : 0;
         int gelCost = awakened ? QiDrawingTalisman.SpiritGelCost : 0;
+        if (File.Exists(Path.Combine(Main.SavePath, "fishing-restart.enabled"))
+            && (!IsStarterBenchPlaced(x - 7, y - 1) || Main.tile[x + 14, y + 4].LiquidAmount == 0
+                || Main.tile[x + 14, y + 4].LiquidType != LiquidID.Water)) return;
         if (angler.name != "Reader0" || observer.name != "Reader1" || angler.HasItem(crate)
             || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(gel)
             || stones + stoneCost is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
@@ -384,7 +388,17 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         const int slot = 7;
         string root = Main.SavePath;
-        if (fishingAwakeningCompleted || !File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;
+        if (fishingAwakeningCompleted)
+        {
+            if (Main.dedServ && !fishingWorldSaved && File.Exists(Path.Combine(root, "save-fishing-world.enabled")))
+            {
+                Terraria.IO.WorldFile.SaveWorld(false);
+                fishingWorldSaved = true;
+                Report("Loopback fished world saved server");
+            }
+            return;
+        }
+        if (!File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;
         bool use = File.Exists(Path.Combine(root, "use-fished-talisman.enabled"));
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
         var state = angler.GetModPlayer<XianXiaPlayer>();

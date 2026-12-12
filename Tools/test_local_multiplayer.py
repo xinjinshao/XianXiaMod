@@ -819,7 +819,8 @@ def run(engine, dotnet, package, readers, world):
     starter_awakening = "--starter-natural-awakening" in sys.argv
     starter_natural_slime = starter_awakening or "--starter-natural-slime" in sys.argv
     fishing_crate_moonbone = "--fishing-crate-moonbone" in sys.argv
-    fishing_awaken_reload = "--fishing-awaken-reload" in sys.argv
+    fishing_restart = "--fishing-restart" in sys.argv
+    fishing_awaken_reload = fishing_restart or "--fishing-awaken-reload" in sys.argv
     fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
     fishing_reload = fishing_awaken_reload or "--fishing-reload" in sys.argv
     fishing_open = fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
@@ -944,6 +945,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "fishing-awaken.enabled").touch()
             if fishing_reload:
                 (save / "fishing-reload.enabled").touch()
+            if fishing_restart:
+                (save / "fishing-restart.enabled").touch()
             if fishing_crate:
                 (save / "fishing-crate.enabled").touch()
             if fishing_crate_gate:
@@ -1064,7 +1067,8 @@ def run(engine, dotnet, package, readers, world):
 
     try:
         copy = fixture(world, root / "server" / "Worlds", ".twld")
-        launch("server", ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy])
+        server_args = ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy]
+        launch("server", server_args)
         wait_for("server", "Server started")
         if bosses:
             wait_for("server", f"Loopback difficulty server master={master}")
@@ -1437,6 +1441,27 @@ def run(engine, dotnet, package, readers, world):
                         for entry in (saved, saved.with_suffix(".tplr")):
                             if not entry.is_file() or entry.stat().st_size == 0:
                                 raise RuntimeError(f"Missing saved fishing character file: {entry}")
+                        if fishing_restart:
+                            (root / "server" / "save-fishing-world.enabled").touch()
+                            wait_for("server", "Loopback fished world saved server")
+                            for proc in reversed(processes):
+                                proc.terminate()
+                                proc.wait(timeout=10)
+                                proc.stdin.close()
+                            processes.clear()
+                            for name in roles:
+                                (root / name / "return-fished-rewards.enabled").touch()
+                            launch("server", server_args, "fishing-server-restart")
+                            wait_for("fishing-server-restart", "Server started")
+                            for name in ("Reader0", "Reader1"):
+                                player = root / name / "Players" / f"{name}.plr"
+                                launch(name, ["-join", "127.0.0.1", "-player", player], f"fishing-{name}-restart")
+                                wait_for("fishing-server-restart", f"{name} has joined.")
+                            for name in roles:
+                                wait_for(f"fishing-{name}-restart",
+                                         f"Loopback fished rewards reloaded {name} stones={stones} material={material} stage=1")
+                            print("Verified the saved fishing world and awakened player after dedicated server restart", flush=True)
+                            return
                         angler_client = clients["Reader0"]
                         (root / "server" / "watch-fished-disconnect.enabled").touch()
                         angler_client.kill()
@@ -1844,4 +1869,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
