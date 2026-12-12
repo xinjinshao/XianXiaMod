@@ -15,6 +15,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified, slamWallRemoved;
     private bool slamWarningHeld;
     private bool slamSourceRemoved, slamCancellationObserved;
+    private int slamSourceSlot = -1;
+    private long slamSourceEncounter;
     private bool FurnaceSlamBreach => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-breach.enabled"));
     private bool FurnaceSlamMine => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-mine.enabled"));
     private bool FurnaceSlamLate => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-late.enabled"));
@@ -24,6 +26,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool late = FurnaceSlamLate;
         bool cancel = FurnaceSlamCancel;
+        bool reuse = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-reuse.enabled"));
         if (!Main.player[0].active || Main.player[0].dead
             || (!late || role == "Reader1") && (!Main.player[1].active || Main.player[1].dead)) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-wall.enabled"));
@@ -111,6 +114,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (slamWaveIdentity == -1)
             {
+                if (reuse && (parent == null || parent.GetGlobalNPC<NpcEncounterIdentity>().GetIdentity(parent) <= 0)) return;
                 if (slamWarningFrames < 10 || wave.width != FurnaceSlamWaveProjectile.AnchorSize)
                 {
                     FailWipe("furnace slam wave arrived without its warning or with the wrong anchor");
@@ -118,6 +122,21 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 slamWaveIdentity = wave.identity;
                 slamObservedDamage = wave.damage;
+                if (reuse)
+                {
+                    slamSourceSlot = parent.whoAmI;
+                    slamSourceEncounter = parent.GetGlobalNPC<NpcEncounterIdentity>().GetIdentity(parent);
+                    if (server)
+                    {
+                        int shardType = ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.IronShardSpirit>();
+                        foreach (NPC shard in Main.ActiveNPCs)
+                        {
+                            if (shard.type != shardType || shard.ai[0] != slamSourceSlot) continue;
+                            shard.active = false;
+                            NetMessage.SendData(MessageID.SyncNPC, number: shard.whoAmI);
+                        }
+                    }
+                }
             }
             else if (wave.identity != slamWaveIdentity)
                 FailWipe("more than one furnace slam wave spawned");
@@ -126,15 +145,30 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (server && parent != null && !slamSourceRemoved && wave.timeLeft <= 18)
                 {
                     parent.active = false;
-                    NetMessage.SendData(MessageID.SyncNPC, number: parent.whoAmI);
+                    if (reuse)
+                    {
+                        int slot = NPC.NewNPC(Main.player[0].GetSource_Misc("LoopbackFurnaceReplacement"),
+                            (int)anchor.X, (int)anchor.Y - 480, ModContent.NPCType<BlackFurnaceIronGolem>(),
+                            Start: slamSourceSlot, Target: 0);
+                        if (slot != slamSourceSlot) { FailWipe("furnace replacement did not reuse the original slot"); return; }
+                        NPC replacement = Main.npc[slot];
+                        replacement.GetGlobalNPC<NpcEncounterIdentity>().GetIdentity(replacement);
+                        NetMessage.SendData(MessageID.SyncNPC, number: slot);
+                    }
+                    else NetMessage.SendData(MessageID.SyncNPC, number: parent.whoAmI);
                     slamSourceRemoved = true;
                     Report($"Loopback furnace slam source removed server id={wave.identity}");
                 }
-                if (!slamCancellationObserved && parent == null && wave.ModProjectile.CanDamage() == false
+                long replacementEncounter = reuse && parent?.whoAmI == slamSourceSlot
+                    ? parent.GetGlobalNPC<NpcEncounterIdentity>().GetIdentity(parent) : 0;
+                bool sourceRetired = reuse ? replacementEncounter > slamSourceEncounter : parent == null;
+                if (!slamCancellationObserved && sourceRetired && wave.ModProjectile.CanDamage() == false
                     && wave.timeLeft <= global::XianXia.Common.Projectiles.HostileJudgmentBeamProjectile.CancellationFade)
                 {
                     slamCancellationObserved = true;
                     Report($"Loopback furnace slam harmless fade {role} id={wave.identity}");
+                    if (reuse)
+                        Report($"Loopback furnace slam same slot {role} slot={slamSourceSlot} from={slamSourceEncounter} to={replacementEncounter}");
                 }
             }
             if (wall && role == "Reader1" && !slamWallVerified && wave.ModProjectile.CanDamage() == true)

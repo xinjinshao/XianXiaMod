@@ -865,7 +865,8 @@ def run(engine, dotnet, package, readers, world):
     furnace_slam_breach = furnace_slam_mine or "--furnace-slam-breach" in sys.argv
     furnace_slam_wall = furnace_slam_breach or "--furnace-slam-wall" in sys.argv
     furnace_slam_late = "--furnace-slam-late" in sys.argv
-    furnace_slam_cancel = "--furnace-slam-cancel" in sys.argv
+    furnace_slam_reuse = "--furnace-slam-reuse" in sys.argv
+    furnace_slam_cancel = furnace_slam_reuse or "--furnace-slam-cancel" in sys.argv
     furnace_slam = furnace_slam_cancel or furnace_slam_late or furnace_slam_wall or "--furnace-slam" in sys.argv
     bosses = bool(scaling_players) or furnace_slam or master or handoff or "--bosses" in sys.argv
 
@@ -1022,6 +1023,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "furnace-slam-late.enabled").touch()
                 if furnace_slam_cancel:
                     (save / "furnace-slam-cancel.enabled").touch()
+                if furnace_slam_reuse:
+                    (save / "furnace-slam-reuse.enabled").touch()
             if scaling_players:
                 (save / "boss-scaling-players.txt").write_text(str(scaling_players), encoding="ascii")
             if master:
@@ -1158,6 +1161,15 @@ def run(engine, dotnet, package, readers, world):
                 wait_for("server", f"Loopback furnace slam source removed server id={samples[0][0]}")
                 for name in ("server", *clients):
                     wait_for(name, f"Loopback furnace slam harmless fade {name} id={samples[0][0]}")
+            if furnace_slam_reuse:
+                replacements = []
+                for name in ("server", *clients):
+                    prefix = f"Loopback furnace slam same slot {name} "
+                    wait_for(name, prefix)
+                    log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
+                    replacements.append(re.search(re.escape(prefix) + r"slot=(\d+) from=(\d+) to=(\d+)", log).groups())
+                if len(set(replacements)) != 1:
+                    raise RuntimeError(f"Furnace source replacement identities disagree: {replacements}")
             print(f"Verified shared furnace slam and actual client health loss: {samples}", flush=True)
             return
         if scaling_players:
@@ -2029,4 +2041,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
