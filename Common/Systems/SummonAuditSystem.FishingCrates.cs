@@ -610,7 +610,7 @@ public partial class SummonAuditSystem
         CultivationFishingCrate crate, bool honey)
     {
         int samples = actor.cratePotion ? 4096 : 32768;
-        int calls = 0, eligible = 0, converted = 0, unexpected = 0, honeyFlags = 0;
+        int calls = 0, eligible = 0, converted = 0, ordinaryConverted = 0, unexpected = 0, honeyFlags = 0;
         void Observe(FishingRoll original, CultivationFishingPlayer self, FishingAttempt attempt,
             ref int item, ref int npc, ref AdvancedPopupRequest sonar, ref Vector2 position)
         {
@@ -626,7 +626,11 @@ public partial class SummonAuditSystem
                     && before is ItemID.WoodenCrate or ItemID.WoodenCrateHard))
                 && !attempt.inLava && (!attempt.inHoney || Main.notTheBeesWorld);
             if (candidate) eligible++;
-            if (candidate && item == crate.Type) converted++;
+            if (candidate && item == crate.Type)
+            {
+                converted++;
+                if (!attempt.rare) ordinaryConverted++;
+            }
             else if (item != before) unexpected++;
             if (npc != enemy) unexpected++;
         }
@@ -646,8 +650,12 @@ public partial class SummonAuditSystem
                 Array.Clear(bobber.localAI);
                 bobber.FishingCheck();
             }
+            bool basicGreenwood = crate is GreenwoodFishingCrate && !actor.cratePotion && !honey;
+            string sampleName = basicGreenwood ? "native basic tackle pond sample" : "native pond sample";
             check(calls > 0 && eligible > 0 && converted > 0 && converted < eligible && unexpected == 0,
-                $"native pond sample {crate.Name} honey={honey} checks={samples} calls={calls} honeyFlags={honeyFlags} eligible={eligible} converted={converted} unexpected={unexpected}");
+                $"{sampleName} {crate.Name} honey={honey} checks={samples} calls={calls} honeyFlags={honeyFlags} eligible={eligible} converted={converted} ordinaryConverted={ordinaryConverted} unexpected={unexpected}");
+            if (basicGreenwood)
+                check(ordinaryConverted > 0, "native basic Greenwood tackle actually converts ordinary vanilla crates");
         }
         finally { Main.rand = random; }
     }
@@ -862,6 +870,11 @@ public partial class SummonAuditSystem
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
             // Only hive worlds run both liquids. Preserve the single-pond baseline in ordinary worlds.
             bool pairedStarter = (starterGear && Main.notTheBeesWorld) || useCarriedStarterGear;
+            int firstBiteSeed = 464;
+            if (useCarriedStarterGear
+                && int.TryParse(Environment.GetEnvironmentVariable("XIANXIA_AUDIT_GREENWOOD_SEED"), out int alternateSeed)
+                && alternateSeed is >= 0 and <= 1000000)
+                firstBiteSeed = alternateSeed;
             int fishingAttempt = 0;
             int totalHookFrames = 0;
             int LandCrateAttempt(out string retraction)
@@ -869,7 +882,7 @@ public partial class SummonAuditSystem
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
                 Projectile caught = CastIntoPond();
                 // Honey requires repeated catches for incense. Keep each roll stream independent of prior openings.
-                int biteSeed = honey || pairedStarter ? 464 + fishingAttempt++ : 464;
+                int biteSeed = honey || pairedStarter ? firstBiteSeed + fishingAttempt++ : firstBiteSeed;
                 if (honey || pairedStarter) Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed);
                 check(actor.inventory.Any(item => item.type == baitType && item.stack > 0)
                     && actor.InModBiome<TBiome>() && crate.CanRightClick(),
@@ -1056,7 +1069,7 @@ public partial class SummonAuditSystem
             check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && rewards.Length == 2
                 && SpiritStones() is >= CultivationFishingCrate.StoneMin and <= CultivationFishingCrate.StoneMax
                 && Materials() is >= CultivationFishingCrate.MaterialMin and <= CultivationFishingCrate.MaterialMax,
-                $"native landed {crate.Name} in {liquidName} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
+                $"{(useCarriedStarterGear ? "native starter landed" : "native landed")} {crate.Name} in {liquidName} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
 
             RightClickCrateSlot();
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
@@ -1098,7 +1111,7 @@ public partial class SummonAuditSystem
                     }
                     check(opened is 1 or 2 && RootTotal() >= QiCondensingPill.GreenwoodRootCost
                         && StoneTotal() >= QiCondensingPill.SpiritStoneCost && CountCrates() == 0,
-                        $"native Greenwood trip stops when one pill is funded; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
+                        $"native Greenwood trip stops when one pill is funded; seed={firstBiteSeed}; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
                 }
                 else if (crate is GreenwoodFishingCrate)
                 {
