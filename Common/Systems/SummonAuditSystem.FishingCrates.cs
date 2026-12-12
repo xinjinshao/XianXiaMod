@@ -861,6 +861,7 @@ public partial class SummonAuditSystem
             // Only hive worlds run both liquids. Preserve the single-pond baseline in ordinary worlds.
             bool pairedStarter = (starterGear && Main.notTheBeesWorld) || useCarriedStarterGear;
             int fishingAttempt = 0;
+            int totalHookFrames = 0;
             int LandCrateAttempt(out string retraction)
             {
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
@@ -898,6 +899,7 @@ public partial class SummonAuditSystem
                 }
                 check(caught.active && caught.wet && biting && RolledCrate(caught),
                     $"native cast bobber hooks {crate.Name} on its own update in {liquidName}; seed={biteSeed}; frames={elapsedFrames}; bites={bites}; casts={casts}; dryRecasts={dryRecasts}; active={caught.active}; wet={caught.wet}");
+                totalHookFrames += elapsedFrames;
                 string BobberState() =>
                     $"active={caught.active}, wet={caught.wet}, ai={string.Join("/", caught.ai)}, localAI={string.Join("/", caught.localAI)}";
                 string beforeInput = BobberState();
@@ -1080,10 +1082,26 @@ public partial class SummonAuditSystem
                         $"native additional landed {crate.Name} supplies another actual pair of progression ingredients");
                     foreach (Item reward in additionalRewards) Carry(reward);
                 }
-                LandAndCarry();
-                if (crate is GreenwoodFishingCrate)
+                if (useCarriedStarterGear && crate is GreenwoodFishingCrate)
+                {
+                    int roots = ModContent.ItemType<GreenwoodRoot>(), stones = ModContent.ItemType<LowGradeSpiritStone>();
+                    int CountCarried(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+                    int RootTotal() => CountCarried(roots) + ItemIO.Load(carriedRouteIngredients[roots]).stack;
+                    int StoneTotal() => CountCarried(stones) + ItemIO.Load(carriedRouteIngredients[stones]).stack;
+                    int opened = 1;
+                    while (RootTotal() < QiCondensingPill.GreenwoodRootCost || StoneTotal() < QiCondensingPill.SpiritStoneCost)
+                    {
+                        LandAndCarry();
+                        opened++;
+                    }
+                    check(opened is 1 or 2 && RootTotal() >= QiCondensingPill.GreenwoodRootCost
+                        && StoneTotal() >= QiCondensingPill.SpiritStoneCost && CountCrates() == 0,
+                        $"native Greenwood trip stops when one pill is funded; opened={opened}; attempts={fishingAttempt}; hook frames={totalHookFrames}; roots={RootTotal()}; stones={StoneTotal()}");
+                }
+                else if (crate is GreenwoodFishingCrate)
                 {
                     int roots = ModContent.ItemType<GreenwoodRoot>();
+                    LandAndCarry();
                     while (ItemIO.Load(carriedRouteIngredients[roots]).stack < FoundationPill.GreenwoodRootCost
                         + GardenAuditRootCost + QiCondensingPill.GreenwoodRootCost + AlchemyCauldron.GreenwoodRootCost)
                         LandAndCarry();
@@ -1092,6 +1110,7 @@ public partial class SummonAuditSystem
                 {
                     int stone = ModContent.ItemType<LowGradeSpiritStone>();
                     int required = FoundationPill.SpiritStoneCost + AlchemyCauldron.SpiritStoneCost + FishedFoundationRouteStoneReserve;
+                    LandAndCarry();
                     while (ItemIO.Load(carriedRouteIngredients[stone]).stack < required)
                         LandAndCarry();
                     AuditFreshwaterFishedFoundationPill(check, actor, carriedRouteIngredients, x + 4, y + 3);
