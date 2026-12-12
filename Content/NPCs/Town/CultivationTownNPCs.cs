@@ -230,14 +230,16 @@ public abstract class CultivationTownNPC : ModNPC
 
     internal static string InitialCommissionLedgerGuidance(Player player) => InitialCommissionLedgerGuidance(player, out _);
 
-    internal static string NextLockedInitialCommission(Player player)
+    internal static string NextLockedInitialCommission(Player player, out string contact)
     {
+        contact = null;
         if (player == null || !player.active || player.dead || player.ghost)
             return "";
         foreach (string npc in CommissionOrder)
         {
             var initial = GetInitialCommission(npc);
             if (DownedBossSystem.ClaimedCommissions.Contains(initial.Id) || Downed(initial.Boss)) continue;
+            contact = npc;
             string name = Language.GetTextValue($"Mods.XianXia.NPCs.{npc}.DisplayName");
             string boss = Language.GetTextValue(CultivationBossNames.DisplayKey(initial.Boss));
             return Language.GetTextValue(CommissionPrefix + "LedgerInitialLocked", name, boss);

@@ -1199,18 +1199,18 @@ public class SectLedger : ModItem
         string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact);
         if (next.Length == 0)
             next = FollowupCommissions.LedgerGuidance(player, out contact);
-        if (contact != null && ModContent.GetInstance<SectLedger>().Mod.TryFind<ModNPC>(contact, out var town))
-            next += "\n" + (TownLocation(player, town.Type) is string location
-                ? Guidance("CommissionLocation").Format(Lang.GetNPCNameValue(town.Type), location)
-                : CommissionHousing(town, player));
         if (next.Length == 0)
             next = GuidanceValue("CommissionNoneReady");
         if (contact == null)
         {
-            string locked = CultivationTownNPC.NextLockedInitialCommission(player);
+            string locked = CultivationTownNPC.NextLockedInitialCommission(player, out contact);
             if (locked.Length > 0)
                 next += "\n" + locked;
         }
+        if (contact != null && ModContent.GetInstance<SectLedger>().Mod.TryFind<ModNPC>(contact, out var town))
+            next += "\n" + (TownLocation(player, town.Type) is string location
+                ? Guidance("CommissionLocation").Format(Lang.GetNPCNameValue(town.Type), location)
+                : CommissionHousing(town, player));
         return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next + pending;
     }
 

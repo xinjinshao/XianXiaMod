@@ -53,6 +53,12 @@ public partial class SummonAuditSystem
                 check(SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal)
                     && !locked.Contains("Mods.XianXia.") && !locked.Contains("{"),
                     $"native {culture} ledger identifies the first locked commission's resident and boss");
+                reader.Center = new Vector2(-100, -100);
+                var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+                string housing = SectLedger.CommissionHousing(apprentice, reader);
+                check(housing.Length > 0 && SectLedger.GetNextGuidance(reader).Contains(locked + "\n" + housing, StringComparison.Ordinal),
+                    $"native {culture} ledger pairs a locked commission with the resident's housing guidance when no location can be shown");
+                reader.Center = Vector2.Zero;
                 reader.ghost = true;
                 check(!SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal),
                     $"native {culture} ledger suppresses the locked commission hint for spectators");
@@ -158,6 +164,17 @@ public partial class SummonAuditSystem
                         string right = Location(Language.GetTextValue(prefix + "SupplyRight", 12));
                         check(!here.Contains("Mods.") && SectLedger.GetNextGuidance(actor).Contains(here),
                             $"native commission locates ready contact {q.Id}");
+                        if (q.Npc == nameof(HerbSectApprentice) && q.Prior.Length == 0)
+                        {
+                            DownedBossSystem.DownedBosses.Remove(q.Boss);
+                            try
+                            {
+                                string locked = CultivationTownNPC.NextLockedInitialCommission(actor, out string lockedContact);
+                                check(lockedContact == q.Npc && SectLedger.GetNextGuidance(actor).Contains(locked + "\n" + here, StringComparison.Ordinal),
+                                    "native locked commission still locates an existing resident");
+                            }
+                            finally { DownedBossSystem.DownedBosses.Add(q.Boss); }
+                        }
                         contactNpc.Center = position + new Microsoft.Xna.Framework.Vector2(192, 0);
                         string moved = SectLedger.GetNextGuidance(actor);
                         check(moved.Contains(right) && !moved.Contains(here), $"native commission tracks movement {q.Id}");
