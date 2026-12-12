@@ -70,28 +70,35 @@ public abstract class CultivationTownNPC : ModNPC
         + ReputationShopHint(npc, Main.LocalPlayer)
         + InscriptionShopHint(npc, Main.LocalPlayer)
         + ArtificerShopHint(npc, Main.LocalPlayer)
-        + RealmShopHint(npc)
+        + AdditionalStockHint(npc)
         + CommissionHint(npc, Main.LocalPlayer);
 
-    private static string RealmShopHint(string npc)
+    private static string AdditionalStockHint(string npc)
     {
         var cultivation = LocalCultivation;
         if (cultivation == null) return "";
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
-        var (stock, stage) = npc switch
+        var (stock, stage, boss) = npc switch
         {
             nameof(HerbSectApprentice) => (Lang.GetItemNameValue(ModContent.ItemType<FoundationPill>()),
-                HerbSectApprentice.FoundationPillStage),
+                HerbSectApprentice.FoundationPillStage, null),
             nameof(TribulationObserver) => (Language.GetTextValue(prefix + "ItemPair",
                 Lang.GetItemNameValue(ModContent.ItemType<ThunderTalismanArrayPlate>()),
                 Lang.GetItemNameValue(ModContent.ItemType<SummonThunderCallingJade>())),
-                TribulationObserver.ThunderStockStage),
-            _ => (null, CultivationStage.None)
+                TribulationObserver.ThunderStockStage, null),
+            nameof(ArchiveScrollSpirit) => (Lang.GetItemNameValue(ModContent.ItemType<FormlessSwordWheel>()),
+                ArchiveScrollSpirit.SwordWheelStage, null),
+            nameof(FallenHeavenMessenger) => (Lang.GetItemNameValue(ModContent.ItemType<EndgameRouteFrame>()),
+                CultivationStage.None, FallenHeavenMessenger.RouteFrameBoss),
+            _ => (null, CultivationStage.None, null)
         };
         if (stock == null) return "";
-        return "\n\n" + (cultivation.cultivationStage >= stage
-            ? Language.GetTextValue(prefix + "Available", stock)
-            : Language.GetTextValue(prefix + "RealmRequirement", stock, CultivationStatusText.StageName(stage)));
+        if (boss != null && !Downed(boss))
+            return "\n\n" + Language.GetTextValue(prefix + "BossRequirement", stock,
+                Language.GetTextValue(CultivationBossNames.DisplayKey(boss)));
+        if (cultivation.cultivationStage < stage)
+            return "\n\n" + Language.GetTextValue(prefix + "RealmRequirement", stock, CultivationStatusText.StageName(stage));
+        return "\n\n" + Language.GetTextValue(prefix + "Available", stock);
     }
 
     private static string ArtificerShopHint(string npc, Player player)
@@ -642,6 +649,7 @@ public class TribulationObserver : CultivationTownNPC
 [AutoloadHead]
 public class ArchiveScrollSpirit : CultivationTownNPC
 {
+    internal const CultivationStage SwordWheelStage = CultivationStage.GoldenCore;
     internal const string NeedleBoss = "abyssal_star_womb";
     internal const CultivationStage JadeBoxStage = CultivationStage.GoldenCore;
     internal const int JadeBoxReputation = 80;
@@ -701,10 +709,8 @@ public class ArchiveScrollSpirit : CultivationTownNPC
 
     public override void ModifyActiveShop(string shopName, Item[] items)
     {
-        if (!LocalAtStage(CultivationStage.GoldenCore))
-        {
+        if (!LocalAtStage(SwordWheelStage))
             HideShopItem<FormlessSwordWheel>(items);
-        }
         if (!Downed(NeedleBoss))
         {
             HideShopItem<StarAbyssInscriptionNeedle>(items);
@@ -720,6 +726,7 @@ public class ArchiveScrollSpirit : CultivationTownNPC
 [AutoloadHead]
 public class FallenHeavenMessenger : CultivationTownNPC
 {
+    internal const string RouteFrameBoss = "moonbone_immortal";
     internal const string NeedleBoss = "heaven_tablet_guardian";
     internal const CultivationStage NeedleStage = CultivationStage.SpiritSevering;
     internal const CultivationStage RingStage = CultivationStage.Tribulation;
@@ -803,7 +810,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
         {
             HideShopItem<DaoSeveringRing>(items);
         }
-        if (!Downed("moonbone_immortal"))
+        if (!Downed(RouteFrameBoss))
         {
             HideShopItem<EndgameRouteFrame>(items);
         }

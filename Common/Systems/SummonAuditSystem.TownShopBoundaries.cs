@@ -104,8 +104,8 @@ public partial class SummonAuditSystem
                     bool inscription = rule.Item is "ThunderInscriptionNeedle" or "StarAbyssInscriptionNeedle" or "BrokenHeavenInscriptionNeedle";
                     bool artificer = rule.Seller == "WanderingArtificer";
                     bool thunderStock = rule.Item is "ThunderTalismanArrayPlate" or "SummonThunderCallingJade";
-                    bool realmOnly = rule.Item == "FoundationPill" || thunderStock;
-                    if (rule.Reputation > 0 || inscription || artificer || realmOnly)
+                    bool realmOnly = rule.Item is "FoundationPill" or "FormlessSwordWheel" || thunderStock;
+                    if (rule.Reputation > 0 || inscription || artificer || realmOnly || rule.Item == "EndgameRouteFrame")
                     {
                         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
                         string itemName = Lang.GetItemNameValue(item);
