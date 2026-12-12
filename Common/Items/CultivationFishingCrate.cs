@@ -39,8 +39,7 @@ public abstract class CultivationFishingCrate : ModItem
         });
         tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
         if (ProgressionTier is >= 0 and <= 4)
-            tooltips.Add(new TooltipLine(Mod, "CrateRequirements", Terraria.Localization.Language.GetTextValue(
-                $"Mods.XianXia.FishingGuide.CrateRequirements{ProgressionTier}")));
+            tooltips.Add(new TooltipLine(Mod, "CrateRequirements", RequirementsText()));
         var biome = CatchBiome();
         if (biome != null)
             tooltips.Add(new TooltipLine(Mod, "CrateCatchSite", Terraria.Localization.Language.GetTextValue(
@@ -67,6 +66,10 @@ public abstract class CultivationFishingCrate : ModItem
             "Mods.XianXia.FishingGuide.CrateContents", Lang.GetItemNameValue(ModContent.ItemType<LowGradeSpiritStone>()),
             StoneMin, StoneMax, Lang.GetItemNameValue(MaterialType), MaterialMin, MaterialMax);
 
+    internal string RequirementsText() => ProgressionTier is >= 0 and <= 4
+        ? Language.GetTextValue($"Mods.XianXia.FishingGuide.CrateRequirements{ProgressionTier}")
+        : Language.GetTextValue("Mods.XianXia.FishingGuide.Unavailable");
+
     public override void ModifyItemLoot(ItemLoot itemLoot)
     {
         // Direct engine and modded opening paths can resolve loot without the inventory hook.
@@ -79,8 +82,6 @@ public abstract class CultivationFishingCrate : ModItem
     {
         public bool CanDrop(DropAttemptInfo info) => crate.CanRightClick();
         public bool CanShowItemDropInUI() => true;
-        public string GetConditionDescription() => crate.ProgressionTier is >= 0 and <= 4
-            ? Language.GetTextValue($"Mods.XianXia.FishingGuide.CrateRequirements{crate.ProgressionTier}")
-            : Language.GetTextValue("Mods.XianXia.FishingGuide.Unavailable");
+        public string GetConditionDescription() => crate.RequirementsText();
     }
 }

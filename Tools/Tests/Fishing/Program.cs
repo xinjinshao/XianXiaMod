@@ -171,7 +171,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    var nearest=entries.Last(x=>x.Crate.ProgressionTier==next);
    var preview=hook.GetLocalCrateGuidance().Split('\n');
    Check(preview.Length==(next==4?1:2) && preview[0].Contains(ExpectedContents(entries.Last().Material))
-       && (next==4 || preview[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextLocalCrate",
+       && (next==4 ? preview[0].Contains(Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements4"))
+          : preview[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextLocalCrate",
           Lang.GetItemNameValue(nearest.Crate.Type),BiomeName(nearest.Biome),
           Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements"+next)))
        && Main.rand.Calls==priorRolls && Catch(normal)==ItemID.WoodenCrate && Main.rand.Calls==priorRolls,
@@ -189,8 +190,15 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(hook.GetLocalCrateGuidance()==(expected=="Ready"
     ? ExpectedLocal(entry.Crate.Type,entry.Material,entry.Biome)
     : Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",Lang.GetItemNameValue(entry.Crate.Type),BiomeName(entry.Biome))
-     + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected) + " " + ExpectedContents(entry.Material)),
-    "The local guide names the locked crate, first unmet requirement and reward for every biome");
+     + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide."+expected) + " " + ExpectedContents(entry.Material)
+     + " " + Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements"+tier)),
+    "The local guide names the locked crate, first unmet requirement, reward and complete prerequisites for every biome");
+   if (expected != "Ready")
+   {
+    int lockedRolls = Main.rand.Calls;
+    Check(Catch(normal) == ItemID.WoodenCrate && Main.rand.Calls == lockedRolls,
+        "A preview of a single locked ecology keeps the original catch and RNG state");
+   }
    int rolls = Main.rand.Calls;
    Main.notTheBeesWorld = true;
    var hiveLines = new List<TooltipLine>();

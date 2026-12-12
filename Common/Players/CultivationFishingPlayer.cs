@@ -32,8 +32,7 @@ public class CultivationFishingPlayer : ModPlayer
             + " " + site.Crate.OpeningStatusText();
         static string NextHint((CultivationFishingCrate Crate, ModBiome Biome) site) =>
             Language.GetTextValue("Mods.XianXia.FishingGuide.NextLocalCrate",
-                Lang.GetItemNameValue(site.Crate.Type), site.Biome.DisplayName.Value,
-                Language.GetTextValue($"Mods.XianXia.FishingGuide.CrateRequirements{site.Crate.ProgressionTier}"));
+                Lang.GetItemNameValue(site.Crate.Type), site.Biome.DisplayName.Value, site.Crate.RequirementsText());
 
         if (crate == null)
         {
@@ -41,7 +40,7 @@ public class CultivationFishingPlayer : ModPlayer
                 return Language.GetTextValue("Mods.XianXia.FishingGuide.NoLocalCrate");
 
             string preview = LockedHint(highest) + " " + highest.Crate.ContentsText();
-            if (highest.Crate == locked.Crate) return preview;
+            if (highest.Crate == locked.Crate) return preview + " " + highest.Crate.RequirementsText();
             return preview + "\n" + NextHint(locked);
         }
 
