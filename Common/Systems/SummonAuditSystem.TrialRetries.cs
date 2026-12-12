@@ -1,10 +1,12 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using XianXia.Common.Players;
 using XianXia.Content.Projectiles;
 
@@ -26,6 +28,7 @@ public partial class SummonAuditSystem
             foreach(int netMode in new[] {NetmodeID.SinglePlayer,NetmodeID.Server})
             for(int stage=3;stage<=8;stage++) {
                 Main.netMode=netMode;Main.myPlayer=Main.maxPlayers;Main.rand=new Terraria.Utilities.UnifiedRandom(324);Clear();
+                AuditFailedTrialRestore(check, stage, durations[stage - 3][1]);
                 var actor=new Player {whoAmI=0,active=true,statLife=100};actor.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,400);Main.player[0]=actor;
                 var state=actor.GetModPlayer<XianXiaPlayer>();state.cultivationStage=(CultivationStage)stage;state.discoveredSpiritualEnergy=true;state.ResetEffects();
                 long lastSession=0;
@@ -98,5 +101,39 @@ public partial class SummonAuditSystem
             Main.player[0]=original;Main.netMode=mode;Main.myPlayer=local;Main.rand=random;clients.CopyTo(Netplay.Clients,0);
         }
         check(ReferenceEquals(Main.player[0],original)&&freeNpcs.Select(i=>Main.npc[i]).SequenceEqual(oldNpcs)&&freeShots.Select(i=>Main.projectile[i]).SequenceEqual(oldShots),"native retry audit restores all borrowed entity slots");
+    }
+
+    private static void AuditFailedTrialRestore(Action<bool, string> check, int stage, int retryDuration)
+    {
+        int prior = (1 << stage) - 8;
+        var actor = new Player { whoAmI = 0, active = true, statLife = 100 };
+        Main.player[0] = actor;
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
+        check(state.TryRetryTribulation(), $"native stage {stage} starts the trial before testing a failed save");
+        bool sound = true, dust = true;
+        PlayerDeathReason reason = default;
+        state.PreKill(1000, 1, false, ref sound, ref dust, ref reason);
+
+        var tag = new TagCompound();
+        state.SaveData(tag);
+        using var stream = new MemoryStream();
+        TagIO.ToStream(tag, stream, true);
+        stream.Position = 0;
+
+        var loaded = new Player().GetModPlayer<XianXiaPlayer>();
+        loaded.LoadData(TagIO.FromStream(stream, true));
+        var saved = loaded.CaptureSnapshot();
+        check(saved.Stage == stage && saved.ClearedStages == prior && saved.Comprehension == stage - 3
+            && saved is { Timer: 0, TrialStage: 0, Kind: 0, Intensity: 0, Attempts: 1, Weakness: 10800 },
+            $"native stage {stage} failed trial save preserves prior clears, one failure and weakness");
+        var rejoined = new Player { whoAmI = 0, active = true, statLife = 100 };
+        Main.player[0] = rejoined;
+        var authority = rejoined.GetModPlayer<XianXiaPlayer>();
+        check(authority.TryInitializeNetwork(saved) && authority.CanRetryTribulation()
+            && authority.TryRetryTribulation() && authority.tribulationTimer == retryDuration
+            && authority.tribulationAttempts == 1 && authority.tribulationWeakness == saved.Weakness
+            && authority.CaptureSnapshot().ClearedStages == prior,
+            $"native stage {stage} fresh authority retries at the shortened duration after importing the failed save");
     }
 }
