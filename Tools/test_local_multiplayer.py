@@ -819,6 +819,7 @@ def run(engine, dotnet, package, readers, world):
     ambient = visual or roof or "--ambient" in sys.argv
     chinese_tooltip = "--late-trial-tooltip-zh" in sys.argv
     late_trial_tooltip = chinese_tooltip or "--late-trial-tooltip" in sys.argv
+    tooltip_through_clear = "--tooltip-through-clear" in sys.argv
     late_trial = late_trial_tooltip or "--late-trial" in sys.argv
     tooltip_stage = next((int(arg.split("=", 1)[1]) for arg in sys.argv if arg.startswith("--tooltip-stage=")), 3)
     late_trials = ((3, 1560, 8), (5, 2520, 56), (6, 3300, 120), (8, 4680, 504))
@@ -1408,12 +1409,14 @@ def run(engine, dotnet, package, readers, world):
                 verify_late_timers(samples, duration)
                 for name, log in peers[1:]:
                     culture = "zh-Hans" if chinese_tooltip else "en-US"
-                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture}")
-                if late_trial_tooltip:
+                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=sample")
+                if late_trial_tooltip and not tooltip_through_clear:
                     print(f"Verified energy tooltip dimensions and local trial advice on both clients at stage {stage}", flush=True)
                     return
                 for name, log in peers:
                     wait_for(log, f"Loopback late trial cleared {name} stage={stage} masks={mask},0")
+                for name, log in peers[1:]:
+                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=cleared")
                 print(f"Verified late trial stage {stage}, timers {samples}", flush=True)
                 observer.kill()
                 observer.wait(timeout=10)
@@ -1609,4 +1612,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

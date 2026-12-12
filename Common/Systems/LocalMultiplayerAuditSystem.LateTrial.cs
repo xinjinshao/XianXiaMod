@@ -75,7 +75,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("missing local trial effects");
                     return;
                 }
-                if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage)) return;
+                if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: false)) return;
                 matched = true;
                 Report($"Loopback late trial sampled {role} stage={stage} remaining={snapshot.Timer}");
             }
@@ -93,21 +93,25 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("trial effects remained");
             return;
         }
+        if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: true)) return;
         Report($"Loopback late trial cleared {role} stage={stage} masks={complete},0");
         if (role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
     }
 
-    private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage)
+    private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage, bool cleared)
     {
         string text = SpiritualEnergyUIState.TooltipText(state);
+        bool localTrialActive = !cleared && role == "Reader0";
         var trials = new[] { (3, "Minor"), (5, "HeartDemon"), (6, "HeavenTablet"), (8, "DaoSevering") };
-        if (trials.Any(trial =>
+        if (localTrialActive != (state.tribulationTimer > 0)
+            || text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial"), System.StringComparison.Ordinal) == localTrialActive
+            || trials.Any(trial =>
             {
                 string advice = Language.GetTextValue($"Mods.XianXia.CultivationStatus.{trial.Item2}TrialAdvice");
                 return advice.Contains("Mods.XianXia.")
-                    || text.Contains("\n" + advice, System.StringComparison.Ordinal) != (role == "Reader0" && trial.Item1 == stage);
+                    || text.Contains("\n" + advice, System.StringComparison.Ordinal) != (localTrialActive && trial.Item1 == stage);
             })
             || !text.EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"), System.StringComparison.Ordinal))
         {
@@ -127,7 +131,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe($"energy tooltip exceeds viewport or loses text {role}: {size} at {scale}");
                 return false;
             }
-            Report($"Loopback late trial energy tooltip {role} stage={stage} culture={Language.ActiveCulture.Name} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
+            Report($"Loopback late trial energy tooltip {role} stage={stage} culture={Language.ActiveCulture.Name} phase={(cleared ? "cleared" : "sample")} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
         }
         return true;
     }
