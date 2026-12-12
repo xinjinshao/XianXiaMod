@@ -158,7 +158,7 @@ public partial class SummonAuditSystem
                     .Any(index => Main.recipe[index].createItem.type == type);
             }
             check(!RecipeAvailable(ember), "native fished furnace ember requires a placed workbench");
-            WorldGen.PlaceObject(benchX, benchY, TileID.WorkBenches);
+            AuditPlaceCarriedWorkbench(check, actor, benchX, benchY);
             check(RecipeAvailable(ember) && actor.adjTile[TileID.WorkBenches],
                 "native placed workbench unlocks the furnace ember recipe for the fished materials");
             CraftProgressionAuditItem(check, actor, ember);
@@ -174,6 +174,7 @@ public partial class SummonAuditSystem
                 placedBench[dx].Restore(Main.tile[benchX + dx, benchY]);
             check(RecipeAvailable(summon.Type), "native restored workbench unlocks the earned furnace summon recipe");
             int summonSlot = CraftProgressionAuditItem(check, actor, summon.Type);
+            AuditRecoverCarriedWorkbench(check, actor, benchX, benchY);
             check(Count(slag) == slagBefore - FurnaceAuditSlagCost
                 && Count(stone) == stonesBefore - FurnaceAuditStoneCost,
                 "native furnace summon consumes the exact fished slag and spirit stones");

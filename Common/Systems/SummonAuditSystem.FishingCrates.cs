@@ -1331,8 +1331,14 @@ public partial class SummonAuditSystem
             Main.tile[x + dx + 4, y + 1].ResetToType(TileID.Stone);
         }
         angler.Center = new Vector2((x + 2) * 16, y * 16);
-        WorldGen.PlaceObject(x + 4, y, TileID.WorkBenches);
-        angler.AdjTiles();
+        const int workbenchWoodCost = 10;
+        check(Count(ItemID.WorkBench) == 0 && Count(ItemID.Wood) == 0,
+            "native freshwater route starts without a workbench or its wood");
+        int harvestedWood = AuditHarvestVanillaWood(check, angler, workbenchWoodCost);
+        CraftProgressionAuditItem(check, angler, ItemID.WorkBench);
+        check(Count(ItemID.Wood) == harvestedWood - workbenchWoodCost,
+            "native workbench crafting spends ten gathered wood");
+        AuditPlaceCarriedWorkbench(check, angler, x + 4, y);
         check(!Available(), "native fished Foundation Pill recipe needs a placed cauldron");
         int root = ModContent.ItemType<GreenwoodRoot>();
         int rootBefore = Count(root), stonesBefore = Count(stone);
@@ -1360,6 +1366,7 @@ public partial class SummonAuditSystem
         check(angler.inventory[slot].type == pill && Count(pill) == 1
             && inputs.All(item => Count(item.type) == before[item.type] - item.stack),
             "native Foundation Pill consumes exact amounts from landed Greenwood and Furnace crate rewards");
+        AuditRecoverCarriedWorkbench(check, angler, x + 4, y);
         var originalPlayer = Main.player[angler.whoAmI];
         var world = ModContent.GetInstance<DownedBossSystem>();
         var previousProgress = new TagCompound();
@@ -1380,7 +1387,7 @@ public partial class SummonAuditSystem
         for (int index = 0; index < 58; index++)
         {
             Item remainder = angler.inventory[index];
-            if (remainder.IsAir || !expectedMaterials.ContainsKey(remainder.type)) continue;
+            if (remainder.IsAir || (!expectedMaterials.ContainsKey(remainder.type) && remainder.type != ItemID.WorkBench)) continue;
             trialAngler.inventory[carrySlot++] = remainder;
             angler.inventory[index] = new Item();
         }
@@ -1415,6 +1422,7 @@ public partial class SummonAuditSystem
             int jade = ModContent.ItemType<SummonThunderCallingJade>();
             check(expectedMaterials.All(entry => reloaded.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack) == entry.Value)
                 && reloaded.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1
+                && reloaded.inventory.Take(58).Where(item => item.type == ItemID.WorkBench).Sum(item => item.stack) == 1
                 && !reloaded.inventory.Any(item => !item.IsAir && item.type == pill),
                 "native freshwater Foundation save preserves fished material remainders and the unused summon without restoring the spent pill");
             reloaded.whoAmI = trialAngler.whoAmI;
@@ -1444,6 +1452,7 @@ public partial class SummonAuditSystem
                 "native freshwater successor save retains both completed trials, comprehension and capacity");
             check(expectedMaterials.All(entry => goldenPlayer.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack) == entry.Value)
                 && goldenPlayer.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1
+                && goldenPlayer.inventory.Take(58).Where(item => item.type == ItemID.WorkBench).Sum(item => item.stack) == 1
                 && goldenPlayer.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack) == crystalsLeft
                 && !goldenPlayer.inventory.Any(item => !item.IsAir && item.type == pill),
                 "native freshwater successor save preserves fished leftovers after Star Abyss crafting and the earned crystal remainder");
@@ -1609,8 +1618,8 @@ public partial class SummonAuditSystem
                 Main.tile[x + 4 + dx, y - 2].ClearEverything();
                 Main.tile[x + 4 + dx, y - 1].ResetToType(TileID.Stone);
             }
-            WorldGen.PlaceObject(x + 4, y - 2, TileID.WorkBenches);
             actor.Center = new Vector2((x + 6) * 16, (y - 2) * 16);
+            AuditPlaceCarriedWorkbench(check, actor, x + 4, y - 2);
             Main.netMode = NetmodeID.Server;
             scan.ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
@@ -1651,6 +1660,7 @@ public partial class SummonAuditSystem
             check(Count(stone) == stonesBefore - EarlyFishedTrialStoneCost
                 && Count(root) == rootsBefore - GardenAuditRootCost - QiCondensingPill.GreenwoodRootCost,
                 "native early fishing progression spends exactly the earned stone and root budget");
+            AuditRecoverCarriedWorkbench(check, actor, x + 4, y - 2);
         }
         finally
         {
@@ -1664,6 +1674,32 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             Main.netMode = mode;
         }
+    }
+
+    private static void AuditPlaceCarriedWorkbench(Action<bool, string> check, Player actor, int x, int y)
+    {
+        int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == ItemID.WorkBench && item.stack == 1);
+        check(slot >= 0, "native freshwater character carries the crafted workbench to the next site");
+        UseCraftedArenaPlaceable(actor, slot, x, y);
+        actor.AdjTiles();
+        check(actor.inventory[slot].IsAir && actor.adjTile[TileID.WorkBenches]
+            && Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.WorkBenches,
+            "native item placement consumes the carried workbench and registers its adjacency");
+    }
+
+    private static void AuditRecoverCarriedWorkbench(Action<bool, string> check, Player actor, int x, int y)
+    {
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        WorldGen.KillTile(x, y);
+        Item[] drops = Main.item.Where(item => item.active && item.type == ItemID.WorkBench && !existing.Contains(item)).ToArray();
+        check(!Main.tile[x, y].HasTile && !Main.tile[x + 1, y].HasTile && drops.Length == 1 && drops[0].stack == 1,
+            "native workbench removal clears both tiles and returns a single item");
+        Item drop = drops.Single();
+        check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir
+            && actor.inventory.Take(58).Where(item => item.type == ItemID.WorkBench).Sum(item => item.stack) == 1,
+            "native pickup returns the removed workbench to the freshwater character");
+        drop.TurnToAir();
+        actor.AdjTiles();
     }
 
     private static void AuditUseEarlyFishedBreakthrough(Action<bool, string> check, Player actor, int slot, CultivationStage target)
