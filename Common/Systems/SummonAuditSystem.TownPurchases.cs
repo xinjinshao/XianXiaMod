@@ -371,16 +371,18 @@ public partial class SummonAuditSystem
                 if (warnings == 0)
                 {
                     AuditPurchasedTrialStrikeTargets(check, actor, released.Single());
-                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), hasFloor: false);
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), floorTile: -1);
                 }
                 if (warnings == 1)
-                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), hasFloor: true);
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), TileID.Stone);
+                if (warnings == 2)
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), TileID.Platforms);
                 warnings++;
             }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
                 "native purchased Foundation trial schedules each expected warning across its full countdown");
             Projectile[] remnants = Strikes();
-            check(remnants.Length == warnings - 2 && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
+            check(remnants.Length == warnings - 3 && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
                 "native purchased Foundation trial completion immediately disarms its previously released strikes");
             foreach (Projectile strike in remnants)
             {
@@ -422,11 +424,13 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditPurchasedTrialStrikeFlight(Action<bool, string> check, Player actor, Projectile strike, bool hasFloor)
+    private static void AuditPurchasedTrialStrikeFlight(Action<bool, string> check, Player actor, Projectile strike, int floorTile)
     {
         var origin = strike.Center.ToTileCoordinates();
         const int corridorWidth = 5;
-        int rows = hasFloor ? 14 : (TribulationLightningProjectile.Lifetime * 18 + strike.height) / 16 + 3;
+        const int floorRow = 13;
+        int rows = floorTile == TileID.Stone ? floorRow + 1
+            : (TribulationLightningProjectile.Lifetime * 18 + strike.height) / 16 + 3;
         var terrain = new AuditTileSnapshot[corridorWidth, rows];
         int left = origin.X - corridorWidth / 2, top = Math.Max(0, origin.Y - 2);
         var originalCenter = actor.Center;
@@ -439,15 +443,18 @@ public partial class SummonAuditSystem
             for (int y = 0; y < rows; y++)
                 Main.tile[left + x, top + y].ClearEverything();
             actor.Center = strike.Center + new Microsoft.Xna.Framework.Vector2(160f, 0f);
-            if (hasFloor)
+            int floor = top + floorRow;
+            if (floorTile >= 0)
             {
-                int floor = top + rows - 1;
                 for (int x = 0; x < corridorWidth; x++)
                 {
                     Tile tile = Main.tile[left + x, floor];
                     tile.HasTile = true;
-                    tile.TileType = TileID.Stone;
+                    tile.TileType = (ushort)floorTile;
                 }
+            }
+            if (floorTile == TileID.Stone)
+            {
                 strike.Update(strike.whoAmI);
                 check(strike.active && strike.ModProjectile.CanDamage() == true,
                     "native purchased Foundation lightning is active before reaching the solid floor");
@@ -472,6 +479,9 @@ public partial class SummonAuditSystem
                     && strike.ModProjectile.CanDamage() == true;
             }
             check(descendsForFullLifetime, "native purchased Foundation lightning descends straight with bounded speed throughout active flight");
+            if (floorTile == TileID.Platforms)
+                check(strike.active && strike.position.Y > (floor + 1) * 16f,
+                    "native purchased Foundation lightning passes entirely through a wooden platform without losing its active flight");
             strike.Update(strike.whoAmI);
             check(!strike.active, "native purchased Foundation lightning expires naturally after 120 updates in open terrain");
         }
