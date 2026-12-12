@@ -146,6 +146,11 @@ public partial class SummonAuditSystem
                 Main.tile[left + dx, y + dy - 7].ClearEverything();
             SetWorldProgress(3);
             AuditEarnedNascentSoulClone(check, actor, x, y, stones);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
+            SetWorldProgress(0);
+            AuditEarnedStarterSpirit(check, actor, x, y, stones);
         }
         finally
         {
@@ -355,7 +360,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
-        SpiritContractLootSource[] sources, Action<int> craft)
+        SpiritContractLootSource[] sources, Action<int> craft, bool freshProgress = false)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var progression = new TagCompound();
@@ -377,6 +382,7 @@ public partial class SummonAuditSystem
             foreach (int mode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
             {
                 Main.GameMode = mode;
+                if (freshProgress) world.ClearWorld();
                 Main.mouseItem = new Item();
                 Main.stackSplit = 0;
                 for (int slot = 0; slot < actor.inventory.Length; slot++) actor.inventory[slot] = new Item();
@@ -429,5 +435,54 @@ public partial class SummonAuditSystem
             killCounts.CopyTo(NPC.killCount, 0);
             world.LoadWorldData(progression);
         }
+    }
+
+    private static void AuditEarnedStarterSpirit(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int forge = ModContent.ItemType<ArtifactForge>();
+        int forgeTile = ModContent.TileType<ArtifactForgeTile>();
+        int pendant = ModContent.ItemType<SmallArtifactPendant>();
+        for (int dx = -2; dx <= 1; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool bench = WorldGen.PlaceObject(x - 2, y, TileID.WorkBenches);
+        actor.AdjTiles();
+        check(bench && actor.adjTile[TileID.WorkBenches], "native starter spirit crafter reaches a placed workbench");
+
+        var sources = new[]
+        {
+            new SpiritContractLootSource(nameof(ShatteredJadeWorm), ModContent.NPCType<ShatteredJadeWorm>(),
+                ItemID.None, new[] { (stones, 18) }, MaxDefeats: 96),
+            new SpiritContractLootSource(nameof(FurnaceAshGolem), ModContent.NPCType<FurnaceAshGolem>(),
+                ItemID.None, new[] { (ModContent.ItemType<FurnaceSlagIron>(), 6) }, MaxDefeats: 64)
+        };
+        AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
+        {
+            check(!Main.hardMode && DownedBossSystem.DownedBosses.Count == 0 && DownedBossSystem.SectReputation == 0,
+                $"native starter spirit materials are available before any boss in mode {mode}");
+            int supplySlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(supplySlot >= 0, $"native starter spirit crafter has space for vanilla supplies in mode {mode}");
+            actor.inventory[supplySlot] = new Item(ItemID.LeadBar, 5);
+            CraftProgressionAuditItem(check, actor, ItemID.LeadAnvil);
+            int forgeSlot = CraftProgressionAuditItem(check, actor, forge);
+            check(CountSpiritCraftingMaterial(actor, ItemID.LeadAnvil) == 0 && CountSpiritCraftingMaterial(actor, ItemID.LeadBar) == 0,
+                $"native starter forge accepts a crafted Lead Anvil in mode {mode}");
+            UseCraftedArenaPlaceable(actor, forgeSlot, x, y);
+            actor.AdjTiles();
+            check(actor.inventory[forgeSlot].IsAir && actor.adjTile[forgeTile],
+                $"native crafted starter forge is placed and usable in mode {mode}");
+
+            int starIndex = Item.NewItem(actor.GetSource_FromThis(), actor.Hitbox, ItemID.FallenStar, 3);
+            check(starIndex < Main.maxItems, $"native starter spirit star pickup is present in mode {mode}");
+            Item stars = Main.item[starIndex];
+            check(actor.GetItem(actor.whoAmI, stars.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                $"native fallen stars enter the starter character inventory in mode {mode}");
+            stars.TurnToAir();
+            int pendantSlot = CraftProgressionAuditItem(check, actor, pendant);
+            check(CountSpiritCraftingMaterial(actor, ItemID.FallenStar) == 0 && actor.inventory[pendantSlot].ModItem.CanUseItem(actor),
+                $"native starter pendant uses the picked-up stars and is usable before any boss in mode {mode}");
+            var data = TileObjectData.GetTileData(forgeTile, 0);
+            for (int dx = 0; dx < data.Width; dx++)
+            for (int dy = 0; dy < data.Height; dy++)
+                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+        }, freshProgress: true);
     }
 }
