@@ -2827,6 +2827,26 @@ public partial class SummonAuditSystem
                     && Main.availableRecipe.Take(Main.numAvailableRecipes).All(index => Main.recipe[index].createItem.type != pillType)
                     && reloadedState.CaptureSnapshot() == before,
                     "native reloaded starter sees the nearby furnace and exact missing pill ingredients without a premature craft");
+
+                var fishedIngredients = new Dictionary<int, TagCompound>();
+                AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                    check, reloaded, GreenwoodHerbGardenBiome.RequiredTiles, fishedIngredients, honey: false);
+                foreach (int ingredient in new[] { root, stone })
+                {
+                    Item caught = ItemIO.Load(fishedIngredients[ingredient]);
+                    check(reloaded.GetItem(reloaded.whoAmI, caught, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        $"native reloaded angler takes home the landed Greenwood Crate ingredient: {Lang.GetItemNameValue(ingredient)}");
+                }
+                int rootsBefore = ReloadedCount(root), stonesBefore = ReloadedCount(stone);
+                reloaded.AdjTiles();
+                check(SectLedger.GetPreparation(reloaded).Contains(
+                        ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(furnaceName, pillName)),
+                    "native returned angler sees the condensing pill ready at the original furnace");
+                int pillSlot = CraftProgressionAuditItem(check, reloaded, pillType);
+                check(ReloadedCount(root) == rootsBefore - QiCondensingPill.GreenwoodRootCost
+                    && ReloadedCount(stone) == stonesBefore - QiCondensingPill.SpiritStoneCost,
+                    "native first condensing pill consumes the registered quantities from actual crate ingredients");
+                AuditUseEarlyFishedBreakthrough(check, reloaded, pillSlot, CultivationStage.QiCondensation);
             }
             finally { Main.player[learner.whoAmI] = learner; }
         }
