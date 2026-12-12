@@ -77,12 +77,27 @@ public partial class SummonAuditSystem
                 ReadShot(nextReceiver, nextPacket);
                 check(nextReceiver.ModProjectile.CanDamage() == true,
                     "native repeat of the current source snapshot preserves the active attack: " + nextReceiver.ModProjectile.Name);
+                Projectile clockReceiver = Create(type, new EntitySource_Misc("XianXiaHostileClockReceiver"));
+                ReadShot(clockReceiver, nextPacket);
+                byte[] shortPacket = (byte[])nextPacket.Clone();
+                BitConverter.GetBytes((short)4).CopyTo(shortPacket, 0);
+                ReadShot(clockReceiver, shortPacket);
+                check(clockReceiver.timeLeft == 4,
+                    "native same-source authority update can shorten a live enemy projectile: " + clockReceiver.ModProjectile.Name);
+                clockReceiver.timeLeft--;
+                ReadShot(clockReceiver, nextPacket);
+                check(clockReceiver.timeLeft == 3,
+                    "native delayed same-source snapshot cannot extend a locally elapsed enemy projectile: " + clockReceiver.ModProjectile.Name);
+                clockReceiver.timeLeft = 0;
+                ReadShot(clockReceiver, nextPacket);
+                check(clockReceiver.timeLeft == 0 && clockReceiver.ModProjectile.CanDamage() == false,
+                    "native delayed same-source snapshot cannot restore an elapsed damage window: " + clockReceiver.ModProjectile.Name);
                 byte[] missing = (byte[])nextPacket.Clone(); Array.Clear(missing,19,8); ReadShot(nextReceiver,missing);
                 check(nextReceiver.ModProjectile.CanDamage() == false,"native zero NPC identity cannot grant damage to a bound hostile shot: " + receiver.ModProjectile.Name);
                 ReadShot(nextReceiver, nextPacket);
                 check(nextReceiver.ModProjectile.CanDamage() == false,
                     "native later matching snapshot cannot revive an attack after conflicting source metadata: " + nextReceiver.ModProjectile.Name);
-                foreach (Projectile shot in new[] { oldShot,nextShot,receiver,nextReceiver }) { shot.damage = 0; shot.active = false; }
+                foreach (Projectile shot in new[] { oldShot,nextShot,receiver,nextReceiver,clockReceiver }) { shot.damage = 0; shot.active = false; }
             }
             Main.netMode = NetmodeID.Server; NPC warningParent = Parent(); Projectile warning = Create(ModContent.ProjectileType<TribulationWarningLineProjectile>(),warningParent.GetSource_FromAI());
             warningParent.SetDefaults(NPCID.BlueSlime); warningParent.whoAmI = slot; warningParent.active = true; warningParent.target = 0;

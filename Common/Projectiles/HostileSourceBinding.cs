@@ -146,12 +146,12 @@ internal sealed class HostileSourceBinding
         long npcIdentity = reader.ReadInt64();
         session = System.Math.Max(0, session);
         npcIdentity = System.Math.Max(0, npcIdentity);
-        // A later snapshot can update the lifetime or cancel the shot, but cannot give it a new source.
+        // After bootstrap, snapshots may shorten the remaining lifetime or cancel the shot.
         bool sourceChanged = hasSourceMetadata && (slot != sourceSlot || type != sourceType || playerSlot != sourcePlayerSlot
             || session != sourcePlayerSession || npcIdentity != sourceNpcIdentity);
         bool validRemaining = remaining >= 0 && remaining <= lifetime;
         if (!validRemaining) projectile.timeLeft = 0;
-        else if (IsCancelled || sourceChanged) projectile.timeLeft = System.Math.Clamp(projectile.timeLeft, 0, remaining);
+        else if (hasSourceMetadata || IsCancelled) projectile.timeLeft = System.Math.Clamp(projectile.timeLeft, 0, remaining);
         else projectile.timeLeft = remaining;
         sourceCancelled |= cancelled || sourceChanged;
         invalidLifetime |= !validRemaining;
