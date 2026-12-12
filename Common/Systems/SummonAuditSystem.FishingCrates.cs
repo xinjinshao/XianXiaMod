@@ -3037,6 +3037,9 @@ public partial class SummonAuditSystem
                 worldProgress.SaveWorldData(savedProgress);
                 var oldItems = Main.item.Where(item => item.active).ToHashSet();
                 var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+                int gardenBossType = ModContent.GetInstance<SummonGardenBrokenKey>().BossType;
+                var priorGardenBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
+                    .Where(entry => entry.Npc.active && entry.Npc.type == gardenBossType).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
@@ -3068,11 +3071,54 @@ public partial class SummonAuditSystem
                     check(CondensedCount(nextPill) == 1 && condensedState.cultivationStage == CultivationStage.QiCondensation
                         && DownedBossSystem.DownedBosses.Contains(wyrm) && CondensedCount(ItemID.WorkBench) == 1,
                         "native original angler earns the wyrm victory while carrying the unused Foundation Pill and original workbench");
+
+                    if (CondensedCount(root) < GardenAuditRootCost || CondensedCount(stone) < GardenAuditStoneCost)
+                    {
+                        var gardenIngredients = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                            check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, gardenIngredients, honey: false,
+                            starterFunding: (GardenAuditRootCost, GardenAuditStoneCost));
+                        BringHome(gardenIngredients);
+                    }
+                    int gardenRoots = CondensedCount(root), gardenStones = CondensedCount(stone);
+                    const int gardenWidth = 12;
+                    int gardenTile = ModContent.TileType<GreenwoodConstructedTile>();
+                    for (int index = 0; index < GreenwoodHerbGardenBiome.RequiredTiles; index++)
+                        Main.tile[x + index % gardenWidth, y + 2 + index / gardenWidth].ResetToType((ushort)gardenTile);
+                    var gardenScan = condensed.GetModPlayer<ServerBiomePlayer>();
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        gardenScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(condensed);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(condensed.InModBiome<GreenwoodHerbGardenBiome>() && DownedBossSystem.DownedBosses.Contains(wyrm),
+                        "native original angler arrives at the constructed garden with the earned wyrm prerequisite");
+                    AuditPlaceCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    CraftProgressionAuditItem(check, condensed, ModContent.ItemType<GardenBrokenKey>());
+                    var gardenSummon = ModContent.GetInstance<SummonGardenBrokenKey>();
+                    int gardenSlot = CraftProgressionAuditItem(check, condensed, gardenSummon.Type);
+                    check(CondensedCount(root) == gardenRoots - GardenAuditRootCost
+                        && CondensedCount(stone) == gardenStones - GardenAuditStoneCost,
+                        "native condensed angler spends exact fished roots and stones to craft the garden summon");
+                    AuditRecoverCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    const string garden = "garden_warden";
+                    foreach (var (npc, index) in priorGardenBosses)
+                        Main.npc[index] = new NPC { whoAmI = index };
+                    DownedBossSystem.DownedBosses.Remove(garden);
+                    AuditUseEarlyFishedSummon(check, condensed, gardenSlot, gardenSummon, garden);
+                    check(DownedBossSystem.DownedBosses.Contains(wyrm) && DownedBossSystem.DownedBosses.Contains(garden)
+                        && CondensedCount(nextPill) == 1 && CondensedCount(ItemID.WorkBench) == 1
+                        && condensedState.cultivationStage == CultivationStage.QiCondensation,
+                        "native original angler earns both early boss records while retaining the Foundation Pill");
                 }
                 finally
                 {
                     foreach (Item item in Main.item.Where(item => item.active && !oldItems.Contains(item))) item.TurnToAir();
                     foreach (NPC npc in Main.npc.Where(npc => npc.active && !oldNpcs.Contains(npc))) npc.active = false;
+                    foreach (var (npc, index) in priorGardenBosses)
+                        Main.npc[index] = npc;
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
                     worldProgress.LoadWorldData(savedProgress);
