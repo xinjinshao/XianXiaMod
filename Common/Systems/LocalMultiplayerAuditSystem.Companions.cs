@@ -34,6 +34,9 @@ public sealed class LoopbackCompanionInput : ModPlayer
 public sealed class LoopbackCompanionTarget : GlobalNPC
 {
     internal const int Marker = 6040;
+    internal const int MovingStep = 8;
+    internal const float PatrolSpeed = 2.5f;
+    private const float PatrolHalfHeight = 100f;
 
     public override bool IsLoadingEnabled(Mod mod) =>
         System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0
@@ -45,8 +48,20 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     {
         if (!IsTarget(npc)) return true;
         npc.noGravity = true;
-        npc.velocity = Vector2.Zero;
         npc.damage = 0;
+        npc.knockBackResist = 0;
+        if (npc.ai[3] == Marker + MovingStep)
+        {
+            float direction = npc.velocity.Y < 0 ? -1f : 1f;
+            float offset = npc.Center.Y - npc.ai[2];
+            if (offset * direction >= PatrolHalfHeight)
+            {
+                direction = -direction;
+                if (Main.netMode == NetmodeID.Server) npc.netUpdate = true;
+            }
+            npc.velocity = new Vector2(0, direction * PatrolSpeed);
+        }
+        else npc.velocity = Vector2.Zero;
         return false;
     }
 
@@ -75,6 +90,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private Item companionPreviousItem;
     private bool companionWorldUnlocked;
     private bool companionTargetSpawned, companionHitObserved, companionBurnObserved;
+    private bool companionPatrolObserved;
     private Vector2? companionReturnPosition;
 
     internal void RecordCompanionHit(NPC target, Projectile projectile)
@@ -84,6 +100,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         Item item = companionItems[companionStep / 4];
         bool contact = item.ModItem is SmallArtifactPendant or FurnaceAshSpiritContract or CelestialPuppetToken;
         if (contact ? projectile.type != item.shoot : projectile.ModProjectile is not ContractSpiritBolt) return;
+        if (companionStep == LoopbackCompanionTarget.MovingStep && System.Math.Abs(target.velocity.Y) < LoopbackCompanionTarget.PatrolSpeed)
+            return;
         if (projectile.ModProjectile is CelestialPuppetSpirit && projectile.ai[1] <= 0)
         {
             FailWipe("the celestial puppet dealt contact damage outside its dash");
@@ -161,6 +179,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool combat = stage == 0;
         bool furnace = item.ModItem is FurnaceAshSpiritContract;
         NPC target = combat ? PrepareCompanionTarget(local) : null;
+        bool movingTarget = companionStep == LoopbackCompanionTarget.MovingStep;
+        if (movingTarget && target != null && System.Math.Abs(target.Center.Y - target.ai[2]) >= 80f)
+            companionPatrolObserved = true;
         if (furnace && target != null && target.HasBuff(BuffID.OnFire3)) companionBurnObserved = true;
         if (server && stage == 1 && companionTargetSpawned)
         {
@@ -247,15 +268,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (combat)
         {
             if (target == null || (server ? target.life >= target.lifeMax : !companionHitObserved)
-                || furnace && !companionBurnObserved) return;
-            Report($"Loopback companion combat {role} step={companionStep} life={target.life} burn={companionBurnObserved}");
+                || furnace && !companionBurnObserved || movingTarget && !companionPatrolObserved) return;
+            Report($"Loopback companion combat {role} step={companionStep} life={target.life} burn={companionBurnObserved} patrol={companionPatrolObserved}");
         }
         Report($"Loopback companions {role} step={companionStep} owner={ownerCount} peer={peerCount}");
         companionStep++;
         companionStableFrames = 0;
         companionActionTaken = false;
         companionManaChecked = companionDeniedMana = false;
-        companionHitObserved = companionBurnObserved = false;
+        companionHitObserved = companionBurnObserved = companionPatrolObserved = false;
         if (local != null && companionReturnPosition is { } returnPosition)
         {
             local.Center = returnPosition;
@@ -289,7 +310,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             Vector2 targetPosition = origin + new Vector2(420, 0);
             int index = NPC.NewNPC(Main.player[0].GetSource_FromThis(), (int)targetPosition.X, (int)targetPosition.Y,
-                NPCID.Paladin, ai3: marker);
+                NPCID.Paladin, ai2: targetPosition.Y, ai3: marker);
             if (index >= Main.maxNPCs) return null;
             NPC target = Main.npc[index];
             target.Center = targetPosition;

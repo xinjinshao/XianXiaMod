@@ -1389,7 +1389,10 @@ def run(engine, dotnet, package, readers, world):
                 (root / name / "companion-24.enabled").touch()
             for name in roles:
                 wait_for(name, f"Loopback spirit bolts {name} owner=3 peer=3")
-            print("Verified six live spirit types in combat, with mana and projectile synchronization checks", flush=True)
+                log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
+                if not re.search(rf"Loopback companion combat {name} step=8 life=\d+ burn=False patrol=True", log):
+                    raise AssertionError(f"{name} did not verify the moving spirit target")
+            print("Verified six live spirit types in combat, including Star Abyss hits on a moving target", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")
