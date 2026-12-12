@@ -9,7 +9,8 @@
       "Items": {
         "SpiritVeinWyrmBag": {
           "DisplayName": "Spirit Vein Wyrm Treasure Bag",
-          "Tooltip": "Right click to receive materials and rewards from this boss"
+          "Tooltip": "Right click to receive materials and rewards from this boss",
+          "GuaranteedFoundationCore": "Always contains one {0}, an optional ingredient for the {1}."
         },
         "GardenWardenBag": {
           "DisplayName": "Garden Warden Treasure Bag",

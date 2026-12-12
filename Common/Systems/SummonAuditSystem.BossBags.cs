@@ -81,6 +81,14 @@ public partial class SummonAuditSystem
                     item.ModItem.ModifyTooltips(tooltips);
                     check(tooltips.Any(line => line.Name == "GuaranteedExpertReward" && line.Text.Contains(Lang.GetItemNameValue(expert))
                         && !line.Text.Contains("{0}")), "native boss bag tooltip identifies the expected guaranteed expert accessory: " + spec.Item1);
+                    var coreHints = tooltips.Where(line => line.Name == "GuaranteedFoundationCore").ToArray();
+                    if (spec.Item1 == "SpiritVeinWyrm")
+                        check(coreHints.Length == 1 && coreHints[0].Text.Contains(Lang.GetItemNameValue(Find("LowGradeSpiritCore")))
+                            && coreHints[0].Text.Contains(Lang.GetItemNameValue(Find("FoundationPill")))
+                            && !coreHints[0].Text.Contains("Mods.XianXia.") && !coreHints[0].Text.Contains("{"),
+                            "native wyrm bag tooltip names its guaranteed core and the Foundation Pill");
+                    else
+                        check(coreHints.Length == 0, "native other boss bag has no wyrm core hint: " + spec.Item1);
                     for (int sample = 0; sample < 8; sample++) {
                         actor.OpenBossBag(bag);
                         Item[] drops = Main.item.Where(i => i.active && !existing.Contains(i)).ToArray();

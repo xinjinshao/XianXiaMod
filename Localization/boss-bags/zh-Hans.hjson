@@ -9,7 +9,8 @@
       "Items": {
         "SpiritVeinWyrmBag": {
           "DisplayName": "灵脉蠕虫宝藏袋",
-          "Tooltip": "右键打开，获得对应首领的材料与奖励"
+          "Tooltip": "右键打开，获得对应首领的材料与奖励",
+          "GuaranteedFoundationCore": "必定包含一颗{0}，可用于{1}的替代配方。"
         },
         "GardenWardenBag": {
           "DisplayName": "药园守园人宝藏袋",
