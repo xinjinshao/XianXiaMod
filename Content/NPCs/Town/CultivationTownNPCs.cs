@@ -389,12 +389,18 @@ public abstract class CultivationTownNPC : ModNPC
 
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
+            Player player = Main.LocalPlayer;
+            if (!CanReachCommission(player))
+            {
+                Main.npcChatText = Language.GetTextValue(CommissionPrefix + "Unavailable");
+                return;
+            }
             ModPacket packet = Mod.GetPacket();
             packet.Write(CommissionRequests.BoundClaim);
             short npc = (short)NPC.whoAmI;
             packet.Write(npc);
-            packet.Write(CommissionRequests.Begin(Main.LocalPlayer, npc));
-            packet.Write(Main.LocalPlayer.GetModPlayer<CommissionRewardPlayer>().WorldToken());
+            packet.Write(CommissionRequests.Begin(player, npc));
+            packet.Write(player.GetModPlayer<CommissionRewardPlayer>().WorldToken());
             packet.Write((byte)(CommissionContact | (InitialClaimed ? CommissionRequests.FollowupFlag : 0)));
             packet.Send();
             return;
@@ -432,9 +438,12 @@ public abstract class CultivationTownNPC : ModNPC
         return claimed;
     }
 
-    internal bool CanInteractForCommission(Player player)
+    internal bool CanInteractForCommission(Player player) =>
+        Main.netMode != NetmodeID.MultiplayerClient && CanReachCommission(player);
+
+    private bool CanReachCommission(Player player)
     {
-        if (Main.netMode == NetmodeID.MultiplayerClient || player == null || !player.active || player.dead || player.ghost
+        if (player == null || !player.active || player.dead || player.ghost
             || player.noItems || player.CCed || NPC == null || !NPC.active || player.talkNPC != NPC.whoAmI)
             return false;
         float distance = Microsoft.Xna.Framework.Vector2.DistanceSquared(player.Center, NPC.Center);

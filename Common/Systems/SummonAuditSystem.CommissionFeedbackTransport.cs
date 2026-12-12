@@ -96,6 +96,30 @@ public partial class SummonAuditSystem
             npc.active = true;
             npc.Center = actor.Center;
             actor.SetTalkNPC(slot);
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = 0;
+            Netplay.Connection = new RemoteServer { Socket = outbound };
+            var nearby = actor.Center;
+            foreach (string blockedClick in new[] { "crowd-control", "no-items", "too-far", "closed-dialogue" })
+            {
+                actor.frozen = blockedClick == "crowd-control";
+                actor.noItems = blockedClick == "no-items";
+                actor.Center = blockedClick == "too-far" ? nearby + new Vector2(601, 0) : nearby;
+                actor.SetTalkNPC(blockedClick == "closed-dialogue" ? -1 : slot, false);
+                string shopName = null;
+                npc.ModNPC.OnChatButtonClicked(false, ref shopName);
+                check(outbound.Sent.Count == 0 && shopName == null
+                    && Main.npcChatText == Language.GetTextValue("Mods.XianXia.NPCs.Commission.Unavailable"),
+                    $"native unavailable client commission click gives local feedback without sending a request: {blockedClick}");
+                npc.ModNPC.OnChatButtonClicked(true, ref shopName);
+                check(shopName == "Shop" && outbound.Sent.Count == 0, "native shop button remains independent of the commission click");
+            }
+            actor.frozen = actor.noItems = false;
+            actor.Center = nearby;
+            actor.SetTalkNPC(slot, false);
+            Main.netMode = NetmodeID.Server;
+            Main.myPlayer = Main.maxPlayers;
+            Netplay.Connection = previousConnection;
             world.LoadWorldData(new TagCompound());
             DownedBossSystem.TryClaimCommission(prior, 16);
             int reputation = DownedBossSystem.SectReputation;
