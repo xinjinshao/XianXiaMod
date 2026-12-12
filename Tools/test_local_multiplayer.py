@@ -845,7 +845,8 @@ def run(engine, dotnet, package, readers, world):
     fishing_awaken_reload = (fishing_restart and not fishing_moonbone) or "--fishing-awaken-reload" in sys.argv
     fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
     fishing_reload = fishing_moonbone or fishing_awaken_reload or "--fishing-reload" in sys.argv
-    fishing_natural_reel = "--fishing-natural-reel" in sys.argv
+    fishing_sale = "--fishing-sale" in sys.argv
+    fishing_natural_reel = fishing_sale or "--fishing-natural-reel" in sys.argv
     fishing_natural_crate = fishing_natural_reel or "--fishing-natural-crate" in sys.argv
     fishing_open = fishing_natural_crate or bool(fishing_hardmode_sites) or fishing_furnace or fishing_greenwood or fishing_moonbone or fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
     fishing_land = fishing_open or "--fishing-land" in sys.argv
@@ -970,6 +971,8 @@ def run(engine, dotnet, package, readers, world):
         elif summons:
             if fishing_cast:
                 (save / "fishing-cast.enabled").touch()
+            if fishing_sale:
+                (save / "fishing-sale.enabled").touch()
             if fishing_natural_reel:
                 (save / "fishing-natural-reel.enabled").touch()
             if fishing_natural_crate:
@@ -1575,6 +1578,18 @@ def run(engine, dotnet, package, readers, world):
                         print(f"Verified {other_items} other items gained and {bait_spent} bait spent", flush=True)
                     if fishing_open:
                         stones, material = open_fishing_crate()
+                    if fishing_sale:
+                        for name in roles:
+                            (root / name / "sell-fished-rewards.enabled").touch()
+                        prefix = "Loopback fishing sale Reader0 paid="
+                        wait_for("Reader0", prefix)
+                        log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
+                        paid, quote = map(int, re.search(re.escape(prefix) + r"(\d+) quote=(\d+)", log).groups())
+                        if paid <= 0 or paid != quote:
+                            raise RuntimeError(f"Invalid native fishing sale: paid={paid}, quote={quote}")
+                        for name in roles:
+                            wait_for(name, f"Loopback fishing sale inventory cleared {name}")
+                        print(f"Verified the angler sold crate rewards for {paid} copper", flush=True)
                     if fishing_moonbone:
                         for name in roles:
                             (root / name / "craft-fished-moonbone.enabled").touch()
@@ -2128,4 +2143,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-sale", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

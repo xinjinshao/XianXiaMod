@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.DataStructures;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
@@ -31,6 +32,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingNaturalBiteReported;
     private bool fishingOrdinaryReelPending;
     private Dictionary<int, int> fishingInventoryBefore;
+    private bool fishingSaleCompleted;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
     private int fishingWetTicks, fishingBobberIdentity = -1;
     private int fishingBites;
@@ -235,6 +237,17 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player observer = Main.player[1];
         if (fishedCrateReported)
         {
+            if (fishingRewardStableTicks >= 30 && File.Exists(Path.Combine(Main.SavePath, "sell-fished-rewards.enabled")))
+            {
+                if (localAngler && !fishingSaleCompleted && !SellFishedRewards(angler, stone, material)) return;
+                if (FishingInventoryCount(angler, stone) == 0 && FishingInventoryCount(angler, material) == 0
+                    && !observer.HasItem(stone) && !observer.HasItem(material))
+                {
+                    Report($"Loopback fishing sale inventory cleared {role}");
+                    role = null;
+                }
+                return;
+            }
             bool awaken = File.Exists(Path.Combine(Main.SavePath, "fishing-awaken.enabled"));
             if (awaken && fishingStonesAwarded > 0)
             {
@@ -445,7 +458,77 @@ public sealed partial class LocalMultiplayerAuditSystem
             fishingGelAwarded = materials;
         }
         else if (craftMoonbone) fishingDustAwarded = materials;
-        else if (!reload) role = null;
+        else if (!reload && !File.Exists(Path.Combine(Main.SavePath, "fishing-sale.enabled"))) role = null;
+    }
+
+    private bool SellFishedRewards(Player angler, int stone, int material)
+    {
+        int npcSlot = System.Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        if (npcSlot < 0 || !Main.mouseItem.IsAir)
+        {
+            FailWipe("fishing sale requires an unused local NPC slot and an empty cursor");
+            return false;
+        }
+
+        NPC previousNpc = Main.npc[npcSlot];
+        var previous = (angler.talkNPC, Main.npcShop, Main.oldNPCShop, Main.instance.shop[1],
+            Main.shopSellbackHelper, angler.currentShoppingSettings);
+        long Balance() => Utils.CoinsCount(out _, angler.inventory) + Utils.CoinsCount(out _, angler.bank.item)
+            + Utils.CoinsCount(out _, angler.bank2.item) + Utils.CoinsCount(out _, angler.bank3.item)
+            + Utils.CoinsCount(out _, angler.bank4.item);
+        try
+        {
+            var merchant = new NPC { whoAmI = npcSlot };
+            merchant.SetDefaults(NPCID.Merchant);
+            merchant.Center = angler.Center;
+            merchant.active = true;
+            Main.npc[npcSlot] = merchant;
+            angler.SetTalkNPC(npcSlot, false);
+            Main.SetNPCShopIndex(1);
+            Main.instance.shop[1] = new Chest();
+            Main.shopSellbackHelper = new ItemShopSellbackHelper();
+            angler.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1.0 };
+
+            long initialBalance = Balance(), quoted = 0;
+            for (int slot = 0; slot < 58; slot++)
+            {
+                Item item = angler.inventory[slot];
+                if (item.type != stone && item.type != material) continue;
+                angler.GetItemExpectedPrice(item, out long adjusted, out _);
+                long expected = System.Math.Max(1, adjusted / 5) * item.stack;
+                long before = Balance();
+                ItemSlot.SellOrTrash(angler.inventory, ItemSlot.Context.InventoryItem, slot);
+                if (!angler.inventory[slot].IsAir || Balance() - before != expected)
+                {
+                    FailWipe($"native fishing sale failed to pay quote {expected} for inventory slot {slot}");
+                    return false;
+                }
+                ItemSlot.SellOrTrash(angler.inventory, ItemSlot.Context.InventoryItem, slot);
+                if (Balance() - before != expected)
+                {
+                    FailWipe("repeat sale of an empty fishing reward slot changed the balance");
+                    return false;
+                }
+                quoted += expected;
+            }
+            long paid = Balance() - initialBalance;
+            if (quoted <= 0 || paid != quoted)
+            {
+                FailWipe("native fishing sale proceeds did not match the total quote");
+                return false;
+            }
+            fishingSaleCompleted = true;
+            Report($"Loopback fishing sale {role} paid={paid} quote={quoted}");
+            return true;
+        }
+        finally
+        {
+            angler.SetTalkNPC(previous.talkNPC, false);
+            Main.SetNPCShopIndex(previous.npcShop);
+            (Main.oldNPCShop, Main.instance.shop[1], Main.shopSellbackHelper, angler.currentShoppingSettings) =
+                (previous.oldNPCShop, previous.Item4, previous.shopSellbackHelper, previous.currentShoppingSettings);
+            Main.npc[npcSlot] = previousNpc;
+        }
     }
 
     private void CheckFishedMoonboneCraft(bool server, bool localAngler, Player angler, Player observer, int dust)
