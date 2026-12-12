@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.HandGenerated;
@@ -20,17 +21,17 @@ public class FoundationPill : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        tooltips.Add(new TooltipLine(Mod, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint()));
-        tooltips.Add(new TooltipLine(Mod, "FoundationStoneOptions", CultivationStatusText.FoundationStoneOptions()));
-        tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
-        tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint()));
+        BreakthroughTooltip.AddSource(Mod, tooltips, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint());
+        BreakthroughTooltip.AddSource(Mod, tooltips, "FoundationStoneOptions", CultivationStatusText.FoundationStoneOptions());
+        BreakthroughTooltip.AddSource(Mod, tooltips, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource());
+        BreakthroughTooltip.AddSource(Mod, tooltips, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint());
         string vendor = Lang.GetNPCNameValue(ModContent.NPCType<HerbSectApprentice>());
         const string source = "Mods.XianXia.BreakthroughGuide.Sources.";
         string purchase = HerbSectApprentice.CanBuyFoundationPill
             ? Terraria.Localization.Language.GetTextValue(source + "FoundationShopAvailable", vendor)
             : Terraria.Localization.Language.GetTextValue(source + "FoundationShop", vendor,
                 CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage));
-        tooltips.Add(new TooltipLine(Mod, "PillShopSource", purchase));
+        BreakthroughTooltip.AddSource(Mod, tooltips, "PillShopSource", purchase);
     }
 
     public override void SetDefaults()

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 
@@ -35,8 +36,8 @@ public class QiDrawingTalisman : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        tooltips.Add(new TooltipLine(Mod, "QiAwakeningSource",
-            CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)));
+        BreakthroughTooltip.AddSource(Mod, tooltips, "QiAwakeningSource",
+            CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening));
     }
 
     public override bool? UseItem(Player player)

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Tiles.Stations;
@@ -17,13 +18,11 @@ public class QiCondensingPill : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        string[] sources = CultivationStatusText.QiCondensationSources();
-        for (int index = 0; index < sources.Length; index++)
-            tooltips.Add(new TooltipLine(Mod, "QiCondensationSource" + index, sources[index]));
-        tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.EarthClayFurnace.RecipeHint()));
+        BreakthroughTooltip.AddSources(Mod, tooltips, "QiCondensationSource", CultivationStatusText.QiCondensationSources());
+        BreakthroughTooltip.AddSource(Mod, tooltips, "PillStationRecipe", global::XianXia.Content.Items.Stations.EarthClayFurnace.RecipeHint());
         int vendor = ModContent.NPCType<global::XianXia.Content.NPCs.Town.HerbSectApprentice>();
-        tooltips.Add(new TooltipLine(Mod, "PillShopSource", Terraria.Localization.Language.GetTextValue(
-            "Mods.XianXia.BreakthroughGuide.Sources.QiCondensationShop", Lang.GetNPCNameValue(vendor))));
+        BreakthroughTooltip.AddSource(Mod, tooltips, "PillShopSource", Terraria.Localization.Language.GetTextValue(
+            "Mods.XianXia.BreakthroughGuide.Sources.QiCondensationShop", Lang.GetNPCNameValue(vendor)));
     }
 
     public override void SetDefaults()
