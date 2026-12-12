@@ -759,12 +759,15 @@ def verify_loopback_mods(log, expected, server_versions=None):
 
 
 def run(engine, dotnet, package, readers, world):
+    scaling_players = next((int(arg.split("=", 1)[1]) for arg in sys.argv if arg.startswith("--boss-scaling-players=")), 0)
+    if scaling_players not in (0, 1, 2, 4):
+        raise ValueError("Boss scaling player count must be 1, 2 or 4")
     dependencies = extra_mods([arg.removeprefix("--extra-mod=") for arg in sys.argv if arg.startswith("--extra-mod=")])
     server_versions = None
     if world.name != "SummonProbe.wld":
         raise ValueError("Expected SummonProbe.wld fixture")
     for file in (engine / "tModLoader.dll", dotnet, package, world, world.with_suffix(".twld"),
-                 *(readers / f"Reader{i}.{ext}" for i in range(3) for ext in ("plr", "tplr"))):
+                 *(readers / f"Reader{i}.{ext}" for i in range(max(3, scaling_players)) for ext in ("plr", "tplr"))):
         if not file.is_file():
             raise FileNotFoundError(file)
     Path(".tml-test").mkdir(exist_ok=True)
@@ -858,7 +861,7 @@ def run(engine, dotnet, package, readers, world):
     reconnect = "--reconnect" in sys.argv
     handoff = reconnect or "--handoff" in sys.argv
     master = "--master" in sys.argv
-    bosses = master or handoff or "--bosses" in sys.argv
+    bosses = bool(scaling_players) or master or handoff or "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -1001,6 +1004,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "progression.enabled").touch()
         elif bosses:
             (save / "bosses.enabled").touch()
+            if scaling_players:
+                (save / "boss-scaling-players.txt").write_text(str(scaling_players), encoding="ascii")
             if master:
                 (save / "master.enabled").touch()
             if handoff:
@@ -1078,13 +1083,15 @@ def run(engine, dotnet, package, readers, world):
 
     try:
         copy = fixture(world, root / "server" / "Worlds", ".twld")
-        server_args = ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", "2", "-world", copy]
+        server_args = ["-server", "-ip", "127.0.0.1", "-noupnp", "-maxplayers", str(scaling_players or 2), "-world", copy]
         launch("server", server_args)
         wait_for("server", "Server started")
         if bosses:
             wait_for("server", f"Loopback difficulty server master={master}")
         clients = {}
-        for name in (("Reader0",) if late_trial else ("Reader0", "Reader1")):
+        client_count = scaling_players or (1 if late_trial else 2)
+        for index in range(client_count):
+            name = f"Reader{index}"
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
             joined = launch(name, ["-join", "127.0.0.1", "-player", player])
             clients[name] = joined
@@ -1092,6 +1099,15 @@ def run(engine, dotnet, package, readers, world):
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
             if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not cave_walk:
                 wait_for("server", "Loopback seeded " + name)
+        if scaling_players:
+            wait_for("server", f"Loopback scaling matrix complete players={scaling_players}")
+            log = (root / "server.log").read_text(encoding="utf8", errors="replace")
+            rows = re.findall(r"Loopback scaling matrix (\w+) mode=([012]) players=(\d+) life=\d+ damage=\d+ defense=\d+", log)
+            expected = {(bag.removesuffix("Bag"), str(mode), str(scaling_players)) for bag in BAG_RULES for mode in range(3)}
+            if len(rows) != len(expected) or set(rows) != expected:
+                raise RuntimeError(f"Incomplete live boss scaling matrix: {len(rows)} rows")
+            print(f"Verified {len(rows)} boss spawns with {scaling_players} connected players", flush=True)
+            return
         if cave_chest:
             structure = "Thunder shrine" if thunder_chest else "Heaven court" if court_chest else "Moonbone"
             if shallow_chest:
@@ -1933,9 +1949,10 @@ def run(engine, dotnet, package, readers, world):
         for proc in reversed(processes):
             if proc.poll() is None:
                 proc.terminate()
-            proc.wait(timeout=10)
+        for proc in reversed(processes):
+            proc.wait(timeout=45)
             proc.stdin.close()
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

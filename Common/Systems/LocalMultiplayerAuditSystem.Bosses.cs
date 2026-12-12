@@ -36,6 +36,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             Main.LocalPlayer.immune = true;
             Main.LocalPlayer.immuneTime = System.Math.Max(2, Main.LocalPlayer.immuneTime);
         }
+        if (File.Exists(Path.Combine(Main.SavePath, "boss-scaling-players.txt")))
+        {
+            if (server) CheckLiveBossScalingMatrix();
+            return;
+        }
         if (handoff && stable == 30 && !Main.player[1].active && Main.player[0].active && !Main.player[0].dead)
         {
             if (!released)
@@ -196,5 +201,48 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         else if (wormTicks > 900)
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
+    }
+
+    private void CheckLiveBossScalingMatrix()
+    {
+        string path = Path.Combine(Main.SavePath, "boss-scaling-players.txt");
+        if (!int.TryParse(File.ReadAllText(path), out int expected) || expected is not (1 or 2 or 4))
+        {
+            FailWipe("invalid live boss scaling player count");
+            return;
+        }
+        var players = Main.player.Take(Main.maxPlayers).Where(player => player.active).ToArray();
+        if (players.Length != expected || players.Any(player => player.dead)) return;
+        if (++stable < 30) return;
+        int originalMode = Main.GameMode;
+        try
+        {
+            for (int mode = 0; mode <= 2; mode++)
+            {
+                Main.GameMode = mode;
+                foreach (var encounter in Encounters)
+                {
+                    var target = players[0];
+                    int type = Mod.Find<ModNPC>(encounter.Name).Type;
+                    int slot = NPC.NewNPC(target.GetSource_Misc("LoopbackBossScaling"), (int)target.Center.X + 360,
+                        (int)target.Center.Y - 80, type, Target: target.whoAmI);
+                    if (slot >= Main.maxNPCs) { FailWipe("live scaling boss spawn"); return; }
+                    NPC boss = Main.npc[slot];
+                    var reference = new NPC();
+                    reference.SetDefaults(type, new NPCSpawnParams { playerCountForMultiplayerDifficultyOverride = expected });
+                    boss.active = false;
+                    if (boss.life != boss.lifeMax || boss.lifeMax != reference.lifeMax
+                        || boss.damage != reference.damage || boss.defense != reference.defense)
+                    {
+                        FailWipe($"live scaling mismatch {encounter.Name} mode={mode} players={expected}: life={boss.lifeMax} damage={boss.damage} defense={boss.defense}, expected {reference.lifeMax}/{reference.damage}/{reference.defense}");
+                        return;
+                    }
+                    Report($"Loopback scaling matrix {encounter.Name} mode={mode} players={expected} life={boss.lifeMax} damage={boss.damage} defense={boss.defense}");
+                }
+            }
+            Report($"Loopback scaling matrix complete players={expected}");
+            role = null;
+        }
+        finally { Main.GameMode = originalMode; }
     }
 }
