@@ -44,8 +44,8 @@ var pool=new Dictionary<int,float>{{0,1}};var hook=new SpiritTideEnemies();hook.
 }
 Check(SpawnPressure(Main.player[0]) == (450, 6), "The first tide wave applies modest surface spawn pressure.");
 foreach (var excludedPlayer in new[] { new Player { townNPCs = 1 }, new Player { ZoneOverworldHeight = false },
-    new Player { dead = true }, new Player { active = false }, new Player { statLife = 0 } })
-    Check(SpawnPressure(excludedPlayer) == (600, 5), "Tide pressure leaves town, underground, dead and inactive players alone.");
+    new Player { dead = true }, new Player { ghost = true }, new Player { active = false }, new Player { statLife = 0 } })
+    Check(SpawnPressure(excludedPlayer) == (600, 5), "Tide pressure leaves town, underground, dead, spectating and inactive players alone.");
 Check(SpawnPressure(Main.player[0], 1, int.MaxValue) == (1, int.MaxValue)
     && SpawnPressure(Main.player[0], 600, 0) == (600, 0)
     && SpawnPressure(Main.player[0], 0) == (0, 5), "Tide pressure preserves disabled spawning and caps integer boundaries.");
@@ -79,6 +79,7 @@ Check(townAdjacentPool.Count == 1 && townAdjacentPool.ContainsKey(0),
 foreach (var site in new[] { new NPCSpawnInfo { PlayerSafe = true }, new NPCSpawnInfo { Water = true },
     new NPCSpawnInfo { Sky = true }, new NPCSpawnInfo { Player = new Player { dead = true } },
     new NPCSpawnInfo { Player = new Player { active = false } }, new NPCSpawnInfo { Player = new Player { statLife = 0 } },
+    new NPCSpawnInfo { Player = new Player { ghost = true } },
     new NPCSpawnInfo { Player = null } })
 {
     var ordinary = new Dictionary<int, float> { [0] = 1, [900] = 0.25f };
@@ -374,6 +375,15 @@ foreach(var invalid in new[]{new TagCompound{{"spiritTideActive",true},{"spiritT
 foreach(Action blocker in new Action[]{()=>Main.bloodMoon=true,()=>Main.pumpkinMoon=true,()=>Main.snowMoon=true,()=>Main.invasionType=1,()=>Main.hardMode=false,()=>Main.player[0].dead=true,()=>Main.npc=new[]{new NPC{boss=true}}}){
  Main.bloodMoon=Main.pumpkinMoon=Main.snowMoon=false;Main.invasionType=0;Main.hardMode=true;Main.player[0].dead=false;Main.npc=Array.Empty<NPC>();Main.dayTime=true;system.OnWorldLoad();blocker();Main.dayTime=false;system.PostUpdateWorld();Check(!SpiritTideSystem.Active,"Conflicting event/progression/player/boss blocks start");
 }
+Main.npc = Array.Empty<NPC>();
+Main.player[0].ghost = true;
+Main.dayTime = true;
+system.OnWorldLoad();
+Main.dayTime = false;
+system.PostUpdateWorld();
+Check(!SpiritTideSystem.Active && SpiritTideSystem.GetGuidance().Contains("Mods.XianXia.SpiritTide.NeedEligiblePlayer"),
+    "A qualified ghost alone cannot start a tide or satisfy the guidance prerequisite.");
+Main.player[0].ghost = false;
 byte[] WorldPacket(bool active,byte wave,byte kills)=>new[]{active?(byte)1:(byte)0,wave,kills};
 void ImportWorld(byte[] bytes){using var reader=new BinaryReader(new MemoryStream(bytes));system.NetReceive(reader);}
 byte[] ExportWorld(){using var stream=new MemoryStream();using var writer=new BinaryWriter(stream);system.NetSend(writer);return stream.ToArray();}
@@ -580,6 +590,11 @@ system.PostUpdateWorld();
 Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
     "A connected player at zero life keeps the payout queued before the death flag arrives.");
 Main.player[0].statLife = 100;
+Main.player[0].ghost = true;
+system.PostUpdateWorld();
+Check(Item.Drops.Count == 0 && ExportWorld().SequenceEqual(WorldPacket(false,4,0)),
+    "A connected ghost does not release the pending payout.");
+Main.player[0].ghost = false;
 int syncsBeforeDelivery = NetMessage.Sent;
 system.PostUpdateWorld();
 system.PostUpdateWorld();

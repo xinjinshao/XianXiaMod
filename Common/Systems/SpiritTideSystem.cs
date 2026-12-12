@@ -165,7 +165,7 @@ public class SpiritTideSystem : ModSystem
         }
         return attackBlocker == null;
     }
-    internal static bool IsLiving(Player player) => player is { active: true, dead: false, statLife: > 0 };
+    internal static bool IsLiving(Player player) => player is { active: true, dead: false, ghost: false, statLife: > 0 };
 
     private static bool HasLivingPlayer()
     {
