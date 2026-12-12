@@ -258,7 +258,8 @@ public abstract class CultivationTownNPC : ModNPC
     {
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player.GetModPlayer<XianXiaPlayer>().cultivationStage >= stage)
+            if (player is { dead: false, ghost: false } && player.TryGetModPlayer<XianXiaPlayer>(out var cultivation)
+                && cultivation.cultivationStage >= stage)
             {
                 return true;
             }
@@ -272,7 +273,7 @@ public abstract class CultivationTownNPC : ModNPC
         int itemType = ModContent.ItemType<T>();
         foreach (Player player in Main.ActivePlayers)
         {
-            if (player.HasItem(itemType))
+            if (player is { dead: false, ghost: false } && player.HasItem(itemType))
             {
                 return true;
             }

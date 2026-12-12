@@ -97,12 +97,21 @@ public partial class SummonAuditSystem
                 if (stage > CultivationStage.None)
                 {
                     cultivation.cultivationStage = stage;
+                    player.ghost = true;
+                    check(!npc.CanTownNPCSpawn(0), $"native town realm eligibility ignores ghost spectators for {npc.Name}");
+                    player.ghost = false;
+                    player.dead = true;
+                    check(!npc.CanTownNPCSpawn(0), $"native town realm eligibility ignores dead players for {npc.Name}");
+                    player.dead = false;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility at exact realm for {npc.Name}");
                     cultivation.cultivationStage = CultivationStage.None;
                 }
                 if (item != ItemID.None)
                 {
                     player.inventory[0].SetDefaults(item);
+                    player.ghost = true;
+                    check(!npc.CanTownNPCSpawn(0), $"native town item eligibility ignores ghost spectators for {npc.Name}");
+                    player.ghost = false;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility from carried item for {npc.Name}");
                     player.active = false;
                     check(!npc.CanTownNPCSpawn(0), $"native town eligibility ignores offline inventory for {npc.Name}");
@@ -114,7 +123,9 @@ public partial class SummonAuditSystem
                     DownedBossSystem.DownedSpiritVeinWyrm = boss == "spirit_vein_wyrm";
                     if (boss == guardian)
                         DownedBossSystem.DownedBosses.Add(guardian);
+                    player.ghost = true;
                     check(npc.CanTownNPCSpawn(0), $"native town eligibility from shared boss progress for {npc.Name}");
+                    player.ghost = false;
                     DownedBossSystem.DownedSpiritVeinWyrm = false;
                     DownedBossSystem.DownedBosses.Remove(guardian);
                 }

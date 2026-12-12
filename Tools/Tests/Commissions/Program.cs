@@ -19,6 +19,10 @@ var entries=new (CultivationTownNPC Town,string Prior,string PrimaryBoss,string 
 void Prepare(int index,bool prior=true){foreach(var item in Main.item)item.active=false;Array.Clear(Main.timeItemSlotCannotBeReusedFor);world.ClearWorld();Main.netMode=2;Main.hardMode=NPC.downedPlantBoss=NPC.downedGolemBoss=NPC.downedMoonlord=true;Main.LocalPlayer=new();Main.LocalPlayer.State.cultivationStage=entries[index].Stage;var entry=entries[index];entry.Town.NPC.active=true;entry.Town.NPC.Center=new(0,0);entry.Town.NPC.whoAmI=index;Main.LocalPlayer.Center=new(0,0);Main.LocalPlayer.talkNPC=index;DownedBossSystem.MarkDowned(entry.PrimaryBoss);DownedBossSystem.MarkDowned(entry.Boss);if(prior)DownedBossSystem.ClaimedCommissions.Add(entry.Prior);}
 Prepare(0);
 var apprentice = entries[0].Town;
+Check(apprentice.CanTownNPCSpawn(0), "A living qualified character unlocks the apprentice.");
+Main.LocalPlayer.ghost = true;
+Check(!apprentice.CanTownNPCSpawn(0), "A spectator's cultivation stage cannot unlock the apprentice.");
+Main.LocalPlayer.ghost = false;
 int foundationPill = ModContent.ItemType<XianXia.Content.Items.Materials.FoundationPill>();
 int spiritStone = ModContent.ItemType<XianXia.Content.Items.Materials.LowGradeSpiritStone>();
 Player shopViewer = Main.LocalPlayer;
