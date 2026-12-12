@@ -2479,6 +2479,8 @@ public partial class SummonAuditSystem
         string otherTrial = SectLedger.GetNextGuidance(actor);
         string minorAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
         string demonAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice");
+        string tabletAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeavenTabletTrialAdvice");
+        string daoAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.DaoSeveringTrialAdvice");
         check(otherTrial.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !otherTrial.Contains(minorAdvice),
             "native tablet trial guidance does not show the minor lightning advice");
@@ -2487,6 +2489,12 @@ public partial class SummonAuditSystem
             "native observer gives survival advice while the trial is active");
 
         var gauge = ModContent.GetInstance<TribulationGauge>();
+        var adviceByKind = new Dictionary<XianXiaPlayer.TribulationKind, string> {
+            [XianXiaPlayer.TribulationKind.Minor] = minorAdvice,
+            [XianXiaPlayer.TribulationKind.HeartDemon] = demonAdvice,
+            [XianXiaPlayer.TribulationKind.HeavenTablet] = tabletAdvice,
+            [XianXiaPlayer.TribulationKind.DaoSevering] = daoAdvice
+        };
         state.tribulationTimer = 61;
         state.tribulationWeakness = 61;
         state.tribulationIntensity = 4;
@@ -2496,13 +2504,13 @@ public partial class SummonAuditSystem
             state.tribulationKind = kind;
             var snapshot = state.CaptureSnapshot();
             string status = TribulationGauge.GetStatus(actor);
+            string ledgerStatus = SectLedger.GetNextGuidance(actor);
             check(status.Contains(CultivationStatusText.Summary(state).Split('\n')[1])
                 && status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && status.Contains(weakness)
-                && status.Contains("\n" + minorAdvice, StringComparison.Ordinal) == (kind == XianXiaPlayer.TribulationKind.Minor)
-                && status.Contains("\n" + demonAdvice, StringComparison.Ordinal) == (kind == XianXiaPlayer.TribulationKind.HeartDemon)
-                && SectLedger.GetNextGuidance(actor).Contains("\n" + demonAdvice, StringComparison.Ordinal)
-                    == (kind == XianXiaPlayer.TribulationKind.HeartDemon)
+                && adviceByKind.All(pair => status.Contains("\n" + pair.Value, StringComparison.Ordinal) == (pair.Key == kind)
+                    && ledgerStatus.Contains("\n" + pair.Value, StringComparison.Ordinal) == (pair.Key == kind)
+                    && !pair.Value.Contains("Mods.XianXia."))
                 && state.CaptureSnapshot() == snapshot,
                 "native gauge shares the ledger timer and the matching trial advice while retaining intensity");
         }
@@ -2515,8 +2523,7 @@ public partial class SummonAuditSystem
             string status = TribulationGauge.GetStatus(actor);
             check(status.Contains(gauge.GetLocalization($"Gauge.{warning}").Value)
                 && status.Contains(retry) && status.Contains(weakness)
-                && !status.Contains(minorAdvice, StringComparison.Ordinal)
-                && !status.Contains(demonAdvice, StringComparison.Ordinal)
+                && adviceByKind.Values.All(advice => !status.Contains(advice, StringComparison.Ordinal))
                 && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native gauge shows retry guidance alongside each pressure warning without changing state");

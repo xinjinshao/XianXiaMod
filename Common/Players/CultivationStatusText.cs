@@ -59,6 +59,8 @@ public static class CultivationStatusText
         {
             XianXiaPlayer.TribulationKind.Minor => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice"),
             XianXiaPlayer.TribulationKind.HeartDemon => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice"),
+            XianXiaPlayer.TribulationKind.HeavenTablet => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.HeavenTabletTrialAdvice"),
+            XianXiaPlayer.TribulationKind.DaoSevering => "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.DaoSeveringTrialAdvice"),
             _ => ""
         };
     }

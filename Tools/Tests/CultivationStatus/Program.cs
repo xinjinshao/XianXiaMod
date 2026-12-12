@@ -18,14 +18,18 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     && p.tribulationKind==kind && p.tribulationTimer==61,"Active trial names the replicated kind and rounds time without mutation");
   string advice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
   string demonAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeartDemonTrialAdvice");
+  string tabletAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.HeavenTabletTrialAdvice");
+  string daoAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.DaoSeveringTrialAdvice");
   string expectedAdvice = kind switch {
    XianXiaPlayer.TribulationKind.Minor => "\n" + advice,
    XianXiaPlayer.TribulationKind.HeartDemon => "\n" + demonAdvice,
+   XianXiaPlayer.TribulationKind.HeavenTablet => "\n" + tabletAdvice,
+   XianXiaPlayer.TribulationKind.DaoSevering => "\n" + daoAdvice,
    _ => ""
   };
   Check(CultivationStatusText.ActiveTrialAdviceSuffix(p) == expectedAdvice
-    && !advice.Contains("Mods.XianXia.") && !demonAdvice.Contains("Mods.XianXia."),
-    "Active minor and heart demon trials get distinct localized advice");
+    && !expectedAdvice.Contains("Mods.XianXia."),
+    "Each active trial kind gets distinct localized advice");
  }
  p.tribulationKind=(XianXiaPlayer.TribulationKind)99;
  Check(CultivationStatusText.Summary(p).Split('\n')[1]==Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial",2),"Unknown trial kind falls back to a generic timer");
