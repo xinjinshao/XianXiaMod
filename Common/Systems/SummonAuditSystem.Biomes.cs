@@ -513,7 +513,8 @@ public partial class SummonAuditSystem
                 check(scan.Count(type) == threshold - 1 && scan.Count(natural) == 1 && actor.InModBiome<TBiome>(),
                     "native Moonbone Abyss counts a mix of natural and constructed tiles at its threshold");
                 NPC.downedMoonlord = false;
-                AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>());
+                var pickaxe = new Item(ItemID.CopperPickaxe);
+                AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>(), pickPower: pickaxe.pick);
                 check(actor.inventory.Count(item => item.type == ModContent.ItemType<Moonbone>() && item.stack == 1) == 1
                     && recovered.type == blockItemType && recovered.stack == 1,
                     "native pre-Moon Lord mining yields Moonbone from natural terrain and preserves the distinct constructed block refund");
@@ -531,7 +532,8 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditPlacedItemRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType, int requiredPick = 0)
+    private static void AuditPlacedItemRecovery(Action<bool, string> check, Player actor, int x, int y, int itemType,
+        int requiredPick = 0, int pickPower = 0)
     {
         var previousItems = (Item[])Main.item.Clone();
         var previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
@@ -547,17 +549,20 @@ public partial class SummonAuditSystem
                     Main.item[slot] = new Item { whoAmI = slot };
             Array.Clear(Main.timeItemSlotCannotBeReusedFor);
 
-            if (requiredPick > 0)
+            if (requiredPick > 0 || pickPower > 0)
             {
                 Main.netMode = NetmodeID.SinglePlayer;
                 Main.myPlayer = actor.whoAmI;
                 Main.player[actor.whoAmI] = actor;
+                if (requiredPick > 0)
+                {
+                    for (int attempt = 0; attempt < 32 && Main.tile[x, y].HasTile; attempt++)
+                        actor.PickTile(x, y, requiredPick - 1);
+                    check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+                        $"native {requiredPick - 1} pickaxe power cannot break {name}");
+                }
                 for (int attempt = 0; attempt < 32 && Main.tile[x, y].HasTile; attempt++)
-                    actor.PickTile(x, y, requiredPick - 1);
-                check(Main.tile[x, y].HasTile && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
-                    $"native {requiredPick - 1} pickaxe power cannot break {name}");
-                for (int attempt = 0; attempt < 32 && Main.tile[x, y].HasTile; attempt++)
-                    actor.PickTile(x, y, requiredPick);
+                    actor.PickTile(x, y, Math.Max(requiredPick, pickPower));
             }
             else
             {
