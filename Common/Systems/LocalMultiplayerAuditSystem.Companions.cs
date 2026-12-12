@@ -98,6 +98,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionWallConfirmed, companionWallRemoved;
     private int companionPositionFrames;
     private int companionPeerIdentity;
+    private const int CompanionDesignatedTargetMarker = 6080;
+    private const int CompanionDesignatedTargetStep = 38;
     private const int CompanionWallOffset = 12;
     private const int CompanionWallRadius = 47;
     private const int CompanionWallWidth = 4;
@@ -105,8 +107,16 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void RecordCompanionHit(NPC target, Projectile projectile)
     {
-        if (!IsCompanionInputPlayer(Main.LocalPlayer) || projectile.owner != Main.myPlayer
-            || target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
+        if (!IsCompanionInputPlayer(Main.LocalPlayer) || projectile.owner != Main.myPlayer) return;
+        if (companionStep == CompanionDesignatedTargetStep && projectile.type == companionItems[0].shoot
+            && target.ai[3] is CompanionDesignatedTargetMarker or CompanionDesignatedTargetMarker + 1)
+        {
+            if (target.ai[3] != CompanionDesignatedTargetMarker + projectile.owner)
+                FailWipe("an owner's spirit attacked the other player's marked target");
+            else companionHitObserved = true;
+            return;
+        }
+        if (target.ai[3] != LoopbackCompanionTarget.Marker + companionStep) return;
         Item item = companionItems[companionStep / 4];
         bool contact = item.ModItem is SmallArtifactPendant or FurnaceAshSpiritContract or CelestialPuppetToken;
         if (contact ? projectile.type != item.shoot : projectile.ModProjectile is not ContractSpiritBolt) return;
@@ -183,6 +193,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
+        if (companionStep >= CompanionDesignatedTargetStep)
+        {
+            CheckCompanionDesignatedTargets(owner, peer, local);
+            return;
+        }
         if (companionStep >= 31)
         {
             CheckCompanionOwnerLifecycle(owner, peer, local);
@@ -684,7 +699,92 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
         }
-        role = null;
+    }
+
+    private void CheckCompanionDesignatedTargets(Player owner, Player peer, Player local)
+    {
+        if (!owner.active || owner.dead || !peer.active || peer.dead) return;
+        Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
+        if (companionStep > CompanionDesignatedTargetStep)
+        {
+            if (local == null)
+            {
+                foreach (NPC target in Main.ActiveNPCs)
+                {
+                    if (!LoopbackCompanionTarget.IsTarget(target)) continue;
+                    target.active = false;
+                    NetMessage.SendData(MessageID.SyncNPC, number: target.whoAmI);
+                }
+            }
+            else if (companionReturnPosition is { } position)
+            {
+                local.MinionAttackTargetNPC = -1;
+                NetMessage.SendData(MessageID.MinionAttackTargetUpdate, number: local.whoAmI);
+                PinCompanionPlayer(local, position);
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            }
+            Report($"Loopback spirit marks cleanup {role}");
+            role = null;
+            return;
+        }
+        if (local == null && !companionTargetSpawned)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                Vector2 center = origin + new Vector2(330, i == 0 ? 100 : -100);
+                int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)center.X, (int)center.Y, NPCID.Paladin,
+                    ai3: CompanionDesignatedTargetMarker + i);
+                if (slot >= Main.maxNPCs)
+                {
+                    FailWipe("the marked target fixture could not allocate two NPC slots");
+                    return;
+                }
+                Main.npc[slot].Center = center;
+                Main.npc[slot].netUpdate = true;
+            }
+            companionTargetSpawned = true;
+        }
+        NPC first = null, second = null;
+        foreach (NPC npc in Main.ActiveNPCs)
+        {
+            if (!LoopbackCompanionTarget.IsTarget(npc)) continue;
+            if (npc.ai[3] == CompanionDesignatedTargetMarker) first = npc;
+            else if (npc.ai[3] == CompanionDesignatedTargetMarker + 1) second = npc;
+        }
+        if (first == null || second == null) return;
+        if (local != null)
+        {
+            NPC marked = Main.myPlayer == 0 ? first : second;
+            NPC nearer = Main.myPlayer == 0 ? second : first;
+            companionReturnPosition ??= local.Center;
+            PinCompanionPlayer(local, origin + new Vector2(0, Main.myPlayer == 0 ? -100 : 100));
+            if (!companionActionTaken)
+            {
+                var display = (Main.screenPosition, Main.mouseX, Main.mouseY);
+                try
+                {
+                    Main.screenPosition = origin - new Vector2(200, 200);
+                    Main.mouseX = (int)(marked.Center.X - Main.screenPosition.X);
+                    Main.mouseY = (int)(marked.Center.Y - Main.screenPosition.Y);
+                    local.MinionNPCTargetAim(doNotDisableIfTheTargetIsTheSame: true);
+                }
+                finally { (Main.screenPosition, Main.mouseX, Main.mouseY) = display; }
+                if (local.MinionAttackTargetNPC != marked.whoAmI
+                    || Vector2.DistanceSquared(local.Center, nearer.Center) >= Vector2.DistanceSquared(local.Center, marked.Center))
+                {
+                    FailWipe("native minion aiming did not select the farther target");
+                    return;
+                }
+                companionActionTaken = true;
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+            }
+            if (++companionPositionFrames % 10 == 0)
+                NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
+        }
+        if (owner.MinionAttackTargetNPC != first.whoAmI || peer.MinionAttackTargetNPC != second.whoAmI
+            || (local == null ? first.life >= first.lifeMax || second.life >= second.lifeMax : !companionHitObserved)) return;
+        Report($"Loopback spirit marks {role} first={first.whoAmI} second={second.whoAmI}");
+        companionStep++;
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)
