@@ -1323,6 +1323,34 @@ public partial class SummonAuditSystem
         check(angler.inventory[slot].type == pill && Count(pill) == 1
             && inputs.All(item => Count(item.type) == before[item.type] - item.stack),
             "native Foundation Pill consumes exact amounts from landed Greenwood and Furnace crate rewards");
+        var originalPlayer = Main.player[angler.whoAmI];
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var previousProgress = new TagCompound();
+        world.SaveWorldData(previousProgress);
+        var previousItems = Main.item.Where(item => item.active).ToHashSet();
+        var previousNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        var previousCombatText = Main.combatText;
+        var trialAngler = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
+        trialAngler.inventory[0] = angler.inventory[slot];
+        angler.inventory[slot] = new Item();
+        Main.player[angler.whoAmI] = trialAngler;
+        try
+        {
+            Main.combatText = Enumerable.Range(0, previousCombatText.Length)
+                .Select(_ => new CombatText { active = true }).ToArray();
+            var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22);
+            check(state.cultivationStage == CultivationStage.Foundation && !state.CanRetryTribulation()
+                && trialAngler.inventory[0].IsAir,
+                "native freshwater crate-funded Foundation Pill completes the minor tribulation without restoring the spent pill");
+        }
+        finally
+        {
+            Main.combatText = previousCombatText;
+            Main.player[angler.whoAmI] = originalPlayer;
+            world.LoadWorldData(previousProgress);
+            foreach (var item in Main.item.Where(item => item.active && !previousItems.Contains(item))) item.active = false;
+            foreach (var npc in Main.npc.Where(npc => npc.active && !previousNpcs.Contains(npc))) npc.active = false;
+        }
     }
 
     private static void AuditHoneyFishedFoundationPill(Action<bool, string> check, Player angler, int x, int y)
@@ -1366,39 +1394,7 @@ public partial class SummonAuditSystem
         check(Main.mouseItem.IsAir && angler.inventory[pillSlot].type == pill && Count(pill) == 1,
             "native honey-funded Foundation Pill transfers directly from crafting into inventory");
 
-        var state = angler.GetModPlayer<XianXiaPlayer>();
-        Item replay = angler.inventory[pillSlot].Clone();
-        void UsePill()
-        {
-            angler.selectedItem = pillSlot;
-            angler.itemAnimation = angler.itemTime = 0;
-            angler.controlUseItem = angler.releaseUseItem = true;
-            angler.ItemCheck();
-            angler.controlUseItem = false;
-        }
-
-        var initial = state.CaptureSnapshot();
-        UsePill();
-        check(state.CaptureSnapshot() == initial && Count(pill) == 1,
-            "native use of the earned Foundation Pill at a lower realm leaves the pill and progress intact");
-        state.cultivationStage = CultivationStage.QiCondensation;
-        const string trial = "tribulation_cloud_avatar";
-        DownedBossSystem.DownedBosses.Remove(trial);
-        var beforeTrial = state.CaptureSnapshot();
-        UsePill();
-        check(state.CaptureSnapshot() == beforeTrial && Count(pill) == 1,
-            "native use of the earned Foundation Pill before defeating the cloud avatar leaves inventory and progress intact");
-
-        AuditHoneyFishedCloudTrial(check, angler, x, y + 22);
-        UsePill();
-        check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0
-            && Count(pill) == 0 && angler.inventory[pillSlot].type == ItemID.None,
-            "native use consumes the earned Foundation Pill and starts the Foundation tribulation");
-        var after = state.CaptureSnapshot();
-        check(!CombinedHooks.CanUseItem(angler, replay) && state.CaptureSnapshot() == after,
-            "native a second Foundation Pill cannot restart the active tribulation or repeat the breakthrough");
-
-        AuditFullMinorTrial(check, state, CultivationStage.Foundation);
+        var state = AuditFishedFoundationTrial(check, angler, pillSlot, x, y + 22);
         var completed = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
         string directory = Path.Combine(Main.SavePath, "XianXia", "HoneyFoundationCharacter");
         Directory.CreateDirectory(directory);
@@ -1428,7 +1424,47 @@ public partial class SummonAuditSystem
             "native honey-funded character earns its second completed realm after reloading Foundation");
     }
 
-    private static void AuditHoneyFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
+    private static XianXiaPlayer AuditFishedFoundationTrial(Action<bool, string> check, Player angler, int pillSlot, int x, int y)
+    {
+        int pill = ModContent.ItemType<FoundationPill>();
+        int Count(int type) => angler.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        var state = angler.GetModPlayer<XianXiaPlayer>();
+        Item replay = angler.inventory[pillSlot].Clone();
+        void UsePill()
+        {
+            angler.selectedItem = pillSlot;
+            angler.itemAnimation = angler.itemTime = 0;
+            angler.controlUseItem = angler.releaseUseItem = true;
+            angler.ItemCheck();
+            angler.controlUseItem = false;
+        }
+
+        var initial = state.CaptureSnapshot();
+        UsePill();
+        check(state.CaptureSnapshot() == initial && Count(pill) == 1,
+            "native use of the earned Foundation Pill at a lower realm leaves the pill and progress intact");
+        state.cultivationStage = CultivationStage.QiCondensation;
+        const string trial = "tribulation_cloud_avatar";
+        DownedBossSystem.DownedBosses.Remove(trial);
+        var beforeTrial = state.CaptureSnapshot();
+        UsePill();
+        check(state.CaptureSnapshot() == beforeTrial && Count(pill) == 1,
+            "native use of the earned Foundation Pill before defeating the cloud avatar leaves inventory and progress intact");
+
+        AuditFishedCloudTrial(check, angler, x, y);
+        UsePill();
+        check(state.cultivationStage == CultivationStage.Foundation && state.tribulationTimer > 0
+            && Count(pill) == 0 && angler.inventory[pillSlot].type == ItemID.None,
+            "native use consumes the earned Foundation Pill and starts the Foundation tribulation");
+        var after = state.CaptureSnapshot();
+        check(!CombinedHooks.CanUseItem(angler, replay) && state.CaptureSnapshot() == after,
+            "native a second Foundation Pill cannot restart the active tribulation or repeat the breakthrough");
+
+        AuditFullMinorTrial(check, state, CultivationStage.Foundation);
+        return state;
+    }
+
+    private static void AuditFishedCloudTrial(Action<bool, string> check, Player angler, int x, int y)
     {
         const int width = 10;
         var tiles = new AuditTileSnapshot[ThunderMarshCloudsBiome.RequiredTiles];
@@ -1454,11 +1490,11 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             loader.UpdateBiomes(angler);
             Main.netMode = mode;
-            check(angler.InModBiome<ThunderMarshCloudsBiome>(), "native honey-funded angler enters a constructed thunder arena");
+            check(angler.InModBiome<ThunderMarshCloudsBiome>(), "native fishing-funded angler enters a constructed thunder arena");
 
             DownedBossSystem.DownedBosses.Add("garden_warden");
             int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
-            check(slot >= 0, "native honey-funded angler can carry the trial summon");
+            check(slot >= 0, "native fishing-funded angler can carry the trial summon");
             var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>(), 2);
             angler.inventory[slot] = jade;
             angler.selectedItem = slot;
@@ -1469,7 +1505,7 @@ public partial class SummonAuditSystem
             int avatarType = ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>();
             NPC[] avatars = Main.npc.Where(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)).ToArray();
             check(avatars.Length == 1 && angler.inventory[slot].type == jade.type && angler.inventory[slot].stack == 1,
-                "native honey-funded angler spends only one of two summons to start the cloud avatar trial");
+                "native fishing-funded angler spends only one of two summons to start the cloud avatar trial");
             angler.itemAnimation = angler.itemTime = 0;
             angler.controlUseItem = angler.releaseUseItem = true;
             angler.ItemCheck();
