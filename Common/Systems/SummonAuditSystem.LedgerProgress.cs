@@ -1221,8 +1221,32 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditQiPillStoneSources(Action<bool, string> check, SectLedger ledger)
+    {
+        var actor = new Player();
+        var state = actor.GetModPlayer<XianXiaPlayer>();
+        state.cultivationStage = CultivationStage.QiAwakening;
+        var stones = new Item(ModContent.ItemType<LowGradeSpiritStone>(), QiCondensingPill.SpiritStoneCost - 1);
+        actor.inventory[0] = stones;
+        actor.inventory[1] = new Item(ModContent.ItemType<GreenwoodRoot>(), QiCondensingPill.GreenwoodRootCost);
+        string mining = ledger.GetLocalization("Guidance.TalismanStoneMining").Format(
+            Language.GetTextValue("Mods.XianXia.Tiles.SpiritOreTile.MapEntry"),
+            ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value,
+            Lang.GetItemNameValue(ItemID.CopperPickaxe));
+        string[] qiPillStoneSources = ModContent.GetInstance<MaterialDropSources>().SpiritStoneSourceHints()
+            .Select(hint => hint.Text).Append(mining).ToArray();
+        string underfunded = SectLedger.GetPreparation(actor);
+        check(qiPillStoneSources.All(source => underfunded.Split('\n').Count(line => line == source) == 1),
+            "native qi pill ledger shows each stone source once when short by one");
+        stones.stack++;
+        string qiPillFunded = SectLedger.GetPreparation(actor);
+        check(qiPillStoneSources.All(source => !qiPillFunded.Contains(source)) && stones.stack == QiCondensingPill.SpiritStoneCost,
+            "native qi pill ledger hides stone sources at the exact cost without consuming stones");
+    }
+
     private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
     {
+        AuditQiPillStoneSources(check, ledger);
         var actor = new Player();
         var state = actor.GetModPlayer<XianXiaPlayer>();
         foreach (var (stage, station, breakthroughPill) in new[]

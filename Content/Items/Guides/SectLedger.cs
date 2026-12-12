@@ -261,14 +261,16 @@ public class SectLedger : ModItem
             }
         }
         string stoneSources = stones < QiDrawingTalisman.SpiritStoneCost
-            ? "\n" + Guidance("TalismanStoneMining").Format(
-                Language.GetTextValue("Mods.XianXia.Tiles.SpiritOreTile.MapEntry"),
-                ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value,
-                Lang.GetItemNameValue(ItemID.CopperPickaxe)) + "\n" + MaterialDropSources.UndergroundChestStoneHint()
+            ? "\n" + SpiritStoneMiningHint() + "\n" + MaterialDropSources.UndergroundChestStoneHint()
             : "";
         string slime = gels < QiDrawingTalisman.SpiritGelCost ? "\n" + SpiritGelSourceHint(gel) : "";
         return materials + stoneSources + slime + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
     }
+
+    private static string SpiritStoneMiningHint() => Guidance("TalismanStoneMining").Format(
+        Language.GetTextValue("Mods.XianXia.Tiles.SpiritOreTile.MapEntry"),
+        ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value,
+        Lang.GetItemNameValue(ItemID.CopperPickaxe));
 
     private static string SpiritGelSourceHint(int gel) => Guidance("SpiritGelSource").Format(
         Lang.GetItemNameValue(gel),
@@ -502,10 +504,17 @@ public class SectLedger : ModItem
                 .Select(source => "\n" + Guidance("RouteRewardMaterialSource").Format(material, sources.Description(source))));
         }
         if (target == CultivationStage.QiCondensation)
+        {
+            string stoneSources = Missing(stone, QiCondensingPill.SpiritStoneCost) > CursorCount(stone)
+                ? "\n" + SpiritStoneMiningHint() + string.Concat(ModContent.GetInstance<MaterialDropSources>()
+                    .SpiritStoneSourceHints().Select(hint => "\n" + hint.Text))
+                : "";
             return stationPreparation + "\n" + Guidance("PillMaterials").Format(name, string.Join(", ",
                 Ingredient(root, QiCondensingPill.GreenwoodRootCost), Ingredient(stone, QiCondensingPill.SpiritStoneCost)))
                 + cursorIngredient + CursorHint(root, QiCondensingPill.GreenwoodRootCost)
-                + CursorHint(stone, QiCondensingPill.SpiritStoneCost) + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
+                + CursorHint(stone, QiCondensingPill.SpiritStoneCost) + stoneSources
+                + IngredientSource(root, QiCondensingPill.GreenwoodRootCost);
+        }
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         int StationCost(int type) => stationRecipe?.requiredItem.FirstOrDefault(i => i.type == type)?.stack ?? 0;
         int roots = FoundationPill.GreenwoodRootCost + StationCost(root);

@@ -112,6 +112,7 @@ public partial class SummonAuditSystem
             foreach (var culture in new[] { GameCulture.CultureName.English, GameCulture.CultureName.Chinese })
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
+                AuditQiPillStoneSources(check, ModContent.GetInstance<SectLedger>());
                 string stoneName = Lang.GetItemNameValue(stone);
                 var beginner = new Player();
                 int gel = ModContent.ItemType<SpiritGel>();
