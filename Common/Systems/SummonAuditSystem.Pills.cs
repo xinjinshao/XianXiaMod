@@ -92,6 +92,47 @@ public partial class SummonAuditSystem
                 CultivationItemTransactions.HandleRequest(actor, 0, pill.type);
                 check(pill.stack == 1 && output.Sent.Count == sentBeforeReplay, "native rejected dead-player pill request sends no new effects");
             }
+            bool previousDedicated = Main.dedServ;
+            try
+            {
+                Main.dedServ = false;
+                Main.myPlayer = 0;
+                Main.netMode = NetmodeID.MultiplayerClient;
+                foreach (var entry in cases.Where(entry => entry.Item5))
+                {
+                    var player = new Player { whoAmI = 0, active = true };
+                    Main.player[0] = player;
+                    var state = player.GetModPlayer<XianXiaPlayer>();
+                    var pill = new Item(entry.Item1);
+                    const string key = "Mods.XianXia.PillQuality.CombatBlocked";
+                    void CheckStatus(string blocker, params object[] args)
+                    {
+                        var tips = new System.Collections.Generic.List<TooltipLine>();
+                        pill.ModItem.ModifyTooltips(tips);
+                        var status = tips.SingleOrDefault(tip => tip.Name == "CombatPillBlocker");
+                        string expected = blocker == null ? null : Terraria.Localization.Language.GetTextValue(key + blocker, args);
+                        check(status?.Text == expected && (expected == null || expected != key + blocker)
+                            && pill.ModItem.CanUseItem(player) == (blocker == null),
+                            $"native combat pill tooltip agrees with actual use eligibility: {pill.ModItem.Name}/{blocker}");
+                    }
+                    var stage = pill.ModItem is ThunderBurstPill ? CultivationStage.Foundation : CultivationStage.QiCondensation;
+                    CheckStatus("Realm", CultivationStatusText.StageName(stage));
+                    state.cultivationStage = stage;
+                    int fatigue = ModContent.BuffType<QiRecoveryCooldownBuff>();
+                    int conflicting = ModContent.BuffType<FurnaceGuardBuff>();
+                    player.AddBuff(conflicting, 120);
+                    player.AddBuff(fatigue, 60);
+                    CheckStatus("Fatigue");
+                    player.ClearBuff(fatigue);
+                    CheckStatus("ActiveEffect");
+                    player.ClearBuff(conflicting);
+                    player.buffImmune[entry.Item2] = true;
+                    CheckStatus("NoBenefit");
+                    player.buffImmune[entry.Item2] = false;
+                    CheckStatus(null);
+                }
+            }
+            finally { Main.dedServ = previousDedicated; }
         } finally {
             Main.player[0] = oldPlayer; oldClients.CopyTo(Netplay.Clients, 0);
             Main.netMode = oldMode; Main.myPlayer = oldLocal; Netplay.Connection = oldConnection;

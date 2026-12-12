@@ -7,6 +7,8 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
+using XianXia.Common.Players;
+using XianXia.Content.Buffs;
 
 namespace XianXia.Common.Systems;
 
@@ -40,6 +42,35 @@ public class PillQualitySystem : GlobalItem
         return CanExtendBuff(player, buff, Scale(item, baseTicks)) || lowersPressure && state.spiritPressure > 0
             || PillQualityRules.BonusEnergy(quality) > 0 && (!state.discoveredSpiritualEnergy || state.spiritualEnergy < state.maxSpiritualEnergy)
             || CanExtendBuff(player, BuffID.Regeneration, PillQualityRules.RegenerationTicks(quality));
+    }
+
+    private enum CombatPillBlocker { None, Unavailable, Realm, Fatigue, ActiveEffect, NoBenefit }
+
+    private static CombatPillBlocker CombatPillUseBlocker(Item item, Player player, CultivationStage stage, int buff, int duration)
+    {
+        if (!InscriptionPlayer.CanTransact(player)) return CombatPillBlocker.Unavailable;
+        if (player.GetModPlayer<XianXiaPlayer>().cultivationStage < stage) return CombatPillBlocker.Realm;
+        if (player.HasBuff(ModContent.BuffType<QiRecoveryCooldownBuff>())) return CombatPillBlocker.Fatigue;
+        if (player.HasBuff(ModContent.BuffType<FurnaceGuardBuff>()) || player.HasBuff(ModContent.BuffType<WindStepBuff>())
+            || player.HasBuff(ModContent.BuffType<ThunderBurstBuff>())) return CombatPillBlocker.ActiveEffect;
+        return CanBenefitFromBuffPill(item, player, buff, duration, lowersPressure: false)
+            ? CombatPillBlocker.None : CombatPillBlocker.NoBenefit;
+    }
+
+    internal static bool CanUseCombatPill(Item item, Player player, CultivationStage stage, int buff, int duration) =>
+        CombatPillUseBlocker(item, player, stage, buff, duration) == CombatPillBlocker.None;
+
+    internal static void AddCombatPillTooltips(Item item, List<TooltipLine> tooltips, CultivationStage stage, int buff, int duration)
+    {
+        AddDurationTooltip(item, tooltips, duration, lowersPressure: false);
+        if (Main.dedServ || Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
+        var blocker = CombatPillUseBlocker(item, Main.LocalPlayer, stage, buff, duration);
+        if (blocker is CombatPillBlocker.None or CombatPillBlocker.Unavailable) return;
+        const string prefix = "Mods.XianXia.PillQuality.CombatBlocked";
+        string text = blocker == CombatPillBlocker.Realm
+            ? Language.GetTextValue(prefix + blocker, CultivationStatusText.StageName(stage))
+            : Language.GetTextValue(prefix + blocker);
+        tooltips.Add(new TooltipLine(item.ModItem.Mod, "CombatPillBlocker", text));
     }
 
     public override void OnCreated(Item item, ItemCreationContext context)
