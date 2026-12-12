@@ -920,6 +920,33 @@ Check(Main.player[0].buffTime[BuffID.Slow]==30&&NetMessage.Sent.Count==packetsBe
 syncLarva.PostAI();Check(NetMessage.Sent.Count==packetsBefore+1,"Healthy larva slow is not sent each frame");
 Main.player[0].buffTime[BuffID.Slow]=15;syncLarva.PostAI();Check(Main.player[0].buffTime[BuffID.Slow]==30&&NetMessage.Sent.Count==packetsBefore+2,"Larva slow renews at threshold");
 Main.player[0].Center=new(40,0);Main.player[0].buffTime[BuffID.Slow]=15;syncLarva.PostAI();Check(NetMessage.Sent.Count==packetsBefore+2,"Larva forty-pixel boundary stops renewal");
+Player[] readyBuffPlayers = Main.player;
+var staleBuffTarget = new Player { whoAmI = 1 };
+try {
+    foreach (var table in new Player[][] { null, [new()], [new(), new()] }) {
+        Main.player = table;
+        int sent = NetMessage.Sent.Count;
+        AuthoritativeBuffSync.Apply(staleBuffTarget, BuffID.Slow, 30);
+        AuthoritativeBuffSync.Send(staleBuffTarget, BuffID.Slow, 30);
+        staleBuffTarget.buffType[0] = BuffID.Slow;
+        staleBuffTarget.buffTime[0] = 30;
+        AuthoritativeBuffSync.SendChanges(staleBuffTarget, new Dictionary<int, int>());
+        staleBuffTarget.buffType[0] = staleBuffTarget.buffTime[0] = 0;
+        Check(staleBuffTarget.Buffs == 0 && NetMessage.Sent.Count == sent,
+            "Server buff operations skip missing and replaced player slots without changing local state.");
+    }
+    Main.player = [new(), staleBuffTarget];
+    staleBuffTarget.ghost = true;
+    int beforeGhost = NetMessage.Sent.Count;
+    AuthoritativeBuffSync.Apply(staleBuffTarget, BuffID.Slow, 30);
+    AuthoritativeBuffSync.Send(staleBuffTarget, BuffID.Slow, 30);
+    Check(staleBuffTarget.Buffs == 0 && NetMessage.Sent.Count == beforeGhost,
+        "An active ghost receives neither a buff nor a packet.");
+    staleBuffTarget.ghost = false;
+    AuthoritativeBuffSync.Apply(staleBuffTarget, BuffID.Slow, 30);
+    Check(staleBuffTarget.Buffs == 1 && NetMessage.Sent.Count == beforeGhost + 1 && NetMessage.Sent.Last().Target == 1,
+        "A valid returning player receives one buff and one owner packet.");
+} finally { Main.player = readyBuffPlayers; }
 Console.WriteLine($"Including authority enemy buff packets: {checks} assertions; transport mocked.");
 
 foreach(int mode in new[]{0,1,2}) foreach(int bad in Enumerable.Range(0,9)) {
