@@ -156,10 +156,12 @@ public class SectLedger : ModItem
 
     private static string PillSellerGuidance(Player player, int item)
     {
-        int seller = ModContent.NPCType<HerbSectApprentice>();
+        var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+        int seller = apprentice.Type;
         string location = TownLocation(player, seller);
         return location == null
             ? "\n" + Guidance("PillShop").Format(Lang.GetNPCNameValue(seller), Lang.GetItemNameValue(item))
+                + "\n" + CommissionHousing(apprentice, player)
             : "\n" + Guidance("ScrollShop").Format(Lang.GetNPCNameValue(seller), location, Lang.GetItemNameValue(item));
     }
 

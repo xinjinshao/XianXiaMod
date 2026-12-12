@@ -1106,9 +1106,17 @@ public partial class SummonAuditSystem
                 string vendor = Lang.GetNPCNameValue(type), item = Lang.GetItemNameValue(pill);
                 string fallback = ledger.GetLocalization("Guidance.PillShop").Format(vendor, item);
                 string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(vendor, offset, item);
+                string housingReady = ledger.GetLocalization("Guidance.CommissionHousingReady").Format(vendor);
+                string housingLocked = ledger.GetLocalization("Guidance.CommissionStageOrItem").Format(vendor,
+                    CultivationStatusText.StageName(CultivationStage.QiAwakening),
+                    Lang.GetItemNameValue(ModContent.ItemType<GreenwoodRoot>()));
                 seller.active = false;
-                check(SectLedger.GetPreparation(actor).EndsWith(fallback, StringComparison.Ordinal)
-                    && !fallback.Contains("Mods.XianXia."), "native ledger identifies the pill seller before move-in");
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingReady, StringComparison.Ordinal)
+                    && !housingReady.Contains("Mods.XianXia."), "native ledger identifies the pill seller and vacant housing before move-in");
+                actor.dead = true;
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback + "\n" + housingLocked, StringComparison.Ordinal)
+                    && !housingLocked.Contains("Mods.XianXia."), "native ledger lists apprentice move-in requirements for an ineligible viewer");
+                actor.dead = false;
                 seller.active = true;
                 check(SectLedger.GetPreparation(actor).EndsWith(directions, StringComparison.Ordinal)
                     && !directions.Contains("Mods.XianXia."), "native ledger gives the live apprentice offset for the next pill");
