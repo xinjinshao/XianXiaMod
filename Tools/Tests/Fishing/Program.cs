@@ -109,9 +109,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  int beforeRead=Main.rand.Calls;
  string local=hook.GetLocalCrateGuidance();
  Check(local==ExpectedLocal(ModContent.ItemType<HeavenFishingCrate>(),ModContent.ItemType<HeavenTabletRubbing>(),typeof(FallenHeavenPalaceBiome))
-  + "\n" + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
-      Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)))
-  + " " + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresMoonLord")
+  + "\n" + Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.NextLocalCrate",
+      Lang.GetItemNameValue(ModContent.ItemType<MoonboneFishingCrate>()),BiomeName(typeof(MoonboneAbyssBiome)),
+      Terraria.Localization.Language.GetTextValue("Mods.XianXia.FishingGuide.CrateRequirements4"))
   && local.Contains(BiomeName(typeof(FallenHeavenPalaceBiome))) && local.Contains(culture == "zh-Hans" ? "水中" : "in water")
   && !local.Split('\n')[0].Contains(BiomeName(typeof(MoonboneAbyssBiome)))
   && Main.rand.Calls==beforeRead && Catch(normal)==ModContent.ItemType<HeavenFishingCrate>(),
@@ -151,10 +151,20 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
       && priorRolls==Main.rand.Calls,"Overlap keeps the actual catch first without rolling RNG");
   if(next!=0) {
    var locked=entries.Last(entry=>entry.Crate.ProgressionTier==next);
-   Check(overlap[1]==Terraria.Localization.Language.GetTextValue(prefix+"LockedLocalCrate",
-       Lang.GetItemNameValue(locked.Crate.Type),BiomeName(locked.Biome))+" "+locked.Crate.OpeningStatusText(),
+   Check(overlap[1]==Terraria.Localization.Language.GetTextValue(prefix+"NextLocalCrate",
+       Lang.GetItemNameValue(locked.Crate.Type),BiomeName(locked.Biome),
+       Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements"+next)),
        "Overlap shows the closest locked local tier with the same priority as future catches");
   }
+  hook.Player.Biomes.Clear();
+  hook.Player.Biomes.Add(typeof(ShallowSpiritVeinsBiome));
+  hook.Player.Biomes.Add(typeof(MoonboneAbyssBiome));
+  var mixed = hook.GetLocalCrateGuidance().Split('\n');
+  if (next != 0)
+      Check(mixed.Length == 2 && mixed[1].Contains(Terraria.Localization.Language.GetTextValue(prefix+"CrateRequirements4"))
+          && Main.rand.Calls == priorRolls && Catch(normal) == entries[0].Crate.Type,
+          "With intermediate biomes absent, the distant next unlock lists all four gates while the starter catch remains available");
+  priorRolls = Main.rand.Calls;
   hook.Player.Biomes.Clear();
   foreach(var site in entries.Where(x=>!x.Crate.CanRightClick())) hook.Player.Biomes.Add(site.Biome);
   if(next!=0) {

@@ -249,9 +249,9 @@ public partial class SummonAuditSystem
             check(actor.InModBiome<StarAbyssRiftBiome>() && actor.InModBiome<ShallowSpiritVeinsBiome>()
                 && relockedGuidance.Contains(Lang.GetItemNameValue(modCrate))
                 && !relockedGuidance.Split('\n')[0].Contains(Lang.GetItemNameValue(starCrate))
-                && relockedGuidance.EndsWith("\n" + Language.GetTextValue("Mods.XianXia.FishingGuide.LockedLocalCrate",
-                    Lang.GetItemNameValue(starCrate), ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value)
-                    + " " + Language.GetTextValue("Mods.XianXia.FishingGuide.RequiresHardmode"), StringComparison.Ordinal)
+                && relockedGuidance.EndsWith("\n" + Language.GetTextValue("Mods.XianXia.FishingGuide.NextLocalCrate",
+                    Lang.GetItemNameValue(starCrate), ModContent.GetInstance<StarAbyssRiftBiome>().DisplayName.Value,
+                    Language.GetTextValue("Mods.XianXia.FishingGuide.CrateRequirements1")), StringComparison.Ordinal)
                 && Catch(ItemID.WoodenCrate) == modCrate && !ItemLoader.CanRightClick(importedStarCrate),
                 "native return to pre-Hardmode rechecks fishing and opening without refreshing overlapping biome flags");
 
