@@ -1,6 +1,7 @@
 Mods: {
  XianXia: {
   PillQuality: {
+   PressurePreview: "服用后的灵压：{0} → {1}"
    RecoveryBlockedUndiscovered: "发现灵气后才能服用回气丹。"
    RecoveryBlockedInvalidPool: "当前灵气池不可用。"
    RecoveryBlockedFull: "当前灵气已满。"

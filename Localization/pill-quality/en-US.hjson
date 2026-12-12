@@ -1,6 +1,7 @@
 Mods: {
  XianXia: {
   PillQuality: {
+   PressurePreview: "Spiritual pressure after use: {0} → {1}"
    RecoveryBlockedUndiscovered: "Discover spiritual energy before using this pill."
    RecoveryBlockedInvalidPool: "You currently have no usable spiritual energy pool."
    RecoveryBlockedFull: "Your spiritual energy is full."

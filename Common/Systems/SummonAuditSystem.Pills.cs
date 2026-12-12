@@ -155,6 +155,28 @@ public partial class SummonAuditSystem
                     CheckSupportStatus(false, "immune with quality benefit");
                     player.ghost = true;
                     check(!pill.ModItem.CanUseItem(player), "native support pills refuse ghost use even with quality benefit");
+                    player.ghost = false;
+                    int insight = ModContent.BuffType<AlchemyInsightBuff>();
+                    foreach (var sample in new[] { (Pressure: 50, Insight: false), (Pressure: 50, Insight: true), (Pressure: 2, Insight: true) })
+                    {
+                        state.spiritPressure = sample.Pressure;
+                        if (sample.Insight) player.AddBuff(insight, 60);
+                        int baseAmount = pill.ModItem is SpringReturnPill ? (sample.Insight ? 8 : 4) : (sample.Insight ? 18 : 12);
+                        int expected = Math.Max(0, sample.Pressure - PillQualityRules.Scale(baseAmount, PillQuality.Fine));
+                        var tips = new System.Collections.Generic.List<TooltipLine>();
+                        pill.ModItem.ModifyTooltips(tips);
+                        const string pressureKey = "Mods.XianXia.PillQuality.PressurePreview";
+                        string preview = Terraria.Localization.Language.GetTextValue(pressureKey, sample.Pressure, expected);
+                        Main.netMode = NetmodeID.SinglePlayer;
+                        Main.dedServ = previousDedicated;
+                        try
+                        {
+                            check(preview != pressureKey && tips.Single(tip => tip.Name == "PillPressurePreview").Text == preview
+                                && ItemLoader.UseItem(pill, player) == true && state.spiritPressure == expected,
+                                $"native support pill pressure preview matches actual use: {pill.ModItem.Name}/{sample}");
+                        }
+                        finally { Main.netMode = NetmodeID.MultiplayerClient; Main.dedServ = false; }
+                    }
                 }
                 foreach (var entry in cases.Where(entry => entry.Item5))
                 {

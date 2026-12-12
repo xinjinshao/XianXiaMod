@@ -45,12 +45,21 @@ public class PillQualitySystem : GlobalItem
             || CanExtendBuff(player, BuffID.Regeneration, PillQualityRules.RegenerationTicks(quality));
     }
 
-    internal static void AddSupportPillTooltips(Item item, List<TooltipLine> tooltips, int buff, int duration)
+    internal static int SupportPillPressureRelief(Item item, Player player, int baseRelief, int insightRelief) =>
+        Scale(item, player.HasBuff(ModContent.BuffType<AlchemyInsightBuff>()) ? insightRelief : baseRelief);
+
+    internal static void AddSupportPillTooltips(Item item, List<TooltipLine> tooltips, int buff, int duration,
+        int baseRelief, int insightRelief)
     {
         AddDurationTooltip(item, tooltips, duration);
         if (Main.dedServ || Main.myPlayer < 0 || Main.myPlayer >= Main.maxPlayers) return;
         Player player = Main.LocalPlayer;
-        if (InscriptionPlayer.CanTransact(player) && !CanBenefitFromBuffPill(item, player, buff, duration))
+        if (!InscriptionPlayer.CanTransact(player)) return;
+        int pressure = player.GetModPlayer<XianXiaPlayer>().spiritPressure;
+        int after = System.Math.Clamp(pressure - SupportPillPressureRelief(item, player, baseRelief, insightRelief), 0, 100);
+        tooltips.Add(new TooltipLine(item.ModItem.Mod, "PillPressurePreview",
+            Language.GetTextValue("Mods.XianXia.PillQuality.PressurePreview", pressure, after)));
+        if (!CanBenefitFromBuffPill(item, player, buff, duration))
             tooltips.Add(new TooltipLine(item.ModItem.Mod, "PillBenefitStatus",
                 Language.GetTextValue("Mods.XianXia.PillQuality.CombatBlockedNoBenefit")));
     }

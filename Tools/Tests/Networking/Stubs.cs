@@ -501,6 +501,7 @@ namespace Terraria.ID {public static class ItemID { public const int None=0,Bott
 namespace XianXia.Content.Items.HandGenerated {public class TornTalismanPaper{} public class CinnabarPowder{}}
 namespace XianXia.Content.Tiles.Stations {public class SimpleTalismanTableTile{}}
 
+namespace XianXia.Content.Buffs { public class AlchemyInsightBuff : Terraria.ModLoader.ModBuff { } }
 namespace XianXia.Content.Items.Materials {public class HeavenDaoFragment{}}
 
 namespace Terraria.ModLoader {public class GlobalProjectile {public virtual bool InstancePerEntity=>false;public virtual bool PreAI(Terraria.Projectile p)=>true;public virtual bool? CanDamage(Terraria.Projectile p)=>null;public virtual void OnSpawn(Terraria.Projectile p,Terraria.DataStructures.IEntitySource source){} public virtual void PostAI(Terraria.Projectile p){} public virtual void OnKill(Terraria.Projectile p,int timeLeft){}}}

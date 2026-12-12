@@ -11,9 +11,10 @@ public class SpringReturnPill : ModItem
 
 {
     public const int DurationTicks = 3600;
+    private const int PressureRelief = 4, InsightPressureRelief = 8;
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips) =>
         global::XianXia.Common.Systems.PillQualitySystem.AddSupportPillTooltips(Item, tooltips,
-            ModContent.BuffType<global::XianXia.Content.Buffs.SpringReturnBuff>(), DurationTicks);
+            ModContent.BuffType<global::XianXia.Content.Buffs.SpringReturnBuff>(), DurationTicks, PressureRelief, InsightPressureRelief);
 
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
@@ -63,7 +64,8 @@ public class SpringReturnPill : ModItem
 
         player.AddBuff(ModContent.BuffType<global::XianXia.Content.Buffs.SpringReturnBuff>(), global::XianXia.Common.Systems.PillQualitySystem.Scale(Item, DurationTicks));
 
-        cultivation.ReduceSpiritPressure(global::XianXia.Common.Systems.PillQualitySystem.Scale(Item, player.HasBuff(ModContent.BuffType<global::XianXia.Content.Buffs.AlchemyInsightBuff>()) ? 8 : 4));
+        cultivation.ReduceSpiritPressure(global::XianXia.Common.Systems.PillQualitySystem.SupportPillPressureRelief(Item, player,
+            PressureRelief, InsightPressureRelief));
 
         global::XianXia.Common.Systems.PillQualitySystem.ApplySinglePlayerBonus(Item, player);
         return true;
