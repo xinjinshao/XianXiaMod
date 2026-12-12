@@ -629,10 +629,14 @@ public partial class SummonAuditSystem
                 var dustTooltips = new List<TooltipLine>();
                 new Item(ModContent.ItemType<DaoSeveringDust>()).ModItem.ModifyTooltips(dustTooltips);
                 string[] dustSources = CultivationStatusText.DaoSeveringDustSources();
+                string tribulationRealm = CultivationStatusText.StageName(CultivationStage.Tribulation);
+                string requiredDaoTrial = culture == GameCulture.CultureName.Chinese
+                    ? $"完成自身的{tribulationRealm}天劫" : $"Clear your {tribulationRealm} trial";
                 check(dustSources.Length == 3 && dustTooltips.Select(line => line.Text).SequenceEqual(dustSources)
                     && dustSources.All(source => !source.Contains("Mods.") && daoSource.Contains(source))
                     && dustSources[0].IndexOf(immortalName, StringComparison.Ordinal) >= 0
                     && dustSources[0].IndexOf(daoBossName, StringComparison.Ordinal) > dustSources[0].IndexOf(immortalName, StringComparison.Ordinal)
+                    && dustSources[0].Contains(requiredDaoTrial, StringComparison.Ordinal)
                     && dustSources[1].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.ArchivedImmortalSoul>()))
                     && dustSources[2].Contains(immortalName) && dustSources[2].Contains(daoBossName),
                     "native Dao Severing Dust tooltip and guide share localized boss order, abyss source and boss loot");

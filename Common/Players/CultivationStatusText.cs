@@ -169,7 +169,7 @@ public static class CultivationStatusText
     internal static string[] DaoSeveringDustSources() =>
     [
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.DaoSeveringGate",
-            NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore")),
+            NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), StageName(CultivationStage.Tribulation)),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.DaoSeveringAbyssSource", NpcName("ArchivedImmortalSoul")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.DaoSeveringBossSource",
             NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"))
