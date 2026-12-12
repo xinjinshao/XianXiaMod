@@ -104,6 +104,18 @@ npc.target=Main.maxPlayers;Main.player[0].dead=true;Check(XianXia.Common.Systems
 Main.player[1].active=false;Check(!XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc,out target)&&target==null,"All unavailable players return no target");
 Main.netMode=NetmodeID.MultiplayerClient;Main.player[0].dead=false;npc.target=255;Check(!XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc,out target)&&npc.target==255,"Client waits for authoritative target instead of retargeting");
 npc.target=0;Check(XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc,out target)&&target==Main.player[0],"Client can read valid synchronized target");
+Main.player[0].ghost = true;
+Main.player[1].active = true;
+Check(!XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc, out target) && npc.target == 0,
+    "A client rejects a synchronized spectator target without retargeting locally.");
+Main.netMode = NetmodeID.Server;
+npc.netUpdate = false;
+Check(XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc, out target) && target == Main.player[1]
+    && npc.target == 1 && npc.netUpdate, "Authority skips the spectator and synchronizes the living replacement.");
+Main.player[1].active = false;
+Check(!XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(npc, out target) && target == null,
+    "An active spectator alone cannot be selected by the authority.");
+Main.player[0].ghost = false;
 Console.WriteLine($"Enemy cycle/target regression passed: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].active=true;Main.player[0].dead=false;Main.player[0].Center=new(0,0);
@@ -728,6 +740,20 @@ Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 22 && iron.NPC.netUpdat
     "The visible dense swarm dashes at the capped speed on frame 75.");
 Main.netMode=NetmodeID.MultiplayerClient;iron.NPC.localAI[0]=74;iron.NPC.velocity=new(5,0);iron.NPC.netUpdate=false;iron.PostAI();Check(iron.NPC.localAI[0]==74&&iron.NPC.velocity.X==5&&!iron.NPC.netUpdate&&Math.Abs(iron.NPC.rotation-0.2f)<0.0001f,"Client updates rotation without independently dashing");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=true;iron.PostAI();Check(iron.NPC.localAI[0]==0,"No target clears iron attack timer");
+Main.player[0].dead = false;
+bool otherActive = Main.player[1].active;
+Main.player[1].active = false;
+iron.NPC.target = 0;
+iron.NPC.netUpdate = false;
+iron.PostAI();
+iron.NPC.localAI[0] = 74;
+Main.player[0].ghost = true;
+iron.PostAI();
+Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 5 && !iron.NPC.netUpdate,
+    "A spectator transition cancels an Iron Shard Spirit dash at the final windup tick.");
+Main.player[0].ghost = false;
+Main.player[0].dead = true;
+Main.player[1].active = otherActive;
 Console.WriteLine($"Enemy regression count now: {checks}.");
 
 Main.netMode = NetmodeID.Server;

@@ -12,7 +12,7 @@ public class Player {public struct HurtInfo {}public Microsoft.Xna.Framework.Vec
 public int width=20,height=42;
 public Microsoft.Xna.Framework.Vector2 position=>Center-new Microsoft.Xna.Framework.Vector2(width/2f,height/2f);
 public int FindBuffIndex(int type)=>buffTime[type]>0?type:-1;
-public void AddBuff(int type,int time){Buffs++;buffType[type]=type;buffTime[type]=Math.Max(buffTime[type],time);}public bool active=true,dead;public Microsoft.Xna.Framework.Vector2 Center;public bool InModBiome<T>()=>true;}
+public void AddBuff(int type,int time){Buffs++;buffType[type]=type;buffTime[type]=Math.Max(buffTime[type],time);}public bool active=true,dead,ghost;public Microsoft.Xna.Framework.Vector2 Center;public bool InModBiome<T>()=>true;}
 public class NPC {
 public static (DataStructures.EntitySource_SpawnNPC Source, int X, int Y, int Type) LastNaturalSpawn;
 public static int NewNPC(DataStructures.EntitySource_SpawnNPC source, int x, int y, int type)

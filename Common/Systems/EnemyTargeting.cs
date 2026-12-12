@@ -11,7 +11,7 @@ public static class EnemyTargeting
         && float.IsFinite(value.LengthSquared());
     private static bool Valid(NPC npc, int index) => Main.player != null && index >= 0
         && index < Main.maxPlayers && index < Main.player.Length
-        && Main.player[index] is Player player && player.active && !player.dead
+        && Main.player[index] is Player player && player.active && !player.dead && !player.ghost
         && Finite(player.Center) && Finite(player.velocity)
         && float.IsFinite(Vector2.DistanceSquared(npc.Center, player.Center));
 
