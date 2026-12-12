@@ -137,6 +137,7 @@ public partial class SummonAuditSystem
             check(DownedBossSystem.DownedBosses.Contains(wyrm),
                 "native freshwater furnace entry uses the previously earned wyrm victory");
             actor.Center = new Vector2(x * 16, y * 16 - 32);
+            Main.netMode = NetmodeID.Server;
             scan.ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<SunkenFurnaceVeinBiome>() && slagBefore >= FurnaceAuditSlagCost
@@ -181,6 +182,11 @@ public partial class SummonAuditSystem
 
             Main.netMode = mode;
             Main.myPlayer = local;
+            if (mode == NetmodeID.SinglePlayer)
+            {
+                AuditUseEarlyFishedSummon(check, actor, summonSlot, summon, furnaceGolem);
+                return;
+            }
             actor.selectedItem = summonSlot;
             actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
             BossSummonTransactions.HandleRequest(actor, summonSlot, summon.Type);

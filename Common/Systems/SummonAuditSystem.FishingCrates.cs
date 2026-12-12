@@ -2979,12 +2979,12 @@ public partial class SummonAuditSystem
                     && CondensedCount(ItemID.WorkBench) == 1 && condensedState.CaptureSnapshot() == condensedProgress,
                     "native condensed angler places the crafted alchemy cauldron and carries the original workbench onward");
 
-                void BringHome(Dictionary<int, TagCompound> haul)
+                void BringHome(Player recipient, Dictionary<int, TagCompound> haul)
                 {
                     foreach (TagCompound reward in haul.Values)
-                        check(condensed.GetItem(condensed.whoAmI, ItemIO.Load(reward),
+                        check(recipient.GetItem(recipient.whoAmI, ItemIO.Load(reward),
                             GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                            "native condensed angler picks up the fished Foundation Pill ingredient");
+                            "native original angler picks up the fished progression ingredient");
                 }
                 if (CondensedCount(root) < FoundationPill.GreenwoodRootCost)
                 {
@@ -2992,13 +2992,13 @@ public partial class SummonAuditSystem
                     AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
                         check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, greenwood, honey: false,
                         starterFunding: (FoundationPill.GreenwoodRootCost, 0));
-                    BringHome(greenwood);
+                    BringHome(condensed, greenwood);
                 }
                 var furnace = new Dictionary<int, TagCompound>();
                 AuditFishingLiquid<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(
                     check, condensed, SunkenFurnaceVeinBiome.RequiredTiles, furnace, honey: false,
                     starterFunding: (FoundationPill.FurnaceSlagCost, FoundationPill.SpiritStoneCost));
-                BringHome(furnace);
+                BringHome(condensed, furnace);
                 int slag = ModContent.ItemType<FurnaceSlagIron>();
                 int pillRoots = CondensedCount(root), pillStones = CondensedCount(stone), pillSlag = CondensedCount(slag);
                 condensed.AdjTiles();
@@ -3039,9 +3039,11 @@ public partial class SummonAuditSystem
                 var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
                 int gardenBossType = ModContent.GetInstance<SummonGardenBrokenKey>().BossType;
                 var cloudSummon = ModContent.GetInstance<SummonThunderCallingJade>();
+                int furnaceBossType = ModContent.GetInstance<SummonOldFurnaceEmber>().BossType;
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
-                        && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType)).ToArray();
+                        && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
+                            || entry.Npc.type == furnaceBossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
@@ -3080,7 +3082,7 @@ public partial class SummonAuditSystem
                         AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
                             check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, gardenIngredients, honey: false,
                             starterFunding: (GardenAuditRootCost, GardenAuditStoneCost));
-                        BringHome(gardenIngredients);
+                        BringHome(condensed, gardenIngredients);
                     }
                     int gardenRoots = CondensedCount(root), gardenStones = CondensedCount(stone);
                     const int gardenWidth = 12;
@@ -3121,7 +3123,7 @@ public partial class SummonAuditSystem
                         AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
                             check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, cloudIngredients, honey: false,
                             starterFunding: (0, CloudAuditStoneCost));
-                        BringHome(cloudIngredients);
+                        BringHome(condensed, cloudIngredients);
                     }
                     const int cloudCost = 8, cloudGelCost = 3;
                     var existingCloudInputs = Main.item.Where(item => item.active).ToHashSet();
@@ -3197,6 +3199,20 @@ public partial class SummonAuditSystem
                         && !CombinedHooks.CanUseItem(founded, new Item(nextPill))
                         && foundedState.CaptureSnapshot() == completed,
                         "native reloaded Foundation angler sees Golden Core preparation and cannot repeat the spent breakthrough");
+                    founded.Center = condensed.Center;
+                    if (FoundedCount(slag) < FurnaceAuditSlagCost || FoundedCount(stone) < FurnaceAuditStoneCost)
+                    {
+                        var furnaceSummonInputs = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<SunkenFurnaceVeinBiome, FurnaceConstructedTile, FurnaceFishingCrate>(
+                            check, founded, SunkenFurnaceVeinBiome.RequiredTiles, furnaceSummonInputs, honey: false,
+                            starterFunding: (FurnaceAuditSlagCost, FurnaceAuditStoneCost));
+                        BringHome(founded, furnaceSummonInputs);
+                    }
+                    const string furnaceGolem = "black_furnace_iron_golem";
+                    AuditFishedFurnaceVictory(check, founded, furnaceGolem);
+                    check(DownedBossSystem.DownedBosses.Contains(furnaceGolem) && FoundedCount(ItemID.WorkBench) == 1
+                        && foundedState.CaptureSnapshot() == completed,
+                        "native original Foundation angler earns the furnace victory and carries the original workbench toward Star Abyss");
                 }
                 finally
                 {
