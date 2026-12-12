@@ -260,10 +260,14 @@ public class SectLedger : ModItem
                             ContentSamples.ItemsByType[ItemID.BugNet].value / Item.buyPrice(silver: 1)));
             }
         }
-        string chest = stones < QiDrawingTalisman.SpiritStoneCost
-            ? "\n" + MaterialDropSources.UndergroundChestStoneHint() : "";
+        string stoneSources = stones < QiDrawingTalisman.SpiritStoneCost
+            ? "\n" + Guidance("TalismanStoneMining").Format(
+                Language.GetTextValue("Mods.XianXia.Tiles.SpiritOreTile.MapEntry"),
+                ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value,
+                Lang.GetItemNameValue(ItemID.CopperPickaxe)) + "\n" + MaterialDropSources.UndergroundChestStoneHint()
+            : "";
         string slime = gels < QiDrawingTalisman.SpiritGelCost ? "\n" + SpiritGelSourceHint(gel) : "";
-        return materials + chest + slime + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
+        return materials + stoneSources + slime + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
     }
 
     private static string SpiritGelSourceHint(int gel) => Guidance("SpiritGelSource").Format(

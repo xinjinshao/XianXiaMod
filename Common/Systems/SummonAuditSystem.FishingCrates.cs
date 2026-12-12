@@ -117,12 +117,20 @@ public partial class SummonAuditSystem
                 int gel = ModContent.ItemType<SpiritGel>();
                 string slime = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.SpiritGelSource").Format(
                     Lang.GetItemNameValue(gel), Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>()));
+                string ore = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.TalismanStoneMining").Format(
+                    Language.GetTextValue("Mods.XianXia.Tiles.SpiritOreTile.MapEntry"),
+                    ModContent.GetInstance<ShallowSpiritVeinsBiome>().DisplayName.Value, Lang.GetItemNameValue(ItemID.CopperPickaxe));
                 beginner.inventory[0] = new Item(stone, QiDrawingTalisman.SpiritStoneCost);
-                check(SectLedger.GetPreparation(beginner).Split('\n').Contains(slime) && !slime.Contains("Mods.XianXia."),
+                string[] gelOnly = SectLedger.GetPreparation(beginner).Split('\n');
+                check(gelOnly.Contains(slime) && !slime.Contains("Mods.XianXia.") && !gelOnly.Contains(ore),
                     $"native {culture} talisman preparation names the slime when only gel is missing");
                 beginner.inventory[0] = new Item(gel, QiDrawingTalisman.SpiritGelCost);
-                check(!SectLedger.GetPreparation(beginner).Split('\n').Contains(slime),
+                string[] stonesOnly = SectLedger.GetPreparation(beginner).Split('\n');
+                check(!stonesOnly.Contains(slime),
                     $"native {culture} talisman preparation omits the slime after collecting enough gel");
+                check(stonesOnly.Contains(ore) && !ore.Contains("Mods.XianXia.")
+                    && new Item(ItemID.CopperPickaxe).pick >= ModContent.GetInstance<Content.Tiles.SpiritOreTile>().MinPick,
+                    $"native {culture} talisman preparation shows mineable natural ore when only stones are missing");
                 string separator = Language.GetTextValue(prefix + "BiomeSeparator");
                 string BiomeList(Func<int, bool> include) => string.Join(separator, expectedSites.Where(site => include(site.Tier))
                     .Select(site => Language.GetTextValue($"Mods.XianXia.Biomes.{site.Name}.DisplayName")));

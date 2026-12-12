@@ -66,6 +66,7 @@ Mods: {
 					TalismanFishingPoleFromInventory: "Move your {0} to the hotbar and select it to fish."
 					TalismanFishingCastAndReel: "Select your {0}, cast into the pool, and use the rod again when the bobber dips."
 					SpiritVeinFishingOverlap: "This spot favors the {0}. To catch a {1}, move to a spot in {2} where the fishing guide lists that crate."
+					TalismanStoneMining: "If your world has natural {1}, mine {0} there with a {2} or better for Low Grade Spirit Stones. Artificial biome blocks do not contain ore."
 					TalismanFishingBait: "For bait, buy a {0} from the {1} (base price: {3} silver) and catch a {2}."
 					TalismanFishingCatchBait: "Use your {0} to catch a {1} for bait."
 					TalismanFishingNetFromInventory: "Move your {0} to the hotbar, then use it to catch a {1} for bait."
