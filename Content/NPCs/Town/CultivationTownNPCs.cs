@@ -254,30 +254,30 @@ public abstract class CultivationTownNPC : ModNPC
         global::XianXia.Common.Animation.NpcFrameAnimator.Animate(NPC, frameHeight, Main.npcFrameCount[Type], 10);
     }
 
-    protected static bool AnyPlayerAtStage(CultivationStage stage)
-    {
-        foreach (Player player in Main.ActivePlayers)
-        {
-            if (PlayerAtStage(player, stage))
-            {
-                return true;
-            }
-        }
+    internal abstract (CultivationStage? Stage, int Item, string Boss) MoveInRequirements { get; }
 
-        return false;
+    private static bool CanMoveInFromWorld(string boss) => boss == "spirit_vein_wyrm"
+        ? DownedBossSystem.DownedSpiritVeinWyrm
+        : boss != null && Downed(boss);
+
+    private static bool MeetsPersonalMoveInRequirement(Player player, CultivationStage? stage, int item) =>
+        player is { active: true, dead: false, ghost: false }
+        && ((stage.HasValue && player.TryGetModPlayer<XianXiaPlayer>(out var cultivation)
+                && cultivation.cultivationStage >= stage.Value)
+            || (item != ItemID.None && player.HasItem(item)));
+
+    internal bool CanMoveInFor(Player viewer)
+    {
+        var (stage, item, boss) = MoveInRequirements;
+        return CanMoveInFromWorld(boss) || MeetsPersonalMoveInRequirement(viewer, stage, item);
     }
 
-    protected static bool AnyPlayerHasItem<T>() where T : ModItem
+    public sealed override bool CanTownNPCSpawn(int numTownNPCs)
     {
-        int itemType = ModContent.ItemType<T>();
+        var (stage, item, boss) = MoveInRequirements;
+        if (CanMoveInFromWorld(boss)) return true;
         foreach (Player player in Main.ActivePlayers)
-        {
-            if (PlayerHasMoveInItem(player, itemType))
-            {
-                return true;
-            }
-        }
-
+            if (MeetsPersonalMoveInRequirement(player, stage, item)) return true;
         return false;
     }
 
@@ -285,12 +285,6 @@ public abstract class CultivationTownNPC : ModNPC
         Main.LocalPlayer is { active: true, dead: false, ghost: false } viewer
             && viewer.TryGetModPlayer<XianXiaPlayer>(out var cultivation) ? cultivation : null;
 
-    internal static bool PlayerAtStage(Player player, CultivationStage stage) =>
-        player is { active: true, dead: false, ghost: false } && player.TryGetModPlayer<XianXiaPlayer>(out var cultivation)
-        && cultivation.cultivationStage >= stage;
-
-    internal static bool PlayerHasMoveInItem(Player player, int itemType) =>
-        player is { active: true, dead: false, ghost: false } && player.HasItem(itemType);
 
     protected static bool LocalAtStage(CultivationStage stage)
     {
@@ -425,10 +419,8 @@ public class HerbSectApprentice : CultivationTownNPC
         AddTownBestiaryFlavor(bestiaryEntry, nameof(HerbSectApprentice));
     }
 
-    public override bool CanTownNPCSpawn(int numTownNPCs)
-    {
-        return AnyPlayerHasItem<GreenwoodRoot>() || AnyPlayerAtStage(CultivationStage.QiAwakening);
-    }
+    internal override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+        (CultivationStage.QiAwakening, ModContent.ItemType<GreenwoodRoot>(), null);
 
     public override string GetChat()
     {
@@ -493,10 +485,8 @@ public class WanderingArtificer : CultivationTownNPC
         AddTownBestiaryFlavor(bestiaryEntry, nameof(WanderingArtificer));
     }
 
-    public override bool CanTownNPCSpawn(int numTownNPCs)
-    {
-        return AnyPlayerHasItem<FurnaceSlagIron>() || DownedBossSystem.DownedSpiritVeinWyrm;
-    }
+    internal override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+        (null, ModContent.ItemType<FurnaceSlagIron>(), "spirit_vein_wyrm");
 
     public override string GetChat()
     {
@@ -565,10 +555,8 @@ public class TribulationObserver : CultivationTownNPC
         AddTownBestiaryFlavor(bestiaryEntry, nameof(TribulationObserver));
     }
 
-    public override bool CanTownNPCSpawn(int numTownNPCs)
-    {
-        return AnyPlayerAtStage(CultivationStage.Foundation) || AnyPlayerHasItem<TribulationCloudDew>();
-    }
+    internal override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+        (CultivationStage.Foundation, ModContent.ItemType<TribulationCloudDew>(), null);
 
     public override string GetChat()
     {
@@ -647,10 +635,8 @@ public class ArchiveScrollSpirit : CultivationTownNPC
         AddTownBestiaryFlavor(bestiaryEntry, nameof(ArchiveScrollSpirit));
     }
 
-    public override bool CanTownNPCSpawn(int numTownNPCs)
-    {
-        return AnyPlayerAtStage(CultivationStage.GoldenCore) || AnyPlayerHasItem<SectTrialToken>();
-    }
+    internal override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+        (CultivationStage.GoldenCore, ModContent.ItemType<SectTrialToken>(), null);
 
     public override string GetChat()
     {
@@ -728,10 +714,8 @@ public class FallenHeavenMessenger : CultivationTownNPC
         AddTownBestiaryFlavor(bestiaryEntry, nameof(FallenHeavenMessenger));
     }
 
-    public override bool CanTownNPCSpawn(int numTownNPCs)
-    {
-        return AnyPlayerAtStage(CultivationStage.NascentSoul) || DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian");
-    }
+    internal override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+        (CultivationStage.NascentSoul, ItemID.None, "heaven_tablet_guardian");
 
     public override string GetChat()
     {

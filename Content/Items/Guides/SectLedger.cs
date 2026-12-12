@@ -1096,34 +1096,17 @@ public class SectLedger : ModItem
 
     internal static string CommissionHousing(ModNPC town, Player viewer = null)
     {
+        if (town is not CultivationTownNPC resident) return "";
         string name = Lang.GetNPCNameValue(town.Type);
-        string StageOrItem<T>(CultivationStage stage) where T : ModItem =>
-            Guidance("CommissionStageOrItem").Format(name, CultivationStatusText.StageName(stage),
-                Lang.GetItemNameValue(ModContent.ItemType<T>()));
-        bool AtStage(CultivationStage stage) => CultivationTownNPC.PlayerAtStage(viewer, stage);
-        bool HasItem<T>() where T : ModItem => CultivationTownNPC.PlayerHasMoveInItem(viewer, ModContent.ItemType<T>());
-        bool ready = viewer != null && (town switch
-        {
-            HerbSectApprentice => AtStage(CultivationStage.QiAwakening) || HasItem<GreenwoodRoot>(),
-            TribulationObserver => AtStage(CultivationStage.Foundation) || HasItem<TribulationCloudDew>(),
-            ArchiveScrollSpirit => AtStage(CultivationStage.GoldenCore) || HasItem<SectTrialToken>(),
-            WanderingArtificer => DownedBossSystem.DownedSpiritVeinWyrm || HasItem<FurnaceSlagIron>(),
-            FallenHeavenMessenger => AtStage(CultivationStage.NascentSoul)
-                || DownedBossSystem.DownedBosses.Contains("heaven_tablet_guardian"),
-            _ => false
-        });
-        if (ready) return Guidance("CommissionHousingReady").Format(name);
-        return town switch
-        {
-            HerbSectApprentice => StageOrItem<GreenwoodRoot>(CultivationStage.QiAwakening),
-            TribulationObserver => StageOrItem<TribulationCloudDew>(CultivationStage.Foundation),
-            ArchiveScrollSpirit => StageOrItem<SectTrialToken>(CultivationStage.GoldenCore),
-            WanderingArtificer => Guidance("CommissionBossOrItem").Format(name,
-                Lang.GetNPCNameValue(ModContent.NPCType<SpiritVeinWyrm>()), Lang.GetItemNameValue(ModContent.ItemType<FurnaceSlagIron>())),
-            FallenHeavenMessenger => Guidance("CommissionStageOrBoss").Format(name,
-                CultivationStatusText.StageName(CultivationStage.NascentSoul), Lang.GetNPCNameValue(ModContent.NPCType<HeavenTabletGuardian>())),
-            _ => ""
-        };
+        if (viewer != null && resident.CanMoveInFor(viewer)) return Guidance("CommissionHousingReady").Format(name);
+        var (stage, item, boss) = resident.MoveInRequirements;
+        if (boss == null)
+            return Guidance("CommissionStageOrItem").Format(name, CultivationStatusText.StageName(stage.Value),
+                Lang.GetItemNameValue(item));
+        string bossName = Language.GetTextValue(CultivationBossNames.DisplayKey(boss));
+        return stage.HasValue
+            ? Guidance("CommissionStageOrBoss").Format(name, CultivationStatusText.StageName(stage.Value), bossName)
+            : Guidance("CommissionBossOrItem").Format(name, bossName, Lang.GetItemNameValue(item));
     }
 
     private static string GetCommissionGuidance(Player player)

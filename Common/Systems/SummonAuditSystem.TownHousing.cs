@@ -84,6 +84,9 @@ public partial class SummonAuditSystem
 
             foreach (var (npc, stage, item, boss) in residents)
             {
+                var moveIn = ((CultivationTownNPC)npc).MoveInRequirements;
+                check(moveIn == (stage == CultivationStage.None ? (CultivationStage?)null : stage, item, boss),
+                    $"native shared move-in requirements match the independent resident fixture: {npc.Name}");
                 cultivation.cultivationStage = stage > CultivationStage.None ? stage - 1 : CultivationStage.None;
                 check(!npc.CanTownNPCSpawn(0), $"native town eligibility starts locked for {npc.Name}");
                 string housing = Content.Items.Guides.SectLedger.CommissionHousing(npc);

@@ -13,6 +13,7 @@ public static class Main {public static int myPlayer;public const int maxItems=4
 public static class NetMessage {public static int Broadcasts;public static void SendData(int type,int number=0)=>Broadcasts++;}
 }
 namespace Terraria.ID {public static class NetmodeID {public const int SinglePlayer=0,MultiplayerClient=1,Server=2;}public static class MessageID {public const int WorldData=7,SyncItem=21,ItemOwner=22;}public static class NPCID {public const int Guide=22;}public static class NPCAIStyleID {public const int Passive=7;}public static class SoundID {public const int NPCHit1=1,NPCDeath1=2;}}
+namespace Terraria.ID {public static class ItemID {public const int None=0;}}
 namespace Terraria.GameContent {public class Dummy {}}
 namespace Terraria.GameContent.Bestiary {public class BestiaryDatabase{}public class BestiaryEntry {public List<object> Info=new();}public class FlavorTextBestiaryInfoElement {public FlavorTextBestiaryInfoElement(string key){}}}
 namespace Terraria.GameContent.Personalities {public enum AffectionLevel {Like,Love,Dislike}public class ForestBiome{}public class JungleBiome{}public class DesertBiome{}public class UndergroundBiome{}public class OceanBiome{}public class HallowBiome{}}
