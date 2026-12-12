@@ -252,23 +252,53 @@ public partial class SummonAuditSystem
         try
         {
             Main.myPlayer = viewer.whoAmI;
-            foreach (var (realm, target) in new[] { (CultivationStage.QiAwakening, condensation), (CultivationStage.QiCondensation, foundation) })
+            foreach (var (realm, target, stocksFoundation) in new[]
+            {
+                (CultivationStage.None, 0, false),
+                (CultivationStage.QiAwakening, condensation, false),
+                (CultivationStage.QiCondensation, foundation, true),
+                (CultivationStage.Foundation, 0, true)
+            })
             {
                 state.cultivationStage = realm;
-                string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(Lang.GetNPCNameValue(resident.type),
-                    offset, Lang.GetItemNameValue(target));
+                string vendor = Lang.GetNPCNameValue(resident.type);
+                string condensationDirections = ledger.GetLocalization("Guidance.ScrollShop")
+                    .Format(vendor, offset, Lang.GetItemNameValue(condensation));
+                string foundationDirections = ledger.GetLocalization("Guidance.ScrollShop")
+                    .Format(vendor, offset, Lang.GetItemNameValue(foundation));
                 string preparation = SectLedger.GetPreparation(viewer);
-                check(preparation.Contains(directions, StringComparison.Ordinal)
-                    && !preparation.Contains(housing, StringComparison.Ordinal) && !directions.Contains("Mods.XianXia."),
-                    $"native housed apprentice points the ledger to the pill shop at {realm}");
+                check(preparation.Contains(condensationDirections, StringComparison.Ordinal) == (target == condensation)
+                    && preparation.Contains(foundationDirections, StringComparison.Ordinal) == (target == foundation)
+                    && !preparation.Contains(housing, StringComparison.Ordinal)
+                    && !condensationDirections.Contains("Mods.XianXia.") && !foundationDirections.Contains("Mods.XianXia."),
+                    $"native housed apprentice directions match the next breakthrough pill at {realm}");
                 var rows = new List<Item>();
                 shop.FillShop(rows, resident);
                 var shelf = new Chest();
                 rows.CopyTo(shelf.item, 0);
                 NPCLoader.ModifyActiveShop(resident, "Shop", shelf.item);
                 check(shelf.item.Count(item => item?.type == condensation) == 1
-                    && shelf.item.Count(item => item?.type == foundation) == (realm == CultivationStage.QiCondensation ? 1 : 0),
+                    && shelf.item.Count(item => item?.type == foundation) == (stocksFoundation ? 1 : 0),
                     $"native housed apprentice stocks the indicated pill and respects the Foundation unlock at {realm}");
+                if (target == 0)
+                    continue;
+
+                Item previousItem = viewer.inventory[0];
+                try
+                {
+                    viewer.inventory[0] = new Item(target);
+                    string carried = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(target));
+                    preparation = SectLedger.GetPreparation(viewer);
+                    check(preparation.Contains(carried, StringComparison.Ordinal) && !carried.Contains("Mods.XianXia.")
+                        && !preparation.Contains(condensationDirections, StringComparison.Ordinal)
+                        && !preparation.Contains(foundationDirections, StringComparison.Ordinal)
+                        && viewer.inventory[0].type == target && viewer.inventory[0].stack == 1,
+                        $"native housed apprentice directions yield to a carried breakthrough pill at {realm}");
+                }
+                finally
+                {
+                    viewer.inventory[0] = previousItem;
+                }
             }
         }
         finally
