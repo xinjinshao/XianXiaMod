@@ -26,6 +26,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool moonboneBenchSitePrepared, moonboneBenchPlaced;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
     private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
+    private long fishingNaturalLandedAt;
+    private bool fishingNaturalBiteReported;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
     private int fishingWetTicks, fishingBobberIdentity = -1;
     private int fishingBites;
@@ -78,6 +80,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
+        bool naturalBite = File.Exists(Path.Combine(root, "fishing-natural-bite.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         var (fishingCrate, biomeTile) = FishingCastSite(root);
         int tier = fishingCrate.ProgressionTier;
@@ -163,7 +166,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (fishingBobberReported)
         {
-            if (File.Exists(Path.Combine(root, "fish-for-crate.enabled")))
+            if (naturalBite && localAngler && !fishingNaturalBiteReported)
+            {
+                var naturalBobber = Main.projectile.FirstOrDefault(projectile => projectile.active && projectile.bobber
+                    && projectile.owner == angler.whoAmI && projectile.identity == fishingBobberIdentity);
+                if (naturalBobber is { wet: true } && naturalBobber.ai[1] < 0)
+                {
+                    long milliseconds = (long)System.Diagnostics.Stopwatch.GetElapsedTime(fishingNaturalLandedAt).TotalMilliseconds;
+                    Report($"Loopback natural fishing bite {role} identity={fishingBobberIdentity} milliseconds={milliseconds}");
+                    fishingNaturalBiteReported = true;
+                }
+            }
+            else if (!naturalBite && File.Exists(Path.Combine(root, "fish-for-crate.enabled")))
                 CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand, fishingCrate);
             return;
         }
@@ -191,7 +205,10 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++fishingWetTicks < 15) return;
             Report($"Loopback fishing bobber landed {role} identity={projectile.identity}");
             fishingBobberReported = true;
-            if (!landCrate) role = null;
+            if (naturalBite)
+                fishingNaturalLandedAt = System.Diagnostics.Stopwatch.GetTimestamp();
+            else if (!landCrate)
+                role = null;
             return;
         }
         fishingWetTicks = 0;
