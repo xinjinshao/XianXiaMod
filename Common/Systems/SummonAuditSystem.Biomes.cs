@@ -14,6 +14,7 @@ using XianXia.Common.Items;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles;
 using XianXia.Content.Tiles.Construction;
@@ -158,10 +159,48 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditLocalSummonSiteRefresh(Action<bool, string> check)
+    {
+        var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
+        var biome = ModContent.GetInstance<MoonboneAbyssBiome>();
+        var player = new Player { active = true, whoAmI = 0 };
+        var state = player.GetModPlayer<XianXiaPlayer>();
+        state.SummonFailureSink = _ => { };
+        var previous = (Main.netMode, Main.myPlayer, Main.dayTime, Main.hardMode, NPC.downedPlantBoss,
+            NPC.downedGolemBoss, NPC.downedMoonlord, counts.moonboneAbyssBiomeTileCount);
+        int summon = ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>();
+        const string boss = "old_heaven_dao_core";
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = player.whoAmI;
+            Main.dayTime = false;
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            counts.moonboneAbyssBiomeTileCount = MoonboneAbyssBiome.RequiredTiles;
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            counts.moonboneAbyssBiomeTileCount--;
+            check(player.InModBiome(biome) && !BossSummonRules.CanUseGeneratedBossSummon(player, boss)
+                && SectLedger.ArenaRecipeGuidance(summon, player).Length > 0,
+                "native local summon and ledger reject a removed arena tile before the stored biome flag updates");
+
+            LoaderManager.Get<BiomeLoader>().UpdateBiomes(player);
+            counts.moonboneAbyssBiomeTileCount++;
+            check(!player.InModBiome(biome) && BossSummonRules.CanUseGeneratedBossSummon(player, boss)
+                && SectLedger.ArenaRecipeGuidance(summon, player).Length == 0,
+                "native local summon and ledger accept a rebuilt arena before the stored biome flag updates");
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.dayTime, Main.hardMode, NPC.downedPlantBoss,
+                NPC.downedGolemBoss, NPC.downedMoonlord, counts.moonboneAbyssBiomeTileCount) = previous;
+        }
+    }
+
     private static void AuditBiomeScans(Action<bool, string> check)
     {
         AuditBiomeLocalization(check);
         AuditConstructionTooltips(check);
+        AuditLocalSummonSiteRefresh(check);
         AuditConstructedBiome<GreenwoodBiomeBlock, GreenwoodConstructedTile, GreenwoodHerbGardenBiome, HerbGardenVineSpirit>(
             check, GreenwoodHerbGardenBiome.RequiredTiles, 0,
             (ModContent.GetInstance<SummonGardenBrokenKey>(), false),

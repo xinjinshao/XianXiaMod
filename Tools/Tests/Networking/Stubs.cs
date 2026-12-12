@@ -526,3 +526,13 @@ namespace XianXia.Content.Items.Materials { public class StarEclipseCrystal {} p
 namespace Terraria.ID { public static class TileID { public const int DemonAltar=26,WorkBenches=18; } public static class RecipeGroupID { public const int Wood=1; } }
 
 namespace XianXia.Common.Systems { internal static class CommissionRecovery { internal static Terraria.Localization.NetworkText Preview(Terraria.Player player, global::XianXia.Content.NPCs.Town.CultivationTownNPC town, byte[] token) => null; internal static Terraria.Localization.NetworkText Handle(Terraria.Player player, global::XianXia.Content.NPCs.Town.CultivationTownNPC town, byte[] token, bool initialOnly = false) => town.ClaimCommissionOnServer(player); } }
+namespace XianXia.Common.Items
+{
+    // Networking tests preserve the tooltip payload without loading client fonts.
+    internal static class BreakthroughTooltip
+    {
+        internal static void AddSource(Terraria.ModLoader.Mod mod,
+            System.Collections.Generic.List<Terraria.ModLoader.TooltipLine> tooltips, string name, string source) =>
+            tooltips.Add(new Terraria.ModLoader.TooltipLine(mod, name, source));
+    }
+}

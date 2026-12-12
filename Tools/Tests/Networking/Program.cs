@@ -501,6 +501,19 @@ siteActor.ScannedBiomeActive = null;
 siteActor.Biomes.Add(typeof(XianXia.Content.Biomes.MoonboneAbyssBiome));
 Game.netMode = NetmodeID.MultiplayerClient;
 Game.myPlayer = 0;
+siteActor.ScannedBiomeActive = false;
+Check(!BossSummonRules.CanUseGeneratedBossSummon(siteActor, "old_heaven_dao_core"),
+    "The local summon gate rejects a removed biome despite cached active flags.");
+siteActor.Biomes.Clear();
+siteActor.ScannedBiomeActive = true;
+Check(BossSummonRules.CanUseGeneratedBossSummon(siteActor, "old_heaven_dao_core"),
+    "The local summon gate accepts the current scene count before cached biome flags update.");
+Game.myPlayer = 1;
+Check(!BossSummonRules.CanUseGeneratedBossSummon(siteActor, "old_heaven_dao_core"),
+    "A remote player does not inherit the local scene count.");
+Game.myPlayer = 0;
+siteActor.ScannedBiomeActive = null;
+siteActor.Biomes.Add(typeof(XianXia.Content.Biomes.MoonboneAbyssBiome));
 var readySummonPreview = new List<TooltipLine>();
 boss.ModifyTooltips(readySummonPreview);
 Check(readySummonPreview.Count == 0, "An eligible summon has no rejection tooltip.");

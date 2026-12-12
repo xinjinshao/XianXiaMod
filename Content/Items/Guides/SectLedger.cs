@@ -980,10 +980,11 @@ public class SectLedger : ModItem
             _ => (0, 0, false, null)
         };
         var (block, tiles, alreadyInBiome, countNearby) = arena;
-        if (block == 0 || alreadyInBiome) return "";
+        bool canReadCounts = player != null && (Main.netMode == NetmodeID.Server || player.whoAmI == Main.myPlayer);
+        bool useCurrentClientCounts = Main.netMode == NetmodeID.MultiplayerClient && canReadCounts;
+        if (block == 0 || alreadyInBiome && !useCurrentClientCounts) return "";
         string name = Lang.GetItemNameValue(block);
-        int nearby = player == null || (Main.netMode != NetmodeID.Server && player.whoAmI != Main.myPlayer)
-            ? 0 : countNearby(player);
+        int nearby = canReadCounts ? countNearby(player) : 0;
         if (nearby >= tiles) return "";
         int needed = tiles - nearby;
         int carried = player == null ? 0 : CarriedCount(player, block, needed);

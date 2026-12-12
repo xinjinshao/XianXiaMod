@@ -413,8 +413,11 @@ public partial class SummonAuditSystem
             int mode = Main.netMode, local = Main.myPlayer;
             int sent = socket.Sent.Count;
             var before = state.CaptureSnapshot();
+            var sceneCounts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
+            int previousCount = sceneCounts.moonboneAbyssBiomeTileCount;
             try
             {
+                sceneCounts.moonboneAbyssBiomeTileCount = MoonboneAbyssBiome.CountNearbyTiles(player);
                 Main.netMode = NetmodeID.MultiplayerClient;
                 Main.myPlayer = player.whoAmI;
                 var lines = new List<TooltipLine>();
@@ -430,6 +433,7 @@ public partial class SummonAuditSystem
             {
                 Main.netMode = mode;
                 Main.myPlayer = local;
+                sceneCounts.moonboneAbyssBiomeTileCount = previousCount;
             }
         }
 

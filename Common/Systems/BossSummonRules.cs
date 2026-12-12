@@ -40,7 +40,8 @@ public static class BossSummonRules
     private static bool IsSummonSiteActive(Player player, ModBiome site)
     {
         if (Main.netMode != NetmodeID.Server)
-            return player.InModBiome(site);
+            return Main.netMode == NetmodeID.MultiplayerClient && player.whoAmI == Main.myPlayer
+                ? site.IsBiomeActive(player) : player.InModBiome(site);
 
         // The scene flag can still describe the arena before its last block was placed or mined.
         player.GetModPlayer<ServerBiomePlayer>().InvalidateScan();
