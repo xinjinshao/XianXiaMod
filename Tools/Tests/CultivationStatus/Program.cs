@@ -129,12 +129,15 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
   && discovery.Contains(culture == "zh-Hans" ? "至少40块" : "at least 40"),"Undiscovered novice sees the registered block and current recipe and threshold quantities");
  Check(discovery.Contains(earlyCrate) && discovery.Contains(culture == "zh-Hans" ? "钓取" : "fish for")
   && !discovery.Contains("{2}"),"Both discovery languages name the fishing crate and how to obtain it.");
+ Check(construction.Contains(culture == "zh-Hans" ? "集中放置" : "blocks together")
+    && construction.Contains(culture == "zh-Hans" ? "方块群中心" : "near the center"),
+    "Both discovery languages explain how to group blocks and where to stand");
  beginner.discoveredSpiritualEnergy=true;
  string found = CultivationStatusText.Summary(beginner).Split('\n')[3];
  string slime = Language.NpcPrefix + "WanderingSpiritSlime";
  Check(found == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", CultivationStatusText.StageName(CultivationStage.QiAwakening), 3, 2, slime) + " " + construction,
     "Discovered novice sees localized awakening action and realm");
- Check(found.Contains(slime) && found.Contains(culture == "zh-Hans" ? "浅层灵脉" : "Shallow Spirit Veins")
+ Check(found.Contains(slime) && found.Contains(culture == "zh-Hans" ? "天然或人工浅层灵脉" : "natural or player-built Shallow Spirit Vein")
     && !found.Contains("{3}") && !discovery.Contains(slime), "Spirit Gel source appears only after discovery and names the enemy and its habitat");
  Check(!found.Contains(earlyCrate) && found.Contains(construction),
     "Discovering energy replaces stone-source prompts with the talisman recipe and keeps the habitat instructions.");
