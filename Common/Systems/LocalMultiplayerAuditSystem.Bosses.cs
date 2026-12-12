@@ -12,8 +12,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int bossIndex, bossAttempt;
     private bool masterAudit;
     private int contactStartLife, contactLoss, contactHitDamage, contactBaseDamage;
-    private bool IsFurnaceContactSample => phase == Phase.Bosses && !handoff && role == "Reader0"
-        && bossIndex == 2 && bossAttempt == 0;
+    private string ContactSampleBoss => phase == Phase.Bosses && !handoff && role == "Reader0" && bossAttempt == 0
+        && Encounters[bossIndex].Name is "GardenWarden" or "BlackFurnaceIronGolem" ? Encounters[bossIndex].Name : null;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
     {
@@ -36,18 +36,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         // These unattended characters test loot eligibility, not survival across 36 consecutive fights.
         if (!server)
         {
-            if (IsFurnaceContactSample && contactHitDamage > 0 && contactLoss == 0)
+            string sampleBoss = ContactSampleBoss;
+            if (sampleBoss != null && contactHitDamage > 0 && contactLoss == 0)
             {
                 contactLoss = contactStartLife - Main.LocalPlayer.statLife;
                 if (contactLoss != contactHitDamage || contactLoss < contactBaseDamage * 4 / 5
                     || contactLoss > contactBaseDamage * 6 / 5)
                 {
-                    FailWipe($"furnace contact loss={contactLoss} hit={contactHitDamage} expected near {contactBaseDamage}");
+                    FailWipe($"{sampleBoss} contact loss={contactLoss} hit={contactHitDamage} expected near {contactBaseDamage}");
                     return;
                 }
-                Report($"Loopback furnace contact Reader0 loss={contactLoss} base={contactBaseDamage}");
+                Report($"Loopback boss contact Reader0 {sampleBoss} loss={contactLoss} base={contactBaseDamage}");
             }
-            bool protect = !IsFurnaceContactSample || contactStartLife == 0 || contactLoss > 0;
+            bool protect = sampleBoss == null || contactStartLife == 0 || contactLoss > 0;
             Main.LocalPlayer.immune = protect;
             Main.LocalPlayer.immuneTime = protect ? System.Math.Max(2, Main.LocalPlayer.immuneTime) : 0;
         }
@@ -125,7 +126,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             spawned.netUpdate = true;
         }
         NPC boss = Main.npc.FirstOrDefault(n => n.active && n.type == type);
-        if (boss != null && IsFurnaceContactSample && contactLoss == 0)
+        if (boss != null && ContactSampleBoss != null && contactLoss == 0)
         {
             Player local = Main.LocalPlayer;
             if (contactStartLife == 0)
@@ -221,6 +222,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
+                contactStartLife = contactLoss = contactHitDamage = contactBaseDamage = 0;
                 if (handoff || ++bossIndex == Encounters.Length) role = null;
             }
             released = credited = matched = false;
@@ -230,10 +232,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
     }
 
-    internal void RecordFurnaceContact(Player player, NPC npc, Player.HurtInfo info)
+    internal void RecordBossContact(Player player, NPC npc, Player.HurtInfo info)
     {
-        if (!IsFurnaceContactSample || player != Main.LocalPlayer || contactStartLife == 0 || contactHitDamage != 0
-            || npc.type != ModContent.NPCType<global::XianXia.Content.NPCs.Bosses.BlackFurnaceIronGolem>()) return;
+        string sampleBoss = ContactSampleBoss;
+        if (sampleBoss == null || player != Main.LocalPlayer || contactStartLife == 0 || contactHitDamage != 0
+            || npc.ModNPC?.Name != sampleBoss) return;
         contactBaseDamage = npc.damage;
         contactHitDamage = info.Damage;
     }
@@ -282,8 +285,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 }
 
-public sealed class LoopbackFurnaceContactPlayer : ModPlayer
+public sealed class LoopbackBossContactPlayer : ModPlayer
 {
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo) =>
-        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceContact(Player, npc, hurtInfo);
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordBossContact(Player, npc, hurtInfo);
 }

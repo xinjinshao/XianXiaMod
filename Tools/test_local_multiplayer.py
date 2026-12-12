@@ -1847,7 +1847,8 @@ def run(engine, dotnet, package, readers, world):
             verify_monuments({role: (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
                               for role in roles[1:]}, encounters, master)
             verify_live_boss_scaling((root / "server.log").read_text(encoding="utf8", errors="replace"), encounters)
-            wait_for("Reader0", "Loopback furnace contact Reader0 loss=")
+            for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
+                wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:
