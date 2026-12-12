@@ -20,6 +20,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int previousTrialTimer, lateIndex;
     private bool submittedRetryToken, sawDeniedRetryToken, retryBenchPlaced, retryCleared;
+    private bool retryFailureObserved, retryResubmitted;
     private static readonly int[] LateStages = { 3, 5, 6, 8 };
 
     private void CheckLateTrial(bool server)
@@ -110,19 +111,47 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var snapshot = state.CaptureSnapshot();
+        if (useRetryToken && server && !retryFailureObserved && snapshot.Timer > 0
+            && File.Exists(Path.Combine(Main.SavePath, "fail-retry-attempt.enabled")))
+        {
+            state.HandleTribulationFailure();
+            snapshot = state.CaptureSnapshot();
+        }
+        if (useRetryToken && snapshot.Attempts == 1 && snapshot.Timer == 0 && !retryFailureObserved)
+        {
+            if (snapshot.Stage != stage || snapshot.ClearedStages != prior || snapshot.Weakness <= 0
+                || snapshot is not { Kind: 0, TrialStage: 0, Intensity: 0 } || !RetryTokensRetained(owner, observer))
+            {
+                FailWipe($"invalid failed trial state {snapshot}");
+                return;
+            }
+            retryFailureObserved = true;
+            previousTrialTimer = matching = 0;
+            Report($"Loopback retry failure synchronized {role} stage={stage} mask={prior} attempts=1");
+        }
+        if (retryFailureObserved && !server && role == "Reader0" && !retryResubmitted
+            && File.Exists(Path.Combine(Main.SavePath, "use-retry-after-failure.enabled")))
+        {
+            SubmitRetryToken(owner, allowed: true);
+            retryResubmitted = true;
+        }
         if (previousTrialTimer == 0 && (snapshot.Stage != stage || useRetryToken && snapshot.Timer == 0)) return;
         if (snapshot.Timer > 0)
         {
+            int maximumDuration = retryFailureObserved ? trial.Duration * 9 / 10 : trial.Duration;
             if (snapshot.Stage != stage || snapshot.Kind != trial.Kind || snapshot.TrialStage != stage
                 || snapshot.Intensity != stage - 1 || snapshot.ClearedStages != prior
-                || snapshot.Timer > trial.Duration || !useRetryToken && snapshot.Timer == trial.Duration
+                || snapshot.Timer > maximumDuration || !useRetryToken && snapshot.Timer == maximumDuration
+                || retryFailureObserved && (snapshot.Attempts != 1 || snapshot.Weakness <= 0)
                 || previousTrialTimer != 0 && snapshot.Timer > previousTrialTimer)
             {
                 FailWipe($"late trial invalid snapshot {snapshot}");
                 return;
             }
             if (snapshot.Timer != previousTrialTimer && ++matching == 3)
-                Report($"Loopback late trial observed {role} stage={stage} remaining={snapshot.Timer}");
+                Report(retryFailureObserved
+                    ? $"Loopback shortened retry observed {role} stage={stage} remaining={snapshot.Timer}"
+                    : $"Loopback late trial observed {role} stage={stage} remaining={snapshot.Timer}");
             previousTrialTimer = snapshot.Timer;
             if (!matched && File.Exists(Path.Combine(Main.SavePath, $"sample-{stage}.enabled")))
             {

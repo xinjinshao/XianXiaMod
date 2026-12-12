@@ -1653,6 +1653,14 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(label, "Entering world with player: Reader1, IsCloud=False")
                 for name, log in peers:
                     wait_for(log, f"Loopback late trial observed {name} stage={stage} remaining=")
+                if late_trial_token:
+                    (root / "server" / "fail-retry-attempt.enabled").touch()
+                    prior_mask = (1 << stage) - 8
+                    for name, log in peers:
+                        wait_for(log, f"Loopback retry failure synchronized {name} stage={stage} mask={prior_mask} attempts=1")
+                    (root / "Reader0" / "use-retry-after-failure.enabled").touch()
+                    for name, log in peers:
+                        wait_for(log, f"Loopback shortened retry observed {name} stage={stage} remaining=")
                 for name, _ in peers:
                     (root / name / f"sample-{stage}.enabled").touch()
                 samples = []
@@ -1661,7 +1669,7 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(log, prefix)
                     data = (root / (log + ".log")).read_text(encoding="utf8", errors="replace")
                     samples.append(int(re.search(re.escape(prefix) + r"(\d+)", data)[1]))
-                verify_late_timers(samples, duration)
+                verify_late_timers(samples, duration * 9 // 10 if late_trial_token else duration)
                 if late_trial_token:
                     for name, log in peers:
                         wait_for(log, f"Loopback retry workbench synchronized {name}")
