@@ -600,6 +600,16 @@ public partial class SummonAuditSystem
                 string immortalName = Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>());
                 string daoBossName = Lang.GetNPCNameValue(ModContent.NPCType<OldHeavenDaoCore>());
                 int immortalIndex = daoSource.IndexOf(immortalName, StringComparison.Ordinal);
+                var dustTooltips = new List<TooltipLine>();
+                new Item(ModContent.ItemType<DaoSeveringDust>()).ModItem.ModifyTooltips(dustTooltips);
+                string[] dustSources = CultivationStatusText.DaoSeveringDustSources();
+                check(dustSources.Length == 3 && dustTooltips.Select(line => line.Text).SequenceEqual(dustSources)
+                    && dustSources.All(source => !source.Contains("Mods.") && daoSource.Contains(source))
+                    && dustSources[0].IndexOf(immortalName, StringComparison.Ordinal) >= 0
+                    && dustSources[0].IndexOf(daoBossName, StringComparison.Ordinal) > dustSources[0].IndexOf(immortalName, StringComparison.Ordinal)
+                    && dustSources[1].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.ArchivedImmortalSoul>()))
+                    && dustSources[2].Contains(immortalName) && dustSources[2].Contains(daoBossName),
+                    "native Dao Severing Dust tooltip and guide share localized boss order, abyss source and boss loot");
                 check(immortalIndex >= 0 && daoSource.IndexOf(daoBossName, StringComparison.Ordinal) > immortalIndex
                     && new[] { abyssBlock, ModContent.ItemType<MoonboneRitualTalisman>(), ModContent.ItemType<SummonMoonboneRitualTalisman>(),
                         ModContent.ItemType<SummonMoonboneRitualTalismanOldHeavenDaoCore>() }

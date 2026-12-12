@@ -33,7 +33,10 @@
           "TribulationGate": "After clearing your Spirit Severing tribulation and defeating Moon Lord and {0}, use Moonbone to advance to Tribulation.",
           "TribulationAbyssSource": "Mine natural Moonbone blocks in the Moonbone Abyss or defeat {0} there after Moon Lord.",
           "Tribulation": "After defeating {1}, use {2} in the Fallen Heaven Palace to summon {0}. If your world has no abyss, craft {3} at a Work Bench after Moon Lord and place at least {4} nearby to hunt {5}.",
-          "DaoSevering": "Defeat {0}, then {1}, to unlock Dao Severing. Craft {5} from Moonbone and Low-Grade Spirit Stones at a Work Bench, then craft {3} and {4} at a Demon or Crimson Altar. Use each summon at night in the Moonbone Abyss. If needed, place at least {7} {6} nearby to create an artificial abyss. Obtain Dao Severing Dust from {2} after Moon Lord, or from either boss's loot or treasure bag. Use the dust and survive the breakthrough tribulation."
+          "DaoSeveringGate": "At the Tribulation stage, defeat {0} and then {1}. Use the dust and survive the Dao Severing tribulation.",
+          "DaoSeveringAbyssSource": "After Moon Lord, hunt {0} in the Moonbone Abyss for dust.",
+          "DaoSeveringBossSource": "{0} and {1} drop dust in Classic mode. Open their treasure bags in Expert or Master mode.",
+          "DaoSevering": "Craft {2} from Moonbone and Low-Grade Spirit Stones at a Work Bench, then craft {0} and {1} at a Demon or Crimson Altar. Use each summon at night in the Moonbone Abyss. If needed, place at least {4} {3} nearby to create an artificial abyss."
         },
         "Next": "Next realm: {0} | Hold and use: {1}",
         "Ready": "Current breakthrough requirements are met. Prepare the item and use it while held. Advancement may begin a tribulation.",
