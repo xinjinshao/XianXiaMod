@@ -1578,6 +1578,7 @@ public partial class SummonAuditSystem : ModSystem
             AuditProtectedObjectPlacement(Check);
             AuditHerbMap(Check);
             AuditSpiritSummonFeedback(Check);
+            AuditSpiritCrafting(Check);
             AuditWarningGeometry(Check);
             AuditHerbGrowth(Check);
             AuditTileSnapshotRestoration(Check);
