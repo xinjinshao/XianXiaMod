@@ -1,7 +1,9 @@
 using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.UI;
 using XianXia.Common.Items;
 using XianXia.Content.Items.Fishing;
 using XianXia.Content.Items.Materials;
@@ -11,16 +13,20 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private bool fishingCrateSeeded, fishingCrateReady, fishingCrateOpened;
+    private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks;
 
     private void CheckFishingCrateOpening(bool server)
     {
         const int crateSlot = 8;
         Player angler = Main.player[0], observer = Main.player[1];
-        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
-        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        string root = Main.SavePath;
+        bool gated = File.Exists(Path.Combine(root, "fishing-crate-gate.enabled"));
+        int crate = gated ? ModContent.ItemType<StarAbyssFishingCrate>() : ModContent.ItemType<SpiritVeinFishingCrate>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int material = gated ? ModContent.ItemType<StarAbyssMembrane>() : ModContent.ItemType<SpiritGel>();
         bool localAngler = !server && role == "Reader0";
-        bool opening = File.Exists(Path.Combine(Main.SavePath, "open-fishing-crate.enabled"));
+        bool opening = File.Exists(Path.Combine(root, "open-fishing-crate.enabled"));
         static int Count(Player player, int type) => player.inventory.Take(58)
             .Where(item => item.type == type).Sum(item => item.stack);
 
@@ -37,12 +43,19 @@ public sealed partial class LocalMultiplayerAuditSystem
                 fishingCrateSeeded = true;
             }
             if (!fishingCrateReady && Count(angler, crate) == 2 && Count(angler, stone) == 0
-                && Count(angler, gel) == 0 && Count(observer, crate) == 0
-                && Count(observer, stone) == 0 && Count(observer, gel) == 0)
+                && Count(angler, material) == 0 && Count(observer, crate) == 0
+                && Count(observer, stone) == 0 && Count(observer, material) == 0)
             {
+                if (gated && Main.hardMode)
+                {
+                    FailWipe("gated fishing crate fixture must start before Hardmode");
+                    return;
+                }
                 fishingCrateReady = true;
                 Report($"Loopback fishing crate ready {role}");
             }
+            if (gated && fishingCrateReady)
+                CheckFishingCrateGate(server, localAngler, angler, observer, crateSlot, crate, stone, material, root);
             return;
         }
         if (localAngler && !fishingCrateOpened)
@@ -61,16 +74,69 @@ public sealed partial class LocalMultiplayerAuditSystem
             fishingCrateOpened = true;
         }
 
-        int stones = Count(angler, stone), gels = Count(angler, gel);
+        int stones = Count(angler, stone), materials = Count(angler, material);
         if (Count(angler, crate) != 1 || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
-            || gels is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
-            || Count(observer, crate) != 0 || Count(observer, stone) != 0 || Count(observer, gel) != 0)
+            || materials is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
+            || Count(observer, crate) != 0 || Count(observer, stone) != 0 || Count(observer, material) != 0)
         {
             fishingRewardStableTicks = 0;
             return;
         }
         if (++fishingRewardStableTicks != 30) return;
-        Report($"Loopback fishing crate opened {role} stones={stones} gel={gels}");
+        Report($"Loopback fishing crate opened {role} stones={stones} material={materials}");
         role = null;
+    }
+
+    private void CheckFishingCrateGate(bool server, bool localAngler, Player angler, Player observer,
+        int slot, int crateType, int stone, int material, string root)
+    {
+        if (!File.Exists(Path.Combine(root, "check-locked-fishing-crate.enabled"))) return;
+        Item crate = angler.inventory[slot];
+        if (localAngler && !fishingCrateLockChecked)
+        {
+            if (!Main.mouseItem.IsAir || ItemLoader.CanRightClick(crate))
+            {
+                FailWipe("unexpected cursor or unlocked crate before Hardmode");
+                return;
+            }
+            RightClickAuditInventorySlot(angler.inventory, slot);
+            if (Main.mouseItem.type != crateType || Main.mouseItem.stack != 1
+                || angler.inventory[slot].type != crateType || angler.inventory[slot].stack != 1)
+            {
+                FailWipe("locked crate did not split without consumption");
+                return;
+            }
+            var input = (Main.mouseLeft, Main.mouseLeftRelease);
+            try
+            {
+                Main.mouseLeft = Main.mouseLeftRelease = true;
+                ItemSlot.LeftClick(angler.inventory, ItemSlot.Context.InventoryItem, slot);
+            }
+            finally { (Main.mouseLeft, Main.mouseLeftRelease) = input; }
+            if (!Main.mouseItem.IsAir || angler.inventory[slot].stack != 2)
+            {
+                FailWipe("locked crate was not returned from the cursor");
+                return;
+            }
+            fishingCrateLockChecked = true;
+            Report($"Loopback fishing crate split {role}");
+        }
+        if (!File.Exists(Path.Combine(root, "confirm-locked-fishing-crate.enabled"))) return;
+        if (!fishingCrateLockReported && crate.type == crateType && crate.stack == 2 && !ItemLoader.CanRightClick(crate)
+            && !angler.HasItem(stone) && !angler.HasItem(material) && !observer.HasItem(stone) && !observer.HasItem(material)
+            && !Main.item.Any(item => item.active && (item.type == stone || item.type == material)))
+        {
+            fishingCrateLockReported = true;
+            Report($"Loopback fishing crate locked {role}");
+        }
+        if (!File.Exists(Path.Combine(root, "unlock-fishing-crate.enabled"))) return;
+        if (server && !Main.hardMode)
+        {
+            Main.hardMode = true;
+            NetMessage.SendData(MessageID.WorldData);
+        }
+        if (fishingCrateUnlocked || crate.type != crateType || !ItemLoader.CanRightClick(crate)) return;
+        fishingCrateUnlocked = true;
+        Report($"Loopback fishing crate unlocked {role}");
     }
 }
