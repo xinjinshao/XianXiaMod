@@ -12,6 +12,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool handoff, released, credited, reconnect, returning;
     private int bossIndex, bossAttempt;
     private bool masterAudit;
+    private bool coreBagAudit;
     private int contactStartLife, contactLoss, contactHitDamage, contactBaseDamage;
     private bool dashPrepared;
     private int dashWarningFrames, dashRecoveryFrames;
@@ -22,11 +23,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     private readonly int[] furnaceRecoverySwings = new int[FurnaceSwingPenetration.Length];
     private int furnaceWarningCount, furnaceRecoveryCount, furnaceSwingStartLife;
     private enum DashWindow { Idle, Warning, Active, Recovery }
-    private bool DashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
-    private bool FurnaceSwingEncounter => !handoff && bossAttempt == 2 && Encounters[bossIndex].Name == "BlackFurnaceIronGolem";
+    private bool DashEncounter => !handoff && bossAttempt == 1 && BagEncounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
+    private bool FurnaceSwingEncounter => !handoff && bossAttempt == 2 && BagEncounters[bossIndex].Name == "BlackFurnaceIronGolem";
     private string ContactSampleBoss => phase == Phase.Bosses && !handoff && role == "Reader0"
-        && (DashEncounter || bossAttempt == 0 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem"))
-        ? Encounters[bossIndex].Name : null;
+        && (DashEncounter || bossAttempt == 0 && BagEncounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem"))
+        ? BagEncounters[bossIndex].Name : null;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
     {
@@ -43,6 +44,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         ("MoonboneImmortal", "moonbone_immortal", 60),
         ("OldHeavenDaoCore", "old_heaven_dao_core", 80)
     };
+    private static readonly (string Name, string Flag, int Reputation)[] CoreBagEncounters = { Encounters[^1] };
+    private (string Name, string Flag, int Reputation)[] BagEncounters => coreBagAudit ? CoreBagEncounters : Encounters;
 
     private void CheckBosses(bool server)
     {
@@ -115,7 +118,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             return;
         }
-        var encounter = Encounters[bossIndex];
+        var encounter = BagEncounters[bossIndex];
         bool disconnectRound = handoff && (bossAttempt == 0 || reconnect);
         string attempt = handoff ? (bossAttempt == 0 ? "swap" : "rejoin") : Attempts[bossAttempt];
         if (server && wormTicks == 0 && !File.Exists(Path.Combine(Main.SavePath, $"{encounter.Name}-{attempt}.enabled"))) return;
@@ -237,8 +240,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 matched = true;
             }
         }
-        var completed = Encounters.Take(bossIndex + 1);
-        bool valid = matched && boss == null && DownedBossSystem.DownedSpiritVeinWyrm
+        var completed = BagEncounters.Take(bossIndex + 1);
+        bool valid = matched && boss == null
             && DownedBossSystem.DownedBosses.SetEquals(completed.Select(e => e.Flag))
             && DownedBossSystem.SectReputation == completed.Sum(e => e.Reputation);
         int expectedTotal = 0;
@@ -275,7 +278,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
-                if (handoff || ++bossIndex == Encounters.Length) role = null;
+                if (handoff || ++bossIndex == BagEncounters.Length) role = null;
             }
             released = credited = matched = false;
             matching = wormTicks = 0;

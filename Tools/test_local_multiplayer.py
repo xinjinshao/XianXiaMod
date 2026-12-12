@@ -53,13 +53,12 @@ def verify_catalog(log, role):
         raise RuntimeError(f"{role}: missing bags {BAG_RULES.keys() - seen}")
 
 
-def verify_boss_history(log, role, encounters):
+def verify_boss_history(log, role, encounters, reputations):
     rows = re.findall(re.escape(f"Loopback defeated {role} ") +
                       r"(\w+) (\w+) count=(\d+) bags=(\d+) reputation=(\d+)", log)
     expected = []
     held = 0
-    for index, (boss, reputation) in enumerate(zip(encounters, (5, 15, 25, 37, 55, 73, 97, 121, 157, 193, 253, 333),
-                                                   strict=True), 1):
+    for index, (boss, reputation) in enumerate(zip(encounters, reputations, strict=True), 1):
         for attempt, participants in (("both", ("Reader0", "Reader1")), ("solo0", ("Reader0",)), ("solo1", ("Reader1",))):
             held += int(role in participants)
             expected.append((boss, attempt, str(index), str(held), str(reputation)))
@@ -880,7 +879,10 @@ def run(engine, dotnet, package, readers, world):
     furnace_slam_reuse = "--furnace-slam-reuse" in sys.argv
     furnace_slam_cancel = furnace_slam_reuse or "--furnace-slam-cancel" in sys.argv
     furnace_slam = furnace_slam_cancel or furnace_slam_late or furnace_slam_wall or "--furnace-slam" in sys.argv
-    bosses = bool(scaling_players) or furnace_slam or master or handoff or "--bosses" in sys.argv
+    core_bags = "--core-bags" in sys.argv
+    if core_bags and (handoff or scaling_players or furnace_slam):
+        raise ValueError("--core-bags cannot be combined with handoff, scaling or furnace modes")
+    bosses = bool(scaling_players) or furnace_slam or master or handoff or core_bags or "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
         save = root / role
@@ -1040,6 +1042,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "progression.enabled").touch()
         elif bosses:
             (save / "bosses.enabled").touch()
+            if core_bags:
+                (save / "core-bags.enabled").touch()
             if furnace_slam:
                 (save / "furnace-slam.enabled").touch()
                 if furnace_slam_wall:
@@ -2011,6 +2015,9 @@ def run(engine, dotnet, package, readers, world):
                           "HeavenTabletGuardian", "BrokenHeavenInspector", "MoonboneImmortal", "OldHeavenDaoCore")
             if {boss + "Bag" for boss in encounters} != BAG_RULES.keys():
                 raise RuntimeError("Encounter list differs from registered bag expectations")
+            reputations = (5, 15, 25, 37, 55, 73, 97, 121, 157, 193, 253, 333)
+            if core_bags:
+                encounters, reputations = ("OldHeavenDaoCore",), (80,)
             for count, boss in enumerate(encounters, 1):
                 for attempt in ("both", "solo0", "solo1"):
                     (root / "server" / f"{boss}-{attempt}.enabled").touch()
@@ -2021,11 +2028,14 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(name, f"Loopback defeated {name} {boss} {attempt} count={count} bags=")
             for name in roles:
                 verify_boss_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"),
-                                    name, encounters)
+                                    name, encounters, reputations)
             verify_monuments({role: (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
                               for role in roles[1:]}, encounters, master)
             server_history = (root / "server.log").read_text(encoding="utf8", errors="replace")
             verify_live_boss_scaling(server_history, encounters)
+            if core_bags:
+                print(f"Verified Core bag pickup by participants and exclusion of spectators (master={master})", flush=True)
+                return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
                 wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
@@ -2143,4 +2153,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-sale", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--core-bags", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-sale", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

@@ -218,6 +218,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             phase = Phase.Bosses;
             bossIndex = bossAttempt = 0;
             masterAudit = File.Exists(Path.Combine(root, "master.enabled"));
+            coreBagAudit = File.Exists(Path.Combine(root, "core-bags.enabled"));
             if (Main.netMode == NetmodeID.Server)
             {
                 // The empty server may sleep until a client joins. Set difficulty before the world handshake.
