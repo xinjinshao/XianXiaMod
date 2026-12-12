@@ -29,7 +29,9 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
-        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + WyrmAuditStoneCost + GardenAuditStoneCost;
+        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + EarlyFishedTrialStoneCost;
+    private const int CloudAuditStoneCost = 19;
+    private const int EarlyFishedTrialStoneCost = WyrmAuditStoneCost + GardenAuditStoneCost + 2 * CloudAuditStoneCost;
 
     private static void AuditFishingCrates(Action<bool,string> check)
     {
@@ -1374,7 +1376,7 @@ public partial class SummonAuditSystem
             Main.combatText = Enumerable.Range(0, previousCombatText.Length)
                 .Select(_ => new CombatText { active = true }).ToArray();
             AuditFishedGardenPrerequisite(check, trialAngler, x, y + 22);
-            expectedMaterials[stone] -= WyrmAuditStoneCost + GardenAuditStoneCost;
+            expectedMaterials[stone] -= EarlyFishedTrialStoneCost;
             expectedMaterials[ModContent.ItemType<GreenwoodRoot>()] -= GardenAuditRootCost;
             var state = AuditFishedFoundationTrial(check, trialAngler, 0, x, y + 22, earnedGardenPrerequisite: true);
             check(state.cultivationStage == CultivationStage.Foundation && !state.CanRetryTribulation()
@@ -1402,7 +1404,7 @@ public partial class SummonAuditSystem
             reloaded.whoAmI = trialAngler.whoAmI;
             reloaded.active = true;
             reloaded.Center = trialAngler.Center;
-            check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve - WyrmAuditStoneCost - GardenAuditStoneCost,
+            check(expectedMaterials[stone] >= FishedFoundationRouteStoneReserve - EarlyFishedTrialStoneCost,
                 "native freshwater crate-funded character carries enough fished stones for Star Abyss through Inspector crafting without a fixture grant");
             AuditReloadedGoldenCore(check, reloaded, earnFurnaceVictory: true);
             var goldenCore = reloadedState.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
@@ -1602,6 +1604,25 @@ public partial class SummonAuditSystem
                 && Count(root) == rootsBefore - GardenAuditRootCost,
                 "native garden prerequisite uses the exact fished roots and spirit stones");
             AuditUseEarlyFishedSummon(check, actor, slot, summon, garden);
+
+            int gel = ModContent.ItemType<SpiritGel>();
+            const int cloudCost = 8, gelCost = 3;
+            int gelShortfall = Math.Max(0, 2 * gelCost - Count(gel));
+            AuditCollectIncenseGel(check, actor, gelShortfall, Main.item.Where(item => item.active).ToHashSet());
+            int gelBefore = Count(gel);
+            int cloudSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(cloudSlot >= 0 && Count(ItemID.Cloud) == 0, "native freshwater fixture can supply the vanilla cloud blocks");
+            actor.inventory[cloudSlot] = new Item(ItemID.Cloud, 2 * cloudCost);
+            int summonType = ModContent.ItemType<SummonThunderCallingJade>();
+            CraftProgressionAuditItem(check, actor, ModContent.ItemType<ThunderCallingJade>());
+            int first = CraftProgressionAuditItem(check, actor, summonType);
+            CraftProgressionAuditItem(check, actor, ModContent.ItemType<ThunderCallingJade>());
+            int second = CraftProgressionAuditItem(check, actor, summonType);
+            ItemLoader.TryStackItems(actor.inventory[first], actor.inventory[second], out int moved, false);
+            check(moved == 1 && actor.inventory[first].stack == 2 && actor.inventory[second].IsAir && Count(ItemID.Cloud) == 0
+                && Count(gel) == gelBefore - 2 * gelCost && Count(stone) == stonesBefore - EarlyFishedTrialStoneCost,
+                "native two cloud trial summons consume exact fished stones and slime gel at the placed workbench");
+            actor.inventory[second].TurnToAir();
         }
         finally
         {
@@ -1649,10 +1670,12 @@ public partial class SummonAuditSystem
                 check(DownedBossSystem.DownedBosses.Contains("garden_warden"), "native cloud trial uses the earned garden victory");
             else
                 DownedBossSystem.DownedBosses.Add("garden_warden");
-            int slot = Array.FindIndex(angler.inventory, 0, 58, item => item.IsAir);
-            check(slot >= 0, "native fishing-funded angler can carry the trial summon");
-            var jade = new Item(ModContent.ItemType<SummonThunderCallingJade>(), 2);
-            angler.inventory[slot] = jade;
+            int jadeType = ModContent.ItemType<SummonThunderCallingJade>();
+            int slot = Array.FindIndex(angler.inventory, 0, 58, item => earnedGardenPrerequisite
+                ? item.type == jadeType && item.stack == 2 : item.IsAir);
+            check(slot >= 0, "native fishing-funded angler carries the trial summons");
+            if (!earnedGardenPrerequisite)
+                angler.inventory[slot] = new Item(jadeType, 2);
             angler.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
             angler.selectedItem = slot;
             angler.itemAnimation = angler.itemTime = 0;
@@ -1661,13 +1684,13 @@ public partial class SummonAuditSystem
             angler.controlUseItem = false;
             int avatarType = ModContent.NPCType<Content.NPCs.Bosses.TribulationCloudAvatar>();
             NPC[] avatars = Main.npc.Where(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)).ToArray();
-            check(avatars.Length == 1 && angler.inventory[slot].type == jade.type && angler.inventory[slot].stack == 1,
+            check(avatars.Length == 1 && angler.inventory[slot].type == jadeType && angler.inventory[slot].stack == 1,
                 "native fishing-funded angler spends only one of two summons to start the cloud avatar trial");
             angler.itemAnimation = angler.itemTime = 0;
             angler.controlUseItem = angler.releaseUseItem = true;
             angler.ItemCheck();
             angler.controlUseItem = false;
-            check(angler.inventory[slot].type == jade.type && angler.inventory[slot].stack == 1
+            check(angler.inventory[slot].type == jadeType && angler.inventory[slot].stack == 1
                 && Main.npc.Count(npc => npc.active && npc.type == avatarType && !previousNpcs.Contains(npc)) == 1,
                 "native second cloud summon is retained while the first avatar is active");
             NPC avatar = avatars.Single();
