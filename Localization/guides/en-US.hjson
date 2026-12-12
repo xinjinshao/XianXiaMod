@@ -113,6 +113,7 @@ Mods: {
 					MoveCarriedSummon: "Move {0} from your inventory to the hotbar. Select and use it when the summon requirements are met."
 					SummonFromCursor: "Put the {0} on your cursor in your hotbar, then select it when the summon requirements are met."
 					RetryWithCarriedToken: "Your current realm's tribulation remains unfinished. Select your {0} in the hotbar and use it to retry."
+					RetryWithCursorToken: "Your {0} is on the cursor. Move it into the hotbar, then select and use it to retry your tribulation."
 					SpiritVeinWyrm: Hunt enemies in the Shallow Spirit Veins for incense materials. Use Spirit Vein Incense anywhere to summon the {0}.
 					Foundation: Your meridians are open, but your base is loose: refine advancement pills and reach Foundation.
 					GardenWarden: Use [i:XianXia/SummonGardenBrokenKey] in the Greenwood Herb Garden to challenge the {0}.

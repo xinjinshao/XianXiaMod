@@ -526,9 +526,14 @@ public class SectLedger : ModItem
         if (cultivation.CanRetryTribulation())
         {
             int token = ModContent.ItemType<TribulationTrainingToken>();
-            string retry = CarriedCount(player, token, 1) > 0
-                ? Guidance("RetryWithCarriedToken").Format(Lang.GetItemNameValue(token))
-                : GuidanceValue("RetryTribulation") + RecipeGuidance(token);
+            string retry;
+            if (CarriedCount(player, token, 1) > 0)
+                retry = Guidance("RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
+            else if (Main.netMode != NetmodeID.Server && player.whoAmI == Main.myPlayer
+                && !Main.mouseItem.IsAir && Main.mouseItem.type == token)
+                retry = Guidance("RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
+            else
+                retry = GuidanceValue("RetryTribulation") + RecipeGuidance(token);
             return WithCommission(player, $"{reputation} {retry}");
         }
         if (cultivation.cultivationStage < CultivationStage.QiAwakening)

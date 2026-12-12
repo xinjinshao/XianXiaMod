@@ -2551,6 +2551,32 @@ public partial class SummonAuditSystem
         string withoutToken = SectLedger.GetNextGuidance(actor);
         check(recipe.Length > 0 && withoutToken.Contains(recipe) && !withoutToken.Contains(use),
             "native failed trial guidance gives the token recipe only when the player needs a token");
+        var retryContext = (Main.netMode, Main.myPlayer, Main.mouseItem);
+        string cursorHint = ledger.GetLocalization("Guidance.RetryWithCursorToken").Format(Lang.GetItemNameValue(token));
+        try
+        {
+            Main.netMode = NetmodeID.MultiplayerClient;
+            Main.myPlayer = actor.whoAmI;
+            Main.mouseItem = new Item(token);
+            var beforeCursor = state.CaptureSnapshot();
+            string withCursor = SectLedger.GetNextGuidance(actor);
+            check(withCursor.Contains(cursorHint) && !withCursor.Contains(recipe)
+                && Main.mouseItem.type == token && Main.mouseItem.stack == 1 && state.CaptureSnapshot() == beforeCursor,
+                "native local retry token on the cursor shows the hotbar instruction without mutating inventory or progress");
+            actor.inventory[0] = new Item(token);
+            check(SectLedger.GetNextGuidance(actor).Contains(use), "native carried retry token takes priority over cursor token");
+            actor.inventory[0].TurnToAir();
+            Main.myPlayer = actor.whoAmI + 1;
+            bool remoteShowsRecipe = SectLedger.GetNextGuidance(actor) == withoutToken;
+            Main.myPlayer = actor.whoAmI;
+            Main.netMode = NetmodeID.Server;
+            check(remoteShowsRecipe && SectLedger.GetNextGuidance(actor) == withoutToken,
+                "native retry guidance ignores the local cursor on the server and for another player");
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.mouseItem) = retryContext;
+        }
         actor.inventory[0] = new Item(token);
         var before = state.CaptureSnapshot();
         string withToken = SectLedger.GetNextGuidance(actor);
