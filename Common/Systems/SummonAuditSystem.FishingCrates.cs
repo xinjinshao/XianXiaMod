@@ -657,18 +657,26 @@ public partial class SummonAuditSystem
         where TCrate : CultivationFishingCrate
     {
         bool honeyFirst = Main.notTheBeesWorld && Environment.GetEnvironmentVariable("XIANXIA_AUDIT_HONEY_FIRST") == "1";
-        if (!honeyFirst)
-            AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
-        if (Main.notTheBeesWorld)
+        void RunPond(bool honey, Dictionary<int, TagCompound> ingredients)
         {
-            // Fishing and the incense chain leave item-use timers on the player.
+            // Fishing and crafting may leave item-use timers or advance the angler's realm.
             var angler = new Player { whoAmI = actor.whoAmI, active = true, statLife = 100, Center = actor.Center };
             Main.player[actor.whoAmI] = angler;
-            try { AuditFishingLiquid<TBiome, TTile, TCrate>(check, angler, requiredTiles, null, true); }
+            try { AuditFishingLiquid<TBiome, TTile, TCrate>(check, angler, requiredTiles, ingredients, honey); }
             finally { Main.player[actor.whoAmI] = actor; }
-            if (honeyFirst)
+        }
+
+        void RunFreshwater()
+        {
+            if (typeof(TCrate) == typeof(SpiritVeinFishingCrate))
+                RunPond(false, carriedRouteIngredients);
+            else
                 AuditFishingLiquid<TBiome, TTile, TCrate>(check, actor, requiredTiles, carriedRouteIngredients, false);
         }
+
+        if (!honeyFirst) RunFreshwater();
+        if (Main.notTheBeesWorld) RunPond(true, null);
+        if (honeyFirst) RunFreshwater();
     }
 
     private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
@@ -2694,16 +2702,19 @@ public partial class SummonAuditSystem
         return rodSlot;
     }
 
-    private static void AuditFishedTalisman(Action<bool, string> check, Player angler, Item[] rewards, int x, int y)
+    private static void AuditFishedTalisman(Action<bool, string> check, Player learner, Item[] rewards, int x, int y)
     {
         bool oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
-        var learner = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = new Vector2((x + 3) * 16, y * 16) };
-        Main.player[angler.whoAmI] = learner;
+        var oldCenter = learner.Center;
+        learner.Center = new Vector2((x + 3) * 16, y * 16);
         try
         {
             int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
             int talisman = ModContent.ItemType<QiDrawingTalisman>();
             int Count(int type) => learner.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            check(Count(stone) == 0 && Count(gel) == 0 && Count(ItemID.WorkBench) == 1
+                && Count(ItemID.WoodFishingPole) == 1,
+                "native starter angler brings the original crafted rod and bench and has no talisman materials before pickup");
             foreach (Item reward in rewards)
                 check(learner.GetItem(learner.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native fresh inventory accepts an actual landed crate reward");
@@ -2716,16 +2727,15 @@ public partial class SummonAuditSystem
             string bench = Lang.GetItemNameValue(ItemID.WorkBench), name = Lang.GetItemNameValue(talisman);
             learner.AdjTiles();
             check(!learner.adjTile[TileID.WorkBenches] && SectLedger.GetPreparation(learner)
-                .Contains(ledger.GetLocalization("Guidance.TalismanNeedsWorkbench").Format(bench, name)),
-                "native ledger directs the crate-funded character to a workbench before crafting");
+                .Contains(ledger.GetLocalization("Guidance.TalismanPlaceWorkbench").Format(bench, name)),
+                "native ledger directs the crate-funded angler to place the workbench already in the inventory");
             for (int dx = 0; dx < 2; dx++)
             {
                 var ground = Main.tile[x + dx, y + 1];
                 ground.HasTile = true;
                 ground.TileType = TileID.Stone;
             }
-            WorldGen.PlaceObject(x, y, TileID.WorkBenches);
-            learner.AdjTiles();
+            AuditPlaceCarriedWorkbench(check, learner, x, y);
             check(learner.adjTile[TileID.WorkBenches] && SectLedger.GetPreparation(learner)
                 .Contains(ledger.GetLocalization("Guidance.ReadyToCraftAtStation").Format(bench, name)),
                 "native placed workbench changes crate-funded talisman guidance to ready");
@@ -2733,14 +2743,16 @@ public partial class SummonAuditSystem
             check(Count(stone) == stones - QiDrawingTalisman.SpiritStoneCost && Count(gel) == gels - QiDrawingTalisman.SpiritGelCost,
                 "native crafting spends only the registered quantities of the crate materials");
             learner.selectedItem = slot;
+            learner.itemAnimation = learner.itemTime = 0;
             learner.controlUseItem = learner.releaseUseItem = true;
             learner.ItemCheck();
             check(state.cultivationStage == CultivationStage.QiAwakening && state.discoveredSpiritualEnergy
                 && Count(talisman) == 0, "native fresh character uses and consumes the crate-funded talisman to awaken qi");
+            AuditRecoverCarriedWorkbench(check, learner, x, y);
         }
         finally
         {
-            Main.player[angler.whoAmI] = angler;
+            learner.Center = oldCenter;
             (Main.mouseLeft, Main.mouseLeftRelease) = (oldLeft, oldRelease);
         }
     }
