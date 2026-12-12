@@ -2,7 +2,7 @@
   "Mods": {
     "XianXia": {
       "SoftCompatibility": {
-        "SpiritStoneRecipe": "Optional Calamity conversion: in Hardmode, use a {3} to refine 1 of any listed material into {1} × {2}: {0}",
+        "SpiritStoneRecipe": "Optional Calamity conversion: use a {3} to refine 1 of any listed material into {1} × {2}. Materials: {0}.",
         "EssenceConversion": "Refine one essence into {0} × {1} at a {2}.",
         "EssenceRequiresHardmode": "This conversion unlocks in Hardmode."
       }

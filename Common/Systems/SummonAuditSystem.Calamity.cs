@@ -87,6 +87,8 @@ public partial class SummonAuditSystem
                 && lines.Any(line => line.Name == "CalamityEssenceWorldGate") == !Condition.Hardmode.IsMet(),
                 "native present Calamity material advertises its registered recipe and current Hardmode gate");
             string source = CalamityRecipeSystem.GetSourceHint();
+            check(source.EndsWith(CalamityRecipeSystem.HardmodeHint, StringComparison.Ordinal) == !Condition.Hardmode.IsMet(),
+                "native spirit stone source matches the current Hardmode lock");
             check(source.Contains(Lang.GetItemNameValue(item.Type)) && source.Contains(cauldronName)
                 && source.Contains(Lang.GetItemNameValue(bridge!.createItem.type)),
                 "native spirit stone source names the registered essence, output and station");
@@ -155,8 +157,11 @@ public partial class SummonAuditSystem
                     && frameX == dx * 16 && frameY == dy * 16;
             })), $"native cauldron retains stored frames, maps the texture and registers adjacency: {essence.Name}");
             Main.hardMode = false;
-            check(!IsAvailable(), $"native pre-Hardmode cauldron refuses the essence exchange: {essence.Name}");
+            check(!IsAvailable() && CalamityRecipeSystem.GetSourceHint().EndsWith(CalamityRecipeSystem.HardmodeHint, StringComparison.Ordinal),
+                $"native pre-Hardmode cauldron refuses the essence exchange and shows the lock: {essence.Name}");
             Main.hardMode = true;
+            check(!CalamityRecipeSystem.GetSourceHint().EndsWith(CalamityRecipeSystem.HardmodeHint, StringComparison.Ordinal),
+                $"native Hardmode spirit stone no longer displays the locked hint: {essence.Name}");
             check(IsAvailable(), $"native Hardmode cauldron lists the essence exchange: {essence.Name}");
             actor.inventory[0] = new Item(ItemID.DirtBlock, 1);
             check(!IsAvailable(), $"native essence exchange does not accept an unrelated item at the cauldron: {essence.Name}");

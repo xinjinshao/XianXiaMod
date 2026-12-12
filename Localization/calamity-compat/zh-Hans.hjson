@@ -2,7 +2,7 @@
   "Mods": {
     "XianXia": {
       "SoftCompatibility": {
-        "SpiritStoneRecipe": "可选灾厄炼化：困难模式下，在{3}将以下任一材料×1转换为{2}×{1}：{0}",
+        "SpiritStoneRecipe": "可选灾厄炼化：在{3}将以下任一材料×1转换为{2}×{1}。可用材料：{0}。",
         "EssenceConversion": "可在{2}将一份精华炼化为{0}枚{1}。",
         "EssenceRequiresHardmode": "进入困难模式后解锁此炼化配方。"
       }

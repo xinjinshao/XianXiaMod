@@ -40,6 +40,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
  foreach (bool hardmode in new[] { false, true })
  {
   Main.hardMode = hardmode;
+  Check(CalamityRecipeSystem.GetSourceHint().EndsWith(CalamityRecipeSystem.HardmodeHint, StringComparison.Ordinal) == !hardmode,
+   "Spirit stone source displays the same localized gate as the ingredient, only while the recipe is locked");
   foreach (Recipe recipe in Recipe.Registered)
   {
    var lines = Lines(recipe.Ingredients.Single());
