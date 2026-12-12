@@ -1408,6 +1408,9 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"companion-{25 + step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback mixed spirit slots {name} step={step} count={count} slots={slots} types={types}")
+                    if step in (3, 4):
+                        accessory = "necklace" if step == 3 else "contract"
+                        wait_for(name, f"Loopback spirit equipment {name} step={step} same spirit; accessory={accessory}")
             for name in roles:
                 (root / name / "companion-31.enabled").touch()
             for name in roles:

@@ -79,6 +79,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int companionStep;
+    private int companionArchivedIdentity = -1;
     private int companionObservations;
     private int companionStableFrames;
     private bool companionActionTaken;
@@ -549,6 +550,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         float expectedSlots = stage switch { 0 or 3 => 2f, 5 => 0f, _ => 3f };
         int expectedTypeMask = stage switch { 0 or 3 => 1, 4 => 5, 5 => 0, _ => 3 };
         int count = 0, typeMask = 0;
+        Projectile archivedSpirit = null;
         float slots = 0;
         foreach (Projectile projectile in Main.ActiveProjectiles)
         {
@@ -561,6 +563,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!spirit.CanAct) return;
             count++;
             slots += projectile.minionSlots;
+            if (projectile.type == archived.shoot) archivedSpirit = projectile;
             typeMask |= projectile.type == archived.shoot ? 1 : projectile.type == pendant.shoot ? 2 : projectile.type == ash.shoot ? 4 : 8;
         }
 
@@ -572,12 +575,17 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe("mixed slot audit needs a one-slot player and a free accessory slot");
                 return;
             }
-            owner.armor[CompanionAccessorySlot] = archived.Clone();
+            EquipMixedAccessory(archived.Clone());
             companionMixedAccessory = true;
             return;
         }
         if (localOwner && !companionActionTaken)
         {
+            if (stage == 4 && owner.armor[CompanionAccessorySlot].type == ItemID.PygmyNecklace)
+            {
+                EquipMixedAccessory(archived.Clone());
+                return;
+            }
             if (owner.maxMinions != 3 || owner.itemAnimation != 0) return;
             if (stage is 3 or 5)
             {
@@ -609,14 +617,34 @@ public sealed partial class LocalMultiplayerAuditSystem
             companionActionTaken = true;
             return;
         }
+        if (localOwner && stage == 3 && companionActionTaken && count == 1 && typeMask == 1
+            && owner.armor[CompanionAccessorySlot].type == archived.type)
+        {
+            EquipMixedAccessory(new Item(ItemID.PygmyNecklace));
+            return;
+        }
+
+        int expectedAccessory = stage == 3 ? ItemID.PygmyNecklace : archived.type;
+        int expectedDamage = stage == 3 ? archived.damage : archived.damage * 118 / 100;
+        int expectedCapacity = stage == 3 ? 2 : 3;
         if (count != expectedCount || slots != expectedSlots || typeMask != expectedTypeMask
-            || localOwner && (owner.slotsMinions != slots || stage == 2 && !companionSlotDenialVerified
+            || owner.armor[CompanionAccessorySlot].type != expectedAccessory
+            || localOwner && (owner.maxMinions != expectedCapacity || owner.slotsMinions != slots
+                || archivedSpirit != null && archivedSpirit.damage != expectedDamage || stage == 2 && !companionSlotDenialVerified
                 || (stage is 0 or 1 or 4) && !companionManaChecked))
         {
             companionStableFrames = 0;
             return;
         }
         if (++companionStableFrames < 60) return;
+        if (stage == 0) companionArchivedIdentity = archivedSpirit.identity;
+        if (archivedSpirit != null && archivedSpirit.identity != companionArchivedIdentity)
+        {
+            FailWipe("equipment changes replaced the existing archived spirit");
+            return;
+        }
+        if (stage is 3 or 4)
+            Report($"Loopback spirit equipment {role} step={stage} same spirit; accessory={(stage == 3 ? "necklace" : "contract")}");
         Report($"Loopback mixed spirit slots {role} step={stage} count={count} slots={slots:0} types={typeMask}");
         companionStableFrames = 0;
         companionActionTaken = companionManaChecked = false;
@@ -624,11 +652,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (stage != 5) return;
         if (local != null)
         {
-            if (companionMixedAccessory) local.armor[CompanionAccessorySlot].TurnToAir();
+            if (companionMixedAccessory && localOwner) EquipMixedAccessory(new Item());
             local.inventory[CompanionHotbarSlot] = companionPreviousItem;
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
             companionPreviousItem = null;
+        }
+
+        void EquipMixedAccessory(Item accessory)
+        {
+            owner.armor[CompanionAccessorySlot] = accessory;
+            NetMessage.SendData(MessageID.SyncEquipment, number: owner.whoAmI,
+                number2: PlayerItemSlotID.Armor0 + CompanionAccessorySlot);
         }
     }
 
