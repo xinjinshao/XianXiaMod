@@ -302,6 +302,8 @@ public partial class SummonAuditSystem
             CultivationItemTransactions.HandleRequest(actor, slot, type);
             check(state.CaptureSnapshot() == advanced && actor.inventory[slot].IsAir && CountAuditCoins(actor) == balance,
                 $"native duplicate purchased pill request preserves inventory, realm and balance at {target}");
+            if (requiresBoss)
+                AuditPurchasedFoundationTrial(check, actor, state, slot, balance);
         }
         finally
         {
@@ -312,18 +314,60 @@ public partial class SummonAuditSystem
             if (requiresBoss && !previouslyDefeated) DownedBossSystem.DownedBosses.Remove(boss);
         }
 
-        if (requiresBoss)
-        {
-            string activeTrial = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ActiveTribulation").Value;
-            check(SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal),
-                "native ledger prioritizes the active Foundation trial after using the purchased pill");
-            return;
-        }
+        if (requiresBoss) return;
         string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(CultivationStage.Foundation),
             Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.FoundationPill>()));
         check(SectLedger.GetPreparation(actor).StartsWith(next + "\n", StringComparison.Ordinal),
             "native ledger advances to Foundation preparation after using the purchased condensation pill");
+    }
+
+    private static void AuditPurchasedFoundationTrial(Action<bool, string> check, Player actor, XianXiaPlayer state,
+        int slot, long balance)
+    {
+        string activeTrial = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ActiveTribulation").Value;
+        check(SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal),
+            "native ledger prioritizes the active Foundation trial after using the purchased pill");
+        var initial = state.CaptureSnapshot();
+        var update = (Action)typeof(XianXiaPlayer).GetMethod("UpdateTribulation",
+            BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate(typeof(Action), state);
+        var freeSlots = Enumerable.Range(0, Main.maxProjectiles).Where(index => !Main.projectile[index].active)
+            .ToDictionary(index => index, index => Main.projectile[index]);
+        var random = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(2282);
+            foreach (int index in freeSlots.Keys)
+                Main.projectile[index] = new Projectile { whoAmI = index };
+            for (int tick = 0; tick < initial.Timer; tick++)
+                update();
+            int interval = Math.Max(38, 110 - initial.Intensity * 8);
+            int warningType = ModContent.ProjectileType<Content.Projectiles.TribulationWarningLineProjectile>();
+            int warnings = freeSlots.Keys.Count(index => Main.projectile[index].active
+                && Main.projectile[index].owner == actor.whoAmI && Main.projectile[index].type == warningType);
+            check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
+                "native purchased Foundation trial schedules each expected warning across its full countdown");
+            var completed = state.CaptureSnapshot();
+            check(completed.Stage == (byte)CultivationStage.Foundation && completed.Timer == 0 && completed.Kind == 0
+                && completed.TrialStage == 0 && completed.ClearedStages == 1 << (int)CultivationStage.Foundation
+                && completed.Comprehension == 1 && !state.CanRetryTribulation(),
+                "native purchased Foundation trial completes and awards exactly one comprehension");
+            update();
+            check(state.CaptureSnapshot() == completed && actor.inventory[slot].IsAir && CountAuditCoins(actor) == balance,
+                "native extra tick cannot repeat the purchased Foundation trial reward or charge");
+            string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+                CultivationStatusText.StageName(CultivationStage.GoldenCore),
+                Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarEclipseCrystal>()));
+            check(!SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal)
+                && SectLedger.GetPreparation(actor).StartsWith(next + "\n", StringComparison.Ordinal),
+                "native ledger drops the active trial hint and shows Golden Core preparation after completion");
+        }
+        finally
+        {
+            foreach (var (index, projectile) in freeSlots)
+                Main.projectile[index] = projectile;
+            Main.rand = random;
+        }
     }
 
     private static void AuditFishingSales(Action<bool, string> check, int npcSlot, HashSet<Item> existing)
