@@ -13,6 +13,7 @@ public class BossRewardSourceHelp : GlobalItem
     public override bool AppliesToEntity(Item entity,bool lateInstantiation) => entity.ModItem?.Mod?.Name == "XianXia";
     public override void ModifyTooltips(Item item,List<TooltipLine> tooltips)
     {
+        if (BreakthroughTooltip.UsesCompactCatalog(item) && !BreakthroughTooltip.ShowDetailedCatalog) return;
         var catalog = ModContent.GetInstance<BossRewardSources>(); var sources = catalog.ForItem(item.type);
         if (sources.Count == 0) return;
         tooltips.Add(new TooltipLine(Mod,"BossSourceScope",Language.GetTextValue("Mods.XianXia.BossSources.Scope")));

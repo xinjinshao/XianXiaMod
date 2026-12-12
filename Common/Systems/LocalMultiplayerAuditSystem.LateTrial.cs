@@ -142,10 +142,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         return true;
     }
 
-    private bool CheckBreakthroughTooltipSizes()
-    {
-        var entries = new (int Type, string Prefix, string[] Sources, int ExtraLines)[]
-        {
+    private static (int Type, string Prefix, string[] Sources, int ExtraLines)[] GetBreakthroughTooltipCases() =>
+        [
             (ModContent.ItemType<QiDrawingTalisman>(), "QiAwakeningSource",
                 [CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening)], 0),
             (ModContent.ItemType<QiCondensingPill>(), "QiCondensationSource", CultivationStatusText.QiCondensationSources(), 2),
@@ -156,12 +154,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             (ModContent.ItemType<HeavenDaoFragment>(), "HeavenDaoFragmentSource", CultivationStatusText.HeavenDaoFragmentSources(), 0),
             (ModContent.ItemType<Moonbone>(), "MoonboneSource", CultivationStatusText.MoonboneSources(), 0),
             (ModContent.ItemType<DaoSeveringDust>(), "DaoSeveringDustSource", CultivationStatusText.DaoSeveringDustSources(), 0)
-        };
+        ];
+
+    private bool CheckBreakthroughTooltipSizes()
+    {
         float actualScale = CultivationPanelLayoutRules.SafeScale(Main.UIScale);
         float[] scales = new[] { actualScale, 1.25f, 1.5f }.Distinct().ToArray();
         var font = FontAssets.MouseText.Value;
         static string WithoutWhitespace(string value) => new(value.Where(character => !char.IsWhiteSpace(character)).ToArray());
-        foreach (var (type, prefix, sources, extraLines) in entries)
+        foreach (var (type, prefix, sources, extraLines) in GetBreakthroughTooltipCases())
         {
             var item = new Item(type);
             var tooltips = new List<TooltipLine>();

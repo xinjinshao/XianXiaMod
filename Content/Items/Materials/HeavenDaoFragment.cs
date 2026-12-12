@@ -15,7 +15,7 @@ public class HeavenDaoFragment : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        BreakthroughTooltip.AddSources(Mod, tooltips, "HeavenDaoFragmentSource", CultivationStatusText.HeavenDaoFragmentSources());
+        BreakthroughTooltip.AddCatalogSources(this, tooltips, "HeavenDaoFragmentSource", CultivationStatusText.HeavenDaoFragmentSources());
     }
 
     public override void SetDefaults()

@@ -3,36 +3,36 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Reflection;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.UI;
-using XianXia.Content.Items.Materials;
 
 namespace XianXia.Common.Systems;
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
-    private bool testingBreakthroughDraw;
+    private (int Type, string Prefix, string[] Sources, int ExtraLines)[] breakthroughDrawCases;
     private int breakthroughDrawIndex;
-    private int breakthroughDrawType;
     private bool injectingBreakthroughHover;
     private bool breakthroughDrawFailed;
+    private const int DetailedCatalogCaseCount = 3;
+    private int BreakthroughDrawCount => breakthroughDrawCases.Length + DetailedCatalogCaseCount;
 
     private bool CheckBreakthroughTooltipRendering()
     {
         if (breakthroughDrawFailed) return false;
-        if (breakthroughDrawIndex == 2) return true;
-        if (!testingBreakthroughDraw)
+        if (breakthroughDrawCases is null)
         {
             if (!CheckBreakthroughTooltipSizes()) return false;
-            testingBreakthroughDraw = true;
+            breakthroughDrawCases = GetBreakthroughTooltipCases();
         }
-        return false;
+        return breakthroughDrawIndex == BreakthroughDrawCount;
     }
 
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
     {
-        if (!testingBreakthroughDraw || breakthroughDrawFailed || breakthroughDrawIndex >= 2) return;
+        if (breakthroughDrawCases is null || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawCount) return;
         int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
         if (index < 0) return;
 
@@ -45,12 +45,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         layers.Insert(index, new LegacyGameInterfaceLayer("XianXia: Audit breakthrough hover", () =>
         {
-            var previous = (Main.HoverItem, Main.mouseX, Main.mouseY);
-            breakthroughDrawType = breakthroughDrawIndex == 0
-                ? ModContent.ItemType<StarEclipseCrystal>() : ModContent.ItemType<FoundationPill>();
+            var previous = (Main.HoverItem, Main.mouseX, Main.mouseY, Main.keyState);
             try
             {
-                Main.HoverItem = new Item(breakthroughDrawType);
+                bool detailed = breakthroughDrawIndex >= breakthroughDrawCases.Length;
+                Main.HoverItem = new Item(breakthroughDrawCases[DrawCaseIndex()].Type);
+                Main.keyState = detailed ? new KeyboardState(Keys.LeftShift) : new KeyboardState();
                 Main.mouseX = Main.screenWidth - 4;
                 Main.mouseY = Main.screenHeight - 4;
                 injectingBreakthroughHover = true;
@@ -60,7 +60,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             finally
             {
                 injectingBreakthroughHover = false;
-                (Main.HoverItem, Main.mouseX, Main.mouseY) = previous;
+                (Main.HoverItem, Main.mouseX, Main.mouseY, Main.keyState) = previous;
             }
             return true;
         }, InterfaceScaleType.UI));
@@ -68,7 +68,10 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void ObserveBreakthroughDraw(Item item, ReadOnlyCollection<DrawableTooltipLine> lines)
     {
-        if (!injectingBreakthroughHover || breakthroughDrawFailed || item.type != breakthroughDrawType) return;
+        if (!injectingBreakthroughHover || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawCount) return;
+        bool detailed = breakthroughDrawIndex >= breakthroughDrawCases.Length;
+        var (type, prefix, sources, extraLines) = breakthroughDrawCases[DrawCaseIndex()];
+        if (item.type != type) return;
         float uiScale = Main.UIScale;
         foreach (var line in lines)
         {
@@ -81,16 +84,27 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
         }
-        string requiredPrefix = breakthroughDrawIndex == 0 ? "GoldenCoreCrystalSource" : "FoundationRecipes";
-        if (!lines.Any(line => line.Name.StartsWith(requiredPrefix, System.StringComparison.Ordinal)))
+        static string WithoutWhitespace(string value) => new(value.Where(character => !char.IsWhiteSpace(character)).ToArray());
+        var shown = lines.Where(line => line.Name.StartsWith(prefix, System.StringComparison.Ordinal))
+            .Select(line => WithoutWhitespace(line.Text));
+        bool hasCatalog = lines.Any(line => line.Name is "BossSourceScope" or "EnemySourceScope");
+        bool expectsCompactView = DrawCaseIndex() >= breakthroughDrawCases.Length - DetailedCatalogCaseCount;
+        bool hasCatalogHint = lines.Any(line => line.Name == "BreakthroughDetailedCatalog");
+        if (detailed ? !hasCatalog || shown.Any() || hasCatalogHint
+            : !shown.SequenceEqual(sources.Select(WithoutWhitespace))
+                || lines.Count(line => line.Name is "PillStationRecipe" or "PillShopSource") != extraLines
+                || expectsCompactView && (hasCatalog || !hasCatalogHint))
         {
             breakthroughDrawFailed = true;
             FailWipe($"drawn breakthrough tooltip missing source: {item.ModItem.Name}");
             return;
         }
         breakthroughDrawIndex++;
-        Report($"Loopback drew breakthrough tooltip {role} item={item.ModItem.Name} lines={lines.Count}");
+        Report($"Loopback drew breakthrough tooltip {role} item={item.ModItem.Name} lines={lines.Count} detailed={detailed}");
     }
+
+    private int DrawCaseIndex() => breakthroughDrawIndex < breakthroughDrawCases.Length
+        ? breakthroughDrawIndex : breakthroughDrawIndex - DetailedCatalogCaseCount;
 }
 
 public sealed class BreakthroughTooltipDrawAudit : GlobalItem

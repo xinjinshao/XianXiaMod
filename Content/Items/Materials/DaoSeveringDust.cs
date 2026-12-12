@@ -15,7 +15,7 @@ public class DaoSeveringDust : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        BreakthroughTooltip.AddSources(Mod, tooltips, "DaoSeveringDustSource", CultivationStatusText.DaoSeveringDustSources());
+        BreakthroughTooltip.AddCatalogSources(this, tooltips, "DaoSeveringDustSource", CultivationStatusText.DaoSeveringDustSources());
     }
 
     public override void SetDefaults()

@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.UI;
 using XianXia.Common.Systems;
@@ -13,6 +15,23 @@ namespace XianXia.Common.Items;
 
 internal static class BreakthroughTooltip
 {
+    internal static bool UsesCompactCatalog(Item item) =>
+        !Main.dedServ && item.ModItem is HeavenDaoFragment or Moonbone or DaoSeveringDust;
+
+    internal static bool ShowDetailedCatalog =>
+        Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
+
+    internal static void AddCatalogSources(ModItem item, List<TooltipLine> tooltips, string prefix, string[] sources)
+    {
+        if (Main.dedServ || !ShowDetailedCatalog)
+        {
+            AddSources(item.Mod, tooltips, prefix, sources);
+            if (!Main.dedServ)
+                AddSource(item.Mod, tooltips, "BreakthroughDetailedCatalog",
+                    Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.DetailedCatalog"));
+        }
+    }
+
     internal static void AddSources(Mod mod, List<TooltipLine> tooltips, string prefix, string[] sources)
     {
         for (int index = 0; index < sources.Length; index++)
@@ -23,6 +42,12 @@ internal static class BreakthroughTooltip
     {
         string text = Main.dedServ ? source : TooltipTextLayout.Wrap(source, Main.screenWidth, Main.UIScale);
         tooltips.Add(new TooltipLine(mod, name, text));
+    }
+
+    internal static void WrapCatalog(List<TooltipLine> tooltips, int start)
+    {
+        for (int i = start; i < tooltips.Count; i++)
+            tooltips[i].Text = TooltipTextLayout.Wrap(tooltips[i].Text, Main.screenWidth, Main.UIScale);
     }
 }
 

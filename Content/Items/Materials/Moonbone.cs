@@ -15,7 +15,7 @@ public class Moonbone : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
-        BreakthroughTooltip.AddSources(Mod, tooltips, "MoonboneSource", CultivationStatusText.MoonboneSources());
+        BreakthroughTooltip.AddCatalogSources(this, tooltips, "MoonboneSource", CultivationStatusText.MoonboneSources());
     }
 
     public override void SetDefaults()

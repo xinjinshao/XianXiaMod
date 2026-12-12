@@ -12,6 +12,8 @@ public class MaterialSourceHelp : GlobalItem
     public override bool AppliesToEntity(Item entity,bool lateInstantiation) => entity.ModItem?.Mod?.Name == "XianXia";
     public override void ModifyTooltips(Item item,List<TooltipLine> tooltips)
     {
+        if (BreakthroughTooltip.UsesCompactCatalog(item) && !BreakthroughTooltip.ShowDetailedCatalog) return;
+        int first = tooltips.Count;
         var catalog = ModContent.GetInstance<MaterialDropSources>(); var sources = catalog.ForItem(item.type);
         if (sources.Count > 0)
             tooltips.Add(new TooltipLine(Mod,"EnemySourceScope",Language.GetTextValue("Mods.XianXia.MaterialSources.Scope")));
@@ -43,5 +45,7 @@ public class MaterialSourceHelp : GlobalItem
                     Lang.GetItemNameValue(crate.Type), CultivationFishingCrate.MaterialMin, CultivationFishingCrate.MaterialMax,
                     crate.OpeningStatusText(), biome?.DisplayName.Value ?? "")));
         }
+        if (BreakthroughTooltip.UsesCompactCatalog(item))
+            BreakthroughTooltip.WrapCatalog(tooltips, first);
     }
 }
