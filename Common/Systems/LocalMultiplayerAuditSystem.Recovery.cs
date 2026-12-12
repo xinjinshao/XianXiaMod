@@ -62,6 +62,23 @@ public sealed partial class LocalMultiplayerAuditSystem
         { FailWipe("foreign or duplicate recovery"); return; }
         if (server && stable == 1 && !recoveryReload && !PackedForRecovery(Main.player[owner].inventory, baseline))
         { FailWipe("full inventory not synchronized"); return; }
+        if (recoveryReload && !server && stable == 1 && Main.myPlayer == owner)
+        {
+            // Reopen after positioning and talk-target synchronization on all peers.
+            Main.LocalPlayer.SetTalkNPC(-1);
+            Main.LocalPlayer.SetTalkNPC(town.NPC.whoAmI);
+            Main.npcChatText = town.GetChat();
+        }
+        if (recoveryReload && !server && stable == 75)
+        {
+            string preview = NetworkText.FromKey("Mods.XianXia.NPCs.Commission.RecoveryHint",
+                CommissionRewards.Describe(new[] { (rewardA, 10 - picked), (rewardB, 3) }),
+                NetworkText.FromKey("Mods.XianXia.NPCs.Commission.Button")).ToString();
+            bool shown = !recoveryDrained && Main.myPlayer == owner;
+            if (Main.npcChatText.Contains(preview, System.StringComparison.Ordinal) != shown || preview.Contains("Mods.XianXia."))
+            { FailWipe($"unexpected commission recovery preview for {role} drained={recoveryDrained}"); return; }
+            Report($"Loopback recovery preview {role} shown={shown}");
+        }
         if (!server && (recoveryReload ? role == "Reader0" && stable == 1 ||
             role == "Reader1" && stable is 90 or 240 : role == "Reader1" && stable == 1))
         {

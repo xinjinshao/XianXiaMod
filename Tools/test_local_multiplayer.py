@@ -481,6 +481,10 @@ def verify_recovery(logs, reloaded, partial=False, drained=False):
         rows = re.findall(rf"Loopback recovery complete {role} owner=(\d+) rewards=(\d+,\d+) rep=(\d+)", logs[role])
         if ready != [owner] or rows != [(owner, amounts, "18")]:
             raise RuntimeError(f"Invalid reward recovery on {role}: {rows}")
+        previews = re.findall(rf"Loopback recovery preview {role} shown=(True|False)", logs[role])
+        expected_previews = [str(role == "Reader1" and not drained)] if reloaded and role != "server" else []
+        if previews != expected_previews:
+            raise RuntimeError(f"Invalid recovery conversation preview on {role}: {previews}")
 
 
 def verify_commissions(logs):
