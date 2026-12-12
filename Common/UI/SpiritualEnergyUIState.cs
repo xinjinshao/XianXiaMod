@@ -114,7 +114,32 @@ public class SpiritualEnergyUIState : UIState
             && Contains(mouse, position, textureScale))
         {
             player.mouseInterface = true;
-            Main.instance.MouseText(CultivationStatusText.Summary(modPlayer) + "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"));
+            Main.instance.MouseText(FitTooltip(modPlayer, Main.screenWidth, Main.screenHeight, Main.UIScale));
         }
+    }
+
+    internal static string TooltipText(XianXiaPlayer player, bool includeDiscoveryDetails = true)
+    {
+        string summary = CultivationStatusText.Summary(player, includeDiscoveryDetails);
+        if (!includeDiscoveryDetails && player.cultivationStage == CultivationStage.None)
+            summary += "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.CompactDiscovery",
+                Language.GetTextValue("Mods.XianXia.Items.SectLedger.DisplayName"));
+        return summary + "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint");
+    }
+
+    internal static string FitTooltip(XianXiaPlayer player, int screenWidth, int screenHeight, float uiScale)
+    {
+        string full = WrapTooltip(TooltipText(player), screenWidth, uiScale);
+        if (player.cultivationStage != CultivationStage.None
+            || FontAssets.MouseText.Value.MeasureString(full).Y * CultivationPanelLayoutRules.SafeScale(uiScale) <= screenHeight - 24)
+            return full;
+        return WrapTooltip(TooltipText(player, includeDiscoveryDetails: false), screenWidth, uiScale);
+    }
+
+    private static string WrapTooltip(string text, int screenWidth, float uiScale)
+    {
+        int width = System.Math.Max(120, (int)(screenWidth / CultivationPanelLayoutRules.SafeScale(uiScale)) - 32);
+        string[] lines = Utils.WordwrapString(text, FontAssets.MouseText.Value, width, 64, out int lastLine);
+        return string.Join("\n", lines, 0, lastLine + 1);
     }
 }

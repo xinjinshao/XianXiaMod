@@ -1,8 +1,12 @@
 using System.IO;
+using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Buffs;
+using XianXia.Common.UI;
+using Terraria.GameContent;
+using Terraria.Localization;
 
 namespace XianXia.Common.Systems;
 
@@ -70,6 +74,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("missing local trial effects");
                     return;
                 }
+                if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage)) return;
                 matched = true;
                 Report($"Loopback late trial sampled {role} stage={stage} remaining={snapshot.Timer}");
             }
@@ -91,5 +96,34 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
+    }
+
+    private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage)
+    {
+        string text = SpiritualEnergyUIState.TooltipText(state);
+        string advice = CultivationStatusText.ActiveTrialAdviceSuffix(state);
+        if ((advice.Length != 0) != (role == "Reader0")
+            || advice.Length > 0 && !text.Contains(advice, System.StringComparison.Ordinal)
+            || !text.EndsWith(Language.GetTextValue("Mods.XianXia.CultivationStatus.DragHint"), System.StringComparison.Ordinal))
+        {
+            FailWipe($"energy tooltip shows wrong local trial advice: {role}");
+            return false;
+        }
+        static string WithoutWhitespace(string value) => new(value.Where(character => !char.IsWhiteSpace(character)).ToArray());
+        foreach (float scale in new[] { CultivationPanelLayoutRules.SafeScale(Main.UIScale), 1.25f, 1.5f }.Distinct())
+        {
+            string wrapped = SpiritualEnergyUIState.FitTooltip(state, Main.screenWidth, Main.screenHeight, scale);
+            var size = FontAssets.MouseText.Value.MeasureString(wrapped);
+            string actual = WithoutWhitespace(wrapped);
+            bool compact = role == "Reader1" && actual == WithoutWhitespace(SpiritualEnergyUIState.TooltipText(state, includeDiscoveryDetails: false));
+            if (size.X <= 0 || size.Y <= 0 || size.X * scale > Main.screenWidth || size.Y * scale > Main.screenHeight
+                || !compact && actual != WithoutWhitespace(text))
+            {
+                FailWipe($"energy tooltip exceeds viewport or loses text {role}: {size} at {scale}");
+                return false;
+            }
+            Report($"Loopback late trial energy tooltip {role} stage={stage} width={size.X:0} height={size.Y:0} scale={scale:0.00} compact={compact}");
+        }
+        return true;
     }
 }

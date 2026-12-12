@@ -13,7 +13,9 @@ public static class CultivationStatusText
     public static string StageName(CultivationStage stage) => Language.GetTextValue(
         "Mods.XianXia.CultivationStatus.Realms." + (stage >= CultivationStage.None && stage <= CultivationStage.DaoSevering ? stage : CultivationStage.None));
 
-    public static string Summary(XianXiaPlayer player)
+    public static string Summary(XianXiaPlayer player) => Summary(player, includeDiscoveryDetails: true);
+
+    internal static string Summary(XianXiaPlayer player, bool includeDiscoveryDetails)
     {
         string resource = Language.GetTextValue("Mods.XianXia.CultivationStatus.Resources",
             StageName(player.cultivationStage), player.spiritualEnergy, player.maxSpiritualEnergy, player.spiritPressure);
@@ -25,7 +27,7 @@ public static class CultivationStatusText
         else
             trial = Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial");
         string summary = resource + "\n" + trial + "\n" + WeaknessText(player);
-        if (player.cultivationStage == CultivationStage.None)
+        if (player.cultivationStage == CultivationStage.None && includeDiscoveryDetails)
             summary += "\n" + (player.discoveredSpiritualEnergy
                 ? Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoveryFound", StageName(CultivationStage.QiAwakening),
                     global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,

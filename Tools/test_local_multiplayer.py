@@ -817,7 +817,8 @@ def run(engine, dotnet, package, readers, world):
     roof = "--ambient-roof" in sys.argv
     visual = "--ambient-visual" in sys.argv
     ambient = visual or roof or "--ambient" in sys.argv
-    late_trial = "--late-trial" in sys.argv
+    late_trial_tooltip = "--late-trial-tooltip" in sys.argv
+    late_trial = late_trial_tooltip or "--late-trial" in sys.argv
     progression_housing = "--progression-housing" in sys.argv
     progression = progression_housing or "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
@@ -1394,6 +1395,11 @@ def run(engine, dotnet, package, readers, world):
                     data = (root / (log + ".log")).read_text(encoding="utf8", errors="replace")
                     samples.append(int(re.search(re.escape(prefix) + r"(\d+)", data)[1]))
                 verify_late_timers(samples, duration)
+                for name, log in peers[1:]:
+                    wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage}")
+                if late_trial_tooltip:
+                    print(f"Verified energy tooltip dimensions and local trial advice on both clients at stage {stage}", flush=True)
+                    return
                 for name, log in peers:
                     wait_for(log, f"Loopback late trial cleared {name} stage={stage} masks={mask},0")
                 print(f"Verified late trial stage {stage}, timers {samples}", flush=True)
@@ -1591,4 +1597,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

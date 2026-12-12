@@ -151,6 +151,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  string discovery = CultivationStatusText.Summary(beginner).Split('\n')[3];
  string earlyCrate = Language.NpcPrefix + "SpiritVeinFishingCrate";
  string construction = CultivationStatusText.ArtificialSpiritVeinHint();
+ Check(CultivationStatusText.Summary(p, includeDiscoveryDetails: false)
+    == string.Join("\n", CultivationStatusText.Summary(p).Split('\n').Take(3)),
+    "Compact tooltip summary retains resources, trial and weakness while omitting discovery details");
  Check(discovery == Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek", earlyCrate) + " " + construction
   && construction == Language.GetTextValue("Mods.XianXia.CultivationStatus.ArtificialSpiritVein", 40, 40, Language.NpcPrefix + "SpiritVeinBiomeBlock",
       Language.NpcPrefix + Terraria.ID.ItemID.StoneBlock, Language.NpcPrefix + Terraria.ID.ItemID.FallenStar, Language.NpcPrefix + Terraria.ID.ItemID.WorkBench)
