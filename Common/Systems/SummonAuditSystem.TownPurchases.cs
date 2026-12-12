@@ -11,6 +11,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Town;
 
@@ -38,14 +39,15 @@ public partial class SummonAuditSystem
             var sellers = new[] { ("HerbSectApprentice", "AlchemyCauldron"), ("WanderingArtificer", "ArtifactForge"),
                 ("TribulationObserver", "TribulationGauge"), ("ArchiveScrollSpirit", "SectLedger"),
                 ("FallenHeavenMessenger", "HeavenDaoFragment"), ("HerbSectApprentice", "ClassPathManual"),
-                ("ArchiveScrollSpirit", "ClassPathManual") }.Concat(gates.Keys);
+                ("ArchiveScrollSpirit", "ClassPathManual"), ("HerbSectApprentice", "QiCondensingPill") }.Concat(gates.Keys);
             var profiles = new[] { (Adjustment: 1.0, Discount: false), (Adjustment: 0.75, Discount: false), (Adjustment: 0.75, Discount: true) };
             foreach(var seller in sellers)foreach(var profile in profiles)foreach(int wallet in new[]{0,1,2,3}) {
                 var npc=new NPC { whoAmI=npcSlot };npc.SetDefaults(mod.Find<ModNPC>(seller.Item1).Type);npc.active=true;npc.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX*8,100);Main.npc[npcSlot]=npc;
 
                 var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=npc.Center;Main.player[0]=actor;actor.SetTalkNPC(npcSlot,false);Main.SetNPCShopIndex(1);
                 gates.TryGetValue(seller, out var gate);
-                actor.GetModPlayer<XianXiaPlayer>().cultivationStage = gate.Stage;
+                actor.GetModPlayer<XianXiaPlayer>().cultivationStage = seller.Item2 == "QiCondensingPill"
+                    ? CultivationStage.QiAwakening : gate.Stage;
                 string shopName = null;
                 npc.ModNPC.OnChatButtonClicked(true, ref shopName);
                 NPCShop shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
@@ -100,6 +102,18 @@ public partial class SummonAuditSystem
                 SetAuditCoinWallet(actor, value);
                 long before=CountAuditCoins(actor);bool funded=wallet>=2;int stock=item.stack;
                 Main.mouseItem=new Item();Main.mouseLeft=Main.mouseLeftRelease=true;Main.stackSplit=0;
+                bool verifyPillGuide = (seller.Item2 is "QiCondensingPill" or "FoundationPill")
+                    && profile.Adjustment == 1.0 && wallet == 2;
+                string pillDirections = null;
+                var ledger = ModContent.GetInstance<SectLedger>();
+                if (verifyPillGuide)
+                {
+                    string location = NearbySupplyGuide.RelativeLocation(actor.Center.ToTileCoordinates(), npc.Center.ToTileCoordinates());
+                    pillDirections = ledger.GetLocalization("Guidance.ScrollShop").Format(
+                        Lang.GetNPCNameValue(npc.type), location, Lang.GetItemNameValue(product));
+                    check(SectLedger.GetPreparation(actor).Contains(pillDirections, StringComparison.Ordinal),
+                        $"native ledger gives shop directions before buying {seller.Item2}");
+                }
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check(funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir,"native town purchase click delivers one service item only with enough coins: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(CountAuditCoins(actor)==before-(funded?buying:0),"native town purchase click applies exact quote at zero short exact and change boundaries: "+seller.Item1+"/"+profile+"/"+wallet);
@@ -128,6 +142,24 @@ public partial class SummonAuditSystem
 
                 if (seller.Item2 == "FoundationPill" && funded)
                     AuditPurchasedFoundationEligibility(check, actor, Main.mouseItem);
+                if (verifyPillGuide)
+                {
+                    string pillName = Lang.GetItemNameValue(product);
+                    string cursorHint = ledger.GetLocalization("Guidance.MoveBreakthroughItemFromCursor").Format(pillName);
+                    string carriedHint = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(pillName);
+                    string heldGuide = SectLedger.GetPreparation(actor);
+                    check(heldGuide.Contains(cursorHint, StringComparison.Ordinal) && !heldGuide.Contains(pillDirections, StringComparison.Ordinal),
+                        $"native ledger directs the buyer to stow {seller.Item2} after the shop click");
+                    const int destination = 0;
+                    Main.mouseLeft = Main.mouseLeftRelease = true;
+                    ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, destination);
+                    string carriedGuide = SectLedger.GetPreparation(actor);
+                    check(Main.mouseItem.IsAir && actor.inventory[destination].type == product && actor.inventory[destination].stack == 1
+                        && carriedGuide.Contains(carriedHint, StringComparison.Ordinal)
+                        && !carriedGuide.Contains(cursorHint, StringComparison.Ordinal) && !carriedGuide.Contains(pillDirections, StringComparison.Ordinal)
+                        && CountAuditCoins(actor) == before - buying,
+                        $"native ledger recognizes the purchased {seller.Item2} in inventory without another charge");
+                }
 
                 if (seller.Item2 == "ClassPathManual" && funded)
                 {
