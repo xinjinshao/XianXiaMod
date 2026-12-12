@@ -3697,13 +3697,14 @@ public partial class SummonAuditSystem
                     var routeWorldData = new TagCompound();
                     worldProgress.SaveWorldData(routeWorldData);
                     string finalPath = Path.ChangeExtension(path, null) + "-DaoSevering.plr";
+                    founded.name = "Freshwater Angler";
                     WriteCultivationPlayerFiles(founded, finalPath);
                     string routeWorldPath = Path.ChangeExtension(finalPath, ".progress.dat");
                     TagIO.ToFile(routeWorldData, routeWorldPath);
                     worldProgress.ClearWorld();
                     worldProgress.LoadWorldData(TagIO.FromFile(routeWorldPath));
                     var finalFile = Player.LoadPlayer(finalPath, false);
-                    check(finalFile?.Player != null && finalFile.customDataFail == null
+                    check(finalFile?.Player != null && finalFile.customDataFail == null && finalFile.Player.name == founded.name
                         && finalFile.Player.GetModPlayer<XianXiaPlayer>().CaptureSnapshot() == (dao with { Revision = 0, WardTimer = 0 })
                         && finalFile.Player.inventory.All(item => item.IsAir || item.type != routeMaterial)
                         && DownedBossSystem.ChosenRoute == chosenRoute && DownedBossSystem.DownedBosses.Contains(core),
