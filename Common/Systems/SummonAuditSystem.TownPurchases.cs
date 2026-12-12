@@ -111,6 +111,7 @@ public partial class SummonAuditSystem
                 ItemSlot.LeftClick(chest.item,ItemSlot.Context.ShopItem,index);
                 check((funded?Main.mouseItem.type==product&&Main.mouseItem.stack==1:Main.mouseItem.IsAir)&&CountAuditCoins(actor)==before-(funded?buying:0)&&chest.item[index].type==product&&chest.item[index].stack==stock,"native immediate repeated town purchase click cannot double-spend or alter unlimited stock: "+seller.Item1+"/"+profile+"/"+wallet);
                 check(Main.item.Where(i=>i.active).ToHashSet().SetEquals(existing),"native town purchase transfers to cursor without duplicate world drops");
+                bool verifyResale = gate.Item != null && profile.Discount && wallet == 2;
                 if (routeFrame && funded)
                 {
                     const int destination = 0;
@@ -175,6 +176,42 @@ public partial class SummonAuditSystem
                         check(CountAuditCoins(actor) == balanceBeforeSale + saleProceeds && Main.item.Where(i => i.active).ToHashSet().SetEquals(existing),
                             $"native repeat sale of an empty slot adds no coins or world drops: {scenario}");
                     }
+                }
+                if (verifyResale)
+                {
+                    string recipientName = seller.Item1 == "HerbSectApprentice" ? "ArchiveScrollSpirit" : "HerbSectApprentice";
+                    var recipient = new NPC { whoAmI = npcSlot };
+                    recipient.SetDefaults(mod.Find<ModNPC>(recipientName).Type);
+                    recipient.active = true;
+                    recipient.Center = npc.Center;
+                    Main.npc[npcSlot] = recipient;
+                    var recipientShop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+                        .Single(shop => shop.FullName == $"XianXia/{recipientName}/Shop");
+                    var recipientStock = new List<Item>();
+                    recipientShop.FillShop(recipientStock, recipient);
+                    var recipientChest = new Chest();
+                    recipientStock.CopyTo(recipientChest.item, 0);
+                    NPCLoader.ModifyActiveShop(recipient, "Shop", recipientChest.item);
+                    Main.instance.shop[1] = recipientChest;
+                    Main.shopSellbackHelper = new ItemShopSellbackHelper();
+                    actor.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1.5 };
+                    actor.discountAvailable = actor.discountEquipped = false;
+                    const int saleSlot = 0;
+                    if (!routeFrame)
+                    {
+                        Main.mouseLeft = Main.mouseLeftRelease = true;
+                        ItemSlot.LeftClick(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                    }
+                    Item purchasedOffer = actor.inventory[saleSlot];
+                    check(Main.mouseItem.IsAir && purchasedOffer.type == product && purchasedOffer.stack == 1,
+                        $"native gated resale uses the one purchased item: {seller.Item1}/{seller.Item2}");
+                    actor.GetItemExpectedPrice(purchasedOffer, out long adjustedValue, out _);
+                    long saleQuote = adjustedValue <= 0 ? 0 : Math.Max(1, adjustedValue / 5);
+                    long previousCoins = CountAuditCoins(actor);
+                    ItemSlot.SellOrTrash(actor.inventory, ItemSlot.Context.InventoryItem, saleSlot);
+                    check(actor.inventory[saleSlot].IsAir && CountAuditCoins(actor) == previousCoins + saleQuote
+                        && saleQuote <= buying && Main.item.Where(entry => entry.active).ToHashSet().SetEquals(existing),
+                        $"native discounted purchase cannot profit on cross-vendor resale: {seller.Item1}/{seller.Item2}");
                 }
             }
 
