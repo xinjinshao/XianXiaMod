@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Tiles.Stations;
 
@@ -19,6 +20,19 @@ public partial class SummonAuditSystem
         string[] essenceNames = ["EssenceofEleum", "EssenceofHavoc", "EssenceofSunlight"];
         bool calamityLoaded = ModLoader.TryGetMod("CalamityMod", out var calamity);
         int stoneType = ModContent.ItemType<LowGradeSpiritStone>();
+        var recipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled).ToArray();
+        foreach (var (output, station, material, materialCount, stoneCount) in new[] {
+            (ModContent.ItemType<QiDrawingTalisman>(), TileID.WorkBenches, ModContent.ItemType<SpiritGel>(),
+                QiDrawingTalisman.SpiritGelCost, QiDrawingTalisman.SpiritStoneCost),
+            (ModContent.ItemType<QiCondensingPill>(), ModContent.TileType<EarthClayFurnaceTile>(),
+                ModContent.ItemType<GreenwoodRoot>(), QiCondensingPill.GreenwoodRootCost, QiCondensingPill.SpiritStoneCost),
+        }) {
+            check(recipes.Any(recipe => recipe.createItem.type == output && recipe.requiredTile.Contains(station)
+                && recipe.requiredItem.Count == 2
+                && recipe.requiredItem.Any(ingredient => ingredient.type == stoneType && ingredient.stack == stoneCount)
+                && recipe.requiredItem.Any(ingredient => ingredient.type == material && ingredient.stack == materialCount)),
+                $"native standalone progression recipe remains registered in this compatibility mode: {ItemLoader.GetItem(output).Name}");
+        }
         var sourceLines = new System.Collections.Generic.List<TooltipLine>();
         new Item(stoneType).ModItem.ModifyTooltips(sourceLines);
         string crateName = Lang.GetItemNameValue(ModContent.ItemType<global::XianXia.Content.Items.Fishing.SpiritVeinFishingCrate>());
