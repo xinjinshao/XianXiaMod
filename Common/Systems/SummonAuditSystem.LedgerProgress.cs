@@ -520,10 +520,19 @@ public partial class SummonAuditSystem
                         .ToHashSet().SetEquals(new[] { ItemID.DirtBlock, ModContent.ItemType<LowGradeSpiritStone>() })),
                     "native constructed garden can be crafted at a work bench before obtaining a Greenwood Root");
                 string scrollSource = CultivationStatusText.BreakthroughSource(CultivationStage.NascentSoul);
-                check(scrollSource.Contains(CultivationStatusText.StageName(CultivationStage.GoldenCore))
-                    && scrollSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SectTrialToken>()))
-                    && !scrollSource.Contains("{"),
-                    "native bilingual scroll source shows both ways for the seller to move in");
+                var archivist = ModContent.GetInstance<ArchiveScrollSpirit>();
+                var (archiveStage, archiveItem, _) = archivist.MoveInRequirements;
+                string realm = CultivationStatusText.StageName(archiveStage.Value);
+                string token = Lang.GetItemNameValue(archiveItem);
+                bool chineseArchiveHint = culture == GameCulture.CultureName.Chinese;
+                string moveIn = chineseArchiveHint ? $"达到{realm}或携带{token}" : $"reaches {realm} or carries a {token}";
+                string archiveShopSource = CultivationStatusText.OldHeavenDaoScrollSources()[1];
+                check(scrollSource.Contains(archiveShopSource, StringComparison.Ordinal)
+                    && archiveShopSource.Contains(moveIn, StringComparison.Ordinal)
+                    && archiveShopSource.Contains(chineseArchiveHint ? "合适的房屋" : "suitable housing", StringComparison.Ordinal)
+                    && archiveShopSource.Contains(Lang.GetNPCNameValue(archivist.Type), StringComparison.Ordinal)
+                    && !archiveShopSource.Contains("{") && !archiveShopSource.Contains("Mods.XianXia."),
+                    "native bilingual scroll source shows suitable housing and either of the registered move-in requirements");
                 int ruinsBlock = ModContent.ItemType<SectRuinBiomeBlock>();
                 check(new[] { ruinsBlock, ModContent.ItemType<SectFishingCrate>(), ModContent.ItemType<SummonSectTrialToken>() }
                     .All(type => scrollSource.Contains(Lang.GetItemNameValue(type)))

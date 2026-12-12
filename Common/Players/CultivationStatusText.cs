@@ -124,19 +124,18 @@ public static class CultivationStatusText
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationRecipe",
             global::XianXia.Content.Items.Materials.QiCondensingPill.GreenwoodRootCost,
             global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost),
-        QiCondensationVendorHint(),
+        ShopHousingSource("QiCondensationVendor", ModContent.GetInstance<HerbSectApprentice>()),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationGarden",
             NpcName("HerbGardenVineSpirit"), ItemName("GreenwoodFishingCrate")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationArtificialGarden",
             ItemName("GreenwoodBiomeBlock"), GreenwoodHerbGardenBiome.RequiredTiles)
     ];
 
-    private static string QiCondensationVendorHint()
+    private static string ShopHousingSource(string key, CultivationTownNPC resident)
     {
-        var apprentice = ModContent.GetInstance<HerbSectApprentice>();
-        var (stage, item, _) = apprentice.MoveInRequirements;
-        return Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationVendor",
-            Lang.GetNPCNameValue(apprentice.Type), StageName(stage.Value), Lang.GetItemNameValue(item));
+        var (stage, item, _) = resident.MoveInRequirements;
+        return Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources." + key,
+            Lang.GetNPCNameValue(resident.Type), StageName(stage.Value), Lang.GetItemNameValue(item));
     }
 
     internal static string FoundationCoreSource() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationCoreSource",
@@ -153,8 +152,7 @@ public static class CultivationStatusText
     internal static string[] OldHeavenDaoScrollSources() =>
     [
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulGate", NpcName("FormlessSwordSoul")),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulShop",
-            NpcName("ArchiveScrollSpirit"), StageName(CultivationStage.GoldenCore), ItemName("SectTrialToken")),
+        ShopHousingSource("NascentSoulShop", ModContent.GetInstance<ArchiveScrollSpirit>()),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.NascentSoulCommission",
             NpcName("FormlessSwordSoul"), NpcName("ArchiveScrollSpirit"))
     ];
