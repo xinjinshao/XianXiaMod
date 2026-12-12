@@ -21,7 +21,7 @@
 | [藏经残影](Entries/Scripture_Archive_Echo.md) | <img src="../../../Assets/Final/scripture_archive_echo/scripture_archive_echo__base__v01.png" width="48"> | Post-Plantera | 万宗遗址 | 三连弹幕+护盾 | 残卷页、试炼令 |
 | [仙傀](Entries/Celestial_Puppet.md) | <img src="../../../Assets/Final/celestial_puppet/celestial_puppet__base__v01.png" width="48"> | Post-Golem | 坠天宫阙 | 模块化三阶段攻击 | 残天玉、天道碎片 |
 | [天碑卫](Entries/Heaven_Tablet_Guard.md) | <img src="../../../Assets/Final/heaven_tablet_guard/heaven_tablet_guard__base__v01.png" width="48"> | Post-Golem | 坠天宫阙 | 举盾推进+碑文弹 | 破损法旨、残天玉 |
-| [月骸修士](Entries/Moonbone_Cultivator.md) | <img src="../../../Assets/Final/moonbone_cultivator/moonbone_cultivator__base__v01.png" width="48"> | Post-Moon Lord | 月骸天渊 | 高速冲刺+剑气 | 月骨、冷月尘 |
+| [月骸修士](Entries/Moonbone_Cultivator.md) | <img src="../../../Assets/Final/moonbone_cultivator/moonbone_cultivator__base__v01.png" width="48"> | Post-Moon Lord | 月骸天渊 | 高速冲刺+剑气 | 月骨、寒月尘 |
 | [归档仙魂](Entries/Archived_Immortal_Soul.md) | <img src="../../../Assets/Final/archived_immortal_soul/archived_immortal_soul__base__v01.png" width="48"> | Post-Moon Lord | 月骸天渊 | 复制位置+幻影弹 | 斩道尘、归档残光 |
 
 ## 敌怪设计规则

@@ -40,14 +40,20 @@ public partial class SummonAuditSystem
             var actor=new Player { whoAmI=0,active=true,statLife=100 };actor.Center=new Microsoft.Xna.Framework.Vector2(Main.maxTilesX * 8,100);Main.player[0]=actor;
             int stone=mod.Find<ModItem>("LowGradeSpiritStone").Type;
             AuditFishingGuideText(check, stone);
+            bool chinese = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese);
+            check(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.HandGenerated.ColdMoonDust>())
+                == (chinese ? "寒月尘" : "Cold Moon Dust"),
+                "native Cold Moon Dust display name matches the localized Moonbone crafting guide terminology");
             foreach(var spec in specs) {
                 int type=mod.Find<ModItem>(spec.Item1).Type,material=mod.Find<ModItem>(spec.Item3).Type;var original=new Item(type);
                 check(ItemID.Sets.IsFishingCrate[type] && ItemID.Sets.IsFishingCrateHardmode[type]==(spec.Item2>0) && original.consumable,"native registered fishing crate has actual crate tier and consumable flags: "+spec.Item1);
                 var tooltips = new System.Collections.Generic.List<TooltipLine>();
                 original.ModItem.ModifyTooltips(tooltips);
-                check(tooltips.Any(line => line.Name == "CrateContents" && line.Text.Contains(Lang.GetItemNameValue(stone))
-                    && line.Text.Contains(Lang.GetItemNameValue(material)) && !line.Text.Contains("{0}")),
-                    "native registered crate tooltip resolves the actual reward item names: " + spec.Item1);
+                string stoneName = Lang.GetItemNameValue(stone), materialName = Lang.GetItemNameValue(material);
+                string contents = chinese ? $"内含4–8枚{stoneName}和2–4份{materialName}。"
+                    : $"Contains 4–8 × {stoneName} and 2–4 × {materialName}.";
+                check(tooltips.Single(line => line.Name == "CrateContents").Text == contents,
+                    "native registered crate tooltip resolves reward names, ranges and units: " + spec.Item1);
                 var crate = (CultivationFishingCrate)original.ModItem;
                 Item[] variants={ original,original.Clone(),ItemIO.Load(ItemIO.Save(original)) };
                 for(int flags=0;flags<16;flags++) {

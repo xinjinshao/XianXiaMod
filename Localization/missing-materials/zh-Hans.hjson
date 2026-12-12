@@ -14,7 +14,7 @@ Mods: {
 			TornScrollPage: { DisplayName: "残卷页" Tooltip: "古经阁中撕下的书页。" }
 			BrokenHeavenJade: { DisplayName: "残天玉" Tooltip: "坠天宫阙的玉石碎片。" }
 			BrokenDecreeItem: { DisplayName: "破损法旨" Tooltip: "天界法旨的残片。" }
-			ColdMoonDust: { DisplayName: "冷月尘" Tooltip: "月骨深渊中的冰封细尘。" }
+			ColdMoonDust: { DisplayName: "寒月尘" Tooltip: "月骨深渊中的冰封细尘。" }
 			ArchiveRemnantLight: { DisplayName: "归档残光" Tooltip: "归档仙魂残留的微光。" }
 			LowGradeSpiritCore: {
 				DisplayName: "下品灵核"

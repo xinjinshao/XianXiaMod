@@ -74,7 +74,7 @@
 | Post-Plantera | [<img src="../Assets/Final/scripture_archive_echo/scripture_archive_echo__base__v09.png" width="48"><br>**藏经残影**](Content/Enemies/Entries/Scripture_Archive_Echo.md) | 万宗遗址 | 720 | 66 | 三连弹幕+护盾 | 残卷页、宗门令 | [页](Content/Enemies/Entries/Scripture_Archive_Echo.md) |
 | Post-Golem | [<img src="../Assets/Final/celestial_puppet/celestial_puppet__base__v09.png" width="48"><br>**仙傀**](Content/Enemies/Entries/Celestial_Puppet.md) | 坠天宫阙 | 1,350 | 88 | 模块化三阶段攻击 | 残天玉、天道碎片 | [页](Content/Enemies/Entries/Celestial_Puppet.md) |
 | Post-Golem | [<img src="../Assets/Final/heaven_tablet_guard/heaven_tablet_guard__base__v09.png" width="48"><br>**天碑卫**](Content/Enemies/Entries/Heaven_Tablet_Guard.md) | 坠天宫阙 | 1,500 | 92 | 举盾推进+碑文弹 | 破损法旨、残天玉 | [页](Content/Enemies/Entries/Heaven_Tablet_Guard.md) |
-| Post-Moon Lord | [<img src="../Assets/Final/moonbone_cultivator/moonbone_cultivator__base__v09.png" width="48"><br>**月骸修士**](Content/Enemies/Entries/Moonbone_Cultivator.md) | 月骸天渊 | 4,200 | 160 | 高速冲刺+剑气 | 月骨、冷月尘 | [页](Content/Enemies/Entries/Moonbone_Cultivator.md) |
+| Post-Moon Lord | [<img src="../Assets/Final/moonbone_cultivator/moonbone_cultivator__base__v09.png" width="48"><br>**月骸修士**](Content/Enemies/Entries/Moonbone_Cultivator.md) | 月骸天渊 | 4,200 | 160 | 高速冲刺+剑气 | 月骨、寒月尘 | [页](Content/Enemies/Entries/Moonbone_Cultivator.md) |
 | Post-Moon Lord | [<img src="../Assets/Final/archived_immortal_soul/archived_immortal_soul__base__v09.png" width="48"><br>**归档仙魂**](Content/Enemies/Entries/Archived_Immortal_Soul.md) | 月骸天渊 | 3,600 | 150 | 复制位置+幻影弹 | 斩道尘、归档残光 | [页](Content/Enemies/Entries/Archived_Immortal_Soul.md) |
 
 📋 [敌怪总览](Content/Enemies/Overview.md) · 📊 [敌怪详细目录](Content/Enemies/Enemy_Catalog.md)

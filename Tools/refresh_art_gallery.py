@@ -55,7 +55,7 @@ MATERIAL_DESCRIPTIONS = {
     "TornScrollPage": "残卷页：旧宗门书页，无可读文字，墨色边缘。",
     "BrokenHeavenJade": "残天玉：坠天宫阙玉片，白玉裂缝与残金纹。",
     "BrokenDecreeItem": "破损法旨：残天法旨碎片，旧金边与墨灰封印。",
-    "ColdMoonDust": "冷月尘：月骨天渊粉尘，月白骨粉与冷蓝微光。",
+    "ColdMoonDust": "寒月尘：月骨天渊粉尘，月白骨粉与冷蓝微光。",
     "ArchiveRemnantLight": "归档残光：归档仙魂残留的环形光点。",
     "LowGradeSpiritCore": "低阶灵核：灵脉早期核心，青玉内光。",
     "SpiritVeinScale": "灵脉鳞：灵脉蠕虫鳞片，青玉鳞纹。",
