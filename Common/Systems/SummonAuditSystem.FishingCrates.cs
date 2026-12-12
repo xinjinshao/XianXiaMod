@@ -766,9 +766,10 @@ public partial class SummonAuditSystem
             var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
             using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
                 (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
+            var starterHarvestSites = new HashSet<Point>();
             if (starterGear)
             {
-                actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3);
+                actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3, starterHarvestSites);
                 CatchStarterFishingBait(check, actor);
             }
             else
@@ -1095,7 +1096,7 @@ public partial class SummonAuditSystem
                 carriedRouteIngredients[crafted.type] = ItemIO.Save(crafted);
             }
             if (crateType == ModContent.ItemType<SpiritVeinFishingCrate>())
-                AuditFishedTalisman(check, actor, rewards, x + 4, y + 6);
+                AuditFishedTalisman(check, actor, rewards, x + 4, y + 6, starterHarvestSites);
             if (summon != 0)
             {
                 string opened = SectLedger.RecipeGuidance(summon, actor);
@@ -1741,6 +1742,22 @@ public partial class SummonAuditSystem
             $"native freshwater progression consumes the crafted item to enter {target}");
     }
 
+    private static int AuditCraftClayFurnace(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
+    {
+        int CountWood() => actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
+        int wood = CountWood();
+        check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock),
+            "native freshwater clay furnace starts without clay or stone");
+        AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost, harvestedSites);
+        AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost, harvestedSites);
+        int harvest = AuditHarvestVanillaWood(check, actor, Math.Max(0, EarthClayFurnace.WoodCost - wood), harvestedSites);
+        int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
+        check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock)
+            && CountWood() == wood + harvest - EarthClayFurnace.WoodCost,
+            "native crafted clay furnace consumes the exact vanilla material stacks");
+        return furnaceSlot;
+    }
+
     private static void AuditCraftFishedCondensingPill(Action<bool, string> check, Player actor, int x, int y, HashSet<Point> harvestedSites)
     {
         int tileType = ModContent.TileType<EarthClayFurnaceTile>();
@@ -1752,15 +1769,8 @@ public partial class SummonAuditSystem
             tiles[dx, dy + 2] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
         try
         {
-            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock) && !actor.HasItem(ItemID.Wood),
-                "native freshwater clay furnace inputs start with an empty material inventory");
-            AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost, harvestedSites);
-            AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost, harvestedSites);
-            int wood = AuditHarvestVanillaWood(check, actor, EarthClayFurnace.WoodCost, harvestedSites);
-            int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
-            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock)
-                && actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == wood - EarthClayFurnace.WoodCost,
-                "native crafted clay furnace consumes the exact vanilla material stacks");
+            check(!actor.HasItem(ItemID.Wood), "native freshwater condensing route starts without wood for the clay furnace");
+            int furnaceSlot = AuditCraftClayFurnace(check, actor, x, y, harvestedSites);
             for (int dx = 0; dx < 3; dx++)
             {
                 for (int dy = -2; dy <= 0; dy++) Main.tile[x + dx, y + dy].ClearEverything();
@@ -2665,7 +2675,7 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static int CraftStarterFishingPole(Action<bool, string> check, Player angler, int x, int y)
+    private static int CraftStarterFishingPole(Action<bool, string> check, Player angler, int x, int y, HashSet<Point> harvestedSites)
     {
         int pole = ItemID.WoodFishingPole;
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == pole);
@@ -2676,7 +2686,7 @@ public partial class SummonAuditSystem
         int CountWood() => angler.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
         check(CountWood() == 0 && angler.inventory.Take(58).All(item => item.type != ItemID.WorkBench),
             "native starter angler begins without wood or a workbench");
-        int gathered = AuditHarvestVanillaWood(check, angler, benchWood + wood.stack, new HashSet<Point>());
+        int gathered = AuditHarvestVanillaWood(check, angler, benchWood + wood.stack, harvestedSites);
         CraftProgressionAuditItem(check, angler, ItemID.WorkBench);
         check(CountWood() == gathered - benchWood,
             "native starter workbench consumes its registered wood cost");
@@ -2702,7 +2712,8 @@ public partial class SummonAuditSystem
         return rodSlot;
     }
 
-    private static void AuditFishedTalisman(Action<bool, string> check, Player learner, Item[] rewards, int x, int y)
+    private static void AuditFishedTalisman(Action<bool, string> check, Player learner, Item[] rewards, int x, int y,
+        HashSet<Point> harvestedSites)
     {
         bool oldLeft = Main.mouseLeft, oldRelease = Main.mouseLeftRelease;
         var oldCenter = learner.Center;
@@ -2792,6 +2803,10 @@ public partial class SummonAuditSystem
                     && reloadedState.CaptureSnapshot() == before,
                     "native reloaded freshwater ledger advances to condensation preparation without mutating the saved progress");
                 AuditPlaceCarriedWorkbench(check, reloaded, x, y);
+                int furnaceSlot = AuditCraftClayFurnace(check, reloaded, x, y, harvestedSites);
+                check(reloaded.inventory[furnaceSlot].type == ModContent.ItemType<EarthClayFurnace>()
+                    && reloaded.inventory[furnaceSlot].stack == 1 && reloadedState.CaptureSnapshot() == before,
+                    "native reloaded angler crafts the condensation station using the original workbench without changing realm");
                 AuditRecoverCarriedWorkbench(check, reloaded, x, y);
             }
             finally { Main.player[learner.whoAmI] = learner; }
