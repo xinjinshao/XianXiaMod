@@ -1332,7 +1332,17 @@ public partial class SummonAuditSystem
         var previousCombatText = Main.combatText;
         var trialAngler = new Player { whoAmI = angler.whoAmI, active = true, statLife = 100, Center = angler.Center };
         trialAngler.inventory[0] = angler.inventory[slot];
+        Item replayPill = trialAngler.inventory[0].Clone();
         angler.inventory[slot] = new Item();
+        var expectedMaterials = inputs.ToDictionary(item => item.type, item => before[item.type] - item.stack);
+        int carrySlot = 1;
+        for (int index = 0; index < 58; index++)
+        {
+            Item remainder = angler.inventory[index];
+            if (remainder.IsAir || !expectedMaterials.ContainsKey(remainder.type)) continue;
+            trialAngler.inventory[carrySlot++] = remainder;
+            angler.inventory[index] = new Item();
+        }
         Main.player[angler.whoAmI] = trialAngler;
         try
         {
@@ -1342,6 +1352,25 @@ public partial class SummonAuditSystem
             check(state.cultivationStage == CultivationStage.Foundation && !state.CanRetryTribulation()
                 && trialAngler.inventory[0].IsAir,
                 "native freshwater crate-funded Foundation Pill completes the minor tribulation without restoring the spent pill");
+            string directory = Path.Combine(Main.SavePath, "XianXia", "FreshwaterFoundationCharacter");
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "FreshwaterFoundation-" + Guid.NewGuid().ToString("N") + ".plr");
+            WriteCultivationPlayerFiles(trialAngler, path);
+            var saved = Player.LoadPlayer(path, false);
+            check(saved?.Player != null && saved.customDataFail == null,
+                "native freshwater crate-funded character reloads from its actual player files");
+            Player reloaded = saved.Player;
+            var reloadedState = reloaded.GetModPlayer<XianXiaPlayer>();
+            var completed = state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 };
+            check(reloadedState.CaptureSnapshot() == completed && reloadedState.TribulationSession == 0
+                && !reloadedState.CanRetryTribulation() && reloadedState.maxSpiritualEnergy == state.maxSpiritualEnergy
+                && !CombinedHooks.CanUseItem(reloaded, replayPill),
+                "native freshwater crate-funded character keeps its completed breakthrough and rejects a repeat pill after reload");
+            int jade = ModContent.ItemType<SummonThunderCallingJade>();
+            check(expectedMaterials.All(entry => reloaded.inventory.Take(58).Where(item => item.type == entry.Key).Sum(item => item.stack) == entry.Value)
+                && reloaded.inventory.Take(58).Where(item => item.type == jade).Sum(item => item.stack) == 1
+                && !reloaded.inventory.Any(item => !item.IsAir && item.type == pill),
+                "native freshwater Foundation save preserves fished material remainders and the unused summon without restoring the spent pill");
         }
         finally
         {
