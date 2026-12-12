@@ -680,7 +680,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditFishingLiquid<TBiome, TTile, TCrate>(Action<bool, string> check, Player actor, int requiredTiles,
-        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey)
+        Dictionary<int, TagCompound> carriedRouteIngredients, bool honey, bool useCarriedStarterGear = false)
         where TBiome : ModBiome
         where TTile : ModTile
         where TCrate : CultivationFishingCrate
@@ -718,7 +718,8 @@ public partial class SummonAuditSystem
         var crate = ModContent.GetInstance<TCrate>();
         int crateType = crate.Type;
         bool starterGear = crateType == ModContent.ItemType<SpiritVeinFishingCrate>();
-        int fishingFrameLimit = starterGear ? 360000 : 120000;
+        bool basicTackle = starterGear || useCarriedStarterGear;
+        int fishingFrameLimit = useCarriedStarterGear ? 2400000 : starterGear ? 360000 : 120000;
         int tileType = ModContent.TileType<TTile>();
         var previousProgress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         var config = ModContent.GetInstance<XianXiaConfig>();
@@ -748,7 +749,7 @@ public partial class SummonAuditSystem
                     tile.TileType = (ushort)tileType;
                 }
             }
-            actor.Center = starterGear
+            actor.Center = basicTackle
                 ? new Vector2((x + 11) * 16, (y + 1) * 16)
                 : new Vector2((x + 10) * 16, (y + 2) * 16);
             if (starterGear)
@@ -761,8 +762,8 @@ public partial class SummonAuditSystem
             if (starterGear)
                 AuditStarterFishingHabitatRecovery<TBiome>(check, actor, x, y, tileType, crateType);
             Main.netMode = NetmodeID.SinglePlayer;
-            int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
-            int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
+            int rodType = basicTackle ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
+            int baitType = basicTackle ? ItemID.Worm : ItemID.MasterBait;
             var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
             using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
                 (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
@@ -772,18 +773,24 @@ public partial class SummonAuditSystem
                 actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3, starterHarvestSites);
                 CatchStarterFishingBait(check, actor);
             }
+            else if (useCarriedStarterGear)
+            {
+                int rodSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == rodType && !item.IsAir);
+                check(rodSlot >= 0, "native Greenwood angler equips the original crafted wooden pole from carried inventory");
+                actor.selectedItem = rodSlot;
+            }
             else
             {
                 actor.inventory[0] = new Item(rodType);
                 actor.inventory[1] = new Item(baitType, 99);
             }
-            actor.armor[3] = starterGear ? new Item() : new Item(ItemID.HighTestFishingLine);
+            actor.armor[3] = basicTackle ? new Item() : new Item(ItemID.HighTestFishingLine);
             actor.accFishingLine = false;
             actor.UpdateEquips(0);
-            actor.cratePotion = !starterGear;
+            actor.cratePotion = !basicTackle;
             check(actor.HeldItem.type == rodType && actor.inventory.Any(item => item.type == baitType && item.stack > 0)
-                && actor.accFishingLine == !starterGear && actor.cratePotion == !starterGear,
-                starterGear ? "native starter pond uses a wooden pole and worms without line protection or a crate potion"
+                && actor.accFishingLine == !basicTackle && actor.cratePotion == !basicTackle,
+                basicTackle ? "native pond uses a wooden pole and caught worms without line protection or a crate potion"
                     : "native advanced pond equips the line that prevents an ordinary snap and uses a crate potion");
             Main.rand = new Terraria.Utilities.UnifiedRandom(464);
             var dryBobber = new Projectile();
@@ -852,7 +859,7 @@ public partial class SummonAuditSystem
 
             int CountCrates() => actor.inventory.Where(item => item.type == crateType).Sum(item => item.stack);
             // Only hive worlds run both liquids. Preserve the single-pond baseline in ordinary worlds.
-            bool pairedStarter = starterGear && Main.notTheBeesWorld;
+            bool pairedStarter = (starterGear && Main.notTheBeesWorld) || useCarriedStarterGear;
             int fishingAttempt = 0;
             int LandCrateAttempt(out string retraction)
             {
@@ -885,7 +892,7 @@ public partial class SummonAuditSystem
                     bool nowBiting = caught.active && caught.ai[1] < 0;
                     if (nowBiting && !biting) bites++;
                     // Start each new bite window independently of previous drift and missed bites.
-                    if (pairedStarter && biting && !nowBiting)
+                    if (pairedStarter && !useCarriedStarterGear && biting && !nowBiting)
                         Main.rand = new Terraria.Utilities.UnifiedRandom(biteSeed + 1009 * bites);
                     biting = nowBiting;
                 }
@@ -908,7 +915,7 @@ public partial class SummonAuditSystem
                 int delivered = CountCrates();
                 retraction = $"before={beforeInput}; afterInput={afterInput}; firstTick={firstRetractionTick}; final={BobberState()}; inventoryCrates={delivered}";
                 // An unprotected line can break after a valid bite, leaving the starter angler with no catch.
-                if (starterGear && !actor.accFishingLine && !caught.active && delivered == 0)
+                if (basicTackle && !actor.accFishingLine && !caught.active && delivered == 0)
                     return -1;
                 check(!caught.active && delivered == 1,
                     $"native fishing retraction delivers exactly one {crate.Name}; {retraction}");
@@ -1166,6 +1173,15 @@ public partial class SummonAuditSystem
                 if (shot.owner == actor.whoAmI && !existingProjectiles.Contains(shot))
                     shot.active = false;
             Main.projectile[projectileSlot] = previousProjectile;
+            if (useCarriedStarterGear)
+            {
+                for (int slot = 0; slot < previousInventory.Length; slot++)
+                {
+                    if (previousInventory[slot].type == ItemID.Worm)
+                        previousInventory[slot] = actor.inventory[slot].type == ItemID.Worm
+                            ? actor.inventory[slot].Clone() : new Item();
+                }
+            }
             previousInventory.CopyTo(actor.inventory, 0);
             actor.armor[3] = previousAccessory;
             actor.accFishingLine = previousFishingLine;
@@ -2829,8 +2845,11 @@ public partial class SummonAuditSystem
                     "native reloaded starter sees the nearby furnace and exact missing pill ingredients without a premature craft");
 
                 var fishedIngredients = new Dictionary<int, TagCompound>();
+                int baitBefore = ReloadedCount(ItemID.Worm);
                 AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
-                    check, reloaded, GreenwoodHerbGardenBiome.RequiredTiles, fishedIngredients, honey: false);
+                    check, reloaded, GreenwoodHerbGardenBiome.RequiredTiles, fishedIngredients, honey: false, useCarriedStarterGear: true);
+                check(baitBefore > 0 && ReloadedCount(ItemID.Worm) <= baitBefore && ReloadedCount(ItemID.WoodFishingPole) == 1,
+                    "native Greenwood trip preserves the crafted pole without replenishing any consumed worms");
                 foreach (int ingredient in new[] { root, stone })
                 {
                     Item caught = ItemIO.Load(fishedIngredients[ingredient]);
