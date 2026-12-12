@@ -840,8 +840,8 @@ def run(engine, dotnet, package, readers, world):
     fishing_restart = "--fishing-restart" in sys.argv
     fishing_awaken_reload = fishing_restart or "--fishing-awaken-reload" in sys.argv
     fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
-    fishing_reload = fishing_awaken_reload or "--fishing-reload" in sys.argv
     fishing_moonbone = "--fishing-moonbone" in sys.argv
+    fishing_reload = fishing_moonbone or fishing_awaken_reload or "--fishing-reload" in sys.argv
     fishing_open = fishing_moonbone or fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
     fishing_land = fishing_open or "--fishing-land" in sys.argv
     fishing_cast = fishing_land or "--fishing-cast" in sys.argv
@@ -1539,6 +1539,7 @@ def run(engine, dotnet, package, readers, world):
                         wait_for("Reader0", "Loopback fishing Moonbone bench placed Reader0")
                         for name in roles:
                             wait_for(name, f"Loopback fishing Moonbone crafted {name} dust={int(material) - 2} moonbone=1")
+                        material = int(material) - 2
                         print("Verified a fished Moonbone crate, bench placement and native Moonbone crafting", flush=True)
                     if fishing_awaken:
                         for name in roles:
@@ -1589,8 +1590,9 @@ def run(engine, dotnet, package, readers, world):
                         launch("Reader0", ["-join", "127.0.0.1", "-player", saved], "fishing-return")
                         wait_for("fishing-return", "Entering world with player: Reader0, IsCloud=False")
                         for name in roles:
+                            crafted = " moonbone=1" if fishing_moonbone else ""
                             wait_for("fishing-return" if name == "Reader0" else name,
-                                     f"Loopback fished rewards reloaded {name} stones={stones} material={material} stage={int(fishing_awaken)}")
+                                     f"Loopback fished rewards reloaded {name} stones={stones} material={material} stage={int(fishing_awaken)}{crafted}")
                         print("Verified exact fishing rewards after the angler rejoined from disk", flush=True)
                     return
                 print(f"Verified one native fishing bobber on all peers: {identities[0]}", flush=True)

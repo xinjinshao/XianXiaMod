@@ -23,7 +23,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks, fishingCrateProgressStep;
     private int fishingDustAwarded;
-    private bool fishedMoonboneCrafted;
+    private bool fishedMoonboneCrafted, fishedMoonboneReported;
     private bool moonboneBenchSitePrepared, moonboneBenchPlaced;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
     private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
@@ -350,7 +350,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (++fishingRewardStableTicks != 30) return;
         bool reload = File.Exists(Path.Combine(Main.SavePath, "fishing-reload.enabled"));
-        if (reload && !awaken && role == "Reader0" && !SaveFishingCharacter(angler)) return;
+        if (reload && !awaken && !craftMoonbone && role == "Reader0" && !SaveFishingCharacter(angler)) return;
         Report($"Loopback fishing crate opened {role} stones={stones} material={materials}");
         if (awaken)
         {
@@ -363,7 +363,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckFishedMoonboneCraft(bool server, bool localAngler, Player angler, Player observer, int dust)
     {
-        if (!File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
+        if (fishedMoonboneReported || !File.Exists(Path.Combine(Main.SavePath, "craft-fished-moonbone.enabled"))) return;
         int moonbone = ModContent.ItemType<Moonbone>();
         int cost = Moonbone.ColdMoonDustCost;
         int benchX = Main.spawnTileX + 10, benchY = Main.spawnTileY - 2;
@@ -438,8 +438,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!server && role == "Reader0" && !fishedMoonboneCrafted) return;
         if (FishingInventoryCount(angler, moonbone) != 1 || FishingInventoryCount(angler, dust) != fishingDustAwarded - cost
             || observer.HasItem(moonbone) || observer.HasItem(dust)) return;
+        bool reload = File.Exists(Path.Combine(Main.SavePath, "fishing-reload.enabled"));
+        if (reload && localAngler && !SaveFishingCharacter(angler)) return;
         Report($"Loopback fishing Moonbone crafted {role} dust={fishingDustAwarded - cost} moonbone=1");
-        role = null;
+        fishedMoonboneReported = true;
+        if (!reload) role = null;
     }
 
     private bool SaveFishingCharacter(Player angler)
@@ -457,23 +460,28 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckReloadedFishingRewards(Player angler, int x, int y)
     {
-        int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
-        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        bool moonbone = File.Exists(Path.Combine(Main.SavePath, "fishing-moonbone.enabled"));
+        int crate = moonbone ? ModContent.ItemType<MoonboneFishingCrate>() : ModContent.ItemType<SpiritVeinFishingCrate>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>();
+        int materialType = moonbone ? ModContent.ItemType<ColdMoonDust>() : ModContent.ItemType<SpiritGel>();
         Player observer = Main.player[1];
         bool awakened = File.Exists(Path.Combine(Main.SavePath, "fishing-awaken.enabled"));
         int talisman = ModContent.ItemType<QiDrawingTalisman>();
         var state = angler.GetModPlayer<XianXiaPlayer>();
         var other = observer.GetModPlayer<XianXiaPlayer>();
-        int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, gel);
+        int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, materialType);
         int stoneCost = awakened ? QiDrawingTalisman.SpiritStoneCost : 0;
-        int gelCost = awakened ? QiDrawingTalisman.SpiritGelCost : 0;
+        int materialCost = moonbone ? Moonbone.ColdMoonDustCost : awakened ? QiDrawingTalisman.SpiritGelCost : 0;
+        int crafted = ModContent.ItemType<Moonbone>();
         if (File.Exists(Path.Combine(Main.SavePath, "fishing-restart.enabled"))
             && (!IsStarterBenchPlaced(x - 7, y - 1) || Main.tile[x + 14, y + 4].LiquidAmount == 0
                 || Main.tile[x + 14, y + 4].LiquidType != LiquidID.Water)) return;
         if (angler.name != "Reader0" || observer.name != "Reader1" || angler.HasItem(crate)
-            || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(gel)
+            || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(materialType)
             || stones + stoneCost is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
-            || materials + gelCost is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
+            || materials + materialCost is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
+            || moonbone && (FishingInventoryCount(angler, crafted) != 1 || observer.HasItem(crafted)
+                || !IsStarterBenchPlaced(x + 10, y - 2))
             || state.cultivationStage != (awakened ? CultivationStage.QiAwakening : CultivationStage.None)
             || (awakened && !state.discoveredSpiritualEnergy) || angler.HasItem(talisman) || observer.HasItem(talisman)
             || other.cultivationStage != CultivationStage.None)
@@ -482,7 +490,8 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (++fishingReloadStableTicks < 60) return;
-        Report($"Loopback fished rewards reloaded {role} stones={stones} material={materials} stage={(byte)state.cultivationStage}");
+        string craftedSummary = moonbone ? " moonbone=1" : "";
+        Report($"Loopback fished rewards reloaded {role} stones={stones} material={materials} stage={(byte)state.cultivationStage}{craftedSummary}");
         role = null;
     }
 
