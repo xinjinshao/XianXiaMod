@@ -29,7 +29,7 @@ namespace XianXia.Common.Systems;
 public partial class SummonAuditSystem
 {
     private const int FishedFoundationRouteStoneReserve = StarAbyssAuditStoneCost + SwordSoulAuditStoneCost
-        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost;
+        + GuardianAuditStoneCost + InspectorAuditStoneCost + FurnaceAuditStoneCost + WyrmAuditStoneCost;
 
     private static void AuditFishingCrates(Action<bool,string> check)
     {
@@ -1397,7 +1397,7 @@ public partial class SummonAuditSystem
 
             int crystal = ModContent.ItemType<StarEclipseCrystal>();
             int crystalsLeft = reloaded.inventory.Take(58).Where(item => item.type == crystal).Sum(item => item.stack);
-            expectedMaterials[stone] -= FurnaceAuditStoneCost + StarAbyssAuditStoneCost;
+            expectedMaterials[stone] -= WyrmAuditStoneCost + FurnaceAuditStoneCost + StarAbyssAuditStoneCost;
             expectedMaterials[ModContent.ItemType<FurnaceSlagIron>()] -= FurnaceAuditSlagCost;
             string goldenPath = Path.Combine(directory, "FreshwaterGoldenCore-" + Guid.NewGuid().ToString("N") + ".plr");
             WriteCultivationPlayerFiles(reloaded, goldenPath);

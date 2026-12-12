@@ -21,6 +21,7 @@ public partial class SummonAuditSystem
     private const int StarAbyssAuditStoneCost = 25;
     private const int FurnaceAuditStoneCost = 16;
     private const int FurnaceAuditSlagCost = 4;
+    private const int WyrmAuditStoneCost = 8;
 
     private static int AuditStarAbyssCrystalSource(Action<bool, string> check, Player actor, int crystalType, bool earnFurnaceVictory)
     {
@@ -130,12 +131,12 @@ public partial class SummonAuditSystem
         try
         {
             DownedBossSystem.DownedBosses.Remove(furnaceGolem);
-            DownedBossSystem.DownedBosses.Add(wyrm);
+            DownedBossSystem.DownedBosses.Remove(wyrm);
             actor.Center = new Vector2(x * 16, y * 16 - 32);
             scan.ResetScan();
             LoaderManager.Get<BiomeLoader>().UpdateBiomes(actor);
             check(actor.InModBiome<SunkenFurnaceVeinBiome>() && slagBefore >= FurnaceAuditSlagCost
-                && stonesBefore >= FurnaceAuditStoneCost,
+                && stonesBefore >= WyrmAuditStoneCost + FurnaceAuditStoneCost,
                 "native freshwater character brings enough fished materials to the constructed furnace site");
             Main.netMode = NetmodeID.SinglePlayer;
             Main.myPlayer = actor.whoAmI;
@@ -156,6 +157,7 @@ public partial class SummonAuditSystem
             WorldGen.PlaceObject(benchX, benchY, TileID.WorkBenches);
             check(RecipeAvailable(ember) && actor.adjTile[TileID.WorkBenches],
                 "native placed workbench unlocks the furnace ember recipe for the fished materials");
+            AuditFishedWyrmPrerequisite(check, actor, mode, local);
             CraftProgressionAuditItem(check, actor, ember);
             var placedBench = new AuditTileSnapshot[2];
             for (int dx = 0; dx < 2; dx++)
@@ -169,8 +171,9 @@ public partial class SummonAuditSystem
                 placedBench[dx].Restore(Main.tile[benchX + dx, benchY]);
             check(RecipeAvailable(summon.Type), "native restored workbench unlocks the earned furnace summon recipe");
             int summonSlot = CraftProgressionAuditItem(check, actor, summon.Type);
-            check(Count(slag) == slagBefore - FurnaceAuditSlagCost && Count(stone) == stonesBefore - FurnaceAuditStoneCost,
-                "native furnace summon consumes the exact fished slag and spirit stones");
+            check(Count(slag) == slagBefore - FurnaceAuditSlagCost
+                && Count(stone) == stonesBefore - WyrmAuditStoneCost - FurnaceAuditStoneCost,
+                "native wyrm and furnace summons consume the exact fished slag and spirit stones");
 
             Main.netMode = mode;
             Main.myPlayer = local;
@@ -198,7 +201,46 @@ public partial class SummonAuditSystem
             scan.ResetScan();
             Main.netMode = mode;
             Main.myPlayer = local;
-            if (!wyrmWasDowned) DownedBossSystem.DownedBosses.Remove(wyrm);
+            if (wyrmWasDowned)
+                DownedBossSystem.DownedBosses.Add(wyrm);
+            else
+                DownedBossSystem.DownedBosses.Remove(wyrm);
+        }
+    }
+
+    private static void AuditFishedWyrmPrerequisite(Action<bool, string> check, Player actor, int serverMode, int serverLocal)
+    {
+        const string wyrm = "spirit_vein_wyrm";
+        const int gelCost = 6;
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        AuditCollectIncenseGel(check, actor, gelCost, existingItems);
+        int stones = Count(stone), gels = Count(gel);
+        var incense = ModContent.GetInstance<SpiritVeinIncense>();
+        int slot = CraftProgressionAuditItem(check, actor, incense.Type);
+        check(Count(stone) == stones - WyrmAuditStoneCost && Count(gel) == gels - gelCost,
+            "native wyrm incense consumes fished stones and gel from actual slime drops");
+
+        Main.netMode = serverMode;
+        Main.myPlayer = serverLocal;
+        try
+        {
+            actor.selectedItem = slot;
+            actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
+            BossSummonTransactions.HandleRequest(actor, slot, incense.Type);
+            NPC[] bosses = Main.npc.Where(npc => npc.active && npc.type == incense.BossType).ToArray();
+            check(bosses.Length == 1 && actor.inventory[slot].IsAir && !DownedBossSystem.DownedBosses.Contains(wyrm),
+                "native crafted incense summons one Spirit Vein Wyrm before any victory flag exists");
+            NPC boss = bosses.Single();
+            actor.ApplyDamageToNPC(boss, boss.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+            check(!boss.active && DownedBossSystem.DownedBosses.Contains(wyrm),
+                "native Spirit Vein Wyrm defeat earns the Furnace Golem prerequisite for this character");
+        }
+        finally
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = actor.whoAmI;
         }
     }
 
