@@ -52,6 +52,10 @@ public static class CultivationStatusText
             : Language.GetTextValue("Mods.XianXia.CultivationStatus.ActiveTrial", seconds);
     }
 
+    internal static string ActiveTrialAdviceSuffix(XianXiaPlayer player) =>
+        player.tribulationTimer > 0 && player.tribulationKind == XianXiaPlayer.TribulationKind.Minor
+            ? "\n" + Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice") : "";
+
     internal static string RetryTrialText() =>
         Language.GetTextValue("Mods.XianXia.CultivationStatus.RetryTrial");
 

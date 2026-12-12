@@ -328,7 +328,7 @@ public partial class SummonAuditSystem
     {
         var ledger = ModContent.GetInstance<SectLedger>();
         string activeTrial = ledger.GetLocalization("Guidance.ActiveTribulation").Value;
-        string minorAdvice = ledger.GetLocalization("Guidance.ActiveMinorTribulation").Value;
+        string minorAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
         string activeGuide = SectLedger.GetNextGuidance(actor);
         check(activeGuide.Contains(activeTrial, StringComparison.Ordinal)
             && activeGuide.Contains("\n" + minorAdvice, StringComparison.Ordinal) && !minorAdvice.Contains("Mods.XianXia."),

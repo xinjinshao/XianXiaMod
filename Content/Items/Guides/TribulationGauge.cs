@@ -60,7 +60,8 @@ public class TribulationGauge : ModItem
         if (cultivation.tribulationTimer > 0)
         {
             string trial = CultivationStatusText.ActiveTrialText(cultivation);
-            return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {effects}";
+            return $"{pressure} {trial} {Gauge("Intensity").Format(cultivation.tribulationIntensity)} {effects}"
+                + CultivationStatusText.ActiveTrialAdviceSuffix(cultivation);
         }
 
         string warning = GaugeValue(cultivation.spiritPressure switch

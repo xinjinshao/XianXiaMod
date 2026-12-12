@@ -521,11 +521,8 @@ public class SectLedger : ModItem
         string reputation = Guidance("SectReputation").Format(DownedBossSystem.SectReputation);
 
         if (cultivation.tribulationTimer > 0)
-        {
-            string advice = cultivation.tribulationKind == XianXiaPlayer.TribulationKind.Minor
-                ? "\n" + GuidanceValue("ActiveMinorTribulation") : "";
-            return WithCommission(player, $"{reputation} {GuidanceValue("ActiveTribulation")}{advice}");
-        }
+            return WithCommission(player, $"{reputation} {GuidanceValue("ActiveTribulation")}"
+                + CultivationStatusText.ActiveTrialAdviceSuffix(cultivation));
         if (cultivation.CanRetryTribulation())
         {
             int token = ModContent.ItemType<TribulationTrainingToken>();
