@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.NPCs.Bosses;
 using Terraria;
 using Terraria.ID;
@@ -155,6 +156,17 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Companions;
             companionStep = 0;
+            companionItems = new[]
+            {
+                new Item(ModContent.ItemType<SmallArtifactPendant>()),
+                new Item(ModContent.ItemType<FurnaceAshSpiritContract>()),
+                new Item(ModContent.ItemType<StarAbyssLarvaContract>()),
+                new Item(ModContent.ItemType<NascentSoulCloneTalisman>()),
+                new Item(ModContent.ItemType<CelestialPuppetToken>()),
+                new Item(ModContent.ItemType<ArchivedImmortalSoulContract>())
+            };
+            companionObservations = companionStableFrames = 0;
+            companionActionTaken = companionAccessoryEquipped = false;
             return;
         }
         if (File.Exists(Path.Combine(root, "commissions.enabled")))

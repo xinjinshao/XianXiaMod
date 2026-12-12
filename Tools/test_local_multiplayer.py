@@ -1371,12 +1371,13 @@ def run(engine, dotnet, package, readers, world):
             return
         if companions:
             roles = ("server", "Reader0", "Reader1")
-            for step, owner_count in enumerate((1, 0, 1)):
+            expected_counts = ((1, 1), (0, 1), (1, 1), (0, 0))
+            for step, (owner_count, peer_count) in enumerate(expected_counts * 6):
                 for name in roles:
                     (root / name / f"companion-{step}.enabled").touch()
                 for name in roles:
-                    wait_for(name, f"Loopback companions {name} step={step} owner={owner_count} peer=1")
-            print("Verified two live contract summons, owner dismissal, and replacement", flush=True)
+                    wait_for(name, f"Loopback companions {name} step={step} owner={owner_count} peer={peer_count}")
+            print("Verified six live spirit types: upkeep, isolated dismissal, replacement and cleanup", flush=True)
             return
         if pills:
             roles = ("server", "Reader0", "Reader1")
