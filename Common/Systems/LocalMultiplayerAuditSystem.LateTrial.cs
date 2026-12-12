@@ -19,11 +19,18 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int previousTrialTimer, lateIndex;
-    private bool submittedRetryToken, sawDeniedRetryToken, retryBenchPlaced;
+    private bool submittedRetryToken, sawDeniedRetryToken, retryBenchPlaced, retryCleared;
     private static readonly int[] LateStages = { 3, 5, 6, 8 };
 
     private void CheckLateTrial(bool server)
     {
+        foreach (int retryStage in LateStages)
+        {
+            if (!File.Exists(Path.Combine(Main.SavePath, $"rejoin-retry-{retryStage}.enabled"))) continue;
+            CheckRetryRejoin(server, retryStage);
+            return;
+        }
+        if (retryCleared) return;
         if (!server && breakthroughDrawCases is not null)
             AdvanceBreakthroughTooltipRendering();
         if (matched && File.Exists(Path.Combine(Main.SavePath, "focused-trial-sample-only.enabled"))) return;
@@ -160,9 +167,31 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: true)) return;
         if (useRetryToken && !server && !VerifyRetryCharacterSave(stage, complete)) return;
         Report($"Loopback late trial cleared {role} stage={stage} masks={complete},0");
-        if (useRetryToken || role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
+        if (useRetryToken && server) retryCleared = true;
+        else if (useRetryToken || role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
+    }
+
+    private void CheckRetryRejoin(bool server, int stage)
+    {
+        var owner = Main.player[0];
+        var guest = Main.player[1];
+        if (!owner.active || !guest.active || owner.name != "Reader0" || guest.name != "Reader1") return;
+        var ownerState = owner.GetModPlayer<XianXiaPlayer>();
+        var guestState = guest.GetModPlayer<XianXiaPlayer>();
+        if (server && (!ownerState.NetworkInitialized || !guestState.NetworkInitialized)) return;
+        int mask = (1 << (stage + 1)) - 8;
+        var ownerSnapshot = ownerState.CaptureSnapshot();
+        var guestSnapshot = guestState.CaptureSnapshot();
+        bool restored = ownerSnapshot.Stage == stage && ownerSnapshot.ClearedStages == mask
+            && ownerSnapshot is { Timer: 0, TrialStage: 0, Kind: 0, Intensity: 0 }
+            && guestSnapshot is { Stage: 0, ClearedStages: 0, Timer: 0, TrialStage: 0, Kind: 0, Intensity: 0 }
+            && RetryTokensRetained(owner, guest) && IsStarterBenchPlaced(Main.spawnTileX + 10, Main.spawnTileY - 2);
+        stable = restored ? stable + 1 : 0;
+        if (stable < 45) return;
+        Report($"Loopback retry rejoined {role} stage={stage} masks={mask},0 tokens=1,1");
+        role = null;
     }
 
     private bool VerifyRetryCharacterSave(int stage, int complete)

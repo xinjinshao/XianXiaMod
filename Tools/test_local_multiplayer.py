@@ -1683,7 +1683,23 @@ def run(engine, dotnet, package, readers, world):
                     for name, log in peers[1:]:
                         saved_stage, saved_mask = (stage, mask) if name == "Reader0" else (0, 0)
                         wait_for(log, f"Loopback retry character reloaded {name} stage={saved_stage} mask={saved_mask} tokens=1")
-                    print("Verified training token requests, non-consumption and character reload", flush=True)
+                    for client in (observer, clients["Reader0"]):
+                        client.kill()
+                        client.wait(timeout=10)
+                        client.stdin.close()
+                        processes.remove(client)
+                    for name, _ in peers[1:]:
+                        wait_for("server", f"{name} has left.")
+                    for name, _ in peers:
+                        (root / name / f"rejoin-retry-{stage}.enabled").touch()
+                    for name, _ in peers[1:]:
+                        player = root / name / "Players" / f"{name}.plr"
+                        launch(name, ["-join", "127.0.0.1", "-player", player], f"{name}-retry-rejoin")
+                        wait_for(f"{name}-retry-rejoin", f"Entering world with player: {name}, IsCloud=False")
+                    for name, _ in peers:
+                        log = "server" if name == "server" else f"{name}-retry-rejoin"
+                        wait_for(log, f"Loopback retry rejoined {name} stage={stage} masks={mask},0 tokens=1,1")
+                    print("Verified training token requests, character reload and both clients rejoining", flush=True)
                     return
                 observer.kill()
                 observer.wait(timeout=10)
