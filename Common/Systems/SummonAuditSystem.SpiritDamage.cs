@@ -175,6 +175,27 @@ public partial class SummonAuditSystem
             && actor.GetWeaponDamage(item) == baseDamage && actor.maxMinions == 2,
             $"native spirit stays at baseline after clearing the vanity slot without resummoning {name}");
 
+        if (spirit.ModProjectile is ArchivedSoulSpirit)
+        {
+            var newcomer = new Item(ModContent.ItemType<SmallArtifactPendant>());
+            actor.armor[capacitySlot] = new Item();
+            UpdateEquipment();
+            check(actor.maxMinions == 1 && spirit.active && actor.slotsMinions == 0
+                && !newcomer.ModItem.CanUseItem(actor) && !item.ModItem.CanUseItem(actor),
+                "native archived spirit blocks new summons immediately after equipment capacity drops, before slot recount");
+
+            actor.armor[contractSlot] = accessory;
+            UpdateEquipment();
+            check(actor.maxMinions == 3 && spirit.active && spirit.identity == identity
+                && newcomer.ModItem.CanUseItem(actor) && !item.ModItem.CanUseItem(actor),
+                "native capacity restoration allows one-slot spirit but rejects another two-slot spirit");
+            newcomer.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, newcomer, 0), actor.Center, Vector2.Zero,
+                newcomer.shoot, actor.GetWeaponDamage(newcomer), newcomer.knockBack);
+            check(Main.projectile.Count(shot => shot.active && shot.owner == actor.whoAmI && shot.type == newcomer.shoot) == 1
+                && spirit.active && spirit.identity == identity && !newcomer.ModItem.CanUseItem(actor),
+                "native restored third slot accepts one companion and immediately denies a further summon");
+        }
+
         void UpdateEquipment()
         {
             actor.ResetEffects();
