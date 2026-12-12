@@ -214,6 +214,17 @@ public partial class SummonAuditSystem
                         && source.Contains(Lang.GetItemNameValue(crate)) && !source.Contains("Mods.XianXia."),
                         "native Qi-Condensing Pill tooltip matches registered recipe and localized ledger sources");
                 }
+                if (entry.Item1 == CultivationStage.Foundation)
+                {
+                    var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
+                    new Item(entry.Item2).ModItem.ModifyTooltips(tooltipLines);
+                    check(tooltipLines.Count == 2 && tooltipLines[0].Name == "FoundationRecipes"
+                        && tooltipLines[0].Text.Contains(Lang.GetItemNameValue(core))
+                        && tooltipLines[1].Name == "FoundationCoreSource"
+                        && source.StartsWith(tooltipLines[0].Text + " " + tooltipLines[1].Text, StringComparison.Ordinal)
+                        && tooltipLines.All(line => !line.Text.Contains("Mods.XianXia.")),
+                        "native Foundation Pill tooltips show both recipes and the localized core source from the ledger");
+                }
             }
             int firstIncenseType = ModContent.ItemType<global::XianXia.Content.Items.BossSummons.SpiritVeinIncense>();
             int firstIncenseGel = ModContent.ItemType<SpiritGel>();

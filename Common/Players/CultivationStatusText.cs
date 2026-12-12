@@ -70,12 +70,7 @@ public static class CultivationStatusText
                 global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost, ItemName("GreenwoodFishingCrate"),
                 ItemName("GreenwoodBiomeBlock"), GreenwoodHerbGardenBiome.RequiredTiles, NpcName("HerbGardenVineSpirit"),
                 NpcName("HerbSectApprentice"), StageName(CultivationStage.QiAwakening)),
-            CultivationStage.Foundation => Language.GetTextValue(key,
-                global::XianXia.Content.Items.Materials.FoundationPill.GreenwoodRootCost,
-                global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost,
-                global::XianXia.Content.Items.Materials.FoundationPill.SpiritStoneCost,
-                global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost,
-                ItemName("LowGradeSpiritCore"), NpcName("SpiritVeinWyrm"),
+            CultivationStage.Foundation => FoundationRecipeHint() + " " + FoundationCoreSource() + " " + Language.GetTextValue(key,
                 ItemName("GreenwoodFishingCrate"), ItemName("FurnaceFishingCrate"),
                 ItemName("FurnaceBiomeBlock"), SunkenFurnaceVeinBiome.RequiredTiles, NpcName("FurnaceAshGolem"),
                 NpcName("TribulationCloudAvatar"), NpcName("GardenWarden"), ItemName("SummonThunderCallingJade"),
@@ -100,6 +95,15 @@ public static class CultivationStatusText
             _ => Language.GetTextValue(key)
         };
     }
+
+    internal static string FoundationRecipeHint() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationRecipe",
+        global::XianXia.Content.Items.Materials.FoundationPill.GreenwoodRootCost,
+        global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost,
+        global::XianXia.Content.Items.Materials.FoundationPill.SpiritStoneCost,
+        global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost, ItemName("LowGradeSpiritCore"));
+
+    internal static string FoundationCoreSource() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationCoreSource",
+        NpcName("SpiritVeinWyrm"));
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");
     private static string ItemName(string name) => Language.GetTextValue("Mods.XianXia.Items." + name + ".DisplayName");
 

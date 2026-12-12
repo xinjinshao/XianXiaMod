@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -15,6 +16,12 @@ public class FoundationPill : ModItem
     public const int CoreRecipeStoneCost = 6;
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        tooltips.Add(new TooltipLine(Mod, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint()));
+        tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
+    }
 
     public override void SetDefaults()
 
