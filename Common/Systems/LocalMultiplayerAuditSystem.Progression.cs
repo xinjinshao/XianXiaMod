@@ -2,9 +2,11 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using Terraria.UI;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.NPCs.Town;
@@ -17,6 +19,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool awaitingTrial;
     private int previewOwners;
     private int housingInventoryStep;
+    private const int ApprenticePillSlot = 2, ApprenticeCoinSlot = 50;
     private static readonly (string Boss, int Kind, int Duration)[] Trials =
     {
         ("TribulationCloudAvatar", 1, 1560),
@@ -168,6 +171,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                 && player.inventory[0].ModItem?.Name == spec.Item && player.inventory[0].stack == spec.Stack;
         }
         if (server) valid &= cooldownSeen == 3;
+        bool apprenticePurchase = File.Exists(Path.Combine(Main.SavePath, "housing-root-give.enabled"));
+        if (apprenticePurchase && progressionStep == 2)
+        {
+            Item purchased = Main.player[0].inventory[ApprenticePillSlot];
+            valid &= purchased.ModItem?.Name == "FoundationPill" && purchased.stack == 1
+                && Main.player[0].inventory[ApprenticeCoinSlot].IsAir && Main.player[1].inventory[ApprenticePillSlot].IsAir;
+        }
         matching = valid ? matching + 1 : 0;
         if (matching == 45)
         {
@@ -219,7 +229,87 @@ public sealed partial class LocalMultiplayerAuditSystem
             return false;
         }
         Report($"Loopback progression apprentice {role} step={progressionStep} foundation={(unlocked ? 1 : 0)}");
+        if (unlocked && progressionStep == 1 && File.Exists(Path.Combine(Main.SavePath, "housing-root-give.enabled")))
+            return BuyProgressionFoundationPill(resident, shelf, foundation);
         return true;
+    }
+
+    private bool BuyProgressionFoundationPill(NPC resident, Chest shelf, int foundation)
+    {
+        Player buyer = Main.LocalPlayer;
+        const int destination = ApprenticePillSlot, coinSlot = ApprenticeCoinSlot;
+        int index = System.Array.FindIndex(shelf.item, item => item?.type == foundation);
+        if (!Main.mouseItem.IsAir || !buyer.inventory[destination].IsAir || !buyer.inventory[coinSlot].IsAir)
+        {
+            FailWipe("apprentice purchase requires empty cursor, destination and coin slot");
+            return false;
+        }
+
+        int previousShop = Main.npcShop;
+        int talk = buyer.talkNPC;
+        int npcSlot = System.Array.FindIndex(Main.npc, 0, Main.maxNPCs, npc => !npc.active);
+        if (npcSlot < 0)
+        {
+            FailWipe("apprentice purchase requires an unused local NPC slot");
+            return false;
+        }
+        NPC previousResident = Main.npc[npcSlot];
+        var previous = (Main.mouseLeft, Main.mouseLeftRelease, Main.stackSplit, Main.mouseItem,
+            Main.oldNPCShop, Main.instance.shop[1], Main.shopSellbackHelper, buyer.currentShoppingSettings);
+        try
+        {
+            resident.whoAmI = npcSlot;
+            resident.Center = buyer.Center;
+            Main.npc[npcSlot] = resident;
+            buyer.SetTalkNPC(npcSlot, false);
+            Main.SetNPCShopIndex(1);
+            Main.instance.shop[1] = shelf;
+            Main.shopSellbackHelper = new ItemShopSellbackHelper();
+            buyer.currentShoppingSettings = new ShoppingSettings { PriceAdjustment = 1.0 };
+            buyer.GetItemExpectedPrice(shelf.item[index], out _, out long quote);
+            if (quote != Item.buyPrice(silver: 10))
+            {
+                FailWipe($"unexpected neutral Foundation Pill quote {quote}");
+                return false;
+            }
+            Main.mouseItem = new Item();
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Main.stackSplit = 0;
+            ItemSlot.LeftClick(shelf.item, ItemSlot.Context.ShopItem, index);
+            if (!Main.mouseItem.IsAir)
+            {
+                FailWipe("unfunded apprentice purchase produced a pill");
+                return false;
+            }
+            buyer.inventory[coinSlot] = new Item(ItemID.SilverCoin, 10);
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            Main.stackSplit = 0;
+            ItemSlot.LeftClick(shelf.item, ItemSlot.Context.ShopItem, index);
+            if (Main.mouseItem.type != foundation || Main.mouseItem.stack != 1 || !buyer.inventory[coinSlot].IsAir)
+            {
+                FailWipe($"apprentice purchase mismatch cursor={Main.mouseItem.type}/{Main.mouseItem.stack} coins={buyer.inventory[coinSlot].stack}");
+                return false;
+            }
+            Main.mouseLeft = Main.mouseLeftRelease = true;
+            ItemSlot.LeftClick(buyer.inventory, ItemSlot.Context.InventoryItem, destination);
+            if (!Main.mouseItem.IsAir || buyer.inventory[destination].type != foundation || buyer.inventory[destination].stack != 1)
+            {
+                FailWipe("purchased pill did not move to the buyer's inventory");
+                return false;
+            }
+            NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, buyer.whoAmI, destination);
+            NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, buyer.whoAmI, coinSlot);
+            Report($"Loopback progression apprentice purchase {role} quote={quote}");
+            return true;
+        }
+        finally
+        {
+            buyer.SetTalkNPC(talk, false);
+            Main.npc[npcSlot] = previousResident;
+            Main.SetNPCShopIndex(previousShop);
+            (Main.mouseLeft, Main.mouseLeftRelease, Main.stackSplit, Main.mouseItem, Main.oldNPCShop,
+                Main.instance.shop[1], Main.shopSellbackHelper, buyer.currentShoppingSettings) = previous;
+        }
     }
 
     private bool CheckHousingInventory(bool server)
