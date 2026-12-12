@@ -1,4 +1,4 @@
-namespace Microsoft.Xna.Framework {public struct Vector2 {}}
+namespace Microsoft.Xna.Framework {public struct Vector2 {} public readonly record struct Color(byte R, byte G, byte B);}
 namespace Terraria.DataStructures {public struct FishingAttempt {public bool inLava,inHoney,crate,rare,veryrare,legendary;}}
 namespace Terraria {
 public static class Lang {public static string GetItemNameValue(int type)=>$"Item {type}";}
@@ -21,7 +21,7 @@ namespace Terraria.GameContent.ItemDropRules {
 }
 namespace Terraria.ModLoader {
 public class ModPlayer {public Terraria.Player Player=new();public virtual void CatchFish(Terraria.DataStructures.FishingAttempt a,ref int item,ref int npc,ref Terraria.AdvancedPopupRequest sonar,ref Microsoft.Xna.Framework.Vector2 pos){}}
-public class TooltipLine {public string Text; public TooltipLine(object mod,string name,string text){Text=text;}}
+public class TooltipLine {public string Text; public Microsoft.Xna.Framework.Color? OverrideColor; public TooltipLine(object mod,string name,string text){Text=text;}}
 public class ModItem {public object Mod; public virtual void ModifyTooltips(List<TooltipLine> tooltips){} public Terraria.Item Item=new();public int Type=>ModContent.Id(GetType());public virtual string Texture=>"";public virtual void SetStaticDefaults(){}public virtual void SetDefaults(){}public virtual bool CanRightClick()=>false;public virtual void ModifyItemLoot(ItemLoot l){}}
 public class ItemLoot {public List<Terraria.GameContent.ItemDropRules.Rule> Rules=new();public void Add(Terraria.GameContent.ItemDropRules.Rule r)=>Rules.Add(r);}
 public static class ModContent {private static Dictionary<Type,int> ids=new();public static int Id(Type t){if(!ids.ContainsKey(t))ids[t]=Terraria.ID.ItemID.Count+ids.Count;return ids[t];}public static int ItemType<T>()=>Id(typeof(T));public static T GetInstance<T>() where T:new()=>Instance<T>.Value;private static class Instance<T> where T:new(){public static readonly T Value=new();}}

@@ -13,7 +13,7 @@
         "LockedLocalCrate": "{1}的{0}尚未解锁。",
         "NextLocalCrate": "当地最先解锁：{1}的{0}。{2}",
         "NoLocalCrate": "当前生态没有已解锁的修行钓鱼匣。",
-        "Ready": "当前世界：可以开启。",
+        "Ready": "当前世界：右键点击钓鱼匣即可开启。",
         "CrateRequirements0": "获取和开启：无额外阶段限制",
         "CrateRequirements1": "获取和开启：需困难模式世界",
         "CrateRequirements2": "获取和开启：需困难模式并击败世纪之花",

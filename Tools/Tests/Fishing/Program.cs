@@ -185,7 +185,11 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
        "Leaving the hive world restores water-only guidance");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
    Check(lines.Count==4&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
-    &&entry.Crate.CanRightClick()==(expected=="Ready"),"Actual crate tooltip reports the first unmet world condition and agrees with opening across all world combinations");
+    &&entry.Crate.CanRightClick()==(expected=="Ready")
+    && lines[0].OverrideColor == (expected == "Ready" ? new Color(140, 230, 175) : new Color(255, 185, 100))
+    && (expected != "Ready" || lines[0].Text.Contains(culture == "zh-Hans" ? "右键" : "right-click")),
+    "The actual tooltip highlights the first unmet world condition or the right-click action, matching the opening gate");
+   Check(lines.Skip(1).All(line => line.OverrideColor == null), "Color highlights the opening status without recoloring details.");
    var loot = new ItemLoot();
    entry.Crate.ModifyItemLoot(loot);
    var stones = loot.Rules[0]; var material = loot.Rules[1];

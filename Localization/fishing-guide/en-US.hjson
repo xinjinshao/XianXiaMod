@@ -13,7 +13,7 @@
         "LockedLocalCrate": "{0} is locked in {1}.",
         "NextLocalCrate": "First local unlock: {0} in {1}. {2}",
         "NoLocalCrate": "There is no unlocked cultivation crate for your current biome.",
-        "Ready": "Current world: ready to open.",
+        "Ready": "Current world: right-click the crate to open it.",
         "CrateRequirements0": "Catch and open: No additional progression requirement",
         "CrateRequirements1": "Catch and open: Requires a Hardmode world",
         "CrateRequirements2": "Catch and open: Requires Hardmode and Plantera defeated",

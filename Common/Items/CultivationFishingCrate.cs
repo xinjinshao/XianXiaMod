@@ -1,3 +1,4 @@
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent.ItemDropRules;
 using Terraria.ID;
@@ -33,7 +34,9 @@ public abstract class CultivationFishingCrate : ModItem
         Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
     public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
     {
-        tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", OpeningStatusText()));
+        tooltips.Add(new TooltipLine(Mod, "WorldOpeningStatus", OpeningStatusText()) {
+            OverrideColor = CanRightClick() ? new Color(140, 230, 175) : new Color(255, 185, 100)
+        });
         tooltips.Add(new TooltipLine(Mod, "CrateContents", ContentsText()));
         if (ProgressionTier is >= 0 and <= 4)
             tooltips.Add(new TooltipLine(Mod, "CrateRequirements", Terraria.Localization.Language.GetTextValue(
