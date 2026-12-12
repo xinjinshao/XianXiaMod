@@ -47,7 +47,7 @@ Mods: {
 			}
 			ArchivedImmortalSoulContract: {
 				DisplayName: "Archived Immortal Soul Contract"
-				Tooltip: "Equipped: +2 minion slots and +18% summon damage.\nAfter Moon Lord, use 30 mana to summon an Archived Soul with 120 base summon damage. Uses 2 minion slots.\nFires three spread bolts every 1.5 seconds, each dealing 75% damage. Right-click its buff to dismiss it."
+				Tooltip: "Equipped: +2 minion slots and +18% summon damage.\nAfter Moon Lord, use 30 mana to summon an Archived Soul with 120 base summon damage. Uses 2 minion slots.\nFires three spread bolts every 1.5 seconds to cover both sides of its target. Each bolt deals 75% damage. Right-click its buff to dismiss it."
 			}
 			LightningAvoidanceRune: {
 				DisplayName: "Lightning Avoidance Rune"

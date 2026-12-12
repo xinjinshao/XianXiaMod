@@ -21,6 +21,8 @@ public partial class SummonAuditSystem
             ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.ItemType<NascentSoulCloneTalisman>(),
             ModContent.ItemType<CelestialPuppetToken>(), ModContent.ItemType<ArchivedImmortalSoulContract>()
         };
+        int nascent = ModContent.ItemType<NascentSoulCloneTalisman>();
+        int archived = ModContent.ItemType<ArchivedImmortalSoulContract>();
         var context = (Main.netMode, Main.myPlayer, Main.rand, Main.combatText);
         var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
         Player previous = Main.player[0];
@@ -41,20 +43,16 @@ public partial class SummonAuditSystem
             for (int slot = 0; slot < Main.maxNPCs; slot++) Main.npc[slot] = new NPC { whoAmI = slot };
             Vector2 center = new(Main.maxTilesX * 8, 400);
             foreach (int type in items)
-            foreach (int defense in new[] { 0, 20 })
+            foreach (var (defense, clustered) in new[] { (0, false), (20, false), (20, true) })
             {
+                if (clustered && type != nascent && type != archived) continue;
                 Main.rand = new Terraria.Utilities.UnifiedRandom(2583);
                 var actor = new Player { whoAmI = 0, active = true, maxMinions = 2, statMana = 100, Center = center };
                 Main.player[0] = actor;
-                var target = new NPC();
-                target.SetDefaults(NPCID.BlueSlime);
-                target.active = true;
-                target.whoAmI = 0;
-                target.life = target.lifeMax = 100000;
-                target.defense = defense;
-                target.knockBackResist = 0;
-                target.Center = center + new Vector2(340, 0);
-                Main.npc[0] = target;
+                var targets = clustered
+                    ? new[] { CreateTarget(0, 0), CreateTarget(1, -52), CreateTarget(2, 52) }
+                    : new[] { CreateTarget(0, 0) };
+                NPC target = targets[0];
                 actor.MinionAttackTargetNPC = target.whoAmI;
                 Item item = actor.inventory[0] = new Item(type);
                 string name = item.ModItem.Name;
@@ -71,7 +69,8 @@ public partial class SummonAuditSystem
                 for (int frame = 0; frame < frames; frame++)
                 {
                     // The target stays still, but ordinary owner immunity still elapses between updates.
-                    if (target.immune[0] > 0) target.immune[0]--;
+                    foreach (NPC enemy in targets)
+                        if (enemy.immune[0] > 0) enemy.immune[0]--;
                     actor.slotsMinions = 0;
                     int before = target.life;
                     spirit.Update(spirit.whoAmI);
@@ -85,7 +84,29 @@ public partial class SummonAuditSystem
                 bool ranged = spirit.ModProjectile is StarAbyssSpirit or FanContractSpirit;
                 check(spirit.active && target.active && (ranged ? boltDamage > 0 && contactDamage == 0 : contactDamage > 0 && boltDamage == 0),
                     FormattableString.Invariant($"native spirit damage profile: {name}; defense={defense}; frames={frames}; slots={spirit.minionSlots}; contact={contactDamage}; bolts={boltDamage}"));
+                if (clustered)
+                {
+                    int upper = targets[1].lifeMax - targets[1].life;
+                    int lower = targets[2].lifeMax - targets[2].life;
+                    check(targets.All(enemy => enemy.active) && (type == archived ? upper > 0 && lower > 0 : upper == 0 && lower == 0),
+                        FormattableString.Invariant($"native spirit side coverage: {name}; defense={defense}; frames={frames}; marked={boltDamage}; upper={upper}; lower={lower}"));
+                }
                 ClearProjectiles();
+                foreach (NPC enemy in targets) enemy.active = false;
+
+                NPC CreateTarget(int slot, float heightOffset)
+                {
+                    var enemy = new NPC();
+                    enemy.SetDefaults(NPCID.BlueSlime);
+                    enemy.active = true;
+                    enemy.whoAmI = slot;
+                    enemy.life = enemy.lifeMax = 100000;
+                    enemy.defense = defense;
+                    enemy.knockBackResist = 0;
+                    enemy.Center = center + new Vector2(340, heightOffset);
+                    Main.npc[slot] = enemy;
+                    return enemy;
+                }
             }
         }
         finally

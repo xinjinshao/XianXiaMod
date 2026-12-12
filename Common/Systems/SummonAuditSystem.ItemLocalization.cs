@@ -45,7 +45,7 @@ public partial class SummonAuditSystem
             (Key: "StarAbyssLarvaContract", English: "aiming ahead of moving enemies", Chinese: "瞄向敌人移动方向前方"),
             (Key: "NascentSoulCloneTalisman", English: "two spread bolts every 1.25 seconds", Chinese: "每 1.25 秒扇形发射两枚灵弹"),
             (Key: "CelestialPuppetToken", English: "Deals contact damage during the dash", Chinese: "仅在冲刺期间造成接触伤害"),
-            (Key: "ArchivedImmortalSoulContract", English: "three spread bolts every 1.5 seconds", Chinese: "每 1.5 秒扇形发射三枚灵弹")
+            (Key: "ArchivedImmortalSoulContract", English: "three spread bolts every 1.5 seconds to cover both sides of its target", Chinese: "每 1.5 秒扇形发射三枚灵弹，覆盖目标两侧")
         };
         var language = LanguageManager.Instance;
         var originalCulture = language.ActiveCulture;
