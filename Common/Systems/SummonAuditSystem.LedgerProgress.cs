@@ -529,6 +529,15 @@ public partial class SummonAuditSystem
                     "native constructed furnace can be crafted before obtaining Furnace Slag Iron");
                 int riftBlock = ModContent.ItemType<StarAbyssBiomeBlock>();
                 string goldenCoreSource = CultivationStatusText.BreakthroughSource(CultivationStage.GoldenCore);
+                var crystalTooltips = new List<TooltipLine>();
+                new Item(ModContent.ItemType<StarEclipseCrystal>()).ModItem.ModifyTooltips(crystalTooltips);
+                string[] crystalSources = crystalTooltips.Where(line => line.Name.StartsWith("GoldenCoreCrystalSource", StringComparison.Ordinal))
+                    .Select(line => line.Text).ToArray();
+                check(crystalSources.Length == 3 && goldenCoreSource.StartsWith(string.Join(" ", crystalSources), StringComparison.Ordinal)
+                    && crystalSources[0].Contains(Lang.GetNPCNameValue(ModContent.NPCType<AbyssalStarWomb>()))
+                    && crystalSources[2].Contains(Lang.GetItemNameValue(ModContent.ItemType<AbyssalStarWombBag>()))
+                    && crystalSources.All(line => !line.Contains("{") && !line.Contains("Mods.XianXia.")),
+                    "native Star Eclipse Crystal and ledger agree on the localized breakthrough gate and loot sources");
                 check(goldenCoreSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<BlackFurnaceIronGolem>()))
                     && goldenCoreSource.Contains(culture == GameCulture.CultureName.Chinese ? "夜晚" : "at night"),
                     "native Golden Core source identifies the prior boss and nighttime requirement");

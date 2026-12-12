@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -12,6 +13,13 @@ public class StarEclipseCrystal : ModItem
 {
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
+
+    public override void ModifyTooltips(List<TooltipLine> tooltips)
+    {
+        string[] sources = CultivationStatusText.GoldenCoreCrystalSources();
+        for (int index = 0; index < sources.Length; index++)
+            tooltips.Add(new TooltipLine(Mod, "GoldenCoreCrystalSource" + index, sources[index]));
+    }
 
     public override void SetDefaults()
 

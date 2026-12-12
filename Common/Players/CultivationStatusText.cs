@@ -87,7 +87,7 @@ public static class CultivationStatusText
                 ItemName("FurnaceBiomeBlock"), SunkenFurnaceVeinBiome.RequiredTiles, NpcName("FurnaceAshGolem"),
                 NpcName("TribulationCloudAvatar"), NpcName("GardenWarden"), ItemName("SummonThunderCallingJade"),
                 ItemName("ThunderBiomeBlock"), ThunderMarshCloudsBiome.RequiredTiles),
-            CultivationStage.GoldenCore => Language.GetTextValue(key, NpcName("AbyssalStarWomb"), NpcName("StarEclipsedCultivator"),
+            CultivationStage.GoldenCore => string.Join(" ", GoldenCoreCrystalSources()) + " " + Language.GetTextValue(key,
                 ItemName("StarAbyssBiomeBlock"), StarAbyssRiftBiome.RequiredTiles, ItemName("StarAbyssFishingCrate"),
                 ItemName("StarAbyssMembrane"), ItemName("SummonStarAbyssMembrane"), NpcName("BlackFurnaceIronGolem")),
             CultivationStage.NascentSoul => Language.GetTextValue(key, NpcName("ArchiveScrollSpirit"), NpcName("FormlessSwordSoul"),
@@ -131,6 +131,14 @@ public static class CultivationStatusText
 
     internal static string FoundationCoreSource() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationCoreSource",
         NpcName("SpiritVeinWyrm"));
+
+    internal static string[] GoldenCoreCrystalSources() =>
+    [
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreGate", NpcName("AbyssalStarWomb")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreRiftSource", NpcName("StarEclipsedCultivator")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreBossSource",
+            NpcName("AbyssalStarWomb"), ItemName("AbyssalStarWombBag"))
+    ];
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");
     private static string ItemName(string name) => Language.GetTextValue("Mods.XianXia.Items." + name + ".DisplayName");
 
