@@ -15,6 +15,7 @@ using XianXia.Content.Biomes;
 using XianXia.Content.Items.BossSummons;
 using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles;
 using XianXia.Content.Tiles.Construction;
@@ -500,6 +501,23 @@ public partial class SummonAuditSystem
             check(scan.Count(type) == threshold && actor.InModBiome<TBiome>() && enemy.SpawnChance(spawn) > 0f,
                 $"native movement refreshes the rebuilt {name} and restores its enemy spawn eligibility");
             CheckSummons(actor, true, "after rebuilding");
+
+            if (typeof(TBiome) == typeof(MoonboneAbyssBiome))
+            {
+                int natural = ModContent.TileType<MoonboneTile>();
+                Main.tile[lastX, lastY].TileType = (ushort)natural;
+                actor.Center += new Vector2(9 * 16, 0);
+                scan.Count(natural);
+                actor.Center = center;
+                loader.UpdateBiomes(actor);
+                check(scan.Count(type) == threshold - 1 && scan.Count(natural) == 1 && actor.InModBiome<TBiome>(),
+                    "native Moonbone Abyss counts a mix of natural and constructed tiles at its threshold");
+                NPC.downedMoonlord = false;
+                AuditPlacedItemRecovery(check, actor, lastX, lastY, ModContent.ItemType<Moonbone>());
+                check(actor.inventory.Count(item => item.type == ModContent.ItemType<Moonbone>() && item.stack == 1) == 1
+                    && recovered.type == blockItemType && recovered.stack == 1,
+                    "native pre-Moon Lord mining yields Moonbone from natural terrain and preserves the distinct constructed block refund");
+            }
         }
         finally
         {
