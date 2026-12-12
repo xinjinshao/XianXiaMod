@@ -1863,8 +1863,12 @@ def run(engine, dotnet, package, readers, world):
                 if step == 0:
                     for name in roles:
                         wait_for(name, f"Loopback progression housing {name} ready")
-                    if progression_housing:
-                        print("Verified remote inventory and realm unlock apprentice housing on server and both clients", flush=True)
+                if step in (1, 2):
+                    for index, name in enumerate(roles[1:]):
+                        stock = int(step == 2 or index == 0)
+                        wait_for(name, f"Loopback progression apprentice {name} step={step} foundation={stock}")
+                    if step == 2 and progression_housing:
+                        print("Verified apprentice housing and separate pill stock on both clients", flush=True)
                         return
                 if step >= 4:
                     mask = (8, 24, 56, 120, 248, 504)[stage - 3]

@@ -1,7 +1,9 @@
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Items.Guides;
@@ -170,6 +172,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (matching == 45)
         {
             if (progressionStep == 0 && !CheckProgressionHousing(ready: true)) return;
+            if (!server && progressionStep is 1 or 2 && !CheckProgressionPillStock(step[Main.myPlayer].Stage))
+                return;
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
             if (progressionStep >= 4) awaitingTrial = true;
             else progressionStep++;
@@ -182,6 +186,40 @@ public sealed partial class LocalMultiplayerAuditSystem
                 $"{p.name}/{p.GetModPlayer<XianXiaPlayer>().cultivationStage}/{p.inventory[0].ModItem?.Name}/{p.inventory[0].stack}"));
             FailWipe($"progression {progressionStep} cooldown={cooldownSeen} {details}");
         }
+    }
+
+    private bool CheckProgressionPillStock(int expectedStage)
+    {
+        int apprentice = ModContent.NPCType<HerbSectApprentice>();
+        int condensation = Mod.Find<ModItem>("QiCondensingPill").Type;
+        int foundation = Mod.Find<ModItem>("FoundationPill").Type;
+        var resident = new NPC();
+        resident.SetDefaults(apprentice);
+        var shop = NPCShopDatabase.AllShops.OfType<NPCShop>().Single(entry => entry.NpcType == apprentice && entry.Name == "Shop");
+        var stock = new List<Item>();
+        shop.FillShop(stock, resident);
+        var shelf = new Chest();
+        stock.CopyTo(shelf.item, 0);
+        NPCLoader.ModifyActiveShop(resident, shop.Name, shelf.item);
+
+        bool unlocked = expectedStage >= (int)HerbSectApprentice.FoundationPillStage;
+        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+        string pill = Lang.GetItemNameValue(foundation);
+        string available = Language.GetTextValue(prefix + "Available", pill);
+        string locked = Language.GetTextValue(prefix + "RealmRequirement", pill,
+            CultivationStatusText.StageName(HerbSectApprentice.FoundationPillStage));
+        string dialogue = resident.ModNPC.GetChat();
+        if (shelf.item.Count(item => item?.type == condensation) != 1
+            || shelf.item.Count(item => item?.type == foundation) != (unlocked ? 1 : 0)
+            || dialogue.Contains(available, System.StringComparison.Ordinal) != unlocked
+            || dialogue.Contains(locked, System.StringComparison.Ordinal) == unlocked
+            || available.StartsWith(prefix, System.StringComparison.Ordinal) || locked.StartsWith(prefix, System.StringComparison.Ordinal))
+        {
+            FailWipe($"unexpected local apprentice stock or dialogue at stage {expectedStage}");
+            return false;
+        }
+        Report($"Loopback progression apprentice {role} step={progressionStep} foundation={(unlocked ? 1 : 0)}");
+        return true;
     }
 
     private bool CheckHousingInventory(bool server)
