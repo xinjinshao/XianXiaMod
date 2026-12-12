@@ -2768,6 +2768,33 @@ public partial class SummonAuditSystem
                 && ReloadedCount(ItemID.WorkBench) == 1 && ReloadedCount(ItemID.WoodFishingPole) == 1
                 && ReloadedCount(talisman) == 0 && ReloadedCount(ModContent.ItemType<SpiritVeinFishingCrate>()) == 0,
                 "native reloaded freshwater angler keeps original gear and exact loot remainders without restoring spent items");
+            reloaded.whoAmI = learner.whoAmI;
+            reloaded.active = true;
+            reloaded.Center = learner.Center;
+            Main.player[learner.whoAmI] = reloaded;
+            try
+            {
+                var before = reloadedState.CaptureSnapshot();
+                var spentTalisman = new Item(talisman);
+                check(!CombinedHooks.CanUseItem(reloaded, spentTalisman)
+                    && spentTalisman.ModItem.UseItem(reloaded) is false
+                    && reloadedState.CaptureSnapshot() == before,
+                    "native reloaded starter cannot resume or repeat the completed awakening");
+                string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+                    CultivationStatusText.StageName(CultivationStage.QiCondensation),
+                    Lang.GetItemNameValue(ModContent.ItemType<QiCondensingPill>()));
+                string preparation = SectLedger.GetPreparation(reloaded);
+                check(preparation.StartsWith(next, StringComparison.Ordinal)
+                    && preparation.Contains(CultivationStatusText.BreakthroughSource(CultivationStage.QiCondensation),
+                        StringComparison.Ordinal)
+                    && !preparation.Contains(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening),
+                        StringComparison.Ordinal)
+                    && reloadedState.CaptureSnapshot() == before,
+                    "native reloaded freshwater ledger advances to condensation preparation without mutating the saved progress");
+                AuditPlaceCarriedWorkbench(check, reloaded, x, y);
+                AuditRecoverCarriedWorkbench(check, reloaded, x, y);
+            }
+            finally { Main.player[learner.whoAmI] = learner; }
         }
         finally
         {
