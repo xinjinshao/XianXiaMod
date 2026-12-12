@@ -371,14 +371,16 @@ public partial class SummonAuditSystem
                 if (warnings == 0)
                 {
                     AuditPurchasedTrialStrikeTargets(check, actor, released.Single());
-                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single());
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), hasFloor: false);
                 }
+                if (warnings == 1)
+                    AuditPurchasedTrialStrikeFlight(check, actor, released.Single(), hasFloor: true);
                 warnings++;
             }
             check(warnings > 0 && warnings == (initial.Timer - 1) / interval,
                 "native purchased Foundation trial schedules each expected warning across its full countdown");
             Projectile[] remnants = Strikes();
-            check(remnants.Length == warnings - 1 && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
+            check(remnants.Length == warnings - 2 && remnants.All(shot => shot.ModProjectile.CanDamage() == false),
                 "native purchased Foundation trial completion immediately disarms its previously released strikes");
             foreach (Projectile strike in remnants)
             {
@@ -420,11 +422,11 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditPurchasedTrialStrikeFlight(Action<bool, string> check, Player actor, Projectile strike)
+    private static void AuditPurchasedTrialStrikeFlight(Action<bool, string> check, Player actor, Projectile strike, bool hasFloor)
     {
         var origin = strike.Center.ToTileCoordinates();
         const int corridorWidth = 5;
-        int rows = (TribulationLightningProjectile.Lifetime * 18 + strike.height) / 16 + 3;
+        int rows = hasFloor ? 14 : (TribulationLightningProjectile.Lifetime * 18 + strike.height) / 16 + 3;
         var terrain = new AuditTileSnapshot[corridorWidth, rows];
         int left = origin.X - corridorWidth / 2, top = Math.Max(0, origin.Y - 2);
         var originalCenter = actor.Center;
@@ -437,6 +439,27 @@ public partial class SummonAuditSystem
             for (int y = 0; y < rows; y++)
                 Main.tile[left + x, top + y].ClearEverything();
             actor.Center = strike.Center + new Microsoft.Xna.Framework.Vector2(160f, 0f);
+            if (hasFloor)
+            {
+                int floor = top + rows - 1;
+                for (int x = 0; x < corridorWidth; x++)
+                {
+                    Tile tile = Main.tile[left + x, floor];
+                    tile.HasTile = true;
+                    tile.TileType = TileID.Stone;
+                }
+                strike.Update(strike.whoAmI);
+                check(strike.active && strike.ModProjectile.CanDamage() == true,
+                    "native purchased Foundation lightning is active before reaching the solid floor");
+                int frame = 1;
+                for (; frame < TribulationLightningProjectile.Lifetime && strike.active; frame++)
+                    strike.Update(strike.whoAmI);
+                float bottom = strike.position.Y + strike.height;
+                check(!strike.active && frame < TribulationLightningProjectile.Lifetime
+                    && bottom >= floor * 16f - 18f && bottom < (floor + 1) * 16f,
+                    $"native purchased Foundation lightning collides before natural expiry: frame={frame}; bottom={bottom}; floor={floor * 16}");
+                return;
+            }
             float initialX = strike.Center.X;
             bool descendsForFullLifetime = true;
             for (int frame = 1; frame < TribulationLightningProjectile.Lifetime; frame++)
