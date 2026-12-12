@@ -40,7 +40,7 @@ public abstract class HostileJudgmentBeamProjectile : ModProjectile
         return (double)targetHitbox.X + targetHitbox.Width > left && targetHitbox.X < left + BeamWidth
             && (double)targetHitbox.Y + targetHitbox.Height > top && targetHitbox.Y < top + BeamHeight;
     }
-    public override bool CanHitPlayer(Player target) => target != null && CanDamage() == true && target.active && !target.dead
+    public override bool CanHitPlayer(Player target) => CanDamage() == true && target is { active: true, dead: false, ghost: false }
         && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && float.IsFinite(target.velocity.X) && float.IsFinite(target.velocity.Y)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);

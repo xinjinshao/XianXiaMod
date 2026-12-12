@@ -99,6 +99,16 @@ Check(victim.Duration==120,"Native field debuff duration preserved");
 field.Projectile.timeLeft=50;Collision.Blocked=true;int buffBefore=victim.BuffCalls;
 Check(!field.CanHitPlayer(victim),"Solid wall blocks field damage");field.OnHitPlayer(victim,default);Check(victim.BuffCalls==buffBefore,"Solid wall blocks debuff");Collision.Blocked=false;
 victim.dead=true;Check(!field.CanHitPlayer(victim),"Dead players cannot receive field hits");victim.dead=false;victim.active=false;Check(!field.CanHitPlayer(victim),"Inactive players cannot receive field hits");victim.active=true;
+void CheckSpectatorHit(Terraria.ModLoader.ModProjectile attack, string name)
+{
+    var spectator = new Player();
+    Check(attack.CanHitPlayer(spectator), $"{name} can hit an eligible combatant.");
+    spectator.ghost = true;
+    attack.OnHitPlayer(spectator, default);
+    Check(!attack.CanHitPlayer(spectator) && spectator.BuffCalls == 0,
+        $"{name} cannot hit or debuff an active ghost.");
+}
+CheckSpectatorHit(field, "Boss array field");
 foreach(int mode in new[]{0,NetmodeID.Server,NetmodeID.MultiplayerClient}) {
  Main.netMode=mode;Main.dedServ=true;
  foreach(int left in new[]{120,76,75,16,15,1}) {
@@ -200,6 +210,7 @@ foreach(bool playerOrigin in new[]{false,true})foreach(int mode in new[]{0,1,2})
  if(!awaitsCancel){Check(bolt.Projectile.velocity==Microsoft.Xna.Framework.Vector2.Zero,"invalid lightning stops movement");var target=new Player();int before=target.BuffCalls;bolt.OnHitPlayer(target,default);Check(target.BuffCalls==before,"invalid lightning cannot apply disorder");}
 }
 Main.netMode=0;var activeBolt=new TribulationLightningProjectile();activeBolt.SetDefaults();activeBolt.Projectile.velocity=new(0,11);var boltVictim=new Player();Collision.Blocked=false;activeBolt.OnHitPlayer(boltVictim,default);Check(boltVictim.BuffCalls==1&&boltVictim.Duration==180,"valid lightning preserves three-second buff");Collision.Blocked=true;activeBolt.OnHitPlayer(boltVictim,default);Check(!activeBolt.CanHitPlayer(boltVictim)&&boltVictim.BuffCalls==1,"wall blocks released lightning hit and buff");Collision.Blocked=false;
+CheckSpectatorHit(activeBolt, "Tribulation lightning");
 using(var payload=new MemoryStream()){using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true))activeBolt.SendExtraAI(writer);Check(payload.Length==27,"released lightning uses shared twenty-seven-byte layout");var bytes=payload.ToArray();for(int length=0;length<27;length++){var partialBolt=new TribulationLightningProjectile();partialBolt.SetDefaults();try{using var partial=new MemoryStream(bytes[..length]);partialBolt.ReceiveExtraAI(new BinaryReader(partial));throw new Exception("truncated lightning accepted");}catch(EndOfStreamException){}Check(partialBolt.Projectile.timeLeft==120,"lightning truncated payload age remains atomic");}}
 activeBolt.Projectile.Center=new(float.NaN,0);Check(activeBolt.CanDamage()==false,"non-finite lightning geometry cannot damage");
 
@@ -222,6 +233,7 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  if(mode!=1){var remote=new BossSpiritBoltProjectile();remote.SetDefaults();stream.Position=0;remote.ReceiveExtraAI(new BinaryReader(stream));remote.Projectile.timeLeft=240;Check(remote.CanDamage()==false,"spirit bolt cancelled packet cannot revive");}
 }
 Main.netMode=0;var normalBolt=new BossSpiritBoltProjectile();normalBolt.SetDefaults();Collision.Blocked=false;var spiritBoltVictim=new Player();normalBolt.OnHitPlayer(spiritBoltVictim,default);Check(spiritBoltVictim.Duration==60,"spirit bolt preserves buff duration");Collision.Blocked=true;int boltBuffCount=spiritBoltVictim.BuffCalls;normalBolt.OnHitPlayer(spiritBoltVictim,default);Check(spiritBoltVictim.BuffCalls==boltBuffCount,"spirit bolt wall blocks buff");Collision.Blocked=false;
+CheckSpectatorHit(normalBolt, "Boss spirit bolt");
 foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  Main.netMode=0;Main.dedServ=true;Main.player=[new(),new()];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i,active=false}).ToArray();var parent=Main.npc[3];parent.active=true;PrimeIdentity(parent);var enemyBolt=new EnemySpiritBoltProjectile();enemyBolt.SetDefaults();enemyBolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(parent));Check(enemyBolt.Projectile.hostile&&!enemyBolt.Projectile.friendly&&enemyBolt.Projectile.timeLeft==180,"enemy bolt preserves hostile metadata");Check(enemyBolt.CanDamage()==true,"enemy bolt living source permits harm");Main.netMode=mode;
  if(reason==0)parent.active=false;else if(reason==1)Main.player[0].dead=true;else if(reason==2)enemyBolt.Projectile.timeLeft=181;else if(reason==3)enemyBolt.Projectile.velocity=new(float.NaN,0);
@@ -239,6 +251,7 @@ foreach(int mode in new[]{0,1,2})foreach(int reason in new[]{0,1,2,3,4}){
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))enemyBolt.SendExtraAI(writer);Check(packet.Length==27,"enemy bolt source packet twenty-seven bytes");
 }
 Main.netMode=0;var cleanEnemyBolt=new EnemySpiritBoltProjectile();cleanEnemyBolt.SetDefaults();Collision.Blocked=true;Check(!cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt wall filter");Collision.Blocked=false;Check(cleanEnemyBolt.CanHitPlayer(new Player()),"enemy bolt valid player hit");
+CheckSpectatorHit(cleanEnemyBolt, "Enemy spirit bolt");
 
 foreach(int mode in new[]{0,1,2}) {
  Main.netMode=mode;Main.dedServ=true;Main.player=[new(),new()];Main.npc=Enumerable.Range(0,Main.maxNPCs).Select(i=>new NPC{whoAmI=i,active=false}).ToArray();var parent=Main.npc[3];parent.active=true;PrimeIdentity(parent);
@@ -246,6 +259,7 @@ foreach(int mode in new[]{0,1,2}) {
  Check(beam.Projectile.width==32&&beam.Projectile.height==32&&beam.Projectile.netImportant&&beam.Projectile.hostile&&!beam.Projectile.friendly,"Tablet beam actual defaults and late join metadata");
  for(int age=0;age<=31;age++){beam.Projectile.timeLeft=age;Check(beam.CanDamage()==(age>0&&age<=30),"Tablet beam bounded active lifetime");}
  beam.Projectile.timeLeft=30;Collision.Blocked=true;Check(!beam.CanHitPlayer(new Player()),"Tablet beam does not hit through wall");Collision.Blocked=false;
+ CheckSpectatorHit(beam, "Tablet judgment beam");
  Check(beam.CanHitPlayer(new Player()),"Tablet beam accepts valid player");parent.active=false;beam.AI();Check(beam.CanDamage()==false,"Tablet beam source loss immediately harmless");Check(beam.Projectile.timeLeft==(mode==1?30:6),"Tablet beam authority fades invalid source; client waits");
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))beam.SendExtraAI(writer);Check(packet.Length==27,"Tablet beam retains shared source and age wire format");
 }

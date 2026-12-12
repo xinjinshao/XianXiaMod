@@ -56,7 +56,7 @@ public partial class BossArrayFieldProjectile : ModProjectile
     }
 
     public override bool CanHitPlayer(Player target) => CanDamage() == true
-        && target is { active: true, dead: false } && sourceBinding.AllowsPlayerTarget(target)
+        && target is { active: true, dead: false, ghost: false } && sourceBinding.AllowsPlayerTarget(target)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
     public override bool? CanHitNPC(NPC target) => sourceBinding.CanHitNPC();
 
