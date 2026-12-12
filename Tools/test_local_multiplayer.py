@@ -1849,7 +1849,7 @@ def run(engine, dotnet, package, readers, world):
             verify_live_boss_scaling((root / "server.log").read_text(encoding="utf8", errors="replace"), encounters)
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
-            wait_for("Reader0", "Loopback garden dash windows Reader0 warning=")
+                wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:

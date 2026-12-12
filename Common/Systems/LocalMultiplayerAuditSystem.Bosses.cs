@@ -3,6 +3,7 @@ using System.Linq;
 using Terraria;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
+using XianXia.Content.NPCs.Bosses;
 
 namespace XianXia.Common.Systems;
 
@@ -12,11 +13,12 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int bossIndex, bossAttempt;
     private bool masterAudit;
     private int contactStartLife, contactLoss, contactHitDamage, contactBaseDamage;
-    private bool gardenDashPrepared;
-    private int gardenWarningFrames, gardenRecoveryFrames;
-    private bool GardenDashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name == "GardenWarden";
+    private bool dashPrepared;
+    private int dashWarningFrames, dashRecoveryFrames;
+    private enum DashWindow { Idle, Warning, Active, Recovery }
+    private bool DashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
     private string ContactSampleBoss => phase == Phase.Bosses && !handoff && role == "Reader0"
-        && (GardenDashEncounter || bossAttempt == 0 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem"))
+        && (DashEncounter || bossAttempt == 0 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem"))
         ? Encounters[bossIndex].Name : null;
     private static readonly string[] Attempts = { "both", "solo0", "solo1" };
     private static readonly (string Name, string Flag, int Reputation)[] Encounters =
@@ -45,7 +47,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 contactLoss = contactStartLife - Main.LocalPlayer.statLife;
                 if (contactLoss != contactHitDamage || contactLoss < contactBaseDamage * 4 / 5
-                    || contactLoss > contactBaseDamage * 6 / 5 || GardenDashEncounter && gardenWarningFrames < 10)
+                    || contactLoss > contactBaseDamage * 6 / 5 || DashEncounter && dashWarningFrames < 10)
                 {
                     FailWipe($"{sampleBoss} contact loss={contactLoss} hit={contactHitDamage} expected near {contactBaseDamage}");
                     return;
@@ -130,18 +132,24 @@ public sealed partial class LocalMultiplayerAuditSystem
             spawned.netUpdate = true;
         }
         NPC boss = Main.npc.FirstOrDefault(n => n.active && n.type == type);
-        if (boss?.ModNPC is global::XianXia.Content.NPCs.Bosses.GardenWarden garden && GardenDashEncounter)
+        if (boss != null && DashEncounter)
         {
-            if (server && !gardenDashPrepared && garden.HasLivingBattleTarget)
+            if (server && !dashPrepared && BossTargeting.HasLivingTarget(boss)
+                && (boss.ModNPC is not GardenWarden garden || garden.HasLivingBattleTarget))
             {
                 boss.life = boss.lifeMax / 4;
-                boss.ai[0] = 2f; // Enter the actual recovery preceding the final-phase dash warning.
-                boss.ai[1] = 0f;
+                if (boss.ModNPC is GardenWarden)
+                {
+                    boss.ai[0] = 2f; // Recovery leading into the final-phase warning.
+                    boss.ai[1] = 0f;
+                }
+                else
+                    boss.ai[1] = 179f; // Last chase tick before the charge.
                 boss.velocity = Microsoft.Xna.Framework.Vector2.Zero;
                 boss.netUpdate = true;
-                gardenDashPrepared = true;
+                dashPrepared = true;
             }
-            if (role == "Reader0" && !SampleGardenDash(boss)) return;
+            if (role == "Reader0" && !SampleDash(boss, encounter.Name)) return;
         }
         if (boss != null && ContactSampleBoss != null && contactLoss == 0)
         {
@@ -237,6 +245,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report($"Loopback monument {role} {encounter.Name} {attempt} held={heldMonuments}");
             Report($"Loopback defeated {role} {encounter.Name} {attempt} count={bossIndex + 1} bags={expectedTotal} reputation={DownedBossSystem.SectReputation}");
             contactStartLife = contactLoss = contactHitDamage = contactBaseDamage = 0;
+            dashPrepared = false;
+            dashWarningFrames = dashRecoveryFrames = 0;
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
@@ -249,26 +259,47 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
     }
 
-    private bool SampleGardenDash(NPC boss)
+    private static DashWindow GetDashWindow(NPC boss)
     {
-        const int warning = 3, dash = 4, recovery = 5, requiredFrames = 10;
+        if (boss.ModNPC is GardenWarden)
+            return boss.ai[0] switch
+            {
+                3f => DashWindow.Warning,
+                4f => DashWindow.Active,
+                5f => DashWindow.Recovery,
+                _ => DashWindow.Idle
+            };
+        float elapsed = -boss.ai[1];
+        if (elapsed <= 0f) return DashWindow.Idle;
+        if (elapsed <= BlackFurnaceIronGolem.ChargeWarningTicks) return DashWindow.Warning;
+        return elapsed <= BlackFurnaceIronGolem.ChargeWarningTicks + BlackFurnaceIronGolem.ChargeDashTicks
+            ? DashWindow.Active : DashWindow.Recovery;
+    }
+
+    private bool SampleDash(NPC boss, string name)
+    {
+        const int requiredFrames = 10;
+        DashWindow window = GetDashWindow(boss);
         Player player = Main.LocalPlayer;
-        if (boss.ai[0] == warning && contactLoss == 0)
+        if (window == DashWindow.Warning && contactLoss == 0)
         {
             if (contactStartLife != 0 && player.statLife != contactStartLife)
-                FailWipe("garden warning dealt damage while overlapping");
+            {
+                FailWipe($"{name} warning dealt damage while overlapping");
+                return false;
+            }
             if (contactStartLife == 0)
             {
                 player.ConsumedLifeCrystals = 15;
                 player.statLife = contactStartLife = 400;
             }
-            gardenWarningFrames++;
+            dashWarningFrames++;
         }
-        if (boss.ai[0] == recovery && contactLoss > 0 && gardenRecoveryFrames < requiredFrames)
+        if (window == DashWindow.Recovery && contactLoss > 0 && dashRecoveryFrames < requiredFrames)
         {
             if (player.statLife != contactStartLife - contactLoss)
             {
-                FailWipe("garden recovery dealt damage while overlapping");
+                FailWipe($"{name} recovery dealt damage while overlapping");
                 return false;
             }
             player.immune = false;
@@ -276,11 +307,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             System.Array.Clear(player.hurtCooldowns);
             player.Center = boss.Center;
             player.velocity = Microsoft.Xna.Framework.Vector2.Zero;
-            if (++gardenRecoveryFrames == requiredFrames)
-                Report($"Loopback garden dash windows Reader0 warning={gardenWarningFrames} recovery={gardenRecoveryFrames} loss={contactLoss}");
+            if (++dashRecoveryFrames == requiredFrames)
+            {
+                if (boss.ModNPC is BlackFurnaceIronGolem furnace && !furnace.ArmorExposed)
+                {
+                    FailWipe("furnace armor remained closed during recovery");
+                    return false;
+                }
+                Report($"Loopback dash windows Reader0 {name} warning={dashWarningFrames} recovery={dashRecoveryFrames} loss={contactLoss}");
+            }
             return false;
         }
-        return contactLoss > 0 ? gardenRecoveryFrames >= requiredFrames : boss.ai[0] is warning or dash;
+        return contactLoss > 0 ? dashRecoveryFrames >= requiredFrames : window is DashWindow.Warning or DashWindow.Active;
     }
 
     internal void RecordBossContact(Player player, NPC npc, Player.HurtInfo info)
@@ -288,9 +326,9 @@ public sealed partial class LocalMultiplayerAuditSystem
         string sampleBoss = ContactSampleBoss;
         if (sampleBoss == null || player != Main.LocalPlayer || contactStartLife == 0 || contactHitDamage != 0
             || npc.ModNPC?.Name != sampleBoss) return;
-        if (GardenDashEncounter && npc.ai[0] != 4f)
+        if (DashEncounter && GetDashWindow(npc) != DashWindow.Active)
         {
-            FailWipe($"garden contact outside active dash: phase={npc.ai[0]}");
+            FailWipe($"{sampleBoss} contact outside active dash: phase={GetDashWindow(npc)}");
             return;
         }
         contactBaseDamage = npc.damage;
