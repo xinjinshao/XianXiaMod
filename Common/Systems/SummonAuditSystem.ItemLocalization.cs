@@ -34,6 +34,9 @@ public partial class SummonAuditSystem
                 EnglishTip: "Placeable trophy", ChineseTip: "纪念灵脉蠕虫的可放置战利品"),
             (Key: "TornTalismanPaper", English: "Torn Talisman Paper", Chinese: "残符纸",
                 EnglishTip: "Scrap paper from a talisman bat", ChineseTip: "符纸蝠掉落的残破符纸"),
+            (Key: "SpiritVeinIncense", English: "Spirit Vein Incense", Chinese: "灵脉香",
+                EnglishTip: "Summons the Spirit Vein Wyrm at any time or location. No cultivation realm required.",
+                ChineseTip: "可在任意时间和地点召唤灵脉蠕虫，无修行境界要求。"),
         };
         var language = LanguageManager.Instance;
         var originalCulture = language.ActiveCulture;

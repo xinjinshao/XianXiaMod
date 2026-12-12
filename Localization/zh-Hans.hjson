@@ -31,7 +31,7 @@ Mods: {
 
 			SpiritVeinIncense: {
 				DisplayName: 灵脉香
-				Tooltip: 召唤灵脉蠕虫。这是第一场修行试炼。
+				Tooltip: 可在任意时间和地点召唤灵脉蠕虫，无修行境界要求。
 			}
 
 		}
