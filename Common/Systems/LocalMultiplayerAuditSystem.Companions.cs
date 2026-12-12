@@ -31,6 +31,34 @@ public sealed class LoopbackCompanionInput : ModPlayer
     }
 }
 
+public sealed class LoopbackCompanionTarget : GlobalNPC
+{
+    internal const int Marker = 6040;
+
+    public override bool IsLoadingEnabled(Mod mod) =>
+        System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0
+        && File.Exists(Path.Combine(Main.SavePath, "companions.enabled"));
+
+    internal static bool IsTarget(NPC npc) => npc.type == NPCID.Paladin && (int)npc.ai[3] / 100 == Marker / 100;
+
+    public override bool PreAI(NPC npc)
+    {
+        if (!IsTarget(npc)) return true;
+        npc.noGravity = true;
+        npc.velocity = Vector2.Zero;
+        npc.damage = 0;
+        return false;
+    }
+
+    public override bool PreKill(NPC npc) => !IsTarget(npc);
+
+    public override void OnHitByProjectile(NPC npc, Projectile projectile, NPC.HitInfo hit, int damageDone)
+    {
+        if (IsTarget(npc) && projectile.ModProjectile is ContractSpiritBolt && damageDone > 0)
+            ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordCompanionHit(npc, projectile);
+    }
+}
+
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int companionStep;
@@ -46,6 +74,15 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionPreviousMana;
     private Item companionPreviousItem;
     private bool companionWorldUnlocked;
+    private bool companionTargetSpawned, companionHitObserved;
+    private Vector2? companionReturnPosition;
+
+    internal void RecordCompanionHit(NPC target, Projectile projectile)
+    {
+        if (IsCompanionInputPlayer(Main.LocalPlayer) && projectile.owner == Main.myPlayer
+            && target.ai[3] == LoopbackCompanionTarget.Marker + companionStep)
+            companionHitObserved = true;
+    }
 
     private bool IsCompanionInputPlayer(Player player) => Main.netMode == NetmodeID.MultiplayerClient
         && player.whoAmI == Main.myPlayer && role == player.name && phase == Phase.Companions
@@ -113,6 +150,18 @@ public sealed partial class LocalMultiplayerAuditSystem
         int expectedOwnerCount = stage is 1 or 3 ? 0 : 1;
         int expectedPeerCount = stage == 3 ? 0 : 1;
         float slots = item.ModItem is ArchivedImmortalSoulContract ? 2f : 1f;
+        bool combat = stage == 0 && item.ModItem is StarAbyssLarvaContract or NascentSoulCloneTalisman or ArchivedImmortalSoulContract;
+        NPC target = combat ? PrepareCompanionTarget(local) : null;
+        if (server && stage == 1 && companionTargetSpawned)
+        {
+            foreach (NPC fixture in Main.ActiveNPCs)
+            {
+                if (!LoopbackCompanionTarget.IsTarget(fixture)) continue;
+                fixture.active = false;
+                NetMessage.SendData(MessageID.SyncNPC, number: fixture.whoAmI);
+            }
+            companionTargetSpawned = false;
+        }
         if (local != null && slots == 2f && stage == 0 && !companionAccessoryEquipped)
         {
             if (local.maxMinions != 1 || !local.armor[CompanionAccessorySlot].IsAir)
@@ -185,11 +234,24 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         // Observe longer than the projectile's initial lifetime to prove buff upkeep.
         if (++companionStableFrames < 240) return;
+        if (combat)
+        {
+            if (target == null || (server ? target.life >= target.lifeMax : !companionHitObserved)) return;
+            Report($"Loopback companion combat {role} step={companionStep} life={target.life}");
+        }
         Report($"Loopback companions {role} step={companionStep} owner={ownerCount} peer={peerCount}");
         companionStep++;
         companionStableFrames = 0;
         companionActionTaken = false;
         companionManaChecked = companionDeniedMana = false;
+        companionHitObserved = false;
+        if (local != null && companionReturnPosition is { } returnPosition)
+        {
+            local.Center = returnPosition;
+            local.velocity = Vector2.Zero;
+            local.fallStart = (int)(local.position.Y / 16);
+            companionReturnPosition = null;
+        }
         if (companionStep != companionItems.Length * 4) return;
         if (local != null)
         {
@@ -198,6 +260,34 @@ public sealed partial class LocalMultiplayerAuditSystem
             local.selectedItem = companionPreviousSelection;
             local.statMana = companionPreviousMana;
         }
+    }
+
+    private NPC PrepareCompanionTarget(Player local)
+    {
+        Vector2 origin = new(Main.spawnTileX * 16, (Main.spawnTileY - 35) * 16);
+        if (local != null)
+        {
+            companionReturnPosition ??= local.Center;
+            local.Center = origin + new Vector2(local.whoAmI * 32, 0);
+            local.velocity = Vector2.Zero;
+            local.fallStart = (int)(local.position.Y / 16);
+        }
+
+        int marker = LoopbackCompanionTarget.Marker + companionStep;
+        if (local == null && !companionTargetSpawned)
+        {
+            Vector2 targetPosition = origin + new Vector2(420, 0);
+            int index = NPC.NewNPC(Main.player[0].GetSource_FromThis(), (int)targetPosition.X, (int)targetPosition.Y,
+                NPCID.Paladin, ai3: marker);
+            if (index >= Main.maxNPCs) return null;
+            NPC target = Main.npc[index];
+            target.Center = targetPosition;
+            target.netUpdate = true;
+            companionTargetSpawned = true;
+        }
+        foreach (NPC npc in Main.ActiveNPCs)
+            if (LoopbackCompanionTarget.IsTarget(npc) && npc.ai[3] == marker) return npc;
+        return null;
     }
 
     private void CheckLiveCompanionBolts(Player local)

@@ -169,6 +169,8 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
             companionActionTaken = companionAccessoryEquipped = false;
             companionInput = companionInputApplied = companionManaChecked = companionDeniedMana = companionWorldUnlocked = false;
             companionPreviousItem = null;
+            companionTargetSpawned = companionHitObserved = false;
+            companionReturnPosition = null;
             return;
         }
         if (File.Exists(Path.Combine(root, "commissions.enabled")))
