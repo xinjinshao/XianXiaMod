@@ -1610,9 +1610,9 @@ public partial class SummonAuditSystem
             int gelShortfall = Math.Max(0, 2 * gelCost - Count(gel));
             AuditCollectIncenseGel(check, actor, gelShortfall, Main.item.Where(item => item.active).ToHashSet());
             int gelBefore = Count(gel);
-            int cloudSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
-            check(cloudSlot >= 0 && Count(ItemID.Cloud) == 0, "native freshwater fixture can supply the vanilla cloud blocks");
-            actor.inventory[cloudSlot] = new Item(ItemID.Cloud, 2 * cloudCost);
+            check(Count(ItemID.Cloud) == 0, "native freshwater character starts with no cloud blocks");
+            AuditMineCloudForSummons(check, actor, x + width + 2, y - 2, 2 * cloudCost);
+            check(Count(ItemID.Cloud) == 2 * cloudCost, "native cloud mining and pickup supplies both summon recipes");
             int summonType = ModContent.ItemType<SummonThunderCallingJade>();
             CraftProgressionAuditItem(check, actor, ModContent.ItemType<ThunderCallingJade>());
             int first = CraftProgressionAuditItem(check, actor, summonType);
@@ -1635,6 +1635,51 @@ public partial class SummonAuditSystem
             adjacency.CopyTo(actor.adjTile, 0);
             scan.ResetScan();
             Main.netMode = mode;
+        }
+    }
+
+    private static void AuditMineCloudForSummons(Action<bool, string> check, Player actor, int x, int y, int required)
+    {
+        const int width = 4;
+        int height = (required + width - 1) / width;
+        var tiles = new AuditTileSnapshot[width + 2, height + 2];
+        for (int dx = -1; dx <= width; dx++)
+        for (int dy = -1; dy <= height; dy++)
+            tiles[dx + 1, dy + 1] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+        var existing = Main.item.Where(item => item.active).ToHashSet();
+        Vector2 previousCenter = actor.Center;
+        try
+        {
+            for (int index = 0; index < required; index++)
+            {
+                Tile cloud = Main.tile[x + index % width, y + index / width];
+                cloud.ClearEverything();
+                cloud.ResetToType(TileID.Cloud);
+            }
+
+            actor.Center = new Vector2((x + width / 2) * 16, (y - 2) * 16);
+            int pickPower = new Item(ItemID.CopperPickaxe).pick;
+            for (int index = 0; index < required; index++)
+            {
+                int column = x + index % width, row = y + index / width;
+                Tile cloud = Main.tile[column, row];
+                for (int hit = 0; hit < 10 && cloud.HasTile; hit++)
+                    actor.PickTile(column, row, pickPower);
+                check(!cloud.HasTile, "native copper pick breaks a placed vanilla cloud tile");
+            }
+            Item[] clouds = Main.item.Where(item => item.active && item.type == ItemID.Cloud && !existing.Contains(item)).ToArray();
+            check(clouds.Sum(item => item.stack) == required, "native mined cloud tiles drop the exact vanilla material count");
+            foreach (Item cloud in clouds)
+                check(actor.GetItem(actor.whoAmI, cloud.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                    "native inventory accepts a mined cloud drop");
+        }
+        finally
+        {
+            actor.Center = previousCenter;
+            foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item))) drop.TurnToAir();
+            for (int dx = -1; dx <= width; dx++)
+            for (int dy = -1; dy <= height; dy++)
+                tiles[dx + 1, dy + 1].Restore(Main.tile[x + dx, y + dy]);
         }
     }
 
