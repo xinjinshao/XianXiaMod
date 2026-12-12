@@ -147,10 +147,20 @@ public class SectLedger : ModItem
         return source + (target switch
         {
             CultivationStage.QiAwakening => FirstTalismanPreparation(player, item, local),
-            CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local),
+            CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local)
+                + PillSellerGuidance(player, item),
             CultivationStage.NascentSoul => ScrollSellerGuidance(player, item),
             _ => BreakthroughBagPreparation(player, item, local)
         });
+    }
+
+    private static string PillSellerGuidance(Player player, int item)
+    {
+        int seller = ModContent.NPCType<HerbSectApprentice>();
+        string location = TownLocation(player, seller);
+        return location == null
+            ? "\n" + Guidance("PillShop").Format(Lang.GetNPCNameValue(seller), Lang.GetItemNameValue(item))
+            : "\n" + Guidance("ScrollShop").Format(Lang.GetNPCNameValue(seller), location, Lang.GetItemNameValue(item));
     }
 
     private static string ScrollSellerGuidance(Player player, int item)

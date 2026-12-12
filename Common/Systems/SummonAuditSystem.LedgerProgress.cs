@@ -21,6 +21,7 @@ using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.Items.Weapons;
 using XianXia.Content.NPCs.Bosses;
+using XianXia.Content.NPCs.Town;
 using XianXia.Content.Tiles.BossDecorations;
 
 namespace XianXia.Common.Systems;
@@ -822,6 +823,7 @@ public partial class SummonAuditSystem
                 var state = actor.GetModPlayer<XianXiaPlayer>();
                 AuditFirstTalismanPreparation(check, ledger);
                 AuditEarlyPillPreparation(check, ledger);
+                AuditEarlyPillSeller(check, ledger);
                 ExportLedgerClientCharacters(check);
                 ExportPanelClientCharacter(check);
                 AuditPlacedAlchemyStationGuidance(check, ledger);
@@ -1075,6 +1077,52 @@ public partial class SummonAuditSystem
             && restored.inventory.Count(InscribedEquipment.IsEligible) == targets.Length
             && RefinedArtifact.GetLevel(restoredTargets[0]) == 3 && RefinedArtifact.IsAwakened(restoredTargets[0]),
             "native panel client fixture preserves a second page of forge targets and an awakened skill weapon");
+    }
+
+    private static void AuditEarlyPillSeller(Action<bool, string> check, SectLedger ledger)
+    {
+        int type = ModContent.NPCType<HerbSectApprentice>();
+        var actor = new Player { active = true, Center = new Vector2(1600, 1600) };
+        int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        var saved = Enumerable.Range(0, Main.maxNPCs).Where(i => i == slot || Main.npc[i].type == type)
+            .ToDictionary(i => i, i => Main.npc[i]);
+        try
+        {
+            foreach (int index in saved.Keys)
+                Main.npc[index] = new NPC { whoAmI = index };
+            NPC seller = Main.npc[slot];
+            seller.SetDefaults(type);
+            seller.Center = actor.Center + new Vector2(-160, 80);
+            string offset = ledger.GetLocalization("Guidance.SupplyOffset").Format(
+                ledger.GetLocalization("Guidance.SupplyLeft").Format(10), ledger.GetLocalization("Guidance.SupplyDown").Format(5));
+            foreach (var (realm, pill) in new[] {
+                (CultivationStage.QiAwakening, ModContent.ItemType<QiCondensingPill>()),
+                (CultivationStage.QiCondensation, ModContent.ItemType<FoundationPill>())
+            })
+            {
+                var state = actor.GetModPlayer<XianXiaPlayer>();
+                state.cultivationStage = realm;
+                var snapshot = state.CaptureSnapshot();
+                string vendor = Lang.GetNPCNameValue(type), item = Lang.GetItemNameValue(pill);
+                string fallback = ledger.GetLocalization("Guidance.PillShop").Format(vendor, item);
+                string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(vendor, offset, item);
+                seller.active = false;
+                check(SectLedger.GetPreparation(actor).EndsWith(fallback, StringComparison.Ordinal)
+                    && !fallback.Contains("Mods.XianXia."), "native ledger identifies the pill seller before move-in");
+                seller.active = true;
+                check(SectLedger.GetPreparation(actor).EndsWith(directions, StringComparison.Ordinal)
+                    && !directions.Contains("Mods.XianXia."), "native ledger gives the live apprentice offset for the next pill");
+                actor.inventory[0] = new Item(pill);
+                check(!SectLedger.GetPreparation(actor).Contains(directions) && actor.inventory[0].stack == 1
+                    && state.CaptureSnapshot() == snapshot, "native ledger suppresses pill shop directions once the pill is carried");
+                actor.inventory[0].TurnToAir();
+            }
+        }
+        finally
+        {
+            foreach (var (index, resident) in saved)
+                Main.npc[index] = resident;
+        }
     }
 
     private static void AuditEarlyPillPreparation(Action<bool, string> check, SectLedger ledger)
