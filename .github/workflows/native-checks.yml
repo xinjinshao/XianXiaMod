@@ -96,6 +96,8 @@ jobs:
             if ($reports.Count -ne 1) { throw 'Expected one verified world without generated mod content' }
             $vanillaWorld = Join-Path $env:RUNNER_TEMP 'XianXiaStandaloneProbe.wld'
             Copy-Item -LiteralPath (Join-Path $reports[0].Directory.Parent.FullName 'Worlds/SummonProbe.wld') -Destination $vanillaWorld
+            python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --scope fishing --disable-mod-worldgen --language zh-Hans --timeout 240
+            if ($LASTEXITCODE -ne 0) { throw 'Native fishing failed on the standalone .wld with XianXia world generation disabled' }
             python Tools/verify_registered_summons.py --dotnet $dotnetExe --tml $env:TML_ROOT --package $packages[0].FullName --vanilla-world $vanillaWorld --require-foundation-archives --save-route-archives --timeout 600
             if ($LASTEXITCODE -ne 0) { throw 'Registered integration failed on the standalone .wld fixture' }
             $archives = @(Get-ChildItem -Directory -Path '.tml-test/summons-*/save/XianXia/RouteWorlds')
