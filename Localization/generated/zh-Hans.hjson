@@ -123,7 +123,7 @@ Mods: {
 			}
 			StarAbyssMembrane: {
 				DisplayName: "星渊胎膜"
-				Tooltip: "工作台用4星蚀晶和3下品灵石制作，也可从星渊钓鱼匣取得；与灵石合成召唤符。"
+				Tooltip: "工作台用4星蚀晶和3下品灵石制作，也可从星渊钓鱼匣取得。"
 			}
 			StarEclipseArbalest: {
 				DisplayName: "星蚀弩机"

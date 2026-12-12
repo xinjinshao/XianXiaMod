@@ -2,6 +2,7 @@
   Mods: {
     XianXia: {
       MaterialSources: {
+        StarAbyssMembraneCrafting: "在恶魔祭坛或猩红祭坛，加入{0}可制作{1}。加入{0}和{2}可制作{3}。"
         Scope: "普通敌怪来源（不包含全部获得途径）："
         Source: "{0} · {1} · {2}（{3}）"
         SpiritTideEnemySource: "困难模式下，{0}也会从灵潮夜第{1}波起在地表出现。"

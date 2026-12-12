@@ -7,6 +7,7 @@
         SpiritTideEnemySource: "In Hardmode, {0} can also appear on the surface from wave {1} of Spirit Tide Night."
         SpiritTideCompletionSource: "Completing wave three of Spirit Tide Night awards ×{0}."
         FishingSource: "Fishing source: {0} (contains {1}–{2}). {3}"
+        StarAbyssMembraneCrafting: "At a Demon or Crimson Altar, add {0} to craft {1}. Add both {0} and {2} to craft {3}."
         FishingSourceAtBiome: "Fish in water in {4} for {0} (contains {1}–{2}). {3}"
         HoneyFishingSourceAtBiome: "Fish in water or honey in {4} for {0} (contains {1}–{2}). {3}"
         FishingStoneSource: "Each cultivation fishing crate contains {0}–{1} stones. This world can open {2} of {3} crate types."

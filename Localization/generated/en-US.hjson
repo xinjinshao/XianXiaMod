@@ -123,7 +123,7 @@ Mods: {
 			}
 			StarAbyssMembrane: {
 				DisplayName: "Star Abyss Membrane"
-				Tooltip: "Craft at a Work Bench with 4 Star Eclipse Crystals and 3 Low-Grade Spirit Stones, or open a Star Abyss fishing crate; combine with spirit stones for a summon."
+				Tooltip: "Craft at a Work Bench with 4 Star Eclipse Crystals and 3 Low-Grade Spirit Stones, or open a Star Abyss fishing crate."
 			}
 			StarEclipseArbalest: {
 				DisplayName: "Star Eclipse Arbalest"

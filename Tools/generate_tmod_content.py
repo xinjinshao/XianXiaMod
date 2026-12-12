@@ -143,7 +143,7 @@ ITEM_TOOLTIPS_ZH = {
     "garden_broken_key": "工作台用4青木根和3下品灵石制作；与灵石合成守园人召唤符。",
     "old_furnace_ember": "工作台用4炉渣铁和3下品灵石制作；与灵石合成玄炉铁傀召唤符。",
     "thunder_calling_jade": "工作台用8云块、3灵胶和3下品灵石制作；与灵石合成劫云或雷泽蛟召唤符。",
-    "star_abyss_membrane": "工作台用4星蚀晶和3下品灵石制作，也可从星渊钓鱼匣取得；与灵石合成召唤符。",
+    "star_abyss_membrane": "工作台用4星蚀晶和3下品灵石制作，也可从星渊钓鱼匣取得。",
     "heaven_tablet_rubbing": "工作台用4天道碎片和3下品灵石制作，也可从坠天钓鱼匣取得；与灵石合成召唤符。",
     "moonbone_ritual_talisman": "工作台用4月骸和3下品灵石制作；与灵石合成月骨仙君或旧天道核心召唤符。",
     "cloudpiercer_flying_sword": "穿云而过的飞剑。撞击后释放次级云气弹。",
@@ -183,7 +183,7 @@ ITEM_TOOLTIPS_EN = {
     "garden_broken_key": "Craft at a Work Bench with 4 Greenwood Roots and 3 Low-Grade Spirit Stones; combine with spirit stones for the Garden Warden summon.",
     "old_furnace_ember": "Craft at a Work Bench with 4 Furnace Slag Iron and 3 Low-Grade Spirit Stones; combine with spirit stones for the Iron Golem summon.",
     "thunder_calling_jade": "Craft at a Work Bench with 8 Cloud, 3 Spirit Gel and 3 Low-Grade Spirit Stones; combine with spirit stones for either thunder boss summon.",
-    "star_abyss_membrane": "Craft at a Work Bench with 4 Star Eclipse Crystals and 3 Low-Grade Spirit Stones, or open a Star Abyss fishing crate; combine with spirit stones for a summon.",
+    "star_abyss_membrane": "Craft at a Work Bench with 4 Star Eclipse Crystals and 3 Low-Grade Spirit Stones, or open a Star Abyss fishing crate.",
     "heaven_tablet_rubbing": "Craft at a Work Bench with 4 Heaven Dao Fragments and 3 Low-Grade Spirit Stones, or open a Fallen Heaven fishing crate; combine with spirit stones for a summon.",
     "moonbone_ritual_talisman": "Craft at a Work Bench with 4 Moonbone and 3 Low-Grade Spirit Stones; combine with spirit stones for either Moonbone Abyss boss summon.",
     "cloudpiercer_flying_sword": "A flying sword that pierces clouds. Releases a secondary cloud wisp projectile on impact.",
@@ -2421,7 +2421,7 @@ def generate_localization() -> None:
         source = (ROOT / "Localization" / "missing-materials" / f"{culture}.hjson").read_text(encoding="utf-8")
         manual_drop_names[culture] = {
             name: json.loads(label) for name, label in re.findall(
-                r'^\s*(\w+): \{ DisplayName: ("(?:\\.|[^"\\])*") Tooltip:', source, re.MULTILINE
+                r'^\s*(\w+):\s*\{\s*DisplayName:\s*("(?:\\.|[^"\\])*")\s+Tooltip:', source, re.MULTILINE
             )
         }
     for asset_id, (_, _, _, drop, _, _) in ENEMY_DATA.items():
