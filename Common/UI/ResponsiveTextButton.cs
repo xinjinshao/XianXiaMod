@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
@@ -23,14 +24,27 @@ public class ResponsiveTextButton : UITextPanel<string>
         float width = Math.Max(0,GetInnerDimensions().Width);
         if (Math.Abs(width - lastTextWidth) < .01f) return;
         lastTextWidth = width;
-        string shown = fullText;
-        while (shown.Length > 0 && FontAssets.MouseText.Value.MeasureString(shown).X * textScale > width) shown = shown[..^1];
-        if (shown.Length < fullText.Length) {
-            const string suffix = "…";
-            while (shown.Length > 0 && FontAssets.MouseText.Value.MeasureString(shown + suffix).X * textScale > width) shown = shown[..^1];
-            shown = FontAssets.MouseText.Value.MeasureString(suffix).X * textScale <= width ? shown + suffix : "";
-        }
+        string shown = FitLabel(width);
         if (shown != Text) SetText(shown,textScale,false);
+    }
+
+    private string FitLabel(float width)
+    {
+        const string ellipsis = "…";
+        var font = FontAssets.MouseText.Value;
+        if (font.MeasureString(fullText).X * textScale <= width)
+            return fullText;
+        if (font.MeasureString(ellipsis).X * textScale > width)
+            return string.Empty;
+
+        int[] elementStarts = StringInfo.ParseCombiningCharacters(fullText);
+        for (int index = elementStarts.Length - 1; index > 0; index--)
+        {
+            string candidate = fullText[..elementStarts[index]] + ellipsis;
+            if (font.MeasureString(candidate).X * textScale <= width)
+                return candidate;
+        }
+        return ellipsis;
     }
     protected override void DrawSelf(SpriteBatch spriteBatch)
     {

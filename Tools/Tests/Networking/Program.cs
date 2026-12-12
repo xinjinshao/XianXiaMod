@@ -2400,6 +2400,20 @@ foreach(float scale in new[]{.75f,.8f,.85f}) {
  button.IsMouseHovering=true;button.DrawMeasurementOnly();Check(Game.hoverItemName=="Changed confirmation route","Truncated button retains full hover label");
 }
 var deferredSkillLabel = new XianXia.Common.UI.ResponsiveTextButton("", .75f);
+foreach (string element in new[] { "e\u0301", "\U00010437", "\U0001F469\u200d\U0001F4BB" })
+{
+    string label = "甲" + element + "路线";
+    var button = new XianXia.Common.UI.ResponsiveTextButton(label, 1f);
+    button.Width.Set(24 + (element.Length + 1) * 7, 0);
+    button.Recalculate();
+    Check(button.Text == "甲…", "Narrow buttons omit a whole text element instead of displaying a broken prefix");
+    button.Width.Set(24 + (element.Length + 2) * 7, 0);
+    button.Recalculate();
+    Check(button.Text == "甲" + element + "…", "Buttons retain the complete text element when it fits with the ellipsis");
+    button.Width.Set(24 + label.Length * 7, 0);
+    button.Recalculate();
+    Check(button.Text == label, "The full label is displayed at its exact width");
+}
 deferredSkillLabel.Width.Set(300, 0);
 deferredSkillLabel.Recalculate();
 Check(deferredSkillLabel.Text == "", "Skill button may initialize before localization is available");
