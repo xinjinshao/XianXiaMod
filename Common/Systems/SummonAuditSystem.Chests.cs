@@ -220,10 +220,11 @@ public partial class SummonAuditSystem
                 {
                     var tooltipLines = new System.Collections.Generic.List<TooltipLine>();
                     new Item(entry.Item2).ModItem.ModifyTooltips(tooltipLines);
-                    check(tooltipLines.Count == 3 && tooltipLines[0].Name == "FoundationRecipes"
-                        && tooltipLines[0].Text.Contains(Lang.GetItemNameValue(core))
-                        && tooltipLines[1].Name == "FoundationCoreSource"
-                        && source.StartsWith(tooltipLines[0].Text + " " + tooltipLines[1].Text, StringComparison.Ordinal)
+                    check(tooltipLines.Count == 4 && tooltipLines[0].Name == "FoundationRecipes"
+                        && tooltipLines[1].Name == "FoundationStoneOptions"
+                        && tooltipLines[1].Text.Contains(Lang.GetItemNameValue(core))
+                        && tooltipLines[2].Name == "FoundationCoreSource"
+                        && source.StartsWith(string.Join(" ", tooltipLines.Take(3).Select(line => line.Text)), StringComparison.Ordinal)
                         && tooltipLines.All(line => !line.Text.Contains("Mods.XianXia.")),
                         "native Foundation Pill tooltips show both recipes and the localized core source from the ledger");
                 }

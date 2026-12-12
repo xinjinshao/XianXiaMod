@@ -20,6 +20,7 @@ public class FoundationPill : ModItem
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         tooltips.Add(new TooltipLine(Mod, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint()));
+        tooltips.Add(new TooltipLine(Mod, "FoundationStoneOptions", CultivationStatusText.FoundationStoneOptions()));
         tooltips.Add(new TooltipLine(Mod, "FoundationCoreSource", CultivationStatusText.FoundationCoreSource()));
         tooltips.Add(new TooltipLine(Mod, "PillStationRecipe", global::XianXia.Content.Items.Stations.AlchemyCauldron.RecipeHint()));
     }

@@ -53,7 +53,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     && !condensation.Contains("{6}") && !condensation.Contains("{7}"),
     "Condensation guide links the root seller to the localized first realm and housing.");
  string foundation = CultivationStatusText.BreakthroughSource(CultivationStage.Foundation);
- Check(foundation == Language.GetTextValue(sourceKey+"FoundationRecipe",4,4,10,6,Language.NpcPrefix+"LowGradeSpiritCore")
+ Check(foundation == Language.GetTextValue(sourceKey+"FoundationRecipe",4,4)
+  + " " + Language.GetTextValue(sourceKey+"FoundationStoneOptions",10,6,Language.NpcPrefix+"LowGradeSpiritCore")
   + " " + Language.GetTextValue(sourceKey+"FoundationCoreSource",Language.NpcPrefix+"SpiritVeinWyrm")
   + " " + Language.GetTextValue(sourceKey+"Foundation",
   Language.NpcPrefix+"GreenwoodFishingCrate",Language.NpcPrefix+"FurnaceFishingCrate",

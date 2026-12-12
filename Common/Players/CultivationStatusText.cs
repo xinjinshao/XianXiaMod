@@ -66,7 +66,8 @@ public static class CultivationStatusText
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritStoneCost,
                 global::XianXia.Content.Items.Consumables.QiDrawingTalisman.SpiritGelCost, ItemName("SpiritVeinFishingCrate")),
             CultivationStage.QiCondensation => string.Join(" ", QiCondensationSources()),
-            CultivationStage.Foundation => FoundationRecipeHint() + " " + FoundationCoreSource() + " " + Language.GetTextValue(key,
+            CultivationStage.Foundation => FoundationRecipeHint() + " " + FoundationStoneOptions() + " "
+                + FoundationCoreSource() + " " + Language.GetTextValue(key,
                 ItemName("GreenwoodFishingCrate"), ItemName("FurnaceFishingCrate"),
                 ItemName("FurnaceBiomeBlock"), SunkenFurnaceVeinBiome.RequiredTiles, NpcName("FurnaceAshGolem"),
                 NpcName("TribulationCloudAvatar"), NpcName("GardenWarden"), ItemName("SummonThunderCallingJade"),
@@ -94,7 +95,9 @@ public static class CultivationStatusText
 
     internal static string FoundationRecipeHint() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationRecipe",
         global::XianXia.Content.Items.Materials.FoundationPill.GreenwoodRootCost,
-        global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost,
+        global::XianXia.Content.Items.Materials.FoundationPill.FurnaceSlagCost);
+
+    internal static string FoundationStoneOptions() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationStoneOptions",
         global::XianXia.Content.Items.Materials.FoundationPill.SpiritStoneCost,
         global::XianXia.Content.Items.Materials.FoundationPill.CoreRecipeStoneCost, ItemName("LowGradeSpiritCore"));
 
