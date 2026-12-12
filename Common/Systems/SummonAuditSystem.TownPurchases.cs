@@ -159,8 +159,8 @@ public partial class SummonAuditSystem
                         && !carriedGuide.Contains(cursorHint, StringComparison.Ordinal) && !carriedGuide.Contains(pillDirections, StringComparison.Ordinal)
                         && CountAuditCoins(actor) == before - buying,
                         $"native ledger recognizes the purchased {seller.Item2} in inventory without another charge");
-                    if (seller.Item2 == "QiCondensingPill")
-                        AuditPurchasedCondensationUse(check, actor, destination, before - buying);
+                    AuditPurchasedBreakthroughUse(check, actor, destination, before - buying,
+                        seller.Item2 == "QiCondensingPill" ? CultivationStage.QiCondensation : CultivationStage.Foundation);
                 }
 
                 if (seller.Item2 == "ClassPathManual" && funded)
@@ -258,17 +258,21 @@ public partial class SummonAuditSystem
         check(ReferenceEquals(Main.npc[npcSlot],oldNpc)&&ReferenceEquals(Main.player[0],oldPlayer)&&ReferenceEquals(Main.mouseItem,mouse)&&ReferenceEquals(Main.instance.shop,shops)&&ReferenceEquals(Main.shopSellbackHelper,sellback)&&Main.availableRecipe.SequenceEqual(recipes),"native town purchase audit restores seller buyer cursor shop sellback and recipe context");
     }
 
-    private static void AuditPurchasedCondensationUse(Action<bool, string> check, Player actor, int slot, long balance)
+    private static void AuditPurchasedBreakthroughUse(Action<bool, string> check, Player actor, int slot, long balance,
+        CultivationStage target)
     {
         var state = actor.GetModPlayer<XianXiaPlayer>();
         Item pill = actor.inventory[slot];
         int type = pill.type;
         state.discoveredSpiritualEnergy = true;
         check(!pill.GetGlobalItem<PillQualitySystem>().Crafted && state.TryInitializeNetwork(state.CaptureSnapshot()),
-            "native shop-bought condensation pill uses standard quality and initializes the isolated authority player");
+            $"native shop-bought pill uses standard quality and initializes the isolated authority player for {target}");
         int previousMode = Main.netMode, previousLocal = Main.myPlayer;
         int previousSelected = actor.selectedItem;
         RemoteClient previousClient = Netplay.Clients[actor.whoAmI];
+        string boss = CultivationRules.GetRequiredBoss(target);
+        bool requiresBoss = boss.Length > 0;
+        bool previouslyDefeated = requiresBoss && DownedBossSystem.DownedBosses.Remove(boss);
         try
         {
             Netplay.Clients[actor.whoAmI] = new RemoteClient {
@@ -277,14 +281,27 @@ public partial class SummonAuditSystem
             actor.selectedItem = slot;
             Main.netMode = NetmodeID.Server;
             Main.myPlayer = Main.maxPlayers;
+            if (requiresBoss)
+            {
+                var locked = state.CaptureSnapshot();
+                CultivationItemTransactions.HandleRequest(actor, slot, type);
+                check(ReferenceEquals(actor.inventory[slot], pill) && pill.stack == 1
+                    && state.CaptureSnapshot() == locked && CountAuditCoins(actor) == balance
+                    && state.ProgressionItemCooldown > 0,
+                    "native authority keeps the exact purchased Foundation Pill when the prerequisite boss is alive");
+                DownedBossSystem.DownedBosses.Add(boss);
+                state.ProgressionItemCooldown = 0;
+            }
             CultivationItemTransactions.HandleRequest(actor, slot, type);
-            check(state.cultivationStage == CultivationStage.QiCondensation && actor.inventory[slot].IsAir
-                && CountAuditCoins(actor) == balance,
-                "native authority advances one realm and consumes the exact purchased condensation pill");
             var advanced = state.CaptureSnapshot();
+            check(state.cultivationStage == target && actor.inventory[slot].IsAir
+                && (requiresBoss ? advanced.Timer > 0 && advanced.TrialStage == (byte)target
+                    && advanced.Kind == (byte)XianXiaPlayer.TribulationKind.Minor : advanced.Timer == 0)
+                && CountAuditCoins(actor) == balance,
+                $"native authority advances to {target}, consumes the exact purchased pill and starts only its required trial");
             CultivationItemTransactions.HandleRequest(actor, slot, type);
             check(state.CaptureSnapshot() == advanced && actor.inventory[slot].IsAir && CountAuditCoins(actor) == balance,
-                "native duplicate purchased condensation request preserves inventory, realm and balance");
+                $"native duplicate purchased pill request preserves inventory, realm and balance at {target}");
         }
         finally
         {
@@ -292,8 +309,16 @@ public partial class SummonAuditSystem
             Main.myPlayer = previousLocal;
             actor.selectedItem = previousSelected;
             Netplay.Clients[actor.whoAmI] = previousClient;
+            if (requiresBoss && !previouslyDefeated) DownedBossSystem.DownedBosses.Remove(boss);
         }
 
+        if (requiresBoss)
+        {
+            string activeTrial = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ActiveTribulation").Value;
+            check(SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal),
+                "native ledger prioritizes the active Foundation trial after using the purchased pill");
+            return;
+        }
         string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(CultivationStage.Foundation),
             Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.FoundationPill>()));
