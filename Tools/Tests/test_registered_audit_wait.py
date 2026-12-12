@@ -766,7 +766,26 @@ class AuditWaitTests(unittest.TestCase):
         for checks in ([], [catch], [inventory]):
             with self.subTest(checks=checks), self.assertRaisesRegex(RuntimeError, "missing crate catch or inventory"):
                 runner.validate_scope({**report, "checks": checks}, "fishing")
-        runner.validate_scope({**report, "checks": [catch, inventory]}, "fishing")
+        landings = [
+            f"native landed {family}FishingCrate in {liquid} opens once for its two intended rewards"
+            for family in ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
+            for liquid in ("water", "honey")
+            if (family, liquid) != ("SpiritVein", "honey")
+        ]
+        for hive in (False, True):
+            with self.subTest(hive=hive):
+                complete = [catch, inventory] + [check for check in landings if hive or " in water " in check]
+                if hive:
+                    with self.assertRaisesRegex(RuntimeError, "lacks the fished honey incense ingredients"):
+                        runner.validate_scope({**report, "specialWorldFlags": {"NotTheBeesWorld": True}, "checks": complete}, "fishing")
+                    complete.insert(2, "native honey angler funds the entire incense from landed crates")
+                scoped = {**report, "specialWorldFlags": {"NotTheBeesWorld": hive}}
+                runner.validate_scope({**scoped, "checks": complete}, "fishing")
+                for checks in (complete[:-1], complete + [complete[-1]]):
+                    with self.assertRaisesRegex(RuntimeError, "lacks one landed and opened Moonbone crate"):
+                        runner.validate_scope({**scoped, "checks": checks}, "fishing")
+        with self.assertRaisesRegex(RuntimeError, "missing the world honey flag"):
+            runner.validate_scope({**report, "checks": [catch, inventory] + landings}, "fishing")
 
     def test_town_world_requires_resident_and_paired_world(self):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")

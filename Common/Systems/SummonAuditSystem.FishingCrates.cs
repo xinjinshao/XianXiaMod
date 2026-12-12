@@ -812,7 +812,7 @@ public partial class SummonAuditSystem
             check(actor.inventory[crateSlot].IsAir && CountCrates() == 0 && rewards.Length == 2
                 && SpiritStones() is >= CultivationFishingCrate.StoneMin and <= CultivationFishingCrate.StoneMax
                 && Materials() is >= CultivationFishingCrate.MaterialMin and <= CultivationFishingCrate.MaterialMax,
-                $"native landed {crate.Name} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
+                $"native landed {crate.Name} in {liquidName} opens once for its two intended rewards; stones={SpiritStones()}; materials={Materials()}");
 
             RightClickCrateSlot();
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),

@@ -153,12 +153,28 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
         )
 
     if scope == "fishing":
+        checks = result.get("checks", ())
         required = {
             "native fishing crate audit restores player rewards randomness and world progression",
             "native crate inventory audit restores player cursor click and recipe state",
         }
-        if not required.issubset(result.get("checks", ())):
+        if not required.issubset(checks):
             raise RuntimeError("Fishing audit report is missing crate catch or inventory completion evidence")
+        hive = result.get("specialWorldFlags", {}).get("NotTheBeesWorld")
+        if type(hive) is not bool:
+            raise RuntimeError("Fishing audit report is missing the world honey flag")
+        families = ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
+        liquids = ("water", "honey") if hive else ("water",)
+        for family in families:
+            for liquid in liquids:
+                if family == "SpiritVein" and liquid == "honey":
+                    # The starter path opens as many crates as the fished incense needs.
+                    if "native honey angler funds the entire incense from landed crates" not in checks:
+                        raise RuntimeError("Fishing audit report lacks the fished honey incense ingredients")
+                    continue
+                prefix = f"native landed {family}FishingCrate in {liquid} opens once "
+                if sum(check.startswith(prefix) for check in checks) != 1:
+                    raise RuntimeError(f"Fishing audit report lacks one landed and opened {family} crate in {liquid}")
 
 
 def validate_world_generation_disabled(result):
