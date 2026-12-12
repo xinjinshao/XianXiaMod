@@ -3620,6 +3620,94 @@ public partial class SummonAuditSystem
                     check(dao.Comprehension == tribulation.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
                         && FoundedCount(routeMaterial) == 1 && (dao.ClearedStages & tribulation.ClearedStages) == tribulation.ClearedStages,
                         "native original angler completes Dao Severing with earlier rewards and the earned route material");
+
+                    int routeSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == routeMaterial && !item.IsAir);
+                    founded.selectedItem = routeSlot;
+                    var chosenRoute = DownedBossSystem.EndgameRoute.SeverHeaven;
+                    check(routeSlot >= 0 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
+                        && EndgameRouteTransactions.RequirementFailure(founded) == "Mods.XianXia.Routes.NeedAltar",
+                        "native original angler needs a placed route altar before committing the earned material");
+                    EndgameRouteTransactions.Request(founded, routeSlot, chosenRoute);
+                    check(FoundedCount(routeMaterial) == 1 && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None,
+                        "native route request without an altar keeps the original earned material");
+
+                    void PrepareStationFloor(int left, int width, int height)
+                    {
+                        for (int dx = 0; dx < width; dx++)
+                        {
+                            for (int dy = 1 - height; dy <= 0; dy++) Main.tile[left + dx, y + dy].ClearEverything();
+                            Main.tile[left + dx, y + 1].ResetToType(TileID.Stone);
+                        }
+                    }
+                    int anvilX = x + 12;
+                    PrepareStationFloor(anvilX, 2, 1);
+                    WorldGen.PlaceObject(anvilX, y, TileID.MythrilAnvil);
+                    founded.Center = new Vector2((anvilX + 1) * 16, y * 16);
+                    founded.AdjTiles();
+                    check(founded.adjTile[TileID.MythrilAnvil] && FoundedCount(ItemID.AdamantiteForge) == 0
+                        && FoundedCount(fragment) >= 12,
+                        "native route furnace recipe has a fixture anvil and enough of the original Guardian fragments");
+                    check(founded.GetItem(founded.whoAmI, new Item(ItemID.AdamantiteForge),
+                        GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        "native route furnace audit supplies the vanilla forge prerequisite");
+                    int routeFragments = FoundedCount(fragment);
+                    int CraftRouteStation(int type)
+                    {
+                        Main.mouseItem = new Item();
+                        Recipe.FindRecipes();
+                        Recipe recipe = Main.availableRecipe.Take(Main.numAvailableRecipes).Select(index => Main.recipe[index])
+                            .Single(candidate => candidate.createItem.type == type);
+                        Main.CraftItem(recipe);
+                        check(Main.mouseItem.type == type && Main.mouseItem.stack == 1,
+                            "native route station craft produces exactly one item on the cursor");
+                        Main.mouseItem = founded.GetItem(founded.whoAmI, Main.mouseItem,
+                            GetItemSettings.InventoryEntityToPlayerInventorySettings);
+                        int slot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == type && item.stack == 1);
+                        check(slot >= 0 && Main.mouseItem.IsAir, "native route station enters the original angler's backpack");
+                        return slot;
+                    }
+                    int skyFurnaceSlot = CraftRouteStation(ModContent.ItemType<HeavenFireFurnace>());
+                    check(FoundedCount(fragment) == routeFragments - 12 && FoundedCount(ItemID.AdamantiteForge) == 0,
+                        "native original angler crafts the Heaven Fire Furnace using twelve earned Guardian fragments");
+                    int skyFurnaceX = x + 16;
+                    PrepareStationFloor(skyFurnaceX, 4, 4);
+                    UseCraftedArenaPlaceable(founded, skyFurnaceSlot, skyFurnaceX, y);
+                    founded.Center = new Vector2((skyFurnaceX + 2) * 16, y * 16);
+                    founded.AdjTiles();
+                    check(founded.inventory[skyFurnaceSlot].IsAir && founded.adjTile[ModContent.TileType<HeavenFireFurnaceTile>()],
+                        "native original angler places its crafted Heaven Fire Furnace and gets real adjacency");
+                    int routeDust = FoundedCount(dust), routeMoonbone = FoundedCount(moonbone);
+                    int daoAltarSlot = CraftRouteStation(ModContent.ItemType<DaoSeveringAltar>());
+                    check(FoundedCount(dust) == routeDust - 12 && FoundedCount(moonbone) == routeMoonbone - 8,
+                        "native route altar crafting spends earned Core dust and Moonbone");
+                    int daoAltarX = x + 22;
+                    PrepareStationFloor(daoAltarX, 5, 3);
+                    UseCraftedArenaPlaceable(founded, daoAltarSlot, daoAltarX, y);
+                    founded.Center = new Vector2((daoAltarX + 2) * 16, y * 16);
+                    founded.selectedItem = routeSlot;
+                    check(founded.inventory[daoAltarSlot].IsAir && EndgameRouteTransactions.RequirementFailure(founded).Length == 0,
+                        "native placed Dao Severing Altar enables the original angler's earned route material");
+                    EndgameRouteTransactions.Request(founded, routeSlot, chosenRoute);
+                    check(DownedBossSystem.ChosenRoute == chosenRoute && FoundedCount(routeMaterial) == 0,
+                        "native original angler commits Sever Heaven and consumes exactly one Core route material");
+                    EndgameRouteTransactions.Request(founded, routeSlot, DownedBossSystem.EndgameRoute.RebuildHeaven);
+                    check(DownedBossSystem.ChosenRoute == chosenRoute && FoundedCount(routeMaterial) == 0
+                        && foundedState.CaptureSnapshot() == dao,
+                        "native spent slot cannot switch the committed route or mutate the completed cultivation state");
+                    var routeWorldData = new TagCompound();
+                    worldProgress.SaveWorldData(routeWorldData);
+                    string finalPath = Path.ChangeExtension(path, null) + "-DaoSevering.plr";
+                    WriteCultivationPlayerFiles(founded, finalPath);
+                    string routeWorldPath = Path.ChangeExtension(finalPath, ".progress.dat");
+                    TagIO.ToFile(routeWorldData, routeWorldPath);
+                    worldProgress.ClearWorld();
+                    worldProgress.LoadWorldData(TagIO.FromFile(routeWorldPath));
+                    var finalFile = Player.LoadPlayer(finalPath, false);
+                    check(finalFile?.Player != null && finalFile.customDataFail == null
+                        && finalFile.Player.GetModPlayer<XianXiaPlayer>().CaptureSnapshot() == (dao with { Revision = 0, WardTimer = 0 })
+                        && finalFile.Player.inventory.All(item => item.IsAir || item.type != routeMaterial)
+                        && DownedBossSystem.ChosenRoute == chosenRoute && DownedBossSystem.DownedBosses.Contains(core),
+                        "native original angler reloads completed Dao Severing and the committed route without restoring the spent Core material");
                 }
                 finally
                 {
