@@ -70,6 +70,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         var step = Steps[progressionStep];
         bool apprenticePurchase = File.Exists(Path.Combine(Main.SavePath, "housing-root-give.enabled"));
         bool checkPurchasedPill = apprenticePurchase && progressionStep == 3;
+        bool clearPurchasedPillTrial = apprenticePurchase && progressionStep == 4;
         if (checkPurchasedPill && DownedBossSystem.DownedBosses.Contains("tribulation_cloud_avatar"))
         {
             FailWipe("purchased pill denial requires the cloud avatar to remain undefeated");
@@ -91,10 +92,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             bool cleared = Main.player.Take(2).All(p =>
             {
                 var snapshot = p.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+                bool purchaseBuyer = clearPurchasedPillTrial && p.whoAmI == 0;
                 return snapshot.Stage == stage && snapshot.Timer == 0 && snapshot.TrialStage == 0
                     && snapshot.Kind == 0 && snapshot.Intensity == 0 && snapshot.ClearedStages == mask
                     && snapshot.Comprehension == stage - 2 && snapshot.Attempts == 0
-                    && p.inventory[0].ModItem?.Name == step[0].Item && p.inventory[0].stack == 1;
+                    && p.inventory[0].ModItem?.Name == step[0].Item && p.inventory[0].stack == (purchaseBuyer ? 2 : 1)
+                    && (!clearPurchasedPillTrial || p.inventory[ApprenticePillSlot].IsAir)
+                    && (!purchaseBuyer || p.inventory[ApprenticeCoinSlot].IsAir);
             });
             matching = cleared ? matching + 1 : 0;
             if (matching == 45)
@@ -117,6 +121,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (server)
             {
+                if (clearPurchasedPillTrial && !File.Exists(Path.Combine(Main.SavePath, "apprentice-trial-gate.enabled")))
+                    return;
                 // Stage only vanilla prerequisites in the disposable world. Mod flags come from OnKill.
                 if (stage == 4) Main.hardMode = true;
                 if (stage == 5) NPC.downedPlantBoss = true;
@@ -145,7 +151,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             var spec = step[actor.whoAmI];
-            bool usePurchasedPill = checkPurchasedPill && actor.whoAmI == 0;
+            bool usePurchasedPill = (checkPurchasedPill || clearPurchasedPillTrial) && actor.whoAmI == 0;
             actor.selectedItem = usePurchasedPill ? ApprenticePillSlot : 0;
             if (!usePurchasedPill)
             {
@@ -178,9 +184,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                     && snapshot.Kind == trialSpec.Kind && snapshot.Intensity == spec.Stage - 1
                     && snapshot.ClearedStages == (1 << spec.Stage) - 8
                 : snapshot.Timer == 0 && snapshot.ClearedStages == 0;
-            var expected = checkPurchasedPill && index == 0 ? Steps[2][0] : spec;
-            valid &= snapshot.Stage == expected.Stage && trial
-                && player.inventory[0].ModItem?.Name == expected.Item && player.inventory[0].stack == expected.Stack;
+            var expectedStock = (checkPurchasedPill || clearPurchasedPillTrial) && index == 0 ? Steps[2][0] : spec;
+            valid &= snapshot.Stage == spec.Stage && trial
+                && player.inventory[0].ModItem?.Name == expectedStock.Item && player.inventory[0].stack == expectedStock.Stack;
         }
         if (server) valid &= cooldownSeen == 3;
         if (apprenticePurchase && progressionStep is 2 or 3)
@@ -189,6 +195,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             valid &= purchased.ModItem?.Name == "FoundationPill" && purchased.stack == 1
                 && Main.player[0].inventory[ApprenticeCoinSlot].IsAir && Main.player[1].inventory[ApprenticePillSlot].IsAir;
         }
+        if (clearPurchasedPillTrial)
+            valid &= Main.player[0].inventory[ApprenticePillSlot].IsAir
+                && Main.player[0].inventory[ApprenticeCoinSlot].IsAir && Main.player[1].inventory[ApprenticePillSlot].IsAir;
         matching = valid ? matching + 1 : 0;
         if (matching == 45)
         {
@@ -197,6 +206,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             if (checkPurchasedPill)
                 Report($"Loopback progression apprentice purchase preserved {role}");
+            if (clearPurchasedPillTrial)
+                Report($"Loopback progression apprentice purchase consumed {role}");
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
             if (progressionStep >= 4) awaitingTrial = true;
             else progressionStep++;

@@ -1872,12 +1872,17 @@ def run(engine, dotnet, package, readers, world):
                 if step == 3 and progression_housing:
                     for name in roles:
                         wait_for(name, f"Loopback progression apprentice purchase preserved {name}")
-                    print("Verified apprentice purchase, inventory sync and server denial before the boss gate", flush=True)
-                    return
+                    (root / "server" / "apprentice-trial-gate.enabled").touch()
+                if step == 4 and progression_housing:
+                    for name in roles:
+                        wait_for(name, f"Loopback progression apprentice purchase consumed {name}")
                 if step >= 4:
                     mask = (8, 24, 56, 120, 248, 504)[stage - 3]
                     for name in roles:
                         wait_for(name, f"Loopback progression cleared {name} stage={stage} masks={mask},{mask} ticks=")
+                    if step == 4 and progression_housing:
+                        print("Verified apprentice pill purchase, server denial, consumption and Foundation trial completion", flush=True)
+                        return
             for name in roles:
                 verify_trial_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
             print("Verified concurrent breakthroughs, rejected requests and all four trial kinds through Dao Severing", flush=True)
