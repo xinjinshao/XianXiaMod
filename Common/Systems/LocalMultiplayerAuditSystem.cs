@@ -15,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses, CoreBagOpen, CoreRoute, Progression, LateTrial, Ambient, Summons, Casts, Commissions, Ammo, Tide, MoonboneWalk }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses, CoreBagOpen, CoreRoute, CoreRouteReload, Progression, LateTrial, Ambient, Summons, Casts, Commissions, Ammo, Tide, MoonboneWalk }
     private Phase phase;
     private int wormTicks, matching, departureTicks;
     private bool matched;
@@ -215,6 +215,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         }
         if (File.Exists(Path.Combine(root, "bosses.enabled")))
         {
+            if (File.Exists(Path.Combine(root, "core-route-reload.enabled")))
+            {
+                phase = Phase.CoreRouteReload;
+                return;
+            }
             phase = Phase.Bosses;
             bossIndex = bossAttempt = 0;
             masterAudit = File.Exists(Path.Combine(root, "master.enabled"));
@@ -334,6 +339,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (phase == Phase.CoreRoute)
         {
             CheckCoreRoute(server);
+            return;
+        }
+        if (phase == Phase.CoreRouteReload)
+        {
+            CheckCoreRouteReload(server);
             return;
         }
         if (phase == Phase.Reload)

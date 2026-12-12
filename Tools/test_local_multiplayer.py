@@ -2056,7 +2056,25 @@ def run(engine, dotnet, package, readers, world):
                 for name in roles[1:]:
                     material, rejected = (0, False) if name == winner else (1, True)
                     wait_for(name, f"Loopback Core route stable {name} route={route} material={material} rejected={rejected}")
-                print(f"Verified Core bag pickup, opening and route submission on both clients (master={master})", flush=True)
+                for proc in reversed(processes):
+                    proc.terminate()
+                    proc.wait(timeout=10)
+                    proc.stdin.close()
+                processes.clear()
+                for name in roles:
+                    (root / name / "core-route-reload.enabled").touch()
+                launch("server", server_args, "core-route-server-restart")
+                wait_for("core-route-server-restart", "Server started")
+                for name in roles[1:]:
+                    player = root / name / "Players" / f"{name}.plr"
+                    launch(name, ["-join", "127.0.0.1", "-player", player], f"core-route-{name}-restart")
+                    wait_for("core-route-server-restart", f"{name} has joined.")
+                counts = tuple(int(name != winner) for name in roles[1:])
+                for name, count in zip(roles[1:], counts, strict=True):
+                    wait_for(f"core-route-{name}-restart", f"Loopback Core route reloaded {name} route={route} material={count}")
+                wait_for("core-route-server-restart",
+                         f"Loopback Core route reloaded server route={route} material={counts[0]}/{counts[1]}")
+                print(f"Verified Core bag pickup, route competition and restart persistence (master={master})", flush=True)
                 return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")

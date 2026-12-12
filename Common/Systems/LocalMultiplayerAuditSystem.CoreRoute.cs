@@ -22,12 +22,14 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private static uint CoreRouteRequestId(int player) => (uint)(501 + player);
 
+    private static int RouteMaterialCount(Player player) => player.inventory.Take(58)
+        .Where(item => item.type == ModContent.ItemType<RouteMaterial>()).Sum(item => item.stack);
+
     private void CheckCoreRoute(bool server)
     {
         if (!File.Exists(Path.Combine(Main.SavePath, "core-route.enabled"))) return;
         int x = Main.spawnTileX, y = Main.spawnTileY - 16;
         int material = ModContent.ItemType<RouteMaterial>();
-        int Count(Player player) => player.inventory.Take(58).Where(item => item.type == material).Sum(item => item.stack);
         if (server)
         {
             if (!coreRouteSitePlaced)
@@ -54,7 +56,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 coreRouteSitePlaced = true;
             }
-            if (!coreRouteReady && Main.player.Take(2).All(player => player.active && Count(player) == 1
+            if (!coreRouteReady && Main.player.Take(2).All(player => player.active && RouteMaterialCount(player) == 1
                 && EndgameRouteTransactions.NearAltar(player) && player.HeldItem.type == material))
             {
                 coreRouteReady = true;
@@ -63,7 +65,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             var route = DownedBossSystem.ChosenRoute;
             if (route == DownedBossSystem.EndgameRoute.None) return;
             int winner = route == RequestedCoreRoute(0) ? 0 : 1;
-            if (route != RequestedCoreRoute(winner) || Count(Main.player[winner]) != 0 || Count(Main.player[1 - winner]) != 1
+            if (route != RequestedCoreRoute(winner) || RouteMaterialCount(Main.player[winner]) != 0 || RouteMaterialCount(Main.player[1 - winner]) != 1
                 || Main.player[winner].GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest != CoreRouteRequestId(winner)
                 || Main.player[1 - winner].GetModPlayer<InscriptionPlayer>().LastAcceptedRouteRequest != 0)
             {
@@ -72,6 +74,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (++coreRouteStable >= 60)
             {
+                Terraria.IO.WorldFile.SaveWorld(false);
                 Report($"Loopback Core route committed server winner=Reader{winner} route={route}");
                 role = null;
             }
@@ -88,7 +91,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (!EndgameRouteTransactions.NearAltar(local)
                 || local.GetModPlayer<XianXiaPlayer>().cultivationStage != CultivationStage.Tribulation) return;
             int slot = Array.FindIndex(local.inventory, 0, 58, item => item.type == material && !item.IsAir);
-            if (slot < 0 || Count(local) != 1) { FailWipe("unexpected route material before submission"); return; }
+            if (slot < 0 || RouteMaterialCount(local) != 1) { FailWipe("unexpected route material before submission"); return; }
             local.selectedItem = slot;
             if (!coreRouteReady)
             {
@@ -103,15 +106,42 @@ public sealed partial class LocalMultiplayerAuditSystem
         var chosen = DownedBossSystem.ChosenRoute;
         if (chosen == DownedBossSystem.EndgameRoute.None) return;
         bool won = chosen == RequestedCoreRoute(Main.myPlayer);
-        if (Count(local) != (won ? 0 : 1) || coreRouteRejected == won)
+        if (RouteMaterialCount(local) != (won ? 0 : 1) || coreRouteRejected == won)
         {
             coreRouteStable = 0;
             return;
         }
         if (++coreRouteStable >= 60)
         {
-            Report($"Loopback Core route stable {role} route={chosen} material={Count(local)} rejected={coreRouteRejected}");
+            var file = Main.ActivePlayerFileData;
+            if (file.IsCloudSave || file.Player != local
+                || Path.GetFullPath(file.Path) != Path.GetFullPath(Path.Combine(Main.SavePath, "Players", role + ".plr")))
+            {
+                FailWipe("unexpected Core route character save path");
+                return;
+            }
+            Player.SavePlayer(file);
+            Report($"Loopback Core route stable {role} route={chosen} material={RouteMaterialCount(local)} rejected={coreRouteRejected}");
             role = null;
         }
+    }
+
+    private void CheckCoreRouteReload(bool server)
+    {
+        var route = DownedBossSystem.ChosenRoute;
+        if (route == DownedBossSystem.EndgameRoute.None || !DownedBossSystem.OldHeavenDaoCoreDefeated) return;
+        if (server)
+        {
+            var players = Main.player.Take(2).ToArray();
+            if (players.Any(player => !player.active || !player.GetModPlayer<XianXiaPlayer>().NetworkInitialized)) return;
+            Report($"Loopback Core route reloaded server route={route} material={RouteMaterialCount(players[0])}/{RouteMaterialCount(players[1])}");
+        }
+        else
+        {
+            Player local = Main.LocalPlayer;
+            if (!local.active || local.GetModPlayer<XianXiaPlayer>().cultivationStage != CultivationStage.Tribulation) return;
+            Report($"Loopback Core route reloaded {role} route={route} material={RouteMaterialCount(local)}");
+        }
+        role = null;
     }
 }
