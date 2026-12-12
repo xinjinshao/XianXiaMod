@@ -102,8 +102,8 @@ public partial class SummonAuditSystem
                     check(!companion.CanAct && companion.CanHitNPC(new NPC()) == false,
                         "native ghost blocks companion activity before buff removal");
                     companion.AI();
-                    check(!shot.friendly && shot.active == (clientMode == NetmodeID.MultiplayerClient),
-                        "native ghost companion waits for authority only on multiplayer client");
+                    check(!shot.friendly && !shot.active,
+                        "native ghost companion is removed in single player and on the owning client");
                     BuffLoader.GetBuff(item.buffType).Update(actor, ref index);
                     check(!actor.HasBuff(item.buffType) && !item.ModItem.CanUseItem(actor),
                         "native ghost loses companion buff despite stale owned count and cannot resummon");
@@ -192,11 +192,14 @@ public partial class SummonAuditSystem
                             && secondShot.active && secondSpirit.CanAct,
                             "native observer and server keep the dismissed spirit harmless while awaiting engine removal");
                     }
-                    Main.netMode = NetmodeID.SinglePlayer;
+                    Main.netMode = NetmodeID.MultiplayerClient;
                     Main.myPlayer = 0;
+                    output.Sent.Clear();
                     spirit.AI();
                     check(!spawned[0].active && !actor.HasBuff(item.buffType) && item.ModItem.CanUseItem(actor),
-                        "native owner AI removes the dismissed companion and allows summoning the same type again");
+                        "native owner client removes the dismissed companion and allows summoning the same type again");
+                    check(output.Sent.Count(bytes => bytes.Length > 2 && bytes[2] == MessageID.KillProjectile) == 1,
+                        "native owner client sends one destroy packet when dismissing the companion");
                     check(secondShot.active && secondSpirit.CanAct && second.HasBuff(secondItem.buffType)
                         && second.statMana == 0 && !secondItem.ModItem.CanUseItem(second),
                         "native dismissal changes only the requesting owner and leaves the second owner's limit intact");

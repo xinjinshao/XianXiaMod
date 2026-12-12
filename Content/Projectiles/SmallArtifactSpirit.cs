@@ -73,12 +73,13 @@ public class SmallArtifactSpirit : ModProjectile
         && Collision.CanHitLine(Projectile.position, Projectile.width, Projectile.height, npc.position, npc.width, npc.height);
     public override bool? CanHitNPC(NPC target) => TryOwner(out var owner) && owner.HasBuff(SpiritBuff)
         && MinionContactDamage() && Reachable(owner, target) ? null : false;
+    private bool CanKillLocally => Main.netMode != NetmodeID.MultiplayerClient || Main.myPlayer == Projectile.owner;
     private void Cancel() {
         cancelled = true; Projectile.friendly = false; Projectile.hide = true; Projectile.velocity = Vector2.Zero; Projectile.ai[0] = Projectile.ai[1] = 0;
         Projectile.width = Projectile.height = 24; Projectile.timeLeft = Math.Min(6,Math.Max(0,Projectile.timeLeft));
         if (!Finite(Projectile.Center)) Projectile.Center = Vector2.Zero;
         if (!float.IsFinite(Projectile.rotation)) Projectile.rotation = 0;
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (!CanKillLocally) return;
         if (!Projectile.active) return;
         if (Main.player != null && Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers && Projectile.owner < Main.player.Length && Main.player[Projectile.owner] != null) Projectile.Kill();
         else Projectile.active = false;
@@ -87,7 +88,7 @@ public class SmallArtifactSpirit : ModProjectile
     {
         if (cancelled || !ValidAttackState || Projectile.width != 24 || Projectile.height != 24 || Projectile.timeLeft <= 0 || Projectile.timeLeft > 180
             || !Finite(Projectile.Center) || !Finite(Projectile.velocity) || !float.IsFinite(Projectile.rotation)) { Cancel(); return; }
-        if (!TryOwner(out Player owner)) { Projectile.friendly = false; if (Main.netMode != NetmodeID.MultiplayerClient) Cancel(); return; }
+        if (!TryOwner(out Player owner)) { Projectile.friendly = false; if (CanKillLocally) Cancel(); return; }
         if (owner.HasBuff(SpiritBuff)) Projectile.timeLeft = 2;
         else { Projectile.friendly = false; if (Main.myPlayer == Projectile.owner) Cancel(); return; }
         Vector2 idle = owner.Center + new Vector2(-40 * owner.direction,-48);

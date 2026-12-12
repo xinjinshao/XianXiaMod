@@ -246,6 +246,23 @@ foreach(int mode in new[]{1,2}) {
 }
 Console.WriteLine($"Including delayed spirit buffs: {assertions} assertions.");
 
+foreach (int viewer in new[] { 0, 1 })
+foreach (string reason in new[] { "dismissal", "death", "ghost" })
+{
+    var lifecycleSpirit = Setup();
+    Game.netMode = 1;
+    Game.myPlayer = viewer;
+    lifecycleSpirit.AI();
+    Game.player[0].Buff = reason != "dismissal";
+    Game.player[0].dead = reason == "death";
+    Game.player[0].ghost = reason == "ghost";
+    lifecycleSpirit.AI();
+    Check(!lifecycleSpirit.CanAct && !lifecycleSpirit.Projectile.friendly,
+        $"{reason} stops companion combat on client {viewer}.");
+    Check(lifecycleSpirit.Projectile.active == (viewer != 0),
+        $"{reason} immediately releases the owner's projectile while the observer waits for synchronization.");
+}
+
 foreach(int kind in new[]{0,1,2,3})foreach(int mode in new[]{0,1,2})foreach(float bad in new[]{-1f,.5f,100f,float.NaN,float.PositiveInfinity}) {
  Setup();Game.netMode=mode;SmallArtifactSpirit timed=kind switch{0=>new StarAbyssSpirit(),1=>new NascentSoulSpirit(),2=>new ArchivedSoulSpirit(),_=>new CelestialPuppetSpirit()};timed.SetDefaults();timed.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());timed.Projectile.ai[0]=bad;
  Check(!timed.CanAct&&timed.CanDamage()==false,"Invalid attack timer suppresses action before AI");timed.AI();Check(!timed.Projectile.friendly&&timed.Projectile.hide&&timed.Projectile.timeLeft<=6&&Projectile.SpawnCalls==0,"Invalid spirit attack timer cancels without spawning");
