@@ -2589,6 +2589,20 @@ Check(forgePage == 1 && forgeScroll <= 160 && forgeScroll + 100 >= 190,
     "After clicking next near the bottom of a narrow forge viewport, the new page's first row fits");
 Check(InscriptionRules.ClampTargetPage(forgePage, 6) == 0,
     "When a live inventory update removes the last page, paging returns to the last available page");
+var shownForgeTarget = new InscriptionRules.TargetState(101, 3, InscriptionKind.Furnace, 2, true, 1, 1);
+Check(shownForgeTarget == new InscriptionRules.TargetState(101, 3, InscriptionKind.Furnace, 2, true, 1, 1),
+    "An unchanged forge preview retains the target");
+foreach (var changedForgeTarget in new[]
+{
+    shownForgeTarget with { Type = 0 },
+    shownForgeTarget with { Prefix = 4 },
+    shownForgeTarget with { Kind = InscriptionKind.Thunder },
+    shownForgeTarget with { Level = 3 },
+    shownForgeTarget with { Awakened = false },
+    shownForgeTarget with { DaoRoute = 2 },
+    shownForgeTarget with { WorldRoute = 2 }
+})
+    Check(shownForgeTarget != changedForgeTarget, "Changes to any displayed forge target field invalidate the old snapshot");
 // Shared lightning inherits parent class, reads both flags atomically and cannot revive cancelled state.
 XianXia.Content.Projectiles.MinorThunderboltProjectile SharedBoltFixture(int mode,bool melee){SetupSkill();Game.netMode=mode;Game.dedServ=true;Terraria.Collision.Visible=true;var bolt=new XianXia.Content.Projectiles.MinorThunderboltProjectile();bolt.SetDefaults();bolt.Projectile.owner=0;bolt.Projectile.active=true;bolt.Projectile.Center=Game.player[0].Center;bolt.Projectile.velocity=new(0,12);bolt.OnSpawn(new Terraria.DataStructures.EntitySource_Parent(new Terraria.Projectile{DamageType=melee?DamageClass.Melee:DamageClass.Magic,active=false}));return bolt;}
 foreach(int mode in new[]{0,1,2})foreach(bool melee in new[]{false,true}){

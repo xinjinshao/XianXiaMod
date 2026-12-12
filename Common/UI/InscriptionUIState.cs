@@ -23,13 +23,9 @@ public class InscriptionUIState : UIState
     private ResponsiveTextButton previousButton, nextButton, confirmButton, closeButton;
     private UIText navigationHint;
     private UIText title, summary, pageLabel;
-    private int toolSlot, toolType, page, targetSlot = -1, targetType;
+    private int toolSlot, toolType, page, targetSlot = -1;
     private Item selectedTool, selectedTarget;
-    private int targetPrefix;
-    private byte previousKind;
-    private byte previousLevel;
-    private bool previousAwakened;
-    private byte previousDaoRoute, previousWorldRoute;
+    private InscriptionRules.TargetState targetState;
     private int refreshTimer;
     private bool targetChanged;
     private bool revealConfirmationFailure;
@@ -83,12 +79,12 @@ public class InscriptionUIState : UIState
         if (player.inventory[toolSlot].ModItem is not InscriptionToolItem tool) { Close(); return; }
         title.SetText(Text("Title", player.inventory[toolSlot].AffixName()));
         string cost = tool.TargetKind == InscriptionKind.None ? Text("RemovalCost") : Text("NeedleCost", InscriptionRules.SpiritStoneCost);
-        if (tool.RefinesArtifact) cost = Language.GetTextValue("Mods.XianXia.Refinement.Cost", RefinementRules.StoneCost(targetSlot < 0 ? 0 : previousLevel));
+        if (tool.RefinesArtifact) cost = Language.GetTextValue("Mods.XianXia.Refinement.Cost", RefinementRules.StoneCost(targetSlot < 0 ? 0 : targetState.Level));
         if (tool.AwakensArtifact) cost = Language.GetTextValue("Mods.XianXia.Refinement.AwakeningCost");
         summary.SetText(targetSlot < 0 ? Text("ChooseTarget") + "\n" + cost
-            : Text("Selection", targetName, Text(((InscriptionKind)previousKind).ToString()), Text(tool.TargetKind.ToString())) + "\n" + cost);
+            : Text("Selection", targetName, Text(targetState.Kind.ToString()), Text(tool.TargetKind.ToString())) + "\n" + cost);
         if (tool.RefinesArtifact) summary.SetText(targetSlot < 0 ? Language.GetTextValue("Mods.XianXia.Refinement.ChooseTarget")
-            : Language.GetTextValue("Mods.XianXia.Refinement.Selection", targetName, previousLevel, Math.Min(3, previousLevel + 1)) + "\n" + cost);
+            : Language.GetTextValue("Mods.XianXia.Refinement.Selection", targetName, targetState.Level, Math.Min(3, targetState.Level + 1)) + "\n" + cost);
         if (tool.AwakensArtifact) summary.SetText((targetSlot < 0 ? Language.GetTextValue("Mods.XianXia.Refinement.AwakeningChooseTarget")
             : Language.GetTextValue("Mods.XianXia.Refinement.AwakeningSelection", targetName)) + "\n" + cost);
         if (tool.TransformsArtifact) summary.SetText(Language.GetTextValue("Mods.XianXia.DaoArtifacts.Selection",targetSlot < 0 ? Text("ChooseTarget") : targetName,
@@ -126,26 +122,23 @@ public class InscriptionUIState : UIState
         int pageStart = page * InscriptionRules.TargetsPerPage;
         for (int row = 0; row < InscriptionRules.TargetsPerPage && pageStart + row < eligibleSlots.Count; row++) {
             int slot = eligibleSlots[pageStart + row]; Item item = player.inventory[slot];
-            int shownType = item.type, shownPrefix = item.prefix;
-            byte shownKind = (byte)InscribedEquipment.GetKind(item);
-            byte shownLevel = RefinedArtifact.GetLevel(item);
-            bool shownAwakened = RefinedArtifact.IsAwakened(item);
-            byte shownDaoRoute = (byte)RefinedArtifact.GetDaoRoute(item);
+            var shown = ReadTargetState(item);
             string shownName = item.AffixName();
-            string label = Text("TargetRow", slot + 1, item.AffixName(), Text(InscribedEquipment.GetKind(item).ToString()));
-            if (tool.RefinesArtifact) label = Language.GetTextValue("Mods.XianXia.Refinement.Row", slot + 1, shownName, shownLevel);
+            string label = Text("TargetRow", slot + 1, shownName, Text(shown.Kind.ToString()));
+            if (tool.RefinesArtifact) label = Language.GetTextValue("Mods.XianXia.Refinement.Row", slot + 1, shownName, shown.Level);
             if (tool.AwakensArtifact) label = Language.GetTextValue("Mods.XianXia.Refinement.AwakeningRow", slot + 1, shownName,
-                Language.GetTextValue(shownAwakened ? "Mods.XianXia.Refinement.AwakeState" : "Mods.XianXia.Refinement.DormantState"));
-            if (tool.TransformsArtifact) label = Language.GetTextValue("Mods.XianXia.DaoArtifacts.Row",slot + 1,shownName,Language.GetTextValue(EndgameRouteTransactions.NameKey((DownedBossSystem.EndgameRoute)shownDaoRoute)));
+                Language.GetTextValue(shown.Awakened ? "Mods.XianXia.Refinement.AwakeState" : "Mods.XianXia.Refinement.DormantState"));
+            if (tool.TransformsArtifact) label = Language.GetTextValue("Mods.XianXia.DaoArtifacts.Row",slot + 1,shownName,Language.GetTextValue(EndgameRouteTransactions.NameKey((DownedBossSystem.EndgameRoute)shown.DaoRoute)));
             Action choose = () => {
                 Item chosen = Main.LocalPlayer.inventory[slot];
-                if (!ReferenceEquals(chosen, item) || !InscribedEquipment.IsEligible(chosen) || chosen.type != shownType || chosen.prefix != shownPrefix
-                    || (byte)InscribedEquipment.GetKind(chosen) != shownKind || RefinedArtifact.GetLevel(chosen) != shownLevel
-                    || RefinedArtifact.IsAwakened(chosen) != shownAwakened || (byte)RefinedArtifact.GetDaoRoute(chosen) != shownDaoRoute) { InvalidateTarget(); Refresh(); return; }
-                targetSlot = slot; selectedTarget = chosen; targetType = shownType; targetPrefix = shownPrefix;
-                previousKind = shownKind; previousLevel = shownLevel; previousAwakened = shownAwakened; previousDaoRoute = shownDaoRoute;
+                if (!ReferenceEquals(chosen, item) || !InscribedEquipment.IsEligible(chosen) || ReadTargetState(chosen) != shown)
+                {
+                    InvalidateTarget();
+                    return;
+                }
+                targetSlot = slot; selectedTarget = chosen; targetState = shown;
                 targetChanged = false;
-                previousWorldRoute = (byte)DownedBossSystem.ChosenRoute; targetName = shownName; Refresh();
+                targetName = shownName; Refresh();
             };
             selectTargetActions[slot] = choose;
             var button = Button(rows,label,0,row * TargetRowSpacing,508,choose);
@@ -186,15 +179,16 @@ public class InscriptionUIState : UIState
         if (!TargetStillMatches(player))
         {
             InvalidateTarget();
-            revealConfirmationFailure = true;
             return;
         }
         var tool = (InscriptionToolItem)player.inventory[toolSlot].ModItem;
         string failure = InscriptionTransactions.PreviewRequirementFailure(player, tool, player.inventory[targetSlot]);
         if (failure.Length != 0) { revealConfirmationFailure = true; return; }
         if (tool.TransformsArtifact)
-            DaoArtifactTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened,previousDaoRoute,previousWorldRoute);
-        else InscriptionTransactions.Request(player,toolSlot,toolType,targetSlot,targetType,targetPrefix,previousKind,previousLevel,previousAwakened);
+            DaoArtifactTransactions.Request(player, toolSlot, toolType, targetSlot, targetState.Type, targetState.Prefix,
+                (byte)targetState.Kind, targetState.Level, targetState.Awakened, targetState.DaoRoute, targetState.WorldRoute);
+        else InscriptionTransactions.Request(player, toolSlot, toolType, targetSlot, targetState.Type, targetState.Prefix,
+            (byte)targetState.Kind, targetState.Level, targetState.Awakened);
         Close();
     }
     private void InvalidateTarget()
@@ -202,6 +196,7 @@ public class InscriptionUIState : UIState
         targetSlot = -1;
         selectedTarget = null;
         targetChanged = true;
+        revealConfirmationFailure = true;
     }
     private void ChangePage(int direction)
     {
@@ -237,13 +232,12 @@ public class InscriptionUIState : UIState
     {
         if (targetSlot < 0 || targetSlot >= Math.Min(58, player.inventory.Length)) return false;
         Item item = player.inventory[targetSlot];
-        return ReferenceEquals(item, selectedTarget) && item is { IsAir: false } && item.type == targetType && item.prefix == targetPrefix
-            && (byte)InscribedEquipment.GetKind(item) == previousKind
-            && RefinedArtifact.GetLevel(item) == previousLevel
-            && RefinedArtifact.IsAwakened(item) == previousAwakened
-            && (byte)RefinedArtifact.GetDaoRoute(item) == previousDaoRoute
-            && (byte)DownedBossSystem.ChosenRoute == previousWorldRoute;
+        return ReferenceEquals(item, selectedTarget) && item is { IsAir: false } && ReadTargetState(item) == targetState;
     }
+
+    private static InscriptionRules.TargetState ReadTargetState(Item item) => new(
+        item.type, item.prefix, InscribedEquipment.GetKind(item), RefinedArtifact.GetLevel(item),
+        RefinedArtifact.IsAwakened(item), (byte)RefinedArtifact.GetDaoRoute(item), (byte)DownedBossSystem.ChosenRoute);
 
     public override void Update(GameTime gameTime)
     {
@@ -256,16 +250,15 @@ public class InscriptionUIState : UIState
             panel.Width.Set(width,0); panel.Height.Set(height,0); panel.Recalculate(); LayoutContent();
         }
         if (panel.ContainsPoint(Main.MouseScreen / scale)) player.mouseInterface = true;
-        bool staleTarget = targetSlot >= 0 && !TargetStillMatches(player);
-        if (staleTarget) InvalidateTarget();
+        if (targetSlot >= 0 && !TargetStillMatches(player)) InvalidateTarget();
         if (revealConfirmationFailure)
         {
             revealConfirmationFailure = false;
             refreshTimer = 0;
             Refresh();
             scrollbar.ViewPosition = 0;
+            return;
         }
-        else if (staleTarget) Refresh();
         var action = CultivationPanelFocus.ResolveNavigation(
             ArtifactKeybindSystem.ForgeNextKey?.JustPressed == true,
             ArtifactKeybindSystem.ForgePreviousKey?.JustPressed == true,

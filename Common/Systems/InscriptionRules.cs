@@ -4,6 +4,8 @@ public enum InscriptionKind : byte { None, Greenwood, Furnace, Thunder, StarAbys
 
 public static class InscriptionRules
 {
+    internal readonly record struct TargetState(int Type, int Prefix, InscriptionKind Kind, byte Level, bool Awakened, byte DaoRoute, byte WorldRoute);
+
     public const int SpiritStoneCost = 3;
     internal const int TargetsPerPage = 6;
     internal static int TargetPageCount(int count) => count <= 0 ? 1 : 1 + (count - 1) / TargetsPerPage;
