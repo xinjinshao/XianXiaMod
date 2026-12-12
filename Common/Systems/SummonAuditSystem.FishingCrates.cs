@@ -755,6 +755,9 @@ public partial class SummonAuditSystem
             Main.netMode = NetmodeID.SinglePlayer;
             int rodType = starterGear ? ItemID.WoodFishingPole : ItemID.GoldenFishingRod;
             int baitType = starterGear ? ItemID.Worm : ItemID.MasterBait;
+            var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
+                (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
             if (starterGear)
             {
                 actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3);
@@ -811,10 +814,6 @@ public partial class SummonAuditSystem
             var aim = new Vector2((x + 18) * 16, (y + 8) * 16);
             Main.mouseX = (int)(aim.X - Main.screenPosition.X);
             Main.mouseY = (int)(aim.Y - Main.screenPosition.Y);
-            var instruments = typeof(Player).GetMethod("ItemCheck_PlayInstruments", BindingFlags.Instance | BindingFlags.NonPublic)!;
-            using var audio = new MonoMod.RuntimeDetour.Hook(instruments,
-                (Action<Action<Player, Item>, Player, Item>)((original, player, item) => { }));
-
             void UseRod()
             {
                 actor.itemAnimation = actor.itemTime = 0;
@@ -2663,7 +2662,16 @@ public partial class SummonAuditSystem
         int pole = ItemID.WoodFishingPole;
         var recipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled && candidate.createItem.type == pole);
         var wood = recipe.requiredItem.Single();
-        angler.inventory[0] = new Item(ItemID.Wood, wood.stack);
+        var benchRecipe = Main.recipe.Take(Recipe.numRecipes).Single(candidate => !candidate.Disabled
+            && candidate.createItem.type == ItemID.WorkBench);
+        int benchWood = benchRecipe.requiredItem.Single(item => item.type == ItemID.Wood).stack;
+        int CountWood() => angler.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack);
+        check(CountWood() == 0 && angler.inventory.Take(58).All(item => item.type != ItemID.WorkBench),
+            "native starter angler begins without wood or a workbench");
+        int gathered = AuditHarvestVanillaWood(check, angler, benchWood + wood.stack, new HashSet<Point>());
+        CraftProgressionAuditItem(check, angler, ItemID.WorkBench);
+        check(CountWood() == gathered - benchWood,
+            "native starter workbench consumes its registered wood cost");
         Main.mouseItem = new Item();
         Main.showItemText = false;
         angler.AdjTiles();
@@ -2676,14 +2684,11 @@ public partial class SummonAuditSystem
             ground.HasTile = true;
             ground.TileType = TileID.Stone;
         }
-        WorldGen.PlaceObject(x, y, TileID.WorkBenches);
-        angler.AdjTiles();
-        check(angler.adjTile[TileID.WorkBenches], "native placed Work Bench supplies adjacency for the starter pole");
+        AuditPlaceCarriedWorkbench(check, angler, x, y);
         int rodSlot = CraftProgressionAuditItem(check, angler, pole);
-        check(rodSlot == 0 && angler.inventory[rodSlot].type == pole
-            && angler.inventory.Take(58).All(item => item.type != ItemID.Wood),
+        check(angler.inventory[rodSlot].type == pole && CountWood() == gathered - benchWood - wood.stack,
             "native starter pole consumes its exact wood and enters the fishing hotbar");
-        WorldGen.KillTile(x, y, noItem: true);
+        AuditRecoverCarriedWorkbench(check, angler, x, y);
         for (int dx = 0; dx < 2; dx++) Main.tile[x + dx, y + 1].ClearEverything();
         angler.AdjTiles();
         return rodSlot;
