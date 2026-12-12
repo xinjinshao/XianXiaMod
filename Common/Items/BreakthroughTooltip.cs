@@ -3,6 +3,7 @@ using System.Collections.ObjectModel;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.GameInput;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.UI;
@@ -40,14 +41,14 @@ internal static class BreakthroughTooltip
 
     internal static void AddSource(Mod mod, List<TooltipLine> tooltips, string name, string source)
     {
-        string text = Main.dedServ ? source : TooltipTextLayout.Wrap(source, Main.screenWidth, Main.UIScale);
+        string text = Main.dedServ ? source : TooltipTextLayout.Wrap(source, PlayerInput.RealScreenWidth, Main.UIScale);
         tooltips.Add(new TooltipLine(mod, name, text));
     }
 
     internal static void WrapCatalog(List<TooltipLine> tooltips, int start)
     {
         for (int i = start; i < tooltips.Count; i++)
-            tooltips[i].Text = TooltipTextLayout.Wrap(tooltips[i].Text, Main.screenWidth, Main.UIScale);
+            tooltips[i].Text = TooltipTextLayout.Wrap(tooltips[i].Text, PlayerInput.RealScreenWidth, Main.UIScale);
     }
 }
 
@@ -61,10 +62,10 @@ public sealed class BreakthroughTooltipPosition : GlobalItem
     {
         if (Main.dedServ) return;
         var font = FontAssets.MouseText.Value;
-        float width = Main.screenWidth / CultivationPanelLayoutRules.SafeScale(Main.UIScale) - 32;
+        float width = PlayerInput.RealScreenWidth / CultivationPanelLayoutRules.SafeScale(Main.UIScale) - 32;
         foreach (TooltipLine line in tooltips)
             if (font.MeasureString(line.Text).X > width)
-                line.Text = TooltipTextLayout.Wrap(line.Text, Main.screenWidth, Main.UIScale);
+                line.Text = TooltipTextLayout.Wrap(line.Text, PlayerInput.RealScreenWidth, Main.UIScale);
     }
 
     public override bool PreDrawTooltip(Item item, ReadOnlyCollection<TooltipLine> lines, ref int x, ref int y)
@@ -80,8 +81,8 @@ public sealed class BreakthroughTooltipPosition : GlobalItem
         }
 
         const int padding = 8;
-        int right = System.Math.Max(padding, (int)(Main.screenWidth / scale - width) - padding);
-        int bottom = System.Math.Max(padding, (int)(Main.screenHeight / scale - height) - padding);
+        int right = System.Math.Max(padding, (int)(PlayerInput.RealScreenWidth / scale - width) - padding);
+        int bottom = System.Math.Max(padding, (int)(PlayerInput.RealScreenHeight / scale - height) - padding);
         x = System.Math.Clamp(x, padding, right);
         y = System.Math.Clamp(y, padding, bottom);
         return true;

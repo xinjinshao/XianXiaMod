@@ -21,6 +21,9 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     private void CheckLateTrial(bool server)
     {
+        if (!server && breakthroughDrawCases is not null)
+            AdvanceBreakthroughTooltipRendering();
+        if (matched && File.Exists(Path.Combine(Main.SavePath, "focused-trial-sample-only.enabled"))) return;
         if (!server)
         {
             Main.LocalPlayer.immune = true;
@@ -80,8 +83,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: false)) return;
-                if (!server && File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"))
-                    && !CheckBreakthroughTooltipRendering()) return;
+                if (!server && File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled")))
+                    BeginBreakthroughTooltipRendering();
                 matched = true;
                 Report($"Loopback late trial sampled {role} stage={stage} remaining={snapshot.Timer}");
             }

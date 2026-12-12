@@ -5,6 +5,7 @@ using System.Reflection;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using Terraria;
+using Terraria.GameInput;
 using Terraria.ModLoader;
 using Terraria.UI;
 
@@ -14,25 +15,40 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private (int Type, string Prefix, string[] Sources, int ExtraLines)[] breakthroughDrawCases;
     private int breakthroughDrawIndex;
+    private float originalBreakthroughScale;
     private bool injectingBreakthroughHover;
     private bool breakthroughDrawFailed;
     private const int DetailedCatalogCaseCount = 3;
+    private static readonly float[] BreakthroughDrawScales = [1f, 1.25f, 1.5f];
     private int BreakthroughDrawCount => breakthroughDrawCases.Length + DetailedCatalogCaseCount;
+    private int BreakthroughDrawCase => breakthroughDrawIndex % BreakthroughDrawCount;
+    private int BreakthroughDrawTotal => BreakthroughDrawCount * BreakthroughDrawScales.Length;
 
-    private bool CheckBreakthroughTooltipRendering()
+    private void BeginBreakthroughTooltipRendering()
     {
-        if (breakthroughDrawFailed) return false;
-        if (breakthroughDrawCases is null)
+        if (breakthroughDrawCases is not null || !CheckBreakthroughTooltipSizes()) return;
+        breakthroughDrawCases = GetBreakthroughTooltipCases();
+        originalBreakthroughScale = Main.UIScaleWanted;
+    }
+
+    private void AdvanceBreakthroughTooltipRendering()
+    {
+        if (breakthroughDrawFailed || breakthroughDrawIndex == BreakthroughDrawTotal)
         {
-            if (!CheckBreakthroughTooltipSizes()) return false;
-            breakthroughDrawCases = GetBreakthroughTooltipCases();
+            Main.UIScale = originalBreakthroughScale;
+            breakthroughDrawCases = null;
+            if (!breakthroughDrawFailed)
+                Report($"Loopback verified scaled breakthrough drawing {role} cases={breakthroughDrawIndex}");
+            return;
         }
-        return breakthroughDrawIndex == BreakthroughDrawCount;
+        float expectedScale = BreakthroughDrawScales[breakthroughDrawIndex / BreakthroughDrawCount];
+        if (Main.UIScaleWanted != expectedScale)
+            Main.UIScale = expectedScale;
     }
 
     public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
     {
-        if (breakthroughDrawCases is null || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawCount) return;
+        if (breakthroughDrawCases is null || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawTotal) return;
         int index = layers.FindIndex(layer => layer.Name == "Vanilla: Mouse Text");
         if (index < 0) return;
 
@@ -43,16 +59,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("native tooltip draw entry point unavailable");
             return;
         }
+        float expectedScale = BreakthroughDrawScales[breakthroughDrawIndex / BreakthroughDrawCount];
+        if (Main.UIScaleWanted != expectedScale) return;
         layers.Insert(index, new LegacyGameInterfaceLayer("XianXia: Audit breakthrough hover", () =>
         {
             var previous = (Main.HoverItem, Main.mouseX, Main.mouseY, Main.keyState);
             try
             {
-                bool detailed = breakthroughDrawIndex >= breakthroughDrawCases.Length;
+                bool detailed = BreakthroughDrawCase >= breakthroughDrawCases.Length;
                 Main.HoverItem = new Item(breakthroughDrawCases[DrawCaseIndex()].Type);
                 Main.keyState = detailed ? new KeyboardState(Keys.LeftShift) : new KeyboardState();
-                Main.mouseX = Main.screenWidth - 4;
-                Main.mouseY = Main.screenHeight - 4;
+                Main.mouseX = (int)(PlayerInput.RealScreenWidth / expectedScale) - 4;
+                Main.mouseY = (int)(PlayerInput.RealScreenHeight / expectedScale) - 4;
                 injectingBreakthroughHover = true;
                 Main.instance.MouseText(Main.HoverItem.Name, Main.HoverItem.rare);
                 draw.Invoke(null, null);
@@ -68,19 +86,25 @@ public sealed partial class LocalMultiplayerAuditSystem
 
     internal void ObserveBreakthroughDraw(Item item, ReadOnlyCollection<DrawableTooltipLine> lines)
     {
-        if (!injectingBreakthroughHover || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawCount) return;
-        bool detailed = breakthroughDrawIndex >= breakthroughDrawCases.Length;
+        if (!injectingBreakthroughHover || breakthroughDrawFailed || breakthroughDrawIndex >= BreakthroughDrawTotal) return;
+        bool detailed = BreakthroughDrawCase >= breakthroughDrawCases.Length;
         var (type, prefix, sources, extraLines) = breakthroughDrawCases[DrawCaseIndex()];
         if (item.type != type) return;
         float uiScale = Main.UIScale;
+        if (uiScale != BreakthroughDrawScales[breakthroughDrawIndex / BreakthroughDrawCount])
+        {
+            breakthroughDrawFailed = true;
+            FailWipe($"unexpected breakthrough tooltip UI scale {uiScale}");
+            return;
+        }
         foreach (var line in lines)
         {
             Vector2 size = line.Font.MeasureString(line.Text) * line.BaseScale;
-            if (line.X < 0 || line.Y < 0 || (line.X + size.X) * uiScale > Main.screenWidth
-                || (line.Y + size.Y) * uiScale > Main.screenHeight)
+            if (line.X < 0 || line.Y < 0 || (line.X + size.X) * uiScale > PlayerInput.RealScreenWidth
+                || (line.Y + size.Y) * uiScale > PlayerInput.RealScreenHeight)
             {
                 breakthroughDrawFailed = true;
-                FailWipe($"drawn breakthrough tooltip outside viewport: {item.ModItem.Name}/{line.Name} at {line.X},{line.Y} size={size}");
+                FailWipe($"drawn breakthrough tooltip outside viewport: {item.ModItem.Name}/{line.Name} at {line.X},{line.Y} size={size} scale={uiScale}");
                 return;
             }
         }
@@ -100,11 +124,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         breakthroughDrawIndex++;
-        Report($"Loopback drew breakthrough tooltip {role} item={item.ModItem.Name} lines={lines.Count} detailed={detailed}");
+        Report($"Loopback drew breakthrough tooltip {role} item={item.ModItem.Name} lines={lines.Count} detailed={detailed} scale={uiScale:0.00}");
     }
 
-    private int DrawCaseIndex() => breakthroughDrawIndex < breakthroughDrawCases.Length
-        ? breakthroughDrawIndex : breakthroughDrawIndex - DetailedCatalogCaseCount;
+    private int DrawCaseIndex() => BreakthroughDrawCase < breakthroughDrawCases.Length
+        ? BreakthroughDrawCase : BreakthroughDrawCase - DetailedCatalogCaseCount;
 }
 
 public sealed class BreakthroughTooltipDrawAudit : GlobalItem

@@ -843,10 +843,12 @@ def run(engine, dotnet, package, readers, world):
         (mods / "enabled.json").write_text(json.dumps(["XianXia", *dependencies]))
         if dependencies:
             (save / "extra-mods.txt").write_text("\n".join(dependencies), encoding="ascii")
+        client_display = dict(DisplayWidth=1200, DisplayHeight=900, Fullscreen=False,
+                              UIScale=1.0, ResetDefaultUIScale=False) if late_trial_tooltip and role != "server" else {}
         (save / "config.json").write_text(json.dumps(dict(
             Language="zh-Hans" if chinese_tooltip and role != "server" else "en-US",
             LastLaunchedTModLoaderVersion="1.0",
-            UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False)))
+            UseRazerRGB=False, UseCorsairRGB=False, UseLogitechRGB=False, UseSteelSeriesRGB=False, **client_display)))
         (save / "loopback.enabled").touch()
         if cave_walk:
             if furnace_chest:
@@ -935,6 +937,8 @@ def run(engine, dotnet, package, readers, world):
             if late_trial_tooltip:
                 (save / "focused-trial-tooltip.enabled").touch()
                 (save / f"observe-{tooltip_stage}.enabled").touch()
+                if not tooltip_through_clear:
+                    (save / "focused-trial-sample-only.enabled").touch()
         elif progression:
             (save / "progression.enabled").touch()
         elif bosses:
@@ -1410,6 +1414,8 @@ def run(engine, dotnet, package, readers, world):
                 for name, log in peers[1:]:
                     culture = "zh-Hans" if chinese_tooltip else "en-US"
                     wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=sample")
+                    if late_trial_tooltip:
+                        wait_for(log, f"Loopback verified scaled breakthrough drawing {name} cases=33")
                 if late_trial_tooltip and not tooltip_through_clear:
                     print(f"Verified energy tooltip dimensions and local trial advice on both clients at stage {stage}", flush=True)
                     return
