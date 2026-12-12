@@ -10,7 +10,7 @@
           "AlchemyCauldronRecipe": "Craft an {0} at a {1} with {2} × {3}, {4} × {5}, and 1 × {6}.",
           "QiAwakening": "Qi-Drawing Talisman: craft at a Work Bench with {0} Low-Grade Spirit Stones and {1} Spirit Gel. Hunt spirit-vein enemies or fish for a {2} in the Shallow Spirit Veins.",
           "QiCondensationRecipe": "At an Earth Clay Furnace, use {0} Greenwood Roots and {1} Low-Grade Spirit Stones. Keep the mouse cursor empty.",
-          "QiCondensationVendor": "Buy roots from {0}, who can move into suitable housing once a player reaches {1}.",
+          "QiCondensationVendor": "Buy roots from {0}, who can move into suitable housing once a player reaches {1} or carries a {2}.",
           "QiCondensationGarden": "In the Greenwood Herb Garden, gather roots, defeat {0}, or fish for a {1}.",
           "QiCondensationArtificialGarden": "If your world has no garden, craft {0} at a Work Bench and place at least {1} nearby.",
           "FoundationRecipe": "At an Alchemy Cauldron, start with {0} Greenwood Roots and {1} Furnace Slag Iron.",

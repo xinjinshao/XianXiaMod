@@ -10,7 +10,7 @@
           "AlchemyCauldronRecipe": "在{1}用{3}×{2}、{5}×{4}和{6}×1制作{0}。",
           "QiAwakening": "引气符：工作台制作，需要下品灵石×{0}、灵气凝胶×{1}。可在浅层灵脉击败敌怪或钓取{2}收集材料。",
           "QiCondensationRecipe": "在土炉使用青木根×{0}和下品灵石×{1}炼制。制作时鼠标须为空。",
-          "QiCondensationVendor": "青木根可向{0}购买。有玩家进入{1}后，{0}即可入住合适的房屋。",
+          "QiCondensationVendor": "青木根可向{0}购买。有玩家达到{1}或携带{2}后，{0}即可入住合适的房屋。",
           "QiCondensationGarden": "可在青木药圃采集青木根、击败{0}或钓取{1}。",
           "QiCondensationArtificialGarden": "若世界中没有药圃，可在工作台制作{0}，在附近放置至少{1}块建成人工药圃。",
           "FoundationRecipe": "在炼丹炉准备青木根×{0}和炉渣铁×{1}。",

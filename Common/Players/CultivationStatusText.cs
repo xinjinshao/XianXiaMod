@@ -2,8 +2,10 @@ using System;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
+using Terraria.ModLoader;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Construction;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Players;
 
@@ -122,13 +124,20 @@ public static class CultivationStatusText
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationRecipe",
             global::XianXia.Content.Items.Materials.QiCondensingPill.GreenwoodRootCost,
             global::XianXia.Content.Items.Materials.QiCondensingPill.SpiritStoneCost),
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationVendor",
-            NpcName("HerbSectApprentice"), StageName(CultivationStage.QiAwakening)),
+        QiCondensationVendorHint(),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationGarden",
             NpcName("HerbGardenVineSpirit"), ItemName("GreenwoodFishingCrate")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationArtificialGarden",
             ItemName("GreenwoodBiomeBlock"), GreenwoodHerbGardenBiome.RequiredTiles)
     ];
+
+    private static string QiCondensationVendorHint()
+    {
+        var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+        var (stage, item, _) = apprentice.MoveInRequirements;
+        return Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.QiCondensationVendor",
+            Lang.GetNPCNameValue(apprentice.Type), StageName(stage.Value), Lang.GetItemNameValue(item));
+    }
 
     internal static string FoundationCoreSource() => Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.FoundationCoreSource",
         NpcName("SpiritVeinWyrm"));

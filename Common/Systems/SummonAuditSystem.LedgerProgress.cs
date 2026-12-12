@@ -500,10 +500,20 @@ public partial class SummonAuditSystem
                     && condensationSource.Contains(Lang.GetNPCNameValue(vineSpirit))
                     && condensationSource.Contains(Content.Biomes.GreenwoodHerbGardenBiome.RequiredTiles.ToString()),
                     "native bilingual condensation guide names the constructed garden block, threshold and root-dropping enemy");
-                check(condensationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Town.HerbSectApprentice>()))
-                    && condensationSource.Contains(CultivationStatusText.StageName(CultivationStage.QiAwakening))
-                    && !condensationSource.Contains("{"),
-                    "native bilingual condensation guide names the actual root seller and the realm that permits arrival");
+                var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+                var (arrivalStage, arrivalItem, _) = apprentice.MoveInRequirements;
+                string arrival = culture == GameCulture.CultureName.Chinese
+                    ? $"达到{CultivationStatusText.StageName(arrivalStage.Value)}或携带{Lang.GetItemNameValue(arrivalItem)}"
+                    : $"reaches {CultivationStatusText.StageName(arrivalStage.Value)} or carries a {Lang.GetItemNameValue(arrivalItem)}";
+                string vendorSource = CultivationStatusText.QiCondensationSources()[1];
+                var condensationTooltips = new List<TooltipLine>();
+                new Item(ModContent.ItemType<QiCondensingPill>()).ModItem.ModifyTooltips(condensationTooltips);
+                check(vendorSource.Contains(Lang.GetNPCNameValue(apprentice.Type))
+                    && vendorSource.Contains(arrival, StringComparison.Ordinal)
+                    && !vendorSource.Contains("{") && !vendorSource.Contains("Mods.XianXia.")
+                    && condensationSource.Contains(vendorSource, StringComparison.Ordinal)
+                    && condensationTooltips.Any(line => line.Text == vendorSource),
+                    "native pill and ledger both describe either of the actual apprentice move-in requirements");
                 check(Main.recipe.Take(Recipe.numRecipes).Any(recipe => !recipe.Disabled && recipe.createItem.type == gardenBlock
                     && recipe.requiredTile.Contains(TileID.WorkBenches) && recipe.Conditions.Count == 0
                     && recipe.requiredItem.Select(ingredient => ingredient.type)
