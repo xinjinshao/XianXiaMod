@@ -19,7 +19,7 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int previousTrialTimer, lateIndex;
-    private bool submittedRetryToken, sawDeniedRetryToken;
+    private bool submittedRetryToken, sawDeniedRetryToken, retryBenchPlaced;
     private static readonly int[] LateStages = { 3, 5, 6, 8 };
 
     private void CheckLateTrial(bool server)
@@ -59,8 +59,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     Main.tile[x, workbenchY].ClearEverything();
                     Main.tile[x, workbenchY + 1].ResetToType(TileID.Stone);
                 }
-                WorldGen.PlaceObject(workbenchX, workbenchY, TileID.WorkBenches);
-                if (!IsStarterBenchPlaced(workbenchX, workbenchY)) { FailWipe("retry workbench placement"); return; }
+                if (IsStarterBenchPlaced(workbenchX, workbenchY)) { FailWipe("retry workbench site is occupied"); return; }
                 NetMessage.SendTileSquare(-1, workbenchX, workbenchY, 2, 2);
             }
             state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
@@ -71,11 +70,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (useRetryToken)
         {
-            if (!server && role == "Reader0" && state.cultivationStage == (CultivationStage)stage && !submittedRetryToken
-                && IsStarterBenchPlaced(workbenchX, workbenchY))
+            if (!server && role == "Reader0" && state.cultivationStage == (CultivationStage)stage && !submittedRetryToken)
             {
                 owner.Center = new Microsoft.Xna.Framework.Vector2(workbenchX * 16 + 16, workbenchY * 16 - 20);
                 owner.velocity = Microsoft.Xna.Framework.Vector2.Zero;
+                if (!retryBenchPlaced && !CraftAndPlaceRetryWorkbench(owner, workbenchX, workbenchY)) return;
                 if (!CraftRetryToken(owner)) return;
                 SubmitRetryToken(owner, allowed: true);
             }
@@ -122,7 +121,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 if (useRetryToken)
                 {
-                    if (server && !sawDeniedRetryToken || !RetryTokensRetained(owner, observer)) return;
+                    if (server && !sawDeniedRetryToken || !RetryTokensRetained(owner, observer)
+                        || !IsStarterBenchPlaced(workbenchX, workbenchY)) return;
+                    Report($"Loopback retry workbench synchronized {role}");
                     Report($"Loopback retry tokens retained {role} stage={stage}");
                 }
                 if ((role == "Reader0" || useRetryToken && server)
@@ -212,6 +213,30 @@ public sealed partial class LocalMultiplayerAuditSystem
             return false;
         }
         Report($"Loopback crafted retry token {role}");
+        return true;
+    }
+
+    private bool CraftAndPlaceRetryWorkbench(Player actor, int x, int y)
+    {
+        int[] slots = Enumerable.Range(1, 9).Where(slot => actor.inventory[slot].IsAir).Take(2).ToArray();
+        if (slots.Length < 2)
+        {
+            FailWipe("retry workbench fixture needs two free hotbar slots");
+            return false;
+        }
+        int woodSlot = slots[0], benchSlot = slots[1];
+        Recipe recipe = Main.recipe.Take(Recipe.numRecipes).Single(entry => !entry.Disabled
+            && entry.createItem.type == ItemID.WorkBench && entry.HasIngredient(ItemID.Wood));
+        actor.inventory[woodSlot] = recipe.requiredItem.Single().Clone();
+        if (!CraftStarterItem(actor, ItemID.WorkBench, benchSlot)) return false;
+        UseAuditItemOnTile(actor, benchSlot, x, y);
+        if (!actor.inventory[woodSlot].IsAir || !actor.inventory[benchSlot].IsAir || !IsStarterBenchPlaced(x, y))
+        {
+            FailWipe("retry workbench placement or inventory debit failed");
+            return false;
+        }
+        retryBenchPlaced = true;
+        Report($"Loopback crafted and placed retry workbench {role}");
         return true;
     }
 

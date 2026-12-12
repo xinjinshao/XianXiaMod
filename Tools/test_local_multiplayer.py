@@ -1648,6 +1648,7 @@ def run(engine, dotnet, package, readers, world):
                 (root / "server" / f"start-{stage}.enabled").touch()
                 wait_for("server", f"Loopback late trial started stage={stage}")
                 if late_trial_token:
+                    wait_for("Reader0", "Loopback crafted and placed retry workbench Reader0")
                     wait_for("Reader0", "Loopback crafted retry token Reader0")
                 wait_for(label, "Entering world with player: Reader1, IsCloud=False")
                 for name, log in peers:
@@ -1663,6 +1664,7 @@ def run(engine, dotnet, package, readers, world):
                 verify_late_timers(samples, duration)
                 if late_trial_token:
                     for name, log in peers:
+                        wait_for(log, f"Loopback retry workbench synchronized {name}")
                         wait_for(log, f"Loopback retry tokens retained {name} stage={stage}")
                 for name, log in peers[1:]:
                     culture = "zh-Hans" if chinese_tooltip else "en-US"
