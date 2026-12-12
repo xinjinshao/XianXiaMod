@@ -3038,8 +3038,10 @@ public partial class SummonAuditSystem
                 var oldItems = Main.item.Where(item => item.active).ToHashSet();
                 var oldNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
                 int gardenBossType = ModContent.GetInstance<SummonGardenBrokenKey>().BossType;
-                var priorGardenBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
-                    .Where(entry => entry.Npc.active && entry.Npc.type == gardenBossType).ToArray();
+                var cloudSummon = ModContent.GetInstance<SummonThunderCallingJade>();
+                var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
+                    .Where(entry => entry.Npc.active
+                        && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
@@ -3104,7 +3106,7 @@ public partial class SummonAuditSystem
                         "native condensed angler spends exact fished roots and stones to craft the garden summon");
                     AuditRecoverCarriedWorkbench(check, condensed, incenseBenchX, y);
                     const string garden = "garden_warden";
-                    foreach (var (npc, index) in priorGardenBosses)
+                    foreach (var (npc, index) in priorBosses)
                         Main.npc[index] = new NPC { whoAmI = index };
                     DownedBossSystem.DownedBosses.Remove(garden);
                     AuditUseEarlyFishedSummon(check, condensed, gardenSlot, gardenSummon, garden);
@@ -3112,12 +3114,53 @@ public partial class SummonAuditSystem
                         && CondensedCount(nextPill) == 1 && CondensedCount(ItemID.WorkBench) == 1
                         && condensedState.cultivationStage == CultivationStage.QiCondensation,
                         "native original angler earns both early boss records while retaining the Foundation Pill");
+
+                    if (CondensedCount(stone) < CloudAuditStoneCost)
+                    {
+                        var cloudIngredients = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<GreenwoodHerbGardenBiome, GreenwoodConstructedTile, GreenwoodFishingCrate>(
+                            check, condensed, GreenwoodHerbGardenBiome.RequiredTiles, cloudIngredients, honey: false,
+                            starterFunding: (0, CloudAuditStoneCost));
+                        BringHome(cloudIngredients);
+                    }
+                    const int cloudCost = 8, cloudGelCost = 3;
+                    var existingCloudInputs = Main.item.Where(item => item.active).ToHashSet();
+                    AuditCollectIncenseGel(check, condensed, Math.Max(0, cloudGelCost - CondensedCount(gel)), existingCloudInputs);
+                    int cloudStones = CondensedCount(stone), cloudGel = CondensedCount(gel);
+                    check(CondensedCount(ItemID.Cloud) == 0, "native original angler starts the cloud summon without cloud blocks");
+                    AuditMineVanillaMaterial(check, condensed, x + 6, y, TileID.Cloud, ItemID.Cloud, cloudCost, harvestedSites);
+                    AuditPlaceCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    CraftProgressionAuditItem(check, condensed, ModContent.ItemType<ThunderCallingJade>());
+                    int cloudSlot = CraftProgressionAuditItem(check, condensed, cloudSummon.Type);
+                    check(CondensedCount(stone) == cloudStones - CloudAuditStoneCost
+                        && CondensedCount(gel) == cloudGel - cloudGelCost && CondensedCount(ItemID.Cloud) == 0,
+                        "native original angler crafts the cloud summon from exact earned stones, gel and cloud blocks");
+                    AuditRecoverCarriedWorkbench(check, condensed, incenseBenchX, y);
+                    int thunderTile = ModContent.TileType<ThunderConstructedTile>();
+                    for (int index = 0; index < ThunderMarshCloudsBiome.RequiredTiles; index++)
+                        Main.tile[x + index % gardenWidth, y + 2 + index / gardenWidth].ResetToType((ushort)thunderTile);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        gardenScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(condensed);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(condensed.InModBiome<ThunderMarshCloudsBiome>() && DownedBossSystem.DownedBosses.Contains(garden),
+                        "native original angler enters the thunder biome using the earned garden victory");
+                    DownedBossSystem.DownedBosses.Remove(cloud);
+                    AuditUseEarlyFishedSummon(check, condensed, cloudSlot, cloudSummon, cloud);
+                    AuditUseEarlyFishedBreakthrough(check, condensed, foundationSlot, CultivationStage.Foundation);
+                    AuditFullMinorTrial(check, condensedState, CultivationStage.Foundation);
+                    check(condensedState.cultivationStage == CultivationStage.Foundation && !condensedState.CanRetryTribulation()
+                        && CondensedCount(nextPill) == 0 && CondensedCount(ItemID.WorkBench) == 1,
+                        "native original angler completes Foundation with the fished pill and retains the original workbench");
                 }
                 finally
                 {
                     foreach (Item item in Main.item.Where(item => item.active && !oldItems.Contains(item))) item.TurnToAir();
                     foreach (NPC npc in Main.npc.Where(npc => npc.active && !oldNpcs.Contains(npc))) npc.active = false;
-                    foreach (var (npc, index) in priorGardenBosses)
+                    foreach (var (npc, index) in priorBosses)
                         Main.npc[index] = npc;
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
