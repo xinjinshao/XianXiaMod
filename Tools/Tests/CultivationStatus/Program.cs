@@ -50,7 +50,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(p.spiritualEnergy==12&&p.spiritPressure==37&&p.tribulationTimer==0&&p.tribulationWeakness==-1,"Summary read only");
  foreach(CultivationStage target in Enum.GetValues<CultivationStage>().Where(stage=>stage!=CultivationStage.None)) {
   string source=CultivationStatusText.BreakthroughSource(target);
-  Check(!string.IsNullOrWhiteSpace(source)&&!source.Contains("{0}")&&!source.Contains("{1}")&&!source.Contains("{2}"),"Every breakthrough source formats real bilingual text without placeholders");
+  Check(!string.IsNullOrWhiteSpace(source) && !source.Contains('{') && !source.Contains('}'),
+    "Every breakthrough source formats real bilingual text without placeholders");
  }
  Check(CultivationStatusText.BreakthroughSource(CultivationStage.QiAwakening) == Language.GetTextValue(
     "Mods.XianXia.BreakthroughGuide.Sources.QiAwakening", 3, 2, Language.NpcPrefix + "SpiritVeinFishingCrate",
@@ -65,7 +66,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(condensationLines.SequenceEqual(new[] {
     Language.GetTextValue(sourceKey + "QiCondensationRecipe", 3, 5),
     Language.GetTextValue(sourceKey + "QiCondensationVendor", Language.NpcPrefix + "HerbSectApprentice",
-        CultivationStatusText.StageName(CultivationStage.QiAwakening)),
+        CultivationStatusText.StageName(CultivationStage.QiAwakening), Language.NpcPrefix + "GreenwoodRoot"),
     Language.GetTextValue(sourceKey + "QiCondensationGarden", gardenEnemy, Language.NpcPrefix + "GreenwoodFishingCrate"),
     Language.GetTextValue(sourceKey + "QiCondensationArtificialGarden", gardenBlock, 120)
  }) && condensation == string.Join(" ", condensationLines),
@@ -100,7 +101,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(goldenCore.Contains(culture == "zh-Hans" ? "夜晚" : "at night")
     && goldenCore.Contains(Language.NpcPrefix + "BlackFurnaceIronGolem"),
     "Golden Core guide names the night gate and the prior boss required to summon the Star Womb");
- Check(goldenCore.Contains(culture == "zh-Hans" ? "突破金丹需要进入困难模式并击败" : "Golden Core requires Hardmode and a victory over")
+ Check(goldenCore.Contains(Language.GetTextValue(sourceKey + "GoldenCoreGate",
+        Language.NpcPrefix + "AbyssalStarWomb", CultivationStatusText.StageName(CultivationStage.Foundation)))
     && goldenCore.Contains(culture == "zh-Hans" ? "至少140块" : "at least 140"),
     "Golden Core guide identifies the required victory, world mode and artificial biome threshold");
  foreach (string item in new[] { "StarAbyssBiomeBlock", "StarAbyssFishingCrate", "StarAbyssMembrane", "SummonStarAbyssMembrane" })
@@ -124,6 +126,10 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
     Check(scrollSource.Contains(Language.NpcPrefix + item) && !goldenCore.Contains(Language.NpcPrefix + item),
         $"Nascent Soul guide includes the localized {item} at the relevant stage");
  string severingSource = CultivationStatusText.BreakthroughSource(CultivationStage.SpiritSevering);
+ Check(severingSource.Contains(Language.GetTextValue(sourceKey + "SpiritSeveringVendor",
+    Language.NpcPrefix + "FallenHeavenMessenger", Language.NpcPrefix + "HeavenTabletGuardian",
+    CultivationStatusText.StageName(CultivationStage.NascentSoul), Language.NpcPrefix + "HeavenTabletGuardian")),
+    "Spirit Severing vendor guidance formats the registered resident, realm and boss prerequisite");
  Check(severingSource.Contains(culture == "zh-Hans" ? "至少160块" : "at least 160")
     && severingSource.Contains(culture == "zh-Hans" ? "石巨人" : "Golem")
     && severingSource.Contains(CultivationStatusText.StageName(CultivationStage.NascentSoul)),
@@ -137,8 +143,12 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  Check(tribulationSource.Contains(culture == "zh-Hans" ? "至少200块" : "at least 200")
     && tribulationSource.Contains(culture == "zh-Hans" ? "月亮领主" : "Moon Lord")
     && tribulationSource.Contains(Language.NpcPrefix + "MoonboneCultivator")
-    && !tribulationSource.Contains(Language.NpcPrefix + "MoonboneFishingCrate"),
-    "Artificial abyss guidance names the Moonbone source and avoids suggesting the Cold Moon Dust crate");
+    && tribulationSource.Contains(Language.NpcPrefix + "MoonboneTile")
+    && tribulationSource.Contains(Language.NpcPrefix + "MoonboneFishingCrate")
+    && tribulationSource.Contains(Language.GetTextValue(sourceKey + "MoonboneConversion", 2,
+        Language.NpcPrefix + "ColdMoonDust", Language.NpcPrefix + "Moonbone",
+        Terraria.Lang.GetItemNameValue(Terraria.ID.ItemID.WorkBench))),
+    "Artificial abyss guidance describes the natural deposit and the post-Moon Lord fishing conversion");
  foreach (string entry in new[] { "MoonboneBiomeBlock", "BrokenHeavenInspector", "HeavenTabletGuardian", "SummonHeavenTabletRubbingBrokenHeavenInspector" })
     Check(tribulationSource.Contains(Language.NpcPrefix + entry), $"Tribulation guidance includes {entry}");
  string daoSource = CultivationStatusText.BreakthroughSource(CultivationStage.DaoSevering);

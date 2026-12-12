@@ -9,7 +9,91 @@ namespace Terraria.Localization {
  }
 }
 namespace Terraria.ID { public static class ItemID { public const int StoneBlock=3, FallenStar=75, WorkBench=36; } }
-namespace Terraria { public static class Lang { public static string GetItemNameValue(int type) => Localization.Language.NpcPrefix + type; } }
+namespace Terraria
+{
+ public static class Lang
+ {
+  public static string GetItemNameValue(int type) => Localization.Language.NpcPrefix + (type switch
+  {
+   1001 => "GreenwoodRoot",
+   1002 => "SectTrialToken",
+   _ => type.ToString()
+  });
+
+  public static string GetNPCNameValue(int type) => Localization.Language.NpcPrefix + (type switch
+  {
+   1 => "HerbSectApprentice",
+   2 => "ArchiveScrollSpirit",
+   3 => "FallenHeavenMessenger",
+   _ => throw new System.ArgumentOutOfRangeException(nameof(type))
+  });
+ }
+}
+
+namespace Terraria.ModLoader
+{
+ public static class ModContent
+ {
+  public static T GetInstance<T>() => System.Activator.CreateInstance<T>();
+ }
+
+ public class ModTile
+ {
+  public (string Value, string Key) GetLocalization(string key) =>
+   (Terraria.Localization.Language.NpcPrefix + GetType().Name, key);
+ }
+}
+
+namespace XianXia.Content.NPCs.Town
+{
+ using XianXia.Common.Players;
+
+ public abstract class CultivationTownNPC
+ {
+  public abstract int Type { get; }
+  public abstract (CultivationStage? Stage, int Item, string Boss) MoveInRequirements { get; }
+ }
+
+ public class HerbSectApprentice : CultivationTownNPC
+ {
+  public override int Type => 1;
+  public override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+   (CultivationStage.QiAwakening, 1001, null);
+ }
+
+ public class ArchiveScrollSpirit : CultivationTownNPC
+ {
+  public override int Type => 2;
+  public override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+   (CultivationStage.GoldenCore, 1002, null);
+ }
+
+ public class FallenHeavenMessenger : CultivationTownNPC
+ {
+  public override int Type => 3;
+  public override (CultivationStage? Stage, int Item, string Boss) MoveInRequirements =>
+   (CultivationStage.NascentSoul, 0, "heaven_tablet_guardian");
+ }
+}
+
+namespace XianXia.Content.Tiles
+{
+ public class StarAbyssCrystalTile : Terraria.ModLoader.ModTile { }
+ public class FallenHeavenJadeTile : Terraria.ModLoader.ModTile { }
+ public class MoonboneTile : Terraria.ModLoader.ModTile { }
+}
+
+namespace XianXia.Common.Players
+{
+ public static class CultivationBossNames
+ {
+  public static string DisplayKey(string boss) => boss == "heaven_tablet_guardian"
+   ? "Mods.XianXia.NPCs.HeavenTabletGuardian.DisplayName"
+   : throw new System.ArgumentOutOfRangeException(nameof(boss));
+ }
+}
+
+namespace XianXia.Content.Items.Materials { public class Moonbone { public const int ColdMoonDustCost = 2; } }
 
 namespace XianXia.Content.Items.Consumables {public class QiDrawingTalisman{public const int SpiritStoneCost=3,SpiritGelCost=2;}}
 
