@@ -91,6 +91,8 @@ public partial class SummonAuditSystem
                     check(targets.All(enemy => enemy.active) && (type == archived ? upper > 0 && lower > 0 : upper == 0 && lower == 0),
                         FormattableString.Invariant($"native spirit side coverage: {name}; defense={defense}; frames={frames}; marked={boltDamage}; upper={upper}; lower={lower}"));
                 }
+                if (defense == 0)
+                    AuditSpiritEquipmentDamage(check, actor, item, spirit);
                 ClearProjectiles();
                 foreach (NPC enemy in targets) enemy.active = false;
 
@@ -117,5 +119,32 @@ public partial class SummonAuditSystem
             (Main.netMode, Main.myPlayer, Main.rand, Main.combatText) = context;
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
         }
+    }
+
+    private static void AuditSpiritEquipmentDamage(Action<bool, string> check, Player actor, Item item, Projectile spirit)
+    {
+        int original = spirit.originalDamage;
+        int identity = spirit.identity;
+        int baseDamage = actor.GetWeaponDamage(item);
+        string name = item.ModItem.Name;
+        check(spirit.damage == baseDamage && original == item.damage,
+            $"native spirit damage matches the unbuffed weapon for {name}");
+
+        StatModifier previousDamage = actor.GetDamage(DamageClass.Summon);
+        int previousSlots = actor.maxMinions;
+        var accessory = new Item(ModContent.ItemType<ArchivedImmortalSoulContract>());
+        accessory.ModItem.UpdateAccessory(actor, hideVisual: true);
+        int equippedDamage = actor.GetWeaponDamage(item);
+        actor.slotsMinions = 0;
+        spirit.Update(spirit.whoAmI);
+        check(equippedDamage > baseDamage && spirit.damage == equippedDamage,
+            $"native spirit damage follows equipped summon bonus for {name}; base={baseDamage}; expected={equippedDamage}; actual={spirit.damage}");
+
+        actor.GetDamage(DamageClass.Summon) = previousDamage;
+        actor.maxMinions = previousSlots;
+        actor.slotsMinions = 0;
+        spirit.Update(spirit.whoAmI);
+        check(spirit.active && spirit.identity == identity && spirit.originalDamage == original && spirit.damage == baseDamage,
+            $"native spirit damage returns to baseline after removing the bonus without resummoning {name}");
     }
 }
