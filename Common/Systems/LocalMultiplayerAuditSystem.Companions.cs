@@ -1,12 +1,34 @@
 using System.IO;
-using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
+using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Projectiles;
 
 namespace XianXia.Common.Systems;
+
+public sealed class LoopbackCompanionInput : ModPlayer
+{
+    public override bool IsLoadingEnabled(Mod mod) =>
+        System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-xianxia-loopback") >= 0
+        && File.Exists(Path.Combine(Main.SavePath, "companions.enabled"));
+
+    public override bool PreItemCheck()
+    {
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().ApplyCompanionInput(Player);
+        return true;
+    }
+
+    public override void PostItemCheck() =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().CheckCompanionInput(Player);
+
+    public override void ModifyMaxStats(out StatModifier health, out StatModifier mana)
+    {
+        health = StatModifier.Default;
+        mana = StatModifier.Default;
+        mana.Base = 40;
+    }
+}
 
 public sealed partial class LocalMultiplayerAuditSystem
 {
@@ -17,12 +39,68 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionAccessoryEquipped;
     private Item[] companionItems;
     private const int CompanionAccessorySlot = 3;
+    private const int CompanionHotbarSlot = 7;
+    private bool companionInput, companionInputApplied, companionManaChecked, companionDeniedMana, companionExpectManaDenial;
+    private int companionManaBefore, companionManaCost, companionPreviousSelection;
+    private int companionPreviousMana;
+    private Item companionPreviousItem;
+    private bool companionWorldUnlocked;
+
+    private bool IsCompanionInputPlayer(Player player) => Main.netMode == NetmodeID.MultiplayerClient
+        && player.whoAmI == Main.myPlayer && role == player.name && phase == Phase.Companions
+        && Main.worldName == "SummonProbe";
+
+    internal void ApplyCompanionInput(Player player)
+    {
+        if (!IsCompanionInputPlayer(player)) return;
+        player.controlUseTile = false;
+        player.controlUseItem = companionInput;
+        if (!companionInput) return;
+        companionInput = false;
+        companionInputApplied = true;
+        player.releaseUseItem = true;
+        companionManaBefore = player.statMana;
+        companionManaCost = player.GetManaCost(player.HeldItem);
+    }
+
+    internal void CheckCompanionInput(Player player)
+    {
+        if (!companionInputApplied || !IsCompanionInputPlayer(player)) return;
+        companionInputApplied = false;
+        int paid = companionManaBefore - player.statMana;
+        if (companionExpectManaDenial)
+        {
+            if (companionManaBefore != companionManaCost - 1 || paid != 0
+                || player.itemAnimation > 0 || player.HasBuff(player.HeldItem.buffType))
+            {
+                FailWipe($"low-mana spirit attempt: mana={companionManaBefore}/{companionManaCost}, paid={paid}, animation={player.itemAnimation}, buff={player.HasBuff(player.HeldItem.buffType)}");
+                return;
+            }
+            companionDeniedMana = true;
+            Report($"Loopback companion mana denied {role} step={companionStep}");
+            return;
+        }
+        if (companionManaBefore != companionManaCost || paid != companionManaCost || paid <= 0 || player.itemAnimation <= 0)
+        {
+            FailWipe($"the spirit item did not start one paid use (expected {companionManaCost}, paid {paid})");
+            return;
+        }
+        companionManaChecked = true;
+        Report($"Loopback companion mana paid {role} step={companionStep} mana={paid}");
+    }
 
     private void CheckLiveCompanions(bool server)
     {
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         if (!owner.active || !peer.active || owner.dead || peer.dead) return;
+        if (server && !companionWorldUnlocked)
+        {
+            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
+            companionWorldUnlocked = true;
+            NetMessage.SendData(MessageID.WorldData);
+        }
+        if (!Main.hardMode || !NPC.downedPlantBoss || !NPC.downedGolemBoss || !NPC.downedMoonlord) return;
         Player local = server ? null : Main.LocalPlayer;
         Item item = companionItems[companionStep / 4];
         int stage = companionStep % 4;
@@ -63,8 +141,21 @@ public sealed partial class LocalMultiplayerAuditSystem
                 local.ClearBuff(item.buffType);
                 companionActionTaken = true;
             }
-            else if (localCount == 0 && CheckLiveCompanionUse(local, item, spawn: true))
+            else if (localCount == 0 && local.itemAnimation == 0 && item.ModItem.CanUseItem(local))
             {
+                if (companionPreviousItem == null)
+                {
+                    companionPreviousItem = local.inventory[CompanionHotbarSlot];
+                    companionPreviousSelection = local.selectedItem;
+                    companionPreviousMana = local.statMana;
+                }
+                local.inventory[CompanionHotbarSlot] = item.Clone();
+                local.selectedItem = CompanionHotbarSlot;
+                local.manaRegenDelay = 120;
+                companionExpectManaDenial = stage == 0 && !companionDeniedMana;
+                local.statMana = local.GetManaCost(local.HeldItem) - (companionExpectManaDenial ? 1 : 0);
+                companionInput = true;
+                if (companionExpectManaDenial) return;
                 companionActionTaken = true;
                 return;
             }
@@ -79,7 +170,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             bool shouldHaveCompanion = (local.whoAmI == 0 ? expectedOwnerCount : expectedPeerCount) == 1;
             if (local.HasBuff(item.buffType) != shouldHaveCompanion
-                || CheckLiveCompanionUse(local, item) == shouldHaveCompanion)
+                || item.ModItem.CanUseItem(local) == shouldHaveCompanion
+                || (stage == 0 || stage == 2 && local.whoAmI == 0) && !companionManaChecked)
             {
                 companionStableFrames = 0;
                 return;
@@ -91,36 +183,23 @@ public sealed partial class LocalMultiplayerAuditSystem
         companionStep++;
         companionStableFrames = 0;
         companionActionTaken = false;
+        companionManaChecked = companionDeniedMana = false;
         if (companionStep != companionItems.Length * 4) return;
-        if (local != null && companionAccessoryEquipped) local.armor[CompanionAccessorySlot].TurnToAir();
+        if (local != null)
+        {
+            if (companionAccessoryEquipped) local.armor[CompanionAccessorySlot].TurnToAir();
+            local.inventory[CompanionHotbarSlot] = companionPreviousItem;
+            local.selectedItem = companionPreviousSelection;
+            local.statMana = companionPreviousMana;
+        }
         role = null;
     }
 
     private bool CheckArchivedSoulCapacity(Player player, Item item)
     {
         if (SpiritSummonRequirements.GetFailure(player, item.shoot, 2f) == "SlotsFull"
-            && !CheckLiveCompanionUse(player, item)) return true;
+            && !item.ModItem.CanUseItem(player)) return true;
         FailWipe("the archived soul must reject a one-slot player");
         return false;
-    }
-
-    private bool CheckLiveCompanionUse(Player player, Item item, bool spawn = false)
-    {
-        var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
-        try
-        {
-            Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
-            if (!item.ModItem.CanUseItem(player)) return false;
-            if (spawn)
-            {
-                var source = new EntitySource_ItemUse_WithAmmo(player, item, 0);
-                item.ModItem.Shoot(player, source, player.Center, Vector2.Zero, item.shoot, item.damage, item.knockBack);
-            }
-            return true;
-        }
-        finally
-        {
-            (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = progress;
-        }
     }
 }
