@@ -21,7 +21,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool fishingCrateLockChecked, fishingCrateLockReported, fishingCrateUnlocked;
     private int fishingRewardStableTicks, fishingCrateProgressStep;
     private bool fishingPondPrepared, fishingPondReported, fishingRodUsed;
-    private bool fishingBobberReported, fishingReelStarted;
+    private bool fishingBobberReported, fishingReelStarted, fishedCrateReported;
     private int fishingCastTicks, fishingUpdateFrames, fishingReelTicks;
     private int fishingWetTicks, fishingBobberIdentity = -1;
     private int fishingBites;
@@ -128,6 +128,31 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckFishingCatch(Player angler, bool localAngler, int rodSlot, int bobberType, int aimX, int aimY, Vector2 stand)
     {
         int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
+        int stone = ModContent.ItemType<LowGradeSpiritStone>(), gel = ModContent.ItemType<SpiritGel>();
+        bool openFishedCrate = File.Exists(Path.Combine(Main.SavePath, "fishing-open.enabled"));
+        Player observer = Main.player[1];
+        if (fishedCrateReported)
+        {
+            if (!File.Exists(Path.Combine(Main.SavePath, "open-fishing-crate.enabled"))) return;
+            if (localAngler && !fishingCrateOpened)
+            {
+                int slot = System.Array.FindIndex(angler.inventory, 0, 58, item => item.type == crate && item.stack == 1);
+                if (slot < 0 || !Main.mouseItem.IsAir)
+                {
+                    FailWipe("the fished crate or empty cursor was lost before opening");
+                    return;
+                }
+                RightClickAuditInventorySlot(angler.inventory, slot);
+                if (FishingInventoryCount(angler, crate) != 0)
+                {
+                    FailWipe("opening did not consume the fished crate");
+                    return;
+                }
+                fishingCrateOpened = true;
+            }
+            CheckFishingRewards(angler, observer, crate, 0, stone, gel);
+            return;
+        }
         var bobber = Main.projectile.FirstOrDefault(p => p.active && p.bobber && p.owner == angler.whoAmI && p.type == bobberType);
         if (localAngler && !fishingReelStarted)
         {
@@ -170,12 +195,20 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("native fishing retraction did not deliver a crate");
             return;
         }
-        if (bobber is { active: true } || angler.inventory.Count(item => item.type == crate && item.stack == 1) != 1
-            || angler.inventory.Any(item => item.type == crate && item.stack != 1) || Main.player[1].HasItem(crate))
+        if (bobber is { active: true } || FishingInventoryCount(angler, crate) != 1 || observer.HasItem(crate))
             return;
+        if (openFishedCrate && (angler.HasItem(stone) || angler.HasItem(gel) || observer.HasItem(stone) || observer.HasItem(gel)))
+        {
+            FailWipe("fished crate fixture already contains rewards");
+            return;
+        }
         Report($"Loopback fishing crate landed {role} inventory=1 observer=0");
-        role = null;
+        fishedCrateReported = true;
+        if (!openFishedCrate) role = null;
     }
+
+    private static int FishingInventoryCount(Player player, int type) => player.inventory.Take(58)
+        .Where(item => item.type == type).Sum(item => item.stack);
 
     private void CheckFishingCrateOpening(bool server)
     {
@@ -191,8 +224,6 @@ public sealed partial class LocalMultiplayerAuditSystem
             : gated ? ModContent.ItemType<StarAbyssMembrane>() : ModContent.ItemType<SpiritGel>();
         bool localAngler = !server && role == "Reader0";
         bool opening = File.Exists(Path.Combine(root, "open-fishing-crate.enabled"));
-        static int Count(Player player, int type) => player.inventory.Take(58)
-            .Where(item => item.type == type).Sum(item => item.stack);
 
         if (!opening)
         {
@@ -206,9 +237,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 angler.inventory[crateSlot] = new Item(crate, 2);
                 fishingCrateSeeded = true;
             }
-            if (!fishingCrateReady && Count(angler, crate) == 2 && Count(angler, stone) == 0
-                && Count(angler, material) == 0 && Count(observer, crate) == 0
-                && Count(observer, stone) == 0 && Count(observer, material) == 0)
+            if (!fishingCrateReady && FishingInventoryCount(angler, crate) == 2 && !angler.HasItem(stone)
+                && !angler.HasItem(material) && !observer.HasItem(crate)
+                && !observer.HasItem(stone) && !observer.HasItem(material))
             {
                 if (gated && Main.hardMode)
                 {
@@ -238,10 +269,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             fishingCrateOpened = true;
         }
 
-        int stones = Count(angler, stone), materials = Count(angler, material);
-        if (Count(angler, crate) != 1 || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
+        CheckFishingRewards(angler, observer, crate, 1, stone, material);
+    }
+
+    private void CheckFishingRewards(Player angler, Player observer, int crate, int cratesLeft, int stone, int material)
+    {
+        int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, material);
+        if (FishingInventoryCount(angler, crate) != cratesLeft || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
             || materials is < CultivationFishingCrate.MaterialMin or > CultivationFishingCrate.MaterialMax
-            || Count(observer, crate) != 0 || Count(observer, stone) != 0 || Count(observer, material) != 0)
+            || observer.HasItem(crate) || observer.HasItem(stone) || observer.HasItem(material))
         {
             fishingRewardStableTicks = 0;
             return;
