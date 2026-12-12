@@ -9,7 +9,7 @@ public class RandomStub {public bool Result=true;public int Calls;public bool Ne
 public static class Main {public static bool hardMode,notTheBeesWorld;public static RandomStub rand=new();}
 public class Item {public const int CommonMaxStack=9999;public int ResearchUnlockCount,width,height,maxStack,value,rare;public bool consumable;public static int buyPrice(int silver)=>silver*100;}
 }
-namespace Terraria.ID {public static class ItemID {public const int WoodenCrate=2334,GoldenCrate=2336,GoldenCrateHard=3981,Count=4000;public static class Sets {public static bool[] IsFishingCrate=new bool[5000],IsFishingCrateHardmode=new bool[5000];}}public static class ItemRarityID {public const int Green=2,LightRed=4;}}
+namespace Terraria.ID {public static class ItemID {public const int WorkBench=36,WoodenCrate=2334,WoodenCrateHard=3979,GoldenCrate=2336,GoldenCrateHard=3981,Count=4000;public static class Sets {public static bool[] IsFishingCrate=new bool[5000],IsFishingCrateHardmode=new bool[5000];}}public static class ItemRarityID {public const int Green=2,LightRed=4;}}
 namespace Terraria.GameContent.ItemDropRules {
  public struct DropAttemptInfo {}
  public interface IItemDropRuleCondition {bool CanDrop(DropAttemptInfo info);bool CanShowItemDropInUI();string GetConditionDescription();}
@@ -38,7 +38,46 @@ namespace XianXia.Content.Biomes
     public class FallenHeavenPalaceBiome : Terraria.ModLoader.ModBiome {}
     public class MoonboneAbyssBiome : Terraria.ModLoader.ModBiome {}
 }
-namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone{}public class SpiritGel{}public class GreenwoodRoot{}public class FurnaceSlagIron{}public class StarAbyssMembrane{}public class SectTrialToken{}public class HeavenTabletRubbing{}}
-namespace XianXia.Content.Items.HandGenerated {public class ThunderPatternFeather{}public class ColdMoonDust{}}
+namespace XianXia.Content.Items.Materials {public class LowGradeSpiritStone{}public class SpiritGel{}public class GreenwoodRoot{}public class FurnaceSlagIron{}public class StarAbyssMembrane{public Terraria.ModLoader.TooltipLine CraftingHint() => new(null, "CraftingHint", "");}public class SectTrialToken{}public class HeavenTabletRubbing{}}
+namespace XianXia.Content.Items.HandGenerated {public class ThunderPatternFeather{public Terraria.ModLoader.TooltipLine CraftingHint() => new(null, "CraftingHint", "");}public class ColdMoonDust{}}
 
 namespace Terraria.Localization {public record LocalizedText(string Value); public static class Language {public static Dictionary<string,string> Text=new(); public static string GetTextValue(string key,params object[] args)=>string.Format(Text[key],args);}}
+
+namespace Terraria.ModLoader
+{
+    public static class ItemLocalizationStub
+    {
+        public static Terraria.Localization.LocalizedText GetLocalization(this ModItem item, string key) => new(key);
+        public static string Format(this Terraria.Localization.LocalizedText text, params object[] args) =>
+            string.Format(text.Value, args);
+    }
+}
+
+namespace XianXia.Content.Items.Consumables
+{
+    public class QiDrawingTalisman { public const int SpiritStoneCost = 3, SpiritGelCost = 2; }
+}
+
+namespace XianXia.Content.Items.BossSummons
+{
+    public class SummonSectTrialToken { }
+    public class SummonSectTrialTokenGreenwoodMedicineKingEcho { }
+    public class SummonHeavenTabletRubbing { }
+    public class SummonHeavenTabletRubbingBrokenHeavenInspector { }
+}
+
+namespace XianXia.Content.Items.Materials
+{
+    public class FoundationPill
+    {
+        public Terraria.ModLoader.TooltipLine FishingRecipeHint() => new(null, "FoundationFishingRecipe", "");
+    }
+}
+
+namespace XianXia.Common.Players
+{
+    public static class CultivationStatusText
+    {
+        public static string MoonboneConversionHint() => "";
+    }
+}

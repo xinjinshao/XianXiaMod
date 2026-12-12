@@ -6,6 +6,7 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Systems;
+using XianXia.Content.Items.Fishing;
 
 namespace XianXia.Common.Players;
 
@@ -15,12 +16,14 @@ public class CultivationFishingPlayer : ModPlayer
         ref AdvancedPopupRequest sonar, ref Vector2 sonarPosition)
     {
         if (!Player.active || Player.dead || Player.ghost || itemDrop <= 0 || itemDrop >= ItemID.Count || npcSpawn > 0 || attempt.inLava
-            || (attempt.inHoney && !CultivationFishingRules.AllowsHoney) || !attempt.crate || !attempt.rare || attempt.veryrare || attempt.legendary)
+            || (attempt.inHoney && !CultivationFishingRules.AllowsHoney) || !attempt.crate || attempt.veryrare || attempt.legendary)
             return;
         if (!ItemID.Sets.IsFishingCrate[itemDrop] || itemDrop is ItemID.GoldenCrate or ItemID.GoldenCrateHard)
             return;
         var (crate, _) = CurrentCrateSite();
-        if (crate != null && Main.rand.NextBool()) itemDrop = crate.Type;
+        bool starterWoodenCrate = crate is SpiritVeinFishingCrate or GreenwoodFishingCrate
+            && itemDrop is ItemID.WoodenCrate or ItemID.WoodenCrateHard;
+        if (crate != null && (attempt.rare || starterWoodenCrate) && Main.rand.NextBool()) itemDrop = crate.Type;
     }
 
     internal (CultivationFishingCrate Crate, ModBiome Biome) CurrentCrateSite() => GetLocalCrate(out _, out _);

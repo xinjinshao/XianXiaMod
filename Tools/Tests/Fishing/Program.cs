@@ -21,7 +21,7 @@ var entries=new (CultivationFishingCrate Crate,Type Biome,int Material)[]{
  (new HeavenFishingCrate(),typeof(FallenHeavenPalaceBiome),ModContent.ItemType<HeavenTabletRubbing>()),
  (new MoonboneFishingCrate(),typeof(MoonboneAbyssBiome),ModContent.ItemType<ColdMoonDust>())};
 var hook=new CultivationFishingPlayer();var normal=new FishingAttempt{crate=true,rare=true};
-foreach (int crate in new[] { ItemID.WoodenCrate, ItemID.GoldenCrate, ItemID.GoldenCrateHard }) ItemID.Sets.IsFishingCrate[crate] = true;
+foreach (int crate in new[] { ItemID.WoodenCrate, ItemID.WoodenCrateHard, ItemID.GoldenCrate, ItemID.GoldenCrateHard }) ItemID.Sets.IsFishingCrate[crate] = true;
 int Catch(FishingAttempt attempt,int initial=ItemID.WoodenCrate,int npc=0){var sonar=new AdvancedPopupRequest();var pos=new Vector2();hook.CatchFish(attempt,ref initial,ref npc,ref sonar,ref pos);Check(npc==0||initial==ItemID.WoodenCrate,"Enemy catch must not change");return initial;}
 for(int flags=0;flags<16;flags++) {
  Main.hardMode=(flags&1)!=0;NPC.downedPlantBoss=(flags&2)!=0;NPC.downedGolemBoss=(flags&4)!=0;NPC.downedMoonlord=(flags&8)!=0;
@@ -47,6 +47,24 @@ foreach(var entry in entries){entry.Crate.SetStaticDefaults();entry.Crate.SetDef
   "Exact two native loot rules, no boss-only rewards");
 }
 hook.Player.Biomes.Clear();Check(Catch(normal)==ItemID.WoodenCrate,"Outside ecology preserves vanilla catch");
+var basicCrate = new FishingAttempt { crate = true };
+foreach (var entry in entries)
+{
+    hook.Player.Biomes.Clear();
+    hook.Player.Biomes.Add(entry.Biome);
+    bool starter = entry.Crate is SpiritVeinFishingCrate or GreenwoodFishingCrate;
+    foreach (int vanilla in new[] { ItemID.WoodenCrate, ItemID.WoodenCrateHard })
+    {
+        int calls = Main.rand.Calls;
+        Check(Catch(basicCrate, vanilla) == (starter ? entry.Crate.Type : vanilla)
+            && Main.rand.Calls == calls + (starter ? 1 : 0),
+            "Common wooden crate catches roll once only at the two starter sites");
+    }
+    int protectedRolls = Main.rand.Calls;
+    Check(Catch(basicCrate, ItemID.GoldenCrate) == ItemID.GoldenCrate && Main.rand.Calls == protectedRolls,
+        "Starter access does not replace golden crates");
+}
+hook.Player.Biomes.Clear();
 foreach(var entry in entries)hook.Player.Biomes.Add(entry.Biome);Check(Catch(normal)==ModContent.ItemType<MoonboneFishingCrate>(),"Highest unlocked overlapping biome wins");
 hook.Player.ghost = true;
 int beforeSpectatorRoll = Main.rand.Calls;
@@ -212,7 +230,7 @@ foreach(string culture in new[]{"en-US","zh-Hans"}) {
    Check(!hook.GetLocalCrateGuidance().Contains(liquid) && !guidance[0].Contains(liquid),
        "Leaving the hive world restores water-only guidance");
    var lines=new List<TooltipLine>();entry.Crate.ModifyTooltips(lines);
-   Check(lines.Count==4&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
+   Check(lines.Count==5&&lines[0].Text==Terraria.Localization.Language.Text["Mods.XianXia.FishingGuide."+expected]
     &&entry.Crate.CanRightClick()==(expected=="Ready")
     && lines[0].OverrideColor == (expected == "Ready" ? new Color(140, 230, 175) : new Color(255, 185, 100))
     && (expected != "Ready" || lines[0].Text.Contains(culture == "zh-Hans" ? "右键" : "right-click")),

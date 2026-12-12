@@ -621,7 +621,9 @@ public partial class SummonAuditSystem
             if (attempt.inHoney) honeyFlags++;
             bool candidate = enemy <= 0 && before > 0 && before < ItemID.Count && ItemID.Sets.IsFishingCrate[before]
                 && before != ItemID.GoldenCrate && before != ItemID.GoldenCrateHard
-                && attempt.crate && attempt.rare && !attempt.veryrare && !attempt.legendary
+                && attempt.crate && !attempt.veryrare && !attempt.legendary
+                && (attempt.rare || (crate is SpiritVeinFishingCrate or GreenwoodFishingCrate
+                    && before is ItemID.WoodenCrate or ItemID.WoodenCrateHard))
                 && !attempt.inLava && (!attempt.inHoney || Main.notTheBeesWorld);
             if (candidate) eligible++;
             if (candidate && item == crate.Type) converted++;
