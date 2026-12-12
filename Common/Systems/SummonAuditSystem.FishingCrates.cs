@@ -1694,11 +1694,10 @@ public partial class SummonAuditSystem
                 "native freshwater clay furnace inputs start with an empty material inventory");
             AuditMineVanillaMaterial(check, actor, x + 6, y - 2, TileID.ClayBlock, ItemID.ClayBlock, EarthClayFurnace.ClayCost);
             AuditMineVanillaMaterial(check, actor, x + 6, y + 5, TileID.Stone, ItemID.StoneBlock, EarthClayFurnace.StoneCost);
-            int woodSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
-            check(woodSlot >= 0, "native freshwater fixture can carry the vanilla wood for the clay furnace");
-            actor.inventory[woodSlot] = new Item(ItemID.Wood, EarthClayFurnace.WoodCost);
+            int wood = AuditHarvestFurnaceWood(check, actor);
             int furnaceSlot = CraftProgressionAuditItem(check, actor, ModContent.ItemType<EarthClayFurnace>());
-            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock) && !actor.HasItem(ItemID.Wood),
+            check(!actor.HasItem(ItemID.ClayBlock) && !actor.HasItem(ItemID.StoneBlock)
+                && actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == wood - EarthClayFurnace.WoodCost,
                 "native crafted clay furnace consumes the exact vanilla material stacks");
             for (int dx = 0; dx < 3; dx++)
             {
@@ -1720,6 +1719,56 @@ public partial class SummonAuditSystem
             actor.Center = center;
             adjacency.CopyTo(actor.adjTile, 0);
         }
+    }
+
+    private static int AuditHarvestFurnaceWood(Action<bool, string> check, Player actor)
+    {
+        const int halfWidth = 4, treeHeight = 40;
+        int total = 0;
+        int bottom = Math.Min((int)Main.worldSurface + 60, Main.maxTilesY - 12);
+        for (int y = treeHeight + 12; y < bottom && total < EarthClayFurnace.WoodCost; y++)
+        for (int x = 12; x < Main.maxTilesX - 12 && total < EarthClayFurnace.WoodCost; x++)
+        {
+            Tile trunk = Main.tile[x, y], ground = Main.tile[x, y + 1];
+            if (!trunk.HasTile || trunk.TileType != TileID.Trees || !ground.HasTile || ground.TileType != TileID.Grass)
+                continue;
+
+            var cells = new AuditTileSnapshot[2 * halfWidth + 1, treeHeight + 2];
+            for (int dx = -halfWidth; dx <= halfWidth; dx++)
+            for (int dy = -treeHeight; dy <= 1; dy++)
+                cells[dx + halfWidth, dy + treeHeight] = AuditTileSnapshot.Capture(Main.tile[x + dx, y + dy]);
+            var existing = Main.item.Where(item => item.active).ToHashSet();
+            try
+            {
+                WorldGen.KillTile(x, y);
+                check(!trunk.HasTile, "native timber harvest breaks the loaded forest tree trunk");
+                foreach (Item wood in Main.item.Where(item => item.active && item.type == ItemID.Wood && !existing.Contains(item)))
+                {
+                    total += wood.stack;
+                    check(actor.GetItem(actor.whoAmI, wood.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                        "native inventory accepts harvested forest wood");
+                }
+            }
+            finally
+            {
+                foreach (Item drop in Main.item.Where(item => item.active && !existing.Contains(item))) drop.TurnToAir();
+                for (int dx = -halfWidth; dx <= halfWidth; dx++)
+                for (int dy = -treeHeight; dy <= 1; dy++)
+                    cells[dx + halfWidth, dy + treeHeight].Restore(Main.tile[x + dx, y + dy]);
+            }
+        }
+
+        int harvested = total;
+        if (total < EarthClayFurnace.WoodCost)
+        {
+            var shortfall = new Item(ItemID.Wood, EarthClayFurnace.WoodCost - total);
+            total += shortfall.stack;
+            check(actor.GetItem(actor.whoAmI, shortfall, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                "native inventory accepts the furnace audit shortfall in worlds without enough forest trees");
+        }
+        check(actor.inventory.Take(58).Where(item => item.type == ItemID.Wood).Sum(item => item.stack) == total,
+            $"native furnace wood supplies: harvested={harvested}, fixture={total - harvested}");
+        return total;
     }
 
     private static void AuditMineVanillaMaterial(Action<bool, string> check, Player actor, int x, int y,
