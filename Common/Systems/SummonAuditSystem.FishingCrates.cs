@@ -3043,15 +3043,16 @@ public partial class SummonAuditSystem
                 int furnaceBossType = ModContent.GetInstance<SummonOldFurnaceEmber>().BossType;
                 var starSummon = ModContent.GetInstance<SummonStarAbyssMembrane>();
                 var jiaoSummon = ModContent.GetInstance<SummonThunderCallingJadeThunderMarshJiao>();
+                var swordSummon = ModContent.GetInstance<SummonSectTrialToken>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
                             || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType
-                            || entry.Npc.type == jiaoSummon.BossType)).ToArray();
+                            || entry.Npc.type == jiaoSummon.BossType || entry.Npc.type == swordSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
-                var oldWorldTime = (Main.hardMode, Main.dayTime);
+                var oldWorldTime = (Main.hardMode, Main.dayTime, NPC.downedPlantBoss);
                 try
                 {
                     Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
@@ -3334,6 +3335,41 @@ public partial class SummonAuditSystem
                     AuditUseEarlyFishedSummon(check, founded, jiaoSlot, jiaoSummon, jiao);
                     check(foundedState.CaptureSnapshot() == golden && FoundedCount(ItemID.WorkBench) == 1,
                         "native original angler earns the thunder jiao prerequisite without losing the Golden Core trial reward");
+
+                    NPC.downedPlantBoss = true;
+                    var swordInputs = new Dictionary<int, TagCompound>();
+                    AuditFishingLiquid<TenThousandSectsRuinsBiome, SectRuinConstructedTile, SectFishingCrate>(
+                        check, founded, TenThousandSectsRuinsBiome.RequiredTiles, swordInputs, honey: false,
+                        starterFunding: (1, SwordSoulAuditStoneCost));
+                    BringHome(founded, swordInputs);
+                    int token = ModContent.ItemType<SectTrialToken>();
+                    int swordTokens = FoundedCount(token), swordStones = FoundedCount(stone);
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    int swordSlot = CraftProgressionAuditItem(check, founded, swordSummon.Type);
+                    check(founded.adjTile[TileID.DemonAltar] && FoundedCount(token) == swordTokens - 1
+                        && FoundedCount(stone) == swordStones - SwordSoulAuditStoneCost,
+                        "native original Golden Core angler uses the world altar and exact fished inputs to craft the Sword Soul summon");
+                    const int ruinsWidth = 18;
+                    ushort ruinsTile = (ushort)ModContent.TileType<SectRuinConstructedTile>();
+                    for (int index = 0; index < TenThousandSectsRuinsBiome.RequiredTiles; index++)
+                        Main.tile[x + index % ruinsWidth, y + 2 + index / ruinsWidth].ResetToType(ruinsTile);
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(founded.InModBiome<TenThousandSectsRuinsBiome>() && DownedBossSystem.DownedBosses.Contains(jiao),
+                        "native original Golden Core angler enters the sect ruins with the earned thunder jiao victory");
+                    const string swordSoul = "formless_sword_soul";
+                    DownedBossSystem.DownedBosses.Remove(swordSoul);
+                    AuditUseEarlyFishedSummon(check, founded, swordSlot, swordSummon, swordSoul);
+                    check(DownedBossSystem.DownedBosses.Contains(swordSoul) && FoundedCount(ItemID.WorkBench) == 1
+                        && foundedState.CaptureSnapshot() == golden,
+                        "native original Golden Core angler earns the Sword Soul prerequisite and preserves the saved route gear");
                 }
                 finally
                 {
@@ -3344,7 +3380,7 @@ public partial class SummonAuditSystem
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
                     worldProgress.LoadWorldData(savedProgress);
-                    (Main.hardMode, Main.dayTime) = oldWorldTime;
+                    (Main.hardMode, Main.dayTime, NPC.downedPlantBoss) = oldWorldTime;
                     killCounts.CopyTo(NPC.killCount, 0);
                     Main.combatText = combatText;
                 }
