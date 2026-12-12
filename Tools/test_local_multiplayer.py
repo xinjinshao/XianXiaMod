@@ -820,7 +820,8 @@ def run(engine, dotnet, package, readers, world):
     chinese_tooltip = "--late-trial-tooltip-zh" in sys.argv
     late_trial_tooltip = chinese_tooltip or "--late-trial-tooltip" in sys.argv
     tooltip_through_clear = "--tooltip-through-clear" in sys.argv
-    late_trial = late_trial_tooltip or "--late-trial" in sys.argv
+    late_trial_token = "--late-trial-token" in sys.argv
+    late_trial = late_trial_token or late_trial_tooltip or "--late-trial" in sys.argv
     tooltip_stage = next((int(arg.split("=", 1)[1]) for arg in sys.argv if arg.startswith("--tooltip-stage=")), 3)
     late_trials = ((3, 1560, 8), (5, 2520, 56), (6, 3300, 120), (8, 4680, 504))
     if tooltip_stage not in {stage for stage, _, _ in late_trials}:
@@ -934,6 +935,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "roof.enabled").touch()
         elif late_trial:
             (save / "late-trial.enabled").touch()
+            if late_trial_token:
+                (save / "late-trial-token.enabled").touch()
             if late_trial_tooltip:
                 (save / "focused-trial-tooltip.enabled").touch()
                 (save / f"observe-{tooltip_stage}.enabled").touch()
@@ -1388,6 +1391,8 @@ def run(engine, dotnet, package, readers, world):
         if late_trial:
             guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
             for stage, duration, mask in late_trials:
+                if late_trial_token and stage != 3:
+                    continue
                 if late_trial_tooltip and stage != tooltip_stage:
                     continue
                 label = f"observer-{stage}"
@@ -1411,6 +1416,9 @@ def run(engine, dotnet, package, readers, world):
                     data = (root / (log + ".log")).read_text(encoding="utf8", errors="replace")
                     samples.append(int(re.search(re.escape(prefix) + r"(\d+)", data)[1]))
                 verify_late_timers(samples, duration)
+                if late_trial_token:
+                    for name, log in peers:
+                        wait_for(log, f"Loopback retry tokens retained {name} stage={stage}")
                 for name, log in peers[1:]:
                     culture = "zh-Hans" if chinese_tooltip else "en-US"
                     wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=sample")
@@ -1424,6 +1432,9 @@ def run(engine, dotnet, package, readers, world):
                 for name, log in peers[1:]:
                     wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=cleared")
                 print(f"Verified late trial stage {stage}, timers {samples}", flush=True)
+                if late_trial_token:
+                    print("Verified training token requests and non-consumption on server and both clients", flush=True)
+                    return
                 observer.kill()
                 observer.wait(timeout=10)
                 observer.stdin.close()
@@ -1618,4 +1629,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

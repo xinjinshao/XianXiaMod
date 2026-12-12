@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
 using XianXia.Content.Buffs;
@@ -9,6 +10,7 @@ using XianXia.Common.UI;
 using Terraria.GameContent;
 using Terraria.Localization;
 using XianXia.Content.Items.Consumables;
+using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.Items.Weapons;
 
@@ -17,6 +19,7 @@ namespace XianXia.Common.Systems;
 public sealed partial class LocalMultiplayerAuditSystem
 {
     private int previousTrialTimer, lateIndex;
+    private bool submittedRetryToken, sawDeniedRetryToken;
     private static readonly int[] LateStages = { 3, 5, 6, 8 };
 
     private void CheckLateTrial(bool server)
@@ -36,16 +39,27 @@ public sealed partial class LocalMultiplayerAuditSystem
         int complete = prior | (1 << stage);
         var trial = Trials[stage - 3];
         var state = owner.GetModPlayer<XianXiaPlayer>();
+        bool useRetryToken = File.Exists(Path.Combine(Main.SavePath, "late-trial-token.enabled"));
         if (server && seeded == 0)
         {
             if (!state.NetworkInitialized || !File.Exists(Path.Combine(Main.SavePath, $"start-{stage}.enabled"))) return;
             bool firstTrial = lateIndex == 0 || File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"));
             if (observer.active || (firstTrial && state.CaptureSnapshot().Stage != 0)) { FailWipe("late trial fixture"); return; }
             state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
-            if (!state.TryRetryTribulation()) { FailWipe("late trial start"); return; }
+            if (!useRetryToken && !state.TryRetryTribulation()) { FailWipe("late trial start"); return; }
             state.SyncPlayer(-1, -1, false);
             seeded = 1;
-            Report($"Loopback late trial started stage={stage}");
+            if (!useRetryToken) Report($"Loopback late trial started stage={stage}");
+        }
+        if (useRetryToken)
+        {
+            if (!server && role == "Reader0" && state.cultivationStage == (CultivationStage)stage && !submittedRetryToken)
+                SubmitRetryToken(owner, allowed: true);
+            if (server && seeded == 1 && state.tribulationTimer > 0)
+            {
+                seeded = 2;
+                Report($"Loopback late trial started stage={stage}");
+            }
         }
         if (!observer.active || observer.name != "Reader1")
         {
@@ -54,6 +68,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         var guest = observer.GetModPlayer<XianXiaPlayer>();
         if (server && !guest.NetworkInitialized) return;
+        if (useRetryToken && !server && role == "Reader1" && !submittedRetryToken)
+            SubmitRetryToken(observer, allowed: false);
+        if (useRetryToken && server && guest.ProgressionItemCooldown > 0)
+            sawDeniedRetryToken = true;
         var other = guest.CaptureSnapshot();
         if (other.Stage != 0 || other.Timer != 0 || other.ClearedStages != 0 || other.Kind != 0
             || observer.HasBuff<TribulationPressureBuff>() || observer.HasBuff<ArchiveLockBuff>())
@@ -77,6 +95,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             previousTrialTimer = snapshot.Timer;
             if (!matched && File.Exists(Path.Combine(Main.SavePath, $"sample-{stage}.enabled")))
             {
+                if (useRetryToken)
+                {
+                    int token = ModContent.ItemType<TribulationTrainingToken>();
+                    if (server && !sawDeniedRetryToken || owner.inventory[0].type != token || owner.inventory[0].stack != 1
+                        || observer.inventory[0].type != token || observer.inventory[0].stack != 1) return;
+                    Report($"Loopback retry tokens retained {role} stage={stage}");
+                }
                 if (role == "Reader0" && (!owner.HasBuff<TribulationPressureBuff>() || owner.HasBuff<ArchiveLockBuff>() != (trial.Kind == 4)))
                 {
                     FailWipe("missing local trial effects");
@@ -107,6 +132,24 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
+    }
+
+    private void SubmitRetryToken(Player actor, bool allowed)
+    {
+        actor.selectedItem = 0;
+        actor.inventory[0] = new Item(ModContent.ItemType<TribulationTrainingToken>());
+        NetMessage.SendData(MessageID.SyncEquipment, -1, -1, null, actor.whoAmI, 0);
+        NetMessage.SendData(MessageID.PlayerControls, -1, -1, null, actor.whoAmI);
+        Item token = actor.HeldItem;
+        if (token.ModItem.CanUseItem(actor) != allowed)
+        {
+            FailWipe("unexpected local retry token gate");
+            return;
+        }
+        if (allowed) token.ModItem.UseItem(actor);
+        // Also send one request without the local gate, including a duplicate for the eligible owner.
+        CultivationItemTransactions.RequestIfMultiplayer(actor, token);
+        submittedRetryToken = true;
     }
 
     private bool CheckEnergyTrialTooltip(XianXiaPlayer state, int stage, bool cleared)
