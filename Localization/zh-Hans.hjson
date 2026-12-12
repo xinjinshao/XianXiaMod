@@ -49,11 +49,6 @@ Mods: {
 				// Tooltip: ""
 			}
 
-			CinnabarTalismanFlameItem: {
-				// DisplayName: Cinnabar Talisman Flame Item
-				// Tooltip: ""
-			}
-
 			CloudpiercerFlyingSword: {
 				// DisplayName: Cloudpiercer Flying Sword
 				// Tooltip: ""
@@ -439,11 +434,6 @@ Mods: {
 				// Tooltip: ""
 			}
 
-			BrokenDecreeItem: {
-				// DisplayName: Broken Decree Item
-				// Tooltip: ""
-			}
-
 			BrokenHeavenJade: {
 				// DisplayName: Broken Heaven Jade
 				// Tooltip: ""
@@ -486,11 +476,6 @@ Mods: {
 
 			ShatteredJadeShell: {
 				// DisplayName: Shattered Jade Shell
-				// Tooltip: ""
-			}
-
-			SingingThunderStoneItem: {
-				// DisplayName: Singing Thunder Stone Item
 				// Tooltip: ""
 			}
 
