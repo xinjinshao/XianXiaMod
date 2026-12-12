@@ -2597,11 +2597,17 @@ public partial class SummonAuditSystem
                 "native scroll seller prioritizes the unclaimed world reward without claiming it");
             DownedBossSystem.ClaimedCommissions.Add(claim);
             check(SectLedger.GetPreparation(actor).Contains(shop), "native scroll seller returns to shop after world claim");
-            actor.inventory[0] = new Item(scroll);
-            check(!SectLedger.GetPreparation(actor).Contains(shop), "native carried scroll suppresses shop directions");
-            actor.inventory[0].TurnToAir();
+            string housing = ledger.GetLocalization("Guidance.CommissionHousingReady").Format(Lang.GetNPCNameValue(type));
+            check(!SectLedger.GetPreparation(actor).Contains(housing, StringComparison.Ordinal),
+                "native scroll seller directions take precedence over housing when an archivist is present");
             seller.active = false;
-            check(!SectLedger.GetPreparation(actor).Contains(shop), "native inactive seller leaves no stale directions");
+            check(SectLedger.GetPreparation(actor).EndsWith("\n" + housing, StringComparison.Ordinal)
+                && !housing.Contains("Mods.XianXia.") && !SectLedger.GetPreparation(actor).Contains(shop),
+                "native ledger directs an eligible scroll seeker to prepare housing when the archivist is absent");
+            actor.inventory[0] = new Item(scroll);
+            check(!SectLedger.GetPreparation(actor).Contains(housing, StringComparison.Ordinal)
+                && !SectLedger.GetPreparation(actor).Contains(shop), "native carried scroll suppresses shop and housing directions");
+            actor.inventory[0].TurnToAir();
 
             var world = (Main.hardMode, NPC.downedPlantBoss, Main.netMode, Main.myPlayer);
             try
@@ -2653,9 +2659,16 @@ public partial class SummonAuditSystem
             actor.inventory[0] = new Item();
             actor.inventory[58] = new Item(itemType);
             string baseline = SectLedger.GetPreparation(actor);
+            string requirements = baseline;
+            if (itemType == ModContent.ItemType<OldHeavenDaoScroll>())
+            {
+                string housing = "\n" + SectLedger.CommissionHousing(ModContent.GetInstance<ArchiveScrollSpirit>(), actor);
+                if (baseline.EndsWith(housing, StringComparison.Ordinal))
+                    requirements = baseline[..^housing.Length];
+            }
             actor.inventory[0] = new Item(itemType);
             string expected = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(Lang.GetItemNameValue(itemType));
-            check(SectLedger.GetPreparation(actor) == baseline + "\n" + expected && !baseline.Contains(expected)
+            check(SectLedger.GetPreparation(actor) == requirements + "\n" + expected && !baseline.Contains(expected)
                 && state.CaptureSnapshot() == before && actor.inventory[0].stack == 1,
                 "native later breakthrough guidance appends carried item usage while retaining all requirement and source text");
 
@@ -2666,11 +2679,11 @@ public partial class SummonAuditSystem
                 Main.myPlayer = actor.whoAmI;
                 Item cursorItem = new Item(itemType);
                 Main.mouseItem = cursorItem;
-                check(SectLedger.GetPreparation(actor) == baseline + "\n" + expected,
+                check(SectLedger.GetPreparation(actor) == requirements + "\n" + expected,
                     "native later breakthrough item already in inventory takes precedence over a matching cursor item");
                 actor.inventory[0].TurnToAir();
                 string transfer = ledger.GetLocalization("Guidance.MoveBreakthroughItemFromCursor").Format(Lang.GetItemNameValue(itemType));
-                check(SectLedger.GetPreparation(actor) == baseline + "\n" + transfer
+                check(SectLedger.GetPreparation(actor) == requirements + "\n" + transfer
                     && !transfer.StartsWith("Mods.XianXia.", StringComparison.Ordinal)
                     && Main.mouseItem == cursorItem && cursorItem.stack == 1 && state.CaptureSnapshot() == before,
                     "native later breakthrough cursor hint preserves the item, progression and underlying requirements");

@@ -169,9 +169,10 @@ public class SectLedger : ModItem
 
     private static string ScrollSellerGuidance(Player player, int item)
     {
-        int type = ModContent.NPCType<ArchiveScrollSpirit>();
+        var archivist = ModContent.GetInstance<ArchiveScrollSpirit>();
+        int type = archivist.Type;
         string location = TownLocation(player, type);
-        if (location == null) return "";
+        if (location == null) return "\n" + CommissionHousing(archivist, player);
         string key = CultivationTownNPC.InitialCommissionReady(nameof(ArchiveScrollSpirit)) ? "ScrollCommission" : "ScrollShop";
         return "\n" + Guidance(key).Format(Lang.GetNPCNameValue(type), location, Lang.GetItemNameValue(item));
     }
