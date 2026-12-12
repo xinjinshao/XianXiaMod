@@ -1445,6 +1445,11 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / f"{action}-{step}.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback {result} {name} step={step} ")
+                    if step == 0 and action == "defeat":
+                        for name in roles[1:]:
+                            (root / name / "unavailable-commission.enabled").touch()
+                        for name in roles[1:]:
+                            wait_for(name, f"Loopback unavailable commission {name} step=0")
             verify_commissions({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                                 for name in roles})
             print("Verified five initial and five realm-gated followup commissions", flush=True)

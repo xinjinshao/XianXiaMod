@@ -37,6 +37,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
     }
     private int commissionStep, commissionRep, rewardA, rewardB;
+    private int unavailableCommissionTicks;
     private bool bossChecked, bossReady;
     private readonly int[,] originalRewards = new int[2, 2];
     private static int RewardCount(int owner, int type) =>
@@ -184,6 +185,34 @@ public sealed partial class LocalMultiplayerAuditSystem
             stable = 0;
             bossReady = true;
             Report($"Loopback defeated {role} step={commissionStep} rep={commissionRep}");
+        }
+        if (!server && commissionStep == 0 && unavailableCommissionTicks < 30
+            && File.Exists(Path.Combine(Main.SavePath, "unavailable-commission.enabled")))
+        {
+            const string unavailableKey = "Mods.XianXia.NPCs.Commission.Unavailable";
+            if (unavailableCommissionTicks == 0)
+            {
+                Main.npcChatText = "Loopback pending";
+                string shop = null;
+                Player local = Main.LocalPlayer;
+                bool previousNoItems = local.noItems;
+                try
+                {
+                    local.noItems = true;
+                    town.OnChatButtonClicked(false, ref shop);
+                }
+                finally { local.noItems = previousNoItems; }
+                if (shop != null) { FailWipe("unavailable commission click opened the shop"); return; }
+            }
+            if (Main.npcChatText != Language.GetTextValue(unavailableKey)
+                || DownedBossSystem.ClaimedCommissions.Count != 0 || DownedBossSystem.SectReputation != commissionRep)
+            {
+                FailWipe("unavailable commission click changed feedback or shared progress");
+                return;
+            }
+            if (++unavailableCommissionTicks == 30)
+                Report($"Loopback unavailable commission {role} step=0");
+            return;
         }
         if (!File.Exists(Path.Combine(Main.SavePath, $"claim-{commissionStep}.enabled"))) return;
         if (++stable == 1 && !server)
