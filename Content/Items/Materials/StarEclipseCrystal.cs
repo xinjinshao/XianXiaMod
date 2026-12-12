@@ -72,10 +72,10 @@ public class StarEclipseCrystal : ModItem
 
         global::XianXia.Common.Players.XianXiaPlayer cultivation = player.GetModPlayer<global::XianXia.Common.Players.XianXiaPlayer>();
 
-        if (cultivation.TryAdvanceCultivation(global::XianXia.Common.Players.CultivationStage.GoldenCore)
+        if (!cultivation.TryAdvanceCultivation(CultivationStage.GoldenCore))
+            return false;
 
-            && player.HasBuff(ModContent.BuffType<global::XianXia.Content.Buffs.AlchemyInsightBuff>()))
-
+        if (player.HasBuff(ModContent.BuffType<global::XianXia.Content.Buffs.AlchemyInsightBuff>()))
             cultivation.ReduceSpiritPressure(10);
 
         return true;

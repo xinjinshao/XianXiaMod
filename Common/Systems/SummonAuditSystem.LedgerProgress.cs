@@ -2124,6 +2124,25 @@ public partial class SummonAuditSystem
                 actor.controlUseItem = false;
             }
             string required = BreakthroughFailureText.Format(target, "BreakthroughRequiresTrial");
+            if (target == CultivationStage.GoldenCore)
+            {
+                check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
+                    && cultivation.CaptureSnapshot() == blockedState,
+                    "native Star Eclipse Crystal use callback refuses a missing boss without spending the reward");
+                DownedBossSystem.DownedBosses.Add(boss);
+                Main.hardMode = false;
+                check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
+                    && cultivation.CaptureSnapshot() == blockedState,
+                    "native Star Eclipse Crystal use callback refuses pre-Hardmode even after the boss flag is present");
+                Main.hardMode = true;
+                cultivation.ApplySnapshot(blockedState with { ClearedStages = 0 });
+                var unfinished = cultivation.CaptureSnapshot();
+                check(obtained.ModItem.UseItem(actor) is false && obtained.stack == startingStack
+                    && cultivation.CaptureSnapshot() == unfinished,
+                    "native Star Eclipse Crystal use callback refuses an unfinished Foundation trial");
+                cultivation.ApplySnapshot(blockedState);
+                DownedBossSystem.DownedBosses.Remove(boss);
+            }
             UseHeldReward();
             check(cultivation.GetBreakthroughFailure(target) == "BreakthroughRequiresTrial"
                 && SectLedger.GetPreparation(actor).Contains(required)
