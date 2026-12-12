@@ -178,6 +178,13 @@ for (int tick = 0; tick < 44; tick++) moth.PostAI();
 Check(moth.NPC.localAI[0] == 44 && Main.player[0].Buffs == 1, "Resumed moth waits for a fresh pulse.");
 Main.player[0].Center=new(129,0);moth.NPC.localAI[0]=44;moth.PostAI();Check(Main.player[0].Buffs==1,"Outside radius no poison");
 Main.player[0].Center = new(128, 0);
+Main.player[0].ghost = true;
+int spectatorPackets = NetMessage.Sent.Count;
+moth.NPC.localAI[0] = 44;
+moth.PostAI();
+Check(Main.player[0].Buffs == 1 && NetMessage.Sent.Count == spectatorPackets,
+    "The moth does not poison or send a buff to a spectator at the exact pulse boundary.");
+Main.player[0].ghost = false;
 Collision.LineBlocked = true;
 moth.NPC.localAI[0] = 44;
 moth.PostAI();

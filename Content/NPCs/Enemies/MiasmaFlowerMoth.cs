@@ -109,7 +109,7 @@ public class MiasmaFlowerMoth : SpiritTideEligibleEnemy
         warningShown = false;
         if (Main.netMode != NetmodeID.MultiplayerClient)
             foreach (Player player in Main.ActivePlayers)
-                if (!player.dead && Vector2.DistanceSquared(player.Center, NPC.Center) <= PoisonRadius * PoisonRadius
+                if (!player.dead && !player.ghost && Vector2.DistanceSquared(player.Center, NPC.Center) <= PoisonRadius * PoisonRadius
                     && Collision.CanHitLine(NPC.position, NPC.width, NPC.height, player.position, player.width, player.height))
                     global::XianXia.Common.Systems.AuthoritativeBuffSync.Apply(player, BuffID.Poisoned, 90);
         if (!Main.dedServ) DrawPoisonRing(warning: false);

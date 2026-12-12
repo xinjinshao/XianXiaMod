@@ -54,6 +54,13 @@ public partial class SummonAuditSystem
             check(actor.buffTime[actor.FindBuffIndex(BuffID.Poisoned)] == 900 && BuffPackets() == 1, "native moth neither shortens nor resends longer poison");
             actor.ClearBuff(BuffID.Poisoned); actor.buffImmune[BuffID.Poisoned] = true; moth.localAI[0] = 44; moth.ModNPC.PostAI();
             check(!actor.HasBuff(BuffID.Poisoned) && BuffPackets() == 1, "native poison immune player receives no ineffective sync"); actor.buffImmune[BuffID.Poisoned] = false;
+            actor.ghost = true;
+            try {
+                moth.localAI[0] = 44;
+                moth.ModNPC.PostAI();
+                check(!actor.HasBuff(BuffID.Poisoned) && BuffPackets() == 1,
+                    "native moth pulse skips ghost spectators at the poison boundary without sending a buff packet");
+            } finally { actor.ghost = false; }
             int wallX = (int)(moth.Center.X + 64) / 16, wallY = (int)moth.Center.Y / 16 - 3;
             var wall = new AuditTileSnapshot[7];
             for (int i = 0; i < wall.Length; i++) wall[i] = AuditTileSnapshot.Capture(Main.tile[wallX, wallY + i]);
