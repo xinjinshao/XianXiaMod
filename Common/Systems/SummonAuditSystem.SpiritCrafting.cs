@@ -38,10 +38,11 @@ public partial class SummonAuditSystem
 
         int x = Main.maxTilesX / 2;
         const int y = 30;
-        var tiles = new AuditTileSnapshot[12, 10];
+        int left = x - 6;
+        var tiles = new AuditTileSnapshot[14, 10];
         for (int dx = 0; dx < tiles.GetLength(0); dx++)
         for (int dy = 0; dy < tiles.GetLength(1); dy++)
-            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[x + dx - 4, y + dy - 7]);
+            tiles[dx, dy] = AuditTileSnapshot.Capture(Main.tile[left + dx, y + dy - 7]);
 
         Player previousPlayer = Main.player[0];
         var context = (Main.netMode, Main.myPlayer, Main.showItemText, Main.mouseItem, Main.rand);
@@ -78,7 +79,7 @@ public partial class SummonAuditSystem
 
                 for (int dx = 0; dx < tiles.GetLength(0); dx++)
                 for (int dy = 0; dy < tiles.GetLength(1); dy++)
-                    Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
+                    Main.tile[left + dx, y + dy - 7].ClearEverything();
                 Main.mouseItem = new Item();
                 Main.stackSplit = 0;
                 for (int slot = 0; slot < entry.Materials.Length; slot++)
@@ -121,14 +122,19 @@ public partial class SummonAuditSystem
 
             for (int dx = 0; dx < tiles.GetLength(0); dx++)
             for (int dy = 0; dy < tiles.GetLength(1); dy++)
-                Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
             SetWorldProgress(0);
             AuditEarnedFurnaceContract(check, actor, x, y, stones);
             for (int dx = 0; dx < tiles.GetLength(0); dx++)
             for (int dy = 0; dy < tiles.GetLength(1); dy++)
-                Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
             SetWorldProgress(4);
             AuditEarnedCelestialPuppet(check, actor, x, y, stones);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[left + dx, y + dy - 7].ClearEverything();
+            SetWorldProgress(2);
+            AuditEarnedStarAbyssContract(check, actor, x, y, stones);
         }
         finally
         {
@@ -139,7 +145,7 @@ public partial class SummonAuditSystem
             Main.player[0] = previousPlayer;
             for (int dx = 0; dx < tiles.GetLength(0); dx++)
             for (int dy = 0; dy < tiles.GetLength(1); dy++)
-                tiles[dx, dy].Restore(Main.tile[x + dx - 4, y + dy - 7]);
+                tiles[dx, dy].Restore(Main.tile[left + dx, y + dy - 7]);
         }
 
         static void SetWorldProgress(int level) =>
@@ -159,9 +165,9 @@ public partial class SummonAuditSystem
         check(bench && forge && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<ArtifactForgeTile>()],
             "native earned furnace crafting reaches the placed workbench and artifact forge");
 
-        AuditEarnedContractLoot(check, actor, x, y, "black_furnace_iron_golem",
+        AuditEarnedContractLoot(check, actor, x, y, new[] { new SpiritContractLootSource("black_furnace_iron_golem",
             ModContent.NPCType<BlackFurnaceIronGolem>(), ModContent.ItemType<BlackFurnaceIronGolemBag>(),
-            new[] { (slag, 16), (stones, 18) }, mode =>
+            new[] { (slag, 16), (stones, 18) }) }, mode =>
             {
                 check(CountSpiritCraftingMaterial(actor, ember) == 0 && CountSpiritCraftingMaterial(actor, contract) == 0,
                     $"native furnace defeats do not grant crafted items in mode {mode}");
@@ -183,9 +189,9 @@ public partial class SummonAuditSystem
         for (int dx = -2; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
         check(WorldGen.PlaceObject(x - 2, y, TileID.MythrilAnvil), "native celestial puppet fixture places a Mythril Anvil");
 
-        AuditEarnedContractLoot(check, actor, x, y, "heaven_tablet_guardian",
+        AuditEarnedContractLoot(check, actor, x, y, new[] { new SpiritContractLootSource("heaven_tablet_guardian",
             ModContent.NPCType<HeavenTabletGuardian>(), ModContent.ItemType<HeavenTabletGuardianBag>(),
-            new[] { (seal, 1), (fragments, 24), (stones, 24) }, mode =>
+            new[] { (seal, 1), (fragments, 24), (stones, 24) }) }, mode =>
             {
                 actor.AdjTiles();
                 int empty = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
@@ -208,11 +214,58 @@ public partial class SummonAuditSystem
             });
     }
 
+    private static void AuditEarnedStarAbyssContract(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int crystal = ModContent.ItemType<StarEclipseCrystal>();
+        int core = ModContent.ItemType<StarCalamityCore>();
+        int membrane = ModContent.ItemType<StarAbyssMembrane>();
+        int cauldron = ModContent.ItemType<StarPatternCauldron>();
+        int cauldronTile = ModContent.TileType<StarPatternCauldronTile>();
+        int contract = ModContent.ItemType<StarAbyssLarvaContract>();
+        for (int dx = -4; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool bench = WorldGen.PlaceObject(x - 4, y, TileID.WorkBenches);
+        bool alchemy = WorldGen.PlaceObject(x - 2, y, ModContent.TileType<AlchemyCauldronTile>());
+        actor.AdjTiles();
+        check(bench && alchemy && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<AlchemyCauldronTile>()],
+            "native Star Abyss crafting reaches the placed workbench and alchemy cauldron");
+
+        var sources = new[]
+        {
+            new SpiritContractLootSource("moonbone_immortal", ModContent.NPCType<MoonboneImmortal>(),
+                ModContent.ItemType<MoonboneImmortalBag>(), new[] { (core, 1), (stones, 0) }),
+            new SpiritContractLootSource("abyssal_star_womb", ModContent.NPCType<AbyssalStarWomb>(),
+                ModContent.ItemType<AbyssalStarWombBag>(), new[] { (crystal, 40), (stones, 40) })
+        };
+        AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
+        {
+            for (int piece = 0; piece < 8; piece++) CraftProgressionAuditItem(check, actor, membrane);
+            int slot = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+            check(slot >= 0, $"native Star Abyss crafter has space for the Hellstone Bar fixture in mode {mode}");
+            actor.inventory[slot] = new Item(ItemID.HellstoneBar, 10);
+            int stationSlot = CraftProgressionAuditItem(check, actor, cauldron);
+            check(CountSpiritCraftingMaterial(actor, ItemID.HellstoneBar) == 0,
+                $"native Star Pattern Cauldron consumes the ten Hellstone Bars in mode {mode}");
+            UseCraftedArenaPlaceable(actor, stationSlot, x, y);
+            actor.AdjTiles();
+            check(actor.inventory[stationSlot].IsAir && actor.adjTile[cauldronTile],
+                $"native Star Pattern Cauldron can be placed and used in mode {mode}");
+            int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+            check(CountSpiritCraftingMaterial(actor, membrane) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
+                $"native earned Star Abyss contract consumes eight membranes and is usable in mode {mode}");
+            var data = TileObjectData.GetTileData(cauldronTile, 0);
+            for (int dx = 0; dx < data.Width; dx++)
+            for (int dy = 0; dy < data.Height; dy++)
+                Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+        });
+    }
+
     private static int CountSpiritCraftingMaterial(Player actor, int type) =>
         actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
 
+    private sealed record SpiritContractLootSource(string BossId, int BossType, int BagType, (int Type, int Cost)[] Materials);
+
     private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
-        string bossId, int bossType, int bagType, (int Type, int Cost)[] materials, Action<int> craft)
+        SpiritContractLootSource[] sources, Action<int> craft)
     {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var progression = new TagCompound();
@@ -221,8 +274,8 @@ public partial class SummonAuditSystem
         var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         var killCounts = (int[])NPC.killCount.Clone();
-        int[] rewardTypes = materials.Select(material => material.Type).ToArray();
-        bool HasMaterials() => materials.All(material => CountSpiritCraftingMaterial(actor, material.Type) >= material.Cost);
+        var materials = sources.SelectMany(source => source.Materials).GroupBy(material => material.Type)
+            .Select(group => (Type: group.Key, Cost: group.Max(material => material.Cost))).ToArray();
         using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",
             System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!,
             (Action<Action<Player, Item>, Player, Item>)((_, _, _) => { }));
@@ -234,41 +287,46 @@ public partial class SummonAuditSystem
             foreach (int mode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
             {
                 Main.GameMode = mode;
-                DownedBossSystem.DownedBosses.Remove(bossId);
                 Main.mouseItem = new Item();
                 Main.stackSplit = 0;
                 for (int slot = 0; slot < actor.inventory.Length; slot++) actor.inventory[slot] = new Item();
-                for (int defeat = 0; defeat < 3 && !HasMaterials(); defeat++)
+                foreach (var source in sources)
                 {
-                    int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, bossType);
-                    check(slot < Main.maxNPCs && Main.npc[slot].active, $"native {bossId} reward encounter starts in mode {mode}");
-                    NPC boss = Main.npc[slot];
-                    boss.target = actor.whoAmI;
-                    AuditDefeatForProgressionLoot(check, actor, boss, existingItems, bagType, rewardTypes);
-                    check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
-                        $"native {bossId} reward encounter ends in a registered defeat in mode {mode}");
-                    foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                    DownedBossSystem.DownedBosses.Remove(source.BossId);
+                    int[] rewardTypes = source.Materials.Select(material => material.Type).ToArray();
+                    bool HasMaterials() => source.Materials.All(material => CountSpiritCraftingMaterial(actor, material.Type) >= material.Cost);
+                    for (int defeat = 0; defeat < 5 && !HasMaterials(); defeat++)
                     {
-                        if (rewardTypes.Contains(drop.type))
-                            check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                                $"native {bossId} reward enters the character inventory in mode {mode}");
-                        drop.TurnToAir();
+                        int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, source.BossType);
+                        check(slot < Main.maxNPCs && Main.npc[slot].active, $"native {source.BossId} reward encounter starts in mode {mode}");
+                        NPC boss = Main.npc[slot];
+                        boss.target = actor.whoAmI;
+                        AuditDefeatForProgressionLoot(check, actor, boss, existingItems, source.BagType, rewardTypes);
+                        check(!boss.active && DownedBossSystem.DownedBosses.Contains(source.BossId),
+                            $"native {source.BossId} reward encounter ends in a registered defeat in mode {mode}");
+                        foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                        {
+                            if (rewardTypes.Contains(drop.type))
+                                check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                                    $"native {source.BossId} reward enters the character inventory in mode {mode}");
+                            drop.TurnToAir();
+                        }
                     }
+                    check(HasMaterials(), $"native {source.BossId} defeats fund the crafting chain in mode {mode}");
                 }
 
-                check(HasMaterials(), $"native {bossId} defeats fund the crafting chain in mode {mode}");
-                int[] before = rewardTypes.Select(type => CountSpiritCraftingMaterial(actor, type)).ToArray();
+                int[] before = materials.Select(material => CountSpiritCraftingMaterial(actor, material.Type)).ToArray();
                 craft(mode);
                 for (int i = 0; i < materials.Length; i++)
                     check(CountSpiritCraftingMaterial(actor, materials[i].Type) == before[i] - materials[i].Cost,
-                        $"native {bossId} craft consumes the exact earned material {materials[i].Type} in mode {mode}");
+                        $"native spirit craft consumes the exact earned material {materials[i].Type} in mode {mode}");
             }
         }
         finally
         {
             (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.combatText, Main.mouseLeft, Main.mouseLeftRelease) = context;
             foreach (NPC npc in Main.ActiveNPCs)
-                if (!existingNpcs.Contains(npc) && npc.type == bossType) npc.active = false;
+                if (!existingNpcs.Contains(npc) && sources.Any(source => npc.type == source.BossType)) npc.active = false;
             foreach (Item item in Main.item)
                 if (item.active && !existingItems.Contains(item)) item.TurnToAir();
             killCounts.CopyTo(NPC.killCount, 0);
