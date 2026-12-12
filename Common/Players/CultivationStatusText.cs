@@ -98,9 +98,10 @@ public static class CultivationStatusText
                 NpcName("HeavenTabletGuardian"), NpcName("FormlessSwordSoul"), ItemName("FallenHeavenBiomeBlock"), FallenHeavenPalaceBiome.RequiredTiles,
                 ItemName("HeavenFishingCrate"), ItemName("HeavenTabletRubbing"), ItemName("SummonHeavenTabletRubbing"),
                 StageName(CultivationStage.NascentSoul)),
-            CultivationStage.Tribulation => Language.GetTextValue(key, NpcName("MoonboneCultivator"), NpcName("BrokenHeavenInspector"),
-                ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles, NpcName("HeavenTabletGuardian"),
-                ItemName("SummonHeavenTabletRubbingBrokenHeavenInspector")),
+            CultivationStage.Tribulation => string.Join(" ", MoonboneSources()) + " " + Language.GetTextValue(key,
+                NpcName("BrokenHeavenInspector"), NpcName("HeavenTabletGuardian"),
+                ItemName("SummonHeavenTabletRubbingBrokenHeavenInspector"), ItemName("MoonboneBiomeBlock"),
+                MoonboneAbyssBiome.RequiredTiles, NpcName("MoonboneCultivator")),
             CultivationStage.DaoSevering => Language.GetTextValue(key, NpcName("MoonboneImmortal"), NpcName("OldHeavenDaoCore"), NpcName("ArchivedImmortalSoul"),
                 ItemName("SummonMoonboneRitualTalisman"), ItemName("SummonMoonboneRitualTalismanOldHeavenDaoCore"),
                 ItemName("MoonboneRitualTalisman"), ItemName("MoonboneBiomeBlock"), MoonboneAbyssBiome.RequiredTiles),
@@ -156,6 +157,12 @@ public static class CultivationStatusText
             NpcName("HeavenTabletGuardian"), NpcName("BrokenHeavenInspector")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.SpiritSeveringVendor",
             NpcName("FallenHeavenMessenger"), NpcName("HeavenTabletGuardian"))
+    ];
+
+    internal static string[] MoonboneSources() =>
+    [
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationGate", NpcName("BrokenHeavenInspector")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.TribulationAbyssSource", NpcName("MoonboneCultivator"))
     ];
 
     private static string NpcName(string name) => Language.GetTextValue("Mods.XianXia.NPCs." + name + ".DisplayName");

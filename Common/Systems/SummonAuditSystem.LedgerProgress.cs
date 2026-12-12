@@ -576,6 +576,15 @@ public partial class SummonAuditSystem
                     "native constructed palace uses only stone and spirit stones after Golem");
                 int abyssBlock = ModContent.ItemType<MoonboneBiomeBlock>();
                 string tribulationSource = CultivationStatusText.BreakthroughSource(CultivationStage.Tribulation);
+                var moonboneTooltips = new List<TooltipLine>();
+                new Item(ModContent.ItemType<Moonbone>()).ModItem.ModifyTooltips(moonboneTooltips);
+                string[] moonboneSources = CultivationStatusText.MoonboneSources();
+                check(moonboneSources.Length == 2 && moonboneTooltips.Select(line => line.Text).SequenceEqual(moonboneSources)
+                    && moonboneSources.All(source => !source.Contains("Mods.") && tribulationSource.Contains(source))
+                    && moonboneSources[0].Contains(Lang.GetNPCNameValue(ModContent.NPCType<BrokenHeavenInspector>()))
+                    && moonboneSources[1].Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()))
+                    && moonboneSources.All(source => !source.Contains(Lang.GetNPCNameValue(ModContent.NPCType<MoonboneImmortal>()))),
+                    "native Moonbone tooltip shares the bilingual Tribulation gate and pre-breakthrough abyss source");
                 check(tribulationSource.Contains(Lang.GetItemNameValue(abyssBlock))
                     && tribulationSource.Contains(Lang.GetItemNameValue(ModContent.ItemType<SummonHeavenTabletRubbingBrokenHeavenInspector>()))
                     && tribulationSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.MoonboneCultivator>()))
