@@ -3708,6 +3708,17 @@ public partial class SummonAuditSystem
                         && finalFile.Player.inventory.All(item => item.IsAir || item.type != routeMaterial)
                         && DownedBossSystem.ChosenRoute == chosenRoute && DownedBossSystem.DownedBosses.Contains(core),
                         "native original angler reloads completed Dao Severing and the committed route without restoring the spent Core material");
+                    if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_SAVE_ANGLER_WORLD") == "1")
+                    {
+                        var spawn = (Main.spawnTileX, Main.spawnTileY);
+                        try
+                        {
+                            Main.spawnTileX = daoAltarX - 5;
+                            Main.spawnTileY = y - 2;
+                            SaveAuditWorldArchive(check, directory, "OriginalAnglerSeverHeaven");
+                        }
+                        finally { (Main.spawnTileX, Main.spawnTileY) = spawn; }
+                    }
                 }
                 finally
                 {

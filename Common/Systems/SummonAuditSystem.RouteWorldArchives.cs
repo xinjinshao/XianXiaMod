@@ -69,6 +69,31 @@ public partial class SummonAuditSystem
             $"native route archive loaded seed {Main.ActiveWorldFileData?.SeedText}; hive={Main.notTheBeesWorld}");
         check(DownedBossSystem.DownedBosses.Contains("old_heaven_dao_core"), "native world file reload retains the Core defeat");
         Point altar = AuditReloadedRouteAltar(check);
+        string anglerArchive = Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ANGLER_CHARACTER");
+        if (!string.IsNullOrWhiteSpace(anglerArchive))
+        {
+            var file = Player.LoadPlayer(anglerArchive, false);
+            check(file?.Player != null && file.customDataFail == null,
+                "native restarted world loads the original angler's paired character files");
+            var angler = file.Player;
+            var state = angler.GetModPlayer<XianXiaPlayer>();
+            var snapshot = state.CaptureSnapshot();
+            var trialStages = Enum.GetValues<CultivationStage>().Where(stage => stage >= CultivationStage.Foundation);
+            check(state.cultivationStage == CultivationStage.DaoSevering && state.TribulationSession == 0
+                && !state.CanRetryTribulation() && trialStages.All(stage => (snapshot.ClearedStages & (1 << (int)stage)) != 0),
+                "native restarted original angler retains every completed trial through Dao Severing");
+            check(angler.inventory.Take(58).Count(item => item.type == ItemID.WorkBench && item.stack == 1) == 1
+                && angler.inventory.Take(58).Count(item => item.type == ItemID.WoodFishingPole && item.stack == 1) == 1
+                && angler.inventory.All(item => item.IsAir || item.type != ModContent.ItemType<RouteMaterial>()),
+                "native restarted original angler retains the starter gear without regaining spent route material");
+            string[] earned = ["spirit_vein_wyrm", "garden_warden", "tribulation_cloud_avatar", "black_furnace_iron_golem",
+                "abyssal_star_womb", "thunder_marsh_jiao", "formless_sword_soul", "heaven_tablet_guardian",
+                "broken_heaven_inspector", "moonbone_immortal", "old_heaven_dao_core"];
+            check(earned.All(DownedBossSystem.DownedBosses.Contains)
+                && DownedBossSystem.ClaimedCommissions.Contains("archive_scroll_spirit_trial")
+                && DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.SeverHeaven,
+                "native restarted original world retains all earned boss flags, archive commission, and Sever Heaven");
+        }
         AuditReloadedRouteRefusal(check, expected, altar);
         AuditRouteCraft(check, expected, altar);
         if (Environment.GetEnvironmentVariable("XIANXIA_AUDIT_ROUTE_CHARACTERS") == "1")
