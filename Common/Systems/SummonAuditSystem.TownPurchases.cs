@@ -326,9 +326,13 @@ public partial class SummonAuditSystem
     private static void AuditPurchasedFoundationTrial(Action<bool, string> check, Player actor, XianXiaPlayer state,
         int slot, long balance)
     {
-        string activeTrial = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.ActiveTribulation").Value;
-        check(SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal),
-            "native ledger prioritizes the active Foundation trial after using the purchased pill");
+        var ledger = ModContent.GetInstance<SectLedger>();
+        string activeTrial = ledger.GetLocalization("Guidance.ActiveTribulation").Value;
+        string minorAdvice = ledger.GetLocalization("Guidance.ActiveMinorTribulation").Value;
+        string activeGuide = SectLedger.GetNextGuidance(actor);
+        check(activeGuide.Contains(activeTrial, StringComparison.Ordinal)
+            && activeGuide.Contains("\n" + minorAdvice, StringComparison.Ordinal) && !minorAdvice.Contains("Mods.XianXia."),
+            "native ledger shows localized lightning advice for the active purchased Foundation trial");
         var initial = state.CaptureSnapshot();
         var update = (Action)typeof(XianXiaPlayer).GetMethod("UpdateTribulation",
             BindingFlags.Instance | BindingFlags.NonPublic)!.CreateDelegate(typeof(Action), state);
@@ -412,7 +416,9 @@ public partial class SummonAuditSystem
             string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
                 CultivationStatusText.StageName(CultivationStage.GoldenCore),
                 Lang.GetItemNameValue(ModContent.ItemType<Content.Items.Materials.StarEclipseCrystal>()));
-            check(!SectLedger.GetNextGuidance(actor).Contains(activeTrial, StringComparison.Ordinal)
+            string nextGuide = SectLedger.GetNextGuidance(actor);
+            check(!nextGuide.Contains(activeTrial, StringComparison.Ordinal)
+                && !nextGuide.Contains(minorAdvice, StringComparison.Ordinal)
                 && SectLedger.GetPreparation(actor).StartsWith(next + "\n", StringComparison.Ordinal),
                 "native ledger drops the active trial hint and shows Golden Core preparation after completion");
         }

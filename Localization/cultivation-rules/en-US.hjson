@@ -33,6 +33,7 @@ Mods: {
                 Guidance: {
                     QiCondensation: "Use a Qi Condensing Pill to reach Qi Condensation before the cloud trial."
                     ActiveTribulation: "Your tribulation is active. Survive it before beginning another breakthrough."
+                    ActiveMinorTribulation: "Move sideways out of the lightning warning. Solid blocks can stop the strike, but it passes through wooden platforms."
                     RetryTribulation: "Your current realm's tribulation remains unfinished. Craft a Tribulation Training Token at a work bench or buy one from the Tribulation Observer, then use it to retry."
                     SpiritSevering: "After defeating Golem and the Heaven Tablet Guardian, use a Heaven Dao Fragment to reach Spirit Severing and complete its tribulation."
                 }

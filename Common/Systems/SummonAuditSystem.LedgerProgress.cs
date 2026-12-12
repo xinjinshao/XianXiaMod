@@ -2474,6 +2474,13 @@ public partial class SummonAuditSystem
         check(active.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !active.Contains(use) && !active.Contains(recipe),
             "native active trial guidance takes priority over a carried retry token");
+        var previousKind = state.tribulationKind;
+        state.tribulationKind = XianXiaPlayer.TribulationKind.HeavenTablet;
+        string otherTrial = SectLedger.GetNextGuidance(actor);
+        check(otherTrial.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
+            && !otherTrial.Contains(ledger.GetLocalization("Guidance.ActiveMinorTribulation").Value),
+            "native tablet trial guidance does not show the minor lightning advice");
+        state.tribulationKind = previousKind;
         check(ObserverChat().StartsWith(Language.GetTextValue(dialogue + "Active"), StringComparison.Ordinal),
             "native observer gives survival advice while the trial is active");
 
