@@ -59,7 +59,7 @@ public class SectLedger : ModItem
                 return true;
             }
             Main.NewText(CultivationStatusText.Summary(player.GetModPlayer<XianXiaPlayer>()), 120, 245, 220);
-            Main.NewText(GetNextGuidance(player), 120, 245, 220);
+            Main.NewText(GetNextGuidance(player, includeRetryDetails: false), 120, 245, 220);
             Main.NewText(SpiritTideSystem.GetGuidance(player), 120, 245, 220);
             foreach (string line in GetPreparation(player).Split('\n', System.StringSplitOptions.RemoveEmptyEntries))
                 Main.NewText(line, 120, 245, 220);
@@ -136,6 +136,8 @@ public class SectLedger : ModItem
         string source = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
             CultivationStatusText.StageName(target), Lang.GetItemNameValue(item))
             + "\n" + availability + "\n" + CultivationStatusText.BreakthroughSource(target);
+        if (failure == "TribulationUnfinished" && cultivation.CanRetryTribulation())
+            source += "\n" + RetryTokenGuidance(player, includeRecipe: true);
         if (CarriedCount(player, item, 1) > 0)
         {
             string hint = target == CultivationStage.QiAwakening ? "UseCarriedTalisman" : "CarriedBreakthroughItem";
@@ -559,7 +561,7 @@ public class SectLedger : ModItem
         return includeRecipe ? acquisition + RecipeGuidance(token) : acquisition;
     }
 
-    internal static string GetNextGuidance(Player player)
+    internal static string GetNextGuidance(Player player, bool includeRetryDetails = true)
     {
         XianXiaPlayer cultivation = player.GetModPlayer<XianXiaPlayer>();
         string reputation = Guidance("SectReputation").Format(DownedBossSystem.SectReputation);
@@ -568,7 +570,8 @@ public class SectLedger : ModItem
             return WithCommission(player, $"{reputation} {GuidanceValue("ActiveTribulation")}"
                 + CultivationStatusText.ActiveTrialAdviceSuffix(cultivation));
         if (cultivation.CanRetryTribulation())
-            return WithCommission(player, $"{reputation} {RetryTokenGuidance(player, includeRecipe: true)}");
+            return WithCommission(player, includeRetryDetails || cultivation.cultivationStage == CultivationStage.DaoSevering
+                ? $"{reputation} {RetryTokenGuidance(player, includeRecipe: true)}" : reputation);
         if (cultivation.cultivationStage < CultivationStage.QiAwakening)
         {
             return WithCommission(player, $"{reputation} {GuidanceValue("AwakenQi")}");

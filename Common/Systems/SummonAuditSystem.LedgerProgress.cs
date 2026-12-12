@@ -648,7 +648,7 @@ public partial class SummonAuditSystem
                     if (station == 0) {
                         bool expected = stage == CultivationStage.None
                             ? string.Join("\n", lines).EndsWith(SectLedger.ArenaRecipeGuidance(items[0], beginner), StringComparison.Ordinal)
-                            : lines.Length == 3;
+                            : lines.Skip(3).SequenceEqual(SectLedger.RetryTokenGuidance(beginner, includeRecipe: true).Split('\n'));
                         check(expected && beginnerState.CaptureSnapshot() == before,
                             "native preparation includes starter materials and their fishing and construction routes without unrelated station recipes");
                         continue;
@@ -2680,6 +2680,13 @@ public partial class SummonAuditSystem
         string use = ledger.GetLocalization("Guidance.RetryWithCarriedToken").Format(Lang.GetItemNameValue(token));
         string acquire = ledger.GetLocalization("Guidance.RetryTribulation").Value;
         string withoutToken = SectLedger.GetNextGuidance(actor);
+        actor.inventory[1] = new Item(ModContent.ItemType<StarEclipseCrystal>());
+        string blocked = BreakthroughFailureText.Format(CultivationStage.GoldenCore, "TribulationUnfinished");
+        string preparation = SectLedger.GetPreparation(actor);
+        check(preparation.Contains(blocked) && preparation.Contains(recipe),
+            "native breakthrough preparation shows the retry token recipe even with the next breakthrough item carried");
+        check(!SectLedger.GetNextGuidance(actor, includeRetryDetails: false).Contains(recipe),
+            "native ledger chat leaves the retry recipe to the preparation section");
         check(recipe.Length > 0 && withoutToken.Contains(recipe) && !withoutToken.Contains(use),
             "native failed trial guidance gives the token recipe only when the player needs a token");
         check(ObserverChat().Contains(acquire) && !ObserverChat().Contains(recipe),
@@ -2695,6 +2702,9 @@ public partial class SummonAuditSystem
             Main.mouseItem = new Item(token);
             var beforeCursor = state.CaptureSnapshot();
             string withCursor = SectLedger.GetNextGuidance(actor);
+            string cursorPreparation = SectLedger.GetPreparation(actor);
+            check(cursorPreparation.Contains(blocked) && cursorPreparation.Contains(cursorHint) && !cursorPreparation.Contains(recipe),
+                "native breakthrough preparation prioritizes transferring the local retry token over its recipe");
             check(withCursor.Contains(cursorHint) && !withCursor.Contains(recipe)
                 && Main.mouseItem.type == token && Main.mouseItem.stack == 1 && state.CaptureSnapshot() == beforeCursor,
                 "native local retry token on the cursor shows the hotbar instruction without mutating inventory or progress");
@@ -2720,6 +2730,10 @@ public partial class SummonAuditSystem
         actor.inventory[0] = new Item(token);
         var before = state.CaptureSnapshot();
         string withToken = SectLedger.GetNextGuidance(actor);
+        string carriedPreparation = SectLedger.GetPreparation(actor);
+        check(carriedPreparation.Contains(blocked) && carriedPreparation.Contains(use) && !carriedPreparation.Contains(recipe)
+            && actor.inventory[1].stack == 1 && state.CaptureSnapshot() == before,
+            "native breakthrough preparation shows the carried retry token without consuming it or the breakthrough item");
         check(withToken.Contains(use) && !withToken.Contains(recipe)
             && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == before,
             "native failed trial guidance shows use of the carried token and preserves weakness and inventory");
@@ -2728,6 +2742,9 @@ public partial class SummonAuditSystem
             "native observer offers the localized retry action without consuming the token");
         state.tribulationTimer = 60;
         string active = SectLedger.GetNextGuidance(actor);
+        string activePreparation = SectLedger.GetPreparation(actor);
+        check(activePreparation.Contains(blocked) && !activePreparation.Contains(use) && !activePreparation.Contains(recipe),
+            "native breakthrough preparation omits the retry action during an active trial");
         check(active.Contains(ledger.GetLocalization("Guidance.ActiveTribulation").Value)
             && !active.Contains(use) && !active.Contains(recipe),
             "native active trial guidance takes priority over a carried retry token");
