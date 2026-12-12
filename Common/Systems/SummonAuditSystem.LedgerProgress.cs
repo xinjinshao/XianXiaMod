@@ -2685,6 +2685,31 @@ public partial class SummonAuditSystem
         string preparation = SectLedger.GetPreparation(actor);
         check(preparation.Contains(blocked) && preparation.Contains(recipe),
             "native breakthrough preparation shows the retry token recipe even with the next breakthrough item carried");
+        int stoneCost = tokenRecipe.requiredItem.Single(item => item.type == stone).stack;
+        int gelCost = tokenRecipe.requiredItem.Single(item => item.type == gel).stack;
+        int slime = ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>();
+        string gelSource = ledger.GetLocalization("Guidance.SpiritGelSource").Format(
+            Lang.GetItemNameValue(gel), Lang.GetNPCNameValue(slime));
+        string chestSource = MaterialDropSources.UndergroundChestStoneHint();
+        actor.inventory[2] = new Item(stone, stoneCost - 1);
+        actor.inventory[3] = new Item(gel, gelCost);
+        string shortStones = SectLedger.GetPreparation(actor);
+        check(shortStones.Contains($"{Lang.GetItemNameValue(stone)} {stoneCost - 1}/{stoneCost}")
+            && shortStones.Contains(chestSource) && !shortStones.Contains(gelSource),
+            "native retry recipe shows stone progress and sources when only stones are missing");
+        actor.inventory[2].stack++;
+        actor.inventory[3].stack--;
+        string shortGel = SectLedger.GetPreparation(actor);
+        check(shortGel.Contains($"{Lang.GetItemNameValue(gel)} {gelCost - 1}/{gelCost}")
+            && shortGel.Contains(gelSource) && !shortGel.Contains(chestSource),
+            "native retry recipe shows gel progress and the registered enemy when only gel is missing");
+        actor.inventory[3].stack++;
+        string fundedToken = SectLedger.GetPreparation(actor);
+        check(fundedToken.Contains($"{Lang.GetItemNameValue(gel)} {gelCost}/{gelCost}")
+            && !fundedToken.Contains(gelSource) && !fundedToken.Contains(chestSource)
+            && actor.inventory[2].stack == stoneCost && actor.inventory[3].stack == gelCost,
+            "native retry recipe hides sources at the exact cost without consuming materials");
+        actor.inventory[2] = actor.inventory[3] = new Item();
         int observerSlot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
         NPC previousObserverSlot = Main.npc[observerSlot];
         try

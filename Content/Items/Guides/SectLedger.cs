@@ -565,7 +565,7 @@ public class SectLedger : ModItem
         string seller = TownLocation(player, observer.Type) is string location
             ? Guidance("ScrollShop").Format(Lang.GetNPCNameValue(observer.Type), location, tokenName)
             : CommissionHousing(observer, player);
-        return Guidance("RetryCraftToken").Format(tokenName) + RecipeGuidance(token) + "\n" + seller;
+        return Guidance("RetryCraftToken").Format(tokenName) + RecipeGuidance(token, player) + "\n" + seller;
     }
 
     internal static string GetNextGuidance(Player player, bool includeRetryDetails = true)
@@ -869,7 +869,7 @@ public class SectLedger : ModItem
     {
         string result = FormatRecipe(itemType, out Recipe recipe);
         if (recipe == null) return result;
-        bool showMaterials = player != null && recipe.createItem.ModItem is CultivationBossSummonItem
+        bool showMaterials = player != null && recipe.createItem.ModItem is (CultivationBossSummonItem or TribulationTrainingToken)
             && !recipe.acceptedGroups.Any();
         var materials = recipe.requiredItem.Select(item => (Type: item.type, Count: item.stack));
         Item component = recipe.requiredItem.FirstOrDefault(item => BossSummonMaterialRecipes.IsCraftableComponent(item.type));
