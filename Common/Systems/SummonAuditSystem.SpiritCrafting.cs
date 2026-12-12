@@ -4,9 +4,12 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.TreasureBags;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Tiles.Stations;
 
 namespace XianXia.Common.Systems;
@@ -114,6 +117,12 @@ public partial class SummonAuditSystem
                 check(Main.mouseItem.type == entry.Item && Main.mouseItem.stack == 1
                     && Main.mouseItem.ModItem.CanUseItem(actor), $"native {name} craft yields one usable spirit item");
             }
+
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
+            SetWorldProgress(0);
+            AuditEarnedFurnaceContract(check, actor, x, y, stones);
         }
         finally
         {
@@ -130,5 +139,82 @@ public partial class SummonAuditSystem
         static void SetWorldProgress(int level) =>
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) =
             (level >= 2, level >= 3, level >= 4, level >= 5);
+    }
+
+    private static void AuditEarnedFurnaceContract(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int slag = ModContent.ItemType<FurnaceSlagIron>();
+        int ember = ModContent.ItemType<OldFurnaceEmber>();
+        int contract = ModContent.ItemType<FurnaceAshSpiritContract>();
+        int bossType = ModContent.NPCType<BlackFurnaceIronGolem>();
+        int bagType = ModContent.ItemType<BlackFurnaceIronGolemBag>();
+        const string bossId = "black_furnace_iron_golem";
+        var world = ModContent.GetInstance<DownedBossSystem>();
+        var progression = new TagCompound();
+        world.SaveWorldData(progression);
+        var context = (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.combatText, Main.mouseLeft, Main.mouseLeftRelease);
+        var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
+        var existingItems = Main.item.Where(item => item.active).ToHashSet();
+        var killCounts = (int[])NPC.killCount.Clone();
+
+        try
+        {
+            Main.getGoodWorld = Main.zenithWorld = false;
+            Main.combatText = context.combatText.Select(_ => new CombatText { active = true }).ToArray();
+            for (int dx = -2; dx <= 1; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+            bool bench = WorldGen.PlaceObject(x - 2, y, TileID.WorkBenches);
+            bool forge = WorldGen.PlaceObject(x, y, ModContent.TileType<ArtifactForgeTile>());
+            actor.AdjTiles();
+            check(bench && forge && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<ArtifactForgeTile>()],
+                "native earned furnace crafting reaches the placed workbench and artifact forge");
+
+            foreach (int mode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
+            {
+                Main.GameMode = mode;
+                DownedBossSystem.DownedBosses.Remove(bossId);
+                Main.mouseItem = new Item();
+                Main.stackSplit = 0;
+                for (int slot = 0; slot < actor.inventory.Length; slot++) actor.inventory[slot] = new Item();
+                int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+
+                for (int defeat = 0; defeat < 3 && (Count(stones) < 18 || Count(slag) < 16); defeat++)
+                {
+                    int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, bossType);
+                    check(slot < Main.maxNPCs && Main.npc[slot].active, $"native furnace reward encounter starts in mode {mode}");
+                    NPC boss = Main.npc[slot];
+                    boss.target = actor.whoAmI;
+                    AuditDefeatForProgressionLoot(check, actor, boss, existingItems, bagType, slag, stones);
+                    check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
+                        $"native furnace reward encounter ends in a registered defeat in mode {mode}");
+                    foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
+                    {
+                        if (drop.type == slag || drop.type == stones)
+                            check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                                $"native furnace reward enters the character inventory in mode {mode}");
+                        drop.TurnToAir();
+                    }
+                }
+
+                int beforeSlag = Count(slag), beforeStones = Count(stones);
+                check(beforeSlag >= 16 && beforeStones >= 18 && Count(ember) == 0 && Count(contract) == 0,
+                    $"native furnace defeats fund the full chain without granted materials in mode {mode}");
+                CraftProgressionAuditItem(check, actor, ember);
+                CraftProgressionAuditItem(check, actor, ember);
+                int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+                check(Count(slag) == beforeSlag - 16 && Count(stones) == beforeStones - 18 && Count(ember) == 0
+                    && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
+                    $"native earned furnace contract consumes both embers and the exact total materials in mode {mode}");
+            }
+        }
+        finally
+        {
+            (Main.GameMode, Main.getGoodWorld, Main.zenithWorld, Main.combatText, Main.mouseLeft, Main.mouseLeftRelease) = context;
+            foreach (NPC npc in Main.ActiveNPCs)
+                if (!existingNpcs.Contains(npc) && npc.type == bossType) npc.active = false;
+            foreach (Item item in Main.item)
+                if (item.active && !existingItems.Contains(item)) item.TurnToAir();
+            killCounts.CopyTo(NPC.killCount, 0);
+            world.LoadWorldData(progression);
+        }
     }
 }
