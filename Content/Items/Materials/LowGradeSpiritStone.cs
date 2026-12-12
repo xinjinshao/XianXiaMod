@@ -35,7 +35,7 @@ public class LowGradeSpiritStone : ModItem
 
     private void Discover(Player player, bool allowClient)
     {
-        if ((!allowClient && Main.netMode == NetmodeID.MultiplayerClient) || player == null || !player.active || player.dead || Item.IsAir
+        if ((!allowClient && Main.netMode == NetmodeID.MultiplayerClient) || player == null || !player.active || player.dead || player.ghost || Item.IsAir
             || !player.TryGetModPlayer<XianXiaPlayer>(out var state) || state.discoveredSpiritualEnergy) return;
         state.discoveredSpiritualEnergy = true;
         if (Main.netMode != NetmodeID.MultiplayerClient) state.AdvanceResourceRevision();

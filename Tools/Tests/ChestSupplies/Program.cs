@@ -47,6 +47,10 @@ foreach(int invalid in Enumerable.Range(0,5)) {
 }
 foreach(int mode in new[]{0,1,2}) {
  Main.netMode=mode;var actor=new Player();var stone=new XianXia.Content.Items.Materials.LowGradeSpiritStone();stone.Item.type=900;stone.Item.stack=2;
+ actor.ghost=true;stone.UpdateInventory(actor);
+ Check(stone.OnPickup(actor)&&!actor.State.discoveredSpiritualEnergy&&actor.State.Revisions==0&&stone.Item.stack==2,
+    "A ghost cannot discover through inventory or pickup, and the item remains intact.");
+ actor.ghost=false;
  Check(stone.OnPickup(actor)&&actor.State.discoveredSpiritualEnergy&&actor.State.Revisions==(mode==1?0:1),"Pickup retains immediate awareness and authority revision");
  stone.UpdateInventory(actor);stone.OnPickup(actor);
  Check(actor.State.Revisions==(mode==1?0:1)&&stone.Item.stack==2,"Pickup followed by inventory and repeated pickup grants no duplicate revision");

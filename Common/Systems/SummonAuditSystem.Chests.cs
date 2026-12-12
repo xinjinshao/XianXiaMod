@@ -157,6 +157,11 @@ public partial class SummonAuditSystem
                 Main.netMode = mode; var actor = new Player { active = true, dead = false };
                 Item pickupStone = carriedStone.Clone(); int amount = pickupStone.stack;
                 var state = actor.GetModPlayer<XianXiaPlayer>(); var before = state.CaptureSnapshot();
+                actor.ghost = true;
+                ItemLoader.UpdateInventory(pickupStone, actor);
+                check(ItemLoader.OnPickup(pickupStone, actor) && state.CaptureSnapshot() == before && pickupStone.stack == amount,
+                    "native spirit stone inventory and pickup leave ghost awareness and stack unchanged");
+                actor.ghost = false;
                 check(ItemLoader.OnPickup(pickupStone, actor) && state.CaptureSnapshot() == (before with { Discovered = true, Revision = before.Revision + (mode == NetmodeID.MultiplayerClient ? 0u : 1u) }),
                     "native registered pickup keeps local awareness and authority-only discovery revision");
                 var afterPickup = state.CaptureSnapshot(); ItemLoader.UpdateInventory(pickupStone, actor); ItemLoader.OnPickup(pickupStone, actor);
