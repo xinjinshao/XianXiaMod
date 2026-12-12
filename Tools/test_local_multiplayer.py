@@ -1356,7 +1356,7 @@ def run(engine, dotnet, package, readers, world):
             for step in range(12):
                 for name in roles:
                     (root / name / f"summon-{step}.enabled").touch()
-                if summon_threshold and step < 11:
+                if summon_threshold:
                     for phase in range(4):
                         for name in roles:
                             (root / name / f"summon-site-count-{step}-{phase}.enabled").touch()

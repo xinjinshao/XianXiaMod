@@ -8,6 +8,7 @@ using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Systems;
@@ -59,7 +60,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private static readonly string[] SummonSites =
     {
         "Greenwood", "Furnace", "Thunder", "Thunder", "StarAbyss", "SectRuin",
-        "Greenwood", "FallenHeaven", "FallenHeaven", "Moonbone", "Moonbone", ""
+        "Greenwood", "FallenHeaven", "FallenHeaven", "Moonbone", "Moonbone", "SpiritVein"
     };
     private const int SummonSiteWidth = 20, SummonSiteHeight = 12;
 
@@ -72,6 +73,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         "SectRuin" => (TenThousandSectsRuinsBiome.RequiredTiles, TenThousandSectsRuinsBiome.CountNearbyTiles),
         "FallenHeaven" => (FallenHeavenPalaceBiome.RequiredTiles, FallenHeavenPalaceBiome.CountNearbyTiles),
         "Moonbone" => (MoonboneAbyssBiome.RequiredTiles, MoonboneAbyssBiome.CountNearbyTiles),
+        "SpiritVein" => (ShallowSpiritVeinsBiome.RequiredTiles, ShallowSpiritVeinsBiome.CountNearbyTiles),
         _ => throw new System.ArgumentOutOfRangeException(nameof(site), site, "Unknown constructed summon site")
     };
 
@@ -99,11 +101,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
         string site = SummonSites[summonStep];
-        if (site.Length == 0) return;
+        bool threshold = TestingSummonThreshold();
+        if (site == "SpiritVein" && !threshold) return;
         ushort tile = (ushort)Mod.Find<ModTile>(site + "ConstructedTile").Type;
         int x = Main.spawnTileX - 10, y = Main.spawnTileY + 6;
         int size = SummonSiteWidth * SummonSiteHeight;
-        bool threshold = TestingSummonThreshold();
         if (threshold) ClearSummonThresholdBackground(site, tile);
         int initialCount = threshold ? SummonSiteThreshold(site).Required - 1 : size;
         for (int offset = 0; offset < size; offset++)
@@ -126,9 +128,15 @@ public sealed partial class LocalMultiplayerAuditSystem
             "SectRuin" => ModContent.TileType<SectRuinBrickTile>(),
             "FallenHeaven" => ModContent.TileType<FallenHeavenJadeTile>(),
             "Moonbone" => ModContent.TileType<MoonboneTile>(),
+            "SpiritVein" => ModContent.TileType<SpiritOreTile>(),
             _ => throw new System.ArgumentOutOfRangeException(nameof(site), site, "Unknown built arena tile")
         };
-        int herb = site == "Greenwood" ? ModContent.TileType<SpiritHerbTile>() : -1;
+        int secondary = site switch
+        {
+            "Greenwood" => ModContent.TileType<SpiritHerbTile>(),
+            "SpiritVein" => ModContent.TileType<SpiritMossTile>(),
+            _ => -1
+        };
         var centers = Main.player.Take(2).Select(player => player.Center.ToTileCoordinates()).ToArray();
         int left = System.Math.Max(0, centers.Min(point => point.X) - Main.buffScanAreaWidth / 2);
         int top = System.Math.Max(0, centers.Min(point => point.Y) - Main.buffScanAreaHeight / 2);
@@ -145,7 +153,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                     {
                         Tile cell = Main.tile[x + dx, y + dy];
                         int type = cell.TileType;
-                        if (!cell.HasTile || type != natural && type != constructed && type != herb) continue;
+                        if (!cell.HasTile || type != natural && type != constructed && type != secondary) continue;
                         cell.ClearTile();
                         changed = true;
                     }
@@ -216,7 +224,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (server) actor.GetModPlayer<ServerBiomePlayer>().InvalidateScan();
             if (count(actor) != expected) return false;
             var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
-            if ((failure is null) != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
+            bool siteReady;
+            if (site == "SpiritVein")
+            {
+                if (failure is not null) return false;
+                siteReady = ModContent.GetInstance<WanderingSpiritSlime>().SpawnChance(new NPCSpawnInfo { Player = actor }) > 0;
+            }
+            else siteReady = failure is null;
+            if (siteReady != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
         }
         if (clientPlaces)
@@ -344,13 +359,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++wormTicks > 600)
             {
                 string site = SummonSites[summonStep];
-                string counts = site.Length == 0 ? "" : string.Join(",", (server ? Main.player.Take(2) : new[] { Main.LocalPlayer })
+                string counts = string.Join(",", (server ? Main.player.Take(2) : new[] { Main.LocalPlayer })
                     .Select(SummonSiteThreshold(site).Count));
                 FailWipe($"summon site timeout {summonStep} phase={summonThresholdPhase} blocks={counts} night={!Main.dayTime} stage={Main.player[0].GetModPlayer<XianXiaPlayer>().cultivationStage}");
                 return;
             }
             if (wormTicks < 30 || Main.npc.Any(n => n.active && n.boss)) return;
-            if (SummonSites[summonStep].Length != 0 && TestingSummonThreshold() && !CheckSummonThreshold(server, summon)) return;
+            if (TestingSummonThreshold() && !CheckSummonThreshold(server, summon)) return;
             if (server ? Main.player.Take(2).Any(p => !summon.CanUseItem(p))
                 : BossSummonTransactions.PreviewEligibilityFailure(Main.LocalPlayer, summon) != null) return;
             prepared = true;
