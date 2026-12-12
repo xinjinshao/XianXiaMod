@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
@@ -20,7 +21,7 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int previousTrialTimer, lateIndex;
     private bool submittedRetryToken, sawDeniedRetryToken, retryBenchPlaced, retryCleared;
-    private bool retryFailureObserved, retryResubmitted;
+    private bool retryFailureObserved, retryResubmitted, retryDeathTriggered, retryDeathObserved;
     private static readonly int[] LateStages = { 3, 5, 6, 8 };
 
     private void CheckLateTrial(bool server)
@@ -111,11 +112,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         var snapshot = state.CaptureSnapshot();
-        if (useRetryToken && server && !retryFailureObserved && snapshot.Timer > 0
+        if (useRetryToken && role == "Reader0" && !retryDeathTriggered && snapshot.Timer > 0
             && File.Exists(Path.Combine(Main.SavePath, "fail-retry-attempt.enabled")))
         {
-            state.HandleTribulationFailure();
-            snapshot = state.CaptureSnapshot();
+            retryDeathTriggered = true;
+            owner.KillMe(PlayerDeathReason.ByCustomReason(NetworkText.FromLiteral("Loopback retry trial")), 9999, 0);
+            if (!owner.dead) { FailWipe("retry fixture did not kill the trial owner"); return; }
+            Report($"Loopback retry death triggered {role}");
+        }
+        if (useRetryToken && server && owner.dead && !retryDeathObserved)
+        {
+            retryDeathObserved = true;
+            Report("Loopback retry death observed server");
         }
         if (useRetryToken && snapshot.Attempts == 1 && snapshot.Timer == 0 && !retryFailureObserved)
         {
@@ -129,7 +137,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             previousTrialTimer = matching = 0;
             Report($"Loopback retry failure synchronized {role} stage={stage} mask={prior} attempts=1");
         }
-        if (retryFailureObserved && !server && role == "Reader0" && !retryResubmitted
+        if (retryFailureObserved && role == "Reader0" && !owner.dead && !retryResubmitted
             && File.Exists(Path.Combine(Main.SavePath, "use-retry-after-failure.enabled")))
         {
             SubmitRetryToken(owner, allowed: true);

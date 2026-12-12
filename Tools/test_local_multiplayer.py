@@ -1654,7 +1654,9 @@ def run(engine, dotnet, package, readers, world):
                 for name, log in peers:
                     wait_for(log, f"Loopback late trial observed {name} stage={stage} remaining=")
                 if late_trial_token:
-                    (root / "server" / "fail-retry-attempt.enabled").touch()
+                    (root / "Reader0" / "fail-retry-attempt.enabled").touch()
+                    wait_for("Reader0", "Loopback retry death triggered Reader0")
+                    wait_for("server", "Loopback retry death observed server")
                     prior_mask = (1 << stage) - 8
                     for name, log in peers:
                         wait_for(log, f"Loopback retry failure synchronized {name} stage={stage} mask={prior_mask} attempts=1")
