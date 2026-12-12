@@ -772,15 +772,22 @@ class AuditWaitTests(unittest.TestCase):
             for liquid in ("water", "honey")
             if (family, liquid) != ("SpiritVein", "honey")
         ]
+        sales = [
+            f"native fishing economy {family}FishingCrate {profile} sealed=80 opened=400 range=300-500"
+            for family in ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
+            for profile in ("neutral", "happy", "discount", "unhappy")
+        ]
         for hive in (False, True):
             with self.subTest(hive=hive):
-                complete = [catch, inventory] + [check for check in landings if hive or " in water " in check]
+                complete = [catch, inventory] + sales + [check for check in landings if hive or " in water " in check]
                 if hive:
                     with self.assertRaisesRegex(RuntimeError, "lacks the fished honey incense ingredients"):
                         runner.validate_scope({**report, "specialWorldFlags": {"NotTheBeesWorld": True}, "checks": complete}, "fishing")
                     complete.insert(2, "native honey angler funds the entire incense from landed crates")
                 scoped = {**report, "specialWorldFlags": {"NotTheBeesWorld": hive}}
                 runner.validate_scope({**scoped, "checks": complete}, "fishing")
+                with self.assertRaisesRegex(RuntimeError, "lacks one sale result for SpiritVein crate at neutral prices"):
+                    runner.validate_scope({**scoped, "checks": [check for check in complete if check != sales[0]]}, "fishing")
                 for checks in (complete[:-1], complete + [complete[-1]]):
                     with self.assertRaisesRegex(RuntimeError, "lacks one landed and opened Moonbone crate"):
                         runner.validate_scope({**scoped, "checks": checks}, "fishing")

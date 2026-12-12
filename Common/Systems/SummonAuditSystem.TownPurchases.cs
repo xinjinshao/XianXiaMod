@@ -250,7 +250,7 @@ public partial class SummonAuditSystem
                 }
             }
 
-            AuditFishingSales(check, npcSlot, existing);
+            AuditFishingSales(check);
             AuditTownBiomePurchases(check, npcSlot, CountAuditCoins, existing);
         } finally {
             Main.npc[npcSlot]=oldNpc;Main.player[0]=oldPlayer;Main.netMode=mode;Main.myPlayer=local;Main.SetNPCShopIndex(npcShop);Main.oldNPCShop=oldShop;Main.stackSplit=split;Main.mouseLeft=left;Main.mouseLeftRelease=release;Main.mouseItem=mouse;Main.instance.shop=shops;Main.shopSellbackHelper=sellback;Main.rand=random;Main.npcChatText=chat;Main.playerInventory=inventory;
@@ -570,11 +570,27 @@ public partial class SummonAuditSystem
         }
     }
 
-    private static void AuditFishingSales(Action<bool, string> check, int npcSlot, HashSet<Item> existing)
+    private static void AuditFishingSales(Action<bool, string> check)
     {
+        int npcSlot = Array.FindIndex(Main.npc, npc => npc is { active: false });
+        check(npcSlot >= 0, "native fishing economy has an unused seller slot");
+        var previousNpc = Main.npc[npcSlot];
+        var previousPlayer = Main.player[0];
+        var shops = Main.instance.shop;
+        var sellback = Main.shopSellbackHelper;
+        var mouse = Main.mouseItem;
+        var shopState = (Main.npcShop, Main.oldNPCShop, Main.stackSplit, Main.npcChatText, Main.playerInventory,
+            Main.mouseLeft, Main.mouseLeftRelease);
+        var network = (Main.netMode, Main.myPlayer);
+        var recipes = (int[])Main.availableRecipe.Clone();
+        var recipeState = (Main.numAvailableRecipes, Main.focusRecipe);
+        var existing = Main.item.Where(item => item.active).ToHashSet();
         var progress = (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, Main.rand);
         try
         {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.myPlayer = 0;
+            Main.instance.shop = shops == null ? new Chest[100] : (Chest[])shops.Clone();
             Main.hardMode = NPC.downedPlantBoss = NPC.downedGolemBoss = NPC.downedMoonlord = true;
             var npc = new NPC { whoAmI = npcSlot };
             npc.SetDefaults(ModContent.NPCType<HerbSectApprentice>());
@@ -637,7 +653,25 @@ public partial class SummonAuditSystem
         {
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord, Main.rand) = progress;
             foreach (var drop in Main.item.Where(i => i.active && !existing.Contains(i))) drop.active = false;
+            Main.npc[npcSlot] = previousNpc;
+            Main.player[0] = previousPlayer;
+            Main.instance.shop = shops;
+            Main.shopSellbackHelper = sellback;
+            Main.mouseItem = mouse;
+            Main.SetNPCShopIndex(shopState.npcShop);
+            (Main.oldNPCShop, Main.stackSplit, Main.npcChatText, Main.playerInventory,
+                Main.mouseLeft, Main.mouseLeftRelease) = (shopState.oldNPCShop, shopState.stackSplit,
+                    shopState.npcChatText, shopState.playerInventory, shopState.mouseLeft, shopState.mouseLeftRelease);
+            (Main.netMode, Main.myPlayer) = network;
+            recipes.CopyTo(Main.availableRecipe, 0);
+            (Main.numAvailableRecipes, Main.focusRecipe) = recipeState;
         }
+        check(ReferenceEquals(Main.npc[npcSlot], previousNpc) && ReferenceEquals(Main.player[0], previousPlayer)
+            && ReferenceEquals(Main.instance.shop, shops) && ReferenceEquals(Main.shopSellbackHelper, sellback)
+            && ReferenceEquals(Main.mouseItem, mouse) && Main.npcShop == shopState.npcShop
+            && Main.availableRecipe.SequenceEqual(recipes)
+            && Main.item.Where(item => item.active).ToHashSet().SetEquals(existing),
+            "native fishing economy restores seller buyer inventory and shop context");
     }
 
     private static void AuditTownBiomePurchases(Action<bool, string> check, int npcSlot, Func<Player, long> coins,

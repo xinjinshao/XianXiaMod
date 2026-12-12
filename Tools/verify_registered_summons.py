@@ -166,6 +166,10 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
         families = ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
         liquids = ("water", "honey") if hive else ("water",)
         for family in families:
+            for profile in ("neutral", "happy", "discount", "unhappy"):
+                prefix = f"native fishing economy {family}FishingCrate {profile} "
+                if sum(check.startswith(prefix) for check in checks) != 1:
+                    raise RuntimeError(f"Fishing audit report lacks one sale result for {family} crate at {profile} prices")
             for liquid in liquids:
                 if family == "SpiritVein" and liquid == "honey":
                     # The starter path opens as many crates as the fished incense needs.
