@@ -818,6 +818,7 @@ def run(engine, dotnet, package, readers, world):
     tide_natural = "--tide-natural" in sys.argv
     tide = tide_natural or "--tide" in sys.argv
     ammo = "--ammo" in sys.argv
+    pills = "--pills" in sys.argv
     partial_recovery = "--commission-partial" in sys.argv
     recovery = partial_recovery or "--commission-recovery" in sys.argv
     commissions = recovery or "--commissions" in sys.argv
@@ -950,6 +951,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "tide.enabled").touch()
             if tide_natural:
                 (save / "tide-natural.enabled").touch()
+        elif pills:
+            (save / "pills.enabled").touch()
         elif ammo:
             (save / "ammo.enabled").touch()
         elif commissions:
@@ -1151,7 +1154,7 @@ def run(engine, dotnet, package, readers, world):
             clients[name] = joined
             wait_for("server", name + " has joined")
             wait_for(name, "Entering world with player: " + name + ", IsCloud=False")
-            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not tide and not cave_walk:
+            if not catalog and not bosses and not progression and not late_trial and not ambient and not summons and not casts and not commissions and not ammo and not pills and not tide and not cave_walk:
                 wait_for("server", "Loopback seeded " + name)
         if furnace_slam:
             for name in clients:
@@ -1362,6 +1365,23 @@ def run(engine, dotnet, package, readers, world):
             verify_tide({name: (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
                          for name in roles}, natural=tide_natural)
             print("Verified Spirit Tide start, pause, waves, dawn, restart and pearl", flush=True)
+            return
+        if pills:
+            roles = ("server", "Reader0", "Reader1")
+            for name in roles:
+                wait_for(name, f"Loopback combat pills ready {name}")
+            for name in roles:
+                (root / name / "consume-thunder.enabled").touch()
+            for name in roles:
+                wait_for(name, f"Loopback combat pills fatigue {name}")
+                wait_for(name, f"Loopback combat pills expired {name}", timeout=150)
+            for name in roles:
+                (root / name / "consume-wind.enabled").touch()
+            for name in roles[:2]:
+                wait_for(name, f"Loopback combat pills complete {name}")
+            (root / "Reader1" / "check-pill-observer.enabled").touch()
+            wait_for("Reader1", "Loopback combat pills complete Reader1")
+            print("Verified owner-only combat pill fatigue and a second consumption after expiry", flush=True)
             return
         if ammo:
             roles = ("server", "Reader0", "Reader1")
@@ -2209,4 +2229,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--core-bags", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-sale", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--core-bags", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-natural-reel", "--fishing-sale", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--pills", "--commission-recovery", "--commission-partial", "--cast-stress")))
