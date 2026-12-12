@@ -278,7 +278,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++bossAttempt == (handoff ? 2 : Attempts.Length))
             {
                 bossAttempt = 0;
-                if (handoff || ++bossIndex == BagEncounters.Length) role = null;
+                if (handoff || ++bossIndex == BagEncounters.Length)
+                {
+                    if (coreBagAudit && !server) phase = Phase.CoreBagOpen;
+                    else role = null;
+                }
             }
             released = credited = matched = false;
             matching = wormTicks = 0;

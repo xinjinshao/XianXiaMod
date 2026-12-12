@@ -18,6 +18,46 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int[] bagBaseline;
     private int lastNotice, noticeCount, deliveryCount;
+    private int coreBagOpenTicks;
+    private string coreBagInventory;
+
+    private void CheckCoreBagOpen()
+    {
+        if (!File.Exists(Path.Combine(Main.SavePath, "core-bag-open.enabled"))) return;
+        Item[] inventory = Main.LocalPlayer.inventory;
+        int Count<T>() where T : ModItem => inventory.Where(item => item.type == ModContent.ItemType<T>()).Sum(item => item.stack);
+        if (coreBagOpenTicks == 0)
+        {
+            int bagType = ModContent.ItemType<OldHeavenDaoCoreBag>();
+            int slot = Array.FindIndex(inventory, item => item.type == bagType && !item.IsAir);
+            if (slot < 0 || Count<OldHeavenDaoCoreBag>() != 2 || !Main.mouseItem.IsAir
+                || Count<RouteMaterial>() != 0 || Count<DaoSeveringDust>() != 0 || Count<OldHeavenResonator>() != 0)
+            {
+                FailWipe("Core bag opening started with missing bags or early rewards");
+                return;
+            }
+            RightClickAuditInventorySlot(inventory, slot);
+            int dust = Count<DaoSeveringDust>();
+            if (Count<OldHeavenDaoCoreBag>() != 1 || Count<RouteMaterial>() != 1 || dust is < 24 or > 44
+                || Count<OldHeavenResonator>() != 1 || Count<SilentTabletDecoration>() != 1)
+            {
+                FailWipe("Core bag opening did not consume one bag and grant one complete reward roll");
+                return;
+            }
+            coreBagInventory = CatalogInventory();
+            Report($"Loopback Core bag opened {role} dust={dust} route=1 remaining=1");
+        }
+        if (CatalogInventory() != coreBagInventory)
+        {
+            FailWipe("unexpected Core reward change after opening");
+            return;
+        }
+        if (++coreBagOpenTicks == 60)
+        {
+            Report($"Loopback Core bag stable {role}");
+            role = null;
+        }
+    }
 
     public override void Load()
     {

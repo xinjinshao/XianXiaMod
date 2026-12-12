@@ -2034,7 +2034,15 @@ def run(engine, dotnet, package, readers, world):
             server_history = (root / "server.log").read_text(encoding="utf8", errors="replace")
             verify_live_boss_scaling(server_history, encounters)
             if core_bags:
-                print(f"Verified Core bag pickup by participants and exclusion of spectators (master={master})", flush=True)
+                for name in roles[1:]:
+                    (root / name / "core-bag-open.enabled").touch()
+                for name in roles[1:]:
+                    wait_for(name, f"Loopback Core bag stable {name}")
+                    history = (root / (name + ".log")).read_text(encoding="utf8", errors="replace")
+                    rolls = re.findall(rf"Loopback Core bag opened {re.escape(name)} dust=(\d+) route=1 remaining=1", history)
+                    if len(rolls) != 1 or not 24 <= int(rolls[0]) <= 44:
+                        raise RuntimeError(f"{name}: missing or invalid Core bag reward roll")
+                print(f"Verified Core bag pickup, spectator exclusion and opening on both clients (master={master})", flush=True)
                 return
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
