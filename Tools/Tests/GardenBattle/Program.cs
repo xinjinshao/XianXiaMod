@@ -170,6 +170,10 @@ foreach (float offset in new[] { 0f, float.NaN, float.MaxValue })
 }
 warden = Setup();
 Check(warden.CanHitPlayer(Main.player[1], ref slot), "Valid secondary victim can take chase contact damage");
+Main.player[1].ghost = true;
+Check(!warden.CanHitPlayer(Main.player[1], ref slot) && warden.CanHitPlayer(Main.player[0], ref slot),
+    "A secondary spectator is immune to contact while the current combatant remains exposed.");
+Main.player[1].ghost = false;
 Main.player[1].dead = true;
 Check(!warden.CanHitPlayer(Main.player[1], ref slot), "Dead secondary victim cannot take contact damage");
 Main.player[1].dead = false;
@@ -186,6 +190,21 @@ using(var bytes=new MemoryStream()){marker.Projectile.timeLeft=80;using(var writ
 try{marker.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[1])));throw new Exception("Expected short timer");}catch(EndOfStreamException){Check(marker.Projectile.timeLeft==80,"Truncated timer does not partially reset age");}
 using(var bytes=new MemoryStream()){using(var writer=new BinaryWriter(bytes,System.Text.Encoding.UTF8,true))writer.Write((short)999);bytes.Position=0;marker.ReceiveExtraAI(new BinaryReader(bytes));Check(marker.Projectile.timeLeft==0&&marker.CanDamage()==false,"Malformed timer cannot extend hazardous lifespan");}
 warden=Setup();marker=Patch(warden);marker.Projectile.timeLeft=100;Main.netMode=NetmodeID.MultiplayerClient;marker.OnHitPlayer(Main.player[0],default);Check(Main.player[0].Buff==BuffID.Poisoned,"Poison follows native local-player hit ownership on clients");
+foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.Server, NetmodeID.MultiplayerClient }) {
+    warden = Setup();
+    marker = Patch(warden);
+    marker.Projectile.timeLeft = 100;
+    Main.netMode = mode;
+    Player spectator = Main.player[1];
+    spectator.ghost = true;
+    marker.OnHitPlayer(spectator, default);
+    Check(!marker.CanHitPlayer(spectator) && spectator.Buff == 0 && marker.CanHitPlayer(Main.player[0]),
+        "Active briars reject spectators and still threaten the remaining combatant.");
+    spectator.ghost = false;
+    marker.OnHitPlayer(spectator, default);
+    Check(marker.CanHitPlayer(spectator) && spectator.Buff == BuffID.Poisoned,
+        "Rejoining combat restores ordinary briar hits and poison.");
+}
 foreach(int mode in new[]{0,1,2})foreach(int bad in new[]{-1,151,int.MaxValue}){
  warden=Setup();marker=Patch(warden);Main.netMode=mode;marker.Projectile.timeLeft=bad;marker.AI();marker.Projectile.timeLeft=100;Check(marker.CanDamage()==false,"bad briar lifetime stays harmless after repair");
  using var packet=new MemoryStream();using(var writer=new BinaryWriter(packet,System.Text.Encoding.UTF8,true))marker.SendExtraAI(writer);var received=Patch(warden);packet.Position=0;received.ReceiveExtraAI(new BinaryReader(packet));received.Projectile.timeLeft=100;Check(received.CanDamage()==false,"briar invalid sentinel cannot revive remotely");

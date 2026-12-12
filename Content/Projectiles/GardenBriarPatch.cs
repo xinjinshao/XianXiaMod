@@ -55,7 +55,7 @@ public class GardenBriarPatch : ModProjectile
     }
     public override bool? CanDamage() => SourceAlive() && Projectile.timeLeft > FadeTicks
         && Projectile.timeLeft <= Lifetime - WarningTicks;
-    public override bool CanHitPlayer(Player target) => CanDamage() == true && target.active && !target.dead
+    public override bool CanHitPlayer(Player target) => CanDamage() == true && target.active && !target.dead && !target.ghost
         && float.IsFinite(target.Center.X) && float.IsFinite(target.Center.Y)
         && Collision.CanHitLine(Projectile.Center, 1, 1, target.Center, 1, 1);
     public override void OnHitPlayer(Player target, Player.HurtInfo info)

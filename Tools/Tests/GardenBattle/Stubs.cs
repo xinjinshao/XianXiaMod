@@ -12,7 +12,7 @@ namespace Terraria {
  public static class CombatText{public static int Calls;public static void NewText(Microsoft.Xna.Framework.Rectangle r,Microsoft.Xna.Framework.Color c,string text)=>Calls++;}
  public static class Lighting{public static int Calls;public static void AddLight(Microsoft.Xna.Framework.Vector2 pos,float r,float g,float b)=>Calls++;}
 }
-namespace Terraria.ID {public static class NetmodeID{public const int MultiplayerClient=1,Server=2;}public static class BuffID{public const int Poisoned=20;}}
+namespace Terraria.ID {public static class NetmodeID{public const int SinglePlayer=0,MultiplayerClient=1,Server=2;}public static class BuffID{public const int Poisoned=20;}}
 namespace Terraria.Localization{public static class Language{public static string GetTextValue(string key)=>key;}}
 namespace Terraria.GameContent{public static class TextureAssets{public static Asset MagicPixel=new();public class Asset{public object Value=>new();}}}
 namespace Terraria.ModLoader{

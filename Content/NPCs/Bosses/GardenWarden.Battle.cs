@@ -178,7 +178,7 @@ public partial class GardenWarden
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot) => HasLivingBattleTarget
         && (NPC.ai[0] == Chase || NPC.ai[0] == Dash)
-        && target is { active: true, dead: false } && float.IsFinite(target.Center.LengthSquared())
+        && target is { active: true, dead: false, ghost: false } && float.IsFinite(target.Center.LengthSquared())
         && Collision.CanHitLine(NPC.Center, 1, 1, target.Center, 1, 1);
     public override bool PreDraw(SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
     {
