@@ -78,27 +78,27 @@ public abstract class CultivationTownNPC : ModNPC
         var cultivation = LocalCultivation;
         if (cultivation == null) return "";
         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
-        var (stock, stage, boss) = npc switch
+        static string ItemName<T>() where T : ModItem => Lang.GetItemNameValue(ModContent.ItemType<T>());
+        string Pair<TFirst, TSecond>() where TFirst : ModItem where TSecond : ModItem =>
+            Language.GetTextValue(prefix + "ItemPair", ItemName<TFirst>(), ItemName<TSecond>());
+        string RealmOffer(string stock, CultivationStage stage) => cultivation.cultivationStage >= stage
+            ? Language.GetTextValue(prefix + "Available", stock)
+            : Language.GetTextValue(prefix + "RealmRequirement", stock, CultivationStatusText.StageName(stage));
+        string BossOffer(string stock, string boss) => Downed(boss)
+            ? Language.GetTextValue(prefix + "Available", stock)
+            : Language.GetTextValue(prefix + "BossRequirement", stock, Language.GetTextValue(CultivationBossNames.DisplayKey(boss)));
+        string hints = npc switch
         {
-            nameof(HerbSectApprentice) => (Lang.GetItemNameValue(ModContent.ItemType<FoundationPill>()),
-                HerbSectApprentice.FoundationPillStage, null),
-            nameof(TribulationObserver) => (Language.GetTextValue(prefix + "ItemPair",
-                Lang.GetItemNameValue(ModContent.ItemType<ThunderTalismanArrayPlate>()),
-                Lang.GetItemNameValue(ModContent.ItemType<SummonThunderCallingJade>())),
-                TribulationObserver.ThunderStockStage, null),
-            nameof(ArchiveScrollSpirit) => (Lang.GetItemNameValue(ModContent.ItemType<FormlessSwordWheel>()),
-                ArchiveScrollSpirit.SwordWheelStage, null),
-            nameof(FallenHeavenMessenger) => (Lang.GetItemNameValue(ModContent.ItemType<EndgameRouteFrame>()),
-                CultivationStage.None, FallenHeavenMessenger.RouteFrameBoss),
-            _ => (null, CultivationStage.None, null)
+            nameof(HerbSectApprentice) => RealmOffer(ItemName<FoundationPill>(), HerbSectApprentice.FoundationPillStage),
+            nameof(TribulationObserver) => RealmOffer(Pair<ThunderTalismanArrayPlate, SummonThunderCallingJade>(),
+                TribulationObserver.ThunderStockStage) + "\n"
+                + BossOffer(ItemName<TribulationResistingPill>(), TribulationObserver.ResistingPillBoss),
+            nameof(ArchiveScrollSpirit) => RealmOffer(ItemName<FormlessSwordWheel>(), ArchiveScrollSpirit.SwordWheelStage),
+            nameof(FallenHeavenMessenger) => BossOffer(ItemName<EndgameRouteFrame>(), FallenHeavenMessenger.RouteFrameBoss)
+                + "\n" + BossOffer(Pair<BrokenHeavenDecree, BrokenHeavenCrownSeal>(), FallenHeavenMessenger.DecreeStockBoss),
+            _ => ""
         };
-        if (stock == null) return "";
-        if (boss != null && !Downed(boss))
-            return "\n\n" + Language.GetTextValue(prefix + "BossRequirement", stock,
-                Language.GetTextValue(CultivationBossNames.DisplayKey(boss)));
-        if (cultivation.cultivationStage < stage)
-            return "\n\n" + Language.GetTextValue(prefix + "RealmRequirement", stock, CultivationStatusText.StageName(stage));
-        return "\n\n" + Language.GetTextValue(prefix + "Available", stock);
+        return hints.Length == 0 ? "" : "\n\n" + hints;
     }
 
     private static string ArtificerShopHint(string npc, Player player)
@@ -571,6 +571,7 @@ public class WanderingArtificer : CultivationTownNPC
 public class TribulationObserver : CultivationTownNPC
 {
     internal const CultivationStage ThunderStockStage = CultivationStage.Foundation;
+    internal const string ResistingPillBoss = "tribulation_cloud_avatar";
     internal const string NeedleBoss = "thunder_marsh_jiao";
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 16; }
 
@@ -638,7 +639,7 @@ public class TribulationObserver : CultivationTownNPC
         {
             HideShopItem<ThunderInscriptionNeedle>(items);
         }
-        if (!Downed("tribulation_cloud_avatar"))
+        if (!Downed(ResistingPillBoss))
         {
             HideShopItem<TribulationResistingPill>(items);
         }
@@ -727,6 +728,7 @@ public class ArchiveScrollSpirit : CultivationTownNPC
 public class FallenHeavenMessenger : CultivationTownNPC
 {
     internal const string RouteFrameBoss = "moonbone_immortal";
+    internal const string DecreeStockBoss = "heaven_tablet_guardian";
     internal const string NeedleBoss = "heaven_tablet_guardian";
     internal const CultivationStage NeedleStage = CultivationStage.SpiritSevering;
     internal const CultivationStage RingStage = CultivationStage.Tribulation;
@@ -797,7 +799,7 @@ public class FallenHeavenMessenger : CultivationTownNPC
 
     public override void ModifyActiveShop(string shopName, Item[] items)
     {
-        if (!Downed("heaven_tablet_guardian"))
+        if (!Downed(DecreeStockBoss))
         {
             HideShopItem<BrokenHeavenDecree>(items);
             HideShopItem<BrokenHeavenCrownSeal>(items);

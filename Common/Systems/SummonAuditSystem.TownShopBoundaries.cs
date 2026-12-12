@@ -105,7 +105,9 @@ public partial class SummonAuditSystem
                     bool artificer = rule.Seller == "WanderingArtificer";
                     bool thunderStock = rule.Item is "ThunderTalismanArrayPlate" or "SummonThunderCallingJade";
                     bool realmOnly = rule.Item is "FoundationPill" or "FormlessSwordWheel" || thunderStock;
-                    if (rule.Reputation > 0 || inscription || artificer || realmOnly || rule.Item == "EndgameRouteFrame")
+                    bool decreeStock = rule.Item is "BrokenHeavenDecree" or "BrokenHeavenCrownSeal";
+                    if (rule.Reputation > 0 || inscription || artificer || realmOnly || decreeStock
+                        || rule.Item is "EndgameRouteFrame" or "TribulationResistingPill")
                     {
                         const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
                         string itemName = Lang.GetItemNameValue(item);
@@ -117,6 +119,10 @@ public partial class SummonAuditSystem
                             itemName = Terraria.Localization.Language.GetTextValue(prefix + "ItemPair",
                                 Lang.GetItemNameValue(mod.Find<ModItem>("ThunderTalismanArrayPlate").Type),
                                 Lang.GetItemNameValue(mod.Find<ModItem>("SummonThunderCallingJade").Type));
+                        if (decreeStock)
+                            itemName = Terraria.Localization.Language.GetTextValue(prefix + "ItemPair",
+                                Lang.GetItemNameValue(mod.Find<ModItem>("BrokenHeavenDecree").Type),
+                                Lang.GetItemNameValue(mod.Find<ModItem>("BrokenHeavenCrownSeal").Type));
                         foreach (int peer in new[] { viewer, 1 - viewer })
                         {
                             Main.myPlayer = peer;
