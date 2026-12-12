@@ -151,7 +151,9 @@ public class SectLedger : ModItem
             CultivationStage.QiAwakening => FirstTalismanPreparation(player, item, local),
             CultivationStage.QiCondensation or CultivationStage.Foundation => EarlyPillPreparation(player, target, item, local)
                 + PillSellerGuidance(player, item),
-            CultivationStage.NascentSoul => ScrollSellerGuidance(player, item),
+            CultivationStage.NascentSoul => BreakthroughSellerGuidance(player, item, ModContent.GetInstance<ArchiveScrollSpirit>()),
+            CultivationStage.SpiritSevering => BreakthroughBagPreparation(player, item, local) is { Length: > 0 } bagHint
+                ? bagHint : BreakthroughSellerGuidance(player, item, ModContent.GetInstance<FallenHeavenMessenger>()),
             _ => BreakthroughBagPreparation(player, item, local)
         });
     }
@@ -167,13 +169,12 @@ public class SectLedger : ModItem
             : "\n" + Guidance("ScrollShop").Format(Lang.GetNPCNameValue(seller), location, Lang.GetItemNameValue(item));
     }
 
-    private static string ScrollSellerGuidance(Player player, int item)
+    private static string BreakthroughSellerGuidance(Player player, int item, CultivationTownNPC seller)
     {
-        var archivist = ModContent.GetInstance<ArchiveScrollSpirit>();
-        int type = archivist.Type;
+        int type = seller.Type;
         string location = TownLocation(player, type);
-        if (location == null) return "\n" + CommissionHousing(archivist, player);
-        string key = CultivationTownNPC.InitialCommissionReady(nameof(ArchiveScrollSpirit)) ? "ScrollCommission" : "ScrollShop";
+        if (location == null) return "\n" + CommissionHousing(seller, player);
+        string key = CultivationTownNPC.InitialCommissionReady(seller.Name) ? "ScrollCommission" : "ScrollShop";
         return "\n" + Guidance(key).Format(Lang.GetNPCNameValue(type), location, Lang.GetItemNameValue(item));
     }
 

@@ -930,6 +930,7 @@ public partial class SummonAuditSystem
                 AuditSpiritCoreTooltip(check);
                 AuditCarriedLateBreakthroughItems(check, ledger);
                 AuditScrollSeller(check, ledger);
+                AuditFragmentSeller(check, ledger);
                 AuditCarriedRetryToken(check, ledger);
                 AuditLedgerRouteReadiness(check, ledger, actor);
                 foreach (var branch in new[] { (CultivationStage.Tribulation,"DaoSevering"), (CultivationStage.DaoSevering,"Endgame") }) {
@@ -2650,6 +2651,58 @@ public partial class SummonAuditSystem
         }
     }
 
+    private static void AuditFragmentSeller(Action<bool, string> check, SectLedger ledger)
+    {
+        const string boss = "heaven_tablet_guardian", claim = "fallen_heaven_messenger_tablet";
+        var messenger = ModContent.GetInstance<FallenHeavenMessenger>();
+        var actor = new Player { active = true, Center = new Vector2(1600, 1600) };
+        actor.GetModPlayer<XianXiaPlayer>().cultivationStage = CultivationStage.NascentSoul;
+        int slot = Enumerable.Range(0, Main.maxNPCs).First(i => !Main.npc[i].active);
+        NPC previous = Main.npc[slot];
+        bool defeated = DownedBossSystem.DownedBosses.Remove(boss);
+        bool claimed = DownedBossSystem.ClaimedCommissions.Remove(claim);
+        try
+        {
+            NPC seller = Main.npc[slot] = new NPC { whoAmI = slot };
+            seller.SetDefaults(messenger.Type);
+            seller.Center = actor.Center + new Vector2(160, -80);
+            string vendor = Lang.GetNPCNameValue(messenger.Type);
+            int fragment = ModContent.ItemType<HeavenDaoFragment>();
+            string material = Lang.GetItemNameValue(fragment);
+            string location = NearbySupplyGuide.RelativeLocation(actor.Center.ToTileCoordinates(), seller.Center.ToTileCoordinates());
+            string shop = ledger.GetLocalization("Guidance.ScrollShop").Format(vendor, location, material);
+            string reward = ledger.GetLocalization("Guidance.ScrollCommission").Format(vendor, location, material);
+            string housing = ledger.GetLocalization("Guidance.CommissionHousingReady").Format(vendor);
+            seller.active = false;
+            check(SectLedger.GetPreparation(actor).EndsWith(housing, StringComparison.Ordinal),
+                "native ledger suggests housing for an absent fragment seller");
+            seller.active = true;
+            check(SectLedger.GetPreparation(actor).EndsWith(shop, StringComparison.Ordinal) && !shop.Contains("Mods.XianXia."),
+                "native ledger gives a fragment shop location before the commission unlocks");
+            DownedBossSystem.DownedBosses.Add(boss);
+            check(SectLedger.GetPreparation(actor).EndsWith(reward, StringComparison.Ordinal) && !reward.Contains("Mods.XianXia."),
+                "native ledger gives the location of the pending fragment commission");
+            actor.inventory[0] = new Item(ModContent.ItemType<BrokenHeavenInspectorBag>());
+            string bag = Language.GetTextValue("Mods.XianXia.ClassPaths.BossMaterialCarriedBag", material, actor.inventory[0].Name);
+            check(SectLedger.GetPreparation(actor).EndsWith(bag, StringComparison.Ordinal),
+                "native ledger prioritizes a carried fragment bag over travel to the messenger");
+            actor.inventory[0] = new Item(fragment);
+            string carried = ledger.GetLocalization("Guidance.CarriedBreakthroughItem").Format(material);
+            check(SectLedger.GetPreparation(actor).EndsWith(carried, StringComparison.Ordinal),
+                "native ledger prioritizes using a carried fragment");
+            actor.inventory[0].TurnToAir();
+            DownedBossSystem.ClaimedCommissions.Add(claim);
+            check(SectLedger.GetPreparation(actor).EndsWith(shop, StringComparison.Ordinal),
+                "native ledger returns to fragment shop directions after claiming the commission");
+        }
+        finally
+        {
+            Main.npc[slot] = previous;
+            if (!defeated) DownedBossSystem.DownedBosses.Remove(boss);
+            if (!claimed) DownedBossSystem.ClaimedCommissions.Remove(claim);
+        }
+    }
+
     private static void AuditCarriedLateBreakthroughItems(Action<bool, string> check, SectLedger ledger)
     {
         var actor = new Player();
@@ -2669,9 +2722,15 @@ public partial class SummonAuditSystem
             actor.inventory[58] = new Item(itemType);
             string baseline = SectLedger.GetPreparation(actor);
             string requirements = baseline;
-            if (itemType == ModContent.ItemType<OldHeavenDaoScroll>())
+            CultivationTownNPC vendor = stage switch
             {
-                string housing = "\n" + SectLedger.CommissionHousing(ModContent.GetInstance<ArchiveScrollSpirit>(), actor);
+                CultivationStage.GoldenCore => ModContent.GetInstance<ArchiveScrollSpirit>(),
+                CultivationStage.NascentSoul => ModContent.GetInstance<FallenHeavenMessenger>(),
+                _ => null
+            };
+            if (vendor != null)
+            {
+                string housing = "\n" + SectLedger.CommissionHousing(vendor, actor);
                 if (baseline.EndsWith(housing, StringComparison.Ordinal))
                     requirements = baseline[..^housing.Length];
             }
