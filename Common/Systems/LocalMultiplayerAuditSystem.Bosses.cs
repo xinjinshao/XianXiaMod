@@ -16,8 +16,11 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool dashPrepared;
     private int dashWarningFrames, dashRecoveryFrames;
     private int furnaceWarningStrike, furnaceRecoveryStrike;
+    private Item furnaceSampleSword;
+    private int furnaceWarningSwing, furnaceRecoverySwing, furnaceSwingStartLife;
     private enum DashWindow { Idle, Warning, Active, Recovery }
     private bool DashEncounter => !handoff && bossAttempt == 1 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem");
+    private bool FurnaceSwingEncounter => !handoff && bossAttempt == 2 && Encounters[bossIndex].Name == "BlackFurnaceIronGolem";
     private string ContactSampleBoss => phase == Phase.Bosses && !handoff && role == "Reader0"
         && (DashEncounter || bossAttempt == 0 && Encounters[bossIndex].Name is ("GardenWarden" or "BlackFurnaceIronGolem"))
         ? Encounters[bossIndex].Name : null;
@@ -134,12 +137,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             spawned.netUpdate = true;
         }
         NPC boss = Main.npc.FirstOrDefault(n => n.active && n.type == type);
-        if (boss != null && DashEncounter)
+        if (boss != null && (DashEncounter || FurnaceSwingEncounter))
         {
             if (server && !dashPrepared && BossTargeting.HasLivingTarget(boss)
                 && (boss.ModNPC is not GardenWarden garden || garden.HasLivingBattleTarget))
             {
                 boss.life = boss.lifeMax / 4;
+                if (FurnaceSwingEncounter) furnaceSwingStartLife = boss.life;
                 if (boss.ModNPC is GardenWarden)
                 {
                     boss.ai[0] = 2f; // Recovery leading into the final-phase warning.
@@ -152,7 +156,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                 dashPrepared = true;
             }
             if (role == "Reader0" && !SampleDash(boss, encounter.Name)) return;
-            if (server && boss.ModNPC is BlackFurnaceIronGolem furnace && !SampleFurnaceArmorStrikes(boss, furnace)) return;
+            if (server && DashEncounter && boss.ModNPC is BlackFurnaceIronGolem furnace && !SampleFurnaceArmorStrikes(boss, furnace)) return;
+            if (FurnaceSwingEncounter && role == "Reader1")
+            {
+                SampleFurnaceSwings(boss);
+                matched = furnaceRecoverySwing > 0;
+                return;
+            }
+            if (server && FurnaceSwingEncounter && !File.Exists(Path.Combine(Main.SavePath, "finish-furnace-swing.enabled"))) return;
         }
         if (boss != null && ContactSampleBoss != null && contactLoss == 0)
         {
@@ -203,6 +214,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 ? boss.playerInteraction[0] && boss.playerInteraction[1]
                 : boss.playerInteraction[bossAttempt - 1]))
             {
+                if (FurnaceSwingEncounter)
+                    Report($"Loopback furnace client swings server loss={furnaceSwingStartLife - boss.life}");
                 var hit = new NPC.HitInfo { Damage = boss.life + 100, HitDirection = 1 };
                 int before = GroundMonuments();
                 boss.StrikeNPC(hit, noPlayerInteraction: true);
@@ -261,6 +274,55 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         else if (wormTicks > 900)
             FailWipe($"{encounter.Name} {attempt} matched={matched} active={boss != null} reputation={DownedBossSystem.SectReputation}");
+    }
+
+    private void SampleFurnaceSwings(NPC boss)
+    {
+        DashWindow window = GetDashWindow(boss);
+        if (window == DashWindow.Warning ? furnaceWarningSwing > 0
+            : window != DashWindow.Recovery || furnaceWarningSwing == 0 || furnaceRecoverySwing > 0) return;
+        const int slot = 8;
+        Player player = Main.LocalPlayer;
+        if (furnaceSampleSword == null)
+        {
+            if (!player.inventory[slot].IsAir) { FailWipe("furnace swing fixture requires a free hotbar slot"); return; }
+            furnaceSampleSword = new Item(Terraria.ID.ItemID.CopperBroadsword) { damage = 60, crit = 0, knockBack = 0 };
+            player.inventory[slot] = furnaceSampleSword;
+        }
+        var tile = boss.Center.ToTileCoordinates();
+        var random = Main.rand;
+        try
+        {
+            Main.rand = new Terraria.Utilities.UnifiedRandom(1769);
+            UseAuditItemOnTile(player, slot, tile.X, tile.Y, boss.Center);
+        }
+        finally { Main.rand = random; }
+        if (furnaceRecoverySwing > 0)
+        {
+            player.inventory[slot] = new Item();
+            furnaceSampleSword = null;
+        }
+    }
+
+    internal void RecordFurnaceSwing(Player player, Item item, NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (role != "Reader1" || !FurnaceSwingEncounter || player != Main.LocalPlayer
+            || item != furnaceSampleSword || target.ModNPC is not BlackFurnaceIronGolem furnace) return;
+        DashWindow window = GetDashWindow(target);
+        if (hit.Crit || damageDone <= 0 || damageDone != hit.Damage)
+        {
+            FailWipe($"unexpected furnace swing crit={hit.Crit} damage={damageDone}");
+            return;
+        }
+        if (window == DashWindow.Warning && furnaceWarningSwing == 0)
+            furnaceWarningSwing = damageDone;
+        else if (window == DashWindow.Recovery && furnace.ArmorExposed && furnaceRecoverySwing == 0
+            && damageDone - furnaceWarningSwing == (int)(BlackFurnaceIronGolem.RecoveryDefenseReduction / 2))
+        {
+            furnaceRecoverySwing = damageDone;
+            Report($"Loopback furnace client swings Reader1 warning={furnaceWarningSwing} recovery={furnaceRecoverySwing}");
+        }
+        else FailWipe($"unexpected furnace swing window={window} warning={furnaceWarningSwing} damage={damageDone}");
     }
 
     private bool SampleFurnaceArmorStrikes(NPC boss, BlackFurnaceIronGolem furnace)
@@ -421,4 +483,7 @@ public sealed class LoopbackBossContactPlayer : ModPlayer
 {
     public override void OnHitByNPC(NPC npc, Player.HurtInfo hurtInfo) =>
         ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordBossContact(Player, npc, hurtInfo);
+
+    public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone) =>
+        ModContent.GetInstance<LocalMultiplayerAuditSystem>().RecordFurnaceSwing(Player, item, target, hit, damageDone);
 }

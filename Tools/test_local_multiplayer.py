@@ -1839,6 +1839,9 @@ def run(engine, dotnet, package, readers, world):
             for count, boss in enumerate(encounters, 1):
                 for attempt in ("both", "solo0", "solo1"):
                     (root / "server" / f"{boss}-{attempt}.enabled").touch()
+                    if boss == "BlackFurnaceIronGolem" and attempt == "solo1":
+                        wait_for("Reader1", "Loopback furnace client swings Reader1 warning=")
+                        (root / "server" / "finish-furnace-swing.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback defeated {name} {boss} {attempt} count={count} bags=")
             for name in roles:
@@ -1846,11 +1849,17 @@ def run(engine, dotnet, package, readers, world):
                                     name, encounters)
             verify_monuments({role: (root / (role + ".log")).read_text(encoding="utf8", errors="replace")
                               for role in roles[1:]}, encounters, master)
-            verify_live_boss_scaling((root / "server.log").read_text(encoding="utf8", errors="replace"), encounters)
+            server_history = (root / "server.log").read_text(encoding="utf8", errors="replace")
+            verify_live_boss_scaling(server_history, encounters)
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
                 wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
             wait_for("server", "Loopback furnace armor strikes server warning=")
+            client_history = (root / "Reader1.log").read_text(encoding="utf8", errors="replace")
+            swings = re.findall(r"Loopback furnace client swings Reader1 warning=(\d+) recovery=(\d+)", client_history)
+            server_losses = re.findall(r"Loopback furnace client swings server loss=(\d+)", server_history)
+            if len(swings) != 1 or server_losses != [str(sum(map(int, swings[0])))]:
+                raise RuntimeError("Furnace client swings did not match the authoritative life loss")
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:
