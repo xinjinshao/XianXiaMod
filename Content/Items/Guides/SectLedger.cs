@@ -1188,8 +1188,9 @@ public class SectLedger : ModItem
     private static string GetCommissionGuidance(Player player)
     {
         var (claimed, total) = DownedBossSystem.CommissionProgress;
+        string pending = PendingCommissionGuidance(player);
         if (claimed == total)
-            return Guidance("CommissionAllClaimed").Format(total);
+            return Guidance("CommissionAllClaimed").Format(total) + pending;
 
         string next = CultivationTownNPC.InitialCommissionLedgerGuidance(player, out string contact);
         if (next.Length == 0)
@@ -1205,7 +1206,17 @@ public class SectLedger : ModItem
             if (locked.Length > 0)
                 next += "\n" + locked;
         }
-        return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next;
+        return Guidance("CommissionProgress").Format(claimed, total) + "\n" + next + pending;
+    }
+
+    private static string PendingCommissionGuidance(Player player)
+    {
+        if (Main.netMode != NetmodeID.SinglePlayer || player is not { active: true, dead: false, ghost: false }
+            || player.whoAmI != Main.myPlayer)
+            return "";
+        var rewards = player.GetModPlayer<CommissionRewardPlayer>().PendingRewards;
+        return rewards.Count == 0 ? "" : "\n" + Guidance("CommissionPendingInventory").Format(
+            CommissionRewards.Describe(rewards.Select(item => (item.type, item.stack)).ToArray()).ToString());
     }
 
     private static LocalizedText Guidance(string key)

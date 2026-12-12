@@ -353,6 +353,13 @@ public partial class SummonAuditSystem
             pending.TryDeliver();
             check(pending.PendingRewards.Count == 2 && reloaded.inventory[0].type == ItemID.DirtBlock,
                 "native character reload keeps both rewards while inventory is still full");
+            var ledger = ModContent.GetInstance<SectLedger>();
+            string PendingHint(params (int Type, int Stack)[] rewards) => ledger.GetLocalization("Guidance.CommissionPendingInventory")
+                .Format(CommissionRewards.Describe(rewards).ToString());
+            string full = PendingHint((first, firstCount), (second, secondCount));
+            check(SectLedger.GetNextGuidance(reloaded).Contains(full, StringComparison.Ordinal)
+                && !full.Contains("Mods.XianXia.") && pending.PendingRewards.Count == 2,
+                "native ledger reads both stored commission rewards without delivering or consuming either one");
             reloaded.inventory[0].TurnToAir();
             pending.TryDeliver();
             check(pending.PendingRewards.Count == 1 && reloaded.inventory[0].type == first && reloaded.inventory[0].stack == firstCount,
@@ -362,6 +369,17 @@ public partial class SummonAuditSystem
             pending = reloaded.GetModPlayer<CommissionRewardPlayer>();
             check(pending.PendingRewards.Count == 1 && pending.PendingRewards[0].type == second
                 && pending.PendingRewards[0].stack == secondCount, "native partial character save retains only the remaining reward");
+            string partial = PendingHint((second, secondCount));
+            check(SectLedger.GetNextGuidance(reloaded).Contains(partial, StringComparison.Ordinal)
+                && !SectLedger.GetNextGuidance(reloaded).Contains(full, StringComparison.Ordinal),
+                "native ledger reports only the reward remaining after inventory delivery and reload");
+            Main.netMode = NetmodeID.MultiplayerClient;
+            try
+            {
+                check(!SectLedger.GetNextGuidance(reloaded).Contains(partial, StringComparison.Ordinal),
+                    "native ledger does not advertise the single-player delivery queue in multiplayer");
+            }
+            finally { Main.netMode = NetmodeID.SinglePlayer; }
             reloaded.inventory[1].TurnToAir();
             pending.TryDeliver();
             reloaded = Reload(reloaded, "delivered");
@@ -370,6 +388,8 @@ public partial class SummonAuditSystem
             check(pending.PendingRewards.Count == 0 && reloaded.inventory.Where(item => item.type == first).Sum(item => item.stack) == firstCount
                 && reloaded.inventory.Where(item => item.type == second).Sum(item => item.stack) == secondCount,
                 "native delivered character save restores both earned rewards without re-queuing either one");
+            check(!SectLedger.GetNextGuidance(reloaded).Contains(partial, StringComparison.Ordinal),
+                "native ledger clears stored reward guidance after delivery");
         }
         finally { Main.player[actor.whoAmI] = actor; }
     }

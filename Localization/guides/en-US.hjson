@@ -149,6 +149,7 @@ Mods: {
 					RouteMaterialFromCursor: "Put the {0} on your cursor into the hotbar, then select and use it to preview the routes."
 					CommissionNoneReady: "No sect commissions are ready to claim."
 					CommissionProgress: "{0}/{1} sect commissions claimed in this world."
+					CommissionPendingInventory: "Stored commission rewards: {0}. Make room in your inventory to receive them automatically."
 					CommissionLocation: "Collect your reward from {0} ({1})."
 					CommissionHousingReady: "{0} is eligible to move in. Keep a suitable house vacant for them."
 					CommissionStageOrItem: "{0} is away. Keep a suitable house vacant. A living player must have reached {1} or carry {2}."

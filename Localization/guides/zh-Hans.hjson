@@ -149,6 +149,7 @@ Mods: {
 					RouteMaterialFromCursor: "将光标上的{0}放入快捷栏，再选中并使用，即可预览终局路线。"
 					CommissionNoneReady: "当前没有待领取宗门委托。"
 					CommissionProgress: "本世界宗门委托已领取 {0}/{1} 项。"
+					CommissionPendingInventory: "暂存的委托奖励：{0}。腾出背包空间后，奖励会自动入包。"
 					CommissionLocation: "领取委托奖励：{0}（{1}）。"
 					CommissionHousingReady: "{0}已满足入住条件。请为其留出一间合适的空房。"
 					CommissionStageOrItem: "{0}暂不在场。请留出合适的空房，任一存活玩家达到{1}境或随身携带{2}即可满足入住条件。"
