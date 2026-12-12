@@ -864,7 +864,8 @@ def run(engine, dotnet, package, readers, world):
     furnace_slam_mine = "--furnace-slam-mine" in sys.argv
     furnace_slam_breach = furnace_slam_mine or "--furnace-slam-breach" in sys.argv
     furnace_slam_wall = furnace_slam_breach or "--furnace-slam-wall" in sys.argv
-    furnace_slam = furnace_slam_wall or "--furnace-slam" in sys.argv
+    furnace_slam_late = "--furnace-slam-late" in sys.argv
+    furnace_slam = furnace_slam_late or furnace_slam_wall or "--furnace-slam" in sys.argv
     bosses = bool(scaling_players) or furnace_slam or master or handoff or "--bosses" in sys.argv
 
     def launch(role, extra, log_name=None):
@@ -1016,6 +1017,8 @@ def run(engine, dotnet, package, readers, world):
                     (save / "furnace-slam-breach.enabled").touch()
                 if furnace_slam_mine:
                     (save / "furnace-slam-mine.enabled").touch()
+                if furnace_slam_late:
+                    (save / "furnace-slam-late.enabled").touch()
             if scaling_players:
                 (save / "boss-scaling-players.txt").write_text(str(scaling_players), encoding="ascii")
             if master:
@@ -1101,7 +1104,7 @@ def run(engine, dotnet, package, readers, world):
         if bosses:
             wait_for("server", f"Loopback difficulty server master={master}")
         clients = {}
-        client_count = scaling_players or (1 if late_trial else 2)
+        client_count = scaling_players or (1 if late_trial or furnace_slam_late else 2)
         for index in range(client_count):
             name = f"Reader{index}"
             player = fixture(readers / (name + ".plr"), root / name / "Players", ".tplr")
@@ -1115,14 +1118,30 @@ def run(engine, dotnet, package, readers, world):
             for name in clients:
                 wait_for(name, f"Loopback furnace slam ready {name}")
             (root / "server" / "start-furnace-slam.enabled").touch()
+            if furnace_slam_late:
+                wait_for("server", "Loopback furnace slam warning held server")
+                wait_for("Reader0", "Loopback furnace slam warning Reader0 ")
+                guest = fixture(readers / "Reader1.plr", root / "Reader1" / "Players", ".tplr")
+                clients["Reader1"] = launch("Reader1", ["-join", "127.0.0.1", "-player", guest])
+                wait_for("Reader1", "Loopback furnace slam ready Reader1")
+                warnings = []
+                for name in ("server", *clients):
+                    prefix = f"Loopback furnace slam warning {name} "
+                    wait_for(name, prefix)
+                    log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
+                    warnings.append(re.search(re.escape(prefix) + r"slot=(\d+) x=(\d+) y=(\d+)", log).groups())
+                if len(set(warnings)) != 1:
+                    raise RuntimeError(f"Late client received a different furnace warning: {warnings}")
+                (root / "server" / "release-furnace-slam.enabled").touch()
             samples = []
             for name in ("server", *clients):
                 prefix = f"Loopback furnace slam complete {name} "
                 wait_for(name, prefix)
                 log = (root / f"{name}.log").read_text(encoding="utf8", errors="replace")
                 samples.append(tuple(map(int, re.search(re.escape(prefix) + r"id=(\d+) damage=(\d+) loss=(\d+)", log).groups())))
-            guest_hit = samples[2][2] > 0
-            if len({sample[:2] for sample in samples}) != 1 or samples[1][2] <= 0 or guest_hit != furnace_slam_breach:
+            owner_hit, guest_hit = samples[1][2] > 0, samples[2][2] > 0
+            if (len({sample[:2] for sample in samples}) != 1 or owner_hit == furnace_slam_late
+                or guest_hit != (furnace_slam_breach or furnace_slam_late)):
                 raise RuntimeError(f"Inconsistent furnace slam samples: {samples}")
             if furnace_slam_wall:
                 wait_for("Reader1", "Loopback furnace slam wall verified Reader1")
@@ -2002,4 +2021,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-land", "--fishing-open", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

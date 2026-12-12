@@ -13,12 +13,16 @@ public sealed partial class LocalMultiplayerAuditSystem
 {
     private int slamWaveIdentity = -1, slamWarningFrames, slamHitDamage, slamObservedDamage;
     private bool slamArenaReady, slamBossSpawned, slamClientReady, slamWallVerified, slamWallRemoved;
+    private bool slamWarningHeld;
     private bool FurnaceSlamBreach => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-breach.enabled"));
     private bool FurnaceSlamMine => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-mine.enabled"));
+    private bool FurnaceSlamLate => File.Exists(Path.Combine(Main.SavePath, "furnace-slam-late.enabled"));
 
     private void CheckFurnaceSlam(bool server)
     {
-        if (Main.player.Take(2).Any(player => !player.active || player.dead)) return;
+        bool late = FurnaceSlamLate;
+        if (!Main.player[0].active || Main.player[0].dead
+            || (!late || role == "Reader1") && (!Main.player[1].active || Main.player[1].dead)) return;
         bool wall = File.Exists(Path.Combine(Main.SavePath, "furnace-slam-wall.enabled"));
         bool mine = FurnaceSlamMine;
         int x = Main.spawnTileX + 20, y = Main.spawnTileY - 14;
@@ -37,9 +41,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!server)
         {
             Player player = Main.LocalPlayer;
-            float offset = role == "Reader0" ? 95 : wall ? -95 : 180;
+            float offset = late ? (role == "Reader1" ? 95 : 180) : role == "Reader0" ? 95 : wall ? -95 : 180;
             player.Center = anchor + new Vector2(offset, 0);
             player.velocity = Vector2.Zero;
+            if (late && role == "Reader0")
+            {
+                // The delayed client is only a synchronization witness in this scenario.
+                player.immune = true;
+                player.immuneTime = System.Math.Max(2, player.immuneTime);
+            }
             if (++stable % 10 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: Main.myPlayer);
             if (stable == 30)
@@ -67,7 +77,22 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         NPC parent = Main.npc.FirstOrDefault(npc => npc.active && npc.ModNPC is BlackFurnaceIronGolem);
         if (parent != null && parent.ai[2] < 0f && parent.ai[2] >= -BlackFurnaceIronGolem.SlamWarningTicks)
-            slamWarningFrames++;
+        {
+            if (++slamWarningFrames == 1 && late)
+                Report($"Loopback furnace slam warning {role} slot={parent.whoAmI} x={(int)parent.ai[0]} y={(int)parent.ai[3]}");
+            if (server && late && parent.ai[2] <= -18f
+                && !File.Exists(Path.Combine(Main.SavePath, "release-furnace-slam.enabled")))
+            {
+                // The fixture holds an already-active warning while a fresh client loads the world.
+                parent.ai[2] = -18f;
+                if (!slamWarningHeld)
+                {
+                    slamWarningHeld = true;
+                    parent.netUpdate = true;
+                    Report("Loopback furnace slam warning held server");
+                }
+            }
+        }
         Projectile wave = Main.projectile.FirstOrDefault(projectile => projectile.active && projectile.ModProjectile is FurnaceSlamWaveProjectile);
         if (wave != null)
         {
@@ -147,7 +172,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe("furnace slam expired before wall protection was verified");
             return;
         }
-        bool expectHit = role == "Reader0" || FurnaceSlamBreach;
+        bool expectHit = late ? role == "Reader1" : role == "Reader0" || FurnaceSlamBreach;
         if (!server && (expectHit ? loss <= 0 || loss != slamHitDamage : loss != 0 || slamHitDamage != 0))
         {
             FailWipe($"furnace slam invalid loss={loss} hit={slamHitDamage}");
@@ -160,7 +185,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     internal void RecordFurnaceSlamHit(Player player, Projectile projectile, Player.HurtInfo hit)
     {
         bool breachGuest = role == "Reader1" && FurnaceSlamBreach;
-        if (!slamClientReady || role != "Reader0" && !breachGuest || player != Main.LocalPlayer
+        bool expectHit = FurnaceSlamLate ? role == "Reader1" : role == "Reader0" || breachGuest;
+        if (!slamClientReady || !expectHit || player != Main.LocalPlayer
             || projectile.ModProjectile is not FurnaceSlamWaveProjectile) return;
         if (slamHitDamage > 0 || System.Math.Abs(player.Center.X - projectile.Center.X) <= FurnaceSlamWaveProjectile.AnchorSize)
         {
