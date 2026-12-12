@@ -41,6 +41,19 @@ public partial class SummonAuditSystem
             int stone=mod.Find<ModItem>("LowGradeSpiritStone").Type;
             AuditFishingGuideText(check, stone);
             bool chinese = Language.ActiveCulture == GameCulture.FromCultureName(GameCulture.CultureName.Chinese);
+            int foundationPill = ModContent.ItemType<FoundationPill>();
+            int root = ModContent.ItemType<GreenwoodRoot>(), slag = ModContent.ItemType<FurnaceSlagIron>();
+            int core = ModContent.ItemType<Content.Items.HandGenerated.LowGradeSpiritCore>();
+            var foundationRecipes = Main.recipe.Take(Recipe.numRecipes).Where(recipe => !recipe.Disabled
+                && recipe.createItem.type == foundationPill).ToArray();
+            check(foundationRecipes.Length == 2 && foundationRecipes.All(recipe =>
+                    recipe.requiredTile.Contains(ModContent.TileType<AlchemyCauldronTile>())
+                    && recipe.requiredItem.Any(item => item.type == root && item.stack == 4)
+                    && recipe.requiredItem.Any(item => item.type == slag && item.stack == 4))
+                && foundationRecipes.Any(recipe => recipe.requiredItem.Any(item => item.type == stone && item.stack == 10))
+                && foundationRecipes.Any(recipe => recipe.requiredItem.Any(item => item.type == stone && item.stack == 6)
+                    && recipe.requiredItem.Any(item => item.type == core && item.stack == 1)),
+                "native paired starter crate materials contribute to both registered Foundation Pill recipes");
             check(Lang.GetItemNameValue(ModContent.ItemType<Content.Items.HandGenerated.ColdMoonDust>())
                 == (chinese ? "寒月尘" : "Cold Moon Dust"),
                 "native Cold Moon Dust display name matches the localized Moonbone crafting guide terminology");
@@ -55,6 +68,16 @@ public partial class SummonAuditSystem
                 check(tooltips.Single(line => line.Name == "CrateContents").Text == contents,
                     "native registered crate tooltip resolves reward names, ranges and units: " + spec.Item1);
                 var crate = (CultivationFishingCrate)original.ModItem;
+                if (crate is GreenwoodFishingCrate or FurnaceFishingCrate)
+                {
+                    string hint = tooltips.Single(line => line.Name == "FoundationFishingRecipe").Text;
+                    check(hint.Contains(Lang.GetItemNameValue(foundationPill), StringComparison.Ordinal)
+                        && hint.Contains(CultivationStatusText.FoundationRecipeHint(), StringComparison.Ordinal)
+                        && hint.Contains(CultivationStatusText.FoundationStoneOptions(), StringComparison.Ordinal)
+                        && !hint.Contains("Mods.XianXia.") && !hint.Contains("{")
+                        && tooltips.Any(line => line.Name == "WorldOpeningStatus"),
+                        "native starter crate retains opening status and explains both Foundation Pill routes");
+                }
                 if (crate is SectFishingCrate)
                     AuditCrateSummonCrafting(check, tooltips, stone, material,
                         (ModContent.ItemType<SummonSectTrialToken>(), 25),

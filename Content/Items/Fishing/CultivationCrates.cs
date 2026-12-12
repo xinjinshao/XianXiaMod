@@ -27,6 +27,12 @@ public class GreenwoodFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 0;
     protected override int MaterialType => ModContent.ItemType<GreenwoodRoot>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(ModContent.GetInstance<FoundationPill>().FishingRecipeHint());
+    }
 }
 
 public class FurnaceFishingCrate : CultivationFishingCrate
@@ -34,6 +40,12 @@ public class FurnaceFishingCrate : CultivationFishingCrate
     public override string Texture => $"Terraria/Images/Item_{ItemID.WoodenCrate}";
     public override int ProgressionTier => 0;
     protected override int MaterialType => ModContent.ItemType<FurnaceSlagIron>();
+
+    public override void ModifyTooltips(System.Collections.Generic.List<TooltipLine> tooltips)
+    {
+        base.ModifyTooltips(tooltips);
+        tooltips.Add(ModContent.GetInstance<FoundationPill>().FishingRecipeHint());
+    }
 }
 
 public class StarAbyssFishingCrate : CultivationFishingCrate

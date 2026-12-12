@@ -19,6 +19,9 @@ public class FoundationPill : ModItem
 
     public override void SetStaticDefaults() => Item.ResearchUnlockCount = 25;
 
+    internal TooltipLine FishingRecipeHint() => new(Mod, "FoundationFishingRecipe",
+        $"{DisplayName.Value} · {CultivationStatusText.FoundationRecipeHint()} {CultivationStatusText.FoundationStoneOptions()}");
+
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         BreakthroughTooltip.AddSource(Mod, tooltips, "FoundationRecipes", CultivationStatusText.FoundationRecipeHint());
