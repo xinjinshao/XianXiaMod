@@ -158,10 +158,37 @@ public sealed partial class LocalMultiplayerAuditSystem
             return;
         }
         if (!server && !CheckEnergyTrialTooltip(Main.LocalPlayer.GetModPlayer<XianXiaPlayer>(), stage, cleared: true)) return;
+        if (useRetryToken && !server && !VerifyRetryCharacterSave(stage, complete)) return;
         Report($"Loopback late trial cleared {role} stage={stage} masks={complete},0");
         if (useRetryToken || role == "Reader1" || ++lateIndex == LateStages.Length) role = null;
         previousTrialTimer = stable = matching = seeded = 0;
         matched = false;
+    }
+
+    private bool VerifyRetryCharacterSave(int stage, int complete)
+    {
+        var file = Main.ActivePlayerFileData;
+        string path = Path.GetFullPath(Path.Combine(Main.SavePath, "Players", role + ".plr"));
+        if (file.IsCloudSave || file.Player != Main.LocalPlayer || Path.GetFullPath(file.Path) != path)
+        {
+            FailWipe("unexpected retry character save path");
+            return false;
+        }
+        Player.SavePlayer(file);
+        var loaded = Player.LoadPlayer(path, false).Player;
+        var saved = loaded.GetModPlayer<XianXiaPlayer>().CaptureSnapshot();
+        int expectedStage = role == "Reader0" ? stage : 0;
+        int expectedMask = role == "Reader0" ? complete : 0;
+        int token = ModContent.ItemType<TribulationTrainingToken>();
+        if (loaded.name != role || saved.Stage != expectedStage || saved.ClearedStages != expectedMask
+            || saved is not { Timer: 0, TrialStage: 0, Kind: 0, Intensity: 0 }
+            || loaded.inventory[0].type != token || loaded.inventory.Take(58).Where(item => item.type == token).Sum(item => item.stack) != 1)
+        {
+            FailWipe($"retry character reload mismatch {saved}");
+            return false;
+        }
+        Report($"Loopback retry character reloaded {role} stage={expectedStage} mask={expectedMask} tokens=1");
+        return true;
     }
 
     private static bool RetryTokensRetained(Player owner, Player observer)

@@ -1680,7 +1680,10 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(log, f"Loopback late trial energy tooltip {name} stage={stage} culture={culture} phase=cleared")
                 print(f"Verified late trial stage {stage}, timers {samples}", flush=True)
                 if late_trial_token:
-                    print("Verified training token requests and non-consumption on server and both clients", flush=True)
+                    for name, log in peers[1:]:
+                        saved_stage, saved_mask = (stage, mask) if name == "Reader0" else (0, 0)
+                        wait_for(log, f"Loopback retry character reloaded {name} stage={saved_stage} mask={saved_mask} tokens=1")
+                    print("Verified training token requests, non-consumption and character reload", flush=True)
                     return
                 observer.kill()
                 observer.wait(timeout=10)
