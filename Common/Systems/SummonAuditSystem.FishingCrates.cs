@@ -3253,9 +3253,42 @@ public partial class SummonAuditSystem
                     Main.dayTime = false;
                     const string starBoss = "abyssal_star_womb";
                     DownedBossSystem.DownedBosses.Remove(starBoss);
-                    AuditUseEarlyFishedSummon(check, founded, starSlot, starSummon, starBoss);
+                    int crystal = ModContent.ItemType<StarEclipseCrystal>();
+                    check(FoundedCount(crystal) == 0, "native original angler reaches the Star Abyss fight without a crystal");
+                    var beforeStarLoot = Main.item.Where(item => item.active).ToHashSet();
+                    AuditUseEarlyFishedSummon(check, founded, starSlot, starSummon, starBoss,
+                        boss => AuditDefeatForProgressionLoot(check, founded, boss, beforeStarLoot,
+                            ModContent.ItemType<Content.Items.TreasureBags.AbyssalStarWombBag>(), crystal));
                     check(DownedBossSystem.DownedBosses.Contains(starBoss) && foundedState.CaptureSnapshot() == completed,
                         "native original Foundation angler earns the Star Abyss victory using its fished altar summon");
+                    Item[] crystalDrops = Main.item.Where(item => item.active && item.type == crystal
+                        && !beforeStarLoot.Contains(item)).ToArray();
+                    int rewardCrystals = crystalDrops.Sum(item => item.stack);
+                    check(rewardCrystals > 0, "native original angler's Star Abyss victory releases its registered crystal reward");
+                    foreach (Item drop in crystalDrops)
+                    {
+                        check(founded.GetItem(founded.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                            "native boss crystal reward enters the original angler's inventory");
+                        drop.TurnToAir();
+                    }
+                    int crystalSlot = Array.FindIndex(founded.inventory, 0, 58, item => item.type == crystal && !item.IsAir);
+                    check(crystalSlot >= 0 && FoundedCount(crystal) == rewardCrystals
+                        && CombinedHooks.CanUseItem(founded, founded.inventory[crystalSlot]),
+                        "native earned crystal can start Golden Core after the saved Foundation trial and Star Abyss victory");
+                    founded.selectedItem = crystalSlot;
+                    founded.itemAnimation = founded.itemTime = 0;
+                    founded.controlUseItem = founded.releaseUseItem = true;
+                    founded.ItemCheck();
+                    founded.controlUseItem = false;
+                    check(FoundedCount(crystal) == rewardCrystals - 1
+                        && foundedState.cultivationStage == CultivationStage.GoldenCore,
+                        "native original angler consumes exactly one earned crystal to enter Golden Core");
+                    AuditFullMinorTrial(check, foundedState, CultivationStage.GoldenCore);
+                    var golden = foundedState.CaptureSnapshot();
+                    check(golden.Comprehension == completed.Comprehension + 1
+                        && (golden.ClearedStages & completed.ClearedStages) == completed.ClearedStages
+                        && !foundedState.CanRetryTribulation() && FoundedCount(ItemID.WorkBench) == 1,
+                        "native original angler completes Golden Core while retaining the Foundation reward and original workbench");
                 }
                 finally
                 {

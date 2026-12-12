@@ -236,7 +236,7 @@ public partial class SummonAuditSystem
     }
 
     private static void AuditUseEarlyFishedSummon(Action<bool, string> check, Player actor, int slot,
-        CultivationBossSummonItem summon, string bossId)
+        CultivationBossSummonItem summon, string bossId, Action<NPC> finishFight = null)
     {
         actor.GetModPlayer<XianXiaPlayer>().BossSummonCooldown = 0;
         var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
@@ -250,7 +250,10 @@ public partial class SummonAuditSystem
         check(bosses.Length == 1 && actor.inventory[slot].IsAir && !DownedBossSystem.DownedBosses.Contains(bossId),
             $"native crafted {summon.Name} summons one boss before its victory flag exists");
         NPC boss = bosses.Single();
-        actor.ApplyDamageToNPC(boss, boss.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+        if (finishFight == null)
+            actor.ApplyDamageToNPC(boss, boss.lifeMax * 2, 0f, 1, false, DamageClass.Generic);
+        else
+            finishFight(boss);
         check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
             $"native early fishing route earns the prerequisite by defeating {bossId}");
         actor.itemAnimation = actor.itemTime = 0;
