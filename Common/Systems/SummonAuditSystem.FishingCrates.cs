@@ -2749,6 +2749,25 @@ public partial class SummonAuditSystem
             check(state.cultivationStage == CultivationStage.QiAwakening && state.discoveredSpiritualEnergy
                 && Count(talisman) == 0, "native fresh character uses and consumes the crate-funded talisman to awaken qi");
             AuditRecoverCarriedWorkbench(check, learner, x, y);
+
+            string directory = Path.Combine(Main.SavePath, "XianXia", "FreshwaterAwakeningCharacter");
+            Directory.CreateDirectory(directory);
+            string path = Path.Combine(directory, "FreshwaterAwakening-" + Guid.NewGuid().ToString("N") + ".plr");
+            WriteCultivationPlayerFiles(learner, path);
+            var saved = Player.LoadPlayer(path, false);
+            check(saved?.Player != null && saved.customDataFail == null,
+                "native freshwater angler reloads the player and mod data files after first awakening");
+            Player reloaded = saved.Player;
+            var reloadedState = reloaded.GetModPlayer<XianXiaPlayer>();
+            check(reloadedState.CaptureSnapshot() == (state.CaptureSnapshot() with { Revision = 0, WardTimer = 0 })
+                && reloadedState.maxSpiritualEnergy == state.maxSpiritualEnergy,
+                "native reloaded freshwater angler keeps the awakened realm, awareness, and spiritual energy");
+            int ReloadedCount(int type) => reloaded.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+            check(ReloadedCount(stone) == stones - QiDrawingTalisman.SpiritStoneCost
+                && ReloadedCount(gel) == gels - QiDrawingTalisman.SpiritGelCost
+                && ReloadedCount(ItemID.WorkBench) == 1 && ReloadedCount(ItemID.WoodFishingPole) == 1
+                && ReloadedCount(talisman) == 0 && ReloadedCount(ModContent.ItemType<SpiritVeinFishingCrate>()) == 0,
+                "native reloaded freshwater angler keeps original gear and exact loot remainders without restoring spent items");
         }
         finally
         {
