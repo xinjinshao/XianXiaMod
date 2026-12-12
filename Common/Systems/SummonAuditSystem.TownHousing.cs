@@ -220,14 +220,7 @@ public partial class SummonAuditSystem
                 $"native prioritized town spawn anchors {template.Name} inside the fixture");
             if (template is HerbSectApprentice)
             {
-                string offset = NearbySupplyGuide.RelativeLocation(viewer.Center.ToTileCoordinates(), resident.Center.ToTileCoordinates());
-                string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(Lang.GetNPCNameValue(template.Type),
-                    offset, Lang.GetItemNameValue(ModContent.ItemType<QiCondensingPill>()));
-                string preparation = SectLedger.GetPreparation(viewer);
-                check(preparation.Contains(directions, StringComparison.Ordinal)
-                    && !preparation.Contains(housing, StringComparison.Ordinal)
-                    && !directions.Contains("Mods.XianXia."),
-                    "native housed apprentice switches the ledger from vacant housing to live pill shop directions");
+                AuditHousedApprenticeShop(check, ledger, resident, viewer, housing);
             }
             NPCLoader.CanTownNPCSpawn(1);
             check(!Main.townNPCCanSpawn[template.Type],
@@ -243,6 +236,45 @@ public partial class SummonAuditSystem
             savedQueue.CopyTo(Main.townNPCCanSpawn, 0);
             WorldGen.canSpawn = previousCanSpawn;
             WorldGen.prioritizedTownNPCType = previousPriority;
+        }
+    }
+
+    private static void AuditHousedApprenticeShop(Action<bool, string> check, SectLedger ledger, NPC resident,
+        Player viewer, string housing)
+    {
+        var state = viewer.GetModPlayer<XianXiaPlayer>();
+        CultivationStage previousStage = state.cultivationStage;
+        int previousLocal = Main.myPlayer;
+        int condensation = ModContent.ItemType<QiCondensingPill>(), foundation = ModContent.ItemType<FoundationPill>();
+        var shop = NPCShopDatabase.AllShops.OfType<NPCShop>()
+            .Single(entry => entry.NpcType == resident.type && entry.Name == "Shop");
+        string offset = NearbySupplyGuide.RelativeLocation(viewer.Center.ToTileCoordinates(), resident.Center.ToTileCoordinates());
+        try
+        {
+            Main.myPlayer = viewer.whoAmI;
+            foreach (var (realm, target) in new[] { (CultivationStage.QiAwakening, condensation), (CultivationStage.QiCondensation, foundation) })
+            {
+                state.cultivationStage = realm;
+                string directions = ledger.GetLocalization("Guidance.ScrollShop").Format(Lang.GetNPCNameValue(resident.type),
+                    offset, Lang.GetItemNameValue(target));
+                string preparation = SectLedger.GetPreparation(viewer);
+                check(preparation.Contains(directions, StringComparison.Ordinal)
+                    && !preparation.Contains(housing, StringComparison.Ordinal) && !directions.Contains("Mods.XianXia."),
+                    $"native housed apprentice points the ledger to the pill shop at {realm}");
+                var rows = new List<Item>();
+                shop.FillShop(rows, resident);
+                var shelf = new Chest();
+                rows.CopyTo(shelf.item, 0);
+                NPCLoader.ModifyActiveShop(resident, "Shop", shelf.item);
+                check(shelf.item.Count(item => item?.type == condensation) == 1
+                    && shelf.item.Count(item => item?.type == foundation) == (realm == CultivationStage.QiCondensation ? 1 : 0),
+                    $"native housed apprentice stocks the indicated pill and respects the Foundation unlock at {realm}");
+            }
+        }
+        finally
+        {
+            Main.myPlayer = previousLocal;
+            state.cultivationStage = previousStage;
         }
     }
 
