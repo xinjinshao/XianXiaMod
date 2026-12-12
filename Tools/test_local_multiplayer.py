@@ -1350,12 +1350,12 @@ def run(engine, dotnet, package, readers, world):
             for step in range(12):
                 for name in roles:
                     (root / name / f"summon-{step}.enabled").touch()
-                if summon_threshold and step == 0:
+                if summon_threshold and step < 11:
                     for phase in range(4):
                         for name in roles:
-                            (root / name / f"summon-site-count-{phase}.enabled").touch()
+                            (root / name / f"summon-site-count-{step}-{phase}.enabled").touch()
                         for name in roles:
-                            wait_for(name, f"Loopback summon threshold {name} phase={phase} ")
+                            wait_for(name, f"Loopback summon threshold {name} step={step} phase={phase} ")
                 if unlocked:
                     for name in roles:
                         wait_for(name, f"Loopback summon site {name} step={step} ready")

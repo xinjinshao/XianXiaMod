@@ -7,6 +7,7 @@ using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Guides;
+using XianXia.Content.Tiles;
 
 namespace XianXia.Common.Systems;
 
@@ -55,6 +56,19 @@ public sealed partial class LocalMultiplayerAuditSystem
         "Greenwood", "Furnace", "Thunder", "Thunder", "StarAbyss", "SectRuin",
         "Greenwood", "FallenHeaven", "FallenHeaven", "Moonbone", "Moonbone", ""
     };
+    private const int SummonSiteWidth = 20, SummonSiteHeight = 12;
+
+    private static (int Required, System.Func<Player, int> Count) SummonSiteThreshold(string site) => site switch
+    {
+        "Greenwood" => (GreenwoodHerbGardenBiome.RequiredTiles, GreenwoodHerbGardenBiome.CountNearbyTiles),
+        "Furnace" => (SunkenFurnaceVeinBiome.RequiredTiles, SunkenFurnaceVeinBiome.CountNearbyTiles),
+        "Thunder" => (ThunderMarshCloudsBiome.RequiredTiles, ThunderMarshCloudsBiome.CountNearbyTiles),
+        "StarAbyss" => (StarAbyssRiftBiome.RequiredTiles, StarAbyssRiftBiome.CountNearbyTiles),
+        "SectRuin" => (TenThousandSectsRuinsBiome.RequiredTiles, TenThousandSectsRuinsBiome.CountNearbyTiles),
+        "FallenHeaven" => (FallenHeavenPalaceBiome.RequiredTiles, FallenHeavenPalaceBiome.CountNearbyTiles),
+        "Moonbone" => (MoonboneAbyssBiome.RequiredTiles, MoonboneAbyssBiome.CountNearbyTiles),
+        _ => throw new System.ArgumentOutOfRangeException(nameof(site), site, "Unknown constructed summon site")
+    };
 
     private void PrepareSummonSite()
     {
@@ -83,52 +97,98 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (site.Length == 0) return;
         ushort tile = (ushort)Mod.Find<ModTile>(site + "ConstructedTile").Type;
         int x = Main.spawnTileX - 10, y = Main.spawnTileY + 6;
-        bool threshold = summonStep == 0 && TestingSummonThreshold();
-        int height = threshold ? 6 : 12;
-        for (int i = x; i < x + 20; i++)
-            for (int j = y; j < y + height; j++)
-                Main.tile[i, j].ResetToType(tile);
-        if (threshold) Main.tile[x + 19, y + height - 1].ClearTile();
-        NetMessage.SendTileSquare(-1, x, y, 20, height);
+        int size = SummonSiteWidth * SummonSiteHeight;
+        bool threshold = TestingSummonThreshold();
+        if (threshold) ClearSummonThresholdBackground(site, tile);
+        int initialCount = threshold ? SummonSiteThreshold(site).Required - 1 : size;
+        for (int offset = 0; offset < size; offset++)
+        {
+            Tile cell = Main.tile[x + offset % SummonSiteWidth, y + offset / SummonSiteWidth];
+            if (offset < initialCount) cell.ResetToType(tile);
+            else cell.ClearTile();
+        }
+        NetMessage.SendTileSquare(-1, x, y, SummonSiteWidth, SummonSiteHeight);
+    }
+
+    private static void ClearSummonThresholdBackground(string site, int constructed)
+    {
+        int natural = site switch
+        {
+            "Greenwood" => ModContent.TileType<GreenwoodSoilTile>(),
+            "Furnace" => ModContent.TileType<FurnaceSlagTile>(),
+            "Thunder" => ModContent.TileType<ThunderCloudTile>(),
+            "StarAbyss" => ModContent.TileType<StarAbyssCrystalTile>(),
+            "SectRuin" => ModContent.TileType<SectRuinBrickTile>(),
+            "FallenHeaven" => ModContent.TileType<FallenHeavenJadeTile>(),
+            "Moonbone" => ModContent.TileType<MoonboneTile>(),
+            _ => throw new System.ArgumentOutOfRangeException(nameof(site), site, "Unknown built arena tile")
+        };
+        int herb = site == "Greenwood" ? ModContent.TileType<SpiritHerbTile>() : -1;
+        var centers = Main.player.Take(2).Select(player => player.Center.ToTileCoordinates()).ToArray();
+        int left = System.Math.Max(0, centers.Min(point => point.X) - Main.buffScanAreaWidth / 2);
+        int top = System.Math.Max(0, centers.Min(point => point.Y) - Main.buffScanAreaHeight / 2);
+        int right = System.Math.Min(Main.maxTilesX, left + Main.buffScanAreaWidth + centers.Max(point => point.X) - centers.Min(point => point.X));
+        int bottom = System.Math.Min(Main.maxTilesY, top + Main.buffScanAreaHeight + centers.Max(point => point.Y) - centers.Min(point => point.Y));
+        const int chunkSize = 32;
+        for (int x = left; x < right; x += chunkSize)
+            for (int y = top; y < bottom; y += chunkSize)
+            {
+                int width = System.Math.Min(chunkSize, right - x), height = System.Math.Min(chunkSize, bottom - y);
+                bool changed = false;
+                for (int dx = 0; dx < width; dx++)
+                    for (int dy = 0; dy < height; dy++)
+                    {
+                        Tile cell = Main.tile[x + dx, y + dy];
+                        int type = cell.TileType;
+                        if (!cell.HasTile || type != natural && type != constructed && type != herb) continue;
+                        cell.ClearTile();
+                        changed = true;
+                    }
+                if (changed) NetMessage.SendTileSquare(-1, x, y, width, height);
+            }
     }
 
     private static bool TestingSummonThreshold() =>
         File.Exists(Path.Combine(Main.SavePath, "summon-site-threshold.enabled"));
 
-    private bool CheckFirstSummonThreshold(bool server, CultivationBossSummonItem summon)
+    private bool CheckSummonThreshold(bool server, CultivationBossSummonItem summon)
     {
         const int totalPhases = 4;
         if (summonThresholdPhase == totalPhases) return true;
-        if (!File.Exists(Path.Combine(Main.SavePath, $"summon-site-count-{summonThresholdPhase}.enabled"))) return false;
+        if (!File.Exists(Path.Combine(Main.SavePath, $"summon-site-count-{summonStep}-{summonThresholdPhase}.enabled"))) return false;
 
+        string site = SummonSites[summonStep];
+        var (required, count) = SummonSiteThreshold(site);
         bool active = summonThresholdPhase % 2 == 1;
         if (server && lastSummonThresholdMutation < summonThresholdPhase)
         {
-            int x = Main.spawnTileX + 9, y = Main.spawnTileY + 11;
-            int tileType = Mod.Find<ModTile>("GreenwoodConstructedTile").Type;
+            int offset = required - 1;
+            int x = Main.spawnTileX - 10 + offset % SummonSiteWidth;
+            int y = Main.spawnTileY + 6 + offset / SummonSiteWidth;
+            int tileType = Mod.Find<ModTile>(site + "ConstructedTile").Type;
             if (active) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
             else WorldGen.KillTile(x, y, noItem: true);
             Tile tile = Main.tile[x, y];
             if (active ? !tile.HasTile || tile.TileType != tileType : tile.HasTile)
             {
-                FailWipe($"native threshold tile edit failed at phase {summonThresholdPhase}");
+                FailWipe($"native threshold tile edit failed for {site} at phase {summonThresholdPhase}");
                 return false;
             }
             NetMessage.SendTileSquare(-1, x, y, 1);
             lastSummonThresholdMutation = summonThresholdPhase;
         }
 
-        int expected = GreenwoodHerbGardenBiome.RequiredTiles - (active ? 0 : 1);
+        int expected = required - (active ? 0 : 1);
         var actors = server ? Main.player.Take(2) : new[] { Main.LocalPlayer };
         foreach (Player actor in actors)
         {
             if (server) actor.GetModPlayer<ServerBiomePlayer>().InvalidateScan();
-            if (GreenwoodHerbGardenBiome.CountNearbyTiles(actor) != expected) return false;
+            if (count(actor) != expected) return false;
             var failure = BossSummonTransactions.PreviewEligibilityFailure(actor, summon);
             if ((failure is null) != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
         }
-        Report($"Loopback summon threshold {role} phase={summonThresholdPhase} blocks={expected} ready={active}");
+        Report($"Loopback summon threshold {role} step={summonStep} phase={summonThresholdPhase} site={site} blocks={expected} ready={active}");
         summonThresholdPhase++;
         wormTicks = 30;
         return false;
@@ -171,11 +231,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (server && wormTicks == 0) PrepareSummonSite();
             if (++wormTicks > 600)
             {
-                FailWipe($"summon site timeout {summonStep} night={!Main.dayTime} stage={Main.player[0].GetModPlayer<XianXiaPlayer>().cultivationStage}");
+                string site = SummonSites[summonStep];
+                string counts = site.Length == 0 ? "" : string.Join(",", (server ? Main.player.Take(2) : new[] { Main.LocalPlayer })
+                    .Select(SummonSiteThreshold(site).Count));
+                FailWipe($"summon site timeout {summonStep} phase={summonThresholdPhase} blocks={counts} night={!Main.dayTime} stage={Main.player[0].GetModPlayer<XianXiaPlayer>().cultivationStage}");
                 return;
             }
             if (wormTicks < 30 || Main.npc.Any(n => n.active && n.boss)) return;
-            if (summonStep == 0 && TestingSummonThreshold() && !CheckFirstSummonThreshold(server, summon)) return;
+            if (SummonSites[summonStep].Length != 0 && TestingSummonThreshold() && !CheckSummonThreshold(server, summon)) return;
             if (server ? Main.player.Take(2).Any(p => !summon.CanUseItem(p))
                 : BossSummonTransactions.PreviewEligibilityFailure(Main.LocalPlayer, summon) != null) return;
             prepared = true;
@@ -253,6 +316,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++summonStep == SummonItems.Length) role = null;
             matched = prepared = false;
             matching = cooldownSeen = wormTicks = 0;
+            summonThresholdPhase = lastSummonThresholdMutation = 0;
         }
         else if (++wormTicks > 360)
             FailWipe($"summon {summonStep} cooldown={cooldownSeen} stacks={a.stack},{b.stack} bosses={bosses} favorite={(!server && Main.LocalPlayer.inventory[0].favorited)}");
