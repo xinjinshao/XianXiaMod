@@ -781,7 +781,12 @@ public partial class SummonAuditSystem
             if (starterGear)
             {
                 actor.selectedItem = CraftStarterFishingPole(check, actor, x + 10, y + 3, starterHarvestSites);
+                int benchSlot = Array.FindIndex(actor.inventory, 0, 58, item => item.type == ItemID.WorkBench && !item.IsAir);
+                check(benchSlot >= 0, "native starter angler has recovered the crafted workbench before buying tackle");
+                Item bench = actor.inventory[benchSlot];
                 CatchStarterFishingBait(check, actor);
+                check(ReferenceEquals(actor.inventory[benchSlot], bench) && bench.type == ItemID.WorkBench && bench.stack == 1,
+                    "native Merchant purchase and bait pickup preserve the original workbench in its occupied slot");
             }
             else if (useCarriedStarterGear)
             {
@@ -2719,8 +2724,9 @@ public partial class SummonAuditSystem
             Purchase();
             check(Main.mouseItem.type == ItemID.BugNet && Main.mouseItem.stack == 1 && angler.inventory[50].IsAir,
                 "native Merchant delivers one bug net and deducts the exact price");
-            angler.inventory[2] = Main.mouseItem;
-            return angler.inventory[2];
+            check(angler.GetItem(angler.whoAmI, Main.mouseItem, GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
+                "native inventory accepts the purchased bug net without replacing occupied slots");
+            return angler.inventory.Take(58).Single(item => item.type == ItemID.BugNet && !item.IsAir);
         }
         finally
         {
@@ -2789,7 +2795,8 @@ public partial class SummonAuditSystem
             int Count(int type) => learner.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
             check(Count(stone) == 0 && Count(gel) == 0 && Count(ItemID.WorkBench) == 1
                 && Count(ItemID.WoodFishingPole) == 1,
-                "native starter angler brings the original crafted rod and bench and has no talisman materials before pickup");
+                $"native starter angler brings the original crafted rod and bench and has no talisman materials before pickup; "
+                + $"stone={Count(stone)}, gel={Count(gel)}, bench={Count(ItemID.WorkBench)}, pole={Count(ItemID.WoodFishingPole)}");
             foreach (Item reward in rewards)
                 check(learner.GetItem(learner.whoAmI, reward.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
                     "native fresh inventory accepts an actual landed crate reward");
