@@ -4,6 +4,8 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Players;
+using XianXia.Content.Items.Guides;
+using XianXia.Content.NPCs.Town;
 
 namespace XianXia.Common.Systems;
 
@@ -48,6 +50,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe("unclean progression fixture");
                 return;
             }
+            if (!CheckProgressionHousing(ready: false)) return;
             Report($"Loopback progression ready {role}");
             return;
         }
@@ -163,6 +166,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         matching = valid ? matching + 1 : 0;
         if (matching == 45)
         {
+            if (progressionStep == 0 && !CheckProgressionHousing(ready: true)) return;
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
             if (progressionStep >= 4) awaitingTrial = true;
             else progressionStep++;
@@ -175,5 +179,24 @@ public sealed partial class LocalMultiplayerAuditSystem
                 $"{p.name}/{p.GetModPlayer<XianXiaPlayer>().cultivationStage}/{p.inventory[0].ModItem?.Name}/{p.inventory[0].stack}"));
             FailWipe($"progression {progressionStep} cooldown={cooldownSeen} {details}");
         }
+    }
+
+    private bool CheckProgressionHousing(bool ready)
+    {
+        var apprentice = ModContent.GetInstance<HerbSectApprentice>();
+        Player viewer = Main.player[1];
+        var ledger = ModContent.GetInstance<SectLedger>();
+        string vendor = Lang.GetNPCNameValue(apprentice.Type);
+        string expected = ready ? ledger.GetLocalization("Guidance.CommissionHousingReady").Format(vendor)
+            : ledger.GetLocalization("Guidance.CommissionStageOrItem").Format(vendor,
+                CultivationStatusText.StageName(CultivationStage.QiAwakening),
+                Lang.GetItemNameValue(Mod.Find<ModItem>("GreenwoodRoot").Type));
+        if (apprentice.CanMoveInFor(viewer) || SectLedger.CommissionHousing(apprentice, viewer) != expected)
+        {
+            FailWipe($"unexpected apprentice housing guidance before personal eligibility: ready={ready}");
+            return false;
+        }
+        Report($"Loopback progression housing {role} {(ready ? "ready" : "locked")}");
+        return true;
     }
 }

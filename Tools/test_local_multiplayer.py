@@ -818,7 +818,8 @@ def run(engine, dotnet, package, readers, world):
     visual = "--ambient-visual" in sys.argv
     ambient = visual or roof or "--ambient" in sys.argv
     late_trial = "--late-trial" in sys.argv
-    progression = "--progression" in sys.argv
+    progression_housing = "--progression-housing" in sys.argv
+    progression = progression_housing or "--progression" in sys.argv
     catalog = "--catalog" in sys.argv
     reconnect = "--reconnect" in sys.argv
     handoff = reconnect or "--handoff" in sys.argv
@@ -1406,6 +1407,7 @@ def run(engine, dotnet, package, readers, world):
             roles = ("server", "Reader0", "Reader1")
             for name in roles:
                 wait_for(name, f"Loopback progression ready {name}")
+                wait_for(name, f"Loopback progression housing {name} locked")
             cases = [("1,0", "1,2"), ("2,1", "1,1"), ("2,2", "2,1"), ("2,2", "2,2")]
             cases.extend((f"{stage},{stage}", "1,1") for stage in range(3, 9))
             for step, (stages, stacks) in enumerate(cases):
@@ -1417,6 +1419,12 @@ def run(engine, dotnet, package, readers, world):
                     (root / name / f"use-{step}.enabled").touch()
                 for name in roles:
                     wait_for(name, f"Loopback progression {name} step={step} stages={stages} stacks={stacks}")
+                if step == 0:
+                    for name in roles:
+                        wait_for(name, f"Loopback progression housing {name} ready")
+                    if progression_housing:
+                        print("Verified remote realm unlocks apprentice housing on server and both clients", flush=True)
+                        return
                 if step >= 4:
                     mask = (8, 24, 56, 120, 248, 504)[stage - 3]
                     for name in roles:
@@ -1577,4 +1585,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--summons-unlocked", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
