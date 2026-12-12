@@ -1200,8 +1200,9 @@ public class SectLedger : ModItem
                 ? Guidance("CommissionLocation").Format(Lang.GetNPCNameValue(town.Type), location)
                 : CommissionHousing(town, player));
         if (next.Length == 0)
-        {
             next = GuidanceValue("CommissionNoneReady");
+        if (contact == null)
+        {
             string locked = CultivationTownNPC.NextLockedInitialCommission(player);
             if (locked.Length > 0)
                 next += "\n" + locked;

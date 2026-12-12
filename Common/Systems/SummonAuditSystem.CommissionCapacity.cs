@@ -63,6 +63,37 @@ public partial class SummonAuditSystem
                     && !SectLedger.GetNextGuidance(reader).Contains(locked, StringComparison.Ordinal)
                     && DownedBossSystem.ClaimedCommissions.Count == 0,
                     $"native {culture} ledger prioritizes an available initial commission without claiming it");
+                world.LoadWorldData(new TagCompound());
+                DownedBossSystem.TryClaimCommission(first.Id, first.Reputation);
+                var second = fixtures[1];
+                string nextInitial = Language.GetTextValue("Mods.XianXia.NPCs.Commission.LedgerInitialLocked",
+                    Language.GetTextValue($"Mods.XianXia.NPCs.{second.Npc}.DisplayName"),
+                    Language.GetTextValue(CultivationBossNames.DisplayKey(second.Boss)));
+                string blocked = FollowupCommissions.LedgerGuidance(reader, out string contact);
+                string combined = SectLedger.GetNextGuidance(reader);
+                check(contact == null && blocked.Length > 0
+                    && combined.Contains(blocked + "\n" + nextInitial, StringComparison.Ordinal)
+                    && !combined.Contains(locked, StringComparison.Ordinal),
+                    $"native {culture} ledger keeps the followup blocker and identifies the next unclaimed initial commission");
+                var flags = (Main.hardMode, NPC.downedPlantBoss);
+                var state = reader.GetModPlayer<XianXiaPlayer>();
+                try
+                {
+                    Main.hardMode = NPC.downedPlantBoss = true;
+                    state.cultivationStage = CultivationStage.NascentSoul;
+                    DownedBossSystem.DownedBosses.Add(fixtures[5].Boss);
+                    string followup = FollowupCommissions.LedgerGuidance(reader, out contact);
+                    string claimable = SectLedger.GetNextGuidance(reader);
+                    check(contact == first.Npc && claimable.Contains(followup, StringComparison.Ordinal)
+                        && !claimable.Contains(nextInitial, StringComparison.Ordinal)
+                        && DownedBossSystem.ClaimedCommissions.SetEquals(new[] { first.Id }),
+                        $"native {culture} ledger prioritizes a newly available followup over the next locked initial commission");
+                }
+                finally
+                {
+                    (Main.hardMode, NPC.downedPlantBoss) = flags;
+                    state.cultivationStage = CultivationStage.None;
+                }
             }
         }
         finally
