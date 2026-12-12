@@ -7,9 +7,11 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.UI;
 using XianXia.Common.Items;
+using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Tiles.Construction;
 using XianXia.Content.Items.Fishing;
+using XianXia.Content.Items.Consumables;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 
@@ -26,6 +28,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int fishingWetTicks, fishingBobberIdentity = -1;
     private int fishingBites;
     private bool fishingBiting;
+    private readonly Terraria.Utilities.UnifiedRandom fishingAuditRandom = new(464);
+    private bool fishingTalismanCrafted, fishingTalismanReported, fishingTalismanUsed;
+    private int fishingStonesAwarded, fishingGelAwarded;
 
     private void CheckFishingCast(bool server)
     {
@@ -36,6 +41,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool localAngler = !server && role == "Reader0";
         string root = Main.SavePath;
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
+        bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         int rodType = landCrate ? ItemID.GoldenFishingRod : ItemID.WoodFishingPole;
         int baitType = landCrate ? ItemID.MasterBait : ItemID.Worm;
         Vector2 stand = new((x - 4) * 16 + 8, y * 16 - 22);
@@ -56,13 +62,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
             }
             NetMessage.SendTileSquare(-1, x - bankWidth, y - 12, bankWidth + width + 1, depth + 14);
+            if (awaken)
+            {
+                WorldGen.PlaceObject(x - 7, y - 1, TileID.WorkBenches);
+                NetMessage.SendTileSquare(-1, x - 8, y - 2, 4, 3);
+            }
             fishingPondPrepared = true;
         }
         if (localAngler)
         {
             angler.Center = stand;
             angler.velocity = Vector2.Zero;
-            angler.selectedItem = rodSlot;
+            if (!fishingTalismanUsed) angler.selectedItem = rodSlot;
             if (!fishingPondPrepared)
             {
                 if (!angler.inventory[rodSlot].IsAir || !angler.inventory[baitSlot].IsAir)
@@ -133,6 +144,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         Player observer = Main.player[1];
         if (fishedCrateReported)
         {
+            bool awaken = File.Exists(Path.Combine(Main.SavePath, "fishing-awaken.enabled"));
+            if (awaken && fishingStonesAwarded > 0)
+            {
+                CheckFishedAwakening(angler, observer, localAngler, stone, gel);
+                return;
+            }
             if (!File.Exists(Path.Combine(Main.SavePath, "open-fishing-crate.enabled"))) return;
             if (localAngler && !fishingCrateOpened)
             {
@@ -150,7 +167,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 fishingCrateOpened = true;
             }
-            CheckFishingRewards(angler, observer, crate, 0, stone, gel);
+            CheckFishingRewards(angler, observer, crate, 0, stone, gel, awaken);
             return;
         }
         var bobber = Main.projectile.FirstOrDefault(p => p.active && p.bobber && p.owner == angler.whoAmI && p.type == bobberType);
@@ -177,7 +194,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                     fishingReelStarted = true;
                     break;
                 }
-                bobber.Update(bobber.whoAmI);
+                var previousRandom = Main.rand;
+                try
+                {
+                    Main.rand = fishingAuditRandom;
+                    bobber.Update(bobber.whoAmI);
+                }
+                finally { Main.rand = previousRandom; }
                 if (++fishingUpdateFrames > 120_000)
                 {
                     FailWipe($"native fishing crate bite timed out after {fishingBites} bites; biome={angler.InModBiome<ShallowSpiritVeinsBiome>()}, ai={string.Join(",", bobber.ai)}, local={string.Join(",", bobber.localAI)}");
@@ -272,7 +295,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         CheckFishingRewards(angler, observer, crate, 1, stone, material);
     }
 
-    private void CheckFishingRewards(Player angler, Player observer, int crate, int cratesLeft, int stone, int material)
+    private void CheckFishingRewards(Player angler, Player observer, int crate, int cratesLeft, int stone, int material, bool awaken = false)
     {
         int stones = FishingInventoryCount(angler, stone), materials = FishingInventoryCount(angler, material);
         if (FishingInventoryCount(angler, crate) != cratesLeft || stones is < CultivationFishingCrate.StoneMin or > CultivationFishingCrate.StoneMax
@@ -284,6 +307,51 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (++fishingRewardStableTicks != 30) return;
         Report($"Loopback fishing crate opened {role} stones={stones} material={materials}");
+        if (awaken)
+        {
+            fishingStonesAwarded = stones;
+            fishingGelAwarded = materials;
+        }
+        else role = null;
+    }
+
+    private void CheckFishedAwakening(Player angler, Player observer, bool localAngler, int stone, int gel)
+    {
+        const int slot = 7;
+        string root = Main.SavePath;
+        if (!File.Exists(Path.Combine(root, "craft-fished-talisman.enabled"))) return;
+        bool use = File.Exists(Path.Combine(root, "use-fished-talisman.enabled"));
+        int talisman = ModContent.ItemType<QiDrawingTalisman>();
+        var state = angler.GetModPlayer<XianXiaPlayer>();
+        var other = observer.GetModPlayer<XianXiaPlayer>();
+        if (localAngler && !fishingTalismanCrafted)
+        {
+            if (state.cultivationStage != CultivationStage.None)
+            {
+                FailWipe("fished talisman fixture starts with a progressed angler");
+                return;
+            }
+            if (!CraftStarterItem(angler, talisman, slot)) return;
+            fishingTalismanCrafted = true;
+        }
+        if (localAngler && use && !fishingTalismanUsed)
+        {
+            if (!UseAuditStarterTalisman(angler, talisman, slot)) return;
+            fishingTalismanUsed = true;
+        }
+        if (FishingInventoryCount(angler, stone) != fishingStonesAwarded - QiDrawingTalisman.SpiritStoneCost
+            || FishingInventoryCount(angler, gel) != fishingGelAwarded - QiDrawingTalisman.SpiritGelCost
+            || observer.HasItem(stone) || observer.HasItem(gel) || observer.HasItem(talisman)
+            || other.cultivationStage != CultivationStage.None || other.discoveredSpiritualEnergy) return;
+        if (!use && !fishingTalismanReported && angler.inventory[slot].type == talisman
+            && angler.inventory[slot].stack == 1 && state.cultivationStage == CultivationStage.None)
+        {
+            fishingTalismanReported = true;
+            Report($"Loopback fished talisman crafted {role}");
+        }
+        if (!use || !angler.inventory[slot].IsAir || state.cultivationStage != CultivationStage.QiAwakening
+            || !state.discoveredSpiritualEnergy) return;
+        Report($"Loopback fished talisman awakened {role} stage=1 observer=0");
         role = null;
     }
 

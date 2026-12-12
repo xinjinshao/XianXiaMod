@@ -238,14 +238,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (use && !starterTalismanUsed)
             {
-                collector.selectedItem = talismanSlot;
-                NetMessage.SendData(MessageID.PlayerControls, number: collector.whoAmI);
-                var item = collector.HeldItem;
-                if (item.type != talisman || !item.ModItem.CanUseItem(collector) || item.ModItem.UseItem(collector) != true)
-                {
-                    FailWipe("crafted starter talisman failed its local use gate");
-                    return;
-                }
+                if (!UseAuditStarterTalisman(collector, talisman, talismanSlot)) return;
                 starterTalismanUsed = true;
             }
         }
@@ -304,6 +297,16 @@ public sealed partial class LocalMultiplayerAuditSystem
             || !state.discoveredSpiritualEnergy) return;
         Report($"Loopback starter talisman awakened {role} stage=1 observer=0");
         role = null;
+    }
+
+    private bool UseAuditStarterTalisman(Player actor, int talisman, int slot)
+    {
+        actor.selectedItem = slot;
+        NetMessage.SendData(MessageID.PlayerControls, number: actor.whoAmI);
+        var item = actor.HeldItem;
+        bool used = item.type == talisman && item.ModItem.CanUseItem(actor) && item.ModItem.UseItem(actor) == true;
+        if (!used) FailWipe("crafted starter talisman failed its local use gate");
+        return used;
     }
 
     private const int StarterWoodCost = 10;
