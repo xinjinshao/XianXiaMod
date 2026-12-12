@@ -879,6 +879,11 @@ public partial class SummonAuditSystem
             int totalHookFrames = 0;
             int LandCrateAttempt(out string retraction)
             {
+                if (useCarriedStarterGear && !actor.inventory.Any(item => item.type == ItemID.Worm && !item.IsAir))
+                {
+                    check(actor.HasItem(ItemID.BugNet), "native original angler can replenish depleted bait with the original bug net");
+                    CatchStarterFishingBait(check, actor);
+                }
                 Main.projectile[projectileSlot] = new Projectile { whoAmI = projectileSlot };
                 Projectile caught = CastIntoPond();
                 // Honey requires repeated catches for incense. Keep each roll stream independent of prior openings.
@@ -1214,7 +1219,8 @@ public partial class SummonAuditSystem
             {
                 for (int slot = 0; slot < previousInventory.Length; slot++)
                 {
-                    if (previousInventory[slot].type == ItemID.Worm)
+                    if (previousInventory[slot].type == ItemID.Worm
+                        || (previousInventory[slot].IsAir && actor.inventory[slot].type == ItemID.Worm))
                         previousInventory[slot] = actor.inventory[slot].type == ItemID.Worm
                             ? actor.inventory[slot].Clone() : new Item();
                 }
@@ -2620,7 +2626,8 @@ public partial class SummonAuditSystem
         Item[] previousItems = (Item[])Main.item.Clone();
         int[] previousReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         int CountBait() => angler.inventory.Where(item => item.type == ItemID.Worm).Sum(item => item.stack);
-        Item net = BuyStarterBugNet(check, angler, slot);
+        Item net = angler.inventory.Take(58).FirstOrDefault(item => item.type == ItemID.BugNet && !item.IsAir)
+            ?? BuyStarterBugNet(check, angler, slot);
         try
         {
             for (int i = 0; i < Main.item.Length; i++)
@@ -3045,16 +3052,17 @@ public partial class SummonAuditSystem
                 var jiaoSummon = ModContent.GetInstance<SummonThunderCallingJadeThunderMarshJiao>();
                 var swordSummon = ModContent.GetInstance<SummonSectTrialToken>();
                 var guardianSummon = ModContent.GetInstance<SummonHeavenTabletRubbing>();
+                var inspectorSummon = ModContent.GetInstance<SummonHeavenTabletRubbingBrokenHeavenInspector>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
                             || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType
                             || entry.Npc.type == jiaoSummon.BossType || entry.Npc.type == swordSummon.BossType
-                            || entry.Npc.type == guardianSummon.BossType)).ToArray();
+                            || entry.Npc.type == guardianSummon.BossType || entry.Npc.type == inspectorSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
-                var oldWorldTime = (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss);
+                var oldWorldTime = (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord);
                 try
                 {
                     Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
@@ -3477,6 +3485,58 @@ public partial class SummonAuditSystem
                     check(severing.Comprehension == nascent.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
                         && (severing.ClearedStages & nascent.ClearedStages) == nascent.ClearedStages,
                         "native original angler completes Spirit Severing while retaining earlier trial rewards and the original bench");
+
+                    const int inspectorStoneCost = 34;
+                    if (FoundedCount(rubbing) == 0 || FoundedCount(stone) < inspectorStoneCost)
+                    {
+                        var inspectorInputs = new Dictionary<int, TagCompound>();
+                        AuditFishingLiquid<FallenHeavenPalaceBiome, FallenHeavenConstructedTile, HeavenFishingCrate>(
+                            check, founded, FallenHeavenPalaceBiome.RequiredTiles, inspectorInputs, honey: false,
+                            starterFunding: (1, inspectorStoneCost));
+                        BringHome(founded, inspectorInputs);
+                    }
+                    int inspectorRubbings = FoundedCount(rubbing), inspectorStones = FoundedCount(stone);
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    int inspectorSlot = CraftProgressionAuditItem(check, founded, inspectorSummon.Type);
+                    check(FoundedCount(rubbing) == inspectorRubbings - 1 && FoundedCount(stone) == inspectorStones - inspectorStoneCost,
+                        "native original Spirit Severing angler crafts the Inspector summon with its fished altar inputs");
+
+                    const string inspector = "broken_heaven_inspector";
+                    DownedBossSystem.DownedBosses.Remove(inspector);
+                    int moonbone = ModContent.ItemType<Moonbone>();
+                    founded.Center = new Vector2((Main.spawnTileX - 14) * 16, Main.spawnTileY * 16);
+                    Main.netMode = NetmodeID.Server;
+                    int moonboneSlot;
+                    try { moonboneSlot = AuditPreInspectorMoonbone(check, founded, moonbone, inspectorSlot); }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    int moonboneBefore = FoundedCount(moonbone);
+                    check(!CombinedHooks.CanUseItem(founded, founded.inventory[moonboneSlot])
+                        && foundedState.CaptureSnapshot() == severing,
+                        "native acquired Moonbone cannot advance the original angler before the Inspector victory");
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    check(founded.InModBiome<FallenHeavenPalaceBiome>() && DownedBossSystem.DownedBosses.Contains(guardian),
+                        "native original angler returns to the palace with the earned Guardian victory");
+                    AuditUseEarlyFishedSummon(check, founded, inspectorSlot, inspectorSummon, inspector);
+                    founded.selectedItem = moonboneSlot;
+                    founded.itemAnimation = founded.itemTime = 0;
+                    founded.controlUseItem = founded.releaseUseItem = true;
+                    founded.ItemCheck();
+                    founded.controlUseItem = false;
+                    check(FoundedCount(moonbone) == moonboneBefore - 1 && foundedState.cultivationStage == CultivationStage.Tribulation,
+                        "native original angler consumes one earned Moonbone after the Inspector victory to start Tribulation");
+                    AuditEarnedFieldTrial(check, foundedState, CultivationStage.Tribulation);
+                    var tribulation = foundedState.CaptureSnapshot();
+                    check(tribulation.Comprehension == severing.Comprehension + 1 && FoundedCount(ItemID.WorkBench) == 1
+                        && (tribulation.ClearedStages & severing.ClearedStages) == severing.ClearedStages,
+                        "native original angler completes Tribulation while keeping prior rewards and the original workbench");
                 }
                 finally
                 {
@@ -3487,7 +3547,7 @@ public partial class SummonAuditSystem
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
                     worldProgress.LoadWorldData(savedProgress);
-                    (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss) = oldWorldTime;
+                    (Main.hardMode, Main.dayTime, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = oldWorldTime;
                     killCounts.CopyTo(NPC.killCount, 0);
                     Main.combatText = combatText;
                 }
