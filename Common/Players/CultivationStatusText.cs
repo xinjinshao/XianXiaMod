@@ -135,7 +135,8 @@ public static class CultivationStatusText
 
     internal static string[] GoldenCoreCrystalSources() =>
     [
-        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreGate", NpcName("AbyssalStarWomb")),
+        Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreGate",
+            NpcName("AbyssalStarWomb"), StageName(CultivationStage.Foundation)),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreRiftSource", NpcName("StarEclipsedCultivator")),
         Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Sources.GoldenCoreBossSource",
             NpcName("AbyssalStarWomb"), ItemName("AbyssalStarWombBag"))

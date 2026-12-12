@@ -557,6 +557,13 @@ public partial class SummonAuditSystem
                     && crystalSources[2].Contains(Lang.GetItemNameValue(ModContent.ItemType<AbyssalStarWombBag>()))
                     && crystalSources.All(line => !line.Contains("{") && !line.Contains("Mods.XianXia.")),
                     "native Star Eclipse Crystal and ledger agree on the localized breakthrough gate and loot sources");
+                string foundationRealm = CultivationStatusText.StageName(CultivationStage.Foundation);
+                string requiredTrial = culture == GameCulture.CultureName.Chinese
+                    ? $"完成{foundationRealm}天劫" : $"clear your {foundationRealm} tribulation";
+                check(crystalSources[0].Contains(requiredTrial, StringComparison.Ordinal)
+                    && crystalSources[0].Contains(culture == GameCulture.CultureName.Chinese ? "困难模式" : "Hardmode",
+                        StringComparison.Ordinal),
+                    "native Star Eclipse Crystal lists both the personal Foundation tribulation and the Hardmode gate");
                 check(goldenCoreSource.Contains(Lang.GetNPCNameValue(ModContent.NPCType<BlackFurnaceIronGolem>()))
                     && goldenCoreSource.Contains(culture == GameCulture.CultureName.Chinese ? "夜晚" : "at night"),
                     "native Golden Core source identifies the prior boss and nighttime requirement");
