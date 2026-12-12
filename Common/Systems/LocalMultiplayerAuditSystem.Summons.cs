@@ -1,11 +1,13 @@
 using System.IO;
 using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using XianXia.Common.Items;
 using XianXia.Common.Players;
 using XianXia.Content.Biomes;
+using XianXia.Content.Items.Construction;
 using XianXia.Content.Items.Guides;
 using XianXia.Content.Tiles;
 
@@ -16,6 +18,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int summonStep;
     private bool persistSummons, reloadSummons;
     private int summonThresholdPhase, lastSummonThresholdMutation;
+    private int lastClientThresholdPlacement;
 
     private bool ValidSummonSave(Player actor, int step)
     {
@@ -160,13 +163,23 @@ public sealed partial class LocalMultiplayerAuditSystem
         string site = SummonSites[summonStep];
         var (required, count) = SummonSiteThreshold(site);
         bool active = summonThresholdPhase % 2 == 1;
+        bool clientPlaces = summonStep == 0 && File.Exists(Path.Combine(Main.SavePath, "summon-player-threshold.enabled"));
+        int offset = required - 1;
+        int x = Main.spawnTileX - 10 + offset % SummonSiteWidth;
+        int y = Main.spawnTileY + 6 + offset / SummonSiteWidth;
+        if (active && clientPlaces && !server && role == "Reader0" && lastClientThresholdPlacement < summonThresholdPhase)
+        {
+            if (!PlaceSummonThresholdFromInventory(x, y)) return false;
+            lastClientThresholdPlacement = summonThresholdPhase;
+        }
         if (server && lastSummonThresholdMutation < summonThresholdPhase)
         {
-            int offset = required - 1;
-            int x = Main.spawnTileX - 10 + offset % SummonSiteWidth;
-            int y = Main.spawnTileY + 6 + offset / SummonSiteWidth;
             int tileType = Mod.Find<ModTile>(site + "ConstructedTile").Type;
-            if (active) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
+            if (active && clientPlaces)
+            {
+                if (!Main.tile[x, y].HasTile) return false;
+            }
+            else if (active) WorldGen.PlaceTile(x, y, tileType, mute: true, forced: true);
             else WorldGen.KillTile(x, y, noItem: true);
             Tile tile = Main.tile[x, y];
             if (active ? !tile.HasTile || tile.TileType != tileType : tile.HasTile)
@@ -174,7 +187,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 FailWipe($"native threshold tile edit failed for {site} at phase {summonThresholdPhase}");
                 return false;
             }
-            NetMessage.SendTileSquare(-1, x, y, 1);
+            if (!active || !clientPlaces) NetMessage.SendTileSquare(-1, x, y, 1);
             lastSummonThresholdMutation = summonThresholdPhase;
         }
 
@@ -188,10 +201,57 @@ public sealed partial class LocalMultiplayerAuditSystem
             if ((failure is null) != active || (SectLedger.ArenaRecipeGuidance(summon.Type, actor).Length == 0) != active)
                 return false;
         }
+        if (clientPlaces && summonThresholdPhase > 0)
+        {
+            Item bricks = Main.player[0].inventory[1];
+            int remaining = summonThresholdPhase < 3 ? 1 : 0;
+            if (remaining == 0 ? !bricks.IsAir : bricks.type != ModContent.ItemType<GreenwoodBiomeBlock>() || bricks.stack != remaining)
+                return false;
+            Report($"Loopback player arena bricks {role} phase={summonThresholdPhase} stack={remaining}");
+        }
         Report($"Loopback summon threshold {role} step={summonStep} phase={summonThresholdPhase} site={site} blocks={expected} ready={active}");
         summonThresholdPhase++;
         wormTicks = 30;
         return false;
+    }
+
+    private bool PlaceSummonThresholdFromInventory(int x, int y)
+    {
+        const int slot = 1;
+        Player actor = Main.LocalPlayer;
+        if (summonThresholdPhase == 1)
+        {
+            actor.inventory[slot] = new Item(ModContent.ItemType<GreenwoodBiomeBlock>(), 2);
+            NetMessage.SendData(MessageID.SyncEquipment, number: actor.whoAmI, number2: slot);
+        }
+
+        int before = actor.inventory[slot].stack;
+        var cursor = (Main.screenPosition, Main.mouseX, Main.mouseY, Main.playerInventory, Player.tileTargetX, Player.tileTargetY);
+        var input = (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem);
+        try
+        {
+            Vector2 target = new(x * 16 + 8, y * 16 + 8);
+            actor.Center = target - new Vector2(0, 40);
+            Main.screenPosition = actor.Center - new Vector2(400, 300);
+            Main.mouseX = (int)(target.X - Main.screenPosition.X);
+            Main.mouseY = (int)(target.Y - Main.screenPosition.Y);
+            Main.playerInventory = false;
+            (Player.tileTargetX, Player.tileTargetY) = (x, y);
+            actor.selectedItem = slot;
+            actor.itemAnimation = actor.itemTime = 0;
+            actor.controlUseItem = actor.releaseUseItem = true;
+            actor.ItemCheck();
+        }
+        finally
+        {
+            (Main.screenPosition, Main.mouseX, Main.mouseY, Main.playerInventory, Player.tileTargetX, Player.tileTargetY) = cursor;
+            (actor.Center, actor.selectedItem, actor.itemAnimation, actor.itemTime, actor.controlUseItem, actor.releaseUseItem) = input;
+        }
+
+        bool placed = Main.tile[x, y].HasTile && Main.tile[x, y].TileType == Mod.Find<ModTile>("GreenwoodConstructedTile").Type
+            && (actor.inventory[slot].IsAir ? 0 : actor.inventory[slot].stack) == before - 1;
+        if (!placed) FailWipe($"native client placement failed at phase {summonThresholdPhase}: {before}/{actor.inventory[slot].stack}");
+        return placed;
     }
     private static readonly string[] SummonItems =
     {
