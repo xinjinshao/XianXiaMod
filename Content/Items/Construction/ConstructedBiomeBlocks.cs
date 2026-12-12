@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
+using XianXia.Common.Players;
 using XianXia.Content.Biomes;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
@@ -132,6 +133,13 @@ public class MoonboneBiomeBlock : ConstructedBiomeBlock
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         base.ModifyTooltips(tooltips);
+        if (!Main.gameMenu && Main.netMode != NetmodeID.Server && ServerBiomePlayer.TryScanCenter(Main.LocalPlayer, out _))
+        {
+            int count = MoonboneAbyssBiome.CountNearbyTiles(Main.LocalPlayer);
+            int remaining = System.Math.Max(0, RequiredTiles - count);
+            tooltips.Add(new TooltipLine(Mod, "MoonboneAbyssProgress",
+                this.GetLocalization(remaining == 0 ? "AbyssReady" : "AbyssProgress").Format(count, RequiredTiles, remaining)));
+        }
         tooltips.Add(new TooltipLine(Mod, "MoonboneHunt", this.GetLocalization("Hunt").Format(
             Lang.GetNPCNameValue(ModContent.NPCType<MoonboneCultivator>()),
             Lang.GetItemNameValue(ModContent.ItemType<Moonbone>()))));

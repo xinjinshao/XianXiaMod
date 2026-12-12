@@ -42,6 +42,8 @@
         "MoonboneBiomeBlock": {
           "DisplayName": "Moonbone Brick",
           "Tooltip": "Mining returns the placed brick.",
+          "AbyssProgress": "Nearby abyss tiles: {0}/{1}. Place {2} more to reach the threshold.",
+          "AbyssReady": "Nearby abyss tiles: {0}/{1}. The Moonbone Abyss threshold is met.",
           "Hunt": "After defeating Moon Lord, hunt {0} in the artificial Moonbone Abyss for {1}."
         }
       },

@@ -130,6 +130,8 @@ public partial class SummonAuditSystem
                                 && hunt.Text.Contains(gateText, StringComparison.Ordinal)
                                 && !hunt.Text.Contains("Mods.XianXia.") && !hunt.Text.Contains("{"),
                                 "native Moonbone brick tooltip identifies the hunt, material and world gate before and after unlocking");
+                            if (unlocked)
+                                AuditMoonboneBrickProgress(check, item.ModItem);
                         }
                     }
                 }
@@ -139,6 +141,49 @@ public partial class SummonAuditSystem
         {
             LanguageManager.Instance.SetLanguage(oldCulture);
             (Main.hardMode, NPC.downedPlantBoss, NPC.downedGolemBoss, NPC.downedMoonlord) = oldProgress;
+        }
+    }
+
+    private static void AuditMoonboneBrickProgress(Action<bool, string> check, ModItem brick)
+    {
+        var counts = ModContent.GetInstance<GeneratedBiomeTileCountSystem>();
+        var previous = (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], counts.moonboneAbyssBiomeTileCount);
+        try
+        {
+            Main.gameMenu = false;
+            Main.myPlayer = 0;
+            Main.player[0] = new Player { active = true, Center = new Vector2(320, 320) };
+            int threshold = MoonboneAbyssBiome.RequiredTiles;
+            foreach (int mode in new[] { NetmodeID.SinglePlayer, NetmodeID.MultiplayerClient })
+            {
+                Main.netMode = mode;
+                foreach (int count in new[] { 0, threshold - 1, threshold, threshold + 1 })
+                {
+                    counts.moonboneAbyssBiomeTileCount = count;
+                    var lines = new List<TooltipLine>();
+                    brick.ModifyTooltips(lines);
+                    string expected = brick.GetLocalization(count < threshold ? "AbyssProgress" : "AbyssReady")
+                        .Format(count, threshold, Math.Max(0, threshold - count));
+                    check(lines.Single(line => line.Name == "MoonboneAbyssProgress").Text == expected
+                        && expected.Contains($"{count}/{threshold}") && !expected.Contains("Mods.XianXia."),
+                        "native Moonbone brick reports live local scene counts below, at and above the threshold");
+                }
+            }
+            Main.player[0].ghost = true;
+            var hidden = new List<TooltipLine>();
+            brick.ModifyTooltips(hidden);
+            check(hidden.All(line => line.Name != "MoonboneAbyssProgress"),
+                "native Moonbone brick suppresses local scene progress for spectators");
+            Main.player[0].ghost = false;
+            Main.netMode = NetmodeID.Server;
+            hidden.Clear();
+            brick.ModifyTooltips(hidden);
+            check(hidden.All(line => line.Name != "MoonboneAbyssProgress"),
+                "native Moonbone brick does not present client scene counts on the server");
+        }
+        finally
+        {
+            (Main.netMode, Main.myPlayer, Main.gameMenu, Main.player[0], counts.moonboneAbyssBiomeTileCount) = previous;
         }
     }
 
