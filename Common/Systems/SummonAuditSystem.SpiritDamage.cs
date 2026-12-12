@@ -123,11 +123,15 @@ public partial class SummonAuditSystem
 
     private static void AuditSpiritEquipmentDamage(Action<bool, string> check, Player actor, Item item, Projectile spirit)
     {
+        const int capacitySlot = 3, contractSlot = 4, vanitySlot = 14;
+        // Keep the two-slot spirit legal throughout the test without adding summon damage.
+        actor.armor[capacitySlot] = new Item(ItemID.PygmyNecklace);
+        UpdateEquipment();
         int original = spirit.originalDamage;
         int identity = spirit.identity;
         int baseDamage = actor.GetWeaponDamage(item);
         string name = item.ModItem.Name;
-        check(spirit.damage == baseDamage && original == item.damage,
+        check(spirit.damage == baseDamage && original == item.damage && actor.maxMinions == 2,
             $"native spirit damage matches the unbuffed weapon for {name}");
 
         var (interval, shotCount) = spirit.ModProjectile switch
@@ -139,26 +143,46 @@ public partial class SummonAuditSystem
         };
         Projectile[] unbuffedBolts = FireAndCheckBolts(baseDamage);
 
-        StatModifier previousDamage = actor.GetDamage(DamageClass.Summon);
-        int previousSlots = actor.maxMinions;
         var accessory = new Item(ModContent.ItemType<ArchivedImmortalSoulContract>());
-        accessory.ModItem.UpdateAccessory(actor, hideVisual: true);
+        actor.armor[contractSlot] = accessory;
+        UpdateEquipment();
         int equippedDamage = actor.GetWeaponDamage(item);
         actor.slotsMinions = 0;
         spirit.Update(spirit.whoAmI);
-        check(equippedDamage > baseDamage && spirit.damage == equippedDamage,
+        check(equippedDamage > baseDamage && spirit.damage == equippedDamage && actor.maxMinions == 4,
             $"native spirit damage follows equipped summon bonus for {name}; base={baseDamage}; expected={equippedDamage}; actual={spirit.damage}");
         CheckInFlightBolts(unbuffedBolts, baseDamage);
         Projectile[] boostedBolts = FireAndCheckBolts(equippedDamage);
 
-        actor.GetDamage(DamageClass.Summon) = previousDamage;
-        actor.maxMinions = previousSlots;
-        actor.slotsMinions = 0;
+        UpdateEquipment();
         spirit.Update(spirit.whoAmI);
-        check(spirit.active && spirit.identity == identity && spirit.originalDamage == original && spirit.damage == baseDamage,
-            $"native spirit damage returns to baseline after removing the bonus without resummoning {name}");
+        check(actor.GetWeaponDamage(item) == equippedDamage && spirit.damage == equippedDamage && actor.maxMinions == 4,
+            $"native spirit equipment bonus applies once across repeated updates for {name}");
+
+        actor.armor[contractSlot] = new Item();
+        actor.armor[vanitySlot] = accessory;
+        UpdateEquipment();
+        spirit.Update(spirit.whoAmI);
+        check(actor.GetWeaponDamage(item) == baseDamage && spirit.damage == baseDamage && actor.maxMinions == 2,
+            $"native vanity accessory grants neither spirit damage nor slots for {name}");
         CheckInFlightBolts(boostedBolts, equippedDamage);
         FireAndCheckBolts(baseDamage);
+
+        actor.armor[vanitySlot] = new Item();
+        UpdateEquipment();
+        spirit.Update(spirit.whoAmI);
+        check(spirit.active && spirit.identity == identity && spirit.originalDamage == original && spirit.damage == baseDamage
+            && actor.GetWeaponDamage(item) == baseDamage && actor.maxMinions == 2,
+            $"native spirit stays at baseline after clearing the vanity slot without resummoning {name}");
+
+        void UpdateEquipment()
+        {
+            actor.ResetEffects();
+            PlayerLoader.ResetEffects(actor);
+            actor.UpdateEquips(actor.whoAmI);
+            actor.UpdateArmorSets(actor.whoAmI);
+            actor.slotsMinions = 0;
+        }
 
         int BoltDamage(int damage) => shotCount == 1 ? damage : damage * 3 / 4;
 
