@@ -1881,7 +1881,10 @@ def run(engine, dotnet, package, readers, world):
                     for name in roles:
                         wait_for(name, f"Loopback progression cleared {name} stage={stage} masks={mask},{mask} ticks=")
                     if step == 4 and progression_housing:
-                        print("Verified apprentice pill purchase, server denial, consumption and Foundation trial completion", flush=True)
+                        for name in roles[1:]:
+                            for phase in ("active", "cleared"):
+                                wait_for(name, f"Loopback progression apprentice ledger {name} phase={phase}")
+                        print("Verified apprentice pill purchase, Foundation trial completion and both clients' ledger guidance", flush=True)
                         return
             for name in roles:
                 verify_trial_history((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)

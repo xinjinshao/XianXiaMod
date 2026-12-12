@@ -108,6 +108,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe($"missing personal previews stage={stage} owners={previewOwners}");
                     return;
                 }
+                if (clearPurchasedPillTrial && !server && !CheckPurchasedTrialGuidance(active: false))
+                    return;
                 previewOwners = 0;
                 Report($"Loopback progression cleared {role} stage={stage} masks={mask},{mask} ticks={wormTicks}");
                 if (++progressionStep == Steps.Length) role = null;
@@ -207,7 +209,11 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (checkPurchasedPill)
                 Report($"Loopback progression apprentice purchase preserved {role}");
             if (clearPurchasedPillTrial)
+            {
+                if (!server && !CheckPurchasedTrialGuidance(active: true))
+                    return;
                 Report($"Loopback progression apprentice purchase consumed {role}");
+            }
             Report($"Loopback progression {role} step={progressionStep} stages={step[0].Stage},{step[1].Stage} stacks={step[0].Stack},{step[1].Stack}");
             if (progressionStep >= 4) awaitingTrial = true;
             else progressionStep++;
@@ -220,6 +226,28 @@ public sealed partial class LocalMultiplayerAuditSystem
                 $"{p.name}/{p.GetModPlayer<XianXiaPlayer>().cultivationStage}/{p.inventory[0].ModItem?.Name}/{p.inventory[0].stack}"));
             FailWipe($"progression {progressionStep} cooldown={cooldownSeen} {details}");
         }
+    }
+
+    private bool CheckPurchasedTrialGuidance(bool active)
+    {
+        Player viewer = Main.LocalPlayer;
+        var ledger = ModContent.GetInstance<SectLedger>();
+        string activeTrial = ledger.GetLocalization("Guidance.ActiveTribulation").Value;
+        string minorAdvice = Language.GetTextValue("Mods.XianXia.CultivationStatus.MinorTrialAdvice");
+        string guidance = SectLedger.GetNextGuidance(viewer);
+        string next = Language.GetTextValue("Mods.XianXia.BreakthroughGuide.Next",
+            CultivationStatusText.StageName(CultivationStage.GoldenCore),
+            Lang.GetItemNameValue(Mod.Find<ModItem>("StarEclipseCrystal").Type));
+        if (guidance.Contains(activeTrial, System.StringComparison.Ordinal) != active
+            || guidance.Contains("\n" + minorAdvice, System.StringComparison.Ordinal) != active
+            || !active && !SectLedger.GetPreparation(viewer).StartsWith(next + "\n", System.StringComparison.Ordinal)
+            || activeTrial.Contains("Mods.XianXia.") || minorAdvice.Contains("Mods.XianXia.") || next.Contains("Mods.XianXia."))
+        {
+            FailWipe($"unexpected purchased Foundation trial ledger guidance active={active}");
+            return false;
+        }
+        Report($"Loopback progression apprentice ledger {role} phase={(active ? "active" : "cleared")}");
+        return true;
     }
 
     private bool CheckProgressionPillStock(int expectedStage)
