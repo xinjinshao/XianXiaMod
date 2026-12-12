@@ -27,10 +27,24 @@ public class SmallArtifactSpirit : ModProjectile
         return index >= 0 && index < Main.maxProjectiles;
     }
     private ArtifactProjectileOwnerBinding ownerBinding;
+    private bool ownerBindingInitialized;
     private bool cancelled;
-    public override void OnSpawn(Terraria.DataStructures.IEntitySource source) => ownerBinding = ArtifactProjectileOwnerBinding.Capture(Projectile);
+    public override void OnSpawn(Terraria.DataStructures.IEntitySource source) => BindOwner();
+
+    private void BindOwner()
+    {
+        if (ownerBindingInitialized) return;
+        ownerBinding = ArtifactProjectileOwnerBinding.Capture(Projectile);
+        ownerBindingInitialized = true;
+    }
+
     public override void SendExtraAI(BinaryWriter writer) => writer.Write(cancelled);
-    public override void ReceiveExtraAI(BinaryReader reader) { bool stop = reader.ReadBoolean(); cancelled |= stop; }
+    public override void ReceiveExtraAI(BinaryReader reader)
+    {
+        cancelled |= reader.ReadBoolean();
+        // A client-owned minion reaches the server through SyncProjectile, without OnSpawn.
+        if (Main.netMode == NetmodeID.Server) BindOwner();
+    }
     internal bool CanAct => !cancelled && TryOwner(out var owner) && owner.HasBuff(SpiritBuff);
     public override bool? CanDamage() => CanAct && MinionContactDamage() ? null : false;
     protected virtual int SpiritBuff => ModContent.BuffType<SmallArtifactSpiritBuff>();

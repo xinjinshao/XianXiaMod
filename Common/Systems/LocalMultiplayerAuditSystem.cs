@@ -15,7 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
     private string role;
     private int seeded;
     private int stable;
-    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses, CoreBagOpen, CoreRoute, CoreRouteReload, Progression, LateTrial, Ambient, Summons, Casts, Commissions, Ammo, Pills, Tide, MoonboneWalk }
+    private enum Phase { First, Departing, Replacement, Vacating, Return, Wipe, Rematch, Bags, Reload, Catalog, Bosses, CoreBagOpen, CoreRoute, CoreRouteReload, Progression, LateTrial, Ambient, Summons, Casts, Commissions, Ammo, Pills, Tide, MoonboneWalk, Companions }
     private Phase phase;
     private int wormTicks, matching, departureTicks;
     private bool matched;
@@ -149,6 +149,12 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         {
             phase = Phase.Pills;
             livePillStep = 0;
+            return;
+        }
+        if (File.Exists(Path.Combine(root, "companions.enabled")))
+        {
+            phase = Phase.Companions;
+            companionStep = 0;
             return;
         }
         if (File.Exists(Path.Combine(root, "commissions.enabled")))
@@ -300,6 +306,11 @@ public sealed partial class LocalMultiplayerAuditSystem : ModSystem
         if (phase == Phase.Pills)
         {
             CheckLivePills(server);
+            return;
+        }
+        if (phase == Phase.Companions)
+        {
+            CheckLiveCompanions(server);
             return;
         }
         if (phase == Phase.Commissions)

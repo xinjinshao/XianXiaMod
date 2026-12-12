@@ -240,6 +240,18 @@ foreach(int kind in Enumerable.Range(0,6))foreach(int mode in new[]{0,1,2}) {
 }
 Console.WriteLine($"Including spirit owner sessions: {assertions} assertions; native transport mocked.");
 
+Setup();
+Game.netMode = Terraria.ID.NetmodeID.Server;
+var receivedContract = new FurnaceAshSpirit();
+receivedContract.SetDefaults();
+void ReceiveContractSync() => receivedContract.ReceiveExtraAI(new BinaryReader(new MemoryStream(new byte[] { 0 })));
+Check(!receivedContract.CanAct, "A server projectile starts unbound before its creation message.");
+ReceiveContractSync();
+Check(receivedContract.CanAct, "Client-created contracts bind to the server owner when their creation message arrives.");
+Game.player[0].State.ArtifactOwnerSession++;
+ReceiveContractSync();
+Check(!receivedContract.CanAct, "A later sync cannot bind an existing contract to the owner's new session.");
+
 foreach(int mode in new[]{1,2}) {
  Setup();Game.netMode=mode;Game.myPlayer=mode==2?255:1;var lateSpirit=new StarAbyssSpirit();lateSpirit.SetDefaults();lateSpirit.OnSpawn(new Terraria.DataStructures.EntitySource_Misc());Game.player[0].Buff=false;lateSpirit.AI();
  Check(lateSpirit.Projectile.active&&!lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==180,"Observer/server missing first buff waits harmlessly without latching cancellation");Game.player[0].Buff=true;lateSpirit.AI();Check(lateSpirit.Projectile.active&&lateSpirit.CanAct&&lateSpirit.Projectile.timeLeft==2,"Late buff resumes same-session spirit on server and observer");
