@@ -70,7 +70,29 @@ public abstract class CultivationTownNPC : ModNPC
         + ReputationShopHint(npc, Main.LocalPlayer)
         + InscriptionShopHint(npc, Main.LocalPlayer)
         + ArtificerShopHint(npc, Main.LocalPlayer)
+        + RealmShopHint(npc)
         + CommissionHint(npc, Main.LocalPlayer);
+
+    private static string RealmShopHint(string npc)
+    {
+        var cultivation = LocalCultivation;
+        if (cultivation == null) return "";
+        const string prefix = "Mods.XianXia.TownGuidance.ShopStock.";
+        var (stock, stage) = npc switch
+        {
+            nameof(HerbSectApprentice) => (Lang.GetItemNameValue(ModContent.ItemType<FoundationPill>()),
+                HerbSectApprentice.FoundationPillStage),
+            nameof(TribulationObserver) => (Language.GetTextValue(prefix + "ItemPair",
+                Lang.GetItemNameValue(ModContent.ItemType<ThunderTalismanArrayPlate>()),
+                Lang.GetItemNameValue(ModContent.ItemType<SummonThunderCallingJade>())),
+                TribulationObserver.ThunderStockStage),
+            _ => (null, CultivationStage.None)
+        };
+        if (stock == null) return "";
+        return "\n\n" + (cultivation.cultivationStage >= stage
+            ? Language.GetTextValue(prefix + "Available", stock)
+            : Language.GetTextValue(prefix + "RealmRequirement", stock, CultivationStatusText.StageName(stage)));
+    }
 
     private static string ArtificerShopHint(string npc, Player player)
     {
@@ -404,6 +426,7 @@ public abstract class CultivationTownNPC : ModNPC
 [AutoloadHead]
 public class HerbSectApprentice : CultivationTownNPC
 {
+    internal const CultivationStage FoundationPillStage = CultivationStage.QiCondensation;
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 15; }
 
     public override void SetStaticDefaults()
@@ -460,7 +483,7 @@ public class HerbSectApprentice : CultivationTownNPC
 
     public override void ModifyActiveShop(string shopName, Item[] items)
     {
-        if (!LocalAtStage(CultivationStage.QiCondensation))
+        if (!LocalAtStage(FoundationPillStage))
         {
             HideShopItem<FoundationPill>(items);
         }
@@ -540,6 +563,7 @@ public class WanderingArtificer : CultivationTownNPC
 [AutoloadHead]
 public class TribulationObserver : CultivationTownNPC
 {
+    internal const CultivationStage ThunderStockStage = CultivationStage.Foundation;
     internal const string NeedleBoss = "thunder_marsh_jiao";
     public override void SetDefaults() { base.SetDefaults(); NPC.defense = 16; }
 
@@ -598,7 +622,7 @@ public class TribulationObserver : CultivationTownNPC
 
     public override void ModifyActiveShop(string shopName, Item[] items)
     {
-        if (!LocalAtStage(CultivationStage.Foundation))
+        if (!LocalAtStage(ThunderStockStage))
         {
             HideShopItem<ThunderTalismanArrayPlate>(items);
             HideShopItem<SummonThunderCallingJade>(items);
