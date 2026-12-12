@@ -452,6 +452,7 @@ public partial class SummonAuditSystem
                     && totals.Keys.All(type => type == arrow || type == ItemID.WoodenArrow || type == paper || type == powder),
                     $"native shimmer conversion returns complete arrow batches and preserves the remainder: {count}; totals={string.Join(",", totals)}");
             }
+            AuditMoonboneShimmerPool(check);
         }
         finally
         {
@@ -461,6 +462,48 @@ public partial class SummonAuditSystem
             Main.player[0] = previousPlayer;
             Main.netMode = previousMode;
             Main.myPlayer = previousLocal;
+        }
+    }
+
+    private static void AuditMoonboneShimmerPool(Action<bool, string> check)
+    {
+        int centerX = Main.maxTilesX / 2, centerY = (int)Main.rockLayer + 12;
+        var cells = new List<(Tile Tile, AuditTileSnapshot Previous)>();
+        bool previousMoonLord = NPC.downedMoonlord;
+        var center = new Microsoft.Xna.Framework.Vector2(centerX * 16 + 8, centerY * 16 + 8);
+        try
+        {
+            for (int x = centerX - 3; x <= centerX + 3; x++)
+            for (int y = centerY - 3; y <= centerY + 3; y++)
+            {
+                Tile tile = Main.tile[x, y];
+                cells.Add((tile, AuditTileSnapshot.Capture(tile)));
+                tile.ClearEverything();
+                tile.LiquidType = LiquidID.Shimmer;
+                tile.LiquidAmount = byte.MaxValue;
+            }
+
+            NPC.downedMoonlord = true;
+            int moonbone = ModContent.ItemType<Moonbone>();
+            for (int slot = 0; slot < Main.item.Length; slot++)
+                Main.item[slot] = new Item { whoAmI = slot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
+            var bones = new Item(moonbone, 2) { active = true, whoAmI = 0, Center = center, playerIndexTheItemIsReservedFor = 0 };
+            Main.item[0] = bones;
+            check(Collision.WetCollision(bones.position, bones.width, bones.height) && Collision.shimmer,
+                "native Moonbone hitbox intersects Shimmer before world update");
+            bones.UpdateItem(0);
+            check(bones.wet, "native world item update registers Moonbone as wet in the Shimmer pool");
+            for (int tick = 1; tick < 60 && bones.active; tick++)
+                bones.UpdateItem(0);
+            check(bones.active && bones.type == moonbone && bones.stack == 2
+                && Main.item.Take(Main.maxItems).Count(item => item.active) == 1,
+                "native Moonbone in a Shimmer pool stays intact and emits no dust or other replacement");
+        }
+        finally
+        {
+            NPC.downedMoonlord = previousMoonLord;
+            foreach (var (tile, previous) in cells) previous.Restore(tile);
         }
     }
 }
