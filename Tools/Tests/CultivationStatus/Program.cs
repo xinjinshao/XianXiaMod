@@ -28,7 +28,9 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
    _ => ""
   };
   Check(CultivationStatusText.ActiveTrialAdviceSuffix(p) == expectedAdvice
-    && !expectedAdvice.Contains("Mods.XianXia."),
+    && !expectedAdvice.Contains("Mods.XianXia.")
+    && CultivationStatusText.Summary(p).Split('\n').Length==4
+    && CultivationStatusText.Summary(p).EndsWith(expectedAdvice, StringComparison.Ordinal),
     "Each active trial kind gets distinct localized advice");
  }
  p.tribulationKind=(XianXiaPlayer.TribulationKind)99;
@@ -39,7 +41,8 @@ foreach(string culture in new[]{"en-US","zh-Hans"}){
  p.tribulationKind=XianXiaPlayer.TribulationKind.Minor;
  Check(CultivationStatusText.ActiveTrialAdviceSuffix(p).Length==0,"Stale minor kind without an active timer has no lightning advice");
  p.tribulationKind=XianXiaPlayer.TribulationKind.HeartDemon;
- Check(CultivationStatusText.ActiveTrialAdviceSuffix(p).Length==0,"Stale heart demon kind without an active timer has no advice");
+ Check(CultivationStatusText.ActiveTrialAdviceSuffix(p).Length==0 && CultivationStatusText.Summary(p).Split('\n').Length==3,
+  "Stale heart demon kind without an active timer adds no advice to the energy tooltip");
  p.tribulationKind=previousKind;
  p.Cleared=true;text=CultivationStatusText.Summary(p);Check(text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.NoActiveTrial")),"Cleared trial idle");
  Check(text.Contains(Language.GetTextValue("Mods.XianXia.CultivationStatus.Weakness",0)),"Negative weakness clamped");

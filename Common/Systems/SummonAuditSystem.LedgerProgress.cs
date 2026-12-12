@@ -2505,14 +2505,16 @@ public partial class SummonAuditSystem
             var snapshot = state.CaptureSnapshot();
             string status = TribulationGauge.GetStatus(actor);
             string ledgerStatus = SectLedger.GetNextGuidance(actor);
-            check(status.Contains(CultivationStatusText.Summary(state).Split('\n')[1])
+            string summary = CultivationStatusText.Summary(state);
+            check(status.Contains(summary.Split('\n')[1])
                 && status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && status.Contains(weakness)
                 && adviceByKind.All(pair => status.Contains("\n" + pair.Value, StringComparison.Ordinal) == (pair.Key == kind)
                     && ledgerStatus.Contains("\n" + pair.Value, StringComparison.Ordinal) == (pair.Key == kind)
+                    && summary.Contains("\n" + pair.Value, StringComparison.Ordinal) == (pair.Key == kind)
                     && !pair.Value.Contains("Mods.XianXia."))
                 && state.CaptureSnapshot() == snapshot,
-                "native gauge shares the ledger timer and the matching trial advice while retaining intensity");
+                "native gauge, ledger and energy tooltip agree on active trial advice");
         }
         state.tribulationTimer = 0;
         string retry = CultivationStatusText.Summary(state).Split('\n')[1];
@@ -2524,6 +2526,7 @@ public partial class SummonAuditSystem
             check(status.Contains(gauge.GetLocalization($"Gauge.{warning}").Value)
                 && status.Contains(retry) && status.Contains(weakness)
                 && adviceByKind.Values.All(advice => !status.Contains(advice, StringComparison.Ordinal))
+                && adviceByKind.Values.All(advice => !CultivationStatusText.Summary(state).Contains(advice, StringComparison.Ordinal))
                 && !status.Contains(gauge.GetLocalization("Gauge.Intensity").Format(4))
                 && actor.inventory[0].stack == 1 && state.CaptureSnapshot() == snapshot,
                 "native gauge shows retry guidance alongside each pressure warning without changing state");

@@ -33,7 +33,7 @@ public static class CultivationStatusText
                     NpcName("WanderingSpiritSlime"))
                 : Language.GetTextValue("Mods.XianXia.CultivationStatus.DiscoverySeek",
                     ItemName("SpiritVeinFishingCrate"))) + " " + ArtificialSpiritVeinHint();
-        return summary;
+        return summary + ActiveTrialAdviceSuffix(player);
     }
 
     internal static string ArtificialSpiritVeinHint() =>
