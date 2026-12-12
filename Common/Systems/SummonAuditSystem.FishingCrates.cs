@@ -983,7 +983,7 @@ public partial class SummonAuditSystem
                 AuditHoneyFishedIncense(check, actor, LandCrate, crateSlot, x + 4, y + 6);
                 return;
             }
-            int summon = crate switch
+            int summon = useCarriedStarterGear ? 0 : crate switch
             {
                 StarAbyssFishingCrate => ModContent.ItemType<SummonStarAbyssMembrane>(),
                 HeavenFishingCrate => ModContent.ItemType<SummonHeavenTabletRubbing>(),
@@ -1075,7 +1075,8 @@ public partial class SummonAuditSystem
             check(CountCrates() == 0 && Rewards().SequenceEqual(rewards),
                 "native fresh right-click on the consumed landed crate slot creates no duplicate loot");
             if (honey) return; // The water run continues into crafting and route progression.
-            if (carriedRouteIngredients != null && crate is GreenwoodFishingCrate or FurnaceFishingCrate)
+            if (carriedRouteIngredients != null
+                && (starterFunding.HasValue || crate is GreenwoodFishingCrate or FurnaceFishingCrate))
             {
                 void Carry(Item reward)
                 {
@@ -3040,13 +3041,15 @@ public partial class SummonAuditSystem
                 int gardenBossType = ModContent.GetInstance<SummonGardenBrokenKey>().BossType;
                 var cloudSummon = ModContent.GetInstance<SummonThunderCallingJade>();
                 int furnaceBossType = ModContent.GetInstance<SummonOldFurnaceEmber>().BossType;
+                var starSummon = ModContent.GetInstance<SummonStarAbyssMembrane>();
                 var priorBosses = Main.npc.Take(Main.maxNPCs).Select((npc, index) => (Npc: npc, Slot: index))
                     .Where(entry => entry.Npc.active
                         && (entry.Npc.type == gardenBossType || entry.Npc.type == cloudSummon.BossType
-                            || entry.Npc.type == furnaceBossType)).ToArray();
+                            || entry.Npc.type == furnaceBossType || entry.Npc.type == starSummon.BossType)).ToArray();
                 var oldProjectiles = Main.projectile.Where(projectile => projectile.active).ToHashSet();
                 var killCounts = (int[])NPC.killCount.Clone();
                 var combatText = Main.combatText;
+                var oldWorldTime = (Main.hardMode, Main.dayTime);
                 try
                 {
                     Main.combatText = combatText.Select(_ => new CombatText { active = true }).ToArray();
@@ -3213,6 +3216,46 @@ public partial class SummonAuditSystem
                     check(DownedBossSystem.DownedBosses.Contains(furnaceGolem) && FoundedCount(ItemID.WorkBench) == 1
                         && foundedState.CaptureSnapshot() == completed,
                         "native original Foundation angler earns the furnace victory and carries the original workbench toward Star Abyss");
+
+                    Main.hardMode = true;
+                    const int summonStoneCost = 22;
+                    var starInputs = new Dictionary<int, TagCompound>();
+                    AuditFishingLiquid<StarAbyssRiftBiome, StarAbyssConstructedTile, StarAbyssFishingCrate>(
+                        check, founded, StarAbyssRiftBiome.RequiredTiles, starInputs, honey: false,
+                        starterFunding: (1, summonStoneCost));
+                    BringHome(founded, starInputs);
+                    int membrane = ModContent.ItemType<StarAbyssMembrane>();
+                    int membranes = FoundedCount(membrane), starStones = FoundedCount(stone);
+                    Point? altar = null;
+                    for (int row = (int)Main.worldSurface; row < Main.maxTilesY - 10 && altar == null; row++)
+                    for (int column = 10; column < Main.maxTilesX - 10 && altar == null; column++)
+                        if (Main.tile[column, row].HasTile && Main.tile[column, row].TileType == TileID.DemonAltar)
+                            altar = new Point(column, row);
+                    check(altar.HasValue, "native original Foundation angler can find an altar in the loaded world");
+                    founded.Center = altar.Value.ToWorldCoordinates();
+                    founded.AdjTiles();
+                    check(founded.adjTile[TileID.DemonAltar], "native world altar supplies adjacency for the fished Star Abyss summon");
+                    int starSlot = CraftProgressionAuditItem(check, founded, starSummon.Type);
+                    check(FoundedCount(membrane) == membranes - 1 && FoundedCount(stone) == starStones - summonStoneCost,
+                        "native altar crafting spends one fished membrane and twenty-two earned spirit stones");
+
+                    for (int index = 0; index < StarAbyssRiftBiome.RequiredTiles; index++)
+                        Main.tile[x + index % 14, y + 2 + index / 14].ResetToType((ushort)ModContent.TileType<StarAbyssConstructedTile>());
+                    founded.Center = new Vector2((x + 7) * 16, y * 16);
+                    var starScan = founded.GetModPlayer<ServerBiomePlayer>();
+                    Main.netMode = NetmodeID.Server;
+                    try
+                    {
+                        starScan.ResetScan();
+                        LoaderManager.Get<BiomeLoader>().UpdateBiomes(founded);
+                    }
+                    finally { Main.netMode = NetmodeID.SinglePlayer; }
+                    Main.dayTime = false;
+                    const string starBoss = "abyssal_star_womb";
+                    DownedBossSystem.DownedBosses.Remove(starBoss);
+                    AuditUseEarlyFishedSummon(check, founded, starSlot, starSummon, starBoss);
+                    check(DownedBossSystem.DownedBosses.Contains(starBoss) && foundedState.CaptureSnapshot() == completed,
+                        "native original Foundation angler earns the Star Abyss victory using its fished altar summon");
                 }
                 finally
                 {
@@ -3223,6 +3266,7 @@ public partial class SummonAuditSystem
                     foreach (Projectile projectile in Main.projectile.Where(projectile => projectile.active && !oldProjectiles.Contains(projectile)))
                         projectile.active = false;
                     worldProgress.LoadWorldData(savedProgress);
+                    (Main.hardMode, Main.dayTime) = oldWorldTime;
                     killCounts.CopyTo(NPC.killCount, 0);
                     Main.combatText = combatText;
                 }
