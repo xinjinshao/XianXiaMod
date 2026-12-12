@@ -113,6 +113,16 @@ public partial class SummonAuditSystem
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(culture));
                 string stoneName = Lang.GetItemNameValue(stone);
+                var beginner = new Player();
+                int gel = ModContent.ItemType<SpiritGel>();
+                string slime = ModContent.GetInstance<SectLedger>().GetLocalization("Guidance.SpiritGelSource").Format(
+                    Lang.GetItemNameValue(gel), Lang.GetNPCNameValue(ModContent.NPCType<Content.NPCs.Enemies.WanderingSpiritSlime>()));
+                beginner.inventory[0] = new Item(stone, QiDrawingTalisman.SpiritStoneCost);
+                check(SectLedger.GetPreparation(beginner).Split('\n').Contains(slime) && !slime.Contains("Mods.XianXia."),
+                    $"native {culture} talisman preparation names the slime when only gel is missing");
+                beginner.inventory[0] = new Item(gel, QiDrawingTalisman.SpiritGelCost);
+                check(!SectLedger.GetPreparation(beginner).Split('\n').Contains(slime),
+                    $"native {culture} talisman preparation omits the slime after collecting enough gel");
                 string separator = Language.GetTextValue(prefix + "BiomeSeparator");
                 string BiomeList(Func<int, bool> include) => string.Join(separator, expectedSites.Where(site => include(site.Tier))
                     .Select(site => Language.GetTextValue($"Mods.XianXia.Biomes.{site.Name}.DisplayName")));

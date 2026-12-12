@@ -264,8 +264,13 @@ public class SectLedger : ModItem
         }
         string chest = stones < QiDrawingTalisman.SpiritStoneCost
             ? "\n" + MaterialDropSources.UndergroundChestStoneHint() : "";
-        return materials + chest + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
+        string slime = gels < QiDrawingTalisman.SpiritGelCost ? "\n" + SpiritGelSourceHint(gel) : "";
+        return materials + chest + slime + "\n" + fishing + ArenaRecipeGuidance(ModContent.ItemType<SpiritVeinIncense>(), player);
     }
+
+    private static string SpiritGelSourceHint(int gel) => Guidance("SpiritGelSource").Format(
+        Lang.GetItemNameValue(gel),
+        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
 
     private static string FishingPolePreparation(Player player, bool local)
     {
@@ -891,8 +896,7 @@ public class SectLedger : ModItem
                         result += "\n" + text;
                 else if (group.Key == ModContent.ItemType<SpiritGel>())
                 {
-                    result += "\n" + Guidance("SpiritGelSource").Format(Lang.GetItemNameValue(group.Key),
-                        Lang.GetNPCNameValue(ModContent.NPCType<global::XianXia.Content.NPCs.Enemies.WanderingSpiritSlime>()));
+                    result += "\n" + SpiritGelSourceHint(group.Key);
                     int crate = ModContent.ItemType<SpiritVeinFishingCrate>();
                     if (CarriedCount(player, crate, 1) > 0)
                         result += "\n" + Guidance("SpiritGelOpenCrate").Format(Lang.GetItemNameValue(crate), Lang.GetItemNameValue(group.Key));
