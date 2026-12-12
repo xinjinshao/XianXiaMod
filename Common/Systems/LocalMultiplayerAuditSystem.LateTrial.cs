@@ -32,7 +32,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (server && seeded == 0)
         {
             if (!state.NetworkInitialized || !File.Exists(Path.Combine(Main.SavePath, $"start-{stage}.enabled"))) return;
-            if (observer.active || (lateIndex == 0 && state.CaptureSnapshot().Stage != 0)) { FailWipe("late trial fixture"); return; }
+            bool firstTrial = lateIndex == 0 || File.Exists(Path.Combine(Main.SavePath, "focused-trial-tooltip.enabled"));
+            if (observer.active || (firstTrial && state.CaptureSnapshot().Stage != 0)) { FailWipe("late trial fixture"); return; }
             state.ApplySnapshot(state.CaptureSnapshot() with { Stage = (byte)stage, Discovered = true, ClearedStages = (ushort)prior });
             if (!state.TryRetryTribulation()) { FailWipe("late trial start"); return; }
             state.SyncPlayer(-1, -1, false);
