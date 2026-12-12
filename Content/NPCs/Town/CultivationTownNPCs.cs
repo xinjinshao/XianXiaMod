@@ -69,6 +69,10 @@ public abstract class CultivationTownNPC : ModNPC
 
     protected static string WithServiceHints(string npc, string dialogue) =>
         dialogue + "\n\n" + Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc}")
+        + (npc != nameof(FallenHeavenMessenger) ? ""
+            : "\n" + (DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None
+                ? Language.GetTextValue("Mods.XianXia.TownGuidance.RouteSelectionService")
+                : Language.GetTextValue("Mods.XianXia.TownGuidance.RouteLockedService")))
         + ReputationShopHint(npc, Main.LocalPlayer)
         + InscriptionShopHint(npc, Main.LocalPlayer)
         + ArtificerShopHint(npc, Main.LocalPlayer)

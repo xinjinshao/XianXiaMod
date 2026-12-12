@@ -66,7 +66,9 @@ public partial class SummonAuditSystem
                 if (seller.Item2 == "HeavenDaoFragment" && wallet == 0 && profile.Adjustment == 1.0)
                 {
                     string dialogue = npc.ModNPC.GetChat();
-                    foreach (string itemName in new[] { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag", "DaoSeveringAltar" })
+                    var mentionedItems = new List<string> { "HeavenDaoRouteHint", "RouteMaterial", "OldHeavenDaoCoreBag" };
+                    if (DownedBossSystem.ChosenRoute == DownedBossSystem.EndgameRoute.None) mentionedItems.Add("DaoSeveringAltar");
+                    foreach (string itemName in mentionedItems)
                         check(dialogue.Contains(Lang.GetItemNameValue(mod.Find<ModItem>(itemName).Type), StringComparison.Ordinal),
                             $"native messenger route dialogue identifies the registered item {itemName}");
                 }

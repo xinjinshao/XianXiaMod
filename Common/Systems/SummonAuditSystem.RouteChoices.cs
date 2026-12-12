@@ -528,6 +528,17 @@ public partial class SummonAuditSystem
                                 && chat.Contains(Language.GetTextValue($"Mods.XianXia.TownGuidance.Services.{npc.Name}"), StringComparison.Ordinal)
                                 && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal),
                                 $"native town dialogue follows the synchronized world route for either viewer: {npc.Name}/{language}/{route}/{viewer}");
+                            if (npc.Name == "FallenHeavenMessenger")
+                            {
+                                const string lockedService = "Mods.XianXia.TownGuidance.RouteLockedService";
+                                const string selectionService = "Mods.XianXia.TownGuidance.RouteSelectionService";
+                                string readOnlyHint = Language.GetTextValue(lockedService);
+                                string selectionHint = Language.GetTextValue(selectionService);
+                                check(readOnlyHint != lockedService && selectionHint != selectionService
+                                    && chat.Contains(readOnlyHint, StringComparison.Ordinal) == (route != 0)
+                                    && chat.Contains(selectionHint, StringComparison.Ordinal) == (route == 0),
+                                    $"native messenger distinguishes route selection from read-only review: {language}/{route}/{viewer}");
+                            }
                             if (retryExpected)
                             {
                                 string retry = Language.GetTextValue("Mods.XianXia.Items.SectLedger.Guidance.RetryTribulation");
@@ -653,7 +664,8 @@ public partial class SummonAuditSystem
                             check(endings.All(ending => !chat.StartsWith(Language.GetTextValue(prefix + ending), StringComparison.Ordinal))
                                 && !chat.Contains("Mods.XianXia.", StringComparison.Ordinal)
                                 && (npc.Name != "FallenHeavenMessenger"
-                                    || chat.StartsWith(Language.GetTextValue(prefix + "RouteNeedsCore", recordedRoute), StringComparison.Ordinal)),
+                                    || chat.StartsWith(Language.GetTextValue(prefix + "RouteNeedsCore", recordedRoute), StringComparison.Ordinal)
+                                    && chat.Contains(Language.GetTextValue("Mods.XianXia.TownGuidance.RouteLockedService"), StringComparison.Ordinal)),
                                 $"native {npc.Name} dialogue accounts for the missing Core defeat: {language}/{route}/{viewer}");
                         }
                     }
