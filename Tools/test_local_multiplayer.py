@@ -845,7 +845,8 @@ def run(engine, dotnet, package, readers, world):
     fishing_awaken_reload = (fishing_restart and not fishing_moonbone) or "--fishing-awaken-reload" in sys.argv
     fishing_awaken = fishing_awaken_reload or "--fishing-awaken" in sys.argv
     fishing_reload = fishing_moonbone or fishing_awaken_reload or "--fishing-reload" in sys.argv
-    fishing_open = bool(fishing_hardmode_sites) or fishing_furnace or fishing_greenwood or fishing_moonbone or fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
+    fishing_natural_crate = "--fishing-natural-crate" in sys.argv
+    fishing_open = fishing_natural_crate or bool(fishing_hardmode_sites) or fishing_furnace or fishing_greenwood or fishing_moonbone or fishing_awaken or fishing_reload or "--fishing-open" in sys.argv
     fishing_land = fishing_open or "--fishing-land" in sys.argv
     fishing_natural_bite = "--fishing-natural-bite" in sys.argv
     fishing_cast = fishing_land or fishing_natural_bite or "--fishing-cast" in sys.argv
@@ -968,6 +969,8 @@ def run(engine, dotnet, package, readers, world):
         elif summons:
             if fishing_cast:
                 (save / "fishing-cast.enabled").touch()
+            if fishing_natural_crate:
+                (save / "fishing-natural-crate.enabled").touch()
             if fishing_natural_bite:
                 (save / "fishing-natural-bite.enabled").touch()
             if fishing_land:
@@ -1548,7 +1551,16 @@ def run(engine, dotnet, package, readers, world):
                 if fishing_land:
                     for name in roles:
                         (root / name / "fish-for-crate.enabled").touch()
-                    wait_for("Reader0", "Loopback fishing crate bite Reader0 frames=")
+                    if fishing_natural_crate:
+                        prefix = "Loopback natural fishing crate bite Reader0 milliseconds="
+                        wait_for("Reader0", prefix, timeout=840)
+                        log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
+                        elapsed, bites = map(int, re.search(re.escape(prefix) + r"(\d+) bites=(\d+)", log).groups())
+                        if elapsed <= 0 or bites <= 0:
+                            raise RuntimeError(f"Invalid natural crate sample: {elapsed} ms, {bites} bites")
+                        print(f"Verified a natural crate bite after {elapsed} ms and {bites} bites", flush=True)
+                    else:
+                        wait_for("Reader0", "Loopback fishing crate bite Reader0 frames=")
                     for name in roles:
                         wait_for(name, f"Loopback fishing crate landed {name} inventory=1 observer=0")
                     print("Verified a native fished crate delivered to the angler on all peers", flush=True)
@@ -2107,4 +2119,4 @@ def run(engine, dotnet, package, readers, world):
 
 
 if __name__ == "__main__":
-    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))
+    run(*(Path(arg).resolve() for arg in sys.argv[1:] if not arg.startswith(("--heaven-court-walk=", "--furnace-workshop-index=", "--extra-mod=", "--tooltip-stage=", "--boss-scaling-players=")) and arg not in ("--thunder-shrine-land", "--thunder-shrine-chest", "--furnace-workshop-chain", "--furnace-workshop-smelt", "--furnace-workshop-chest", "--sect-ruin-stock", "--sect-ruin-chest", "--greenwood-garden-right", "--greenwood-garden-brew", "--greenwood-garden-chest", "--shallow-chamber-chest", "--shallow-chamber-mine", "--shallow-mine-contend", "--shallow-chamber-right", "--star-rope", "--star-rope-chest", "--moonbone-walk", "--heaven-court-walk", "--heaven-court-chest", "--moonbone-chest", "--moonbone-chest-walk", "--tide-natural", "--tide", "--sessions", "--catalog", "--bosses", "--furnace-slam", "--furnace-slam-wall", "--furnace-slam-breach", "--furnace-slam-mine", "--furnace-slam-late", "--furnace-slam-cancel", "--furnace-slam-reuse", "--handoff", "--reconnect", "--master", "--progression", "--progression-housing", "--late-trial", "--late-trial-token", "--late-trial-tooltip", "--late-trial-tooltip-zh", "--tooltip-through-clear", "--ambient", "--ambient-roof", "--ambient-visual", "--summons", "--fishing-cast", "--fishing-natural-bite", "--fishing-natural-crate", "--fishing-land", "--fishing-open", "--fishing-greenwood", "--fishing-furnace", "--fishing-star-abyss", "--fishing-thunder", "--fishing-sect", "--fishing-heaven", "--fishing-moonbone", "--fishing-awaken", "--fishing-reload", "--fishing-awaken-reload", "--fishing-restart", "--fishing-crate", "--fishing-crate-gate", "--fishing-crate-moonbone", "--starter-natural-slime", "--starter-natural-awakening", "--summons-unlocked", "--summons-threshold", "--summons-player-threshold", "--summons-player-recovery", "--summons-last", "--summons-reload", "--casts", "--arrays", "--array-range", "--array-exit", "--array-handoff", "--commissions", "--ammo", "--commission-recovery", "--commission-partial", "--cast-stress")))

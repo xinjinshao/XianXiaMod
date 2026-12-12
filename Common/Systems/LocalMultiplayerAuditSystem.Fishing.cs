@@ -81,6 +81,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         bool landCrate = File.Exists(Path.Combine(root, "fishing-land.enabled"));
         bool naturalBite = File.Exists(Path.Combine(root, "fishing-natural-bite.enabled"));
+        bool naturalCrate = File.Exists(Path.Combine(root, "fishing-natural-crate.enabled"));
         bool awaken = File.Exists(Path.Combine(root, "fishing-awaken.enabled"));
         var (fishingCrate, biomeTile) = FishingCastSite(root);
         int tier = fishingCrate.ProgressionTier;
@@ -142,6 +143,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 angler.inventory[rodSlot] = new Item(rodType);
                 angler.inventory[baitSlot] = new Item(baitType, landCrate ? 99 : 5);
+                if (naturalCrate)
+                    angler.AddBuff(BuffID.Crate, 60 * 60 * 15);
                 fishingPondPrepared = true;
             }
         }
@@ -178,7 +181,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
             }
             else if (!naturalBite && File.Exists(Path.Combine(root, "fish-for-crate.enabled")))
-                CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand, fishingCrate);
+                CheckFishingCatch(angler, localAngler, rodSlot, bobberType, x + aimOffset, y + 4, stand, fishingCrate, naturalCrate);
             return;
         }
         if (++fishingCastTicks > 480)
@@ -205,7 +208,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             if (++fishingWetTicks < 15) return;
             Report($"Loopback fishing bobber landed {role} identity={projectile.identity}");
             fishingBobberReported = true;
-            if (naturalBite)
+            if (naturalBite || naturalCrate)
                 fishingNaturalLandedAt = System.Diagnostics.Stopwatch.GetTimestamp();
             else if (!landCrate)
                 role = null;
@@ -215,7 +218,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     }
 
     private void CheckFishingCatch(Player angler, bool localAngler, int rodSlot, int bobberType, int aimX, int aimY, Vector2 stand,
-        CultivationFishingCrate fishingCrate)
+        CultivationFishingCrate fishingCrate, bool naturalCrate)
     {
         bool moonbone = fishingCrate is MoonboneFishingCrate;
         int crate = fishingCrate.Type;
@@ -257,8 +260,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         var bobber = Main.projectile.FirstOrDefault(p => p.active && p.bobber && p.owner == angler.whoAmI && p.type == bobberType);
         if (localAngler && !fishingReelStarted)
         {
-            // Advance native bobber updates in bounded batches so this case does not wait for real-time bites.
-            angler.accFishingLine = angler.cratePotion = true;
+            angler.accFishingLine = true;
+            if (!naturalCrate) angler.cratePotion = true;
             if (bobber == null)
             {
                 UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
@@ -266,18 +269,25 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             fishingReelTicks = 0;
-            for (int i = 0; i < 40 && bobber.active && bobber.wet; i++)
+            // The timed sample observes ordinary game ticks. Other scenarios advance bounded batches.
+            for (int i = 0; i < (naturalCrate ? 1 : 40) && bobber.active && bobber.wet; i++)
             {
                 bool biting = bobber.ai[1] < 0;
                 if (biting && !fishingBiting) fishingBites++;
                 fishingBiting = biting;
                 if (biting && (bobber.ai.Contains((float)crate) || bobber.localAI.Contains((float)crate)))
                 {
+                    if (naturalCrate)
+                    {
+                        long milliseconds = (long)System.Diagnostics.Stopwatch.GetElapsedTime(fishingNaturalLandedAt).TotalMilliseconds;
+                        Report($"Loopback natural fishing crate bite {role} milliseconds={milliseconds} bites={fishingBites}");
+                    }
                     Report($"Loopback fishing crate bite {role} frames={fishingUpdateFrames}");
                     UseAuditItemOnTile(angler, rodSlot, aimX, aimY, stand);
                     fishingReelStarted = true;
                     break;
                 }
+                if (naturalCrate) break;
                 var previousRandom = Main.rand;
                 try
                 {
