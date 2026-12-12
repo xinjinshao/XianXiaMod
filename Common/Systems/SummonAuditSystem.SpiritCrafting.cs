@@ -8,6 +8,7 @@ using Terraria.ModLoader.IO;
 using Terraria.ObjectData;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
+using XianXia.Content.Items.Stations;
 using XianXia.Content.Items.TreasureBags;
 using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Tiles.Stations;
@@ -123,6 +124,11 @@ public partial class SummonAuditSystem
                 Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
             SetWorldProgress(0);
             AuditEarnedFurnaceContract(check, actor, x, y, stones);
+            for (int dx = 0; dx < tiles.GetLength(0); dx++)
+            for (int dy = 0; dy < tiles.GetLength(1); dy++)
+                Main.tile[x + dx - 4, y + dy - 7].ClearEverything();
+            SetWorldProgress(4);
+            AuditEarnedCelestialPuppet(check, actor, x, y, stones);
         }
         finally
         {
@@ -146,9 +152,68 @@ public partial class SummonAuditSystem
         int slag = ModContent.ItemType<FurnaceSlagIron>();
         int ember = ModContent.ItemType<OldFurnaceEmber>();
         int contract = ModContent.ItemType<FurnaceAshSpiritContract>();
-        int bossType = ModContent.NPCType<BlackFurnaceIronGolem>();
-        int bagType = ModContent.ItemType<BlackFurnaceIronGolemBag>();
-        const string bossId = "black_furnace_iron_golem";
+        for (int dx = -2; dx <= 1; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        bool bench = WorldGen.PlaceObject(x - 2, y, TileID.WorkBenches);
+        bool forge = WorldGen.PlaceObject(x, y, ModContent.TileType<ArtifactForgeTile>());
+        actor.AdjTiles();
+        check(bench && forge && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<ArtifactForgeTile>()],
+            "native earned furnace crafting reaches the placed workbench and artifact forge");
+
+        AuditEarnedContractLoot(check, actor, x, y, "black_furnace_iron_golem",
+            ModContent.NPCType<BlackFurnaceIronGolem>(), ModContent.ItemType<BlackFurnaceIronGolemBag>(),
+            new[] { (slag, 16), (stones, 18) }, mode =>
+            {
+                check(CountSpiritCraftingMaterial(actor, ember) == 0 && CountSpiritCraftingMaterial(actor, contract) == 0,
+                    $"native furnace defeats do not grant crafted items in mode {mode}");
+                CraftProgressionAuditItem(check, actor, ember);
+                CraftProgressionAuditItem(check, actor, ember);
+                int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+                check(CountSpiritCraftingMaterial(actor, ember) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
+                    $"native earned furnace contract consumes both embers and is usable in mode {mode}");
+            });
+    }
+
+    private static void AuditEarnedCelestialPuppet(Action<bool, string> check, Player actor, int x, int y, int stones)
+    {
+        int seal = ModContent.ItemType<HeavenTabletSeal>();
+        int fragments = ModContent.ItemType<HeavenDaoFragment>();
+        int furnace = ModContent.ItemType<HeavenFireFurnace>();
+        int furnaceTile = ModContent.TileType<HeavenFireFurnaceTile>();
+        int contract = ModContent.ItemType<CelestialPuppetToken>();
+        for (int dx = -2; dx < 4; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
+        check(WorldGen.PlaceObject(x - 2, y, TileID.MythrilAnvil), "native celestial puppet fixture places a Mythril Anvil");
+
+        AuditEarnedContractLoot(check, actor, x, y, "heaven_tablet_guardian",
+            ModContent.NPCType<HeavenTabletGuardian>(), ModContent.ItemType<HeavenTabletGuardianBag>(),
+            new[] { (seal, 1), (fragments, 24), (stones, 24) }, mode =>
+            {
+                actor.AdjTiles();
+                int empty = Array.FindIndex(actor.inventory, 0, 58, item => item.IsAir);
+                check(empty >= 0 && actor.adjTile[TileID.MythrilAnvil] && !actor.adjTile[furnaceTile],
+                    $"native guardian reward crafter starts beside the anvil without a heaven fire furnace in mode {mode}");
+                actor.inventory[empty] = new Item(ItemID.TitaniumForge);
+                int stationSlot = CraftProgressionAuditItem(check, actor, furnace);
+                check(CountSpiritCraftingMaterial(actor, ItemID.TitaniumForge) == 0,
+                    $"native heaven fire furnace accepts and consumes a Titanium Forge in mode {mode}");
+                UseCraftedArenaPlaceable(actor, stationSlot, x, y);
+                actor.AdjTiles();
+                check(actor.inventory[stationSlot].IsAir && actor.adjTile[furnaceTile],
+                    $"native crafted heaven fire furnace is placed and usable in mode {mode}");
+                int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+                check(actor.inventory[contractSlot].ModItem.CanUseItem(actor), $"native guardian rewards yield a usable celestial puppet in mode {mode}");
+                var data = TileObjectData.GetTileData(furnaceTile, 0);
+                for (int dx = 0; dx < data.Width; dx++)
+                for (int dy = 0; dy < data.Height; dy++)
+                    Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
+            });
+    }
+
+    private static int CountSpiritCraftingMaterial(Player actor, int type) =>
+        actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
+
+    private static void AuditEarnedContractLoot(Action<bool, string> check, Player actor, int x, int y,
+        string bossId, int bossType, int bagType, (int Type, int Cost)[] materials, Action<int> craft)
+    {
         var world = ModContent.GetInstance<DownedBossSystem>();
         var progression = new TagCompound();
         world.SaveWorldData(progression);
@@ -156,18 +221,16 @@ public partial class SummonAuditSystem
         var existingNpcs = Main.npc.Where(npc => npc.active).ToHashSet();
         var existingItems = Main.item.Where(item => item.active).ToHashSet();
         var killCounts = (int[])NPC.killCount.Clone();
+        int[] rewardTypes = materials.Select(material => material.Type).ToArray();
+        bool HasMaterials() => materials.All(material => CountSpiritCraftingMaterial(actor, material.Type) >= material.Cost);
+        using var audio = new MonoMod.RuntimeDetour.Hook(typeof(Player).GetMethod("ItemCheck_PlayInstruments",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!,
+            (Action<Action<Player, Item>, Player, Item>)((_, _, _) => { }));
 
         try
         {
             Main.getGoodWorld = Main.zenithWorld = false;
             Main.combatText = context.combatText.Select(_ => new CombatText { active = true }).ToArray();
-            for (int dx = -2; dx <= 1; dx++) Main.tile[x + dx, y + 1].ResetToType(TileID.Stone);
-            bool bench = WorldGen.PlaceObject(x - 2, y, TileID.WorkBenches);
-            bool forge = WorldGen.PlaceObject(x, y, ModContent.TileType<ArtifactForgeTile>());
-            actor.AdjTiles();
-            check(bench && forge && actor.adjTile[TileID.WorkBenches] && actor.adjTile[ModContent.TileType<ArtifactForgeTile>()],
-                "native earned furnace crafting reaches the placed workbench and artifact forge");
-
             foreach (int mode in new[] { GameModeID.Normal, GameModeID.Expert, GameModeID.Master })
             {
                 Main.GameMode = mode;
@@ -175,35 +238,30 @@ public partial class SummonAuditSystem
                 Main.mouseItem = new Item();
                 Main.stackSplit = 0;
                 for (int slot = 0; slot < actor.inventory.Length; slot++) actor.inventory[slot] = new Item();
-                int Count(int type) => actor.inventory.Take(58).Where(item => item.type == type).Sum(item => item.stack);
-
-                for (int defeat = 0; defeat < 3 && (Count(stones) < 18 || Count(slag) < 16); defeat++)
+                for (int defeat = 0; defeat < 3 && !HasMaterials(); defeat++)
                 {
                     int slot = NPC.NewNPC(actor.GetSource_FromThis(), x * 16 + 200, y * 16, bossType);
-                    check(slot < Main.maxNPCs && Main.npc[slot].active, $"native furnace reward encounter starts in mode {mode}");
+                    check(slot < Main.maxNPCs && Main.npc[slot].active, $"native {bossId} reward encounter starts in mode {mode}");
                     NPC boss = Main.npc[slot];
                     boss.target = actor.whoAmI;
-                    AuditDefeatForProgressionLoot(check, actor, boss, existingItems, bagType, slag, stones);
+                    AuditDefeatForProgressionLoot(check, actor, boss, existingItems, bagType, rewardTypes);
                     check(!boss.active && DownedBossSystem.DownedBosses.Contains(bossId),
-                        $"native furnace reward encounter ends in a registered defeat in mode {mode}");
+                        $"native {bossId} reward encounter ends in a registered defeat in mode {mode}");
                     foreach (Item drop in Main.item.Where(item => item.active && !existingItems.Contains(item)))
                     {
-                        if (drop.type == slag || drop.type == stones)
+                        if (rewardTypes.Contains(drop.type))
                             check(actor.GetItem(actor.whoAmI, drop.Clone(), GetItemSettings.InventoryEntityToPlayerInventorySettings).IsAir,
-                                $"native furnace reward enters the character inventory in mode {mode}");
+                                $"native {bossId} reward enters the character inventory in mode {mode}");
                         drop.TurnToAir();
                     }
                 }
 
-                int beforeSlag = Count(slag), beforeStones = Count(stones);
-                check(beforeSlag >= 16 && beforeStones >= 18 && Count(ember) == 0 && Count(contract) == 0,
-                    $"native furnace defeats fund the full chain without granted materials in mode {mode}");
-                CraftProgressionAuditItem(check, actor, ember);
-                CraftProgressionAuditItem(check, actor, ember);
-                int contractSlot = CraftProgressionAuditItem(check, actor, contract);
-                check(Count(slag) == beforeSlag - 16 && Count(stones) == beforeStones - 18 && Count(ember) == 0
-                    && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
-                    $"native earned furnace contract consumes both embers and the exact total materials in mode {mode}");
+                check(HasMaterials(), $"native {bossId} defeats fund the crafting chain in mode {mode}");
+                int[] before = rewardTypes.Select(type => CountSpiritCraftingMaterial(actor, type)).ToArray();
+                craft(mode);
+                for (int i = 0; i < materials.Length; i++)
+                    check(CountSpiritCraftingMaterial(actor, materials[i].Type) == before[i] - materials[i].Cost,
+                        $"native {bossId} craft consumes the exact earned material {materials[i].Type} in mode {mode}");
             }
         }
         finally
