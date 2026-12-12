@@ -171,6 +171,7 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
                 if sum(check.startswith(prefix) for check in checks) != 1:
                     raise RuntimeError(f"Fishing audit report lacks one sale result for {family} crate at {profile} prices")
             for liquid in liquids:
+                validate_fishing_sample(checks, family, liquid)
                 if family == "SpiritVein" and liquid == "honey":
                     # The starter path opens as many crates as the fished incense needs.
                     if "native honey angler funds the entire incense from landed crates" not in checks:
@@ -179,6 +180,21 @@ def validate_scope(result, scope, *, expect_calamity=False, expect_boss_checklis
                 prefix = f"native landed {family}FishingCrate in {liquid} opens once "
                 if sum(check.startswith(prefix) for check in checks) != 1:
                     raise RuntimeError(f"Fishing audit report lacks one landed and opened {family} crate in {liquid}")
+
+
+def validate_fishing_sample(checks, family, liquid):
+    prefix = f"native pond sample {family}FishingCrate honey={liquid == 'honey'} "
+    rows = [check.removeprefix(prefix) for check in checks if check.startswith(prefix)]
+    pattern = r"checks=(\d+) calls=(\d+) honeyFlags=(\d+) eligible=(\d+) converted=(\d+) unexpected=(\d+)"
+    sample = re.fullmatch(pattern, rows[0]) if len(rows) == 1 else None
+    if sample is None:
+        raise RuntimeError(f"Fishing audit report lacks one pond sample for {family} in {liquid}")
+    attempts, calls, honey_flags, eligible, converted, unexpected = map(int, sample.groups())
+    # Fixed-seed integration samples catch large changes, while source tests pin the exact half-roll.
+    if not (24 <= eligible <= calls <= attempts and 0 <= honey_flags <= calls
+            and (honey_flags > 0) == (liquid == "honey")
+            and eligible <= 4 * converted <= 3 * eligible and unexpected == 0):
+        raise RuntimeError(f"Fishing audit pond sample outside expected bounds for {family} in {liquid}: {rows[0]}")
 
 
 def validate_world_generation_disabled(result):

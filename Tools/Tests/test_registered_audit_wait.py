@@ -777,9 +777,16 @@ class AuditWaitTests(unittest.TestCase):
             for family in ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
             for profile in ("neutral", "happy", "discount", "unhappy")
         ]
+        samples = [
+            f"native pond sample {family}FishingCrate honey={honey} checks=4096 calls=3800 "
+            f"honeyFlags={1800 if honey else 0} eligible=48 converted=24 unexpected=0"
+            for family in ("SpiritVein", "Greenwood", "Furnace", "StarAbyss", "Thunder", "Sect", "Heaven", "Moonbone")
+            for honey in (False, True)
+        ]
         for hive in (False, True):
             with self.subTest(hive=hive):
-                complete = [catch, inventory] + sales + [check for check in landings if hive or " in water " in check]
+                complete = ([catch, inventory] + sales + [check for check in samples if hive or "honey=False" in check]
+                            + [check for check in landings if hive or " in water " in check])
                 if hive:
                     with self.assertRaisesRegex(RuntimeError, "lacks the fished honey incense ingredients"):
                         runner.validate_scope({**report, "specialWorldFlags": {"NotTheBeesWorld": True}, "checks": complete}, "fishing")
@@ -793,6 +800,20 @@ class AuditWaitTests(unittest.TestCase):
                         runner.validate_scope({**scoped, "checks": checks}, "fishing")
         with self.assertRaisesRegex(RuntimeError, "missing the world honey flag"):
             runner.validate_scope({**report, "checks": [catch, inventory] + landings}, "fishing")
+
+    def test_fishing_pond_requires_unique_consistent_sample_with_both_outcomes(self):
+        valid = ("native pond sample SpiritVeinFishingCrate honey=False checks=32768 calls=18085 "
+                 "honeyFlags=0 eligible=68 converted=33 unexpected=0")
+        runner.validate_fishing_sample([valid], "SpiritVein", "water")
+        for checks in ([], [valid, valid], [valid.replace("converted=33", "converted=x")]):
+            with self.assertRaisesRegex(RuntimeError, "lacks one pond sample"):
+                runner.validate_fishing_sample(checks, "SpiritVein", "water")
+        for old, new in (("converted=33", "converted=4"), ("converted=33", "converted=60"),
+                         ("eligible=68 converted=33", "eligible=20 converted=10"),
+                         ("unexpected=0", "unexpected=1"), ("honeyFlags=0", "honeyFlags=2"),
+                         ("calls=18085", "calls=32769")):
+            with self.subTest(change=new), self.assertRaisesRegex(RuntimeError, "outside expected bounds"):
+                runner.validate_fishing_sample([valid.replace(old, new)], "SpiritVein", "water")
 
     def test_town_world_requires_resident_and_paired_world(self):
         script = str(Path(__file__).parents[1] / "verify_registered_summons.py")
