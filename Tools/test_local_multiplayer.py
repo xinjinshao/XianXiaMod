@@ -1390,6 +1390,13 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / "mine-starter-ore.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback starter workbench supplies {name} mined=3 gel={collected}")
+                    (root / "Reader0" / "craft-starter-workbench.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter workbench crafted {name}")
+                    for name in roles:
+                        (root / name / "place-starter-workbench.enabled").touch()
+                    for name in roles:
+                        wait_for(name, f"Loopback starter workbench placed {name}")
                     for name in roles:
                         (root / name / "craft-starter-talisman.enabled").touch()
                     for name in roles:
@@ -1398,7 +1405,7 @@ def run(engine, dotnet, package, readers, world):
                         (root / name / "use-starter-talisman.enabled").touch()
                     for name in roles:
                         wait_for(name, f"Loopback starter talisman awakened {name} stage=1 observer=0")
-                    print(f"Verified mining three stones, natural gel pickup of {collected}, talisman crafting and authoritative awakening", flush=True)
+                    print(f"Verified mining three stones, natural gel pickup of {collected}, workbench placement, talisman crafting and authoritative awakening", flush=True)
                     return
                 print(f"Verified natural starter slime and gel pickup of {collected} on server and both clients", flush=True)
                 return

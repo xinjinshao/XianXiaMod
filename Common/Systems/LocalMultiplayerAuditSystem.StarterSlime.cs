@@ -24,6 +24,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int naturalGelCycle, naturalGelCollected;
     private bool starterReadyToCraft, starterSeamReported, starterTalismanCrafted, starterTalismanUsed;
     private bool starterSuppliesReported, starterCraftReported;
+    private bool starterBenchCrafted, starterBenchPlaced;
+    private bool starterBenchInventoryReported, starterBenchTileReported;
     private readonly int[] naturalGelBaseline = new int[2];
     private readonly int[] naturalStoneBaseline = new int[2];
     private const int StarterSeamOffset = 9;
@@ -149,8 +151,6 @@ public sealed partial class LocalMultiplayerAuditSystem
                 for (int dx = 0; dx < QiDrawingTalisman.SpiritStoneCost; dx++)
                     Main.tile[x + StarterSeamOffset + dx, y - 1].ResetToType(ore);
                 NetMessage.SendTileSquare(-1, x + StarterSeamOffset, y - 1, QiDrawingTalisman.SpiritStoneCost, 1);
-                WorldGen.PlaceObject(x + 4, y - 1, TileID.WorkBenches);
-                NetMessage.SendTileSquare(-1, x + 4, y - 1, 4, 3);
             }
             return;
         }
@@ -184,6 +184,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report($"Loopback starter ore ready {role} blocks={unmined.Length}");
         }
         bool mine = File.Exists(Path.Combine(root, "mine-starter-ore.enabled"));
+        bool placeBench = File.Exists(Path.Combine(root, "place-starter-workbench.enabled"));
         bool craft = File.Exists(Path.Combine(root, "craft-starter-talisman.enabled"));
         bool use = File.Exists(Path.Combine(root, "use-starter-talisman.enabled"));
         if (!server && role == "Reader0")
@@ -200,7 +201,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                         collector.PickTile(unmined[0], y - 1, new Item(ItemID.CopperPickaxe).pick);
                 }
             }
-            if (craft && !starterTalismanCrafted && !CraftStarterTalisman(collector, talisman, talismanSlot)) return;
+            if (starterSuppliesReported && !starterBenchPlaced)
+                CheckStarterWorkbench(collector, x + 4, y - 1, root);
+            if (craft && !starterTalismanCrafted)
+            {
+                if (!CraftStarterItem(collector, talisman, talismanSlot)) return;
+                starterTalismanCrafted = true;
+            }
             if (use && !starterTalismanUsed)
             {
                 collector.selectedItem = talismanSlot;
@@ -223,6 +230,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             {
                 starterSuppliesReported = true;
                 Report($"Loopback starter workbench supplies {role} mined={QiDrawingTalisman.SpiritStoneCost} gel={naturalGelCollected}");
+            }
+            Item bench = collector.inventory[talismanSlot];
+            if (starterSuppliesReported && !placeBench && !starterBenchInventoryReported
+                && bench.type == ItemID.WorkBench && bench.stack == 1 && !IsStarterBenchPlaced(x + 4, y - 1))
+            {
+                starterBenchInventoryReported = true;
+                Report($"Loopback starter workbench crafted {role}");
+            }
+            if (placeBench && !starterBenchTileReported && bench.IsAir && IsStarterBenchPlaced(x + 4, y - 1))
+            {
+                starterBenchTileReported = true;
+                Report($"Loopback starter workbench placed {role}");
             }
             return;
         }
@@ -253,23 +272,61 @@ public sealed partial class LocalMultiplayerAuditSystem
         role = null;
     }
 
-    private bool CraftStarterTalisman(Player collector, int talisman, int outputSlot)
+    private void CheckStarterWorkbench(Player collector, int x, int y, string root)
+    {
+        const int materialSlot = 9, benchSlot = 8, woodCost = 10;
+        if (!starterBenchCrafted)
+        {
+            if (!File.Exists(Path.Combine(root, "craft-starter-workbench.enabled"))) return;
+            if (!collector.inventory[materialSlot].IsAir
+                || collector.inventory.Take(58).Any(item => item.type == ItemID.Wood))
+            {
+                FailWipe("starter workbench fixture must start without wood");
+                return;
+            }
+            // Wood is fixture supply. Crafting and placement use the original client inventory paths.
+            collector.inventory[materialSlot] = new Item(ItemID.Wood, woodCost);
+            if (!CraftStarterItem(collector, ItemID.WorkBench, benchSlot)) return;
+            if (!collector.inventory[materialSlot].IsAir)
+            {
+                FailWipe("starter workbench did not consume its wood");
+                return;
+            }
+            starterBenchCrafted = true;
+            return;
+        }
+        if (!File.Exists(Path.Combine(root, "place-starter-workbench.enabled"))) return;
+
+        UseAuditPlaceableFromInventory(collector, benchSlot, x, y);
+        if (!collector.inventory[benchSlot].IsAir || !IsStarterBenchPlaced(x, y))
+        {
+            FailWipe("starter workbench placement or inventory debit failed");
+            return;
+        }
+        starterBenchPlaced = true;
+    }
+
+    private static bool IsStarterBenchPlaced(int x, int y) =>
+        Main.tile[x, y].HasTile && Main.tile[x, y].TileType == TileID.WorkBenches
+        && Main.tile[x + 1, y].HasTile && Main.tile[x + 1, y].TileType == TileID.WorkBenches;
+
+    private bool CraftStarterItem(Player collector, int type, int outputSlot)
     {
         collector.AdjTiles();
-        Recipe recipe = AvailableChestRecipe(talisman);
+        Recipe recipe = AvailableChestRecipe(type);
         if (recipe is null || !Main.mouseItem.IsAir || !collector.inventory[outputSlot].IsAir)
         {
-            FailWipe("starter talisman recipe is unavailable at the prepared workbench");
+            FailWipe($"starter recipe {type} is unavailable or the destination is occupied");
             return false;
         }
         Main.CraftItem(recipe);
         Main.mouseLeft = Main.mouseLeftRelease = true;
         ItemSlot.LeftClick(collector.inventory, ItemSlot.Context.InventoryItem, outputSlot);
         Main.mouseLeft = Main.mouseLeftRelease = false;
-        starterTalismanCrafted = collector.inventory[outputSlot].type == talisman
+        bool crafted = collector.inventory[outputSlot].type == type
             && collector.inventory[outputSlot].stack == 1 && Main.mouseItem.IsAir;
-        if (!starterTalismanCrafted) FailWipe("starter recipe did not deliver its talisman");
-        return starterTalismanCrafted;
+        if (!crafted) FailWipe($"starter recipe did not deliver item {type}");
+        return crafted;
     }
 
     private static int StarterGelCount(Player player)
