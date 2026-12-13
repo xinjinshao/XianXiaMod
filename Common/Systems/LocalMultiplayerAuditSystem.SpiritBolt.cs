@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.NPCs.Enemies;
 using XianXia.Content.Projectiles;
 
@@ -17,6 +18,7 @@ public partial class LocalMultiplayerAuditSystem
     private const int CompanionGardenVineHitStep = 108;
     private const int CompanionGardenVineNearStep = 110;
     private const int CompanionGardenVineFarStep = 112;
+    private const int CompanionSummonedVineStep = 114;
     private bool companionSpiritBoltSeen;
     private bool companionBatWarningCancelled;
     private bool companionBatWallVerified, companionBatRebuilding;
@@ -31,7 +33,8 @@ public partial class LocalMultiplayerAuditSystem
     {
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         bool vine = companionStep >= CompanionGardenVineStep;
-        string enemy = vine ? "garden vine" : "talisman bat";
+        bool summonedVine = companionStep >= CompanionSummonedVineStep;
+        string enemy = summonedVine ? "summoned vine" : vine ? "garden vine" : "talisman bat";
         float targetDistance = vine ? 208f : 112f;
         float boltSpeed = vine ? 6f : 5f;
         int warningTick = vine ? 105 : 95;
@@ -52,7 +55,7 @@ public partial class LocalMultiplayerAuditSystem
             {
                 foreach (NPC npc in Main.ActiveNPCs)
                 {
-                    if (!IsAuditNpc(npc)) continue;
+                    if (!IsAuditNpc(npc) && !(summonedVine && LoopbackCompanionTarget.IsGardenVineParent(npc))) continue;
                     npc.active = false;
                     NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
                 }
@@ -70,7 +73,7 @@ public partial class LocalMultiplayerAuditSystem
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             }
             Report($"Loopback {enemy} cleanup {role} step={companionStep}");
-            if (companionStep > (vine ? CompanionGardenVineFarStep : CompanionTalismanBatWallStep))
+            if (companionStep > (vine ? CompanionSummonedVineStep : CompanionTalismanBatWallStep))
             {
                 role = null;
                 return;
@@ -79,6 +82,8 @@ public partial class LocalMultiplayerAuditSystem
             companionPositionFrames = 0;
             companionVineWarningCancelled = false;
             companionVineWarningFrames = 0;
+            companionVineRangeVerified = companionVineRebuilding = false;
+            companionVineRecoveryFrames = 0;
             companionStep++;
             return;
         }
@@ -139,7 +144,21 @@ public partial class LocalMultiplayerAuditSystem
                 if (owner.statLife != CompanionCultivatorLife || peer.statLife != CompanionCultivatorLife
                     || Vector2.DistanceSquared(owner.Center, left) > 256f
                     || Vector2.DistanceSquared(peer.Center, observer) > 256f) return;
-                int slot = NPC.NewNPC(owner.GetSource_FromThis(), (int)origin.X, (int)origin.Y,
+                var source = owner.GetSource_FromThis();
+                if (summonedVine)
+                {
+                    int parentSlot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y - 224,
+                        ModContent.NPCType<GreenwoodMedicineKingEcho>(), ai3: LoopbackCompanionTarget.GardenVineParentMarker,
+                        Target: owner.whoAmI);
+                    if (parentSlot >= Main.maxNPCs)
+                    {
+                        FailWipe("Unable to spawn the vine's Medicine King source");
+                        return;
+                    }
+                    Main.npc[parentSlot].netUpdate = true;
+                    source = Main.npc[parentSlot].GetSource_FromAI();
+                }
+                int slot = NPC.NewNPC(source, (int)origin.X, (int)origin.Y,
                     vine ? ModContent.NPCType<HerbGardenVineSpirit>() : ModContent.NPCType<TalismanBat>(),
                     ai3: vine ? LoopbackCompanionTarget.GardenVineMarker : LoopbackCompanionTarget.TalismanBatMarker,
                     Target: owner.whoAmI);
@@ -199,6 +218,20 @@ public partial class LocalMultiplayerAuditSystem
                 {
                     FailWipe($"Unexpected {enemy} warning: {remaining} frames, aim {aim}");
                     return;
+                }
+                if (summonedVine)
+                {
+                    packet.Position = 0;
+                    bool bound = reader.ReadBoolean();
+                    int parentSlot = reader.ReadInt16();
+                    long session = reader.ReadInt64();
+                    if (!bound || parentSlot < 0 || parentSlot >= Main.maxNPCs || session <= 0
+                        || !Main.npc[parentSlot].active || !LoopbackCompanionTarget.IsGardenVineParent(Main.npc[parentSlot])
+                        || ((GreenwoodMedicineKingEcho)Main.npc[parentSlot].ModNPC).SummonSession != session)
+                    {
+                        FailWipe($"Invalid summoned vine source on {role}: slot={parentSlot}, session={session}");
+                        return;
+                    }
                 }
                 companionLockedAttackWarned = true;
                 Report(rebuilding ? $"Loopback {enemy} rebuilt warning {role} right"

@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ObjectData;
+using XianXia.Content.NPCs.Bosses;
 using XianXia.Content.Items.HandGenerated;
 using XianXia.Content.Items.Materials;
 using XianXia.Content.NPCs.Enemies;
@@ -56,6 +57,7 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
     internal const int JadeWormContactMarker = 6205;
     internal const int TalismanBatMarker = 6206;
     internal const int GardenVineMarker = 6207;
+    internal const int GardenVineParentMarker = 6208;
     internal const float PatrolSpeed = 2.5f;
     private const float PatrolHalfHeight = 100f;
 
@@ -79,12 +81,21 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         && npc.ai[3] is JadeWormMarker or JadeWormContactMarker;
     internal static bool IsTalismanBat(NPC npc) => npc.ModNPC is TalismanBat && npc.ai[3] == TalismanBatMarker;
     internal static bool IsGardenVine(NPC npc) => npc.ModNPC is HerbGardenVineSpirit && npc.ai[3] == GardenVineMarker;
+    internal static bool IsGardenVineParent(NPC npc) =>
+        npc.ModNPC is GreenwoodMedicineKingEcho && npc.ai[3] == GardenVineParentMarker;
 
     public override bool? CanBeHitByProjectile(NPC npc, Projectile projectile) =>
         IsReloadedTarget(npc) && projectile.owner != 0 ? false : null;
 
     public override bool PreAI(NPC npc)
     {
+        if (IsGardenVineParent(npc))
+        {
+            npc.velocity = Vector2.Zero;
+            npc.damage = 0;
+            npc.noGravity = true;
+            return false;
+        }
         if (IsTalismanBat(npc) || IsGardenVine(npc))
         {
             npc.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);

@@ -1406,18 +1406,19 @@ def run(engine, dotnet, package, readers, world):
         if companions and (garden_vine or os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1"):
             roles = ("server", "Reader0", "Reader1")
             enemy = "garden vine" if garden_vine else "talisman bat"
-            cases = (((106, "dodge"), (108, "hit"), (110, "range"), (112, "range")) if garden_vine
+            cases = (((106, "dodge"), (108, "hit"), (110, "range"), (112, "range"), (114, "dodge")) if garden_vine
                      else ((100, "dodge"), (102, "hit"), (104, "wall")))
             for step, result in cases:
+                case_enemy = "summoned vine" if step == 114 else enemy
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
-                    wait_for(role, f"Loopback {enemy} ready {role} step={step}")
+                    wait_for(role, f"Loopback {case_enemy} ready {role} step={step}")
                 (root / "server" / f"companion-{step}.enabled").touch()
                 for role in roles:
-                    wait_for(role, f"Loopback {enemy} warning {role} left step={step}", timeout=150)
+                    wait_for(role, f"Loopback {case_enemy} warning {role} left step={step}", timeout=150)
                     stage = f" step={step}" if result == "range" else ""
-                    wait_for(role, f"Loopback {enemy} {result} {role}{stage} target=")
+                    wait_for(role, f"Loopback {case_enemy} {result} {role}{stage} target=")
                 if result == "wall":
                     (root / "server" / "talisman-bat-remove-wall.enabled").touch()
                     for role in roles:
@@ -1432,7 +1433,7 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
-                    wait_for(role, f"Loopback {enemy} cleanup {role} step={step + 1}")
+                    wait_for(role, f"Loopback {case_enemy} cleanup {role} step={step + 1}")
             print(f"Verified live {enemy} cases across two clients: {', '.join(result for _, result in cases)}", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
