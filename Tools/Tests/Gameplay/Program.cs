@@ -923,7 +923,7 @@ try {
  Check((bool)nativeSummonType.GetMethod("PreAI").Invoke(nativeSummon,null),"Compiled natural shard has no boss binding");
  Check((bool)nativeSummonType.GetMethod("PreKill").Invoke(nativeSummon,null),"Compiled natural shard permits loot path");
  using(var payload=new MemoryStream()){
-  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);}
+  using(var writer=new BinaryWriter(payload,System.Text.Encoding.UTF8,true)){writer.Write(true);writer.Write((short)-1);writer.Write(123L);writer.Write((short)900);writer.Write((byte)0);}
   var bytes=payload.ToArray();
   for(int length=0;length<bytes.Length;length++){
    var before=SummonWire();using var truncated=new MemoryStream(bytes[..length]);
@@ -939,7 +939,7 @@ try {
  }
  foreach(int nativeBindingMutation in new[]{0,1,2}) {
   object bindingShard=Activator.CreateInstance(nativeSummonType),bindingBody=Activator.CreateInstance(nativeTargetNpcType);nativeSummonType.GetProperty("Entity",BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic).SetValue(bindingShard,bindingBody);
-  byte[] fixedBinding;using(var bindingStream=new MemoryStream()){using(var bindingWriter=new BinaryWriter(bindingStream,System.Text.Encoding.UTF8,true)){bindingWriter.Write(true);bindingWriter.Write((short)3);bindingWriter.Write(123L);bindingWriter.Write((short)900);}fixedBinding=bindingStream.ToArray();}
+  byte[] fixedBinding;using(var bindingStream=new MemoryStream()){using(var bindingWriter=new BinaryWriter(bindingStream,System.Text.Encoding.UTF8,true)){bindingWriter.Write(true);bindingWriter.Write((short)3);bindingWriter.Write(123L);bindingWriter.Write((short)900);bindingWriter.Write((byte)0);}fixedBinding=bindingStream.ToArray();}
   nativeSummonType.GetMethod("ReceiveExtraAI").Invoke(bindingShard,new object[]{new BinaryReader(new MemoryStream(fixedBinding))});var replacementBinding=(byte[])fixedBinding.Clone();if(nativeBindingMutation==0)replacementBinding[0]=0;else if(nativeBindingMutation==1)BitConverter.GetBytes((short)2).CopyTo(replacementBinding,1);else BitConverter.GetBytes(124L).CopyTo(replacementBinding,3);
   nativeSummonType.GetMethod("ReceiveExtraAI").Invoke(bindingShard,new object[]{new BinaryReader(new MemoryStream(replacementBinding))});nativeSummonType.GetMethod("ReceiveExtraAI").Invoke(bindingShard,new object[]{new BinaryReader(new MemoryStream(fixedBinding))});using var rejectedWire=new MemoryStream();nativeSummonType.GetMethod("SendExtraAI").Invoke(bindingShard,new object[]{new BinaryWriter(rejectedWire)});var rejectedBytes=rejectedWire.ToArray();Check(rejectedBytes[0]==1&&BitConverter.ToInt16(rejectedBytes,1)==3&&BitConverter.ToInt64(rejectedBytes,3)==123&&BitConverter.ToInt16(rejectedBytes,11)==0,"Compiled rejected source remains bound to original parent with cancelled lifetime");
  }

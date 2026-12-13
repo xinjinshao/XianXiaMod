@@ -15,6 +15,7 @@ namespace XianXia.Content.NPCs.Enemies{public partial class IronShardSpirit:Terr
     internal bool DashAllowsContact => true;
     internal void WriteDashWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
     internal void ReadDashWarning(System.IO.BinaryReader reader) => reader.ReadByte();
+    private void ClearDashWarning() { }
 }}
 
 namespace Terraria.DataStructures{public interface IEntitySource{}public class EntitySource_Parent(object entity):IEntitySource{public object Entity=entity;}public class NaturalSource:IEntitySource{}}

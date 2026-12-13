@@ -97,12 +97,12 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
         NPC.rotation = NPC.velocity.X * 0.04f;
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
-            DrawDashWarning();
+            if (SynchronizeSummonTarget() && HasFinishedSummonWarning()) DrawDashWarning();
             if (dashWarning > 0) dashWarning--;
             return;
         }
-        if (!SynchronizeSummonTarget() || !HasFinishedSummonWarning()) return;
-        if (!NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
+        if (!SynchronizeSummonTarget() || !HasFinishedSummonWarning()
+            || !NPC.GetGlobalNPC<global::XianXia.Common.Systems.SpiritTideEnemies>().CanAttack
             || !global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
@@ -120,7 +120,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
         int remaining = DashInterval - (int)++NPC.localAI[0];
         if (remaining > 0)
         {
-            if (UsesDashWarning && remaining <= DashWarningDuration)
+            if (remaining <= DashWarningDuration)
             {
                 if (dashWarning == 0)
                 {
@@ -134,7 +134,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
             return;
         }
         NPC.localAI[0] = 0f;
-        if (UsesDashWarning && dashWarning == 0) return;
+        if (dashWarning == 0) return;
         float swarmBonus = 1f;
         foreach (NPC other in Main.ActiveNPCs)
         {
@@ -143,8 +143,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
             swarmBonus += 0.25f;
             if (swarmBonus >= 2f) break;
         }
-        Vector2 direction = UsesDashWarning ? dashDirection : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
-        NPC.velocity = direction * (11f * swarmBonus);
+        NPC.velocity = dashDirection * (11f * swarmBonus);
         ClearDashWarning();
         NPC.rotation = NPC.velocity.X * 0.04f;
         NPC.netUpdate = true;
@@ -158,7 +157,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
 
     private void ClearDashWarning()
     {
-        if (dashWarning > 0) NPC.netUpdate = true;
+        if (dashWarning > 0 && Main.netMode != NetmodeID.MultiplayerClient) NPC.netUpdate = true;
         dashWarning = 0;
         dashWarningActive = false;
         dashDirection = Vector2.Zero;

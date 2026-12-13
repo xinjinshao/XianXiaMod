@@ -1137,7 +1137,7 @@ public partial class SummonAuditSystem : ModSystem
                 Check(!Collision.SolidCollision(registeredShard.position,48,48,true)&&!Collision.LavaCollision(registeredShard.position,48,48),"registered entire shard body is terrain-safe");
                 Check(registeredShard.target==0&&registeredShard.netUpdate,"registered safe shard target synchronized");
                 byte[] shardBirthPacket;
-                using(var shardPacket=new MemoryStream()){registeredShard.ModNPC.SendExtraAI(new BinaryWriter(shardPacket));shardBirthPacket=shardPacket.ToArray();Check(shardPacket.Length==13&&BitConverter.ToInt64(shardBirthPacket,3)==furnaceSiteBoss.SummonSession,"registered terrain-safe shard captures furnace encounter source");}
+                using(var shardPacket=new MemoryStream()){registeredShard.ModNPC.SendExtraAI(new BinaryWriter(shardPacket));shardBirthPacket=shardPacket.ToArray();Check(shardPacket.Length==14&&BitConverter.ToInt64(shardBirthPacket,3)==furnaceSiteBoss.SummonSession,"registered terrain-safe shard captures furnace encounter source and idle dash warning");}
                 Check(registeredShard.ai[3]==-45&&!registeredShard.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered shard born in harmless warning");
                 for(int birthFrame=1;birthFrame<=45;birthFrame++){
                     Check(!registeredShard.ModNPC.PreAI()&&registeredShard.active&&!registeredShard.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered shard exact forty-five frame warning");
@@ -1146,6 +1146,8 @@ public partial class SummonAuditSystem : ModSystem
                 Check(registeredShard.ModNPC.PreAI()&&registeredShard.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered shard activates after full warning");
                 registeredShard.ai[3]=-45;Check(registeredShard.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered old AI packet cannot refreeze active shard contact");
                 Check(registeredShard.ModNPC.PreAI()&&registeredShard.ai[3]==0,"registered old warning restored to observed completion");
+                if (registeredShard == registeredShards[0])
+                    AuditSummonedShardDash(Check, registeredShards.Take(3).ToArray(), Main.player[0]);
                 using(var agedShardPacket=new MemoryStream()){registeredShard.ModNPC.SendExtraAI(new BinaryWriter(agedShardPacket));byte[] agedWire=agedShardPacket.ToArray();registeredShard.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(shardBirthPacket)));using var restoredWire=new MemoryStream();registeredShard.ModNPC.SendExtraAI(new BinaryWriter(restoredWire));Check(restoredWire.ToArray().SequenceEqual(agedWire),"registered old source packet cannot extend shard life");}
                 var replacedShardSource=(byte[])shardBirthPacket.Clone();int replacementKind=registeredShard.whoAmI%3;
                 if(replacementKind==0)replacedShardSource[0]=0;else if(replacementKind==1)BitConverter.GetBytes((short)((furnaceSiteIndex+1)%Main.maxNPCs)).CopyTo(replacedShardSource,1);else BitConverter.GetBytes(furnaceSiteBoss.SummonSession+1).CopyTo(replacedShardSource,3);

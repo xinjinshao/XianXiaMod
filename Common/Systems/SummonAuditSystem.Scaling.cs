@@ -333,6 +333,41 @@ public partial class SummonAuditSystem
         finally { (npc.Center, npc.velocity, target.Center) = original; }
     }
 
+    private static void AuditSummonedShardDash(Action<bool, string> check, NPC[] formation, Player target)
+    {
+        NPC shard = formation[0];
+        var original = (target.Center, shard.velocity);
+        Vector2[] centers = formation.Select(npc => npc.Center).ToArray();
+        try
+        {
+            Vector2 origin = new(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            for (int i = 0; i < formation.Length; i++) formation[i].Center = origin + Vector2.UnitY * (i * 40f);
+            shard.velocity = Vector2.Zero;
+            target.Center = origin + Vector2.UnitX * 160f;
+            for (int tick = 0; tick < 50; tick++) shard.ModNPC.PostAI();
+            using var snapshot = new MemoryStream();
+            shard.ModNPC.SendExtraAI(new BinaryWriter(snapshot));
+            snapshot.Position = 13;
+            using var reader = new BinaryReader(snapshot);
+            int cooldown = -1;
+            check(reader.ReadByte() == 25 && reader.ReadSingle() > 0f
+                && !shard.ModNPC.CanHitPlayer(target, ref cooldown) && !shard.ModNPC.CanHitNPC(new NPC()),
+                "summoned shard warns in the locked direction and suppresses contact");
+            target.Center = origin - Vector2.UnitX * 160f;
+            for (int tick = 50; tick < 74; tick++) shard.ModNPC.PostAI();
+            check(shard.velocity == Vector2.Zero && !shard.ModNPC.CanHitPlayer(target, ref cooldown),
+                "summoned shard remains harmless through the final warning tick");
+            shard.ModNPC.PostAI();
+            check(shard.velocity == Vector2.UnitX * 16.5f && shard.ModNPC.CanHitPlayer(target, ref cooldown),
+                "summoned shard releases along its warning with the two-neighbor swarm bonus");
+        }
+        finally
+        {
+            (target.Center, shard.velocity) = original;
+            for (int i = 0; i < formation.Length; i++) formation[i].Center = centers[i];
+        }
+    }
+
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {

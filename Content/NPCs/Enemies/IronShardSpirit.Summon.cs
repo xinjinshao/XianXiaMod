@@ -123,12 +123,11 @@ public partial class IronShardSpirit
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
-        => furnaceSummon ? target.active && !target.dead && HasFinishedSummonWarning() && HasSynchronizedSummonTarget()
-            : DashAllowsContact && global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+        => DashAllowsContact && (furnaceSummon ? target.active && !target.dead && HasFinishedSummonWarning() && HasSynchronizedSummonTarget()
+            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target));
 
-    public override bool CanHitNPC(NPC target) => !furnaceSummon || (HasFinishedSummonWarning() && HasSynchronizedSummonTarget());
-
-    private bool UsesDashWarning => !furnaceSummon;
+    public override bool CanHitNPC(NPC target) => !furnaceSummon
+        || (DashAllowsContact && HasFinishedSummonWarning() && HasSynchronizedSummonTarget());
 
     public override void SendExtraAI(BinaryWriter writer)
     {
@@ -136,7 +135,7 @@ public partial class IronShardSpirit
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
-        if (UsesDashWarning) WriteDashWarning(writer);
+        WriteDashWarning(writer);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -146,13 +145,14 @@ public partial class IronShardSpirit
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
-        if (!bound && !furnaceSummon) ReadDashWarning(reader);
+        ReadDashWarning(reader);
         // Once bound, an entity cannot become natural or adopt another encounter.
         // A client with an unknown (zero) parent session may still receive its first real session.
         if (furnaceSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)
             || (parentSession > 0 && session != parentSession))) {
             rejectedBinding = true;
             remaining = 0;
+            ClearDashWarning();
             return;
         }
         short receivedLifetime = (short)System.Math.Clamp((int)lifetime, 0, MaximumSummonLifetime);
@@ -162,5 +162,6 @@ public partial class IronShardSpirit
         furnaceSummon = bound;
         parentSlot = slot >= 0 && slot < Main.maxNPCs ? slot : (short)-1;
         parentSession = session > 0 ? session : 0;
+        if (rejectedBinding) ClearDashWarning();
     }
 }
