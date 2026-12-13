@@ -66,6 +66,8 @@ public sealed class LoopbackCompanionTarget : GlobalNPC
         {
             npc.noGravity = true;
             npc.damage = 0;
+            if (npc.Center.X < Main.spawnTileX * 16 - 40f)
+                npc.velocity = Vector2.Zero;
             return false;
         }
         if (IsCultivator(npc))
@@ -135,6 +137,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCultivatorStep = 50;
     private const int CompanionLarvaStep = 56;
     private bool companionLarvaSpawned, companionLarvaWarned;
+    private bool companionLarvaLeapt, companionLarvaSlowSeen;
+    private int companionLarvaPostLeapFrames;
     private const int CompanionCultivatorDodgeStep = 52;
     private const int CompanionCultivatorCoverStep = 54;
     private const int CompanionCultivatorLife = 400;
@@ -1402,10 +1406,20 @@ public sealed partial class LocalMultiplayerAuditSystem
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
         Vector2 observer = origin + new Vector2(0f, 112f);
+        Vector2 target = companionLarvaWarned ? right : left;
+        if (companionLarvaLeapt)
+        {
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (!LoopbackCompanionTarget.IsLarva(npc)) continue;
+                target = npc.Center + new Vector2(20f, 0f);
+                break;
+            }
+        }
         if (local != null)
         {
             companionReturnPosition ??= local.Center;
-            PinCompanionPlayer(local, local == owner ? (companionLarvaWarned ? right : left) : observer);
+            PinCompanionPlayer(local, local == owner ? target : observer);
             if (++companionPositionFrames % 5 == 0)
                 NetMessage.SendData(MessageID.PlayerControls, number: local.whoAmI);
             if (companionPositionFrames == 120)
@@ -1415,7 +1429,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!companionLarvaSpawned && (Vector2.DistanceSquared(owner.Center, left) > 16f * 16f
                 || Vector2.DistanceSquared(peer.Center, observer) > 16f * 16f)) return;
-            PinCompanionPlayer(owner, companionLarvaWarned ? right : left);
+            PinCompanionPlayer(owner, target);
             PinCompanionPlayer(peer, observer);
             if (!companionLarvaSpawned)
             {
@@ -1431,6 +1445,37 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionLarvaSpawned = true;
                 return;
             }
+        }
+        if (companionLarvaLeapt)
+        {
+            companionLarvaPostLeapFrames++;
+            if ((local == null || local == peer) && peer.HasBuff(BuffID.Slow))
+            {
+                FailWipe("the larva slowed its distant observer");
+                return;
+            }
+            if (local == null || local == owner)
+            {
+                if (owner.HasBuff(BuffID.Slow) && !companionLarvaSlowSeen)
+                {
+                    companionLarvaSlowSeen = true;
+                    Report($"Loopback larva slow {role} target only");
+                }
+                if (!companionLarvaSlowSeen || owner.HasBuff(BuffID.Slow)) return;
+                if (companionLarvaPostLeapFrames >= 80)
+                {
+                    FailWipe("the larva refreshed slow late in recovery");
+                    return;
+                }
+                Report($"Loopback larva recovery {role} slow expired");
+            }
+            else
+            {
+                if (companionLarvaPostLeapFrames < 65) return;
+                Report($"Loopback larva recovery {role} observer unaffected");
+            }
+            companionStep++;
+            return;
         }
         foreach (NPC npc in Main.ActiveNPCs)
         {
@@ -1458,7 +1503,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                 return;
             }
             Report($"Loopback larva leap {role} left after target switched right");
-            companionStep++;
+            companionLarvaLeapt = true;
             return;
         }
     }

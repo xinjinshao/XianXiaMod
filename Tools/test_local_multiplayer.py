@@ -1401,6 +1401,11 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     for marker in expected:
                         wait_for(role, marker.format(role=role))
+                if step == 56:
+                    for role in roles[:2]:
+                        wait_for(role, f"Loopback larva slow {role} target only")
+                        wait_for(role, f"Loopback larva recovery {role} slow expired")
+                    wait_for("Reader1", "Loopback larva recovery Reader1 observer unaffected")
             print("Verified live Star Abyss Larva warning and locked leap", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_CULTIVATOR_ONLY") == "1":
