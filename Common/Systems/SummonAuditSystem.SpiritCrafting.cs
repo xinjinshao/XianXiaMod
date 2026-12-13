@@ -28,7 +28,7 @@ public partial class SummonAuditSystem
             (ModContent.ItemType<FurnaceAshSpiritContract>(), ModContent.TileType<ArtifactForgeTile>(),
                 new[] { (ModContent.ItemType<OldFurnaceEmber>(), 2), (ModContent.ItemType<FurnaceSlagIron>(), 8), (stones, 12) }),
             (ModContent.ItemType<StarAbyssLarvaContract>(), ModContent.TileType<StarPatternCauldronTile>(),
-                new[] { (ModContent.ItemType<StarCalamityCore>(), 1), (ModContent.ItemType<StarAbyssMembrane>(), 8), (stones, 16) }),
+                new[] { (ModContent.ItemType<StarEclipseCrystal>(), 8), (ModContent.ItemType<StarAbyssMembrane>(), 8), (stones, 16) }),
             (ModContent.ItemType<NascentSoulCloneTalisman>(), ModContent.TileType<SectTrialAltarTile>(),
                 new[] { (ModContent.ItemType<BrokenSwordIntent>(), 8), (ModContent.ItemType<TornScrollPage>(), 12), (stones, 20) }),
             (ModContent.ItemType<CelestialPuppetToken>(), ModContent.TileType<HeavenFireFurnaceTile>(),
@@ -233,7 +233,6 @@ public partial class SummonAuditSystem
     private static void AuditEarnedStarAbyssContract(Action<bool, string> check, Player actor, int x, int y, int stones)
     {
         int crystal = ModContent.ItemType<StarEclipseCrystal>();
-        int core = ModContent.ItemType<StarCalamityCore>();
         int membrane = ModContent.ItemType<StarAbyssMembrane>();
         int cauldron = ModContent.ItemType<StarPatternCauldron>();
         int cauldronTile = ModContent.TileType<StarPatternCauldronTile>();
@@ -247,10 +246,8 @@ public partial class SummonAuditSystem
 
         var sources = new[]
         {
-            new SpiritContractLootSource("moonbone_immortal", ModContent.NPCType<MoonboneImmortal>(),
-                ModContent.ItemType<MoonboneImmortalBag>(), new[] { (core, 1), (stones, 0) }),
             new SpiritContractLootSource("abyssal_star_womb", ModContent.NPCType<AbyssalStarWomb>(),
-                ModContent.ItemType<AbyssalStarWombBag>(), new[] { (crystal, 40), (stones, 40) })
+                ModContent.ItemType<AbyssalStarWombBag>(), new[] { (crystal, 48), (stones, 40) })
         };
         AuditEarnedContractLoot(check, actor, x, y, sources, mode =>
         {
@@ -265,14 +262,20 @@ public partial class SummonAuditSystem
             actor.AdjTiles();
             check(actor.inventory[stationSlot].IsAir && actor.adjTile[cauldronTile],
                 $"native Star Pattern Cauldron can be placed and used in mode {mode}");
+            int crystalsBefore = CountSpiritCraftingMaterial(actor, crystal);
             int contractSlot = CraftProgressionAuditItem(check, actor, contract);
+            check(Main.hardMode && !NPC.downedPlantBoss && !NPC.downedMoonlord
+                && !DownedBossSystem.DownedBosses.Contains("moonbone_immortal")
+                && CountSpiritCraftingMaterial(actor, ModContent.ItemType<StarCalamityCore>()) == 0
+                && CountSpiritCraftingMaterial(actor, crystal) == crystalsBefore - 8,
+                $"native Star Abyss contract consumes eight crystals and needs no late boss progression in mode {mode}");
             check(CountSpiritCraftingMaterial(actor, membrane) == 0 && actor.inventory[contractSlot].ModItem.CanUseItem(actor),
                 $"native earned Star Abyss contract consumes eight membranes and is usable in mode {mode}");
             var data = TileObjectData.GetTileData(cauldronTile, 0);
             for (int dx = 0; dx < data.Width; dx++)
             for (int dy = 0; dy < data.Height; dy++)
                 Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
-        });
+        }, freshProgress: true);
     }
 
     private static int CountSpiritCraftingMaterial(Player actor, int type) =>

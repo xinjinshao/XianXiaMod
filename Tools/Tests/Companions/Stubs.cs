@@ -107,8 +107,7 @@ namespace Terraria {
  public static class Dust {public static void NewDust(Microsoft.Xna.Framework.Vector2 position,int width,int height,int type,float Scale=1){}}
 }
 namespace Terraria.ID {public static class BuffID {public const int OnFire3=1;} public static class DustID {public const int GemEmerald=1;}}
-namespace XianXia.Content.Items.Materials {public class OldFurnaceEmber{} public class FurnaceSlagIron{} public class StarAbyssMembrane{}}
-namespace XianXia.Content.Items.HandGenerated {public class StarCalamityCore{}}
+namespace XianXia.Content.Items.Materials {public class OldFurnaceEmber{} public class FurnaceSlagIron{} public class StarAbyssMembrane{} public class StarEclipseCrystal{}}
 namespace XianXia.Content.Tiles.Stations {public class StarPatternCauldronTile{}}
 
 namespace XianXia.Content.Items.HandGenerated {public class BrokenSwordIntent{} public class TornScrollPage{} public class HeavenTabletSeal{} public class ArchiveRemnantLight{}}

@@ -69,7 +69,7 @@ public class StarAbyssLarvaContract : SpiritContractItem
         player.GetDamage(DamageClass.Summon) += 0.10f;
         player.GetModPlayer<XianXiaPlayer>().spiritualEnergyCostMultiplier *= 1.05f;
     }
-    public override void AddRecipes() => CreateRecipe().AddIngredient<StarCalamityCore>()
+    public override void AddRecipes() => CreateRecipe().AddIngredient<StarEclipseCrystal>(8)
         .AddIngredient<StarAbyssMembrane>(8).AddIngredient<LowGradeSpiritStone>(16)
         .AddTile(ModContent.TileType<StarPatternCauldronTile>()).AddCondition(Condition.Hardmode).Register();
 }
