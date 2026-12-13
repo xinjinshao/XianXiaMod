@@ -1,6 +1,9 @@
 using System;
 using System.IO;
+using System.Linq;
+using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
@@ -65,6 +68,16 @@ public partial class SummonAuditSystem
             actor.armor[4] = new Item();
             RefreshAccessories();
             check(!actor.GetJumpState(ExtraJump.CloudInABottle).Enabled && !actor.buffImmune[BuffID.Electrified],"native unequipped cloud bottle does not regrant jump or immunity after prepared frame resets");
+            var withoutBottle = AuditElectricBoltHits(check, actor);
+            actor.armor[3] = new Item(ModContent.ItemType<TribulationCloudBottle>());
+            RefreshAccessories();
+            var withBottle = AuditElectricBoltHits(check, actor);
+            check(withoutBottle.Inflictions > 0 && withBottle.Inflictions == 0,
+                $"native cloud bottle blocks Electrified from Tesla Turret bolts ({withoutBottle.Inflictions}/{withBottle.Inflictions})");
+            check(withoutBottle.Losses.SequenceEqual(withBottle.Losses),
+                "native cloud bottle preserves the same Tesla Turret bolt damage for each paired hit");
+            actor.armor[3] = new Item();
+            RefreshAccessories();
             foreach (int type in new[] { ModContent.ItemType<GardenWardenMask>(),ModContent.ItemType<InspectorMask>() }) {
                 var item = new Item(type); actor.ApplyEquipVanity(item);
                 check(item.vanity && item.headSlot >= ArmorIDs.Head.Count && EquipLoader.GetEquipSlot(item.ModItem.Mod,item.ModItem.Name,EquipType.Head) == item.headSlot,"native rare masks retain registered independent head slots on new items: " + item.ModItem.Name);
@@ -108,5 +121,46 @@ public partial class SummonAuditSystem
             }
         } finally { Main.player[0] = previous; Main.netMode = mode; Main.myPlayer = local; }
         check(ReferenceEquals(Main.player[0],previous) && Main.netMode == mode && Main.myPlayer == local,"native rare equipment audit restores player and engine mode");
+    }
+
+    private static (int[] Losses, int Inflictions) AuditElectricBoltHits(Action<bool, string> check, Player actor)
+    {
+        var original = (Main.GameMode, Main.rand, Main.combatText, actor.Center, actor.statLife);
+        var losses = new int[12];
+        int inflictions = 0;
+        try
+        {
+            Main.GameMode = GameModeID.Expert;
+            Main.combatText = Enumerable.Range(0, 100).Select(_ => new CombatText { active = true }).ToArray();
+            actor.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            for (int hit = 0; hit < losses.Length; hit++)
+            {
+                Main.rand = new Terraria.Utilities.UnifiedRandom(2697 + hit);
+                actor.statLife = 100;
+                actor.ClearBuff(BuffID.Electrified);
+                actor.immune = false;
+                actor.immuneTime = 0;
+                Array.Clear(actor.hurtCooldowns);
+                int slot = Projectile.NewProjectile(new EntitySource_Misc("XianXiaCloudBottleAudit"), actor.Center,
+                    Vector2.UnitX, ProjectileID.MartianTurretBolt, 12, 0f, actor.whoAmI);
+                check(slot < Main.maxProjectiles, "native Tesla Turret bolt is allocated for the accessory audit");
+                Projectile bolt = Main.projectile[slot];
+                try
+                {
+                    bolt.penetrate = -1;
+                    bolt.Damage();
+                    losses[hit] = 100 - actor.statLife;
+                    check(losses[hit] > 0, "native Tesla Turret bolt collision deals damage");
+                    if (actor.HasBuff(BuffID.Electrified)) inflictions++;
+                }
+                finally { bolt.active = false; }
+            }
+            return (losses, inflictions);
+        }
+        finally
+        {
+            actor.ClearBuff(BuffID.Electrified);
+            (Main.GameMode, Main.rand, Main.combatText, actor.Center, actor.statLife) = original;
+        }
     }
 }
