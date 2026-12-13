@@ -247,35 +247,45 @@ public partial class SummonAuditSystem
                 check(actor.inventory[stationSlot].IsAir && actor.adjTile[furnaceTile],
                     $"native crafted heaven fire furnace is placed and usable in mode {mode}");
                 int contractSlot = CraftProgressionAuditItem(check, actor, contract);
-                Item token = actor.inventory[contractSlot];
-                var previousProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
-                int previousMana = actor.statMana;
-                try
-                {
-                    int cost = actor.GetManaCost(token);
-                    actor.statMana = cost;
-                    check(Main.hardMode && NPC.downedGolemBoss && !NPC.downedMoonlord
-                        && token.ModItem.CanUseItem(actor) && actor.CheckMana(token, pay: true, blockQuickMana: true),
-                        $"native crafted celestial puppet can spend its exact mana cost before Moon Lord in mode {mode}");
-                    token.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, token, 0), actor.Center, Vector2.Zero,
-                        token.shoot, actor.GetWeaponDamage(token), token.knockBack);
-                    check(actor.statMana == 0 && actor.HasBuff(token.buffType)
-                        && Main.projectile.Count(shot => shot.active && !previousProjectiles.Contains(shot)
-                            && shot.owner == actor.whoAmI && shot.type == token.shoot && shot.minionSlots == 1) == 1,
-                        $"native guardian rewards produce one summon with one slot and no spare mana in mode {mode}");
-                }
-                finally
-                {
-                    actor.statMana = previousMana;
-                    actor.ClearBuff(token.buffType);
-                    foreach (Projectile shot in Main.ActiveProjectiles)
-                        if (!previousProjectiles.Contains(shot)) shot.active = false;
-                }
+                check(Main.hardMode && NPC.downedGolemBoss && !NPC.downedMoonlord,
+                    $"native crafted celestial puppet is usable at its intended world stage in mode {mode}");
+                AuditCraftedSpiritFirstUse(check, actor, actor.inventory[contractSlot], slots: 1, mode);
                 var data = TileObjectData.GetTileData(furnaceTile, 0);
                 for (int dx = 0; dx < data.Width; dx++)
                 for (int dy = 0; dy < data.Height; dy++)
                     Main.tile[x + dx - data.Origin.X, y + dy - data.Origin.Y].ClearTile();
             }, freshProgress: true);
+    }
+
+    private static void AuditCraftedSpiritFirstUse(Action<bool, string> check, Player actor, Item token, int slots, int mode)
+    {
+        var previousProjectiles = Main.projectile.Where(shot => shot.active).ToHashSet();
+        int previousMana = actor.statMana;
+        string name = token.ModItem.Name;
+        try
+        {
+            int cost = actor.GetManaCost(token);
+            actor.statMana = cost - 1;
+            check(!actor.CheckMana(token, pay: true, blockQuickMana: true) && actor.statMana == cost - 1 && !actor.HasBuff(token.buffType),
+                $"native crafted {name} cannot pay with one mana missing in mode {mode}");
+
+            actor.statMana = cost;
+            check(token.ModItem.CanUseItem(actor) && actor.CheckMana(token, pay: true, blockQuickMana: true),
+                $"native crafted {name} can spend its exact mana cost in mode {mode}");
+            token.ModItem.Shoot(actor, new EntitySource_ItemUse_WithAmmo(actor, token, 0), actor.Center, Vector2.Zero,
+                token.shoot, actor.GetWeaponDamage(token), token.knockBack);
+            check(actor.statMana == 0 && actor.HasBuff(token.buffType)
+                && Main.projectile.Count(shot => shot.active && !previousProjectiles.Contains(shot) && shot.owner == actor.whoAmI
+                    && shot.type == token.shoot && shot.minionSlots == slots && shot.originalDamage == token.damage) == 1,
+                $"native crafted {name} produces exactly one summon occupying {slots} slots in mode {mode}");
+        }
+        finally
+        {
+            actor.statMana = previousMana;
+            actor.ClearBuff(token.buffType);
+            foreach (Projectile shot in Main.ActiveProjectiles)
+                if (!previousProjectiles.Contains(shot)) shot.active = false;
+        }
     }
 
     private static void AuditEarnedStarAbyssContract(Action<bool, string> check, Player actor, int x, int y, int stones)
@@ -414,8 +424,29 @@ public partial class SummonAuditSystem
             check(actor.inventory[stationSlot].IsAir && actor.adjTile[altarTile],
                 $"native earned Dao Severing Altar is placed and usable in mode {mode}");
             int contractSlot = CraftProgressionAuditItem(check, actor, contract);
-            check(actor.inventory[contractSlot].ModItem.CanUseItem(actor),
-                $"native drops from Moonbone Immortal and Archived Immortal Soul yield a usable contract in mode {mode}");
+            Item token = actor.inventory[contractSlot];
+            int previousCapacity = actor.maxMinions;
+            var previousAccessory = actor.armor[3];
+            try
+            {
+                actor.ResetEffects();
+                actor.UpdateEquips(actor.whoAmI);
+                check(actor.maxMinions == 1 && !token.ModItem.CanUseItem(actor) && !actor.HasBuff(token.buffType),
+                    $"native newly crafted archived spirit rejects a character with only one slot in mode {mode}");
+                actor.armor[3] = new Item(ItemID.PygmyNecklace);
+                actor.ResetEffects();
+                actor.UpdateEquips(actor.whoAmI);
+                check(actor.maxMinions == 2 && NPC.downedMoonlord,
+                    $"native Pygmy Necklace provides the exact archived spirit capacity in mode {mode}");
+                AuditCraftedSpiritFirstUse(check, actor, token, slots: 2, mode);
+            }
+            finally
+            {
+                actor.armor[3] = previousAccessory;
+                actor.ResetEffects();
+                actor.UpdateEquips(actor.whoAmI);
+                actor.maxMinions = previousCapacity;
+            }
             foreach (var (stationType, anchorX) in new[] { (altarTile, x), (furnaceTile, x - 4) })
             {
                 var data = TileObjectData.GetTileData(stationType, 0);
