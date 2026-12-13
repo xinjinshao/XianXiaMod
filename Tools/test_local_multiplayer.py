@@ -1423,6 +1423,12 @@ def run(engine, dotnet, package, readers, world):
                     for role in roles:
                         wait_for(role, f"Loopback talisman bat rebuilt warning {role} right", timeout=150)
                         wait_for(role, f"Loopback talisman bat rebuilt dodge {role} target=400 observer=400")
+                if garden_vine and step == 112:
+                    for role in (*roles[1:], roles[0]):
+                        (root / role / "garden-vine-reenter-range.enabled").touch()
+                    for role in roles:
+                        wait_for(role, f"Loopback garden vine rebuilt warning {role} right")
+                        wait_for(role, f"Loopback garden vine rebuilt dodge {role} target=400 observer=400")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:

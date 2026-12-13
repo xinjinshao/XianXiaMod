@@ -23,7 +23,9 @@ public partial class LocalMultiplayerAuditSystem
     private int companionBatWarningFrames;
     private int companionBatRebuildFrames;
     private bool companionVineWarningCancelled;
+    private bool companionVineRangeVerified, companionVineRebuilding;
     private int companionVineWarningFrames;
+    private int companionVineRecoveryFrames;
 
     private void CheckCompanionSpiritBolt(Player owner, Player peer, Player local)
     {
@@ -85,6 +87,12 @@ public partial class LocalMultiplayerAuditSystem
         bool expectWall = companionStep == CompanionTalismanBatWallStep;
         bool expectRangeCancel = companionStep is CompanionGardenVineNearStep or CompanionGardenVineFarStep;
         Vector2 outsideRange = origin - Vector2.UnitX * (companionStep == CompanionGardenVineNearStep ? 144f : 512f);
+        if (companionStep == CompanionGardenVineFarStep && companionVineRangeVerified && !companionVineRebuilding
+            && File.Exists(Path.Combine(Main.SavePath, "garden-vine-reenter-range.enabled")))
+        {
+            companionVineRebuilding = true;
+            companionLockedAttackWarned = false;
+        }
         if (expectWall && companionBatWallVerified && !companionBatRebuilding)
         {
             if (local == null && File.Exists(Path.Combine(Main.SavePath, "talisman-bat-remove-wall.enabled")))
@@ -100,11 +108,12 @@ public partial class LocalMultiplayerAuditSystem
                 companionBatWarningFrames = 0;
             }
         }
-        Vector2 target = companionBatRebuilding
+        bool rebuilding = companionBatRebuilding || companionVineRebuilding;
+        Vector2 target = rebuilding
             ? (companionLockedAttackWarned ? left : right)
             : (companionLockedAttackWarned && !expectHit && !expectWall && !expectRangeCancel ? right : left);
-        if (expectRangeCancel && companionVineWarningFrames >= 6) target = outsideRange;
-        Vector2 direction = companionBatRebuilding ? Vector2.UnitX : -Vector2.UnitX;
+        if (expectRangeCancel && !companionVineRebuilding && companionVineWarningFrames >= 6) target = outsideRange;
+        Vector2 direction = rebuilding ? Vector2.UnitX : -Vector2.UnitX;
         if (local != null)
         {
             companionReturnPosition ??= local.Center;
@@ -158,7 +167,7 @@ public partial class LocalMultiplayerAuditSystem
                     FailWipe($"Unexpected talisman bat charge timer after wall removal: {npc.localAI[0]}");
                     return;
                 }
-                if (companionBatRebuilding && companionLockedAttackWarned) break;
+                if (rebuilding && companionLockedAttackWarned) break;
                 using var packet = new MemoryStream();
                 using var writer = new BinaryWriter(packet);
                 using var reader = new BinaryReader(packet);
@@ -192,13 +201,14 @@ public partial class LocalMultiplayerAuditSystem
                     return;
                 }
                 companionLockedAttackWarned = true;
-                Report(companionBatRebuilding ? $"Loopback talisman bat rebuilt warning {role} right"
+                Report(rebuilding ? $"Loopback {enemy} rebuilt warning {role} right"
                     : $"Loopback {enemy} warning {role} left step={companionStep}");
                 break;
             }
         }
 
         if (!companionLockedAttackSpawned) return;
+        if (companionVineRebuilding && companionLockedAttackWarned) companionVineRecoveryFrames++;
         bool hurt = owner.statLife < CompanionCultivatorLife;
         if (peer.statLife < CompanionCultivatorLife || (hurt && (!expectHit || !companionSpiritBoltSeen)))
         {
@@ -208,7 +218,7 @@ public partial class LocalMultiplayerAuditSystem
         foreach (Projectile bolt in Main.ActiveProjectiles)
         {
             if (!IsBolt(bolt)) continue;
-            if ((expectWall && !companionBatRebuilding) || expectRangeCancel)
+            if ((expectWall || expectRangeCancel) && !rebuilding)
             {
                 FailWipe($"The {enemy} fired despite the interrupted warning");
                 return;
@@ -216,22 +226,25 @@ public partial class LocalMultiplayerAuditSystem
             if (!companionLockedAttackWarned || Vector2.DistanceSquared(owner.Center, target) > 256f || !bolt.hostile
                 || Vector2.DistanceSquared(bolt.velocity, direction * boltSpeed) > 0.04f
                 || (companionBatRebuilding && local == null && !companionSpiritBoltSeen
-                    && (companionBatRebuildFrames - 1) % 120 != 0))
+                    && (companionBatRebuildFrames - 1) % 120 != 0)
+                || (companionVineRebuilding && local == null && !companionSpiritBoltSeen
+                    && companionVineRecoveryFrames != 26))
             {
                 FailWipe($"The {enemy} bolt or target left the expected lane: {bolt.velocity}, target {owner.Center}");
                 return;
             }
             companionSpiritBoltSeen = true;
             if (expectHit || Vector2.Dot(bolt.Center - origin, direction) < targetDistance + 20f) continue;
-            Report($"Loopback {enemy} {(companionBatRebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
+            Report($"Loopback {enemy} {(rebuilding ? "rebuilt dodge" : "dodge")} {role} target={owner.statLife} observer={peer.statLife}");
             companionStep++;
             return;
         }
-        if (expectRangeCancel && companionLockedAttackWarned)
+        if (expectRangeCancel && companionLockedAttackWarned && !companionVineRangeVerified)
         {
             if (++companionVineWarningFrames < 40 || !companionVineWarningCancelled) return;
             Report($"Loopback garden vine range {role} step={companionStep} target={owner.statLife} observer={peer.statLife}");
-            companionStep++;
+            if (companionStep == CompanionGardenVineFarStep) companionVineRangeVerified = true;
+            else companionStep++;
             return;
         }
         if (expectWall && !companionBatRebuilding && companionLockedAttackWarned && !companionBatWallVerified)
