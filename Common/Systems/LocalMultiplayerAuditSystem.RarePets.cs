@@ -18,21 +18,22 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int RarePetSummon = 152;
     private const int RarePetRepeat = 154;
     private const int RarePetSwitch = 156;
-    private const int RarePetDismiss = 158;
+    private const int RareTabletRepeat = 158;
     private const int RarePetRejoined = 159;
+    private const int RarePetDismiss = 168;
     private int rarePetHotbar = -1;
     private int rarePetOriginalSelection;
     private Item rarePetOriginalItem;
     private Item rarePetItem;
     private int rarePetFrames;
-    private int rarePetGolemIdentity;
+    private int rarePetIdentity;
     private bool rarePetReconnectComplete;
 
     internal void SetRarePetInput(Player player)
     {
         if (phase != Phase.Companions || player.whoAmI != 0 || player != Main.LocalPlayer
             || Main.netMode != NetmodeID.MultiplayerClient || rarePetItem == null
-            || companionStep is not (RarePetSummon or RarePetRepeat or RarePetSwitch)) return;
+            || companionStep is not (RarePetSummon or RarePetRepeat or RarePetSwitch or RareTabletRepeat)) return;
 
         player.selectedItem = rarePetHotbar;
         player.controlUseItem = companionPositionFrames == 3;
@@ -69,6 +70,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             else if (rarePetReconnectComplete && companionStep == RarePetSummon + 1
                 && File.Exists(Path.Combine(Main.SavePath, "rare-pet-golem-reconnect.enabled")))
                 companionStep = RarePetDismiss;
+            else if (companionStep == RareTabletRepeat + 1) companionStep = RarePetDismiss;
             else companionStep++;
             return;
         }
@@ -110,9 +112,10 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
         }
 
-        bool usingPet = companionStep is RarePetSummon or RarePetRepeat or RarePetSwitch;
+        bool repeat = companionStep is RarePetRepeat or RareTabletRepeat;
+        bool usingPet = repeat || companionStep is RarePetSummon or RarePetSwitch;
         if (local == owner && frame == 4 && usingPet
-            && ((owner.itemAnimation > 0) == (companionStep == RarePetRepeat)
+            && ((owner.itemAnimation > 0) == repeat
                 || owner.HeldItem != rarePetItem || rarePetItem.stack != 1))
         {
             FailWipe($"Unexpected rare pet use animation or held item at step {companionStep}");
@@ -121,7 +124,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int golem = ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>();
         int tablet = ModContent.ProjectileType<SmallTabletPetProjectile>();
         int expected = companionStep is RarePetSummon or RarePetRepeat ? golem
-            : companionStep == RarePetSwitch ? tablet : 0;
+            : companionStep is RarePetSwitch or RareTabletRepeat ? tablet : 0;
         Projectile found = null;
         bool switchingOnRemote = companionStep == RarePetSwitch && local != owner;
         bool previousPetVisible = false;
@@ -152,9 +155,9 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             found = pet;
         }
-        if (companionStep == RarePetRepeat && found?.identity != rarePetGolemIdentity)
+        if (repeat && found?.identity != rarePetIdentity)
         {
-            FailWipe($"The active golem was replaced or removed during repeat use on {role}");
+            FailWipe($"The active rare pet was replaced or removed during repeat use on {role} at step {companionStep}");
             return;
         }
         if (local != null && usingPet && found?.type == expected)
@@ -197,7 +200,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             FailWipe($"Incorrect pet buff or item stack after step {companionStep}");
             return;
         }
-        if (companionStep == RarePetSummon) rarePetGolemIdentity = found.identity;
+        if (companionStep is RarePetSummon or RarePetSwitch) rarePetIdentity = found.identity;
         Report($"Loopback rare pets verified {role} step={companionStep}{RarePetPassSuffix}");
         companionStep++;
     }

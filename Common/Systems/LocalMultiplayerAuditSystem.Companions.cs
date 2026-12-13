@@ -405,7 +405,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!File.Exists(Path.Combine(Main.SavePath, $"companion-{companionStep}.enabled"))) return;
         Player owner = Main.player[0], peer = Main.player[1];
         Player local = server ? null : Main.LocalPlayer;
-        if (companionStep >= CompanionDecorationStep)
+        if (companionStep is >= CompanionDecorationStep and <= DecorationPickupCleanup)
         {
             CheckRareDecorations(server, owner, peer);
             return;

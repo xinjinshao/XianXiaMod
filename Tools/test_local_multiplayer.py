@@ -1436,6 +1436,7 @@ def run(engine, dotnet, package, readers, world):
         if companions and os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             log_names = dict(zip(roles, roles))
+            full_pet_steps = (*range(150, 160), 168, 169)
 
             def pet_steps(steps, suffix=""):
                 for step in steps:
@@ -1478,11 +1479,11 @@ def run(engine, dotnet, package, readers, world):
                     wait_for(log_names[role], f"Loopback rare pet reconnect {role} vacant=False slot=0")
                     (root / role / f"companion-{departure_step}.enabled").unlink(missing_ok=True)
                     (root / role / "companion-159.enabled").unlink()
-                return_steps = (150, 151, 152, 153, 158, 159) if reconnect_pet == "golem" else range(150, 160)
+                return_steps = (150, 151, 152, 153, 168, 169) if reconnect_pet == "golem" else full_pet_steps
                 pet_steps(return_steps, " after reconnect")
                 print("Verified rare pet cleanup and resummon after the owner disconnected and rejoined", flush=True)
                 return
-            pet_steps(range(150, 160))
+            pet_steps(full_pet_steps)
             print("Verified live rare pet summon, reuse, replacement and dismissal", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_RARE_VANITY_ONLY") == "1":
