@@ -18,6 +18,7 @@ public class TalismanBat : SpiritTideEligibleEnemy
     private const int WarningDuration = 25;
     private Player shotTarget;
     private int shotWarning;
+    internal int ShotWarningTicks => shotWarning;
     private Vector2 shotDirection;
 
     public override void SetStaticDefaults()

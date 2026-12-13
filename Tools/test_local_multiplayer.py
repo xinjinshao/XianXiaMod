@@ -1501,7 +1501,9 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback heaven population ready {role}")
             if os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT") == "1":
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
-                enemy_name = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm", "bat": "TalismanBat"}.get(target)
+                contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm",
+                                 "bat": "TalismanBat", "bat-shot": "TalismanBatBolt"}
+                enemy_name = contact_types.get(target)
                 if enemy_name is None:
                     raise ValueError(f"Unknown shallow contact target: {target!r}")
                 (root / "shallow-contact-start.enabled").touch()
@@ -1509,6 +1511,15 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback shallow contact ready {role} ")
                 (root / "shallow-contact-expose.enabled").touch()
+                if target == "bat-shot":
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow bat warning {role} remaining=", timeout=180)
+                        wait_for(role, f"Loopback shallow bat bolt {role} id=")
+                    ids = {re.search(rf"Loopback shallow bat bolt {role} id=(\d+)",
+                                     (root / f"{role}.log").read_text(encoding="utf8", errors="replace")).group(1)
+                           for role in roles}
+                    if len(ids) != 1:
+                        raise RuntimeError(f"Clients observed different shallow bat bolt ids: {ids}")
                 wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
                 hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
                 hit = re.search(rf"Loopback shallow contact native hit Reader0 damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)

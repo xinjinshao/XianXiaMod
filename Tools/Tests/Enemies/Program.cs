@@ -1115,12 +1115,14 @@ Main.player[0].Center = bat.NPC.Center + Vector2.UnitX * 100;
 for (int frame = 0; frame < 94; frame++) bat.PostAI();
 Check(Main.rand.Calls == 0, "The bat does not roll before the warning tick.");
 bat.PostAI();
+Check(bat.ShotWarningTicks == 25, "The bat exposes the full authoritative warning at the successful roll.");
 using var batWarning = new MemoryStream();
 using var batWriter = new BinaryWriter(batWarning);
 bat.SendExtraAI(batWriter);
 batWarning.Position = 0;
 var batReplica = new TalismanBat();
 batReplica.ReceiveExtraAI(new BinaryReader(batWarning));
+Check(batReplica.ShotWarningTicks == bat.ShotWarningTicks, "The bat warning has the same starting countdown on the replica.");
 Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 int batDust = Dust.Calls;
@@ -1130,6 +1132,7 @@ Check(Dust.Calls == batDust + 1 && Dust.LastPosition == batReplica.NPC.Center + 
 for (int frame = 0; frame < 30; frame++) batReplica.PostAI();
 Check(Dust.Calls == batDust + 5 && Main.rand.Calls == 1 && Projectile.Spawns == projectiles,
     "The client expires the warning without rolling or launching.");
+Check(batReplica.ShotWarningTicks == 0, "The visible bat countdown clears on expiry.");
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 bat.NPC.GetGlobalNPC<SpiritTideEnemies>().CanAttack = false;

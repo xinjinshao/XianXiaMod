@@ -15,6 +15,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int shallowContactType;
     private int? shallowPreviousLife;
     private bool shallowContactReady, shallowContactArmed, shallowContactDone;
+    private bool shallowBatShot;
 
     private void CheckShallowContact(bool server, Player owner, Player peer, Player local, string shared, Point floor)
     {
@@ -22,11 +23,12 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowContactType == 0)
         {
             string target = File.ReadAllText(Path.Combine(Main.SavePath, "shallow-contact.enabled")).Trim();
+            shallowBatShot = target == "bat-shot";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
                 "worm" => ModContent.NPCType<ShatteredJadeWorm>(),
-                "bat" => ModContent.NPCType<TalismanBat>(),
+                "bat" or "bat-shot" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
             if (shallowContactType == 0)
@@ -50,7 +52,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                     || Math.Abs(npc.Center.Y - floor.Y * 16) > 60 * 16) continue;
                 shallowContactSlot = npc.whoAmI;
                 // Move the naturally spawned enemy into the loaded chamber with its original stats and AI.
-                npc.Bottom = new Vector2(floor.X * 16 + 8, floor.Y * 16 - 1);
+                npc.Bottom = shallowBatShot
+                    ? new Vector2((floor.X + 4) * 16 + 8, floor.Y * 16 - 50)
+                    : new Vector2(floor.X * 16 + 8, floor.Y * 16 - 1);
                 npc.velocity = Vector2.Zero;
                 npc.netUpdate = true;
                 NetMessage.SendData(MessageID.SyncNPC, number: npc.whoAmI);
@@ -67,6 +71,13 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (shallowContactSlot < 0 || shallowContactSlot >= Main.maxNPCs) return;
         NPC enemy = Main.npc[shallowContactSlot];
         if (!enemy.active || enemy.type != shallowContactType) return;
+        if (shallowBatShot)
+        {
+            enemy.Center = new Vector2((floor.X + 4) * 16 + 8, floor.Y * 16 - 63);
+            enemy.velocity = Vector2.Zero;
+            enemy.aiStyle = -1;
+            enemy.target = owner.whoAmI;
+        }
         if (!shallowContactReady)
         {
             if (owner.statLife != ShallowContactLife || peer.statLife != ShallowContactLife) return;
@@ -77,7 +88,9 @@ public sealed partial class LocalMultiplayerAuditSystem
 
         if (local != null)
         {
-            Vector2 position = local == owner ? enemy.Center : new Vector2((floor.X + 9) * 16 + 8, floor.Y * 16 - local.height / 2f);
+            Vector2 position = shallowBatShot
+                ? new Vector2((floor.X + (local == owner ? -3 : -10)) * 16 + 8, enemy.Center.Y)
+                : local == owner ? enemy.Center : new Vector2((floor.X + 9) * 16 + 8, floor.Y * 16 - local.height / 2f);
             PinCompanionPlayer(local, position);
             if (!shallowContactArmed)
             {
@@ -87,6 +100,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 shallowContactArmed = true;
             }
         }
+        if (shallowBatShot)
+            CheckShallowBatShot((TalismanBat)enemy.ModNPC, server, shared);
         if (peer.statLife != ShallowContactLife)
         {
             FailWipe("Unexpected damage to the shallow contact observer");
@@ -109,7 +124,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         if (role != "Reader0" || !shallowContactArmed || player != Main.LocalPlayer
             || npc.whoAmI != shallowContactSlot || npc.type != shallowContactType) return;
-        if (shallowContactDamage != 0 || hit.Damage <= 0)
+        if (shallowBatShot || shallowContactDamage != 0 || hit.Damage <= 0)
         {
             FailWipe("Shallow contact received an invalid or repeated enemy hit");
             return;
