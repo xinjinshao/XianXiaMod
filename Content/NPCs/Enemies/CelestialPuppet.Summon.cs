@@ -95,7 +95,7 @@ public partial class CelestialPuppet
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)
         => puppetSummon ? target.active && !target.dead && HasSynchronizedSummonTarget()
-            : global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
+            : ChargeAllowsContact && global::XianXia.Common.Systems.EnemyContact.HasSight(NPC, target);
 
     public override bool CanHitNPC(NPC target) => !puppetSummon || HasSynchronizedSummonTarget();
 

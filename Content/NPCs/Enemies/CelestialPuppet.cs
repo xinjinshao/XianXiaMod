@@ -24,6 +24,8 @@ public partial class CelestialPuppet : ModNPC
     private Player windupTarget;
     private Vector2 chargeDirection;
     private int chargeWarning;
+    private bool chargeWarningActive;
+    internal bool ChargeAllowsContact => !chargeWarningActive;
 
     public override void SetStaticDefaults()
     {
@@ -119,6 +121,7 @@ public partial class CelestialPuppet : ModNPC
                 if (chargeWarning == 0)
                 {
                     chargeDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
+                    chargeWarningActive = true;
                     NPC.netUpdate = true;
                 }
                 chargeWarning = remaining;
@@ -161,6 +164,7 @@ public partial class CelestialPuppet : ModNPC
     {
         if (chargeWarning > 0) NPC.netUpdate = true;
         chargeWarning = 0;
+        chargeWarningActive = false;
         chargeDirection = Vector2.Zero;
     }
 
@@ -180,6 +184,8 @@ public partial class CelestialPuppet : ModNPC
         if (duration > ChargeWarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
             duration = 0;
         chargeWarning = duration;
+        // Only the authority's release or cancellation ends the client's contact protection.
+        chargeWarningActive = duration > 0;
         chargeDirection = duration == 0 ? Vector2.Zero : direction;
     }
 

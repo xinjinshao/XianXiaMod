@@ -1234,6 +1234,9 @@ public partial class SummonAuditSystem
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == phase
                         && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
                         "native puppet waits a full windup after sight returns: " + phase);
+                    int puppetCooldown = -1;
+                    check(enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown) == (phase != 2),
+                        "native puppet suppresses contact only during the aimed charge warning: " + phase);
                     Vector2 originalAim = actor.Center;
                     if (phase == 2) actor.Center = enemy.Center - new Vector2(160, 0);
                     try { enemy.ModNPC.PostAI(); }
@@ -1243,6 +1246,8 @@ public partial class SummonAuditSystem
                         && Vector2.DistanceSquared(enemy.velocity, expectedMoves[phase]) < 0.000001f
                         && NewBolts().Length == expectedBolts,
                         "native puppet executes the preserved move and advances its rotation: " + phase);
+                    check(enemy.ModNPC.CanHitPlayer(actor, ref puppetCooldown),
+                        "native puppet contact is enabled after releasing the move: " + phase);
                 }
                 Projectile[] puppetBolts = NewBolts();
                 check(puppetBolts.Length == 1 && puppetBolts[0].hostile && puppetBolts[0].velocity.X > 0,
@@ -1883,6 +1888,12 @@ public partial class SummonAuditSystem
                     && ReferenceEquals(replica, received) && phase.Length > timerOffset && phase.GetBuffer()[timerOffset] == expected
                     && phase.ToArray().SequenceEqual(sentPhase.ToArray()),
                     "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
+                if (received.ModNPC is CelestialPuppet replicaPuppet && expected > 0)
+                {
+                    int cooldown = -1;
+                    check(!replicaPuppet.CanHitPlayer(actor, ref cooldown),
+                        "native puppet replica suppresses contact during the synchronized warning");
+                }
                 if (authority.ModNPC is ThunderPatternHawk && expected > 0)
                 {
                     phase.Position = 2;

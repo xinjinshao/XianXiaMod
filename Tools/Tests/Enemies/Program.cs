@@ -56,9 +56,9 @@ Tick(130);Check(enemy.NPC.velocity.Y==-8&&Projectile.Spawns==1&&enemy.NPC.localA
 Check(Projectile.LastDamage == 29, "Puppet normal contact damage supplies a 29-damage bolt baseline.");
 enemy.NPC.netUpdate = false;
 Tick(99);
-Check(!enemy.NPC.netUpdate, "Puppet charge does not warn early.");
+Check(!enemy.NPC.netUpdate && enemy.ChargeAllowsContact, "Puppet charge does not start its warning or contact protection early.");
 Tick(1);
-Check(enemy.NPC.netUpdate, "Puppet charge synchronizes its warning before release.");
+Check(enemy.NPC.netUpdate && !enemy.ChargeAllowsContact, "Puppet charge synchronizes its warning before release and disables contact.");
 using (var charge = new MemoryStream())
 {
     using (var writer = new BinaryWriter(charge, System.Text.Encoding.UTF8, true)) enemy.WriteChargeWarning(writer);
@@ -73,14 +73,20 @@ using (var charge = new MemoryStream())
     Check(charge.GetBuffer()[0] == 30 && Dust.Calls == beforeDust + 1
         && Dust.LastPosition == replica.NPC.Center + new Vector2(48, 0) && replica.NPC.velocity == Vector2.Zero,
         "Puppet replica displays the authoritative direction without charging.");
+    for (int frame = 0; frame < 35; frame++) replica.PostAI();
+    Check(!replica.ChargeAllowsContact, "A late release packet cannot restore replica contact damage just because the warning countdown expired.");
+    using var release = new BinaryReader(new MemoryStream(new byte[] { 0 }));
+    replica.ReadChargeWarning(release);
+    Check(replica.ChargeAllowsContact, "An explicit charge release or cancellation restores replica contact.");
 }
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 Main.player[0].Center = new(-100, 0);
 Tick(29);
-Check(enemy.NPC.localAI[1] == 2 && enemy.NPC.velocity.Y == -8, "The target changing sides does not advance the charge.");
+Check(enemy.NPC.localAI[1] == 2 && enemy.NPC.velocity.Y == -8 && !enemy.ChargeAllowsContact,
+    "The target changing sides does not advance the charge or end warning protection.");
 Tick(1);
-Check(enemy.NPC.velocity == new Vector2(10, 0) && enemy.NPC.localAI[1] == 0,
+Check(enemy.NPC.velocity == new Vector2(10, 0) && enemy.NPC.localAI[1] == 0 && enemy.ChargeAllowsContact,
     "Third attack charges in the warned direction after the target crosses behind the puppet.");
 Main.player[0].Center = new(100, 0);
 Tick(130);Check(enemy.NPC.velocity.X==7&&Projectile.Spawns==1,"Next cycle begins with dash");

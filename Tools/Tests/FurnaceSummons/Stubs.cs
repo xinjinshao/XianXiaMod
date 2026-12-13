@@ -34,6 +34,7 @@ namespace XianXia.Content.NPCs.Enemies{public partial class HerbGardenVineSpirit
 
 namespace XianXia.Content.NPCs.Bosses{public partial class BrokenHeavenInspector:Terraria.ModLoader.ModNPC{public override void SendExtraAI(System.IO.BinaryWriter writer)=>writer.Write(SummonSession);public override void ReceiveExtraAI(System.IO.BinaryReader reader){long received=reader.ReadInt64();summonSession=received>0?received:0;}}}
 namespace XianXia.Content.NPCs.Enemies{public partial class CelestialPuppet:Terraria.ModLoader.ModNPC{
+    internal bool ChargeAllowsContact => true;
     internal void WriteChargeWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
     internal void ReadChargeWarning(System.IO.BinaryReader reader) => reader.ReadByte();
 }}
