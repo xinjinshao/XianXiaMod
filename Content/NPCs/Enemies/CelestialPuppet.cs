@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 
 using Microsoft.Xna.Framework;
 
@@ -18,7 +19,11 @@ public partial class CelestialPuppet : ModNPC
 
 {
     private const int BaseDamage = 88;
+    private const int AttackInterval = 130;
+    private const int ChargeWarningDuration = 30;
     private Player windupTarget;
+    private Vector2 chargeDirection;
+    private int chargeWarning;
 
     public override void SetStaticDefaults()
     {
@@ -85,22 +90,44 @@ public partial class CelestialPuppet : ModNPC
     public override void PostAI()
     {
         if (!NPC.active || !SynchronizeSummonTarget()) return;
-        if (Main.netMode == NetmodeID.MultiplayerClient) return;
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+        {
+            DrawChargeWarning();
+            if (chargeWarning > 0) chargeWarning--;
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
             NPC.localAI[0] = 0f;
             windupTarget = null;
+            ClearChargeWarning();
             return;
         }
         if (!ReferenceEquals(windupTarget, target))
         {
             windupTarget = target;
             NPC.localAI[0] = 0f;
+            ClearChargeWarning();
         }
-        if (++NPC.localAI[0] < 130f) return;
-        NPC.localAI[0] = 0f;
         int phase = (int)NPC.localAI[1];
+        int remaining = AttackInterval - (int)++NPC.localAI[0];
+        if (remaining > 0)
+        {
+            if (phase == 2 && UsesChargeWarning && remaining <= ChargeWarningDuration)
+            {
+                if (chargeWarning == 0)
+                {
+                    chargeDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY);
+                    NPC.netUpdate = true;
+                }
+                chargeWarning = remaining;
+                DrawChargeWarning();
+            }
+            return;
+        }
+        NPC.localAI[0] = 0f;
+        if (phase == 2 && UsesChargeWarning && chargeWarning == 0) return;
         NPC.localAI[1] = (phase + 1) % 3;
         switch (phase)
         {
@@ -115,10 +142,45 @@ public partial class CelestialPuppet : ModNPC
                     BaseDamage / 3, 0.5f);
                 break;
             case 2:
-                NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 10f;
+                NPC.velocity = (UsesChargeWarning ? chargeDirection
+                    : (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY)) * 10f;
                 break;
         }
+        ClearChargeWarning();
         NPC.netUpdate = true;
+    }
+
+    private void DrawChargeWarning()
+    {
+        if (Main.dedServ || chargeWarning <= 0 || chargeWarning % 5 != 0) return;
+        Dust.NewDust(NPC.Center + chargeDirection * 48f, 6, 6, DustID.Electric,
+            chargeDirection.X * 2f, chargeDirection.Y * 2f);
+    }
+
+    private void ClearChargeWarning()
+    {
+        if (chargeWarning > 0) NPC.netUpdate = true;
+        chargeWarning = 0;
+        chargeDirection = Vector2.Zero;
+    }
+
+    internal void WriteChargeWarning(BinaryWriter writer)
+    {
+        writer.Write((byte)chargeWarning);
+        if (chargeWarning == 0) return;
+        writer.Write(chargeDirection.X);
+        writer.Write(chargeDirection.Y);
+    }
+
+    internal void ReadChargeWarning(BinaryReader reader)
+    {
+        byte duration = reader.ReadByte();
+        Vector2 direction = duration == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (duration > ChargeWarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            duration = 0;
+        chargeWarning = duration;
+        chargeDirection = duration == 0 ? Vector2.Zero : direction;
     }
 
     public override void ModifyNPCLoot(NPCLoot npcLoot)

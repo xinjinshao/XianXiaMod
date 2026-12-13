@@ -99,12 +99,15 @@ public partial class CelestialPuppet
 
     public override bool CanHitNPC(NPC target) => !puppetSummon || HasSynchronizedSummonTarget();
 
+    private bool UsesChargeWarning => !puppetSummon;
+
     public override void SendExtraAI(BinaryWriter writer)
     {
         writer.Write(puppetSummon);
         writer.Write(parentSlot);
         writer.Write(parentSession);
         writer.Write(remaining);
+        if (UsesChargeWarning) WriteChargeWarning(writer);
     }
 
     public override void ReceiveExtraAI(BinaryReader reader)
@@ -114,6 +117,7 @@ public partial class CelestialPuppet
         short slot = reader.ReadInt16();
         long session = reader.ReadInt64();
         short lifetime = reader.ReadInt16();
+        if (!bound && !puppetSummon) ReadChargeWarning(reader);
         if (puppetSummon && (!bound || (parentSlot >= 0 && slot != parentSlot)
             || (parentSession > 0 && session != parentSession))) {
             rejectedBinding = true;

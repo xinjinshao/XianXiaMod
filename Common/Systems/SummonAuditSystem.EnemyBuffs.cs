@@ -1220,11 +1220,24 @@ public partial class SummonAuditSystem
                     {
                         RestoreWall();
                     }
+                    if (phase == 2)
+                    {
+                        enemy.ModNPC.PostAI(); // Reacquire the target cleared by the preceding wall case.
+                        try
+                        {
+                            AuditEnemyWarningPackets(check, actor, enemy, output, windup: 99, warningFrames: 30,
+                                interrupt: PlaceWall);
+                        }
+                        finally { RestoreWall(); }
+                    }
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.localAI[1] == phase
                         && enemy.velocity == Vector2.Zero && NewBolts().Length == expectedBolts,
                         "native puppet waits a full windup after sight returns: " + phase);
-                    enemy.ModNPC.PostAI();
+                    Vector2 originalAim = actor.Center;
+                    if (phase == 2) actor.Center = enemy.Center - new Vector2(160, 0);
+                    try { enemy.ModNPC.PostAI(); }
+                    finally { actor.Center = originalAim; }
                     if (phase == 1) expectedBolts++;
                     check(enemy.localAI[0] == 0 && enemy.localAI[1] == (phase + 1) % expectedMoves.Length
                         && Vector2.DistanceSquared(enemy.velocity, expectedMoves[phase]) < 0.000001f
@@ -1831,7 +1844,7 @@ public partial class SummonAuditSystem
         int timerOffset = authority.ModNPC switch
         {
             ScriptureArchiveEcho => 1,
-            ArchivedImmortalSoul => 13,
+            ArchivedImmortalSoul or CelestialPuppet => 13,
             _ => 0
         };
         int slot = authority.whoAmI;
@@ -1878,7 +1891,7 @@ public partial class SummonAuditSystem
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
                 }
-                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho or ArchivedImmortalSoul)
+                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator or ScriptureArchiveEcho or ArchivedImmortalSoul or CelestialPuppet)
                 {
                     check(phase.Length == timerOffset + (expected > 0 ? 9 : 1),
                         "native warning sends direction only while active: " + authority.ModNPC.Name);

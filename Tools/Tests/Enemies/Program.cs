@@ -48,13 +48,41 @@ foreach (var candidate in new Terraria.ModLoader.ModNPC[]
         Collision.LineBlocked = false;
     }
 }
-var enemy=new CelestialPuppet();enemy.SetDefaults();Main.netMode=NetmodeID.Server;Main.player[0].Center=new(100,0);
+var enemy=new CelestialPuppet();enemy.SetDefaults();Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].Center=new(100,0);
 void Tick(int count){for(int i=0;i<count;i++)enemy.PostAI();}
 Tick(129);Check(!enemy.NPC.netUpdate&&Projectile.Spawns==0,"No early attack");
 Tick(1);Check(enemy.NPC.velocity.X==7&&enemy.NPC.localAI[1]==1&&Projectile.Spawns==0,"First attack is horizontal dash");
 Tick(130);Check(enemy.NPC.velocity.Y==-8&&Projectile.Spawns==1&&enemy.NPC.localAI[1]==2,"Second attack jumps and fires once");
 Check(Projectile.LastDamage == 29, "Puppet normal contact damage supplies a 29-damage bolt baseline.");
-Tick(130);Check(enemy.NPC.velocity.X==10&&enemy.NPC.velocity.Y==0&&enemy.NPC.localAI[1]==0,"Third attack aims charge and wraps phase");
+enemy.NPC.netUpdate = false;
+Tick(99);
+Check(!enemy.NPC.netUpdate, "Puppet charge does not warn early.");
+Tick(1);
+Check(enemy.NPC.netUpdate, "Puppet charge synchronizes its warning before release.");
+using (var charge = new MemoryStream())
+{
+    using (var writer = new BinaryWriter(charge, System.Text.Encoding.UTF8, true)) enemy.WriteChargeWarning(writer);
+    charge.Position = 0;
+    using var reader = new BinaryReader(charge);
+    var replica = new CelestialPuppet();
+    int beforeDust = Dust.Calls;
+    Main.netMode = NetmodeID.MultiplayerClient;
+    Main.dedServ = false;
+    replica.ReadChargeWarning(reader);
+    replica.PostAI();
+    Check(charge.GetBuffer()[0] == 30 && Dust.Calls == beforeDust + 1
+        && Dust.LastPosition == replica.NPC.Center + new Vector2(48, 0) && replica.NPC.velocity == Vector2.Zero,
+        "Puppet replica displays the authoritative direction without charging.");
+}
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+Main.player[0].Center = new(-100, 0);
+Tick(29);
+Check(enemy.NPC.localAI[1] == 2 && enemy.NPC.velocity.Y == -8, "The target changing sides does not advance the charge.");
+Tick(1);
+Check(enemy.NPC.velocity == new Vector2(10, 0) && enemy.NPC.localAI[1] == 0,
+    "Third attack charges in the warned direction after the target crosses behind the puppet.");
+Main.player[0].Center = new(100, 0);
 Tick(130);Check(enemy.NPC.velocity.X==7&&Projectile.Spawns==1,"Next cycle begins with dash");
 Main.netMode=NetmodeID.MultiplayerClient;float timer=enemy.NPC.localAI[0];Tick(390);Check(enemy.NPC.localAI[0]==timer&&Projectile.Spawns==1,"Client cannot execute attacks or advance authoritative cycle");
 Main.netMode=NetmodeID.Server;Main.player[0].dead=true;Main.player[1].active=false;enemy.NPC.target=255;Tick(130);Check(Projectile.Spawns==1&&enemy.NPC.localAI[0]==0,"No live target safely resets timer");
@@ -119,9 +147,10 @@ Main.player[0].ghost = false;
 Console.WriteLine($"Enemy cycle/target regression passed: {checks} assertions.");
 
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].active=true;Main.player[0].dead=false;Main.player[0].Center=new(0,0);
+int vineDustBeforeHeal = Dust.Calls;
 var vine=new HerbGardenVineSpirit();vine.SetDefaults();vine.NPC.life=vine.NPC.lifeMax-2;vine.NPC.localAI[0]=89;vine.PostAI();
-Check(vine.NPC.life==vine.NPC.lifeMax&&vine.NPC.netUpdate&&Dust.Calls==0,"Server heals capped amount, marks synchronization, skips particles");
-Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;vine.NPC.life=1;vine.NPC.netUpdate=false;vine.NPC.localAI[0]=89;vine.PostAI();Check(vine.NPC.life==1&&!vine.NPC.netUpdate&&Dust.Calls==6,"Client renders heal effect without changing life");
+Check(vine.NPC.life==vine.NPC.lifeMax&&vine.NPC.netUpdate&&Dust.Calls==vineDustBeforeHeal,"Server heals capped amount, marks synchronization, skips particles");
+Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;vine.NPC.life=1;vine.NPC.netUpdate=false;vine.NPC.localAI[0]=89;vine.PostAI();Check(vine.NPC.life==1&&!vine.NPC.netUpdate&&Dust.Calls==vineDustBeforeHeal+6,"Client renders heal effect without changing life");
 Main.netMode=NetmodeID.Server;Main.dedServ=true;vine.NPC.life=0;vine.NPC.localAI[0]=89;vine.PostAI();Check(vine.NPC.life==0,"Healing does not resurrect zero-life enemy");
 Main.player[0].Center = new(200, 0);
 vine.NPC.life = vine.NPC.lifeMax - 2;
