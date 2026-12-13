@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -13,6 +14,8 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool shallowWormWall, shallowWormWallPlaced, shallowWormWallCancelled, shallowWormWallOpened;
     private int shallowWormWallFrames;
     private uint shallowWormWallRemovedAt;
+    private bool shallowWormRetarget, shallowWormOldWarningSeen, shallowWormTargetSwitched, shallowWormOldWarningCleared;
+    private uint shallowWormTargetSwitchedAt;
 
     private void PositionShallowWorm(ShatteredJadeWorm worm, Player owner, Player peer, Player local, Point floor, bool exposed)
     {
@@ -24,12 +27,53 @@ public sealed partial class LocalMultiplayerAuditSystem
             worm.NPC.ai[0] = 0;
             shallowWormInitialSequence = worm.DashSequence;
         }
-        worm.NPC.target = exposed ? owner.whoAmI : peer.whoAmI;
+        if (!shallowWormRetarget || Main.netMode == NetmodeID.Server)
+            worm.NPC.target = !exposed || shallowWormTargetSwitched ? peer.whoAmI : owner.whoAmI;
         if (local != null)
         {
-            int column = floor.X + (local == owner ? -8 : 12);
+            int offset = local == owner ? -8 : 12;
+            if (shallowWormRetarget)
+                offset = local == owner ? -12 : shallowWormTargetSwitched ? 9 : 12;
+            int column = floor.X + offset;
             PinCompanionPlayer(local, new Vector2(column * 16 + 8, floor.Y * 16 - local.height / 2f));
         }
+    }
+
+    private bool CheckShallowWormRetarget(ShatteredJadeWorm worm, Player owner, Player peer, bool server, Point floor, string shared)
+    {
+        if (shallowWormOldWarningCleared) return true;
+        string switchMarker = Path.Combine(shared, "shallow-worm-switched.enabled");
+        if (!server && File.Exists(switchMarker))
+            shallowWormTargetSwitched = true;
+        if (!shallowWormOldWarningSeen && (!server || worm.NPC.target == owner.whoAmI) && worm.DashWarningTicks > 0)
+        {
+            shallowWormOldWarningSeen = true;
+            Report($"Loopback shallow worm old warning {role} target={owner.whoAmI} remaining={worm.DashWarningTicks}");
+        }
+        if (server && !shallowWormTargetSwitched && worm.DashWarningTicks is > 0 and <= 10)
+        {
+            shallowWormTargetSwitched = true;
+            shallowWormTargetSwitchedAt = Main.GameUpdateCount;
+            // Give the new target a clear lane while leaving the old warning and timer for the real AI to clear.
+            worm.NPC.Bottom = new Vector2((floor.X - 7) * 16 + 8, floor.Y * 16 - 1);
+            worm.NPC.velocity = Vector2.Zero;
+            worm.NPC.target = peer.whoAmI;
+            NetMessage.SendData(MessageID.SyncNPC, number: worm.NPC.whoAmI);
+            File.WriteAllText(switchMarker, "");
+            Report($"Loopback shallow worm switched server target={peer.whoAmI} remaining={worm.DashWarningTicks}");
+        }
+        if (worm.DashSequence != shallowWormInitialSequence)
+        {
+            FailWipe("Shallow worm released an old dash before clearing the previous target");
+            return false;
+        }
+        bool switched = server ? worm.NPC.target == peer.whoAmI : shallowWormTargetSwitched;
+        if (shallowWormOldWarningSeen && switched && worm.DashWarningTicks == 0)
+        {
+            shallowWormOldWarningCleared = true;
+            Report($"Loopback shallow worm old warning cleared {role} target={peer.whoAmI}");
+        }
+        return shallowWormOldWarningCleared;
     }
 
     private bool CheckShallowWormWall(ShatteredJadeWorm worm, Player owner, bool server, Point floor)
@@ -107,11 +151,22 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 Report($"Loopback shallow worm rebuilt server ticks={rebuiltTicks}");
             }
+            if (server && shallowWormRetarget)
+            {
+                uint rebuiltTicks = Main.GameUpdateCount - shallowWormTargetSwitchedAt;
+                if (rebuiltTicks < 95)
+                {
+                    FailWipe($"Shallow worm reused its earlier charge after changing targets: ticks={rebuiltTicks}");
+                    return;
+                }
+                Report($"Loopback shallow worm retarget rebuilt server ticks={rebuiltTicks}");
+            }
             shallowWormWarningSeen = true;
             Report($"Loopback shallow worm warning {role} remaining={worm.DashWarningTicks}");
         }
         if (shallowWormDashSeen || worm.DashSequence == shallowWormInitialSequence) return;
-        if (!shallowWormWarningSeen || worm.DashWarningTicks != 0 || worm.NPC.velocity.X >= -5f)
+        float forward = shallowWormRetarget ? worm.NPC.velocity.X : -worm.NPC.velocity.X;
+        if (!shallowWormWarningSeen || worm.DashWarningTicks != 0 || (server && forward <= 5f))
         {
             FailWipe($"Invalid shallow worm dash: warningSeen={shallowWormWarningSeen} velocity={worm.NPC.velocity}");
             return;

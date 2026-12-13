@@ -1503,6 +1503,7 @@ def run(engine, dotnet, package, readers, world):
                 target = os.environ.get("XIANXIA_TEST_SHALLOW_CONTACT_TARGET", "slime")
                 contact_types = {"slime": "WanderingSpiritSlime", "worm": "ShatteredJadeWorm", "worm-dash": "ShatteredJadeWorm",
                                  "worm-wall": "ShatteredJadeWorm",
+                                 "worm-retarget": "ShatteredJadeWorm",
                                  "bat": "TalismanBat", "bat-shot": "TalismanBatBolt", "bat-wall": "TalismanBatBolt",
                                  "bat-impact": "TalismanBatBolt", "bat-dodge": "TalismanBatBolt"}
                 enemy_name = contact_types.get(target)
@@ -1521,7 +1522,13 @@ def run(engine, dotnet, package, readers, world):
                     for role in roles:
                         wait_for(role, f"Loopback shallow worm wall opened {role}")
                     wait_for("server", "Loopback shallow worm rebuilt server ticks=")
-                if target in ("worm-dash", "worm-wall"):
+                if target == "worm-retarget":
+                    wait_for("server", "Loopback shallow worm switched server target=1 remaining=")
+                    for role in roles:
+                        wait_for(role, f"Loopback shallow worm old warning {role} target=0 ")
+                        wait_for(role, f"Loopback shallow worm old warning cleared {role} target=1")
+                    wait_for("server", "Loopback shallow worm retarget rebuilt server ticks=")
+                if target in ("worm-dash", "worm-wall", "worm-retarget"):
                     for role in roles:
                         wait_for(role, f"Loopback shallow worm warning {role} remaining=")
                         wait_for(role, f"Loopback shallow worm dash {role} sequence=")
@@ -1560,9 +1567,10 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(role, f"Loopback shallow bat dodge settled {role} id={bolt_id} life=100 observer=100")
                     print("Verified engine-resolved movement dodges the locked Talisman Bat bolt", flush=True)
                 else:
-                    wait_for("Reader0", "Loopback shallow contact native hit Reader0 damage=")
-                    hit_log = (root / "Reader0.log").read_text(encoding="utf8", errors="replace")
-                    hit = re.search(rf"Loopback shallow contact native hit Reader0 damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)
+                    receiver = "Reader1" if target == "worm-retarget" else "Reader0"
+                    wait_for(receiver, f"Loopback shallow contact native hit {receiver} damage=")
+                    hit_log = (root / f"{receiver}.log").read_text(encoding="utf8", errors="replace")
+                    hit = re.search(rf"Loopback shallow contact native hit {receiver} damage=(\d+) defense=(\d+) type={enemy_name}\b", hit_log)
                     if not hit:
                         raise RuntimeError(f"Shallow contact hit did not come from {enemy_name}")
                     damage, defense = map(int, hit.groups())

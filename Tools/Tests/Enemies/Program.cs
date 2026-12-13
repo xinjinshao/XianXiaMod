@@ -1021,6 +1021,27 @@ Check(walledWorm.DashWarningTicks == 25 && walledWorm.DashSequence == 0,
 for (int frame = 0; frame < 25; frame++) walledWorm.AI();
 Check(walledWorm.DashSequence == 1 && walledWorm.DashWarningTicks == 0,
     "Only the fresh warning releases a synchronized dash.");
+var retargetedWorm = new ShatteredJadeWorm();
+retargetedWorm.SetDefaults();
+Player originalSecondWormPlayer = Main.player[1];
+Main.player[1] = new Player { whoAmI = 1, active = true, Center = retargetedWorm.NPC.Center - Vector2.UnitX * 100 };
+for (int frame = 0; frame < 110; frame++) retargetedWorm.AI();
+Check(retargetedWorm.DashWarningTicks == 10 && retargetedWorm.DashSequence == 0,
+    "The worm has committed to a warning before its target changes.");
+retargetedWorm.NPC.target = 1;
+retargetedWorm.AI();
+Check(retargetedWorm.DashWarningTicks == 0 && retargetedWorm.DashSequence == 0 && retargetedWorm.NPC.ai[0] == 1,
+    "Changing worm targets cancels the previous warning and begins the new charge.");
+for (int frame = 1; frame < 94; frame++) retargetedWorm.AI();
+Check(retargetedWorm.DashWarningTicks == 0 && retargetedWorm.DashSequence == 0,
+    "The second player gets the full interval before the new warning.");
+retargetedWorm.AI();
+Check(retargetedWorm.DashWarningTicks == 25 && retargetedWorm.DashSequence == 0,
+    "The new worm warning begins at the full duration for the second player.");
+for (int frame = 0; frame < 25; frame++) retargetedWorm.AI();
+Check(retargetedWorm.DashSequence == 1 && retargetedWorm.NPC.velocity.X < -8f,
+    "The worm releases a single dash towards the second player.");
+Main.player[1] = originalSecondWormPlayer;
 using(var stream=new MemoryStream()){worm.SendExtraAI(new BinaryWriter(stream));stream.Position=0;Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;var replica=new ShatteredJadeWorm();replica.NPC.velocity=new(9,-2);replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Client draws synchronized dash event");stream.Position=0;replica.ReceiveExtraAI(new BinaryReader(stream));Check(Dust.Calls==dust+4,"Duplicate state packet does not replay dash particles");replica.NPC.ai[0]=119;replica.AI();Check(replica.NPC.ai[0]==119&&replica.NPC.velocity.X==9,"Client never advances dash or writes velocity");}
 Main.netMode=NetmodeID.Server;Main.dedServ=true;Main.player[0].dead=true;worm.NPC.ai[0]=119;worm.AI();Check(worm.NPC.ai[0]==0&&worm.NPC.velocity.X==0&&worm.NPC.netUpdate,"No target stops horizontal attack and clears timer");
 Main.player[0].dead = false;

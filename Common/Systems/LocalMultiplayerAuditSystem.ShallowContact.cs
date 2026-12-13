@@ -28,12 +28,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             shallowBatWall = target == "bat-wall";
             shallowBatImpact = target == "bat-impact";
             shallowBatDodge = target == "bat-dodge";
-            shallowWormDash = target is "worm-dash" or "worm-wall";
+            shallowWormDash = target is "worm-dash" or "worm-wall" or "worm-retarget";
             shallowWormWall = target == "worm-wall";
+            shallowWormRetarget = target == "worm-retarget";
             shallowContactType = target switch
             {
                 "" or "slime" => ModContent.NPCType<WanderingSpiritSlime>(),
-                "worm" or "worm-dash" or "worm-wall" => ModContent.NPCType<ShatteredJadeWorm>(),
+                "worm" or "worm-dash" or "worm-wall" or "worm-retarget" => ModContent.NPCType<ShatteredJadeWorm>(),
                 "bat" or "bat-shot" or "bat-wall" or "bat-impact" or "bat-dodge" => ModContent.NPCType<TalismanBat>(),
                 _ => 0,
             };
@@ -116,8 +117,15 @@ public sealed partial class LocalMultiplayerAuditSystem
                 shallowContactArmed = true;
             }
         }
-        if (shallowWormDash && (!shallowWormWall || CheckShallowWormWall((ShatteredJadeWorm)enemy.ModNPC, owner, server, floor)))
-            ObserveShallowWormDash((ShatteredJadeWorm)enemy.ModNPC, owner, server);
+        Player receiver = shallowWormRetarget ? peer : owner;
+        Player observer = shallowWormRetarget ? owner : peer;
+        if (shallowWormDash)
+        {
+            var worm = (ShatteredJadeWorm)enemy.ModNPC;
+            if ((!shallowWormWall || CheckShallowWormWall(worm, owner, server, floor))
+                && (!shallowWormRetarget || CheckShallowWormRetarget(worm, owner, peer, server, floor, shared)))
+                ObserveShallowWormDash(worm, receiver, server);
+        }
         if (shallowBatShot && (!shallowBatWall || CheckShallowBatWall((TalismanBat)enemy.ModNPC, owner, server, floor)))
             CheckShallowBatShot((TalismanBat)enemy.ModNPC, owner, server, shared);
         if (shallowBatDodge)
@@ -130,14 +138,14 @@ public sealed partial class LocalMultiplayerAuditSystem
             CheckShallowBatImpact(owner, peer, server, floor);
             return;
         }
-        if (peer.statLife != ShallowContactLife)
+        if (observer.statLife != ShallowContactLife)
         {
             FailWipe("Unexpected damage to the shallow contact observer");
             return;
         }
-        int loss = ShallowContactLife - owner.statLife;
+        int loss = ShallowContactLife - receiver.statLife;
         if (loss <= 0) return;
-        if ((role == "Reader0" && loss != shallowContactDamage) || (shallowContactLoss != 0 && loss != shallowContactLoss))
+        if ((local == receiver && loss != shallowContactDamage) || (shallowContactLoss != 0 && loss != shallowContactLoss))
         {
             FailWipe($"Shallow contact lost unexpected life: observed={loss} nativeHit={shallowContactDamage}");
             return;
@@ -145,13 +153,15 @@ public sealed partial class LocalMultiplayerAuditSystem
         shallowContactLoss = loss;
         if (++shallowContactFrames < 15) return;
         shallowContactDone = true;
-        Report($"Loopback shallow contact settled {role} loss={loss} life={owner.statLife} observer={peer.statLife}");
+        Report($"Loopback shallow contact settled {role} loss={loss} life={receiver.statLife} observer={observer.statLife}");
     }
 
     internal void RecordShallowContact(Player player, NPC npc, Player.HurtInfo hit)
     {
-        if (role != "Reader0" || !shallowContactArmed || player != Main.LocalPlayer
+        if (role != (shallowWormRetarget ? "Reader1" : "Reader0") || !shallowContactArmed || player != Main.LocalPlayer
             || npc.whoAmI != shallowContactSlot || npc.type != shallowContactType) return;
+        if (shallowWormDash && !shallowWormDashSeen && npc.ModNPC is ShatteredJadeWorm worm)
+            ObserveShallowWormDash(worm, player, false);
         if (shallowBatShot || shallowWormDash && !shallowWormDashSeen || shallowContactDamage != 0 || hit.Damage <= 0)
         {
             FailWipe("Shallow contact received an invalid or repeated enemy hit");
