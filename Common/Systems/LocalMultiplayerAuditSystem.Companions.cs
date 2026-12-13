@@ -185,6 +185,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionIronShardWallStep = 92;
     private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors, companionIronDashSeen;
     private bool companionIronCancelled;
+    private bool companionIronWallVerified, companionIronRebuilding;
     private int companionIronWarningFrames, companionIronOverlapFrames;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
@@ -1564,7 +1565,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (puppetWall && !companionPuppetRebuilding) target = left;
         if (ironContact && companionLockedAttackWarned)
             target = companionIronWarningFrames < 15 ? origin : left;
-        if (ironWall) target = left;
+        if (ironWall) target = companionIronRebuilding ? right : left;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
         if (companionLarvaLeapt)
@@ -1667,6 +1668,35 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!IsAuditNpc(npc)) continue;
             if (ironShard && npc.ai[3] == LoopbackCompanionTarget.IronShardNeighborMarker) continue;
+            if (ironWall && companionIronWallVerified && !companionIronRebuilding)
+            {
+                if (WorldGen.SolidTile(wallX, CompanionWallY))
+                {
+                    if (local != null || !File.Exists(Path.Combine(Main.SavePath, "iron-shard-remove-wall.enabled"))) return;
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = false;
+                    foreach (NPC neighbor in Main.ActiveNPCs)
+                    {
+                        if (!LoopbackCompanionTarget.IsIronShard(neighbor) || neighbor.ai[3] != LoopbackCompanionTarget.IronShardNeighborMarker) continue;
+                        neighbor.active = false;
+                        NetMessage.SendData(MessageID.SyncNPC, number: neighbor.whoAmI);
+                    }
+                }
+                companionIronRebuilding = true;
+                companionLockedAttackWarned = false;
+                companionIronWarningFrames = 0;
+                return;
+            }
+            if (ironWall && companionIronRebuilding)
+            {
+                companionIronWarningFrames++;
+                if (local == null && companionIronWarningFrames < 75 && npc.velocity != Vector2.Zero)
+                {
+                    FailWipe("the iron shard dashed before its rebuilt windup finished");
+                    return;
+                }
+            }
             if (puppetWall && companionPuppetWallVerified && !companionPuppetRebuilding)
             {
                 if (WorldGen.SolidTile(wallX, CompanionWallY))
@@ -1818,7 +1848,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 float verticalSign = companionSoulRebuilding ? -1f : 1f;
                 bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
                     : puppet && !puppetOpeningContact ? direction.X < -0.6f && direction.Y > 0.35f
-                    : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
+                    : Vector2.DistanceSquared(direction, companionIronRebuilding ? Vector2.UnitX : -Vector2.UnitX) <= 0.0025f;
+                if (ironShard && companionIronRebuilding && local == null)
+                    expectedAim &= companionIronWarningFrames == 50 && remaining == 25;
                 if (puppet && !puppetOpeningContact)
                     expectedAim &= companionPuppetOpeningWarning && companionPuppetDash && companionPuppetJump && companionPuppetBolt;
                 if (puppet && companionPuppetRebuilding && local == null)
@@ -1857,12 +1889,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
                     : archiveSoul && companionSoulRebuilding ? $"Loopback archive soul rebuilt warning {role} up-left"
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
+                    : ironShard && companionIronRebuilding ? $"Loopback iron shard rebuilt warning {role} right"
                     : ironShard ? $"Loopback iron shard warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (ironShard)
             {
-                companionIronWarningFrames++;
+                if (!companionIronRebuilding) companionIronWarningFrames++;
                 if (local == null && !companionIronNeighborsSpawned)
                 {
                     foreach (int offset in new[] { -80, 80 })
@@ -1892,7 +1925,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                         break;
                     }
                 }
-                if (ironWall && local == null && companionIronWarningFrames == 7)
+                if (ironWall && !companionIronRebuilding && local == null && companionIronWarningFrames == 7)
                 {
                     for (int y = wallY; y < wallY + wallHeight; y++)
                     {
@@ -1911,17 +1944,25 @@ public sealed partial class LocalMultiplayerAuditSystem
                         nearbyNeighbors++;
                 }
                 companionIronSawBothNeighbors |= nearbyNeighbors == 2;
-                if (ironContact)
+                if (ironContact || companionIronRebuilding)
                 {
-                    companionIronDashSeen |= Vector2.DistanceSquared(npc.velocity, new Vector2(-16.5f, 0f)) <= 0.36f;
-                    if (!companionIronDashSeen && npc.Hitbox.Intersects(owner.Hitbox) && ++companionIronOverlapFrames == 4)
+                    Vector2 expectedVelocity = companionIronRebuilding ? new Vector2(11f, 0f) : new Vector2(-16.5f, 0f);
+                    companionIronDashSeen |= Vector2.DistanceSquared(npc.velocity, expectedVelocity) <= 0.36f;
+                    if (ironContact && !companionIronDashSeen && npc.Hitbox.Intersects(owner.Hitbox) && ++companionIronOverlapFrames == 4)
                         Report($"Loopback iron shard harmless overlap {role}");
                 }
                 bool hurt = owner.statLife < CompanionCultivatorLife;
-                if (((!ironContact || !companionIronDashSeen) && hurt) || peer.statLife < CompanionCultivatorLife
+                if (((!(ironContact || companionIronRebuilding) || !companionIronDashSeen) && hurt) || peer.statLife < CompanionCultivatorLife
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe($"unexpected iron shard audit damage: target={owner.statLife}, observer={peer.statLife}");
+                    return;
+                }
+                if (companionIronRebuilding)
+                {
+                    if (!companionIronDashSeen || !hurt || nearbyNeighbors != 0) return;
+                    Report($"Loopback iron shard rebuilt hit {role} target={owner.statLife} observer={peer.statLife}");
+                    companionStep++;
                     return;
                 }
                 if (ironWall)
@@ -1943,7 +1984,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                         return;
                     }
                     Report($"Loopback iron shard wall {role} neighbors=2 target=400 observer=400");
-                    companionStep++;
+                    companionIronWallVerified = true;
                     return;
                 }
                 if (ironContact)

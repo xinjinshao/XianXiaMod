@@ -1432,11 +1432,15 @@ def run(engine, dotnet, package, readers, world):
             for role in roles:
                 wait_for(role, f"Loopback iron shard warning {role} left step=92")
                 wait_for(role, f"Loopback iron shard wall {role} neighbors=2 target=400 observer=400")
+            (root / "server" / "iron-shard-remove-wall.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback iron shard rebuilt warning {role} right")
+                wait_for(role, f"Loopback iron shard rebuilt hit {role} target=")
             for role in roles:
                 (root / role / "companion-93.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback iron shard cleanup {role} step=93")
-            print("Verified live Iron Shard Spirit swarm speed, charge contact, and wall cancellation", flush=True)
+            print("Verified live Iron Shard Spirit swarm speed, charge contact, wall cancellation, and fresh windup", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
