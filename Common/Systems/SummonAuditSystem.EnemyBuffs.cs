@@ -1832,17 +1832,17 @@ public partial class SummonAuditSystem
                     check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitY),
                         "native hawk warning packet carries the actual locked launch direction");
                 }
-                if (authority.ModNPC is StarAbyssLarva)
+                if (authority.ModNPC is StarAbyssLarva or MoonboneCultivator)
                 {
                     check(phase.Length == (expected > 0 ? 9 : 1),
-                        "native larva warning sends direction only while active");
+                        "native warning sends direction only while active: " + authority.ModNPC.Name);
                     if (expected > 0)
                     {
                         phase.Position = 1;
                         using var warning = new BinaryReader(phase);
                         var direction = new Vector2(warning.ReadSingle(), warning.ReadSingle());
                         check(direction == (actor.Center - authority.Center).SafeNormalize(Vector2.UnitX),
-                            "native larva replica receives the direction the authority locked for its leap");
+                            "native replica receives the attack direction locked by authority: " + authority.ModNPC.Name);
                     }
                 }
                 Main.npc[slot] = authority;

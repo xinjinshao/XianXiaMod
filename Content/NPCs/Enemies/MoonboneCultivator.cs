@@ -23,6 +23,7 @@ public class MoonboneCultivator : ModNPC
     private const int WarningDuration = 25;
     private Player attackTarget;
     private int attackWarning;
+    private Vector2 attackDirection;
 
     public override void SetStaticDefaults()
     {
@@ -106,18 +107,21 @@ public class MoonboneCultivator : ModNPC
         if (++NPC.localAI[0] < AttackInterval)
         {
             int remaining = AttackInterval - (int)NPC.localAI[0];
+            if (remaining <= WarningDuration && attackWarning == 0)
+                attackDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
             SetAttackWarning(remaining <= WarningDuration ? remaining : 0);
             DrawAttackWarning();
             return;
         }
         NPC.localAI[0] = 0f;
+        Vector2 direction = attackDirection;
+        bool warned = attackWarning > 0;
         SetAttackWarning(0);
-        Vector2 predicted = target.Center + target.velocity * 18f;
-        Vector2 velocity = (predicted - NPC.Center).SafeNormalize(Vector2.UnitY) * 9f;
-        Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
+        if (!warned) return;
+        Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, direction * 9f,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
             BaseDamage / 2, 1f);
-        NPC.velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX) * 12f;
+        NPC.velocity = direction * 12f;
         NPC.netUpdate = true;
     }
 
@@ -125,20 +129,33 @@ public class MoonboneCultivator : ModNPC
     {
         if ((remaining > 0) != (attackWarning > 0)) NPC.netUpdate = true;
         attackWarning = remaining;
+        if (remaining == 0) attackDirection = Vector2.Zero;
     }
 
     private void DrawAttackWarning()
     {
         if (!Main.dedServ && attackWarning > 0 && attackWarning % 5 == 0)
-            Dust.NewDust(NPC.position, NPC.width, NPC.height, DustID.Electric, 0, -1f);
+            Dust.NewDust(NPC.Center + attackDirection * 36f, 6, 6, DustID.Electric,
+                attackDirection.X * 2f, attackDirection.Y * 2f);
     }
 
-    public override void SendExtraAI(BinaryWriter writer) => writer.Write((byte)attackWarning);
+    public override void SendExtraAI(BinaryWriter writer)
+    {
+        writer.Write((byte)attackWarning);
+        if (attackWarning == 0) return;
+        writer.Write(attackDirection.X);
+        writer.Write(attackDirection.Y);
+    }
 
     public override void ReceiveExtraAI(BinaryReader reader)
     {
         byte remaining = reader.ReadByte();
-        if (remaining <= WarningDuration) attackWarning = remaining;
+        Vector2 direction = remaining == 0 ? Vector2.Zero : new Vector2(reader.ReadSingle(), reader.ReadSingle());
+        float lengthSquared = direction.LengthSquared();
+        if (remaining > WarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
+            remaining = 0;
+        attackWarning = remaining;
+        attackDirection = remaining == 0 ? Vector2.Zero : direction;
     }
 
     public override bool CanHitPlayer(Player target, ref int cooldownSlot)

@@ -686,8 +686,9 @@ Main.netMode = NetmodeID.MultiplayerClient;
 Main.dedServ = false;
 int moonWarningDust = Dust.Calls;
 moonObserver.PostAI();
-Check(Dust.Calls == moonWarningDust + 1 && Projectile.Spawns == projectiles && moonObserver.NPC.velocity.X == 0,
-    "Moonbone replica draws the warning without executing either attack.");
+Check(Dust.Calls == moonWarningDust + 1 && Dust.LastPosition == moonObserver.NPC.Center + new Vector2(36, 0)
+    && Projectile.Spawns == projectiles && moonObserver.NPC.velocity.X == 0,
+    "Moonbone replica draws the synchronized direction without executing either attack.");
 Main.netMode = NetmodeID.Server;
 Main.dedServ = true;
 Lighting.Calls = 0;
@@ -709,6 +710,20 @@ Collision.LineBlocked = false;
 moon.NPC.damage = 480;
 for(int i=0;i<69;i++)moon.PostAI();Check(Projectile.Spawns==projectiles,"Moon attack waits full interval after sight returns");moon.PostAI();Check(Projectile.Spawns==projectiles+1&&moon.NPC.velocity.X==12&&moon.NPC.netUpdate&&Lighting.Calls==0,"Server moon attack shoots and dashes without lighting");Main.netMode=NetmodeID.MultiplayerClient;Main.dedServ=false;moon.NPC.localAI[0]=69;moon.NPC.velocity=new(0,0);moon.PostAI();Check(moon.NPC.velocity.X==0&&moon.NPC.localAI[0]==69&&Lighting.Calls==1,"Client draws moon light without attack transition");
 Check(Projectile.LastDamage == 80 && moon.NPC.damage == 480, "MoonboneCultivator keeps baseline launch damage when contact damage is scaled.");
+Main.netMode = NetmodeID.Server;
+Main.dedServ = true;
+moon.NPC.localAI[0] = 69;
+moon.PostAI();
+Check(Projectile.Spawns == projectiles + 1, "Moonbone cannot release a combo without a warning.");
+for (int frame = 0; frame < 45; frame++) moon.PostAI();
+Main.player[0].Center = new(0, 100);
+Main.player[0].velocity = new(-10, 0);
+for (int frame = 0; frame < 24; frame++) moon.PostAI();
+Check(Projectile.Spawns == projectiles + 1, "Moonbone waits for the complete warning after the target sidesteps.");
+moon.PostAI();
+Check(Projectile.Spawns == projectiles + 2 && Projectile.LastVelocity == new Vector2(9, 0)
+    && moon.NPC.velocity == new Vector2(12, 0), "Moonbone bolt and dash keep the warned direction after a sidestep.");
+Main.player[0].velocity = Vector2.Zero;
 Console.WriteLine($"Enemy behavior assertions: {checks}.");
 
 Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=new(100,0);var guard=new HeavenTabletGuard();guard.SetDefaults();for(int i=0;i<160;i++)guard.PostAI();Check(guard.NPC.localAI[1]==180&&guard.NPC.defense==82&&guard.NPC.netUpdate,"Guard begins synchronized push after 160 ticks");projectiles=Projectile.Spawns;for(int i=0;i<180;i++)guard.PostAI();Check(Projectile.Spawns==projectiles+4&&guard.NPC.defense==54&&guard.NPC.localAI[1]==0,"Push fires four pulses and restores moving defense immediately");
