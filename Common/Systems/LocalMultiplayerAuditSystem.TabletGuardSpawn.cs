@@ -59,7 +59,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             companionReturnPosition ??= local.Center;
             Vector2 destination = new(x * 16 + (local == owner ? -16 : 16), y * 16 - local.height / 2f);
-            if (local == owner && tabletLootReported && TabletLootMarker("pickup"))
+            if (local == owner && tabletLootReported && (TabletLootMarker("pickup")
+                || TabletLootMarker("capacity") && !TabletLootMarker("space")))
             {
                 int decree = ModContent.ItemType<BrokenDecreeItem>();
                 int jade = ModContent.ItemType<BrokenHeavenJade>();
@@ -209,7 +210,13 @@ public sealed partial class LocalMultiplayerAuditSystem
             tabletLootJade = jadeStack;
             tabletLootReported = true;
         }
-        if (TabletLootMarker("pickup"))
+        bool testCapacity = TabletLootMarker("capacity");
+        if (testCapacity && !CheckTabletLootCapacity(server, owner, peer, decree, jade)) return;
+        if (tabletCapacityPicked)
+        {
+            if (!RestoreTabletLootInventory(server, owner)) return;
+        }
+        else if (TabletLootMarker("pickup"))
         {
             var baseline = tabletPickupBaseline.Value;
             int ownerDecree = CountTabletInventory(owner, decree), ownerJade = CountTabletInventory(owner, jade);
@@ -224,7 +231,18 @@ public sealed partial class LocalMultiplayerAuditSystem
                     + $"observer={peerDecree - baseline.PeerDecree}/{peerJade - baseline.PeerJade}");
             tabletPickupStable = settled ? tabletPickupStable + 1 : 0;
             if (tabletPickupStable < 30) return;
+            if (testCapacity && (tabletLootDecree > 0 && owner.inventory[0].stack != owner.inventory[0].maxStack
+                || tabletLootJade > 0 && owner.inventory[1].stack != owner.inventory[1].maxStack))
+            {
+                FailWipe("Tablet Guard pickup did not fill the reserved stacks");
+                return;
+            }
             Report($"Loopback tablet loot picked {role} cycle={tabletLootCycle} decree={tabletLootDecree} jade={tabletLootJade} observer=0");
+            if (testCapacity)
+            {
+                tabletCapacityPicked = true;
+                return;
+            }
         }
         else
         {
@@ -247,6 +265,8 @@ public sealed partial class LocalMultiplayerAuditSystem
         tabletLootStable = tabletPickupStable = 0;
         tabletPickupBaseline = null;
         tabletLootDefeated = tabletLootReported = false;
+        tabletCapacityReady = tabletCapacityPicked = false;
+        tabletCapacityStable = 0;
     }
 
     private static int CountTabletInventory(Player player, int type)

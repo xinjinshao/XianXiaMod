@@ -1479,6 +1479,7 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback tablet spawn natural {role}", timeout=200)
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_LOOT") == "1":
                 pickup = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PICKUP") == "1"
+                capacity = pickup and os.environ.get("XIANXIA_TEST_TABLET_GUARD_CAPACITY") == "1"
                 found = set()
                 for cycle in range(16):
                     for role in roles:
@@ -1491,11 +1492,27 @@ def run(engine, dotnet, package, readers, world):
                         (root / role / f"tablet-loot-{cycle}-expect-{decree}-{jade}.enabled").touch()
                         wait_for(role, f"Loopback tablet loot {role} cycle={cycle} decree={decree} jade={jade}")
                     found.update(material for material, count in (("decree", decree), ("jade", jade)) if count != "0")
+                    check_capacity = capacity and (decree != "0" or jade != "0")
+                    if check_capacity:
+                        for role in roles:
+                            (root / role / f"tablet-loot-{cycle}-capacity.enabled").touch()
+                        for role in roles:
+                            wait_for(role, f"Loopback tablet loot full {role} cycle={cycle} decree={decree} jade={jade}")
+                        for role in roles:
+                            (root / role / f"tablet-loot-{cycle}-space.enabled").touch()
+                        for role in roles:
+                            wait_for(role, f"Loopback tablet loot space {role} cycle={cycle}")
                     if pickup:
                         for role in roles:
                             (root / role / f"tablet-loot-{cycle}-pickup.enabled").touch()
                         for role in roles:
                             wait_for(role, f"Loopback tablet loot picked {role} cycle={cycle} decree={decree} jade={jade} observer=0")
+                        if check_capacity:
+                            (root / "Reader0" / f"tablet-loot-{cycle}-restore.enabled").touch()
+                            wait_for("Reader0", f"Loopback tablet loot restored Reader0 cycle={cycle}")
+                            for role in ("server", "Reader1"):
+                                (root / role / f"tablet-loot-{cycle}-restore.enabled").touch()
+                                wait_for(role, f"Loopback tablet loot restored {role} cycle={cycle}")
                     else:
                         for role in roles:
                             (root / role / f"tablet-loot-{cycle}-clear.enabled").touch()
