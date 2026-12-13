@@ -983,7 +983,8 @@ Main.netMode=NetmodeID.Server;Main.player[0].dead=false;Main.player[0].Center=ne
 Main.npc=[iron.NPC,new NPC{whoAmI=1,type=10,Center=new(100,0)},new NPC{whoAmI=2,type=99},new NPC{whoAmI=3,type=10,Center=new(200,0)},new NPC{whoAmI=4,type=10,active=false}];
 iron.NPC.netUpdate = false;
 for (int frame = 0; frame < 50; frame++) iron.PostAI();
-Check(iron.NPC.netUpdate && iron.NPC.localAI[0] == 50, "Iron spirit marks the start of its 25-frame warning.");
+Check(iron.NPC.netUpdate && iron.NPC.localAI[0] == 50 && !iron.DashAllowsContact,
+    "Iron spirit marks the start of its harmless 25-frame warning.");
 using (var phase = new MemoryStream())
 {
     using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) iron.WriteDashWarning(writer);
@@ -999,19 +1000,25 @@ using (var phase = new MemoryStream())
     Check(phase.GetBuffer()[0] == 25 && Dust.Calls == beforeDust + 1
         && Dust.LastPosition == replica.NPC.Center + new Vector2(32, 0) && replica.NPC.velocity == Vector2.Zero,
         "The iron spirit replica displays the warned direction without dashing.");
+    for (int frame = 0; frame < 30; frame++) replica.PostAI();
+    Check(!replica.DashAllowsContact, "Countdown expiry does not restore replica contact before authority releases or cancels the dash.");
+    using var release = new BinaryReader(new MemoryStream(new byte[] { 0 }));
+    replica.ReadDashWarning(release);
+    Check(replica.DashAllowsContact, "Authoritative warning clearance restores contact on the replica.");
     Main.netMode = NetmodeID.Server;
     Main.dedServ = true;
 }
 Main.player[0].Center = new(-100, 0);
 for (int frame = 0; frame < 25; frame++) iron.PostAI();
-Check(iron.NPC.velocity.X == 13.75f, "A sidestep does not redirect the dash or change the nearby same-type swarm bonus.");
+Check(iron.NPC.velocity.X == 13.75f && iron.DashAllowsContact,
+    "The locked dash retains its swarm bonus and restores contact on release.");
 Main.player[0].Center = new(100, 0);
 Main.npc = Enumerable.Range(1, 20).Select(i => new NPC { whoAmI = i, type = 10 }).ToArray();
 for (int frame = 0; frame < 74; frame++) iron.PostAI();
 iron.NPC.netUpdate = false;
 Collision.LineBlocked = true;
 iron.PostAI();
-Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 13.75f && iron.NPC.netUpdate,
+Check(iron.NPC.localAI[0] == 0 && iron.NPC.velocity.X == 13.75f && iron.NPC.netUpdate && iron.DashAllowsContact,
     "Even a dense swarm cannot trigger a prepared iron spirit dash through a wall.");
 Collision.LineBlocked = false;
 for (int frame = 0; frame < 74; frame++) iron.PostAI();

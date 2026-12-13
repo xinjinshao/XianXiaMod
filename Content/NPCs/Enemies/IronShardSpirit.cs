@@ -87,6 +87,8 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
     private const int DashInterval = 75;
     private const int DashWarningDuration = 25;
     private int dashWarning;
+    private bool dashWarningActive;
+    internal bool DashAllowsContact => !dashWarningActive;
     private Vector2 dashDirection;
 
     public override void PostAI()
@@ -123,6 +125,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
                 if (dashWarning == 0)
                 {
                     dashDirection = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitX);
+                    dashWarningActive = true;
                     NPC.netUpdate = true;
                 }
                 dashWarning = remaining;
@@ -157,6 +160,7 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
     {
         if (dashWarning > 0) NPC.netUpdate = true;
         dashWarning = 0;
+        dashWarningActive = false;
         dashDirection = Vector2.Zero;
     }
 
@@ -176,6 +180,8 @@ public partial class IronShardSpirit : SpiritTideEligibleEnemy
         if (remaining > DashWarningDuration || !float.IsFinite(lengthSquared) || lengthSquared < 0.99f || lengthSquared > 1.01f)
             remaining = 0;
         dashWarning = remaining;
+        // Local countdown expiry only stops the visual. The authority releases contact protection.
+        dashWarningActive = remaining > 0;
         dashDirection = remaining == 0 ? Vector2.Zero : direction;
     }
 

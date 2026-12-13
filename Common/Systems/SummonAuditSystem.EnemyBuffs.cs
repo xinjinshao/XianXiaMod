@@ -1167,9 +1167,14 @@ public partial class SummonAuditSystem
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == windup - 1 && enemy.velocity == priorVelocity,
                         "native iron shard waits the complete dash windup after the wall is removed");
+                    int cooldown = -1;
+                    check(!enemy.ModNPC.CanHitPlayer(actor, ref cooldown),
+                        "native iron shard contact stays disabled on the final warning frame");
                     enemy.ModNPC.PostAI();
                     check(enemy.localAI[0] == 0 && Math.Abs(enemy.velocity.X - 22f) < 0.001f && enemy.netUpdate,
                         "native visible iron shard swarm dashes on frame 75 at the double-speed cap");
+                    check(enemy.ModNPC.CanHitPlayer(actor, ref cooldown),
+                        "native iron shard contact resumes when the locked dash releases");
                     for (int frame = 0; frame < windup - 1; frame++) enemy.ModNPC.PostAI();
                     int targetSlot = enemy.target;
                     Player original = Main.player[targetSlot];
@@ -1889,11 +1894,11 @@ public partial class SummonAuditSystem
                     && ReferenceEquals(replica, received) && phase.Length > timerOffset && phase.GetBuffer()[timerOffset] == expected
                     && phase.ToArray().SequenceEqual(sentPhase.ToArray()),
                     "native NPC decoder starts and clears the warning timer on the same replica: " + authority.ModNPC.Name);
-                if (received.ModNPC is CelestialPuppet replicaPuppet && expected > 0)
+                if (received.ModNPC is CelestialPuppet or IronShardSpirit && expected > 0)
                 {
                     int cooldown = -1;
-                    check(!replicaPuppet.CanHitPlayer(actor, ref cooldown),
-                        "native puppet replica suppresses contact during the synchronized warning");
+                    check(!received.ModNPC.CanHitPlayer(actor, ref cooldown),
+                        "native replica suppresses contact during the synchronized warning: " + authority.ModNPC.Name);
                 }
                 if (authority.ModNPC is ThunderPatternHawk && expected > 0)
                 {
