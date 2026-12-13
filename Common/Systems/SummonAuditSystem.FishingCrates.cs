@@ -707,6 +707,8 @@ public partial class SummonAuditSystem
         int previousMode = Main.netMode;
         var previousRandom = Main.rand;
         Item[] previousInventory = actor.inventory.Select(item => item.Clone()).ToArray();
+        Item[] previousWorldItems = (Item[])Main.item.Clone();
+        int[] previousItemReuse = (int[])Main.timeItemSlotCannotBeReusedFor.Clone();
         int projectileSlot = Array.FindIndex(Main.projectile, 0, Main.maxProjectiles, shot => !shot.active);
         check(projectileSlot >= 0, "native fishing fixture has a free bobber slot");
         Projectile previousProjectile = Main.projectile[projectileSlot];
@@ -746,6 +748,10 @@ public partial class SummonAuditSystem
 
         try
         {
+            // Earlier scripted loot can leave active items and reuse timers without a world tick.
+            for (int slot = 0; slot < Main.item.Length; slot++)
+                Main.item[slot] = new Item { whoAmI = slot };
+            Array.Clear(Main.timeItemSlotCannotBeReusedFor);
             config.EnableWorldGeneration = false;
             SetTier(crate.ProgressionTier);
             for (int dx = 0; dx < width; dx++)
@@ -1247,6 +1253,8 @@ public partial class SummonAuditSystem
         }
         finally
         {
+            previousWorldItems.CopyTo(Main.item, 0);
+            previousItemReuse.CopyTo(Main.timeItemSlotCannotBeReusedFor, 0);
             for (int dx = 0; dx < width; dx++)
             for (int dy = 0; dy < height; dy++)
                 tiles[dx, dy].Restore(Main.tile[x + dx, y + dy]);
