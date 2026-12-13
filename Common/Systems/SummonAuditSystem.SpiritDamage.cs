@@ -152,7 +152,7 @@ public partial class SummonAuditSystem
         check(equippedDamage > baseDamage && spirit.damage == equippedDamage && actor.maxMinions == 4,
             $"native spirit damage follows equipped summon bonus for {name}; base={baseDamage}; expected={equippedDamage}; actual={spirit.damage}");
         CheckInFlightBolts(unbuffedBolts, baseDamage);
-        int unbuffedHit = MeasureCenterBoltHit(unbuffedBolts);
+        int[] unbuffedHits = MeasureBoltHits(unbuffedBolts);
         Projectile[] boostedBolts = FireAndCheckBolts(equippedDamage);
 
         UpdateEquipment();
@@ -167,13 +167,17 @@ public partial class SummonAuditSystem
         check(actor.GetWeaponDamage(item) == baseDamage && spirit.damage == baseDamage && actor.maxMinions == 2,
             $"native vanity accessory grants neither spirit damage nor slots for {name}");
         CheckInFlightBolts(boostedBolts, equippedDamage);
-        int boostedHit = MeasureCenterBoltHit(boostedBolts);
+        int[] boostedHits = MeasureBoltHits(boostedBolts);
         Projectile[] returnedBolts = FireAndCheckBolts(baseDamage);
-        if (shotCount is 1 or 3)
+        if (shotCount != 0)
         {
-            int returnedHit = MeasureCenterBoltHit(returnedBolts);
-            check(unbuffedHit > 0 && boostedHit > unbuffedHit && returnedHit == unbuffedHit,
-                $"native central spirit bolt hit tracks launch stats across equipment changes for {name}; unbuffed={unbuffedHit}; boosted={boostedHit}; returned={returnedHit}");
+            int[] returnedHits = MeasureBoltHits(returnedBolts);
+            int expectedHits = shotCount == 2 ? 2 : 1;
+            check(unbuffedHits.Length == expectedHits && boostedHits.Length == expectedHits
+                && unbuffedHits.Zip(boostedHits).All(hit => hit.First > 0 && hit.Second > hit.First)
+                && returnedHits.SequenceEqual(unbuffedHits),
+                $"native spirit bolt hits track launch stats across equipment changes for {name}; "
+                + $"unbuffed={string.Join("/", unbuffedHits)}; boosted={string.Join("/", boostedHits)}; returned={string.Join("/", returnedHits)}");
         }
 
         actor.armor[vanitySlot] = new Item();
@@ -239,16 +243,21 @@ public partial class SummonAuditSystem
                 $"native spirit bolts retain their launch damage {BoltDamage(damage)} after a summon stat change for {name}");
         }
 
-        int MeasureCenterBoltHit(Projectile[] bolts)
+        int[] MeasureBoltHits(Projectile[] bolts)
         {
-            // A two-shot fan has no center ray. Its damage is already checked on both spawned bolts.
-            if (bolts.Length != shotCount || shotCount is not (1 or 3)) return 0;
-            Projectile centerBolt = bolts.MinBy(shot =>
+            if (bolts.Length != shotCount || shotCount == 0) return Array.Empty<int>();
+            // Measure each ray of the two-shot fan independently, resetting shared target immunity.
+            if (shotCount == 2) return bolts.Select(MeasureBoltHit).ToArray();
+            return new[] { MeasureBoltHit(bolts.MinBy(shot =>
             {
                 Vector2 bearing = (target.Center - shot.Center).SafeNormalize(Vector2.UnitX);
                 return Vector2.DistanceSquared(shot.velocity.SafeNormalize(Vector2.UnitX), bearing);
-            });
-            if (!centerBolt.active) return 0;
+            })) };
+        }
+
+        int MeasureBoltHit(Projectile bolt)
+        {
+            if (!bolt.active) return 0;
 
             int life = target.life;
             target.immune[actor.whoAmI] = 0;
@@ -256,14 +265,14 @@ public partial class SummonAuditSystem
             try
             {
                 Main.rand = new Terraria.Utilities.UnifiedRandom(2591);
-                for (int frame = 0; frame < 45 && centerBolt.active && target.life == life; frame++)
-                    centerBolt.Update(centerBolt.whoAmI);
+                for (int frame = 0; frame < 45 && bolt.active && target.life == life; frame++)
+                    bolt.Update(bolt.whoAmI);
             }
             finally
             {
                 Main.rand = random;
             }
-            return !centerBolt.active && centerBolt.penetrate == 0 ? life - target.life : 0;
+            return !bolt.active && bolt.penetrate == 0 ? life - target.life : 0;
         }
     }
 }
