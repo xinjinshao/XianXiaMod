@@ -25,6 +25,7 @@ namespace XianXia.Content.NPCs.Bosses{public partial class MoonboneImmortal:Terr
 namespace XianXia.Content.NPCs.Enemies{public partial class ArchivedImmortalSoul:Terraria.ModLoader.ModNPC{
     internal void WriteShotWarning(System.IO.BinaryWriter writer) => writer.Write((byte)0);
     internal void ReadShotWarning(System.IO.BinaryReader reader) => reader.ReadByte();
+    private void ClearShotWarning() { }
 }}
 
 namespace XianXia.Content.NPCs.Bosses{public partial class TribulationCloudAvatar:Terraria.ModLoader.ModNPC{}}

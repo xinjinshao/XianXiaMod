@@ -260,6 +260,37 @@ public partial class SummonAuditSystem
         finally { (Main.netMode, Main.myPlayer, boss.active, boss.target) = original; }
     }
 
+    private static Projectile AuditSummonedSoulShot(Action<bool, string> check, ArchivedImmortalSoul soul,
+        Player target, List<Projectile> ownedProjectiles)
+    {
+        var original = (soul.NPC.Center, target.Center);
+        var existing = Main.projectile.Where(p => p.active).ToHashSet();
+        Projectile[] NewBolts() => Main.projectile.Where(p => p.active && !existing.Contains(p)
+            && p.ModProjectile is BossSpiritBoltProjectile).ToArray();
+        try
+        {
+            soul.NPC.Center = new Vector2(Main.spawnTileX * 16, (Main.spawnTileY - 70) * 16);
+            target.Center = soul.NPC.Center + Vector2.UnitX * 200f;
+            for (int frame = 0; frame < 70; frame++) soul.PostAI();
+            using var snapshot = new MemoryStream();
+            soul.SendExtraAI(new BinaryWriter(snapshot));
+            snapshot.Position = 13;
+            using var reader = new BinaryReader(snapshot);
+            check(reader.ReadByte() == 25 && reader.ReadSingle() > 0f,
+                "native summoned soul publishes a rightward 25-frame warning");
+            target.Center = soul.NPC.Center - Vector2.UnitX * 200f;
+            for (int frame = 70; frame < 94; frame++) soul.PostAI();
+            check(NewBolts().Length == 0, "native summoned soul waits through the full warning");
+            soul.PostAI();
+            Projectile[] bolts = NewBolts();
+            ownedProjectiles.AddRange(bolts);
+            check(bolts.Length == 1 && bolts[0].velocity.X > 6.9f && bolts[0].damage == 50,
+                "native summoned soul fires in the warned direction on frame 95 after the target crosses");
+            return bolts[0];
+        }
+        finally { (soul.NPC.Center, target.Center) = original; }
+    }
+
     private static void AuditEnemyRangedDamage(Action<bool, string> check, NPC enemy, Player target,
         List<Projectile> ownedProjectiles, string name, int contactDamage, int launchDamage, int windup, int shotCount)
     {

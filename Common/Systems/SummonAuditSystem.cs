@@ -1040,11 +1040,16 @@ public partial class SummonAuditSystem : ModSystem
                 byte[] activeStrikePacket = null;
                 if (shotType != 0)
                 {
-                    int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
-                        lightningMarker ? Vector2.Zero : Vector2.UnitX, shotType, 10, 0f);
-                    Check(shotSlot < Main.maxProjectiles, "registered companion attack created");
-                    shot = Main.projectile[shotSlot];
-                    ownedProjectiles.Add(shot);
+                    if (deathChild.ModNPC is ArchivedImmortalSoul soul)
+                        shot = AuditSummonedSoulShot(Check, soul, Main.player[0], ownedProjectiles);
+                    else
+                    {
+                        int shotSlot = Projectile.NewProjectile(deathChild.GetSource_FromAI(), deathChild.Center,
+                            lightningMarker ? Vector2.Zero : Vector2.UnitX, shotType, 10, 0f);
+                        Check(shotSlot < Main.maxProjectiles, "registered companion attack created");
+                        shot = Main.projectile[shotSlot];
+                        ownedProjectiles.Add(shot);
+                    }
                     int initialLifetime = shot.timeLeft;
                     shot.ModProjectile.AI();
                     Check(shot.timeLeft == initialLifetime && (lightningMarker || shot.ModProjectile.CanDamage() == true),
@@ -1108,7 +1113,7 @@ public partial class SummonAuditSystem : ModSystem
             foreach(var pair in bindingPairs)foreach(int switchKind in new[]{0,1,2}) {
                 int bindingParentSlot=NPC.NewNPC(new EntitySource_Misc("XianXiaAllSummonBindingAudit"),x,y+48,pair.Item1);Check(bindingParentSlot>=0&&bindingParentSlot<Main.maxNPCs,"registered companion binding parent created");NPC bindingParent=Main.npc[bindingParentSlot];owned.Add(bindingParent);bindingParent.target=0;
                 int bindingChildSlot=NPC.NewNPC(bindingParent.GetSource_FromAI(),x+64,y+48,pair.Item2,ai0:bindingParentSlot);Check(bindingChildSlot>=0&&bindingChildSlot<Main.maxNPCs,"registered companion binding child created");NPC bindingChild=Main.npc[bindingChildSlot];owned.Add(bindingChild);bindingChild.target=0;
-                int expectedLength = 13 + pair.Item3 + (bindingChild.ModNPC is HerbGardenVineSpirit ? 1 : 0);
+                int expectedLength = 13 + pair.Item3 + (bindingChild.ModNPC is HerbGardenVineSpirit or ArchivedImmortalSoul ? 1 : 0);
                 byte[] birthBindingWire;using(var bindStream=new MemoryStream()){bindingChild.ModNPC.SendExtraAI(new BinaryWriter(bindStream));birthBindingWire=bindStream.ToArray();}Check(birthBindingWire.Length==expectedLength&&bindingChild.ModNPC.CanHitPlayer(Main.player[0],ref cooldownSlot),"registered companion native source and wire size valid");
                 var agedBindingWire=(byte[])birthBindingWire.Clone();BitConverter.GetBytes((short)200).CopyTo(agedBindingWire,pair.Item3+11);bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(agedBindingWire)));bindingChild.ModNPC.ReceiveExtraAI(new BinaryReader(new MemoryStream(birthBindingWire)));using(var ageStream=new MemoryStream()){bindingChild.ModNPC.SendExtraAI(new BinaryWriter(ageStream));Check(BitConverter.ToInt16(ageStream.ToArray(),pair.Item3+11)==200,"registered all companion types reject old lifetime extension");}
                 var switchedBinding=(byte[])birthBindingWire.Clone();if(switchKind==0)switchedBinding[pair.Item3]=0;else if(switchKind==1)BitConverter.GetBytes((short)((bindingParentSlot+1)%Main.maxNPCs)).CopyTo(switchedBinding,pair.Item3+1);else BitConverter.GetBytes(BitConverter.ToInt64(birthBindingWire,pair.Item3+3)+1).CopyTo(switchedBinding,pair.Item3+3);

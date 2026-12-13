@@ -94,11 +94,15 @@ public partial class ArchivedImmortalSoul : ModNPC
         if (!NPC.active) return;
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
-            DrawShotWarning();
+            if (HasValidSummonTargetForShot) DrawShotWarning();
             if (shotWarning > 0) shotWarning--;
             return;
         }
-        if (!SynchronizeSummonTarget()) return;
+        if (!SynchronizeSummonTarget())
+        {
+            ResetHistory();
+            return;
+        }
         if (!global::XianXia.Common.Systems.EnemyTargeting.TryGetLivingTarget(NPC, out Player target)
             || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
         {
@@ -116,7 +120,7 @@ public partial class ArchivedImmortalSoul : ModNPC
         int untilShot = ShotInterval - (int)++NPC.localAI[0];
         if (untilShot > 0)
         {
-            if (UsesTrajectoryWarning && untilShot <= WarningDuration)
+            if (untilShot <= WarningDuration)
             {
                 if (shotWarning == 0)
                 {
@@ -129,8 +133,8 @@ public partial class ArchivedImmortalSoul : ModNPC
             return;
         }
         NPC.localAI[0] = 0f;
-        if (positionCount < 18 || (UsesTrajectoryWarning && shotWarning == 0)) return;
-        Vector2 direction = UsesTrajectoryWarning ? shotDirection : PredictShotDirection(target);
+        if (positionCount < 18 || shotWarning == 0) return;
+        Vector2 direction = shotDirection;
         ClearShotWarning();
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, direction * 7f,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
@@ -158,7 +162,7 @@ public partial class ArchivedImmortalSoul : ModNPC
 
     private void ClearShotWarning()
     {
-        if (shotWarning > 0) NPC.netUpdate = true;
+        if (shotWarning > 0 && Main.netMode != NetmodeID.MultiplayerClient) NPC.netUpdate = true;
         shotWarning = 0;
         shotDirection = Vector2.Zero;
     }
