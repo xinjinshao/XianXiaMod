@@ -968,6 +968,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "celestial-puppet-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
                 (save / "iron-shard-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
+                (save / "jade-worm-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1396,6 +1398,22 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for role in roles[1:]:
+                (root / role / "companion-94.enabled").touch()
+            for role in roles[1:]:
+                wait_for(role, f"Loopback jade worm ready {role} step=94")
+            (root / "server" / "companion-94.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback jade worm warning {role} left")
+                wait_for(role, f"Loopback jade worm dash {role} up-left after target switched right")
+            for role in roles:
+                (root / role / "companion-95.enabled").touch()
+            for role in roles:
+                wait_for(role, f"Loopback jade worm cleanup {role} step=95")
+            print("Verified live Shattered Jade Worm warning and locked upward dash", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for step, neighbors in ((86, 2), (88, 1)):
