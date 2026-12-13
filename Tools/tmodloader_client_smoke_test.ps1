@@ -10,7 +10,8 @@ param(
     [version]$ExpectedVersion,
     [string]$PlayerPath,
     [string]$WorldPath,
-    [switch]$SaveRoundTrip
+    [switch]$SaveRoundTrip,
+    [ValidateSet("tablet", "golem")][string]$SavePet = "tablet"
 )
 
 $ErrorActionPreference = "Stop"
@@ -159,7 +160,7 @@ try {
                         $log.Contains("XianXia cloud jump passed solo and stacked") -and
                         $log.Contains("XianXia wing flights passed 120 and 180") -and
                         $log.Contains("XianXia pets passed use repeat switch cancel") -and
-                        $log.Contains("XianXia saved pet restored and dismissed") -and
+                        $log.Contains("XianXia saved pet restored and dismissed: $SavePet") -and
                         $log.Contains("XianXia masks and robe appearance restored") -and
                         $log.Contains("XianXia decorations restored and recovered once: ") -and
                         $log.Contains("XianXia decoration pickup passed full, single slot and all: ") -and
@@ -208,7 +209,7 @@ try {
 
 if ($SaveRoundTrip) {
     $marker = Join-Path $runRoot "save-probe.enabled"
-    New-Item -ItemType File -Path $marker | Out-Null
+    [IO.File]::WriteAllText($marker, $SavePet)
     try {
         Invoke-ClientCheck "write"
         $expectedState = [IO.File]::ReadAllText((Join-Path $runRoot "save-probe.txt"))

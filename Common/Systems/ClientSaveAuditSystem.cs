@@ -26,6 +26,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
     private Item golem, tablet;
     private Item savedPetHotbarItem;
     private int savedPetSelectedSlot;
+    private string savedPet;
     private int flightLimit;
     private int flightFrames;
     private bool flying;
@@ -80,8 +81,11 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
         int index = Array.IndexOf(args, "-xianxia-save-probe");
         if (index < 0 || index + 1 >= args.Length || args[index + 1] is not ("write" or "read")) return;
         string root = Path.TrimEndingDirectorySeparator(Main.SavePath);
-        if (!Path.GetFileName(root).StartsWith("client-", StringComparison.Ordinal)
-            || !File.Exists(Path.Combine(root, "save-probe.enabled"))) return;
+        string marker = Path.Combine(root, "save-probe.enabled");
+        if (!Path.GetFileName(root).StartsWith("client-", StringComparison.Ordinal) || !File.Exists(marker)) return;
+        savedPet = File.ReadAllText(marker);
+        if (savedPet == "") savedPet = "tablet";
+        if (savedPet is not ("tablet" or "golem")) return;
         phase = args[index + 1];
     }
 
@@ -420,15 +424,18 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
 
     private bool CheckSavedPet(Player player, bool write)
     {
-        int buff = ModContent.BuffType<SmallTabletPetBuff>();
-        int projectile = ModContent.ProjectileType<SmallTabletPetProjectile>();
+        bool saveGolem = savedPet == "golem";
+        int buff = saveGolem ? ModContent.BuffType<BlackFurnaceIronGolemPetBuff>() : ModContent.BuffType<SmallTabletPetBuff>();
+        int projectile = saveGolem ? ModContent.ProjectileType<BlackFurnaceIronGolemPetProjectile>()
+            : ModContent.ProjectileType<SmallTabletPetProjectile>();
         if (write && ticks == 1)
         {
             petSlot = Array.FindIndex(player.inventory, 0, 10, item => item.IsAir);
             if (petSlot < 0 || player.HasBuff(buff)) return false;
             savedPetSelectedSlot = player.selectedItem;
             savedPetHotbarItem = player.inventory[petSlot];
-            player.inventory[petSlot] = new Item(ModContent.ItemType<SmallTabletPet>());
+            player.inventory[petSlot] = new Item(saveGolem ? ModContent.ItemType<BlackFurnaceIronGolemPet>()
+                : ModContent.ItemType<SmallTabletPet>());
         }
         if (write && ticks == 4 && player.itemAnimation <= 0) return false;
         if (ticks < 12 || !write && ticks is 56 or 57) return true;
@@ -448,7 +455,7 @@ public sealed partial class ClientSaveAuditSystem : ModSystem
             player.selectedItem = savedPetSelectedSlot;
         }
         if (!write && ticks == 55) player.ClearBuff(buff);
-        if (!write && ticks == 60) Mod.Logger.Info("XianXia saved pet restored and dismissed");
+        if (!write && ticks == 60) Mod.Logger.Info($"XianXia saved pet restored and dismissed: {savedPet}");
         return true;
     }
 }
