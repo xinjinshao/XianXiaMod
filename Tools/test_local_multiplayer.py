@@ -1099,6 +1099,8 @@ def run(engine, dotnet, package, readers, world):
             (save / "progression.enabled").touch()
         elif bosses:
             (save / "bosses.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_EARNED_BAGS") == "1":
+                (save / "earned-catalog.enabled").touch()
             if core_bags:
                 (save / "core-bags.enabled").touch()
             if furnace_slam:
@@ -1191,6 +1193,18 @@ def run(engine, dotnet, package, readers, world):
         shutil.copy2(source, folder)
         shutil.copy2(source.with_suffix(sidecar), folder)
         return folder / source.name
+
+    def open_catalog():
+        peers = ("Reader0", "Reader1")
+        for name in peers:
+            wait_for(name, f"Loopback catalog ready {name}")
+        for name in peers:
+            (root / name / "catalog-open.enabled").touch()
+            wait_for(name, f"Loopback catalog done {name} count=12")
+        for name in peers:
+            (root / name / "catalog-finish.enabled").touch()
+            wait_for(name, f"Loopback catalog isolated {name}")
+            verify_catalog((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
 
     try:
         copy = fixture(world, root / "server" / "Worlds", ".twld")
@@ -2797,6 +2811,9 @@ def run(engine, dotnet, package, readers, world):
                          f"Loopback Core route retry verified server route={route} material={counts[0]}/{counts[1]}")
                 print(f"Verified Core bag pickup, route competition and restart persistence (master={master})", flush=True)
                 return
+            if os.environ.get("XIANXIA_TEST_EARNED_BAGS") == "1":
+                open_catalog()
+                print("Verified both clients opening all twelve earned bags", flush=True)
             for boss in ("GardenWarden", "BlackFurnaceIronGolem"):
                 wait_for("Reader0", f"Loopback boss contact Reader0 {boss} loss=")
                 wait_for("Reader0", f"Loopback dash windows Reader0 {boss} warning=")
@@ -2809,16 +2826,7 @@ def run(engine, dotnet, package, readers, world):
             print(f"Verified 36 boss deaths, participation, reputation and shared monuments (master={master})", flush=True)
             return
         if catalog:
-            peers = ("Reader0", "Reader1")
-            for name in peers:
-                wait_for(name, f"Loopback catalog ready {name}")
-            for name in peers:
-                (root / name / "catalog-open.enabled").touch()
-                wait_for(name, f"Loopback catalog done {name} count=12")
-            for name in peers:
-                (root / name / "catalog-finish.enabled").touch()
-                wait_for(name, f"Loopback catalog isolated {name}")
-                verify_catalog((root / (name + ".log")).read_text(encoding="utf8", errors="replace"), name)
+            open_catalog()
             print("Verified both clients opening all twelve bags", flush=True)
             return
         for role in ("server", "Reader0", "Reader1"):

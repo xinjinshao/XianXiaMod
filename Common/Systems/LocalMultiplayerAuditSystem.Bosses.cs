@@ -281,6 +281,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (handoff || ++bossIndex == BagEncounters.Length)
                 {
                     if (coreBagAudit) phase = server ? Phase.CoreRoute : Phase.CoreBagOpen;
+                    else if (!server && !handoff && File.Exists(Path.Combine(Main.SavePath, "earned-catalog.enabled")))
+                    {
+                        phase = Phase.Catalog;
+                        stable = 0;
+                    }
                     else role = null;
                 }
             }
