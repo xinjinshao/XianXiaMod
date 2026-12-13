@@ -994,6 +994,8 @@ def run(engine, dotnet, package, readers, world):
                 (save / "rare-vanity-only.enabled").touch()
             if os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
                 (save / "rare-pets-only.enabled").touch()
+            if os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
+                (save / "rare-decorations-only.enabled").touch()
         elif pills:
             (save / "pills.enabled").touch()
         elif ammo:
@@ -1422,6 +1424,15 @@ def run(engine, dotnet, package, readers, world):
                 for name, log_name in logs:
                     wait_for(log_name, f"Loopback cultivator cleanup {name} step={step + 1}")
 
+        if companions and os.environ.get("XIANXIA_TEST_RARE_DECORATIONS_ONLY") == "1":
+            roles = ("server", "Reader0", "Reader1")
+            for step in range(160, 164):
+                for role in roles:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback rare decorations verified {role} step={step}")
+            print("Verified four rare decorations and lamp wire states on the live server and both clients", flush=True)
+            return
         if companions and os.environ.get("XIANXIA_TEST_RARE_PETS_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
             for step in range(150, 160):
