@@ -1148,6 +1148,38 @@ public partial class SummonAuditSystem
                     check(enemy.ai[0] == 0 && Vector2.DistanceSquared(enemy.velocity, new Vector2(-9, -2)) < 0.000001f
                         && packet.ToArray().SequenceEqual(new byte[] { 0, 0, 1, 0, 1, 0, 2, 0 }),
                         "native worm dashes toward its replacement only after a fresh 120-frame windup");
+                    // Move the original actor into the vacant slot and let vanilla targeting find it.
+                    int alternateSlot = targetSlot == 0 ? 1 : 0;
+                    Player previousAlternate = Main.player[alternateSlot];
+                    int originalActorSlot = actor.whoAmI;
+                    try
+                    {
+                        actor.whoAmI = alternateSlot;
+                        Main.player[alternateSlot] = actor;
+                        for (int frame = 0; frame < windup - 1; frame++) worm.AI();
+                        check(worm.DashWarningTicks == 1 && enemy.target == targetSlot,
+                            "native worm warns its living target even with a second player present");
+                        replacement.dead = true;
+                        enemy.netUpdate = false;
+                        worm.AI();
+                        check(enemy.target == alternateSlot && enemy.ai[0] == 1 && enemy.netUpdate
+                            && worm.DashWarningTicks == 0 && worm.DashSequence == 2,
+                            "native worm cancels on its final warning frame and selects the other living player");
+                        for (int frame = 1; frame < 94; frame++) worm.AI();
+                        check(worm.DashWarningTicks == 0 && worm.DashSequence == 2,
+                            "native worm does not recycle a dead target's warning");
+                        worm.AI();
+                        check(worm.DashWarningTicks == 25 && worm.DashSequence == 2,
+                            "native worm grants the newly selected player a full warning");
+                        for (int frame = 0; frame < 25; frame++) worm.AI();
+                        check(worm.DashSequence == 3 && Vector2.DistanceSquared(enemy.velocity, new Vector2(9, -2)) < 0.000001f,
+                            "native worm releases once toward the living player");
+                    }
+                    finally
+                    {
+                        Main.player[alternateSlot] = previousAlternate;
+                        actor.whoAmI = originalActorSlot;
+                    }
                 }
                 finally
                 {
