@@ -156,9 +156,10 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionArchiveEchoHitStep = 68;
     private const int CompanionArchiveSoulStep = 70;
     private const int CompanionArchiveSoulHitStep = 72;
-    private int companionSoulMovementFrames;
+    private const int CompanionArchiveSoulWallStep = 74;
+    private int companionSoulMovementFrames, companionSoulWarningFrames;
     private Vector2 companionSoulAim;
-    private bool companionSoulBolt;
+    private bool companionSoulBolt, companionSoulCancelled;
     private Vector2 companionEchoAim;
     private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
@@ -167,7 +168,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private bool companionLockedAttackSpawned, companionLockedAttackWarned;
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
     private bool companionMoonboneBolt, companionMoonboneDash, companionMoonbonePastLane, companionMoonboneClean;
-    private bool companionMoonboneWallPlaced, companionMoonboneCancelled;
+    private bool companionAttackWallPlaced, companionMoonboneCancelled;
     private bool companionMoonboneBlockedVerified, companionMoonboneFreshWarning, companionMoonboneReturning;
     private int companionMoonboneWarningFrames, companionMoonboneRebuildFrames;
     private int companionLarvaPostLeapFrames;
@@ -1416,6 +1417,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool archiveSoul = companionStep >= CompanionArchiveSoulStep;
         bool archiveSoulHit = companionStep == CompanionArchiveSoulHitStep;
+        bool archiveSoulWall = companionStep == CompanionArchiveSoulWallStep;
         bool archiveEcho = companionStep >= CompanionArchiveEchoStep && !archiveSoul;
         bool archiveEchoHit = companionStep == CompanionArchiveEchoHitStep;
         bool moonbone = companionStep >= CompanionMoonboneStep && !archiveEcho && !archiveSoul;
@@ -1430,6 +1432,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         int disorder = ModContent.BuffType<Content.Buffs.SpiritualPressureDisorderBuff>();
         Vector2 origin = new(Main.spawnTileX * 16, CompanionWallY * 16);
         int wallX = Main.spawnTileX - 4, wallY = CompanionWallY - 2;
+        int wallHeight = archiveSoul ? 6 : 4;
         bool IsMoonboneBolt(Projectile bolt) => bolt.ModProjectile is BossSpiritBoltProjectile && bolt.damage == 80
             && Vector2.DistanceSquared(bolt.velocity, new Vector2(-9f, 0f)) < 0.25f
             && System.Math.Abs(bolt.Center.Y - origin.Y) < 12f;
@@ -1446,10 +1449,10 @@ public sealed partial class LocalMultiplayerAuditSystem
                 if (moonbone)
                     foreach (Projectile bolt in Main.ActiveProjectiles)
                         if (IsMoonboneBolt(bolt)) bolt.Kill();
-                if (companionMoonboneWallPlaced)
+                if (companionAttackWallPlaced)
                 {
-                    for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ClearEverything();
-                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
                 }
             }
             else if (companionReturnPosition is { } position)
@@ -1459,7 +1462,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             Report(moonbone || archiveEcho || archiveSoul ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
-                || companionStep == CompanionArchiveEchoStep + 1 || companionStep == CompanionArchiveSoulStep + 1)
+                || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1469,8 +1472,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionEchoPastLane = false;
                 companionEchoWallFrames = companionEchoRebuildFrames = 0;
                 companionEchoCancelled = companionEchoWallVerified = companionEchoRebuilding = false;
-                companionSoulMovementFrames = 0;
-                companionSoulBolt = false;
+                companionSoulMovementFrames = companionSoulWarningFrames = 0;
+                companionSoulBolt = companionSoulCancelled = false;
                 companionPositionFrames = 0;
                 companionStep++;
             }
@@ -1489,7 +1492,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         bool echoBehindWall = archiveEcho && companionEchoVolleys == 2 && !companionEchoRebuilding;
         Vector2 target = companionLockedAttackWarned && !moonboneHit && !interruptedCombo && !archiveEchoHit && !echoBehindWall
             ? right : left;
-        if (archiveSoulHit && companionLockedAttackWarned)
+        if ((archiveSoulHit || archiveSoulWall) && companionLockedAttackWarned)
             target = origin + companionSoulAim * 120f;
         if (moonboneRange && companionMoonboneWarningFrames >= 6 && !companionMoonboneReturning)
             target = outside;
@@ -1665,6 +1668,18 @@ public sealed partial class LocalMultiplayerAuditSystem
             }
             if (archiveSoul)
             {
+                if (archiveSoulWall && ++companionSoulWarningFrames == 7 && local == null)
+                {
+                    for (int y = wallY; y < wallY + wallHeight; y++)
+                    {
+                        if (!Main.tile[wallX, y].HasTile) continue;
+                        FailWipe("the archive soul wall audit needs empty tiles");
+                        return;
+                    }
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = true;
+                }
                 bool targetHurt = owner.statLife < CompanionCultivatorLife;
                 bool targetDebuffed = owner.HasBuff(disorder);
                 if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
@@ -1676,10 +1691,27 @@ public sealed partial class LocalMultiplayerAuditSystem
                 foreach (Projectile bolt in Main.ActiveProjectiles)
                 {
                     if (bolt.ModProjectile is not BossSpiritBoltProjectile || bolt.damage != 50
-                        || Vector2.DistanceSquared(bolt.velocity, companionSoulAim * 7f) > 0.04f
                         || Vector2.DistanceSquared(bolt.Center, origin) > 240f * 240f) continue;
+                    if (archiveSoulWall)
+                    {
+                        FailWipe("the archive soul released a bolt after its lane was blocked");
+                        return;
+                    }
+                    if (Vector2.DistanceSquared(bolt.velocity, companionSoulAim * 7f) > 0.04f) continue;
                     if (archiveSoulHit || bolt.Center.X <= origin.X - 144f)
                         companionSoulBolt = true;
+                }
+                if (archiveSoulWall)
+                {
+                    using var phase = new MemoryStream();
+                    using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
+                    bool wallPresent = WorldGen.SolidTile(wallX, CompanionWallY);
+                    if (wallPresent && phase.GetBuffer()[13] == 0 && companionSoulWarningFrames <= 18)
+                        companionSoulCancelled = true;
+                    if (!companionSoulCancelled || !wallPresent || companionSoulWarningFrames < 40) return;
+                    Report($"Loopback archive soul wall {role} target={owner.statLife} debuff=False observer={peer.statLife}");
+                    companionStep++;
+                    return;
                 }
                 if (!companionSoulBolt || Vector2.DistanceSquared(owner.Center, target) > 16f * 16f
                     || (archiveSoulHit && (!targetHurt || !targetDebuffed))) return;
@@ -1779,7 +1811,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                         }
                         for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ResetToType(TileID.Stone);
                         NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
-                        companionMoonboneWallPlaced = true;
+                        companionAttackWallPlaced = true;
                     }
                     if (moonboneRange && local == null && companionMoonboneWarningFrames == 7
                         && !Collision.CanHitLine(npc.position, npc.width, npc.height, owner.position, owner.width, owner.height))
@@ -1816,7 +1848,7 @@ public sealed partial class LocalMultiplayerAuditSystem
                         {
                             for (int y = wallY; y < wallY + 4; y++) Main.tile[wallX, y].ClearEverything();
                             NetMessage.SendTileSquare(-1, wallX, wallY, 1, 4);
-                            companionMoonboneWallPlaced = false;
+                            companionAttackWallPlaced = false;
                         }
                         return;
                     }

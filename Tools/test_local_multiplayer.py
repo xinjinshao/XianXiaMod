@@ -1394,7 +1394,7 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_SOUL_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for step, outcome in ((70, "dodge"), (72, "hit")):
+            for step, outcome in ((70, "dodge"), (72, "hit"), (74, "wall")):
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
@@ -1407,7 +1407,7 @@ def run(engine, dotnet, package, readers, world):
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback archive soul cleanup {role} step={step + 1}")
-            print("Verified live natural Archive Soul predicted bolt, dodge, and hit", flush=True)
+            print("Verified live natural Archive Soul dodge, hit, and wall cancellation", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_ECHO_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
