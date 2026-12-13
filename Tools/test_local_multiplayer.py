@@ -1373,7 +1373,7 @@ def run(engine, dotnet, package, readers, world):
             return
         def verify_cultivator(reader0_log):
             logs = (("server", "server"), ("Reader0", reader0_log), ("Reader1", "Reader1"))
-            for step, result in ((50, "hit"), (52, "dodge")):
+            for step, result in ((50, "hit"), (52, "dodge"), (54, "cover")):
                 for name, _ in logs:
                     (root / name / f"companion-{step}.enabled").touch()
                 for name, log_name in logs:
