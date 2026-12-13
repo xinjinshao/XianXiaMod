@@ -160,6 +160,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private int companionSoulMovementFrames, companionSoulWarningFrames;
     private Vector2 companionSoulAim;
     private bool companionSoulBolt, companionSoulCancelled;
+    private bool companionSoulWallVerified, companionSoulRebuilding;
     private Vector2 companionEchoAim;
     private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
@@ -1483,7 +1484,10 @@ public sealed partial class LocalMultiplayerAuditSystem
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
         if (archiveSoul && !companionLockedAttackWarned)
-            left.Y += System.Math.Min(companionSoulMovementFrames, 70) - 45f;
+        {
+            float movement = System.Math.Min(companionSoulMovementFrames, 70) - 45f;
+            left.Y += companionSoulRebuilding ? -movement : movement;
+        }
         Vector2 observer = origin + new Vector2(0f, 112f);
         Vector2 outside = origin - new Vector2(704f, 0f);
         bool beginReturn = moonboneRange && companionMoonboneBlockedVerified && !companionMoonboneReturning
@@ -1590,6 +1594,21 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (archiveSoulWall && companionSoulWallVerified && !companionSoulRebuilding)
+            {
+                if (WorldGen.SolidTile(wallX, CompanionWallY))
+                {
+                    if (local != null || !File.Exists(Path.Combine(Main.SavePath, "archive-soul-remove-wall.enabled"))) return;
+                    for (int y = wallY; y < wallY + wallHeight; y++) Main.tile[wallX, y].ClearEverything();
+                    NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
+                    companionAttackWallPlaced = false;
+                }
+                companionSoulRebuilding = true;
+                companionLockedAttackWarned = false;
+                companionSoulMovementFrames = companionSoulWarningFrames = 0;
+                return;
+            }
+            if (archiveSoul && companionSoulRebuilding) companionSoulWarningFrames++;
             if (archiveSoul && !companionLockedAttackWarned) companionSoulMovementFrames++;
             if (archiveEcho)
             {
@@ -1642,10 +1661,13 @@ public sealed partial class LocalMultiplayerAuditSystem
                 byte remaining = reader.ReadByte();
                 if (remaining == 0) return;
                 Vector2 direction = new(reader.ReadSingle(), reader.ReadSingle());
-                bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y > 0.2f
+                float verticalSign = companionSoulRebuilding ? -1f : 1f;
+                bool expectedAim = archiveSoul ? direction.X < -0.8f && direction.Y * verticalSign > 0.2f
                     : Vector2.DistanceSquared(direction, -Vector2.UnitX) <= 0.0025f;
                 if (archiveSoul && local == null)
-                    expectedAim &= direction.Y > (owner.Center - npc.Center).SafeNormalize(Vector2.Zero).Y + 0.06f;
+                    expectedAim &= (direction.Y - (owner.Center - npc.Center).SafeNormalize(Vector2.Zero).Y) * verticalSign > 0.06f;
+                if (archiveSoul && companionSoulRebuilding && local == null)
+                    expectedAim &= companionSoulMovementFrames == 70 && remaining == 25;
                 if (!expectedAim)
                 {
                     FailWipe($"the {enemy} warning pointed away from the original target: {direction}");
@@ -1663,12 +1685,14 @@ public sealed partial class LocalMultiplayerAuditSystem
                 Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
                     : archiveEcho && companionEchoRebuilding ? $"Loopback archive echo rebuilt warning {role} left"
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
+                    : archiveSoul && companionSoulRebuilding ? $"Loopback archive soul rebuilt warning {role} up-left"
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (archiveSoul)
             {
-                if (archiveSoulWall && ++companionSoulWarningFrames == 7 && local == null)
+                bool blocking = archiveSoulWall && !companionSoulRebuilding;
+                if (blocking && ++companionSoulWarningFrames == 7 && local == null)
                 {
                     for (int y = wallY; y < wallY + wallHeight; y++)
                     {
@@ -1680,10 +1704,11 @@ public sealed partial class LocalMultiplayerAuditSystem
                     NetMessage.SendTileSquare(-1, wallX, wallY, 1, wallHeight);
                     companionAttackWallPlaced = true;
                 }
+                bool expectHit = archiveSoulHit || companionSoulRebuilding;
                 bool targetHurt = owner.statLife < CompanionCultivatorLife;
                 bool targetDebuffed = owner.HasBuff(disorder);
                 if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
-                    || (!archiveSoulHit && (targetHurt || targetDebuffed)))
+                    || (!expectHit && (targetHurt || targetDebuffed)))
                 {
                     FailWipe("the archive soul hit a player outside the warned lane");
                     return;
@@ -1692,16 +1717,16 @@ public sealed partial class LocalMultiplayerAuditSystem
                 {
                     if (bolt.ModProjectile is not BossSpiritBoltProjectile || bolt.damage != 50
                         || Vector2.DistanceSquared(bolt.Center, origin) > 240f * 240f) continue;
-                    if (archiveSoulWall)
+                    if (blocking || (local == null && companionSoulRebuilding && companionSoulWarningFrames < 95))
                     {
                         FailWipe("the archive soul released a bolt after its lane was blocked");
                         return;
                     }
                     if (Vector2.DistanceSquared(bolt.velocity, companionSoulAim * 7f) > 0.04f) continue;
-                    if (archiveSoulHit || bolt.Center.X <= origin.X - 144f)
+                    if (expectHit || bolt.Center.X <= origin.X - 144f)
                         companionSoulBolt = true;
                 }
-                if (archiveSoulWall)
+                if (blocking)
                 {
                     using var phase = new MemoryStream();
                     using (var writer = new BinaryWriter(phase, System.Text.Encoding.UTF8, true)) npc.ModNPC.SendExtraAI(writer);
@@ -1710,12 +1735,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                         companionSoulCancelled = true;
                     if (!companionSoulCancelled || !wallPresent || companionSoulWarningFrames < 40) return;
                     Report($"Loopback archive soul wall {role} target={owner.statLife} debuff=False observer={peer.statLife}");
-                    companionStep++;
+                    companionSoulWallVerified = true;
                     return;
                 }
                 if (!companionSoulBolt || Vector2.DistanceSquared(owner.Center, target) > 16f * 16f
-                    || (archiveSoulHit && (!targetHurt || !targetDebuffed))) return;
-                string outcome = archiveSoulHit ? "hit" : "dodge";
+                    || (expectHit && (!targetHurt || !targetDebuffed))) return;
+                string outcome = companionSoulRebuilding ? "rebuilt hit" : archiveSoulHit ? "hit" : "dodge";
                 Report($"Loopback archive soul {outcome} {role} target={owner.statLife} debuff={targetDebuffed} observer={peer.statLife}");
                 companionStep++;
                 return;

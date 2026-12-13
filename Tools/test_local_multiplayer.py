@@ -1403,11 +1403,16 @@ def run(engine, dotnet, package, readers, world):
                 for role in roles:
                     wait_for(role, f"Loopback archive soul warning {role} left step={step}")
                     wait_for(role, f"Loopback archive soul {outcome} {role} target=")
+                if outcome == "wall":
+                    (root / "server" / "archive-soul-remove-wall.enabled").touch()
+                    for role in roles:
+                        wait_for(role, f"Loopback archive soul rebuilt warning {role} up-left")
+                        wait_for(role, f"Loopback archive soul rebuilt hit {role} target=")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback archive soul cleanup {role} step={step + 1}")
-            print("Verified live natural Archive Soul dodge, hit, and wall cancellation", flush=True)
+            print("Verified live natural Archive Soul dodge, hit, wall cancellation, and fresh aim", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_ARCHIVE_ECHO_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
