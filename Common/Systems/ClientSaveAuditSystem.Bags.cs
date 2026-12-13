@@ -226,17 +226,8 @@ public sealed partial class ClientSaveAuditSystem
             var textures = new HashSet<Texture2D>();
             var iconPixels = new Color[32 * 32];
             foreach (Item bag in earned)
-            {
-                Main.instance.LoadItem(bag.type);
-                Texture2D icon = TextureAssets.Item[bag.type].Value;
-                string path = $"XianXia/Content/Items/TreasureBags/{bag.ModItem.Name}";
-                if (icon.Width != 32 || icon.Height != 32 || !textures.Add(icon)
-                    || !ReferenceEquals(icon, ModContent.Request<Texture2D>(path).Value))
-                    return BagFailure(bag.ModItem.Name + " icon binding");
-                icon.GetData(iconPixels);
-                if (!iconPixels.Any(pixel => pixel.A > 0) || !iconPixels.Any(pixel => pixel.A == 0))
-                    return BagFailure(bag.ModItem.Name + " icon pixels");
-            }
+                if (!CheckRewardIcon(bag, "TreasureBags", textures, iconPixels))
+                    return BagFailure(bag.ModItem.Name + " icon");
             for (int i = 0; i < 50; i++)
                 player.inventory[i] = new Item(ItemID.StoneBlock, Item.CommonMaxStack);
             bool right = Main.mouseRight, release = Main.mouseRightRelease;
@@ -264,6 +255,10 @@ public sealed partial class ClientSaveAuditSystem
                         || (spec.Boss == "SpiritVeinWyrm" && (Count("LowGradeSpiritCore") != 1 || Count("SpiritVeinScale") is < 12 or > 18))
                         || (spec.Boss == "OldHeavenDaoCore" && (Count("RouteMaterial") != 1 || Count("SilentTabletDecoration") != 1)))
                         return BagFailure(spec.Boss + " consumption or loot");
+                    int expertType = Find(spec.Expert);
+                    Item expert = drops.Single(drop => drop.type == expertType);
+                    if (!CheckRewardIcon(expert, "ExpertRewards", textures, iconPixels))
+                        return BagFailure(spec.Expert + " icon");
                 }
             }
             finally
@@ -312,6 +307,17 @@ public sealed partial class ClientSaveAuditSystem
         savedInventory = null;
         Mod.Logger.Info("XianXia 12 bag rewards passed full inventory and pickup");
         return true;
+    }
+
+    private static bool CheckRewardIcon(Item item, string folder, HashSet<Texture2D> textures, Color[] pixels)
+    {
+        Main.instance.LoadItem(item.type);
+        Texture2D icon = TextureAssets.Item[item.type].Value;
+        string path = $"XianXia/Content/Items/{folder}/{item.ModItem.Name}";
+        if (icon.Width != 32 || icon.Height != 32 || !textures.Add(icon)
+            || !ReferenceEquals(icon, ModContent.Request<Texture2D>(path).Value)) return false;
+        icon.GetData(pixels);
+        return pixels.Any(pixel => pixel.A > 0) && pixels.Any(pixel => pixel.A == 0);
     }
 
     private bool BagFailure(string detail)
