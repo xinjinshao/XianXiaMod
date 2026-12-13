@@ -1480,6 +1480,7 @@ def run(engine, dotnet, package, readers, world):
             if os.environ.get("XIANXIA_TEST_TABLET_GUARD_LOOT") == "1":
                 pickup = os.environ.get("XIANXIA_TEST_TABLET_GUARD_PICKUP") == "1"
                 capacity = pickup and os.environ.get("XIANXIA_TEST_TABLET_GUARD_CAPACITY") == "1"
+                partial = capacity and os.environ.get("XIANXIA_TEST_TABLET_GUARD_PARTIAL") == "1"
                 contest = pickup and os.environ.get("XIANXIA_TEST_TABLET_GUARD_CONTEST") == "1"
                 if capacity and contest:
                     raise ValueError("Run Tablet Guard capacity and pickup contest as separate scenarios")
@@ -1496,8 +1497,11 @@ def run(engine, dotnet, package, readers, world):
                         wait_for(role, f"Loopback tablet loot {role} cycle={cycle} decree={decree} jade={jade}")
                     found.update(material for material, count in (("decree", decree), ("jade", jade)) if count != "0")
                     check_capacity = capacity and (decree != "0" or jade != "0")
+                    check_partial = partial and "2" in (decree, jade)
                     if check_capacity:
                         for role in roles:
+                            if check_partial:
+                                (root / role / f"tablet-loot-{cycle}-partial.enabled").touch()
                             (root / role / f"tablet-loot-{cycle}-capacity.enabled").touch()
                         for role in roles:
                             wait_for(role, f"Loopback tablet loot full {role} cycle={cycle} decree={decree} jade={jade}")
@@ -1527,8 +1531,18 @@ def run(engine, dotnet, package, readers, world):
                     elif pickup:
                         for role in roles:
                             (root / role / f"tablet-loot-{cycle}-pickup.enabled").touch()
-                        for role in roles:
-                            wait_for(role, f"Loopback tablet loot picked {role} cycle={cycle} decree={decree} jade={jade} observer=0")
+                        if check_partial:
+                            owner_decree, owner_jade = int(decree) // 2, int(jade) // 2
+                            world_decree, world_jade = int(decree) - owner_decree, int(jade) - owner_jade
+                            for role in roles:
+                                wait_for(role, f"Loopback tablet loot partial {role} cycle={cycle} owner={owner_decree}/{owner_jade} world={world_decree}/{world_jade}")
+                            for role in roles:
+                                (root / role / f"tablet-loot-{cycle}-peer-pickup.enabled").touch()
+                            for role in roles:
+                                wait_for(role, f"Loopback tablet loot remainder {role} cycle={cycle} owner={owner_decree}/{owner_jade} peer={world_decree}/{world_jade}")
+                        else:
+                            for role in roles:
+                                wait_for(role, f"Loopback tablet loot picked {role} cycle={cycle} decree={decree} jade={jade} observer=0")
                         if check_capacity:
                             (root / "Reader0" / f"tablet-loot-{cycle}-restore.enabled").touch()
                             wait_for("Reader0", f"Loopback tablet loot restored Reader0 cycle={cycle}")
@@ -1539,11 +1553,15 @@ def run(engine, dotnet, package, readers, world):
                         for role in roles:
                             (root / role / f"tablet-loot-{cycle}-clear.enabled").touch()
                             wait_for(role, f"Loopback tablet loot cleared {role} cycle={cycle}")
-                    if len(found) == 2:
+                    if check_partial or not partial and len(found) == 2:
                         break
                 else:
-                    raise RuntimeError("Did not observe both Tablet Guard materials within 16 natural kills")
-                print(f"Verified both Tablet Guard drops across {cycle + 1} natural kills", flush=True)
+                    target = "a stack of two" if partial else "both materials"
+                    raise RuntimeError(f"Did not observe {target} within 16 natural Tablet Guard kills")
+                if partial:
+                    print(f"Verified Tablet Guard partial pickup and remainder across {cycle + 1} natural kills", flush=True)
+                else:
+                    print(f"Verified both Tablet Guard drops across {cycle + 1} natural kills", flush=True)
             for role in reversed(roles):
                 (root / role / "tablet-guard-spawn-cleanup.enabled").touch()
                 wait_for(role, f"Loopback tablet spawn cleaned {role}")

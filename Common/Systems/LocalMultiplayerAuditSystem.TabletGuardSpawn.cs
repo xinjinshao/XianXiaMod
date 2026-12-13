@@ -66,10 +66,17 @@ public sealed partial class LocalMultiplayerAuditSystem
                     destination = contested.Center + (TabletContestReleased()
                         ? Vector2.Zero : new Vector2(local == owner ? -64 : 64, 0));
             }
+            else if (local == peer && tabletPartialConfirmed && TabletLootMarker("peer-pickup"))
+            {
+                Item remainder = FirstTabletLoot();
+                if (remainder != null) destination = remainder.Center;
+            }
             else if (local == owner && tabletLootReported && (TabletLootMarker("pickup")
                 || TabletLootMarker("capacity") && !TabletLootMarker("space")))
             {
-                Item drop = FirstTabletLoot();
+                Item drop = TabletLootMarker("partial") && TabletLootMarker("space")
+                    ? FirstPartialTabletLoot(owner)
+                    : FirstTabletLoot();
                 if (drop != null) destination = drop.Center;
             }
             PinCompanionPlayer(local, destination);
@@ -221,6 +228,11 @@ public sealed partial class LocalMultiplayerAuditSystem
         {
             if (!RestoreTabletLootInventory(server, owner)) return;
         }
+        else if (testCapacity && TabletLootMarker("partial"))
+        {
+            CheckTabletPartialPickup(owner, peer, decree, jade);
+            return;
+        }
         else if (TabletLootMarker("pickup"))
         {
             var baseline = tabletPickupBaseline.Value;
@@ -272,6 +284,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         tabletLootDefeated = tabletLootReported = false;
         tabletCapacityReady = tabletCapacityPicked = false;
         tabletCapacityStable = 0;
+        tabletPartialConfirmed = false;
         tabletContestStaged = false;
         tabletContestReleaseAt = null;
     }
