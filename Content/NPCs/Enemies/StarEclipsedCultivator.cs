@@ -21,6 +21,7 @@ public class StarEclipsedCultivator : ModNPC
     private const int BaseDamage = 50;
     private const int ShotInterval = 135;
     private const int WarningDuration = 30;
+    private const float AttackRange = 720f;
     private int shotWarning;
     private Player combatTarget;
     public override void SetStaticDefaults()
@@ -107,9 +108,18 @@ public class StarEclipsedCultivator : ModNPC
             SetShotWarning(0);
         }
         combatTarget = target;
-        Vector2 away = (NPC.Center - target.Center).SafeNormalize(Vector2.Zero);
-        bool canSeeTarget = Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height);
-        if (canSeeTarget && Vector2.DistanceSquared(target.Center, NPC.Center) < 240f * 240f)
+        Vector2 offset = target.Center - NPC.Center;
+        float distanceSquared = offset.LengthSquared();
+        if (distanceSquared > AttackRange * AttackRange
+            || !Collision.CanHitLine(NPC.position, NPC.width, NPC.height, target.position, target.width, target.height))
+        {
+            NPC.localAI[0] = NPC.localAI[1] = 0f;
+            SetShotWarning(0);
+            return;
+        }
+
+        Vector2 away = offset.SafeNormalize(Vector2.Zero) * -1f;
+        if (distanceSquared < 240f * 240f)
         {
             NPC.velocity += away * 0.12f;
             if (NPC.localAI[0] % 30f == 0f) NPC.netUpdate = true;
@@ -124,12 +134,6 @@ public class StarEclipsedCultivator : ModNPC
             }
         }
         else NPC.localAI[1] = 0f;
-        if (!canSeeTarget)
-        {
-            NPC.localAI[0] = 0f;
-            SetShotWarning(0);
-            return;
-        }
         if (++NPC.localAI[0] < ShotInterval)
         {
             int remaining = ShotInterval - (int)NPC.localAI[0];
@@ -139,7 +143,7 @@ public class StarEclipsedCultivator : ModNPC
         }
         NPC.localAI[0] = 0f;
         SetShotWarning(0);
-        Vector2 velocity = (target.Center - NPC.Center).SafeNormalize(Vector2.UnitY) * 7.5f;
+        Vector2 velocity = offset.SafeNormalize(Vector2.UnitY) * 7.5f;
         Projectile.NewProjectile(NPC.GetSource_FromAI(), NPC.Center, velocity,
             ModContent.ProjectileType<global::XianXia.Content.Projectiles.BossSpiritBoltProjectile>(),
             BaseDamage / 3, 1f);

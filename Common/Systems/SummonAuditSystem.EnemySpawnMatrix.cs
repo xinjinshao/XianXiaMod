@@ -199,6 +199,17 @@ public partial class SummonAuditSystem
                     AdvanceGroundEnemy(npc, 12);
                     check(npc.target == left.whoAmI && npc.Center.X > centerX && npc.velocity.X > 0f,
                         "native Star Eclipsed Cultivator retreats from a nearby visible target");
+
+                    left.Center = npc.Center - new Vector2(721f, 0f);
+                    npc.localAI[0] = 134f;
+                    npc.localAI[1] = 181f;
+                    int previousLife = npc.life;
+                    npc.life = 1;
+                    Vector2 previousVelocity = npc.velocity;
+                    npc.ModNPC.PostAI();
+                    check(npc.localAI[0] == 0f && npc.localAI[1] == 0f && npc.velocity == previousVelocity,
+                        "native Star Eclipsed Cultivator cancels its shot and retreat outside engagement range");
+                    npc.life = previousLife;
                     left.Bottom = new Vector2(centerX - 320, floorY);
                 }
             }

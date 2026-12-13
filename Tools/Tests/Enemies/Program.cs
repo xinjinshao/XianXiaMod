@@ -467,6 +467,33 @@ for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
 Check(Projectile.Spawns == beforeSpawns, "Restoring sight requires a fresh full shot windup.");
 eclipse.PostAI();
 Check(Projectile.Spawns == beforeSpawns + 1, "The cultivator fires on the normal frame once the target remains visible.");
+Main.player[0].Center = eclipse.NPC.Center + new Vector2(720, 0);
+eclipse.NPC.life = 1;
+for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
+eclipse.NPC.localAI[1] = 181;
+eclipse.NPC.netUpdate = false;
+var eclipseVelocity = eclipse.NPC.velocity;
+Main.player[0].Center = eclipse.NPC.Center + new Vector2(721, 0);
+eclipse.PostAI();
+Check(eclipse.NPC.localAI[0] == 0 && eclipse.NPC.localAI[1] == 0 && eclipse.NPC.velocity == eclipseVelocity
+    && eclipse.NPC.netUpdate && Projectile.Spawns == beforeSpawns + 1,
+    "Stepping just outside 720 pixels cancels the synchronized shot and the almost-ready retreat.");
+Main.player[0].Center = eclipse.NPC.Center + new Vector2(720, 0);
+for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
+Check(Projectile.Spawns == beforeSpawns + 1 && eclipse.NPC.localAI[1] == 134,
+    "Returning to the range boundary starts both actions from the beginning.");
+eclipse.PostAI();
+Check(Projectile.Spawns == beforeSpawns + 2 && eclipse.NPC.localAI[1] == 135,
+    "A target at exactly 720 pixels can be fired at after a complete warning.");
+eclipse.NPC.localAI[1] = 181;
+Collision.LineBlocked = true;
+eclipse.PostAI();
+Check(eclipse.NPC.localAI[1] == 0 && eclipse.NPC.velocity == eclipseVelocity,
+    "Breaking line of sight cancels a pending low-life retreat.");
+Collision.LineBlocked = false;
+Main.player[0].Center = new(500, 0);
+eclipse.NPC.life = eclipse.NPC.lifeMax;
+beforeSpawns = Projectile.Spawns - 1;
 for (int frame = 0; frame < 134; frame++) eclipse.PostAI();
 Player previousEclipseTarget = Main.player[1];
 Main.player[1] = new Player { whoAmI = 1, Center = new(-500, 0) };
