@@ -1402,18 +1402,20 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_TALISMAN_BAT_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for role in roles[1:]:
-                (root / role / "companion-100.enabled").touch()
-                wait_for(role, f"Loopback talisman bat ready {role}")
-            (root / "server" / "companion-100.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback talisman bat warning {role} left", timeout=150)
-                wait_for(role, f"Loopback talisman bat bolt {role} left after target switched right")
-            for role in roles:
-                (root / role / "companion-101.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback talisman bat cleanup {role}")
-            print("Verified live Talisman Bat warning and locked bolt across two clients", flush=True)
+            for step, result in ((100, "dodge"), (102, "hit")):
+                for role in roles[1:]:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles[1:]:
+                    wait_for(role, f"Loopback talisman bat ready {role} step={step}")
+                (root / "server" / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback talisman bat warning {role} left step={step}", timeout=150)
+                    wait_for(role, f"Loopback talisman bat {result} {role} target=")
+                for role in roles:
+                    (root / role / f"companion-{step + 1}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback talisman bat cleanup {role} step={step + 1}")
+            print("Verified live Talisman Bat warning, dodge and projectile damage across two clients", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_JADE_WORM_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
