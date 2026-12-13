@@ -1390,7 +1390,7 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for step, outcome in ((58, "dodge"), (60, "hit"), (62, "wall")):
+            for step, outcome in ((58, "dodge"), (60, "hit"), (62, "wall"), (64, "range")):
                 for role in roles[1:]:
                     (root / role / f"companion-{step}.enabled").touch()
                 for role in roles[1:]:
@@ -1398,17 +1398,22 @@ def run(engine, dotnet, package, readers, world):
                 (root / "server" / f"companion-{step}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback moonbone warning {role} left step={step}")
-                    wait_for(role, f"Loopback moonbone {outcome} {role} target=")
+                    suffix = "" if outcome in ("wall", "range") else f" step={step}"
+                    wait_for(role, f"Loopback moonbone {outcome} {role}{suffix} target=")
                 if outcome == "wall":
                     (root / "server" / "moonbone-remove-wall.enabled").touch()
+                if outcome == "range":
                     for role in roles:
-                        wait_for(role, f"Loopback moonbone rebuilt warning {role}")
-                        wait_for(role, f"Loopback moonbone recovered hit {role} target=")
+                        (root / role / "moonbone-reenter-range.enabled").touch()
+                if outcome in ("wall", "range"):
+                    for role in roles:
+                        wait_for(role, f"Loopback moonbone rebuilt warning {role} step={step}")
+                        wait_for(role, f"Loopback moonbone recovered hit {role} step={step} target=")
                 for role in roles:
                     (root / role / f"companion-{step + 1}.enabled").touch()
                 for role in roles:
                     wait_for(role, f"Loopback moonbone cleanup {role} step={step + 1}")
-            print("Verified live Moonbone Cultivator dodge, hit, wall cancellation, and fresh windup", flush=True)
+            print("Verified live Moonbone Cultivator dodge, hit, wall and range cancellation, and fresh windups", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_LARVA_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
