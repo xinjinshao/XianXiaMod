@@ -152,7 +152,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionMoonboneRangeStep = 64;
     private const int CompanionArchiveEchoStep = 66;
     private Vector2 companionEchoAim;
-    private int companionEchoRays;
+    private int companionEchoRays, companionEchoVolleys, companionEchoShieldFrames;
     private bool companionEchoPastLane;
     private bool companionLockedAttackSpawned, companionLockedAttackWarned;
     private bool companionLarvaLeapt, companionLarvaSlowSeen;
@@ -1560,6 +1560,30 @@ public sealed partial class LocalMultiplayerAuditSystem
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (!IsAuditNpc(npc)) continue;
+            if (archiveEcho)
+            {
+                if (npc.defense == 72)
+                {
+                    if (companionEchoVolleys < 2 || !companionLockedAttackWarned)
+                    {
+                        FailWipe("the archive echo shield appeared before the third volley");
+                        return;
+                    }
+                    if (++companionEchoShieldFrames == 1)
+                        Report($"Loopback archive echo shield {role} volley=3 defense=72");
+                }
+                else if (companionEchoVolleys == 3 && companionEchoShieldFrames > 0)
+                {
+                    if (npc.defense != 28 || (local == null && companionEchoShieldFrames != 30))
+                    {
+                        FailWipe($"unexpected archive echo shield expiry: defense={npc.defense}, frames={companionEchoShieldFrames}");
+                        return;
+                    }
+                    Report($"Loopback archive echo shield expired {role} defense=28");
+                    companionStep++;
+                    return;
+                }
+            }
             if (!companionLockedAttackWarned)
             {
                 using var phase = new MemoryStream();
@@ -1576,7 +1600,9 @@ public sealed partial class LocalMultiplayerAuditSystem
                 }
                 companionLockedAttackWarned = true;
                 if (archiveEcho) companionEchoAim = direction;
-                Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}" : $"Loopback {enemy} warning {role} left");
+                Report(moonbone ? $"Loopback moonbone warning {role} left step={companionStep}"
+                    : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
+                    : $"Loopback {enemy} warning {role} left");
             }
             if (archiveEcho)
             {
@@ -1598,10 +1624,17 @@ public sealed partial class LocalMultiplayerAuditSystem
                     FailWipe("the archive echo hit a player outside the warned fan");
                     return;
                 }
+                if (companionEchoVolleys == 3) return;
                 if (companionEchoRays != 7 || !companionEchoPastLane
                     || Vector2.DistanceSquared(owner.Center, right) > 16f * 16f) return;
-                Report($"Loopback archive echo dodge {role} rays=3 target={owner.statLife} observer={peer.statLife}");
-                companionStep++;
+                companionEchoVolleys++;
+                Report($"Loopback archive echo dodge {role} volley={companionEchoVolleys} rays=3 target={owner.statLife} observer={peer.statLife}");
+                if (companionEchoVolleys < 3)
+                {
+                    companionLockedAttackWarned = false;
+                    companionEchoRays = 0;
+                    companionEchoPastLane = false;
+                }
                 return;
             }
             if (moonbone)

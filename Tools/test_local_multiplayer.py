@@ -1398,13 +1398,16 @@ def run(engine, dotnet, package, readers, world):
                 wait_for(role, f"Loopback archive echo ready {role}")
             (root / "server" / "companion-66.enabled").touch()
             for role in roles:
-                wait_for(role, f"Loopback archive echo warning {role} left")
-                wait_for(role, f"Loopback archive echo dodge {role} rays=3 target=400 observer=400")
+                for volley in range(1, 4):
+                    wait_for(role, f"Loopback archive echo warning {role} left volley={volley}")
+                    wait_for(role, f"Loopback archive echo dodge {role} volley={volley} rays=3 target=400 observer=400")
+                wait_for(role, f"Loopback archive echo shield {role} volley=3 defense=72")
+                wait_for(role, f"Loopback archive echo shield expired {role} defense=28")
             for role in roles:
                 (root / role / "companion-67.enabled").touch()
             for role in roles:
                 wait_for(role, f"Loopback archive echo cleanup {role}")
-            print("Verified live Scripture Archive Echo fan and sidestep", flush=True)
+            print("Verified live Scripture Archive Echo volleys, dodges, and third-volley shield", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_MOONBONE_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
