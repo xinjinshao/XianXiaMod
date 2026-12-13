@@ -46,6 +46,7 @@ public partial class SummonAuditSystem
             {
                 LanguageManager.Instance.SetLanguage(GameCulture.FromCultureName(language));
                 AuditStarAbyssContractGuidance(check, mod);
+                AuditFurnaceContractGuidance(check, mod);
                 var sourcePlayer = new Player();
                 int spiritCore = mod.Find<ModItem>("LowGradeSpiritCore").Type;
                 string spiritCoreName = Lang.GetItemNameValue(spiritCore);
@@ -143,6 +144,38 @@ public partial class SummonAuditSystem
             Main.GameMode = previousMode;
             LanguageManager.Instance.SetLanguage(previousCulture);
         }
+    }
+
+    private static void AuditFurnaceContractGuidance(Action<bool, string> check, Mod mod)
+    {
+        var player = new Player { whoAmI = Main.maxPlayers - 1 };
+        int ember = mod.Find<ModItem>("OldFurnaceEmber").Type;
+        int slag = mod.Find<ModItem>("FurnaceSlagIron").Type;
+        int stones = mod.Find<ModItem>("LowGradeSpiritStone").Type;
+        string emberName = Lang.GetItemNameValue(ember);
+        string slagName = Lang.GetItemNameValue(slag);
+        string stoneName = Lang.GetItemNameValue(stones);
+        const string prefix = "Mods.XianXia.ClassPaths.";
+        string Component(int count, string stock) => Language.GetTextValue(prefix + "Component", emberName, count,
+            $"[i:{slag}] {slagName} ×{count * 4}, [i:{stones}] {stoneName} ×{count * 3}",
+            Lang.GetItemNameValue(ItemID.WorkBench), stock);
+        string[] Plan() => ClassPathManual.ChatLines(player, 1, 3).ToArray();
+        string missing = Language.GetTextValue(prefix + "InventoryMissing", $"{slagName} ×8, {stoneName} ×6");
+        string complete = Language.GetTextValue(prefix + "InventoryComplete");
+        player.adjTile[ModContent.TileType<Content.Tiles.Stations.ArtifactForgeTile>()] = true;
+        player.inventory[0] = new Item(slag, 8);
+        player.inventory[1] = new Item(stones, 12);
+        check(Plan().Contains(Component(2, missing)),
+            "native Four Paths reserves furnace slag and stones for the contract before planning both embers");
+
+        player.inventory[0].stack = 12;
+        player.inventory[1].stack = 15;
+        player.inventory[2] = new Item(ember);
+        check(Plan().Contains(Component(1, complete)) && !Plan().Contains(Component(2, missing)),
+            "native Four Paths plans only one missing ember and recognizes its exact remaining materials");
+        player.inventory[2].stack = 2;
+        check(!Plan().Contains(Component(1, complete)) && player.inventory[0].stack == 12 && player.inventory[1].stack == 15,
+            "native Four Paths hides ember crafting when stocked and never consumes the reserved materials");
     }
 
     private static void AuditStarAbyssContractGuidance(Action<bool, string> check, Mod mod)
@@ -747,6 +780,8 @@ public partial class SummonAuditSystem
                     check(FishPlan(2).Contains(openCrate) && !FishPlan(2).Contains(moveCrate) && Main.mouseItem.stack == 1,
                         $"native Four Paths prioritizes carried station crate without consuming it: {language}");
                     angler.inventory[0] = new Item(slagCrate.BiomeMaterialType, 17);
+                    // Isolate the forge's slag requirement from the hammer's ember subrecipe.
+                    angler.inventory[1] = new Item(ModContent.ItemType<Content.Items.Materials.OldFurnaceEmber>(), 4);
                     check(FishPlan(0).Contains(openCrate), $"native forge still needs slag after equipment reservation: {language}");
                     angler.inventory[0].stack++;
                     check(!FishPlan(0).Contains(openCrate), $"native fully funded forge omits slag crate: {language}");
