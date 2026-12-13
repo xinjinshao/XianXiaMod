@@ -177,7 +177,9 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
     private const int CompanionCelestialPuppetShotHitStep = 84;
     private const int CompanionIronShardStep = 86;
-    private bool companionIronNeighborsSpawned;
+    private const int CompanionIronShardReducedStep = 88;
+    private bool companionIronNeighborsSpawned, companionIronSawBothNeighbors;
+    private int companionIronWarningFrames;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
     private Vector2 companionPuppetJumpAim;
@@ -1445,6 +1447,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private void CheckCompanionLockedAttack(Player owner, Player peer, Player local)
     {
         bool ironShard = companionStep >= CompanionIronShardStep;
+        bool reducedIronSwarm = companionStep == CompanionIronShardReducedStep;
         bool puppet = companionStep >= CompanionCelestialPuppetStep && !ironShard;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
         bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
@@ -1502,7 +1505,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report(resetHealth ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
-                || (puppet && companionStep < CompanionCelestialPuppetShotHitStep))
+                || (puppet && companionStep < CompanionCelestialPuppetShotHitStep) || companionStep == CompanionIronShardStep + 1)
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1517,6 +1520,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                 companionPuppetDash = companionPuppetJump = companionPuppetBolt = companionPuppetChargeSeen = false;
                 companionPuppetOpeningWarning = companionPuppetJumpWarning = false;
                 companionPuppetWarningFrames = companionPuppetOverlapFrames = 0;
+                companionIronNeighborsSpawned = companionIronSawBothNeighbors = false;
+                companionIronWarningFrames = 0;
                 companionPuppetCancelled = false;
                 companionPuppetWallVerified = companionPuppetRebuilding = false;
                 companionPositionFrames = 0;
@@ -1838,10 +1843,12 @@ public sealed partial class LocalMultiplayerAuditSystem
                     : archiveEcho ? $"Loopback archive echo warning {role} left volley={companionEchoVolleys + 1}"
                     : archiveSoul && companionSoulRebuilding ? $"Loopback archive soul rebuilt warning {role} up-left"
                     : archiveSoul ? $"Loopback archive soul warning {role} left step={companionStep}"
+                    : ironShard ? $"Loopback iron shard warning {role} left step={companionStep}"
                     : $"Loopback {enemy} warning {role} left");
             }
             if (ironShard)
             {
+                companionIronWarningFrames++;
                 if (local == null && !companionIronNeighborsSpawned)
                 {
                     foreach (int offset in new[] { -80, 80 })
@@ -1859,19 +1866,40 @@ public sealed partial class LocalMultiplayerAuditSystem
                     }
                     companionIronNeighborsSpawned = true;
                 }
+                if (reducedIronSwarm && local == null && companionIronWarningFrames == 8)
+                {
+                    foreach (NPC neighbor in Main.ActiveNPCs)
+                    {
+                        if (!LoopbackCompanionTarget.IsIronShard(neighbor)
+                            || neighbor.ai[3] != LoopbackCompanionTarget.IronShardNeighborMarker
+                            || neighbor.Center.Y < origin.Y) continue;
+                        neighbor.active = false;
+                        NetMessage.SendData(MessageID.SyncNPC, number: neighbor.whoAmI);
+                        break;
+                    }
+                }
+                int nearbyNeighbors = 0;
+                foreach (NPC neighbor in Main.ActiveNPCs)
+                {
+                    if (LoopbackCompanionTarget.IsIronShard(neighbor) && neighbor.ai[3] == LoopbackCompanionTarget.IronShardNeighborMarker)
+                        nearbyNeighbors++;
+                }
+                companionIronSawBothNeighbors |= nearbyNeighbors == 2;
                 if (owner.statLife < CompanionCultivatorLife || peer.statLife < CompanionCultivatorLife
                     || owner.HasBuff(disorder) || peer.HasBuff(disorder))
                 {
                     FailWipe($"unexpected iron shard audit damage: target={owner.statLife}, observer={peer.statLife}");
                     return;
                 }
-                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f) return;
-                if (Vector2.DistanceSquared(npc.velocity, new Vector2(-16.5f, 0f)) > 0.36f)
+                if (Vector2.DistanceSquared(owner.Center, right) > 16f * 16f || npc.Center.X > origin.X - 24f
+                    || !companionIronSawBothNeighbors || nearbyNeighbors != (reducedIronSwarm ? 1 : 2)) return;
+                float expectedSpeed = reducedIronSwarm ? 13.75f : 16.5f;
+                if (Vector2.DistanceSquared(npc.velocity, new Vector2(-expectedSpeed, 0f)) > 0.36f)
                 {
                     FailWipe($"the iron shard did not preserve its warned direction with the live swarm bonus: {npc.velocity}");
                     return;
                 }
-                Report($"Loopback iron shard swarm dash {role} speed=16.5 after target switched right");
+                Report($"Loopback iron shard swarm dash {role} step={companionStep} neighbors={nearbyNeighbors} after target switched right");
                 companionStep++;
                 return;
             }

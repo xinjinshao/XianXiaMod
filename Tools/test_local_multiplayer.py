@@ -1398,19 +1398,20 @@ def run(engine, dotnet, package, readers, world):
 
         if companions and os.environ.get("XIANXIA_TEST_IRON_SHARD_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
-            for role in roles[1:]:
-                (root / role / "companion-86.enabled").touch()
-            for role in roles[1:]:
-                wait_for(role, f"Loopback iron shard ready {role} step=86")
-            (root / "server" / "companion-86.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback iron shard warning {role} left")
-                wait_for(role, f"Loopback iron shard swarm dash {role} speed=16.5 after target switched right")
-            for role in roles:
-                (root / role / "companion-87.enabled").touch()
-            for role in roles:
-                wait_for(role, f"Loopback iron shard cleanup {role} step=87")
-            print("Verified live Iron Shard Spirit warning, locked dash, and live swarm speed", flush=True)
+            for step, neighbors in ((86, 2), (88, 1)):
+                for role in roles[1:]:
+                    (root / role / f"companion-{step}.enabled").touch()
+                for role in roles[1:]:
+                    wait_for(role, f"Loopback iron shard ready {role} step={step}")
+                (root / "server" / f"companion-{step}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback iron shard warning {role} left step={step}")
+                    wait_for(role, f"Loopback iron shard swarm dash {role} step={step} neighbors={neighbors} after target switched right")
+                for role in roles:
+                    (root / role / f"companion-{step + 1}.enabled").touch()
+                for role in roles:
+                    wait_for(role, f"Loopback iron shard cleanup {role} step={step + 1}")
+            print("Verified live Iron Shard Spirit locked dash with two neighbors and after one leaves", flush=True)
             return
         if companions and os.environ.get("XIANXIA_TEST_CELESTIAL_PUPPET_ONLY") == "1":
             roles = ("server", "Reader0", "Reader1")
