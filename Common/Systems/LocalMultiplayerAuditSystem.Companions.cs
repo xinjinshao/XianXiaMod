@@ -171,6 +171,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     private const int CompanionCelestialPuppetContactStep = 78;
     private const int CompanionCelestialPuppetWallStep = 80;
     private const int CompanionCelestialPuppetOpeningContactStep = 82;
+    private const int CompanionCelestialPuppetShotHitStep = 84;
     private bool companionPuppetDash, companionPuppetJump, companionPuppetBolt;
     private bool companionPuppetOpeningWarning, companionPuppetJumpWarning;
     private Vector2 companionPuppetJumpAim;
@@ -1439,6 +1440,7 @@ public sealed partial class LocalMultiplayerAuditSystem
     {
         bool puppet = companionStep >= CompanionCelestialPuppetStep;
         bool puppetOpeningContact = companionStep == CompanionCelestialPuppetOpeningContactStep;
+        bool puppetShotHit = companionStep == CompanionCelestialPuppetShotHitStep;
         bool puppetContact = companionStep == CompanionCelestialPuppetContactStep || puppetOpeningContact;
         bool puppetWall = companionStep == CompanionCelestialPuppetWallStep;
         bool archiveSoul = companionStep >= CompanionArchiveSoulStep && !puppet;
@@ -1491,7 +1493,7 @@ public sealed partial class LocalMultiplayerAuditSystem
             Report(resetHealth ? $"Loopback {enemy} cleanup {role} step={companionStep}" : $"Loopback larva cleanup {role}");
             if ((moonbone && companionStep < CompanionMoonboneRangeStep)
                 || companionStep == CompanionArchiveEchoStep + 1 || (archiveSoul && companionStep < CompanionArchiveSoulWallStep)
-                || (puppet && companionStep < CompanionCelestialPuppetOpeningContactStep))
+                || (puppet && companionStep < CompanionCelestialPuppetShotHitStep))
             {
                 companionMoonboneBolt = companionMoonboneDash = companionMoonbonePastLane = companionMoonboneClean = false;
                 companionMoonboneCancelled = companionMoonboneBlockedVerified = companionMoonboneFreshWarning = false;
@@ -1516,7 +1518,7 @@ public sealed partial class LocalMultiplayerAuditSystem
         }
         if (!owner.active || owner.dead || !peer.active || peer.dead) return;
         Vector2 left = origin - new Vector2(112f, 0f), right = origin + new Vector2(112f, 0f);
-        if (puppet) left = origin + new Vector2(-176f, companionPuppetJump ? 72f : 0f);
+        if (puppet) left = origin + new Vector2(-176f, companionPuppetJump && !puppetShotHit ? 72f : 0f);
         if (archiveSoul && !companionLockedAttackWarned)
         {
             float movement = System.Math.Min(companionSoulMovementFrames, 70) - 45f;
@@ -1674,6 +1676,23 @@ public sealed partial class LocalMultiplayerAuditSystem
                         && Vector2.DistanceSquared(bolt.Center, origin) < 200f * 200f)
                         companionPuppetBolt = true;
                 }
+                if (puppetShotHit)
+                {
+                    bool targetHurt = owner.statLife < CompanionCultivatorLife;
+                    if (peer.statLife < CompanionCultivatorLife || peer.HasBuff(disorder)
+                        || (targetHurt && !companionPuppetJumpWarning))
+                    {
+                        FailWipe("the celestial puppet jumping shot hit an unexpected player or hit before its warning");
+                        return;
+                    }
+                    if (companionPuppetJump && companionPuppetBolt)
+                    {
+                        if (!targetHurt || !owner.HasBuff(disorder)) return;
+                        Report($"Loopback celestial puppet jumping shot hit {role} target={owner.statLife} debuff=True observer={peer.statLife}");
+                        companionStep++;
+                        return;
+                    }
+                }
             }
             if (archiveSoulWall && companionSoulWallVerified && !companionSoulRebuilding)
             {
@@ -1760,7 +1779,8 @@ public sealed partial class LocalMultiplayerAuditSystem
                         FailWipe($"the celestial puppet jumping shot warning was not leftward: {direction}");
                         return;
                     }
-                    if (!companionPuppetJumpWarning) Report($"Loopback celestial puppet jumping shot warning {role} left");
+                    if (!companionPuppetJumpWarning)
+                        Report($"Loopback celestial puppet jumping shot warning {role} left step={companionStep}");
                     companionPuppetJumpWarning = true;
                     companionPuppetJumpAim = direction;
                     return;
